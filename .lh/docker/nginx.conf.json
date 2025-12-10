@@ -3,7 +3,7 @@
     "activeCommit": 0,
     "commits": [
         {
-            "activePatchIndex": 1,
+            "activePatchIndex": 2,
             "patches": [
                 {
                     "date": 1764845906503,
@@ -12,6 +12,10 @@
                 {
                     "date": 1764845915440,
                     "content": "Index: \n===================================================================\n--- \n+++ \n@@ -1,9 +1,9 @@\n server {\r\n     listen 80;\r\n     index index.php index.html;\r\n+    root /var/www/public;\r\n     client_max_body_size 100M;\r\n-    root /var/www/public;\r\n \r\n     location / {\r\n         try_files $uri $uri/ /index.php?$query_string;\r\n     }\r\n"
+                },
+                {
+                    "date": 1765385487443,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -0,0 +1,21 @@\n+server {\r\n+    listen 80;\r\n+    server_name structuraportal.com www.structuraportal.com;\r\n+\r\n+    root /var/www/html/public;\r\n+    index index.php index.html;\r\n+\r\n+    location / {\r\n+        try_files $uri $uri/ /index.php?$query_string;\r\n+    }\r\n+\r\n+    location ~ \\.php$ {\r\n+        include fastcgi_params;\r\n+        fastcgi_pass php-fpm:9000;\r\n+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;\r\n+    }\r\n+\r\n+    location ~ /\\.ht {\r\n+        deny all;\r\n+    }\r\n+}\r\n"
                 }
             ],
             "date": 1764845906503,
