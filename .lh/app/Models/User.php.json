@@ -3,7 +3,7 @@
     "activeCommit": 0,
     "commits": [
         {
-            "activePatchIndex": 1,
+            "activePatchIndex": 3,
             "patches": [
                 {
                     "date": 1763648909569,
@@ -12,6 +12,14 @@
                 {
                     "date": 1763648921407,
                     "content": "Index: \n===================================================================\n--- \n+++ \n@@ -23,9 +23,9 @@\n     protected $fillable = [\n         'name',\n         'email',\n         'prepared_text',\n-        'email_siganature'\n+        'email_siganature',\n         'password',\n         'google_client_id',\n         'google_access_token',\n         'google_client_password',\n"
+                },
+                {
+                    "date": 1765389829373,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -23,9 +23,9 @@\n     protected $fillable = [\n         'name',\n         'email',\n         'prepared_text',\n-        'email_siganature',\n+        'email_signature',\n         'password',\n         'google_client_id',\n         'google_access_token',\n         'google_client_password',\n"
+                },
+                {
+                    "date": 1765389873839,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -0,0 +1,59 @@\n+<?php\n+\n+namespace App\\Models;\n+\n+use Illuminate\\Database\\Eloquent\\Factories\\HasFactory;\n+use Illuminate\\Foundation\\Auth\\User as Authenticatable;\n+use Illuminate\\Notifications\\Notifiable;\n+use Spatie\\Permission\\Traits\\HasRoles;\n+\n+/**\n+ * @property-read \\Illuminate\\Notifications\\DatabaseNotificationCollection|\\Illuminate\\Notifications\\DatabaseNotification[] $notifications\n+ * @property-read \\Illuminate\\Notifications\\DatabaseNotificationCollection|\\Illuminate\\Notifications\\DatabaseNotification[] $unreadNotifications\n+ */\n+class User extends Authenticatable\n+{\n+    use HasFactory, Notifiable, HasRoles;\n+\n+    /**\n+     * The attributes that are mass assignable.\n+     *\n+     * @var list<string>\n+     */\n+    protected $fillable = [\n+        'name',\n+        'email',\n+        'prepared_text',\n+        'email_signature',\n+        'password',\n+        'google_client_id',\n+        'google_access_token',\n+        'google_client_password',\n+        'google_refresh_token',\n+        'google_token_expires_at',\n+    ];\n+\n+    /**\n+     * The attributes that should be hidden for serialization.\n+     *\n+     * @var list<string>\n+     */\n+    protected $hidden = [\n+        'password',\n+        'remember_token',\n+        'google_access_token',\n+        'google_client_password',\n+        'google_refresh_token',\n+    ];\n+\n+    /**\n+     * The attributes that should be cast.\n+     *\n+     * @return array<string, string>\n+     */\n+    protected $casts = [\n+        'email_verified_at' => 'datetime',\n+        'google_token_expires_at' => 'datetime',\n+        'password' => 'hashed',\n+    ];\n+}\n"
                 }
             ],
             "date": 1763648909569,
