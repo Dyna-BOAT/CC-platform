@@ -1,0 +1,18 @@
+{
+    "sourceFile": "app/Models/InvestitorGrupaRadova.php",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 0,
+            "patches": [
+                {
+                    "date": 1765374271368,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                }
+            ],
+            "date": 1765374271368,
+            "name": "Commit-0",
+            "content": "<?php\n\nnamespace App\\Models;\n\nuse Illuminate\\Database\\Eloquent\\Model;\n\nclass InvestitorGrupaRadova extends Model\n{\n\n\n    public function ugovoriInvestitora()\n    {\n        return $this->belongsToMany(UgovorInvestitor::class, 'ugovor_investitor_grupa_radova')\n            ->withPivot('pocetak_radova', 'avans')\n            ->withTimestamps();\n    }\n}\n"
+        }
+    ]
+}

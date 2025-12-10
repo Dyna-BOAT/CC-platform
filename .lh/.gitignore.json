@@ -3,7 +3,7 @@
     "activeCommit": 0,
     "commits": [
         {
-            "activePatchIndex": 5,
+            "activePatchIndex": 6,
             "patches": [
                 {
                     "date": 1765372971785,
@@ -28,6 +28,10 @@
                 {
                     "date": 1765373820032,
                     "content": "Index: \n===================================================================\n--- \n+++ \n@@ -0,0 +1,28 @@\n+*.log\n+.DS_Store\n+.env\n+.env.example\n+.env.backup\n+.env.production\n+.phpactor.json\n+.phpunit.result.cache\n+/.fleet\n+/.idea\n+/.nova\n+/.phpunit.cache\n+/.vscode\n+/.zed\n+\n+/auth.json\n+/node_modules\n+/public/build\n+/public/hot\n+/public/storage\n+/storage/*.key\n+/storage/pail\n+/vendor\n+Homestead.json\n+Homestead.yaml\n+Thumbs.db\n+\n+\n"
+                },
+                {
+                    "date": 1765374605312,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -24,34 +24,7 @@\n Homestead.json\n Homestead.yaml\n Thumbs.db\n \n-\n-*.log\n-.DS_Store\n .env\n-.env.example\n-.env.backup\n-.env.production\n-.phpactor.json\n-.phpunit.result.cache\n-/.fleet\n-/.idea\n-/.nova\n-/.phpunit.cache\n-/.vscode\n-/.zed\n-.history\n-.lh\n-/auth.json\n-/node_modules\n-/public/build\n-/public/hot\n-/public/storage\n-/storage/*.key\n-/storage/pail\n-/vendor\n-Homestead.json\n-Homestead.yaml\n-Thumbs.db\n-.history/.env_20251121131619\n-\n+.history/\n+.lh/.env*.json\n"
                 }
             ],
             "date": 1765372971785,
