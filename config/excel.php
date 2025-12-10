@@ -192,8 +192,8 @@ return [
         'htm'      => 'Html',
         'html'     => 'Html',
         'csv'      => 'Csv',
-
-        'pdf'      => 'Dompdf', // ili 'Mpdf', 'Tcpdf' po potrebi
+        'tsv'      => 'Csv',
+        'pdf'      => 'Dompdf',
 
         /*
         |--------------------------------------------------------------------------
@@ -204,7 +204,7 @@ return [
         | Available options: Excel::MPDF | Excel::TCPDF | Excel::DOMPDF
         |
         */
-        'pdf'      => Excel::DOMPDF,
+        
     ],
 
     /*
