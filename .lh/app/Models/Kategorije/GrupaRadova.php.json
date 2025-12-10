@@ -1,0 +1,26 @@
+{
+    "sourceFile": "app/Models/Kategorije/GrupaRadova.php",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 2,
+            "patches": [
+                {
+                    "date": 1765270534000,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                },
+                {
+                    "date": 1765270640573,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -0,0 +1,20 @@\n+<?php\n+namespace App\\Models\\Kategorije;\n+\n+use Illuminate\\Database\\Eloquent\\Model;\n+\n+class GrupaRadova extends Model\n+{\n+    protected $table = 'grupa_radovas';\n+\n+    protected $fillable = ['naziv', 'opis'];\n+\n+    public function vrsteRadova()\n+    {\n+        return $this->hasMany(VrstaRadova::class);\n+    }\n+    public function pozicijeRadova()\n+    {\n+        return $this->hasManyThrough(PozicijaRadova::class, VrstaRadova::class);\n+    }\n+}\n"
+                },
+                {
+                    "date": 1765271091853,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -17,24 +17,4 @@\n     {\n         return $this->hasManyThrough(PozicijaRadova::class, VrstaRadova::class);\n     }\n }\n-<?php\n-namespace App\\Models\\Kategorije;\n-\n-use Illuminate\\Database\\Eloquent\\Model;\n-\n-class GrupaRadova extends Model\n-{\n-    protected $table = 'grupa_radovas';\n-\n-    protected $fillable = ['naziv', 'opis'];\n-\n-    public function vrsteRadova()\n-    {\n-        return $this->hasMany(VrstaRadova::class);\n-    }\n-    public function pozicijeRadova()\n-    {\n-        return $this->hasManyThrough(PozicijaRadova::class, VrstaRadova::class);\n-    }\n-}\n"
+                }
+            ],
+            "date": 1765270533999,
+            "name": "Commit-0",
+            "content": "<?php\nnamespace App\\Models\\Kategorije;\n\nuse Illuminate\\Database\\Eloquent\\Model;\n\nclass GrupaRadova extends Model\n{\n    protected $table = 'grupa_radovas';\n\n    protected $fillable = ['naziv', 'opis'];\n\n    public function vrsteRadova()\n    {\n        return $this->hasMany(VrstaRadova::class);\n    }\n    public function pozicijeRadova()\n    {\n        return $this->hasManyThrough(PozicijaRadova::class, VrstaRadova::class);\n    }\n}\n"
+        }
+    ]
+}

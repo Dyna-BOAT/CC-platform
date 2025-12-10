@@ -1,0 +1,58 @@
+{
+    "sourceFile": "app/Models/VrstaRadova.php",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 10,
+            "patches": [
+                {
+                    "date": 1764074582268,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                },
+                {
+                    "date": 1764075009731,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -0,0 +1,22 @@\n+<?php\n+\n+namespace App\\Models;\n+\n+use Illuminate\\Database\\Eloquent\\Model;\n+\n+class VrstaRadova extends Model\n+{\n+    protected $table = 'vrsta_radovas';\n+\n+    protected $fillable = ['grupa_radova_id', 'naziv', 'opis'];\n+\n+    public function grupa()\n+    {\n+        return $this->belongsTo(GrupaRadova::class, 'grupa_radova_id');\n+    }\n+\n+    public function pozicije()\n+    {\n+        return $this->hasMany(PozicijaRadova::class);\n+    }\n+}\n"
+                },
+                {
+                    "date": 1764075330977,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -0,0 +1,22 @@\n+<?php\n+\n+namespace App\\Models;\n+\n+use Illuminate\\Database\\Eloquent\\Model;\n+\n+class VrstaRadova extends Model\n+{\n+    protected $table = 'vrsta_radovas';\n+\n+    protected $fillable = ['grupa_radova_id', 'naziv', 'opis'];\n+\n+    public function grupa()\n+    {\n+        return $this->belongsTo(GrupaRadova::class, 'grupa_radova_id');\n+    }\n+\n+    public function pozicije()\n+    {\n+        return $this->hasMany(PozicijaRadova::class);\n+    }\n+}\n"
+                },
+                {
+                    "date": 1764075415573,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -0,0 +1,22 @@\n+<?php\n+\n+namespace App\\Models;\n+\n+use Illuminate\\Database\\Eloquent\\Model;\n+\n+class VrstaRadova extends Model\n+{\n+    protected $table = 'vrsta_radovas';\n+\n+    protected $fillable = ['grupa_radova_id', 'naziv', 'opis'];\n+\n+    public function grupa()\n+    {\n+        return $this->belongsTo(GrupaRadova::class, 'grupa_radova_id');\n+    }\n+\n+    public function pozicije()\n+    {\n+        return $this->hasMany(PozicijaRadova::class);\n+    }\n+}\n"
+                },
+                {
+                    "date": 1764149739687,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -18,71 +18,13 @@\n     public function pozicije()\n     {\n         return $this->hasMany(PozicijaRadova::class);\n     }\n-}\n-<?php\n \n-namespace App\\Models;\n-\n-use Illuminate\\Database\\Eloquent\\Model;\n-\n-class VrstaRadova extends Model\n-{\n-    protected $table = 'vrsta_radovas';\n-\n-    protected $fillable = ['grupa_radova_id', 'naziv', 'opis'];\n-\n-    public function grupa()\n+    public function listePonuda()\n     {\n-        return $this->belongsTo(GrupaRadova::class, 'grupa_radova_id');\n+        return $this->belongsToMany(\n+            ListaPonuda::class,\n+            'lista_ponuda_pozicije_radova'\n+        );\n     }\n-\n-    public function pozicije()\n-    {\n-        return $this->hasMany(PozicijaRadova::class);\n-    }\n }\n-<?php\n-\n-namespace App\\Models;\n-\n-use Illuminate\\Database\\Eloquent\\Model;\n-\n-class VrstaRadova extends Model\n-{\n-    protected $table = 'vrsta_radovas';\n-\n-    protected $fillable = ['grupa_radova_id', 'naziv', 'opis'];\n-\n-    public function grupa()\n-    {\n-        return $this->belongsTo(GrupaRadova::class, 'grupa_radova_id');\n-    }\n-\n-    public function pozicije()\n-    {\n-        return $this->hasMany(PozicijaRadova::class);\n-    }\n-}\n-<?php\n-\n-namespace App\\Models;\n-\n-use Illuminate\\Database\\Eloquent\\Model;\n-\n-class VrstaRadova extends Model\n-{\n-    protected $table = 'vrsta_radova';\n-\n-    protected $fillable = ['grupa_radova_id', 'naziv', 'opis'];\n-\n-    public function grupa()\n-    {\n-        return $this->belongsTo(GrupaRadova::class, 'grupa_radova_id');\n-    }\n-\n-    public function pozicije()\n-    {\n-        return $this->hasMany(PozicijaRadova::class);\n-    }\n-}\n"
+                },
+                {
+                    "date": 1764149757906,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -21,10 +21,10 @@\n     }\n \n     public function listePonuda()\n     {\n-        return $this->belongsToMany(\n-            ListaPonuda::class,\n-            'lista_ponuda_pozicije_radova'\n-        );\n+    return $this->belongsToMany(\n+        ListaPonuda::class,\n+        'lista_ponuda_vrste_radova'\n+    );\n     }\n }\n"
+                },
+                {
+                    "date": 1764153535713,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -0,0 +1,32 @@\n+<?php\n+\n+namespace App\\Models;\n+\n+use Illuminate\\Database\\Eloquent\\Model;\n+\n+class VrstaRadova extends Model\n+{\n+    protected $table = 'vrsta_radovas';\n+\n+    protected $fillable = ['grupa_radova_id', 'naziv', 'opis'];\n+\n+    public function grupa()\n+    {\n+        return $this->belongsTo(GrupaRadova::class, 'grupa_radova_id');\n+    }\n+\n+    public function pozicije()\n+    {\n+        return $this->hasMany(PozicijaRadova::class);\n+    }\n+\n+    public function listePonuda()\n+    {\n+    return $this->belongsToMany(\n+        ListaPonuda::class,\n+        'lista_ponuda_vrste_radova'\n+         'lista_ponuda_id', \n+            'grupa_radova_id'\n+    );\n+    }\n+}\n"
+                },
+                {
+                    "date": 1764153606674,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -24,39 +24,9 @@\n     {\n     return $this->belongsToMany(\n         ListaPonuda::class,\n         'lista_ponuda_vrste_radova'\n-         'lista_ponuda_id', \n-            'grupa_radova_id'\n+         'lista_ponuda_id',\n+        'grupa_radova_id'\n     );\n     }\n }\n-<?php\n-\n-namespace App\\Models;\n-\n-use Illuminate\\Database\\Eloquent\\Model;\n-\n-class VrstaRadova extends Model\n-{\n-    protected $table = 'vrsta_radovas';\n-\n-    protected $fillable = ['grupa_radova_id', 'naziv', 'opis'];\n-\n-    public function grupa()\n-    {\n-        return $this->belongsTo(GrupaRadova::class, 'grupa_radova_id');\n-    }\n-\n-    public function pozicije()\n-    {\n-        return $this->hasMany(PozicijaRadova::class);\n-    }\n-\n-    public function listePonuda()\n-    {\n-    return $this->belongsToMany(\n-        ListaPonuda::class,\n-        'lista_ponuda_vrste_radova'\n-    );\n-    }\n-}\n"
+                },
+                {
+                    "date": 1764153629115,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -23,10 +23,10 @@\n     public function listePonuda()\n     {\n     return $this->belongsToMany(\n         ListaPonuda::class,\n-        'lista_ponuda_vrste_radova'\n+        'lista_ponuda_vrste_radova',\n          'lista_ponuda_id',\n-        'grupa_radova_id'\n+        'vrsta_radova_id'\n     );\n     }\n }\n"
+                },
+                {
+                    "date": 1764153639033,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -0,0 +1,32 @@\n+<?php\n+\n+namespace App\\Models;\n+\n+use Illuminate\\Database\\Eloquent\\Model;\n+\n+class VrstaRadova extends Model\n+{\n+    protected $table = 'vrsta_radovas';\n+\n+    protected $fillable = ['grupa_radova_id', 'naziv', 'opis'];\n+\n+    public function grupa()\n+    {\n+        return $this->belongsTo(GrupaRadova::class, 'grupa_radova_id');\n+    }\n+\n+    public function pozicije()\n+    {\n+        return $this->hasMany(PozicijaRadova::class);\n+    }\n+\n+    public function listePonuda()\n+    {\n+    return $this->belongsToMany(\n+        ListaPonuda::class,\n+        'lista_ponuda_vrste_radova',\n+        'lista_ponuda_id',\n+        'vrsta_radova_id'\n+    );\n+    }\n+}\n"
+                },
+                {
+                    "date": 1764163678689,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -29,36 +29,4 @@\n         'vrsta_radova_id'\n     );\n     }\n }\n-<?php\n-\n-namespace App\\Models;\n-\n-use Illuminate\\Database\\Eloquent\\Model;\n-\n-class VrstaRadova extends Model\n-{\n-    protected $table = 'vrsta_radovas';\n-\n-    protected $fillable = ['grupa_radova_id', 'naziv', 'opis'];\n-\n-    public function grupa()\n-    {\n-        return $this->belongsTo(GrupaRadova::class, 'grupa_radova_id');\n-    }\n-\n-    public function pozicije()\n-    {\n-        return $this->hasMany(PozicijaRadova::class);\n-    }\n-\n-    public function listePonuda()\n-    {\n-    return $this->belongsToMany(\n-        ListaPonuda::class,\n-        'lista_ponuda_vrste_radova',\n-         'lista_ponuda_id',\n-        'vrsta_radova_id'\n-    );\n-    }\n-}\n"
+                }
+            ],
+            "date": 1764074582268,
+            "name": "Commit-0",
+            "content": "<?php\n\nnamespace App\\Models;\n\nuse Illuminate\\Database\\Eloquent\\Model;\n\nclass VrstaRadova extends Model\n{\n    protected $table = 'vrsta_radova';\n\n    protected $fillable = ['grupa_radova_id', 'naziv', 'opis'];\n\n    public function grupa()\n    {\n        return $this->belongsTo(GrupaRadova::class, 'grupa_radova_id');\n    }\n\n    public function pozicije()\n    {\n        return $this->hasMany(PozicijaRadova::class);\n    }\n}\n"
+        }
+    ]
+}

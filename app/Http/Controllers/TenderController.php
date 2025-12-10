@@ -1,0 +1,297 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Adapter\TenderStorage;
+use App\Models\Tender;
+use App\Models\TenderDocument;
+use App\Models\TenderPonuda;
+use Exception;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+
+class TenderController extends Controller
+{
+    public function index(Request $request)
+    {
+        $query = Tender::query();
+
+        if ($request->filled('statusFilter')) {
+            $query->where('status', $request->statusFilter);
+        }
+        $tenders = $query->orderBy('rok_za_predaju', 'desc')->with('teamMembers')->get();
+        $config = Tender::where('name', 'CONFIG')->first();
+        $statusFilter = $request->input('statusFilter', '');
+
+        return view('tenders.index', compact('tenders', 'config', 'statusFilter'));
+    }
+
+    public function uploadTenderskaPonuda($tenderId)
+    {
+        $tender = Tender::with('ponuda')->find($tenderId);
+
+        return view('tenders.formaPonuda', compact('tender'));
+    }
+
+    public function uploadPonuda(Request $request)
+    {
+        $request->validate([
+            'tender_id' => 'required|exists:tenders,id',
+            'vrednost' => 'nullable|numeric',
+            'pocetak_radova' => 'nullable|date',
+            'files.*' => 'required|file|max:512000', // ~500MB
+        ]);
+
+        $tender = Tender::findOrFail($request->tender_id);
+
+        $lastVersion = TenderPonuda::where('tender_id', $tender->id)->max('verzija_br') ?? 0;
+        $nextVersion = $lastVersion + 1;
+
+        $ponuda = TenderPonuda::create([
+            'tender_id' => $tender->id,
+            'user_id' => Auth::id(),
+            'verzija_br' => $nextVersion,
+            'vrednost' => $request->vrednost,
+            'pocetak_radova' => $request->pocetak_radova,
+            'datum_predavanja' => $request->datum_predavanja,
+        ]);
+
+        // dd($ponuda->id);
+        $folderPath = 'Tenderi/' . $tender->name . '/TenderskePonude/' . $ponuda->name;
+        $tenderStorage = new \App\Http\Adapter\TenderStorage();
+
+        if ($request->hasFile('files')) {
+            foreach ($request->file('files') as $file) {
+                $uploaded = $tenderStorage->uploadFile($folderPath, $file);
+
+                TenderDocument::create([
+                    'tender_id' => $tender->id,
+                    'tender_ponuda_id' => $ponuda->id,
+                    'folder_id' => $uploaded['folder_id'],
+                    'file_id' => $uploaded['file_id'],
+                    'name' => $uploaded['name'],
+                    'path' => $folderPath,
+                    'link' => 'https://drive.google.com/file/d/' . $uploaded['file_id'] . '/view',
+                ]);
+            }
+        }
+
+        return back()->with('success', 'Ponuda uspešno uploadovana.');
+    }
+
+
+    public function createFolder(Request $request)
+    {
+        $folderName = trim($request->folder_name);
+        $currentPath = trim($request->current_path ?? '');
+
+        $newFolderPath = $currentPath
+            ? $currentPath . '/' . $folderName
+            : $folderName;
+        try {
+            $storage = new TenderStorage();
+            $storage->createFolder($newFolderPath);
+
+            return redirect()
+                ->back()
+                ->with('success', 'Folder uspešno kreiran.');
+        } catch (Exception $e) {
+            return redirect()
+                ->back()
+                ->with('error', 'Greška pri kreiranju foldera: ' . $e->getMessage());
+        }
+    }
+
+    public function deleteFolder(Request $request)
+    {
+        $request->validate([
+            'folder_path' => 'required|string',
+        ]);
+
+        try {
+            $storage = new TenderStorage();
+            $storage->deleteFolder($request->folder_path);
+
+            return back()->with('success', 'Folder uspešno obrisan.');
+        } catch (Exception $e) {
+            return back()->with('error', 'Greška pri brisanju foldera: ' . $e->getMessage());
+        }
+    }
+
+    public function uploadFile(Request $request)
+    {
+        $request->validate([
+            'tender_id' => 'required|exists:tenders,id',
+            'files.*' => 'required|file', // 20MB
+        ]);
+
+        $tender = Tender::findOrFail($request->tender_id);
+        $tenderStorage = new TenderStorage();
+
+        $currentPath = trim($request->current_path ?? '', '/');
+
+        if (str_starts_with($currentPath, 'Tenderi/')) {
+            $currentPath = substr($currentPath, strlen('Tenderi/'));
+        }
+
+        $folderPath = 'Tenderi/' . $tender->naziv;
+        if ($currentPath !== '') {
+            $folderPath .= '/' . $currentPath;
+        }
+        $folderPath = trim($folderPath, '/');
+
+        foreach ($request->file('files') as $file) {
+
+            $uploaded = $tenderStorage->uploadFile($folderPath, $file);
+
+            TenderDocument::create([
+                // 'tender_ponuda_id' => '', //prazno je za manuelni uplaod ne krozfromu
+                'tender_id' => $tender->id,
+                'folder_id' => $uploaded['folder_id'],
+                'file_id' => $uploaded['file_id'],
+                'name' => $uploaded['name'],
+                'path' => $folderPath,
+                'link' => 'https://drive.google.com/file/d/' . $uploaded['file_id'] . '/view',
+            ]);
+        }
+
+        return back()->with('success', 'Dokumenti uspešno uploadovani.');
+    }
+
+    // --- Brisanje fajla ---
+    public function deleteFile(Request $request)
+    {
+        $request->validate([
+            'file_path' => 'required|string',
+        ]);
+
+        try {
+            $storage = new TenderStorage();
+            $storage->deleteFile($request->file_path);
+
+            return back()->with('success', 'Fajl uspešno obrisan.');
+        } catch (Exception $e) {
+            return back()->with('error', 'Greška pri brisanju fajla: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Store a newly created resource in storage.
+     */
+    public function store(Request $request)
+    {
+        // dd($request);
+        Tender::create($request->all());
+
+        return redirect()->route('tenders.index')
+            ->with('success', 'Tender created successfully.');
+    }
+
+    /**
+     * Display the specified resource.
+     */
+    public function show(Tender $tender)
+    {
+        //
+    }
+
+    /**
+     * Show the form for editing the specified resource.
+     */
+    public function edit(Tender $tender)
+    {
+        //
+    }
+
+    /**
+     * Update the specified resource in storage.
+     */
+    public function update(Request $request, Tender $tender)
+    {
+        $data = $request->all();
+        // dd($data);
+        try {
+            $tender->update($data);
+        } catch (Exception $e) {
+            dd($e->getMessage());
+        }
+
+        return redirect()->route('tenders.index')
+            ->with('success', 'Lista Tendera je ažurirana.');
+    }
+
+    /**
+     * Remove the specified resource from storage.
+     */
+    public function destroy(Tender $tender)
+    {
+        //
+    }
+
+    public function folder(Tender $tender, $path = '')
+    {
+        if (!auth()->check()) {
+            abort(403, "Nemate pristup ovom folderu.");
+        }
+
+        $storage = new \App\Http\Adapter\TenderStorage();
+
+        $currentPath = trim($path, '/');
+
+        // Ako nema path, kreiraj folder za tender
+        if (!$currentPath) {
+            $currentPath = $storage->getOrCreateTenderFolder($tender->name);
+        } else {
+            // Kreiraj sve foldere u putanji ako ne postoje
+            $segments = explode('/', $currentPath);
+            $parent = '';
+            foreach ($segments as $segment) {
+                $parent = $parent ? $parent . '/' . $segment : $segment;
+                $storage->createFolder($parent);
+            }
+        }
+
+        // Dohvati sadržaj
+        $contents = collect($storage->listContents($currentPath, false));
+        // dd($contents);
+        $folders = $contents->filter(fn($item) => $item->type() === 'dir')
+            ->map(fn($dir) => [
+                'name' => basename($dir->path()),
+                'path' => $dir->path(),
+                'link' => '#',
+                'last_modified' => isset($dir->lastModified) ? \Carbon\Carbon::createFromTimestamp($dir->lastModified) : null,
+            ])->values()->toArray() ?? [];
+
+        // Dokumenti / fajlovi
+        $documents = $contents->filter(fn($item) => $item->type() === 'file')
+            ->map(fn($file) => [
+                'name' => basename($file->path()),
+                'path' => $file->path(),
+                'link' => 'https://drive.google.com/file/d/' . ($file->extraMetadata()['id'] ?? '#') . '/view'  ?? '#',
+                'last_modified' => isset($file->lastModified) ? \Carbon\Carbon::createFromTimestamp($file->lastModified) : null,
+            ])->values()->toArray() ?? [];
+
+        return view('tenders.folder', compact('tender', 'currentPath', 'folders', 'documents'));
+    }
+
+
+
+    /**
+     * Proveri i kreiraj folder za tender ako ne postoji.
+     */
+    private function ensureTenderFolder($tender, $disk)
+    {
+        $rootFolderName = 'Tenderi';
+
+        $rootDirs = collect($disk->directories(''))->map(fn($d) => basename($d));
+        if (!$rootDirs->contains($rootFolderName)) {
+            $disk->createDir($rootFolderName);
+        }
+
+        $tenderFolderName = $tender->name;
+        $tenderDirs = collect($disk->directories($rootFolderName))->map(fn($d) => basename($d));
+        if (!$tenderDirs->contains($tenderFolderName)) {
+            $disk->createDir($rootFolderName . '/' . $tenderFolderName);
+        }
+    }
+}

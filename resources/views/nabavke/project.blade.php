@@ -1,0 +1,128 @@
+@extends('layouts.app')
+@include('layouts.navigation')
+@section('content')
+<div class="" style="background-color:#f8f9fa">
+    <h2>Plan nabavka za projekat #{{ $projectId }}</h2>
+
+    <form method="POST" action="{{ route('plan-nabavkas.update', $projectId) }}">
+        @csrf
+        @method('PUT')
+
+        <table class="table table-bordered table-striped" >
+            <thead>
+                <tr>
+                    <th>Pozicija</th>
+                    <th>Naziv materijala</th>
+                    <th>Opis</th>
+                    <th>Jedinica mere</th>
+                    <th>Proverene količine</th>
+                    <th>Partner</th>
+                    <th>Poručeno</th>
+                    <th>Planirano</th>
+                    <th>Status</th>
+                    <th>Aktuelno</th>
+                    <th>Datum izrade</th>
+                    <th>Cena/Jed.</th>
+                    <th>Bez PDV</th>
+                    <th>Valuta</th>
+                    <th>Plaćeno</th>
+                    <th>Ostalo za uplatu</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach($plans as $plan)
+                <tr>
+                    <td>
+                        <input type="number" name="plans[{{ $plan->id }}][pozicija_predmera]" value="{{ $plan->pozicija_predmera }}" class="form-control">
+                    </td>
+                    <td>
+                        <input type="text" name="plans[{{ $plan->id }}][naziv_materijala]" value="{{ $plan->naziv_materijala }}" class="form-control">
+                    </td>
+                    <td>
+                        <input type="text" name="plans[{{ $plan->id }}][opis_materijala]" value="{{ $plan->opis_materijala }}" class="form-control">
+                    </td>
+                    <td>
+                        <input type="text" name="plans[{{ $plan->id }}][jedinica_mere]" value="{{ $plan->jedinica_mere }}" class="form-control">
+                    </td>
+                    <td>
+                        <input type="number" step="0.01" name="plans[{{ $plan->id }}][proverene_kolicine]" value="{{ $plan->proverene_kolicine }}" class="form-control">
+                    </td>
+                    <td>
+                        <select name="plans[{{ $plan->id }}][poslovni_partner_id]" class="form-control">
+                            @foreach(\App\Models\PoslovniPartner::all() as $partner)
+                            <option value="{{ $partner->id }}" {{ $plan->poslovni_partner_id == $partner->id ? 'selected' : '' }}>
+                                {{ $partner->name }}
+                            </option>
+                            @endforeach
+                        </select>
+                    </td>
+                    <td><input type="number" step="0.01" name="plans[{{ $plan->id }}][poruceno]" value="{{ $plan->poruceno }}" class="form-control"></td>
+                    <td><input type="number" step="0.01" name="plans[{{ $plan->id }}][planirano]" value="{{ $plan->planirano }}" class="form-control"></td>
+                    <td>
+                        <select name="plans[{{ $plan->id }}][status]" class="form-control">
+                            @foreach(['Poruceno','Planirano','Isporuceno','Otkazano'] as $status)
+                            <option value="{{ $status }}" {{ $plan->status == $status ? 'selected' : '' }}>{{ $status }}</option>
+                            @endforeach
+                        </select>
+                    </td>
+                    <td>
+                        <input type="checkbox" name="plans[{{ $plan->id }}][aktuelno]" value="1" {{ $plan->aktuelno ? 'checked' : '' }}>
+                    </td>
+                    <td><input type="date" name="plans[{{ $plan->id }}][datum_izrade]" value="{{ $plan->datum_izrade }}" class="form-control"></td>
+                    <td><input type="number" step="0.01" name="plans[{{ $plan->id }}][jedinica_cena]" value="{{ $plan->jedinica_cena }}" class="form-control"></td>
+                    <td>
+                        <input type="checkbox" name="plans[{{ $plan->id }}][bez_pdv]" value="1" {{ $plan->bez_pdv ? 'checked' : '' }}>
+                    </td>
+                    <td><input type="text" name="plans[{{ $plan->id }}][valuta]" value="{{ $plan->valuta }}" class="form-control"></td>
+                    <td><input type="number" step="0.01" name="plans[{{ $plan->id }}][placeno]" value="{{ $plan->placeno }}" class="form-control"></td>
+                    <td><input type="number" step="0.01" name="plans[{{ $plan->id }}][ostalo_za_uplatu]" value="{{ $plan->ostalo_za_uplatu }}" class="form-control"></td>
+                </tr>
+                @endforeach
+                <tr class="table-success">
+                    <td><input type="number" name="new[pozicija_predmera]" class="form-control"></td>
+                    <td><input type="text" name="new[naziv_materijala]" class="form-control"></td>
+                    <td><input type="text" name="new[opis_materijala]" class="form-control"></td>
+                    <td><input type="text" name="new[jedinica_mere]" class="form-control"></td>
+                    <td><input type="number" step="0.01" name="new[proverene_kolicine]" class="form-control"></td>
+
+                    <td>
+                        <select name="new[poslovni_partner_id]" class="form-control">
+                            <option value="">-- Odaberi --</option>
+                            @foreach(\App\Models\PoslovniPartner::all() as $partner)
+                            <option value="{{ $partner->id }}">{{ $partner->name }}</option>
+                            @endforeach
+                        </select>
+                    </td>
+
+                    <td><input type="number" step="0.01" name="new[poruceno]" class="form-control"></td>
+                    <td><input type="number" step="0.01" name="new[planirano]" class="form-control"></td>
+
+                    <td>
+                        <select name="new[status]" class="form-control">
+                            <option value="">--</option>
+                            @foreach(['Poruceno','Planirano','Isporuceno','Otkazano'] as $status)
+                            <option value="{{ $status }}">{{ $status }}</option>
+                            @endforeach
+                        </select>
+                    </td>
+
+                    <td><input type="checkbox" name="new[aktuelno]" value="1" checked></td>
+                    <td><input type="date" name="new[datum_izrade]" class="form-control"></td>
+                    <td><input type="number" step="0.01" name="new[jedinica_cena]" class="form-control"></td>
+                    <td><input type="checkbox" name="new[bez_pdv]" value="1"></td>
+                    <td><input type="text" name="new[valuta]" class="form-control"></td>
+                    <td><input type="number" step="0.01" name="new[placeno]" class="form-control"></td>
+                    <td><input type="number" step="0.01" name="new[ostalo_za_uplatu]" class="form-control"></td>
+                </tr>
+            </tbody>
+        </table>
+
+        <button type="submit" class="btn btn-primary mt-3">Sačuvaj izmene</button>
+    </form>
+</div>
+<style>
+td{
+    min-width: 150px;
+}
+</style>
+@endsection

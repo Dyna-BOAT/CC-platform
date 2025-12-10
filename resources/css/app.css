@@ -1,0 +1,15 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+.folder-item {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 250px;
+    display: inline-block;
+    margin-top: 4px;
+    margin-bottom: 4px;
+    border-top: 1px solid blue;
+    border-bottom: 1px solid blue;
+}

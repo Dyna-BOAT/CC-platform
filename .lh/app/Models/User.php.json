@@ -1,0 +1,22 @@
+{
+    "sourceFile": "app/Models/User.php",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 1,
+            "patches": [
+                {
+                    "date": 1763648909569,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                },
+                {
+                    "date": 1763648921407,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -23,9 +23,9 @@\n     protected $fillable = [\n         'name',\n         'email',\n         'prepared_text',\n-        'email_siganature'\n+        'email_siganature',\n         'password',\n         'google_client_id',\n         'google_access_token',\n         'google_client_password',\n"
+                }
+            ],
+            "date": 1763648909569,
+            "name": "Commit-0",
+            "content": "<?php\n\nnamespace App\\Models;\n\nuse Illuminate\\Database\\Eloquent\\Factories\\HasFactory;\nuse Illuminate\\Foundation\\Auth\\User as Authenticatable;\nuse Illuminate\\Notifications\\Notifiable;\nuse Spatie\\Permission\\Traits\\HasRoles;\n\n/**\n * @property-read \\Illuminate\\Notifications\\DatabaseNotificationCollection|\\Illuminate\\Notifications\\DatabaseNotification[] $notifications\n * @property-read \\Illuminate\\Notifications\\DatabaseNotificationCollection|\\Illuminate\\Notifications\\DatabaseNotification[] $unreadNotifications\n */\nclass User extends Authenticatable\n{\n    use HasFactory, Notifiable, HasRoles;\n\n    /**\n     * The attributes that are mass assignable.\n     *\n     * @var list<string>\n     */\n    protected $fillable = [\n        'name',\n        'email',\n        'prepared_text',\n        'email_siganature'\n        'password',\n        'google_client_id',\n        'google_access_token',\n        'google_client_password',\n        'google_refresh_token',\n        'google_token_expires_at',\n    ];\n\n    /**\n     * The attributes that should be hidden for serialization.\n     *\n     * @var list<string>\n     */\n    protected $hidden = [\n        'password',\n        'remember_token',\n        'google_access_token',\n        'google_client_password',\n        'google_refresh_token',\n    ];\n\n    /**\n     * The attributes that should be cast.\n     *\n     * @return array<string, string>\n     */\n    protected function casts(): array\n    {\n        return [\n            'email_verified_at' => 'datetime',\n            'google_token_expires_at' => 'datetime',\n            'password' => 'hashed',\n        ];\n    }\n}\n"
+        }
+    ]
+}

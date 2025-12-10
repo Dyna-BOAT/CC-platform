@@ -1,0 +1,56 @@
+<?php
+
+namespace App\Models;
+
+// use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Notifications\Notifiable;
+use Illuminate\Database\Eloquent\Model;
+
+class Project extends Model
+{
+    use Notifiable, HasFactory;
+
+    /**
+     * The attributes that are mass assignable.
+     *
+     * @var list<string>
+     */
+    protected $fillable = [
+        'name',
+        'zavodni_broj',
+        'tender_id',
+        'drzava',
+        'grad',
+        'adresa',
+        'investitor',
+        'projektant',
+        'izvodjac_radova',
+        'status',
+        'email',
+        'password',
+        'google_client_id',
+        'google_client_secret',
+        'google_refresh_token',
+        'google_folder_id',
+    ];
+
+    public function folders()
+    {
+        // return $this->hasMany(StructureFolder::class);
+        return $this->hasMany(ProjectFolder::class);
+    }
+    public function communicationPlan()
+    {
+        return $this->hasMany(CommunicationPlan::class, 'project_id');
+    }
+    public function tender()
+    {
+        return $this->belongsTo(Tender::class);
+    }
+    public function ugovorInvestitore()
+    {
+        return $this->hasMany(UgovorInvestitor::class, 'id');
+    }
+    
+}

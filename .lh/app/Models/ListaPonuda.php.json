@@ -1,0 +1,26 @@
+{
+    "sourceFile": "app/Models/ListaPonuda.php",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 2,
+            "patches": [
+                {
+                    "date": 1763642159993,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                },
+                {
+                    "date": 1764148178414,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -58,5 +58,17 @@\n     {\n         return $this->hasMany(PonudaDokument::class, 'lista_ponuda_id');\n     }\n \n- \n\\ No newline at end of file\n+    public function grupa_radova()\n+    {\n+        return $this->belongsTo(GrupaRadova::class, 'grupa_radova');   \n+    }\n+    public function vrsta_radova()\n+    {\n+        return $this->belongsTo(VrstaRadova::class, 'vrsta_radova');   \n+    }\n+    public function pozicija_radova()\n+    {\n+        return $this->belongsTo(PozicijaRadova::class, 'pozicija_radova');   \n+    }\n+}\n"
+                },
+                {
+                    "date": 1764149696565,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -64,11 +64,11 @@\n         return $this->belongsTo(GrupaRadova::class, 'grupa_radova');   \n     }\n     public function vrsta_radova()\n     {\n-        return $this->belongsTo(VrstaRadova::class, 'vrsta_radova');   \n+        return $this->belongsToMany(VrstaRadova::class, 'lista_ponuda_vrste_radova');   \n     }\n     public function pozicija_radova()\n     {\n-        return $this->belongsTo(PozicijaRadova::class, 'pozicija_radova');   \n+        return $this->belongsTo(PozicijaRadova::class, 'lista_ponuda_pozicije_radova');   \n     }\n }\n"
+                }
+            ],
+            "date": 1763642159993,
+            "name": "Commit-0",
+            "content": "<?php\n\nnamespace App\\Models;\n\nuse Illuminate\\Database\\Eloquent\\Factories\\HasFactory;\nuse Illuminate\\Database\\Eloquent\\Model;\n\nclass ListaPonuda extends Model\n{\n    use HasFactory;\n\n    protected $table = 'lista_ponudas';\n\n    protected $fillable = [\n        'tender_id',\n        'project_id',\n        'user_id',\n        'finalna',\n        'plan_ugovaranja_id',\n        'poslovni_partner_id',\n        'naziv_ponudjaca',\n        'grupa_radova',\n        'razlog_odbijanja',\n        'vrednost_radova',\n    ];\n\n    public function planUgovaranja()\n    {\n        return $this->belongsTo(PlanUgovaranja::class, 'plan_ugovaranja_id');\n    }\n\n    public function poslovniPartner()\n    {\n        return $this->belongsTo(PoslovniPartner::class, 'poslovni_partner_id');\n    }\n\n    public function user()\n    {\n        return $this->belongsTo(User::class, 'user_id');\n    }\n\n    public function project()\n    {\n        return $this->belongsTo(Project::class, 'project_id');\n    }\n\n    public function evoluacije()\n    {\n        return $this->hasMany(EvoluacijePonuda::class, 'lista_ponuda_id');\n    }\n\n    public function dinamikaIzvodjenja()\n    {\n        return $this->hasMany(DinamikaIzvodjenja::class, 'lista_ponuda_id');\n    }\n\n    public function documents()\n    {\n        return $this->hasMany(PonudaDokument::class, 'lista_ponuda_id');\n    }\n}\n"
+        }
+    ]
+}

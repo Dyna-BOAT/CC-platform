@@ -1,0 +1,26 @@
+{
+    "sourceFile": "config/services.php",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 2,
+            "patches": [
+                {
+                    "date": 1763645155722,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                },
+                {
+                    "date": 1763646525983,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -0,0 +1,43 @@\n+<?php\n+\n+return [\n+\n+    /*\n+    |--------------------------------------------------------------------------\n+    | Third Party Services\n+    |--------------------------------------------------------------------------\n+    |\n+    | This file is for storing the credentials for third party services such\n+    | as Mailgun, Postmark, AWS and more. This file provides the de facto\n+    | location for this type of information, allowing packages to have\n+    | a conventional file to locate the various service credentials.\n+    |\n+    */\n+\n+    'postmark' => [\n+        'token' => env('POSTMARK_TOKEN'),\n+    ],\n+\n+    'resend' => [\n+        'key' => env('RESEND_KEY'),\n+    ],\n+\n+    'ses' => [\n+        'key' => env('AWS_ACCESS_KEY_ID'),\n+        'secret' => env('AWS_SECRET_ACCESS_KEY'),\n+        'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),\n+    ],\n+\n+    'slack' => [\n+        'notifications' => [\n+            'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),\n+            'channel' => env('SLACK_BOT_USER_DEFAULT_CHANNEL'),\n+        ],\n+    ],\n+    'google' => [\n+        'client_id' => env('GOOGLE_CLIENT_ID'),\n+        'client_secret' => env('GOOGLE_CLIENT_SECRET'),\n+        'redirect' => env('GOOGLE_REDIRECT_URI'),\n+    ],\n+\n+];\n"
+                },
+                {
+                    "date": 1763646574565,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -0,0 +1,43 @@\n+<?php\n+\n+return [\n+\n+    /*\n+    |--------------------------------------------------------------------------\n+    | Third Party Services\n+    |--------------------------------------------------------------------------\n+    |\n+    | This file is for storing the credentials for third party services such\n+    | as Mailgun, Postmark, AWS and more. This file provides the de facto\n+    | location for this type of information, allowing packages to have\n+    | a conventional file to locate the various service credentials.\n+    |\n+    */\n+\n+    'postmark' => [\n+        'token' => env('POSTMARK_TOKEN'),\n+    ],\n+\n+    'resend' => [\n+        'key' => env('RESEND_KEY'),\n+    ],\n+\n+    'ses' => [\n+        'key' => env('AWS_ACCESS_KEY_ID'),\n+        'secret' => env('AWS_SECRET_ACCESS_KEY'),\n+        'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),\n+    ],\n+\n+    'slack' => [\n+        'notifications' => [\n+            'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),\n+            'channel' => env('SLACK_BOT_USER_DEFAULT_CHANNEL'),\n+        ],\n+    ],\n+    'google' => [\n+        'client_id' => env('GOOGLE_CLIENT_ID'),\n+        'client_secret' => env('GOOGLE_CLIENT_SECRET'),\n+        'redirect' => env('GOOGLE_REDIRECT_URI'),\n+    ],\n+\n+];\n"
+                }
+            ],
+            "date": 1763645155722,
+            "name": "Commit-0",
+            "content": "<?php\n\nreturn [\n\n    /*\n    |--------------------------------------------------------------------------\n    | Third Party Services\n    |--------------------------------------------------------------------------\n    |\n    | This file is for storing the credentials for third party services such\n    | as Mailgun, Postmark, AWS and more. This file provides the de facto\n    | location for this type of information, allowing packages to have\n    | a conventional file to locate the various service credentials.\n    |\n    */\n\n    'postmark' => [\n        'token' => env('POSTMARK_TOKEN'),\n    ],\n\n    'resend' => [\n        'key' => env('RESEND_KEY'),\n    ],\n\n    'ses' => [\n        'key' => env('AWS_ACCESS_KEY_ID'),\n        'secret' => env('AWS_SECRET_ACCESS_KEY'),\n        'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),\n    ],\n\n    'slack' => [\n        'notifications' => [\n            'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),\n            'channel' => env('SLACK_BOT_USER_DEFAULT_CHANNEL'),\n        ],\n    ],\n    'gmail' => [\n        'client_id' => env('GOOGLE_CLIENT_ID'),\n        'client_secret' => env('GOOGLE_CLIENT_SECRET'),\n        'redirect' => env('GOOGLE_REDIRECT_URI'),\n    ],\n\n];\n"
+        }
+    ]
+}

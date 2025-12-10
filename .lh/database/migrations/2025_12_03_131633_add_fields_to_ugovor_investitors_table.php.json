@@ -1,0 +1,18 @@
+{
+    "sourceFile": "database/migrations/2025_12_03_131633_add_fields_to_ugovor_investitors_table.php",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 0,
+            "patches": [
+                {
+                    "date": 1764767817036,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                }
+            ],
+            "date": 1764767817036,
+            "name": "Commit-0",
+            "content": "<?php\n\nuse Illuminate\\Database\\Migrations\\Migration;\nuse Illuminate\\Database\\Schema\\Blueprint;\nuse Illuminate\\Support\\Facades\\Schema;\n\nreturn new class extends Migration\n{\n    /**\n     * Run the migrations.\n     */\n    public function up(): void\n    {\n        Schema::create('ugovor_investitors', function (Blueprint $table) {\n            $table->id();\n            $table->foreignId('project_id')->constrained()->cascadeOnDelete();\n            $table->foreignId('tender_id')->constrained()->cascadeOnDelete();\n            $table->foreignId('poslovni_partner_id')->nullable()->constrained('poslovni_partners')->nullOnDelete();\n\n            $table->string('grupa_radova')->nullable();\n            $table->string('vrsta_radova')->nullable();\n            $table->date('pocetak_radova')->nullable();\n            $table->decimal('vrednost_ugovora', 15, 2)->nullable();\n            $table->text('predmet_ugovora')->nullable();\n            $table->text('uslovi_placanja')->nullable();\n\n            // Polja za kasnije komentarisane vrednosti\n            $table->string('vrsta_projekta')->nullable(); // Build, Build & Design, Design...\n            $table->string('vrsta_objekta')->nullable();  // iz tendera\n            $table->text('obaveza_izvodjaca')->nullable();\n            $table->text('obaveza_investitora')->nullable();\n            $table->text('penali_premije')->nullable(); // detalji, jedinice\n            $table->foreignId('garantni_rok_id')->nullable()->constrained('garantni_roks')->nullOnDelete();\n            $table->text('menice')->nullable(); // avans i snag lista\n            $table->text('naknadni_radovi')->nullable();\n            $table->text('produzenja_roka')->nullable();\n            $table->string('mesto_izvrsenja')->nullable();\n            $table->text('primopredaja')->nullable(); // check lista\n            $table->text('resavanje_sporova')->nullable();\n            $table->text('raskid_ugovora')->nullable();\n            $table->text('poverljivost')->nullable();\n            $table->text('izmene_dopune')->nullable();\n            $table->text('prelazne_odredbe')->nullable();\n            $table->text('zavrsne_odredbe')->nullable();\n            $table->timestamps();\n            \n            $table->index(['project_id', 'tender_id']);\n            $table->index('poslovni_partner_id');\n        });\n    }\n\n\n    /**\n     * Reverse the migrations.\n     */\n    public function down(): void\n    {\n        Schema::table('ugovor_investitors', function (Blueprint $table) {\n            //\n        });\n    }\n};\n"
+        }
+    ]
+}

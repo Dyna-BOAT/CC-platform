@@ -1,0 +1,46 @@
+{
+    "sourceFile": "resources/views/profile/edit.blade.php",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 7,
+            "patches": [
+                {
+                    "date": 1763644949962,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                },
+                {
+                    "date": 1763645033589,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -0,0 +1,28 @@\n+<x-app-layout>\n+    <div class=\"container\">\n+        <x-slot name=\"header\">\n+            <h2 class=\"font-semibold text-xl text-gray-800 leading-tight\">\n+                {{ __('Profile') }}\n+            </h2>\n+            <a href=\"{{ route('google.user') }}\" class=\"btn btn-primary\">\n+                Poveži Gmail nalog\n+            </a>\n+        </x-slot>\n+\n+        <div class=\"py-12\">\n+            <div class=\"max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6\">\n+                <div class=\"p-4 sm:p-8 bg-white shadow sm:rounded-lg\">\n+                    <div class=\"max-w-xl\">\n+                        @include('profile.partials.update-profile-information-form')\n+                    </div>\n+                </div>\n+\n+                <div class=\"p-4 sm:p-8 bg-white shadow sm:rounded-lg\">\n+                    <div class=\"max-w-xl\">\n+                        @include('profile.partials.update-password-form')\n+                    </div>\n+                </div>\n+            </div>\n+        </div>\n+    </div>\n+</x-app-layout>\n\\ No newline at end of file\n"
+                },
+                {
+                    "date": 1765188469753,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -1,5 +1,7 @@\n <x-app-layout>\n+    @enxtends('layouts.app')\n+    @include('lauputs.navigation')\n     <div class=\"container\">\n         <x-slot name=\"header\">\n             <h2 class=\"font-semibold text-xl text-gray-800 leading-tight\">\n                 {{ __('Profile') }}\n@@ -24,33 +26,5 @@\n                 </div>\n             </div>\n         </div>\n     </div>\n-</x-app-layout>\n-<x-app-layout>\n-    <div class=\"container\">\n-        <x-slot name=\"header\">\n-            <h2 class=\"font-semibold text-xl text-gray-800 leading-tight\">\n-                {{ __('Profile') }}\n-            </h2>\n-            <a href=\"{{ route('google.auth') }}\" class=\"btn btn-primary\">\n-                Poveži Gmail nalog\n-            </a>\n-        </x-slot>\n-\n-        <div class=\"py-12\">\n-            <div class=\"max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6\">\n-                <div class=\"p-4 sm:p-8 bg-white shadow sm:rounded-lg\">\n-                    <div class=\"max-w-xl\">\n-                        @include('profile.partials.update-profile-information-form')\n-                    </div>\n-                </div>\n-\n-                <div class=\"p-4 sm:p-8 bg-white shadow sm:rounded-lg\">\n-                    <div class=\"max-w-xl\">\n-                        @include('profile.partials.update-password-form')\n-                    </div>\n-                </div>\n-            </div>\n-        </div>\n-    </div>\n </x-app-layout>\n\\ No newline at end of file\n"
+                },
+                {
+                    "date": 1765188478902,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -1,7 +1,7 @@\n <x-app-layout>\n     @enxtends('layouts.app')\n-    @include('lauputs.navigation')\n+    @include('layputs.navigation')\n     <div class=\"container\">\n         <x-slot name=\"header\">\n             <h2 class=\"font-semibold text-xl text-gray-800 leading-tight\">\n                 {{ __('Profile') }}\n"
+                },
+                {
+                    "date": 1765188490688,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -1,7 +1,7 @@\n <x-app-layout>\n     @enxtends('layouts.app')\n-    @include('layputs.navigation')\n+    @include('layouts.navigation')\n     <div class=\"container\">\n         <x-slot name=\"header\">\n             <h2 class=\"font-semibold text-xl text-gray-800 leading-tight\">\n                 {{ __('Profile') }}\n"
+                },
+                {
+                    "date": 1765188506234,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -1,7 +1,7 @@\n+@extends('layouts.app')\n+@include('layouts.navigation')\n <x-app-layout>\n-    @enxtends('layouts.app')\n-    @include('layouts.navigation')\n     <div class=\"container\">\n         <x-slot name=\"header\">\n             <h2 class=\"font-semibold text-xl text-gray-800 leading-tight\">\n                 {{ __('Profile') }}\n"
+                },
+                {
+                    "date": 1765188537647,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -5,9 +5,9 @@\n         <x-slot name=\"header\">\n             <h2 class=\"font-semibold text-xl text-gray-800 leading-tight\">\n                 {{ __('Profile') }}\n             </h2>\n-            <a href=\"{{ route('google.user') }}\" class=\"btn btn-primary\">\n+            <a href=\"{{ route('google.user') }}\" class=\"btn btn-sm btn-secondary\">\n                 Poveži Gmail nalog\n             </a>\n         </x-slot>\n \n"
+                },
+                {
+                    "date": 1765188959334,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -0,0 +1,36 @@\n+@extends('layouts.app')\n+@include('layouts.navigation')\n+<x-app-layout>\n+    <div class=\"container\">\n+        <x-slot name=\"header\">\n+            <h2 class=\"font-semibold text-xl text-gray-800 leading-tight\">\n+                {{ __('Profile') }}\n+            </h2>\n+            <a href=\"{{ route('google.user') }}\" class=\"btn btn-sm btn-secondary\">\n+                Poveži Gmail nalog\n+            </a>\n+        </x-slot>\n+\n+        <div class=\"py-12\">\n+            <div class=\"max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6\">\n+                <div class=\"p-4 sm:p-8 bg-white shadow sm:rounded-lg\">\n+                    <div class=\"max-w-xl\">\n+                        @include('profile.partials.update-profile-information-form')\n+                    </div>\n+                </div>\n+\n+                <div class=\"p-4 sm:p-8 bg-white shadow sm:rounded-lg\">\n+                    <div class=\"max-w-xl\">\n+                        @include('profile.partials.update-password-form')\n+                    </div>\n+                </div>\n+\n+                <div class=\"p-4 sm:p-8 bg-white shadow sm:rounded-lg\">\n+                    <div class=\"max-w-xl\">\n+                        @include('profile.partials.signature')\n+                    </div>\n+                </div>\n+            </div>\n+        </div>\n+    </div>\n+</x-app-layout>\n\\ No newline at end of file\n"
+                }
+            ],
+            "date": 1763644949962,
+            "name": "Commit-0",
+            "content": "<x-app-layout>\n    <div class=\"container\">\n        <x-slot name=\"header\">\n            <h2 class=\"font-semibold text-xl text-gray-800 leading-tight\">\n                {{ __('Profile') }}\n            </h2>\n            <a href=\"{{ route('google.auth') }}\" class=\"btn btn-primary\">\n                Poveži Gmail nalog\n            </a>\n        </x-slot>\n\n        <div class=\"py-12\">\n            <div class=\"max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6\">\n                <div class=\"p-4 sm:p-8 bg-white shadow sm:rounded-lg\">\n                    <div class=\"max-w-xl\">\n                        @include('profile.partials.update-profile-information-form')\n                    </div>\n                </div>\n\n                <div class=\"p-4 sm:p-8 bg-white shadow sm:rounded-lg\">\n                    <div class=\"max-w-xl\">\n                        @include('profile.partials.update-password-form')\n                    </div>\n                </div>\n            </div>\n        </div>\n    </div>\n</x-app-layout>"
+        }
+    ]
+}

@@ -1,0 +1,87 @@
+<?php
+
+namespace App\Models;
+
+use App\Models\Kategorije\GrupaRadova;
+use App\Models\Kategorije\PozicijaRadova;
+use App\Models\Kategorije\VrstaRadova;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class ListaPonuda extends Model
+{
+    use HasFactory;
+
+    protected $table = 'lista_ponudas';
+
+    protected $fillable = [
+        'tender_id',
+        'project_id',
+        'user_id',
+        'finalna',
+        'plan_ugovaranja_id',
+        'poslovni_partner_id',
+        'poslovni_partner_name',
+        'naziv_ponudjaca',
+        'grupa_radova',
+        'grupa_radova_id',
+        'razlog_odbijanja',
+        'vrednost_radova',
+    ];
+
+    public function planUgovaranja()
+    {
+        return $this->belongsTo(PlanUgovaranja::class, 'plan_ugovaranja_id');
+    }
+
+    public function poslovniPartner()
+    {
+        return $this->belongsTo(PoslovniPartner::class, 'poslovni_partner_id');
+    }
+
+    public function user()
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
+
+    public function project()
+    {
+        return $this->belongsTo(Project::class, 'project_id');
+    }
+
+    public function evoluacije()
+    {
+        return $this->hasMany(EvoluacijePonuda::class, 'lista_ponuda_id');
+    }
+
+    public function dinamikaIzvodjenja()
+    {
+        return $this->hasMany(DinamikaIzvodjenja::class, 'lista_ponuda_id');
+    }
+
+    public function documents()
+    {
+        return $this->hasMany(PonudaDokument::class, 'lista_ponuda_id');
+    }
+
+    public function grupaRadova()
+    {
+        return $this->belongsTo(GrupaRadova::class, 'grupa_radova_id');   
+    }
+    public function vrstaRadova()
+    {
+        return $this->belongsToMany(
+            VrstaRadova::class, 
+            'lista_ponuda_vrste_radova', 
+            'lista_ponuda_id', 
+            'vrsta_radova_id');   
+    }
+    public function pozicijaRadova()
+    {
+        return $this->belongsToMany(
+            PozicijaRadova::class, 
+            'lista_ponuda_pozicije_radova', 
+            'lista_ponuda_id', 
+            'pozicija_radova_id'); 
+    }
+}

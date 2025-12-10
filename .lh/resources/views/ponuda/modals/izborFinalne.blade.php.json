@@ -1,0 +1,18 @@
+{
+    "sourceFile": "resources/views/ponuda/modals/izborFinalne.blade.php",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 0,
+            "patches": [
+                {
+                    "date": 1765199492165,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                }
+            ],
+            "date": 1765199492165,
+            "name": "Commit-0",
+            "content": "\r\n<div class=\"modal fade\" id=\"finalnaPonudaModal\" tabindex=\"-1\" aria-labelledby=\"finalnaPonudaModalLabel\" aria-hidden=\"true\">\r\n    <div class=\"modal-dialog modal-xl\">\r\n        <form action=\"{{ route('ponude.setFinal') }}\" method=\"POST\" class=\"modal-content\">\r\n            @csrf\r\n            <input type=\"hidden\" name=\"finalna_ponuda_id\" id=\"finalnaPonudaId\">\r\n            <div class=\"modal-header\">\r\n                <h5 class=\"modal-title\" id=\"finalnaPonudaModalLabel\">Izaberi finalnu ponudu</h5>\r\n                <button type=\"button\" class=\"btn-close\" data-bs-dismiss=\"modal\"></button>\r\n            </div>\r\n\r\n            <div class=\"modal-body\" id=\"finalnaPonudaBody\">\r\n                <p class=\"text-muted\">Učitavanje dokumenata...</p>\r\n            </div>\r\n\r\n            <div class=\"modal-footer\">\r\n                <button type=\"submit\" class=\"btn btn-outline-dark btn-sm\">Sačuvaj finalnu ponudu</button>\r\n                <button type=\"button\" class=\"btn btn-outline-dark btn-sm\" data-bs-dismiss=\"modal\">Zatvori</button>\r\n            </div>\r\n        </form>\r\n    </div>\r\n</div>"
+        }
+    ]
+}

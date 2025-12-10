@@ -1,0 +1,64 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class PonudaDokument extends Model
+{
+    use HasFactory;
+
+    protected $fillable = [
+        'user_id',
+        'lista_ponuda_id',
+        'google_file_id',
+        'filename',
+        'poslovni_partner_name',
+        'poslovni_partner_id',
+        'path',
+        'tender_id',
+    ];
+
+    protected $casts = [
+        'created_at' => 'datetime',
+        'updated_at' => 'datetime',
+    ];
+
+    // Veza ka ponudi podugovaranja
+    public function ponuda()
+    {
+        return $this->belongsTo(ListaPonuda::class, 'lista_ponuda_id');
+    }
+
+    public function tenderPonuda()
+    {
+        return $this->belongsTo(TenderPonuda::class, 'tender_ponuda_id');
+    }
+
+    // Veza ka tenderu
+    public function tender()
+    {
+        return $this->belongsTo(Tender::class, 'tender_id');
+    }
+
+    // Veza ka poslovnom partneru
+    public function poslovniPartner()
+    {
+        return $this->belongsTo(PoslovniPartner::class, 'poslovni_partner_id');
+    }
+    public function odobrenaPonuda()
+    {
+        return $this->belongsTo(PonudaDokument::class, 'odobrena_ponuda_id');
+    }
+    // Many-to-Many veza ka grupama radova
+    // public function grupeRadova()
+    // {
+    //     return $this->belongsToMany(
+    //         GrupaRadova::class,
+    //         'ponuda_dokument_grupa_radova', // ime pivot tabele
+    //         'ponuda_dokument_id',           // foreign key za ovaj model u pivot tabeli
+    //         'grupa_radova_id'               // foreign key za GrupaRadova u pivot tabeli
+    //     )->withTimestamps();
+    // }
+}

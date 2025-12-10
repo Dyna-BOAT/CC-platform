@@ -1,0 +1,18 @@
+{
+    "sourceFile": "database/migrations/2025_12_09_135451_create_investitor_grupa_radova_pivot_table.php",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 0,
+            "patches": [
+                {
+                    "date": 1765288579002,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                }
+            ],
+            "date": 1765288579002,
+            "name": "Commit-0",
+            "content": "<?php\nuse Illuminate\\Database\\Migrations\\Migration;\nuse Illuminate\\Database\\Schema\\Blueprint;\nuse Illuminate\\Support\\Facades\\Schema;\n\nreturn new class extends Migration\n{\n    public function up(): void\n    {\n        Schema::create('ugovor_investitor_grupa_radova', function (Blueprint $table) {\n            $table->id();\n            $table->foreignId('ugovor_investitor_id')->constrained('ugovor_investitors')->onDelete('cascade');\n            $table->foreignId('grupa_radova_id')->constrained('grupa_radovas')->onDelete('cascade');\n            $table->date('pocetak_radova')->nullable();\n            $table->text('avans')->nullable(); // dodatni opis plaćanja / avans\n            $table->timestamps();\n        });\n    }\n\n    public function down(): void\n    {\n        Schema::dropIfExists('ugovor_investitor_grupa_radova');\n    }\n};\n"
+        }
+    ]
+}

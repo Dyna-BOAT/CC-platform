@@ -1,0 +1,30 @@
+{
+    "sourceFile": "database/migrations/2025_11_25_123632_create_vrsta_radovas_table.php",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 3,
+            "patches": [
+                {
+                    "date": 1764074289044,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                },
+                {
+                    "date": 1764074318349,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -0,0 +1,31 @@\n+<?php\n+\n+use Illuminate\\Database\\Migrations\\Migration;\n+use Illuminate\\Database\\Schema\\Blueprint;\n+use Illuminate\\Support\\Facades\\Schema;\n+\n+return new class extends Migration\n+{\n+    /**\n+     * Run the migrations.\n+     */\n+public function up(): void\n+{\n+    Schema::create('vrsta_radovas', function (Blueprint $table) {\n+        $table->id();\n+        $table->foreignId('grupa_radova_id')->constrained('grupa_radova')->cascadeOnDelete();\n+        $table->string('naziv');\n+        $table->text('opis')->nullable();\n+        $table->timestamps();\n+    });\n+}\n+\n+\n+    /**\n+     * Reverse the migrations.\n+     */\n+    public function down(): void\n+    {\n+        Schema::dropIfExists('vrsta_radovas');\n+    }\n+};\n"
+                },
+                {
+                    "date": 1764075430922,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -0,0 +1,31 @@\n+<?php\n+\n+use Illuminate\\Database\\Migrations\\Migration;\n+use Illuminate\\Database\\Schema\\Blueprint;\n+use Illuminate\\Support\\Facades\\Schema;\n+\n+return new class extends Migration\n+{\n+    /**\n+     * Run the migrations.\n+     */\n+public function up(): void\n+{\n+    Schema::create('vrsta_radovas', function (Blueprint $table) {\n+        $table->id();\n+        $table->foreignId('grupa_radova_id')->constrained('grupa_radovas')->cascadeOnDelete();\n+        $table->string('naziv');\n+        $table->text('opis')->nullable();\n+        $table->timestamps();\n+    });\n+}\n+\n+\n+    /**\n+     * Reverse the migrations.\n+     */\n+    public function down(): void\n+    {\n+        Schema::dropIfExists('vrsta_radovas');\n+    }\n+};\n"
+                },
+                {
+                    "date": 1764075463182,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -28,62 +28,4 @@\n     {\n         Schema::dropIfExists('vrsta_radovas');\n     }\n };\n-<?php\n-\n-use Illuminate\\Database\\Migrations\\Migration;\n-use Illuminate\\Database\\Schema\\Blueprint;\n-use Illuminate\\Support\\Facades\\Schema;\n-\n-return new class extends Migration\n-{\n-    /**\n-     * Run the migrations.\n-     */\n-public function up(): void\n-{\n-    Schema::create('vrsta_radovas', function (Blueprint $table) {\n-        $table->id();\n-        $table->foreignId('grupa_radova_id')->constrained('grupa_radova')->cascadeOnDelete();\n-        $table->string('naziv');\n-        $table->text('opis')->nullable();\n-        $table->timestamps();\n-    });\n-}\n-\n-\n-    /**\n-     * Reverse the migrations.\n-     */\n-    public function down(): void\n-    {\n-        Schema::dropIfExists('vrsta_radovas');\n-    }\n-};\n-<?php\n-\n-use Illuminate\\Database\\Migrations\\Migration;\n-use Illuminate\\Database\\Schema\\Blueprint;\n-use Illuminate\\Support\\Facades\\Schema;\n-\n-return new class extends Migration\n-{\n-    /**\n-     * Run the migrations.\n-     */\n-    Schema::create('vrsta_radovas', function (Blueprint $table) {\n-        $table->id();\n-        $table->foreignId('grupa_radova_id')->constrained('grupa_radova')->cascadeOnDelete();\n-        $table->string('naziv');\n-        $table->text('opis')->nullable();\n-        $table->timestamps();\n-    });\n-\n-    /**\n-     * Reverse the migrations.\n-     */\n-    public function down(): void\n-    {\n-        Schema::dropIfExists('vrsta_radovas');\n-    }\n-};\n"
+                }
+            ],
+            "date": 1764074289044,
+            "name": "Commit-0",
+            "content": "<?php\n\nuse Illuminate\\Database\\Migrations\\Migration;\nuse Illuminate\\Database\\Schema\\Blueprint;\nuse Illuminate\\Support\\Facades\\Schema;\n\nreturn new class extends Migration\n{\n    /**\n     * Run the migrations.\n     */\n    Schema::create('vrsta_radovas', function (Blueprint $table) {\n        $table->id();\n        $table->foreignId('grupa_radova_id')->constrained('grupa_radova')->cascadeOnDelete();\n        $table->string('naziv');\n        $table->text('opis')->nullable();\n        $table->timestamps();\n    });\n\n    /**\n     * Reverse the migrations.\n     */\n    public function down(): void\n    {\n        Schema::dropIfExists('vrsta_radovas');\n    }\n};\n"
+        }
+    ]
+}

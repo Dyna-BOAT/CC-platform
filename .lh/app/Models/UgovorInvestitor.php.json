@@ -1,0 +1,46 @@
+{
+    "sourceFile": "app/Models/UgovorInvestitor.php",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 7,
+            "patches": [
+                {
+                    "date": 1764686948608,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                },
+                {
+                    "date": 1764687269451,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -0,0 +1,21 @@\n+<?php\n+\n+namespace App\\Models;\n+\n+use Illuminate\\Database\\Eloquent\\Model;\n+\n+class UgovorInvestitor extends Model\n+{\n+    protected $table = 'ugovor_investitors';\n+    protected $fillable = [\n+        'project_id',\n+        'poslovni_partner_id',\n+        'grupa_radova',\n+        'vrsta_radova',\n+    ];\n+\n+    public fucntion project()\n+    {\n+        return $this->hasOne(Project::class);\n+    }\n+}\n"
+                },
+                {
+                    "date": 1764687277284,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -13,25 +13,9 @@\n         'grupa_radova',\n         'vrsta_radova',\n     ];\n \n-    public fucntion project()\n+    public fucnction project()\n     {\n         return $this->hasOne(Project::class);\n     }\n }\n-<?php\n-\n-namespace App\\Models;\n-\n-use Illuminate\\Database\\Eloquent\\Model;\n-\n-class UgovorInvestitor extends Model\n-{\n-    protected $table = 'ugovor_investitors';\n-    protected $fillable = [\n-        'project_id',\n-        'poslovni_partner_id',\n-        'grupa_radova',\n-        'vrsta_radova',\n-    ];\n-}\n"
+                },
+                {
+                    "date": 1764687284866,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -13,9 +13,9 @@\n         'grupa_radova',\n         'vrsta_radova',\n     ];\n \n-    public fucnction project()\n+    public function project()\n     {\n         return $this->hasOne(Project::class);\n     }\n }\n"
+                },
+                {
+                    "date": 1764687309595,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -0,0 +1,25 @@\n+<?php\n+\n+namespace App\\Models;\n+\n+use Illuminate\\Database\\Eloquent\\Model;\n+\n+class UgovorInvestitor extends Model\n+{\n+    protected $table = 'ugovor_investitors';\n+    protected $fillable = [\n+        'project_id',\n+        'poslovni_partner_id',\n+        'grupa_radova',\n+        'vrsta_radova',\n+    ];\n+\n+    public function project()\n+    {\n+        return $this->hasOne(Project::class);\n+    }\n+    public function tender()\n+    {\n+        return $this->hasOne(Tender::class);\n+    }\n+}\n"
+                },
+                {
+                    "date": 1764687333122,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -0,0 +1,29 @@\n+<?php\n+\n+namespace App\\Models;\n+\n+use Illuminate\\Database\\Eloquent\\Model;\n+\n+class UgovorInvestitor extends Model\n+{\n+    protected $table = 'ugovor_investitors';\n+    protected $fillable = [\n+        'project_id',\n+        'poslovni_partner_id',\n+        'grupa_radova',\n+        'vrsta_radova',\n+    ];\n+\n+    public function project()\n+    {\n+        return $this->hasOne(Project::class);\n+    }\n+    public function tender()\n+    {\n+        return $this->hasOne(Tender::class);\n+    }\n+    public function poslovniPartner()\n+    {\n+        return $this->hasOne(PoslovniPartner::class);\n+    }\n+}\n"
+                },
+                {
+                    "date": 1764687748480,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -23,5 +23,7 @@\n         return $this->belongsTo(Tender::class);\n     }\n     public function poslovniPartner()\n     {\n-        return $this->belongsTo(PoslovniPartner::class);\n\\ No newline at end of file\n+        return $this->belongsTo(PoslovniPartner::class);\n+    }\n+}\n"
+                },
+                {
+                    "date": 1764690051501,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -0,0 +1,31 @@\n+<?php\n+\n+namespace App\\Models;\n+\n+use Illuminate\\Database\\Eloquent\\Model;\n+\n+class UgovorInvestitor extends Model\n+{\n+    protected $table = 'ugovor_investitors';\n+    protected $fillable = [\n+        'project_id',\n+        'poslovni_partner_id',\n+        'grupa_radova',\n+        'vrsta_radova',\n+        'pocetak_radova',\n+        'vrednost_radova'\n+    ];\n+\n+    public function project()\n+    {\n+        return $this->belongsTo(Project::class);\n+    }\n+    public function tender()\n+    {\n+        return $this->belongsTo(Tender::class);\n+    }\n+    public function poslovniPartner()\n+    {\n+        return $this->belongsTo(PoslovniPartner::class);\n+    }\n+}\n"
+                }
+            ],
+            "date": 1764686948608,
+            "name": "Commit-0",
+            "content": "<?php\n\nnamespace App\\Models;\n\nuse Illuminate\\Database\\Eloquent\\Model;\n\nclass UgovorInvestitor extends Model\n{\n    protected $table = 'ugovor_investitors';\n    protected $fillable = [\n        'project_id',\n        'poslovni_partner_id',\n        'grupa_radova',\n        'vrsta_radova',\n    ];\n}\n"
+        }
+    ]
+}

@@ -1,0 +1,143 @@
+<?php
+
+namespace App\Services;
+
+use Illuminate\Support\Facades\Mail;
+use Google\Client as GoogleClient;
+use Google\Service\Gmail;
+use Google\Service\Gmail\Message;
+use Illuminate\Support\Facades\Auth;
+
+class MailService
+{
+
+    // public function sendUpit($user, $to, $subject, $body, $attachments = [])
+    // {
+    //     // 1️⃣ Konfiguriši Google Client sa kredencijalima iz baze
+    //     $client = new GoogleClient();
+    //     $client->setClientId($user->google_client_id);
+    //     $client->setClientSecret($user->google_client_secret);
+    //     $client->setAccessType('offline');
+    //     $client->refreshToken($user->google_refresh_token);
+    //     $client->setRedirectUri(config('services.google.redirect'));
+
+    //     $gmail = new Gmail($client);
+
+    //     // 2️⃣ Pripremi mejl
+    //     $rawMessage = "From: {$user->email}\r\n";
+    //     $rawMessage .= "To: {$to}\r\n";
+    //     $rawMessage .= "Subject: {$subject}\r\n";
+    //     $rawMessage .= "MIME-Version: 1.0\r\n";
+
+    //     if (!empty($attachments)) {
+    //         // ako ima attachment-a, kreiraj multipart mejl
+    //         $boundary = uniqid(rand(), true);
+    //         $rawMessage .= "Content-Type: multipart/mixed; boundary=\"$boundary\"\r\n\r\n";
+    //         $rawMessage .= "--$boundary\r\n";
+    //         $rawMessage .= "Content-Type: text/plain; charset=UTF-8\r\n\r\n";
+    //         $rawMessage .= $body . "\r\n\r\n";
+
+    //         foreach ($attachments as $filePath) {
+    //             $fileData = file_get_contents($filePath);
+    //             $fileName = basename($filePath);
+    //             $rawMessage .= "--$boundary\r\n";
+    //             $rawMessage .= "Content-Type: application/octet-stream; name=\"$fileName\"\r\n";
+    //             $rawMessage .= "Content-Disposition: attachment; filename=\"$fileName\"\r\n";
+    //             $rawMessage .= "Content-Transfer-Encoding: base64\r\n\r\n";
+    //             $rawMessage .= chunk_split(base64_encode($fileData)) . "\r\n\r\n";
+    //         }
+
+    //         $rawMessage .= "--$boundary--";
+    //     } else {
+    //         // običan tekst mejl
+    //         $rawMessage .= "Content-Type: text/plain; charset=UTF-8\r\n\r\n";
+    //         $rawMessage .= $body;
+    //     }
+
+    //     // 3️⃣ Enkodu mejl u base64
+    //     $message = new Message();
+    //     $message->setRaw(strtr(base64_encode($rawMessage), ['+' => '-', '/' => '_']));
+
+    //     // 4️⃣ Pošalji mejl (Gmail automatski dodaje signature korisnika)
+    //     return $gmail->users_messages->send('me', $message);
+    // }
+    public function sendUpit($user, $to, $subject, $body, array $attachments = [])
+    {
+        //  dd($attachments);
+        // Ako korisnik ima Google refresh token, koristi Gmail API
+        if ($user->google_refresh_token) {
+            $client = new GoogleClient();
+            $client->setClientId(config('services.google.client_id'));
+            $client->setClientSecret(config('services.google.client_secret'));
+            $client->setAccessType('offline');
+            $client->setRedirectUri(config('services.google.redirect'));
+            $client->refreshToken($user->google_refresh_token);
+
+            $gmail = new Gmail($client);
+            // dd($gmail);
+            // dd($user->email_siganature);
+            try {
+                $signature = $user->email_siganature ?? '';
+            } catch (\Exception $e) {
+                $signature = '';
+            }
+
+            $bodyWithSignature = $body;
+            if (!empty($signature)) {
+                $bodyWithSignature .= "\n\n--\n" . $signature;
+            }
+
+            // 3️⃣ Kreiraj raw mejl
+            $rawMessage = $this->createRawMessage(
+                $to ?? 'filipovic@structuraconcept.com',
+                $subject,
+                $bodyWithSignature,
+                $attachments
+            );
+            $message = new Message();
+            $message->setRaw($rawMessage);
+            // $message->setRaw($this->createMail($to, $subject, $bodyWithSignature, $attachments));
+            // dd($message);
+            // 4️⃣ Pošalji mejl
+            return $gmail->users_messages->send('me', $message);
+        } else {
+            // fallback na standardni SMTP
+            // Mail::to('marijana.beograd@gmail.com')->send(new \App\Mail\UpitPonudaMail($subject, $body, $attachments));
+        }
+    }
+
+    private function createRawMessage($to, $subject, $body, array $attachments = [])
+    {
+        // dd($attachments);
+        $user = Auth::user();
+        $fromName = $user->name ?? 'Structura Concept';
+        $boundary = uniqid(rand(), true);
+
+        $raw = "From: $user-<name>\r\n";
+        $raw .= "To: $to\r\n";
+        $raw .= "Subject: $subject\r\n";
+        $raw .= "MIME-Version: 1.0\r\n";
+        $raw .= "Content-Type: multipart/mixed; boundary=\"$boundary\"\r\n\r\n";
+
+        $raw .= "--$boundary\r\n";
+        $raw .= "Content-Type: text/plain; charset=UTF-8\r\n\r\n";
+        $raw .= $body . "\r\n\r\n";
+        foreach ($attachments as $file) {
+            $content = base64_encode(file_get_contents($file->getRealPath()));
+            $name = $file->getClientOriginalName();
+            $mime = $file->getMimeType();
+
+            $raw .= "--$boundary\r\n";
+            $raw .= "Content-Type: $mime; name=\"$name\"\r\n";
+            $raw .= "Content-Disposition: attachment; filename=\"$name\"\r\n";
+            $raw .= "Content-Transfer-Encoding: base64\r\n\r\n";
+            $raw .= chunk_split($content) . "\r\n";
+        }
+
+        $raw .= "--$boundary--";
+        $msg = base64_encode($raw);
+        $msg = str_replace(['+', '/'], ['-', '_'], $msg); // URL safe
+        $msg = rtrim($msg, '=');
+        return $msg;
+    }
+}

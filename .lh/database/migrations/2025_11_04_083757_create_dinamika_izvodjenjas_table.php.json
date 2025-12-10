@@ -1,0 +1,18 @@
+{
+    "sourceFile": "database/migrations/2025_11_04_083757_create_dinamika_izvodjenjas_table.php",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 0,
+            "patches": [
+                {
+                    "date": 1764255309380,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                }
+            ],
+            "date": 1764255309380,
+            "name": "Commit-0",
+            "content": "<?php\n\nuse Illuminate\\Database\\Migrations\\Migration;\nuse Illuminate\\Database\\Schema\\Blueprint;\nuse Illuminate\\Support\\Facades\\Schema;\n\nreturn new class extends Migration\n{\n    /**\n     * Run the migrations.\n     */\n    public function up(): void\n    {\n        if (!Schema::hasTable('dinamika_izvodjenjas')) {\n            Schema::create(\n                'dinamika_izvodjenjas',\n                function (Blueprint $table) {\n                    $table->id();\n                    $table->foreignId('project_id')->constrained()->cascadeOnDelete();\n                    $table->foreignId('tender_id')->nullable()->constrained()->nullOnDelete();\n                    $table->string('user_id');\n                    $table->foreignId('plan_ugovaranja_id')->nullable()->constrained()->nullOnDelete();\n\n                    $table->foreignId('grupa_radova_id')->nullable()->constrained('grupa_radovas')->nullOnDelete();\n                    $table->foreignId('vrsta_radova_id')->nullable()->constrained('vrsta_radovas')->nullOnDelete();\n                    $table->foreignId('pozicija_radova_id')->nullable()->constrained('pozicija_radovas')->nullOnDelete();\n\n                    $table->string('opis_radova', 255)->nullable();\n                    $table->string('napomene', 255)->nullable();\n\n                    $table->date('pocetak_ir')->nullable();\n                    $table->date('kraj_ir')->nullable();\n                    $table->date('realni_pocetak')->nullable();\n                    $table->date('realni_kraj')->nullable();\n\n                    $table->string('status_aktivnosti', 50)->nullable();\n                    $table->decimal('planirana_vrednost_radova', 15, 2)->nullable();\n                    $table->integer('verzija_br')->default(1);\n\n                    $table->timestamps();\n\n                    $table->index(['plan_ugovaranja_id', 'grupa_radova_id', 'vrsta_radova_id', 'pozicija_radova_id']);\n                }\n            );\n        }\n    }\n\n    /**\n     * Reverse the migrations.\n     */\n    public function down(): void\n    {\n        Schema::dropIfExists('dinamika_izvodjenjas');\n    }\n};\n"
+        }
+    ]
+}

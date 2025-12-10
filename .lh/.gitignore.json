@@ -1,0 +1,38 @@
+{
+    "sourceFile": ".gitignore",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 5,
+            "patches": [
+                {
+                    "date": 1765372971785,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                },
+                {
+                    "date": 1765373012787,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -22,4 +22,5 @@\n /vendor\n Homestead.json\n Homestead.yaml\n Thumbs.db\n+.history/.env_20251121131619\n"
+                },
+                {
+                    "date": 1765373020149,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -23,4 +23,5 @@\n Homestead.json\n Homestead.yaml\n Thumbs.db\n .history/.env_20251121131619\n+.gitignore\n"
+                },
+                {
+                    "date": 1765373027705,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -23,5 +23,5 @@\n Homestead.json\n Homestead.yaml\n Thumbs.db\n .history/.env_20251121131619\n-.gitignore\n+\n"
+                },
+                {
+                    "date": 1765373165113,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -11,8 +11,10 @@\n /.nova\n /.phpunit.cache\n /.vscode\n /.zed\n+.history\n+.lh\n /auth.json\n /node_modules\n /public/build\n /public/hot\n"
+                },
+                {
+                    "date": 1765373820032,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -0,0 +1,28 @@\n+*.log\n+.DS_Store\n+.env\n+.env.example\n+.env.backup\n+.env.production\n+.phpactor.json\n+.phpunit.result.cache\n+/.fleet\n+/.idea\n+/.nova\n+/.phpunit.cache\n+/.vscode\n+/.zed\n+\n+/auth.json\n+/node_modules\n+/public/build\n+/public/hot\n+/public/storage\n+/storage/*.key\n+/storage/pail\n+/vendor\n+Homestead.json\n+Homestead.yaml\n+Thumbs.db\n+\n+\n"
+                }
+            ],
+            "date": 1765372971785,
+            "name": "Commit-0",
+            "content": "*.log\n.DS_Store\n.env\n.env.example\n.env.backup\n.env.production\n.phpactor.json\n.phpunit.result.cache\n/.fleet\n/.idea\n/.nova\n/.phpunit.cache\n/.vscode\n/.zed\n/auth.json\n/node_modules\n/public/build\n/public/hot\n/public/storage\n/storage/*.key\n/storage/pail\n/vendor\nHomestead.json\nHomestead.yaml\nThumbs.db\n"
+        }
+    ]
+}

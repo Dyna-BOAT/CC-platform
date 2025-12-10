@@ -1,0 +1,57 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class Tender extends Model
+{
+    protected $fillable = [
+        'name',
+        'status',
+        'zavodni_broj',
+        'investitor',
+        'projektant',
+        'drzava',
+        'grad',
+        'adresa',
+        'nacin_tenderisanja',
+        'nacin_obracuna',
+        'napomena',
+        'verzija',
+        'ten_dok_folder_ID',
+        'google_client_id',
+        'google_client_secret',
+        'google_refresh_token',
+        'google_folder_id',
+        'vrsta_projekta',
+        'rok_za_predaju',
+    ];
+
+    protected $casts = [
+        'rok_za_predaju' => 'datetime',
+        'created_at' => 'datetime',
+        'updated_at' => 'datetime',
+    ];
+
+    public function projects()
+    {
+        return $this->hasOne(Project::class);
+    }
+    public function ponuda()
+    {
+        return $this->hasMany(TenderPonuda::class)->orderBy('verzija_br', 'desc');
+    }
+    public function folders()
+    {
+        return $this->hasMany(TenderFolder::class);
+    }
+    public function documents()
+    {
+        return $this->hasMany(TenderDocument::class);
+    }
+    public function teamMembers()
+    {
+        return $this->hasMany(CommunicationPlan::class);
+    }
+}

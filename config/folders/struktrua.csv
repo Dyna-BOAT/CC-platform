@@ -1,0 +1,167 @@
+000 Administracija
+000 Administracija/010 Prijave
+000 Administracija/020 Rešenja
+000 Administracija/030 Imenovanja
+000 Administracija/030 Imenovanja/Imenovanja Stručni Nadzor
+000 Administracija/030 Imenovanja/Odgovorni izvodjač radova - rešenja i licence
+000 Administracija/030 Imenovanja/Rešenja o imenovanju i odluke
+000 Administracija/040 Ugovori
+000 Administracija/040 Ugovori/Dobavljači
+000 Administracija/040 Ugovori/Investitor
+000 Administracija/040 Ugovori/Konsultanti
+000 Administracija/040 Ugovori/Podizvođači
+000 Administracija/050 Primopredaja
+000 Administracija/050 Primopredaja/051 Geodetska primopredaja
+000 Administracija/050 Primopredaja/052 Zapisnik o primopredaji
+000 Administracija/050 Primopredaja/053 Zapisnik o stanju radova
+000 Administracija/050 Primopredaja/054 Primopredaja radova
+000 Administracija/060 Dozvole
+000 Administracija/060 Dozvole/Građevinska dozvola
+000 Administracija/070 QMS
+000 Administracija/070 QMS/QMS-Prilozi
+000 Administracija/070 QMS/Radno
+000 Administracija/070 QMS/Radno/Prilozi
+000 Administracija/080 Nominovani dobavljači
+100 Komunikacija
+100 Komunikacija/100 Komunikacija/190 Razna dokumenta od NBC
+100 Komunikacija/110 IZ
+100 Komunikacija/110 IZ/1101 Investitor
+100 Komunikacija/110 IZ/1102 Nadzor
+100 Komunikacija/110 IZ/1102 Nadzor/11021 Dopisi
+100 Komunikacija/110 IZ/1102 Nadzor/11022 Obaveštenja
+100 Komunikacija/110 IZ/1103 Podizvođači
+100 Komunikacija/110 IZ/1103 Podizvođači/001_VIVA_Fabering _Dopis 01_Lamela B
+100 Komunikacija/120 UL
+100 Komunikacija/120 UL/1201 Investitor
+100 Komunikacija/120 UL/1202 Nadzor
+100 Komunikacija/120 UL/1202 Nadzor/12021 Dopisi
+100 Komunikacija/120 UL/1202 Nadzor/12022 Obaveštenja
+100 Komunikacija/120 UL/1202 Nadzor/12023 NCR
+100 Komunikacija/120 UL/1202 Nadzor/12024 Izveštaj sa obilaska gradilišta_IOG
+100 Komunikacija/120 UL/1203 Podizvođači
+100 Komunikacija/120 UL/1203 Podizvođači/12031 BRIGATE
+100 Komunikacija/120 UL/1204 email
+100 Komunikacija/120 UL/1204 email/Nadzor
+100 Komunikacija/120 UL/1204 email/PI
+100 Komunikacija/130 Zapisnici
+100 Komunikacija/130 Zapisnici/1300 Projektantski sastanak
+100 Komunikacija/130 Zapisnici/1301 Nadzor
+100 Komunikacija/130 Zapisnici/1302 Interni
+100 Komunikacija/130 Zapisnici/1303 Podizvodjači
+100 Komunikacija/140 RFI SC - NBC
+100 Komunikacija/141 RFI NBC - PROJEKTANT
+100 Komunikacija/150 Odobrenja
+100 Komunikacija/160 Nabavka
+100 Komunikacija/170 Projektna dokumentacija
+100 Komunikacija/171 TRANSMITTAL
+100 Komunikacija/171 TRANSMITTAL/NBC-SC100 Komunikacija/171 TRANSMITTAL/SC-NBC
+200 Projektovanje
+200 Projektovanje/210 Koncept
+200 Projektovanje/220 IDR
+200 Projektovanje/230 PGD
+200 Projektovanje/240 PZI
+200 Projektovanje/250 PIO
+Izvođenje
+Izvođenje/300 Izvođenje
+Izvođenje/300 Izvođenje/310 Otpad
+Izvođenje/300 Izvođenje/310 Otpad/DKO
+Izvođenje/300 Izvođenje/310 Otpad/DKO OBRAZAC DRAFT
+Izvođenje/300 Izvođenje/310 Otpad/Drop - Otpremnice 
+Izvođenje/300 Izvođenje/320 Priprema
+Izvođenje/300 Izvođenje/330 Metodologija
+Izvođenje/300 Izvođenje/340 Izvršenje
+Izvođenje/300 Izvođenje/340 Izvršenje/3401 OLGK SC
+Izvođenje/300 Izvođenje/340 Izvršenje/3402 OLGK PI
+Izvođenje/300 Izvođenje/340 Izvršenje/3403 Karnet fizikalci
+Izvođenje/300 Izvođenje/350 Kvalitet
+Izvođenje/300 Izvođenje/350 Kvalitet/3501 CL
+Izvođenje/300 Izvođenje/350 Kvalitet/3502 MS Podnesci Materijala
+Izvođenje/300 Izvođenje/350 Kvalitet/3503 Nalozi NO
+Izvođenje/300 Izvođenje/350 Kvalitet/3504 GDS
+Izvođenje/300 Izvođenje/350 Kvalitet/3505 Ispitivanja
+Izvođenje/300 Izvođenje/350 Kvalitet/3506 Kontrola kvaliteta
+Izvođenje/300 Izvođenje/350 Kvalitet/Obrasci na projektu template NBC
+Izvođenje/300 Izvođenje/350 Kvalitet/Obrasci na projektu template NBC/Podnesak materijala
+Izvođenje/300 Izvođenje/350 Kvalitet/Obrasci na projektu template NBC/staro
+Izvođenje/300 Izvođenje/360 Izvođenje - Crteži 
+Izvođenje/300 Izvođenje/370 Fotografije
+Izvođenje/300 Izvođenje/380 Magacin
+Izvođenje/300 Izvođenje/380 Magacin/Nalog za nabavku
+Izvođenje/300 Izvođenje/380 Magacin/Otpisi
+Izvođenje/300 Izvođenje/380 Magacin/Otpremnice
+Izvođenje/300 Izvođenje/380 Magacin/Povrat materijala
+Izvođenje/300 Izvođenje/380 Magacin/Reversi
+Izvođenje/300 Izvođenje/390 Nabavka
+Izvođenje/400 Izmene
+Izvođenje/400 Izmene/410 RFC
+Izvođenje/400 Izmene/420 CO
+Izvođenje/400 Izmene/430 VESTING
+Izvođenje/500 Planiranje
+Izvođenje/500 Planiranje/510 Dinamika
+Izvođenje/500 Planiranje/510 Dinamika/Odobrena dinamika
+Izvođenje/500 Planiranje/520 Mesecno
+Izvođenje/500 Planiranje/530 Nedeljno
+600 BZnR
+600 BZnR/610 PPM
+600 BZnR/620 Elaborat 
+600 BZnR/630 Prijava
+600 BZnR/631 Stručni nalazi
+600 BZnR/640 SC Dokumentacija
+600 BZnR/650 Plan BZnR
+600 BZnR/660 Izveštaji
+600 BZnR/661 Inspekcijski nadzor
+600 BZnR/690 Podizvođači
+600 BZnR/691 Nedeljni izveštaj
+600 BZnR/Broj i spisak radnika na gradilištu
+Izvođenje/700 Izveštavanje
+Izvođenje/700 Izveštavanje/710 Dnevno
+Izvođenje/700 Izveštavanje/720 Nedeljno
+Izvođenje/700 Izveštavanje/730 Mesečno
+Izvođenje/700 Izveštavanje/740 Status komunikacije
+Izvođenje/700 Izveštavanje/750 Izveštaj sa obilaska gradilišta
+800 Opšta dokumentacija
+800 Opšta dokumentacija/Građevinska dozvola
+800 Opšta dokumentacija/Matrica komunikacije
+800 Opšta dokumentacija/Organizaciona šema gradilišta 
+800 Opšta dokumentacija/Rešenja-odgovorni izvođači
+800 Opšta dokumentacija/Rešenja-odgovorni izvođači/Rešenja - Odgovorni izvođači
+800 Opšta dokumentacija/Rešenja-odgovorni izvođači/Rešenja - Odgovorni izvođači/Izvođači radova
+800 Opšta dokumentacija/Rešenja-odgovorni izvođači/Rešenja - Odgovorni izvođači/Nadzor
+800 Opšta dokumentacija/Ugovor
+900 Tehnički prijem
+900 Tehnički prijem/01_Atestno-tehnička dokumentacija
+900 Tehnički prijem/010_Gradjevinski dnevnik
+900 Tehnički prijem/02_Geodetski elaborati
+900 Tehnički prijem/03_Izjave OIR
+900 Tehnički prijem/04_Opšta dokumentacija
+900 Tehnički prijem/04_Opšta dokumentacija/KONAČNA SC PONUDA
+900 Tehnički prijem/04_Opšta dokumentacija/KONAČNA SC PONUDA
+900 Tehnički prijem/05_Rešenja nadzor
+900 Tehnički prijem/06_Rešenja OIR
+900 Tehnički prijem/07_Primopredajni zapisnici
+900 Tehnički prijem/08_Lista primedbi
+900 Tehnički prijem/09_Glavni zapisnik o primopredaji objekta
+900 Tehnički prijem/10_Ugledni primeri dokumentacije ( radno )
+900 Tehnički prijem/10_Ugledni primeri dokumentacije ( radno )/Dokumentacija za tehnički prijem
+900 Tehnički prijem/11_Ugovori Kooperanata
+900 Tehnički prijem/12_Odgovori o rezultatima inspekcijskog nadzora 
+Foto dokumentacija
+Nabavka
+Nabavka/Lista dobavljača
+Nabavka/Lista podizvođača
+Ponude/Nabavka
+Ponude/Tehnička Priprema
+Snag liste
+Tehnicka Priprema/Dokumentacija
+Tehnicka Priprema/Podizvodjaci/Nabavka
+Tehnicka Priprema/Situacije
+Tehnicka Priprema/Situacije/IZ
+Tehnicka Priprema/Situacije/UL
+Tender/
+Tender/Tehnicka dokumentacija
+Tender/Tehnicka dokumentacija/Ctreži
+Tender/Tehnicka dokumentacija/Dinamika radova
+Tender/Tehnicka dokumentacija/Predlog ugovora
+Tender/Tehnicka dokumentacija/Predmer i predračun
+Tender/Tehnicka dokumentacija/Tehnicki opis
+Tender/Ugovor i ponuda

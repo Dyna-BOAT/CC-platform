@@ -1,0 +1,38 @@
+{
+    "sourceFile": "app/Http/Controllers/Auth/EmailSignatureController.php",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 5,
+            "patches": [
+                {
+                    "date": 1765190401173,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                },
+                {
+                    "date": 1765190410138,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -8,9 +8,9 @@\n \r\n class EmailSignatureController extends Controller\r\n {\r\n     /**\r\n-     * Update the user's password.\r\n+     * Update the user's signature.\r\n      */\r\n     public function update(Request $request): RedirectResponse\r\n     {\r\n         $request->user()->update([\r\n"
+                },
+                {
+                    "date": 1765190688191,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -0,0 +1,23 @@\n+<?php\r\n+\r\n+namespace App\\Http\\Controllers\\Auth;\r\n+\r\n+use App\\Http\\Controllers\\Controller;\r\n+use Illuminate\\Http\\RedirectResponse;\r\n+use Illuminate\\Http\\Request;\r\n+\r\n+class EmailSignatureController extends Controller\r\n+{\r\n+    /**\r\n+     * Update the user's signature.\r\n+     */\r\n+    public function update(Request $request): RedirectResponse\r\n+    {\r\n+        dd($request);\r\n+        $request->user()->update([\r\n+            'email_signature' => $request->email_signature,\r\n+        ]);\r\n+\r\n+        return back()->with('status', 'signature-updated');\r\n+    }\r\n+}\r\n"
+                },
+                {
+                    "date": 1765190781204,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -0,0 +1,23 @@\n+<?php\r\n+\r\n+namespace App\\Http\\Controllers\\Auth;\r\n+\r\n+use App\\Http\\Controllers\\Controller;\r\n+use Illuminate\\Http\\RedirectResponse;\r\n+use Illuminate\\Http\\Request;\r\n+\r\n+class EmailSignatureController extends Controller\r\n+{\r\n+    /**\r\n+     * Update the user's signature.\r\n+     */\r\n+    public function update(Request $request): RedirectResponse\r\n+    {\r\n+        dd($request->user());\r\n+        $request->user()->update([\r\n+            'email_signature' => $request->email_signature,\r\n+        ]);\r\n+\r\n+        return back()->with('status', 'signature-updated');\r\n+    }\r\n+}\r\n"
+                },
+                {
+                    "date": 1765190965670,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -0,0 +1,23 @@\n+<?php\r\n+\r\n+namespace App\\Http\\Controllers\\Auth;\r\n+\r\n+use App\\Http\\Controllers\\Controller;\r\n+use Illuminate\\Http\\RedirectResponse;\r\n+use Illuminate\\Http\\Request;\r\n+\r\n+class EmailSignatureController extends Controller\r\n+{\r\n+    /**\r\n+     * Update the user's signature.\r\n+     */\r\n+    public function update(Request $request): RedirectResponse\r\n+    {\r\n+        // dd($request->user());\r\n+        $request->user()->update([\r\n+            'email_signature' => $request->email_signature,\r\n+        ]);\r\n+\r\n+        return back()->with('status', 'signature-updated');\r\n+    }\r\n+}\r\n"
+                },
+                {
+                    "date": 1765191075918,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -20,72 +20,4 @@\n \r\n         return back()->with('status', 'signature-updated');\r\n     }\r\n }\r\n-<?php\r\n-\r\n-namespace App\\Http\\Controllers\\Auth;\r\n-\r\n-use App\\Http\\Controllers\\Controller;\r\n-use Illuminate\\Http\\RedirectResponse;\r\n-use Illuminate\\Http\\Request;\r\n-\r\n-class EmailSignatureController extends Controller\r\n-{\r\n-    /**\r\n-     * Update the user's signature.\r\n-     */\r\n-    public function update(Request $request): RedirectResponse\r\n-    {\r\n-        dd($request->user());\r\n-        $request->user()->update([\r\n-            'email_signature' => $request->email_signature,\r\n-        ]);\r\n-\r\n-        return back()->with('status', 'signature-updated');\r\n-    }\r\n-}\r\n-<?php\r\n-\r\n-namespace App\\Http\\Controllers\\Auth;\r\n-\r\n-use App\\Http\\Controllers\\Controller;\r\n-use Illuminate\\Http\\RedirectResponse;\r\n-use Illuminate\\Http\\Request;\r\n-\r\n-class EmailSignatureController extends Controller\r\n-{\r\n-    /**\r\n-     * Update the user's signature.\r\n-     */\r\n-    public function update(Request $request): RedirectResponse\r\n-    {\r\n-        dd($request);\r\n-        $request->user()->update([\r\n-            'email_signature' => $request->email_signature,\r\n-        ]);\r\n-\r\n-        return back()->with('status', 'signature-updated');\r\n-    }\r\n-}\r\n-<?php\r\n-\r\n-namespace App\\Http\\Controllers\\Auth;\r\n-\r\n-use App\\Http\\Controllers\\Controller;\r\n-use Illuminate\\Http\\RedirectResponse;\r\n-use Illuminate\\Http\\Request;\r\n-\r\n-class EmailSignatureController extends Controller\r\n-{\r\n-    /**\r\n-     * Update the user's signature.\r\n-     */\r\n-    public function update(Request $request): RedirectResponse\r\n-    {\r\n-        $request->user()->update([\r\n-            'email_signature' => $request->email_signature,\r\n-        ]);\r\n-\r\n-        return back()->with('status', 'signature-updated');\r\n-    }\r\n-}\r\n"
+                }
+            ],
+            "date": 1765190401173,
+            "name": "Commit-0",
+            "content": "<?php\r\n\r\nnamespace App\\Http\\Controllers\\Auth;\r\n\r\nuse App\\Http\\Controllers\\Controller;\r\nuse Illuminate\\Http\\RedirectResponse;\r\nuse Illuminate\\Http\\Request;\r\n\r\nclass EmailSignatureController extends Controller\r\n{\r\n    /**\r\n     * Update the user's password.\r\n     */\r\n    public function update(Request $request): RedirectResponse\r\n    {\r\n        $request->user()->update([\r\n            'email_signature' => $request->email_signature,\r\n        ]);\r\n\r\n        return back()->with('status', 'signature-updated');\r\n    }\r\n}\r\n"
+        }
+    ]
+}

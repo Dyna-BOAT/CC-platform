@@ -1,0 +1,259 @@
+<?php
+
+use App\Http\Controllers\Admin\KategorijeController;
+use App\Http\Controllers\ProfileController;
+use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Admin\UserRoleController;
+use App\Http\Controllers\ProjectController;
+use App\Http\Controllers\GoogleAuthController;
+use App\Http\Controllers\KontoController;
+use App\Http\Controllers\FinanceController;
+use App\Http\Middleware\CheckFinanceAccess;
+use App\Http\Controllers\AlarmController;
+use App\Http\Controllers\AnalizaPonudaController;
+use App\Http\Controllers\CommunicationPlanController;
+use App\Http\Controllers\DinamikaIzvodjenjaController;
+use App\Http\Controllers\Document\CreateDriveStructureController;
+use App\Http\Controllers\Document\CreateFolderController;
+use App\Http\Controllers\Document\DeleteFileController;
+use App\Http\Controllers\Document\FileController;
+use App\Http\Controllers\Document\PoslovniPartneriController;
+use App\Http\Controllers\Document\StructureController;
+use App\Http\Controllers\FolderController;
+use App\Http\Controllers\KategorijeRadovaController;
+use App\Http\Controllers\NabavkeController;
+use App\Http\Controllers\Notification\NotificationController;
+use App\Http\Controllers\PanelDocumentController;
+use App\Http\Controllers\PlanNabavkaController;
+use App\Http\Controllers\PlanUgovaranjaController;
+use App\Http\Controllers\Ponude\ListaPonudaController;
+use App\Http\Controllers\Ponude\PretagaPonudaController;
+use App\Http\Controllers\Ponude\PretragaPonudaController;
+use App\Http\Controllers\Role\UserRolesController;
+use App\Http\Controllers\TenderController;
+use App\Http\Controllers\UgovorInvestitorController;
+use App\Http\Controllers\UserController;
+use App\Models\UgovorInvestitor;
+
+Route::resource('projects', ProjectController::class);
+
+Route::resource('tenders', TenderController::class);
+
+Route::resource('lista-upita-ponuda', ListaPonudaController::class);
+
+Route::resource('projects.communication-plan', CommunicationPlanController::class);
+
+
+Route::get('/google/auth/{project}', [GoogleAuthController::class, 'redirect'])->name('google.auth');
+
+Route::post('/google/auth/{project}', [GoogleAuthController::class, 'redirectTender'])->name('google.tender');
+
+Route::post('/google/callback/', [GoogleAuthController::class, 'callback'])->name('google.callback');
+
+Route::get('/google/callback/', [GoogleAuthController::class, 'callback'])->name('google.callback');
+
+Route::get('/admin/users/', [UserRoleController::class, 'index'])
+    ->middleware(['auth', 'verified'])
+    ->name('admin.users.index');
+
+Route::post('/admin/users/{user}/roles', [UserRoleController::class, 'updateRoles'])
+    ->name('admin.users.updateRoles');
+
+Route::get('/dashboard', function () {
+    return view('dashboard');
+})->middleware(['auth', 'verified'])->name('dashboard');
+
+Route::middleware('auth')->group(function () {
+    Route::get('ugovor-investitor/{projectID}', [UgovorInvestitorController::class, 'index'])->name('ugovor-investitor');
+    Route::post('ugovor-investitor/{projectID}', [UgovorInvestitorController::class, 'update'])->name('ugovor-investitor.update');
+    Route::get('plan-nabavka/project/{project}', [PlanNabavkaController::class, 'showByProject'])->name('plan-nabavka.project.show');
+    Route::post('plan-nabavka/{project}', [PlanNabavkaController::class, 'update'])->name('plan-nabavkas.update');
+
+    Route::post('tenderski-tim/{tenderId}', [CommunicationPlanController::class, 'store'])->name('tenderski-tim.store');
+    Route::put('tenderski-tim/{tenderId}', [CommunicationPlanController::class, 'store'])->name('tenderski-tim.store');
+    // Route::delete('/projects/communication-plan/{id}', [CommunicationPlanController::class, 'destroy'])
+    //     ->name('projects.communication-plan.destroy');
+
+    // Route::put('/projects/communication-plan/{id}', [CommunicationPlanController::class, 'update'])
+    //     ->name('projects.communication-plan.update');
+
+    Route::resource('plan-ugovaranja', PlanUgovaranjaController::class);
+
+    Route::get('/roles', [UserRolesController::class, 'index'])->name('roles.index');
+
+    Route::put('/user-role/{role}', [UserRolesController::class, 'update'])->name('role.update');
+
+    Route::post('/create-folder', [CreateFolderController::class, 'createFolder'])->name('create.folder');
+
+    Route::post('/delete-folder', [CreateFolderController::class, 'deleteFolder'])->name('delete.folder');
+
+    Route::post('/delete-fIle', [DeleteFileController::class, 'deleteFile'])->name('delete.file');
+
+    Route::get('/structura-control', [StructureController::class, 'index'])->name('structure');
+
+    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+
+    Route::get('/plan-ugovaranja-projekta/{project}', [PlanUgovaranjaController::class, 'index'])->name('plan-ugovaranja-projekta');
+
+    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+
+    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+
+    Route::get('/projects', [ProjectController::class, 'index'])->name('projects.index');
+
+    Route::get('/project/izabrani-partneri/{project}', [PoslovniPartneriController::class, 'index'])
+        ->name('projects.izabrani-partneri.index');
+
+    Route::post('/izabrani-izvodjaci/export', [PoslovniPartneriController::class, 'izabraniIzvodjaciExport'])
+        ->name('izabrani-izvodjaci.export');
+
+    Route::post('/plan-ugovaranja/export/', [PlanUgovaranjaController::class, 'planUgovaranjaExport'])
+        ->name('plan-ugovaranja.export');
+
+    Route::get('/lista-projekata', [ProjectController::class, 'index'])->name('projects.index');
+
+    Route::get('/lista-tendera', [TenderController::class, 'index'])->name('tenders.index');
+    Route::get('/nabavke', [NabavkeController::class, 'index'])->name('nabavke.index');
+
+    Route::get('/projects/{project}/plan-komunikacije', [ProjectController::class, 'communicationPlan'])->name('projects.communication-plan');
+
+    Route::get('/projects/{project}', [ProjectController::class, 'show'])->name('projects.show');
+
+    Route::get('/projects/{project}/root', [ProjectController::class, 'rootFolders'])
+        ->name('projects.root');
+
+    Route::get('/panel/{project}/folders', [PanelDocumentController::class, 'rollesFolders'])
+        ->name('roles.folders.root');
+
+    Route::post('/folders/{folder}/assign-role', [FolderController::class, 'assignRoleStore'])->name('folders.assignRoleStore');
+
+    Route::get('/projects/{project}/folder/{path?}', [ProjectController::class, 'folder'])
+        ->where('path', '.*')
+        ->name('projects.folder');
+
+    Route::get('/tenders/{tender}/folder/{path?}', [TenderController::class, 'folder'])
+        ->where('path', '.*')
+        ->name('tender.folder');
+
+    Route::post('/google/auth', [GoogleAuthController::class, 'redirectTender'])->name('google.tender');
+    Route::get('/google/callback', [GoogleAuthController::class, 'callbackTender'])->name('google.callbackTender');
+
+    Route::get('/google/authUser', [GoogleAuthController::class, 'redirectUser'])->name('google.user');
+    Route::get('/google/callbackOut', [GoogleAuthController::class, 'callbackUser'])->name('google.callbackOut');
+
+    Route::get('/projects/{project}/download/{path}', [ProjectController::class, 'download'])
+        ->where('path', '.*')
+        ->name('projects.download');
+
+    Route::get('/projects/{project}/{parentFolder?}', [ProjectController::class, 'show'])
+        ->name('projects.show');
+
+    Route::get('/', function () {
+        return view('welcome');
+    });
+    Route::get('/kontos/import', [KontoController::class, 'importForm'])->name('kontos.importForm');
+    Route::post('/kontos/import', [KontoController::class, 'import'])->name('kontos.import');
+
+    Route::get('/structure/create', [CreateDriveStructureController::class, 'create'])->name('structure.create');
+    Route::post('/structure/create/{project}', [CreateDriveStructureController::class, 'create'])->name('structure.create');
+});
+
+Route::post('/projects/{project}/upload', [GoogleAuthController::class, 'upload'])
+    ->name('google.upload');
+
+Route::get('/finansije/{project}', [FinanceController::class, 'finansijskiPresek'])
+    ->name('finances.finansijskiPresek')
+    ->middleware(CheckFinanceAccess::class);;
+
+Route::get('/finansije', [FinanceController::class, 'finansije'])->name('finances.finansije')
+    ->middleware(CheckFinanceAccess::class);
+
+Route::post('/alarms', [AlarmController::class, 'store'])->name('alarms.store');
+Route::put('/alarms/{alarm}', [AlarmController::class, 'update'])->name('alarms.update');
+
+Route::get('/users/search', [UserController::class, 'search'])->name('users.search');
+Route::get('/partners/search', [PoslovniPartneriController::class, 'search'])->name('partners.search');
+
+Route::post('/file-link', [FileController::class, 'getGoogleLink']);
+
+Route::middleware(['auth'])->group(function () {
+    Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::get('/notifications/{id}', [NotificationController::class, 'show'])->name('notifications.show');
+    Route::post('/notifications/mark-all-read', [NotificationController::class, 'markAllRead'])->name('notifications.markAllRead');
+    Route::post('/notifications/{id}/read', [NotificationController::class, 'markAsRead'])->name('notifications.markAsRead');
+    Route::post('/notifications/{id}/unread', [NotificationController::class, 'markAsUnread'])->name('notifications.markAsUnread');
+});
+
+Route::get('/model/{project}/ifc-preview', [ProjectController::class, 'ifcPreview'])->name('model.ifc-preview');
+
+Route::get('/dinamika-import', [DinamikaIzvodjenjaController::class, 'showImportForm'])->name('dinamika.import.form');
+Route::post('/dinamika-import', [DinamikaIzvodjenjaController::class, 'import'])->name('dinamika.import');
+
+Route::prefix('tenders')->group(function () {
+    Route::get('{tender}/folders/{path?}', [TenderController::class, 'folder'])
+        ->where('path', '.*')
+        ->name('tenders.folder');
+
+    Route::post('folders-create', [TenderController::class, 'createFolder'])
+        ->name('tenders.folder.create');
+
+    Route::post('/tenders/{tender}/files/upload', [TenderController::class, 'uploadFile'])
+        ->name('tenders.file.upload'); // manualni upload dokumenata
+
+    Route::delete('files/delete', [TenderController::class, 'deleteFile'])
+        ->name('tenders.file.delete');
+
+    Route::delete('folders/delete', [TenderController::class, 'deleteFolder'])
+        ->name('tenders.folder.delete');
+});
+
+Route::get('/tender/ponuda/{tenderId}', [TenderController::class, 'uploadTenderskaPonuda'])->name('tender-ponuda');
+Route::post('/tender/ponuda', [TenderController::class, 'uploadPonuda'])->name('tender-ponuda.upload'); //
+Route::post('/ponude/upload', [ListaPonudaController::class, 'upload'])->name('ponude.upload');
+
+Route::get('/lista-upita-ponuda/{tender}', [ListaPonudaController::class, 'show'])->name('lista-upita-ponuda');
+
+Route::post('lista-ponuda', [ListaPonudaController::class, 'store'])->name('lista-ponuda.store');
+Route::post('lista-ponuda/{tender}', [PretragaPonudaController::class, 'pretrazi'])->name('pretraga.ponuda');
+Route::get('lista-ponuda/{tender}', [PretragaPonudaController::class, 'pretrazi'])->name('pretraga.ponuda');
+
+Route::get('posalji-upit/{tender}', [ListaPonudaController::class, 'sendUpitPage'])->name('sendUpitPage');
+Route::put('ponude/update/{ponuda}', [ListaPonudaController::class, 'store'])->name('ponude.update');
+
+Route::put('ponude/setFinal', [ListaPonudaController::class, 'setFinal'])->name('ponude.setFinal');
+
+Route::post('/posalji-upit/{tender}', [ListaPonudaController::class, 'sendUpite'])
+    ->name('upit.sendMail');
+
+Route::get('/vrste-radova/search', [NabavkeController::class, 'getOsnovnaVrstaRadova'])->name('vrste-radova.search');
+ 
+Route::get('/odobrena-ponuda/{tender}', [PlanUgovaranjaController::class, 'linkPonuda'])->name('odobrena.ponuda');
+Route::post('/plan-ugovaranja/{tender}/link-ponuda', [PlanUgovaranjaController::class, 'storeLinkPonuda'])->name('plan.storeLinkPonuda');
+
+Route::get('/analiza-ponuda/{tender}/{grupaRadova?}', [AnalizaPonudaController::class, 'pregledAnaliza'])->name('analiza.ponuda');
+Route::post('/analiza-ponuda/{tender}/{grupaRadova?}/link-analiza-ponuda', [AnalizaPonudaController::class, 'linkAnalizaPonuda'])->name('link.analiza.ponuda');
+
+Route::post('/plan/set-odobrena', [PlanUgovaranjaController::class, 'setOdobrena']);
+
+Route::get('/ajax/search-grupa', [KategorijeRadovaController::class,'searchGrupa']);
+Route::get('/ajax/vrste-radova/{grupaId}', [KategorijeRadovaController::class,'searchVrsteByGrupa']);
+Route::get('/ajax/pozicije-radova', [KategorijeRadovaController::class,'searchPozicije']);
+
+ // Route::prefix('tenders')->group(function () {
+//     Route::get('{tender}/folder/{path?}', [TenderController::class, 'folder'])->name('tender.folder');
+//     Route::post('{tender}/upload', [TenderController::class, 'upload'])->name('google.upload');
+//     Route::post('{tender}/create-folder', [TenderController::class, 'createFolder'])->name('create.folder'); 
+// });
+Route::prefix('admin/kategorije')->group(function () {
+    Route::get('/', [KategorijeRadovaController::class, 'index'])->name('kategorije.index');
+
+    Route::post('/grupa', [KategorijeController::class, 'storeGrupa'])->name('kategorije.grupa.store');
+    Route::post('/vrsta', [KategorijeController::class, 'storeVrsta'])->name('kategorije.vrsta.store');
+    Route::post('/pozicija', [KategorijeController::class, 'storePozicija'])->name('kategorije.pozicija.store');
+    Route::post('/podpozicija', [KategorijeController::class, 'storePodpozicija'])->name('kategorije.podpozicija.store');
+});
+
+Route::get('/kategorije', [KategorijeController::class, 'index'])->name('kategorije.index');
+
+
+require __DIR__ . '/auth.php';

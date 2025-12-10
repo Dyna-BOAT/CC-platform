@@ -1,0 +1,22 @@
+{
+    "sourceFile": "app/Models/PoslovniPartner.php",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 1,
+            "patches": [
+                {
+                    "date": 1764688301924,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                },
+                {
+                    "date": 1764688311248,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -22,9 +22,9 @@\n \n     /** Prikazan kao nominovani / ugovoreni kooperant u planu nabavke */\n     public function planNabavke()\n     {\n-        return $this->hasMany(PlanNabavka::class, 'poslovni_partner_id');\n+        return $this->hasMany(PlanNabavka::class, 'kooperant');\n     }\n     public function planUgovaranja()\n     {\n         return $this->hasMany(PlanUgovaranja::class, 'poslovni_partner_id');\n"
+                }
+            ],
+            "date": 1764688301924,
+            "name": "Commit-0",
+            "content": "<?php\n\nnamespace App\\Models;\n\nuse Illuminate\\Database\\Eloquent\\Model;\n\nclass PoslovniPartner extends Model\n{\n    protected $fillable = [\n        'naziv',\n        'email',\n        'pib',\n        'identifikacioni_broj',\n        'mesto',\n        'drzava'\n    ];\n\n    public function ugovoriInvestitora()\n    {\n        return $this->hasMany(UgovorInvestitor::class);\n    }\n\n    /** Prikazan kao nominovani / ugovoreni kooperant u planu nabavke */\n    public function planNabavke()\n    {\n        return $this->hasMany(PlanNabavka::class, 'poslovni_partner_id');\n    }\n    public function planUgovaranja()\n    {\n        return $this->hasMany(PlanUgovaranja::class, 'poslovni_partner_id');\n    }\n\n}\n"
+        }
+    ]
+}

@@ -1,0 +1,315 @@
+@extends('layouts.app')
+@include('layouts.navigation')
+
+@section('content')
+
+@if(auth()->user()->hasAnyRole(['admin','superadmin']))
+<div class="container mb-3">
+    <button class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#googleSettingsModal">
+        <small>Google Disk</small>
+    </button>
+</div>
+
+{{-- Google Disk Modal --}}
+<div class="modal fade" id="googleSettingsModal" tabindex="-1" aria-labelledby="googleSettingsModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header bg-light">
+                <h5 class="modal-title" id="googleSettingsModalLabel">Google podešavanja – CONFIG</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
+            </div>
+            <div class="modal-body">
+                <form method="POST" action="{{ route('google.tender', 1) }}" class="mb-3">
+                    @csrf
+                    <button type="submit" class="btn btn-warning btn-sm">🔄 Osveži Refresh Token</button>
+                </form>
+
+                <form method="POST" action="{{ route('tenders.update', 1) }}">
+                    @csrf
+                    @method('PUT')
+                    <div class="mb-3">
+                        <label class="form-label">Client ID</label>
+                        <input type="text" name="google_client_id" class="form-control" value="{{ $config->google_client_id ?? '' }}">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Client Secret</label>
+                        <input type="text" name="google_client_secret" class="form-control" value="{{ $config->google_client_secret ?? '' }}">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Refresh Token</label>
+                        <input type="text" name="google_refresh_token" class="form-control" value="{{ $config->google_refresh_token ?? '' }}">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Folder ID</label>
+                        <input type="text" name="google_folder_id" class="form-control" value="{{ $config->google_folder_id ?? '' }}">
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Otkaži</button>
+                        <button type="submit" class="btn btn-warning btn-outline-dark">Sačuvaj</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+@endif
+
+{{-- Dodavanje novog tendera --}}
+<div class="modal fade" id="createProjectModal" tabindex="-1" aria-labelledby="createProjectModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Dodaj novi projekat</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ route('tenders.store') }}">
+                @csrf
+                <div class="modal-body">
+                    <div class="mb-3 col-6"><label class="form-label">Naziv tendera</label><input type="text" name="name" class="form-control" required></div>
+                    <div class="mb-3 col-6"><label class="form-label">Investitor</label><input type="text" name="investitor" class="form-control" required></div>
+                    <div class="mb-3 col-6"><label class="form-label">Projektant</label><input type="text" name="projektant" class="form-control" required></div>
+                    <div class="mb-3 col-6"><label class="form-label">Vrsta projekta</label><input type="text" name="vrsta_projekta" class="form-control" required></div>
+                    <div class="mb-3 col-6"><label class="form-label">Država</label><input type="text" name="drzava" class="form-control"></div>
+                    <div class="mb-3 col-6"><label class="form-label">Grad</label><input type="text" name="grad" class="form-control"></div>
+                    <div class="col-6">
+                        <select name="nacin_tenderisanja" class="form-select">
+                            @foreach(['Build','Design','Enterior','Design and Build','Build and Enterior','All In'] as $option)
+                            <option value="{{ $option }}">{{ $option }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-6">
+                        <select name="nacin_obracuna" class="form-select">
+                            @foreach(['jedinica mere','kljuć u ruke','open book'] as $option)
+                            <option value="{{ $option }}">{{ ucfirst($option) }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Rok za predavanje</label>
+                        <input type="date" name="rok_za_predaju" class="form-control">
+                        <small class="form-text text-muted">Do kada se očekuje da dokumentacija bude predata.</small>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Otkaži</button>
+                    <button type="submit" class="btn btn-warning btn-outline-dark">Sačuvaj projekat</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{{-- Lista tendera --}}
+<div class="container">
+    <div class="row align-items-center mb-3">
+        <div class="col d-flex align-items-center gap-2">
+            <h5 class="mb-0">Lista tendera</h5>
+            <button class="btn btn-warning btn-outline-dark btn-sm" data-bs-toggle="modal" data-bs-target="#createProjectModal">
+                <small>+ Upiši tender</small>
+            </button>
+        </div>
+        <div class="col-auto ms-auto">
+            <form method="GET" action="{{ route('tenders.index') }}" class="d-flex align-items-center gap-2 mb-0">
+                <label for="statusFilter" class="form-label mb-0">Status:</label>
+                <select name="statusFilter" id="statusFilter" class="form-select" style="width: 150px; padding:2px; font-size:small">
+                    <option value="">-- Svi tenderi --</option>
+                    @foreach(['Aktivan','Odustali','Dobijen','Odbijen','Otkazan','Zamrznut'] as $status)
+                    <option value="{{ $status }}" {{ $statusFilter == $status ? 'selected' : '' }}>{{ $status }}</option>
+                    @endforeach
+                </select>
+                <button type="submit" class="btn btn-warning btn-outline-dark btn-sm"><small>Filtriraj</small></button>
+            </form>
+        </div>
+    </div>
+
+    <div class="accordion" id="accordionTender">
+        @foreach($tenders as $tender)
+        <div class="accordion-item mb-3">
+            <h2 class="accordion-header" id="heading{{ $tender->id }}">
+                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapse{{ $tender->id }}" aria-expanded="false">
+                    {{ $tender->name }}
+                </button>
+            </h2>
+            <div id="collapse{{ $tender->id }}" class="accordion-collapse collapse" aria-labelledby="heading{{ $tender->id }}" data-bs-parent="#accordionTender">
+                <div class="accordion-body">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <table class="table table-bordered table-sm mb-0">
+                                <tr>
+                                    <td><strong>Način obračuna:</strong></td>
+                                    <td>{{ $tender->nacin_obracuna }}</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Način tenderisanja:</strong></td>
+                                    <td>{{ $tender->nacin_tenderisanja }}</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Investitor:</strong></td>
+                                    <td>{{ $tender->investitor }}</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Projektant:</strong></td>
+                                    <td>{{ $tender->projektant }}</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Rok za predaju:</strong></td>
+                                    <td>{{ $tender->rok_za_predaju }}</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Vrsta projekta:</strong></td>
+                                    <td>{{ $tender->vrsta_projekta }}</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Država:</strong></td>
+                                    <td>{{ $tender->drzava }}</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Grad:</strong></td>
+                                    <td>{{ $tender->grad }}</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Adresa:</strong></td>
+                                    <td>{{ $tender->adresa }}</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Status:</strong></td>
+                                    <td>{{ ucfirst($tender->status) }}</td>
+                                </tr>
+                            </table>
+                        </div>
+
+                        <div class="col-md-3">
+                            <label>Članovi tima:</label>
+                            @foreach($tender->teamMembers as $member)
+                            <div class="small mb-1">{{ $member->name }} | {{ $member->email }}</div>
+                            @endforeach
+                        </div>
+
+                        <div class="col-md-3 d-flex flex-column gap-1">
+                            @if(auth()->user()->hasAnyRole(['admin', 'direktor', 'Rukovodilac sluzbe tehnicke pripreme']))
+                            <button class="btn btn-light btn-outline-dark btn-sm" data-bs-toggle="modal" data-bs-target="#addOnPlanCommunicationModal{{ $tender->id }}">Tim za pripremu dokumentacije</button>
+                            <button class="btn btn-light btn-outline-dark btn-sm" data-bs-toggle="modal" data-bs-target="#editTenderModal{{ $tender->id }}">Izmeni tender</button>
+                            <a href="{{ route('tender-ponuda', $tender) }}" class="btn btn-light btn-outline-dark btn-sm">
+                                Ponuda za tender
+                            </a>
+                            <a href="{{ route('tender.folder', ['tender' => $tender, 'path' => 'Tenderi/'.$tender->name]) }}" class="btn btn-light btn-outline-dark btn-sm">Tenderska dokumentacija</a>
+                            @if($tender->zavodni_broj == null)
+                            <button class="btn btn-warning btn-outline-dark btn-sm" data-bs-toggle="modal" data-bs-target="#addOnProjectListModal{{ $tender->id }}">Dodaj na listu aktivnih projekata</button>
+                            @else
+                            <a href="{{ route('projects.index') }}" class="btn btn-secondary btn-sm">Pogledaj na listi aktivnih projekata</a>
+                            @endif
+                            @endif
+                            @if(auth()->user()->hasAnyRole(['admin', 'direktor', 'Rukovodilac službe tehnicke pripreme', 'Referent tehnicke pripreme']))
+                            <a href="{{ route('sendUpitPage', $tender) }}" class="btn btn-light btn-outline-dark btn-sm">Pošalji upite</a>
+                            <a href="{{ route('lista-upita-ponuda', $tender) }}" class="btn btn-light btn-outline-dark btn-sm">Lista upita i ponuda</a>
+                            @endif
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {{-- Modali za izmenu tendera i tim --}}
+        @include('tenders.modals.edit', ['tender' => $tender])
+        @include('tenders.modals.team', ['tender' => $tender])
+
+        @endforeach
+    </div>
+</div>
+
+@push('scripts')
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        document.querySelectorAll("input.userSearch").forEach(input => {
+            const results = document.createElement("ul");
+            results.className = "list-group position-absolute mt-1 w-100";
+            input.parentNode.style.position = "relative";
+            input.parentNode.appendChild(results);
+
+            const selectedUsersContainer = document.createElement("div");
+            selectedUsersContainer.className = "mt-2 d-flex flex-wrap gap-2";
+            input.parentNode.appendChild(selectedUsersContainer);
+
+            let selectedUsers = [];
+            // Popuni postojece clanove
+            const existingMembers = input.dataset.existing ? JSON.parse(input.dataset.existing) : [];
+            existingMembers.forEach(user => selectedUsers.push(user));
+
+            function renderSelectedUsers() {
+                selectedUsersContainer.innerHTML = "";
+                selectedUsers.forEach(user => {
+                    const tag = document.createElement("span");
+                    tag.className = "btn bg-warning btn-outline-dark d-flex align-items-center gap-1";
+                    tag.style.padding = "0.5em 0.75em";
+                    tag.style.fontSize = "0.9em";
+                    tag.innerHTML = `${user.name}<button type="button" class="btn-close btn-close-white btn-sm ms-1" style="font-size:0.6em;"></button>`;
+                    tag.querySelector("button").addEventListener("click", () => {
+                        selectedUsers = selectedUsers.filter(u => u.id !== user.id);
+                        renderSelectedUsers();
+                        updateHiddenInput();
+                    });
+                    selectedUsersContainer.appendChild(tag);
+                });
+                updateHiddenInput();
+            }
+
+            function updateHiddenInput() {
+                document.querySelectorAll("input[name='selected_users[]']").forEach(el => el.remove());
+                selectedUsers.forEach(u => {
+                    const hidden = document.createElement("input");
+                    hidden.type = "hidden";
+                    hidden.name = "selected_users[]";
+                    hidden.value = u.id;
+                    input.parentNode.appendChild(hidden);
+                });
+            }
+
+            renderSelectedUsers();
+
+            input.addEventListener("input", function() {
+                const query = input.value.trim();
+                results.innerHTML = "";
+                if (query.length < 2) return;
+
+                fetch(`/users/search?q=${encodeURIComponent(query)}`)
+                    .then(res => res.json())
+                    .then(data => {
+                        results.innerHTML = "";
+                        if (!data.length) {
+                            results.innerHTML = "<li class='list-group-item'>Nema rezultata</li>";
+                            return;
+                        }
+                        data.forEach(user => {
+                            const li = document.createElement("li");
+                            li.className = "list-group-item list-group-item-action";
+                            li.textContent = `${user.name} (${user.email})`;
+                            li.addEventListener("click", () => {
+                                if (!selectedUsers.find(u => u.id === user.id)) {
+                                    selectedUsers.push(user);
+                                    renderSelectedUsers();
+                                }
+                                input.value = "";
+                                results.innerHTML = "";
+                            });
+                            results.appendChild(li);
+                        });
+                    })
+                    .catch(err => console.error(err));
+            });
+        });
+    });
+</script>
+<style>
+    th,
+    td {
+        padding: 2px !important;
+        width: 150px;
+    }
+    .col-6 {
+        float:left;
+    }
+</style>
+@endpush
+
+@endsection

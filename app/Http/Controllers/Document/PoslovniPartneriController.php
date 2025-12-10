@@ -1,0 +1,57 @@
+<?php
+
+namespace App\Http\Controllers\Document;
+
+use App\Exports\IzabraniIzvodjaciExport;
+use App\Http\Controllers\Controller;
+use App\Models\PoslovniPartner;
+use App\Models\SubcontractorList;
+use Illuminate\Http\Request;
+use Maatwebsite\Excel\Facades\Excel;
+
+class PoslovniPartneriController extends Controller
+{
+    public function index()
+    {
+        $partneri = PoslovniPartner::all();
+
+        return view('documents.nominovani_pi', compact('partneri'));
+    }
+
+    public function izabraniIzvodjaciExport(Request $request)
+    {
+        // SubcontractorList::create($request->all());
+        $tip_projekta = $request->input('tip_projekta');
+        $naziv_projekta = $request->input('naziv_projekta');
+        $logo = $request->input('logo');
+
+        $items = $request->input('items', []);
+        $data = [];
+
+        foreach ($items as $item) {
+            $data[] = [
+                $item['rednibroj'] ?? '',
+                $item['name'] ?? '',
+                $item['company'] ?? ''
+            ];
+        }
+        // dd($data);
+        return Excel::download(new IzabraniIzvodjaciExport(
+            $data,
+            $naziv_projekta,
+            $tip_projekta,
+            $logo
+        ), 'izvodjaci.xlsx');
+    }
+
+    public function search(Request $request)
+    {
+        $query = $request->input('q', '');
+
+        $partners = PoslovniPartner::where('naziv', 'like', "%{$query}%")
+            ->select('id', 'naziv', 'email', 'drzava')
+            ->limit(5)
+            ->get();
+        return response()->json($partners);
+    }
+}

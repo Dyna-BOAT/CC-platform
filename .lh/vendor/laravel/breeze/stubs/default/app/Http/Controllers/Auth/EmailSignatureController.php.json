@@ -1,0 +1,26 @@
+{
+    "sourceFile": "vendor/laravel/breeze/stubs/default/app/Http/Controllers/Auth/EmailSignatureController.php",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 2,
+            "patches": [
+                {
+                    "date": 1765190256134,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                },
+                {
+                    "date": 1765190287132,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -14,15 +14,10 @@\n      * Update the user's password.\r\n      */\r\n     public function update(Request $request): RedirectResponse\r\n     {\r\n-        $validated = $request->validateWithBag('updatePassword', [\r\n-            'current_password' => ['required', 'current_password'],\r\n-            'password' => ['required', Password::defaults(), 'confirmed'],\r\n-        ]);\r\n-\r\n         $request->user()->update([\r\n-            'password' => Hash::make($validated['password']),\r\n+            'email_signature' => $request->email_signature,\r\n         ]);\r\n \r\n         return back()->with('status', 'password-updated');\r\n     }\r\n"
+                },
+                {
+                    "date": 1765190295728,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -18,7 +18,7 @@\n         $request->user()->update([\r\n             'email_signature' => $request->email_signature,\r\n         ]);\r\n \r\n-        return back()->with('status', 'password-updated');\r\n+        return back()->with('status', 'signature-updated');\r\n     }\r\n }\r\n"
+                }
+            ],
+            "date": 1765190256134,
+            "name": "Commit-0",
+            "content": "<?php\r\n\r\nnamespace App\\Http\\Controllers\\Auth;\r\n\r\nuse App\\Http\\Controllers\\Controller;\r\nuse Illuminate\\Http\\RedirectResponse;\r\nuse Illuminate\\Http\\Request;\r\nuse Illuminate\\Support\\Facades\\Hash;\r\nuse Illuminate\\Validation\\Rules\\Password;\r\n\r\nclass EmailSignatureController extends Controller\r\n{\r\n    /**\r\n     * Update the user's password.\r\n     */\r\n    public function update(Request $request): RedirectResponse\r\n    {\r\n        $validated = $request->validateWithBag('updatePassword', [\r\n            'current_password' => ['required', 'current_password'],\r\n            'password' => ['required', Password::defaults(), 'confirmed'],\r\n        ]);\r\n\r\n        $request->user()->update([\r\n            'password' => Hash::make($validated['password']),\r\n        ]);\r\n\r\n        return back()->with('status', 'password-updated');\r\n    }\r\n}\r\n"
+        }
+    ]
+}

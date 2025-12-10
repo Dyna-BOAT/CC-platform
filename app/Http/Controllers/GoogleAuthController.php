@@ -1,0 +1,291 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use Google_Client;
+// use Google_Service_Drive;
+use Google\Service\Drive as Google_Service_Drive;
+use App\Models\Project;
+use App\Models\ProjectFolder;
+use App\Models\StructureFolder;
+use App\Models\Tender;
+use App\Models\User;
+use Carbon\Carbon;
+use Google\Service\Drive;
+use Google\Service\ServiceControl\Auth;
+use Google_Service_Gmail;
+use Illuminate\Auth\Middleware\Authenticate;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth as FacadesAuth;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
+
+class GoogleAuthController extends Controller
+{
+    public function redirectUser()
+    {
+        $client = new Google_Client();
+        $client->setClientId(config('services.google.client_id')); // ili iz .env
+        $client->setClientSecret(config('services.google.client_secret'));
+        $client->setRedirectUri(route('google.callbackOut'));
+        $client->addScope('https://www.googleapis.com/auth/gmail.send');
+        $client->setAccessType('offline'); // da dobije refresh token
+        $client->setPrompt('consent');
+
+        return redirect($client->createAuthUrl());
+    }
+
+    public function callbackUser(Request $request)
+    {
+        $client = new Google_Client();
+        $client->setClientId(config('services.google.client_id'));
+        $client->setClientSecret(config('services.google.client_secret'));
+        $client->setRedirectUri(route('google.callbackOut'));
+
+        $code = $request->get('code');
+        $token = $client->fetchAccessTokenWithAuthCode($code);
+
+        if (isset($token['error'])) {
+            return redirect()->back()->with('error', 'Google auth failed.');
+        }
+
+        $user = FacadesAuth::user();
+        $user = User::find($user->id);
+        // Sačuvaj token u bazu
+        $user->google_access_token = $token['access_token'];
+        $user->google_refresh_token = $token['refresh_token'] ?? $user->google_refresh_token;
+        $user->google_token_expires_at = Carbon::now()->addSeconds($token['expires_in']);
+        $user->update();
+
+        return redirect()->route('profile.edit')->with('success', 'Google nalog uspešno povezan.');
+    }
+
+    // 3️⃣ Pomoćna funkcija za Gmail service
+    public static function getGmailService()
+    {
+        $client = new Google_Client();
+        $client->setClientId(config('services.google.client_id'));
+        $client->setClientSecret(config('services.google.client_secret'));
+        $client->setAccessType('offline');
+        $client->setPrompt('consent');
+
+        if (session('google_access_token')) {
+            $client->setAccessToken([
+                'access_token' => session('google_access_token'),
+                'refresh_token' => session('google_refresh_token'),
+            ]);
+        }
+
+        return new Google_Service_Gmail($client);
+    }
+    public function redirect(Project $project)
+    {
+        $client = new Google_Client();
+        $client->setClientId($project->google_client_id);
+        $client->setClientSecret($project->google_client_secret);
+        $client->setRedirectUri(route('google.callback'));
+        $client->setAccessType('offline');
+        $client->setPrompt('consent');
+        $client->addScope(Drive::DRIVE);
+        $client->setState($project->id);
+
+        $authUrl = $client->createAuthUrl();
+
+        return redirect()->away($authUrl);
+    }
+
+    public function redirectTender(Tender $tender)
+    {
+        $tender = Tender::find(1);
+        $client = new Google_Client();
+        $client->setClientId($tender->google_client_id);
+        $client->setClientSecret($tender->google_client_secret);
+        $client->setRedirectUri(route('google.callbackTender'));
+        $client->setAccessType('offline');
+        $client->setPrompt('consent');
+        $client->addScope(Drive::DRIVE);
+        $client->setState($tender->id);
+
+        $authUrl = $client->createAuthUrl();
+
+        return redirect()->away($authUrl);
+    }
+
+    public function callback(Request $request)
+    {
+        $projectId = $request->query('state'); // uzmi iz state
+        $project = Project::findOrFail($projectId);
+
+        $client = new Google_Client();
+        $client->setClientId($project->google_client_id);
+        $client->setClientSecret($project->google_client_secret);
+        $client->setRedirectUri(route('google.callback'));
+        $client->setAccessType('offline');
+        $client->setPrompt('consent');
+        // $client->addScope(Google_Service_Drive::DRIVE);
+
+        $code = $request->query('code');
+
+        if (!$code) {
+            return redirect()->route('projects.index')->with('error', 'Autorizacija nije uspela.');
+        }
+
+        $token = $client->fetchAccessTokenWithAuthCode($code);
+
+        if (isset($token['error'])) {
+            return redirect()->route('projects.index')->with('error', $token['error_description'] ?? 'Greška pri dobijanju tokena.');
+        }
+
+        if (isset($token['refresh_token'])) {
+            $project->google_refresh_token = $token['refresh_token'];
+            $project->save();
+        }
+
+        return redirect()->route('projects.index')->with('success', 'Google Drive uspešno povezan!');
+    }
+    public function callbackTender(Request $request)
+    {
+        // dd($request);
+
+        $project = Tender::find(1);
+
+        $client = new Google_Client();
+        $client->setClientId($project->google_client_id);
+        $client->setClientSecret($project->google_client_secret);
+        $client->setRedirectUri(route('google.callbackTender'));
+        $client->setAccessType('offline');
+        $client->setPrompt('consent');
+        // $client->addScope(Google_Service_Drive::DRIVE);
+
+        $code = $request->query('code');
+
+        if (!$code) {
+            return redirect()->route('projects.index')->with('error', 'Autorizacija nije uspela.');
+        }
+
+        $token = $client->fetchAccessTokenWithAuthCode($code);
+
+        if (isset($token['error'])) {
+            return redirect()->route('projects.index')->with('error', $token['error_description'] ?? 'Greška pri dobijanju tokena.');
+        }
+
+        if (isset($token['refresh_token'])) {
+            $project->google_refresh_token = $token['refresh_token'];
+            $project->save();
+        }
+
+        return redirect()->route('projects.index')->with('success', 'Google Drive uspešno povezan!');
+    }
+    public function upload(Project $project, Request $request, $uploadedFile = null, $fileName = null, $client = null, $path = null)
+    {
+        $currentPath = $path ?? ($request ? urldecode(Str::after($request->current_path, 'folder/')) : '');
+
+        $client = $client ?? new Google_Client();
+        $client->setClientId($project->google_client_id);
+        $client->setClientSecret($project->google_client_secret);
+        $client->fetchAccessTokenWithRefreshToken($project->google_refresh_token);
+
+        $service = new Google_Service_Drive($client);
+
+        $parents = [];
+        if ($currentPath) {
+            $folderId = $this->getOrCreateFolder($service, $currentPath, $project->google_folder_id ?? 'root');
+            $parents[] = $folderId;
+        }
+
+        if (!$uploadedFile && $request && $request->hasFile('file')) {
+            $uploadedFile = $request->file('file');
+        }
+
+        if (!$uploadedFile) {
+            abort(400, 'No file provided for upload.');
+        }
+
+        // Ako $fileName nije prosleđen, kreiraj ga sa timestampom
+        if (!$fileName) {
+            $timestamp = now()->format('Ymd_His');
+            $fileName = $timestamp . '_' . $uploadedFile->getClientOriginalName();
+        }
+
+        $mimeType = $uploadedFile->getMimeType();
+        $content = file_get_contents($uploadedFile->getRealPath());
+
+        $fileMetadata = new \Google\Service\Drive\DriveFile([
+            'name' => $fileName,
+            'parents' => $parents ?: null,
+        ]);
+
+        $file = $service->files->create(
+            $fileMetadata,
+            [
+                'data' => $content,
+                'mimeType' => $mimeType,
+                'uploadType' => 'multipart',
+                'fields' => 'id, webViewLink'
+            ]
+        );
+
+        $structureFolder = StructureFolder::firstOrCreate(
+            ['name' => basename($currentPath)],
+            ['path' => $currentPath]
+        );
+
+        $projectFolder = ProjectFolder::firstOrCreate([
+            'project_id' => $project->id,
+            'folder_name' => $currentPath ?: 'root',
+            'structure_folder_id' => $structureFolder->id,
+            'google_folder_id' => $parents[0] ?? $project->google_folder_id,
+        ]);
+
+        $storeFile = new \App\Models\File();
+        $storeFile->name = $fileName;
+        $storeFile->google_file_id = $file->id;
+        $storeFile->google_folder_file_id = $file->id;
+        $storeFile->mime_type = $mimeType;
+        $storeFile->project_fodler_id = $projectFolder->id;
+        $storeFile->save();
+
+        Cache::forget("project:{$project->id}:folder:" . ($currentPath ?: 'root'));
+
+        $panelController = new ProjectController();
+        $panelController->folder($project, $currentPath);
+
+        return $file;
+    }
+
+
+    private static function getOrCreateFolder(Google_Service_Drive $service, string $path, string $parentId = 'root')
+    {
+        $parts = array_filter(explode('/', trim($path, '/')));
+        $currentParent = $parentId;
+
+        foreach ($parts as $part) {
+            $query = sprintf(
+                "mimeType='application/vnd.google-apps.folder' and name='%s' and '%s' in parents and trashed=false",
+                addslashes($part),
+                $currentParent
+            );
+
+            $folders = $service->files->listFiles([
+                'q' => $query,
+                'spaces' => 'drive',
+                'fields' => 'files(id, name)',
+                'pageSize' => 1,
+            ]);
+
+            if (count($folders->files) > 0) {
+                $currentParent = $folders->files[0]->id;
+            } else {
+                $fileMetadata = new \Google\Service\Drive\DriveFile([
+                    'name' => $part,
+                    'mimeType' => 'application/vnd.google-apps.folder',
+                    'parents' => [$currentParent],
+                ]);
+                $folder = $service->files->create($fileMetadata, ['fields' => 'id']);
+                $currentParent = $folder->id;
+            }
+        }
+
+        return $currentParent;
+    }
+}

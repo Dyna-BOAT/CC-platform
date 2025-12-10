@@ -1,0 +1,22 @@
+{
+    "sourceFile": "app/Models/PonudaDokument.php",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 1,
+            "patches": [
+                {
+                    "date": 1763737774046,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                },
+                {
+                    "date": 1764860874811,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -56,5 +56,9 @@\n     // {\n     //     return $this->belongsToMany(\n     //         GrupaRadova::class,\n     //         'ponuda_dokument_grupa_radova', // ime pivot tabele\n-    //         'ponuda_dokument_id',           // foreign key za ovaj m\n\\ No newline at end of file\n+    //         'ponuda_dokument_id',           // foreign key za ovaj model u pivot tabeli\n+    //         'grupa_radova_id'               // foreign key za GrupaRadova u pivot tabeli\n+    //     )->withTimestamps();\n+    // }\n+}\n"
+                }
+            ],
+            "date": 1763737774046,
+            "name": "Commit-0",
+            "content": "<?php\n\nnamespace App\\Models;\n\nuse Illuminate\\Database\\Eloquent\\Factories\\HasFactory;\nuse Illuminate\\Database\\Eloquent\\Model;\n\nclass PonudaDokument extends Model\n{\n    use HasFactory;\n\n    protected $fillable = [\n        'lista_ponuda_id',\n        'google_file_id',\n        'filename',\n        'poslovni_partner_name',\n        'poslovni_partner_id',\n        'path',\n        'tender_id',\n    ];\n\n    protected $casts = [\n        'created_at' => 'datetime',\n        'updated_at' => 'datetime',\n    ];\n\n    // Veza ka ponudi\n    public function ponuda()\n    {\n        return $this->belongsTo(ListaPonuda::class, 'lista_ponuda_id');\n    }\n\n    // Veza ka tenderu\n    public function tender()\n    {\n        return $this->belongsTo(Tender::class, 'tender_id');\n    }\n\n    // Veza ka poslovnom partneru\n    public function poslovniPartner()\n    {\n        return $this->belongsTo(PoslovniPartner::class, 'poslovni_partner_id');\n    }\n    public function odobrenaPonuda()\n    {\n        return $this->belongsTo(PonudaDokument::class, 'odobrena_ponuda_id');\n    }\n    // Many-to-Many veza ka grupama radova\n    // public function grupeRadova()\n    // {\n    //     return $this->belongsToMany(\n    //         GrupaRadova::class,\n    //         'ponuda_dokument_grupa_radova', // ime pivot tabele\n    //         'ponuda_dokument_id',           // foreign key za ovaj model u pivot tabeli\n    //         'grupa_radova_id'               // foreign key za GrupaRadova u pivot tabeli\n    //     )->withTimestamps();\n    // }\n}\n"
+        }
+    ]
+}

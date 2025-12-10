@@ -1,0 +1,30 @@
+{
+    "sourceFile": "app/Models/TenderDocument.php",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 3,
+            "patches": [
+                {
+                    "date": 1764937376349,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                },
+                {
+                    "date": 1764937588834,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -15,9 +15,9 @@\n         'tender_ponuda_id',\n         'folder_id',\n         'file_id',\n         'name',\n-        'path',\n+        'path', \n         'link',\n     ];\n \n     public function tender()\n@@ -26,7 +26,7 @@\n     }\n \n     public function folder()\n     {\n-        return $this->belongsTo(TenderFolder::class); // Ako folder postoji kao model\n+        return $this->belongsTo(TenderFolder::class);\n     }\n }\n"
+                },
+                {
+                    "date": 1764937659370,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -0,0 +1,32 @@\n+<?php\n+\n+namespace App\\Models;\n+\n+use Illuminate\\Database\\Eloquent\\Factories\\HasFactory;\n+use Illuminate\\Database\\Eloquent\\Model;\n+\n+class TenderDocument extends Model\n+{\n+    use HasFactory;\n+    protected $table = 'tender_documents';\n+\n+    protected $fillable = [\n+        'tender_id',\n+        'tender_ponuda_id',\n+        'folder_id',\n+        'file_id',\n+        'name',\n+        'path', \n+        'link',\n+    ];\n+\n+    public function tender()\n+    {\n+        return $this->belongsTo(Tender::class);\n+    }\n+\n+    public function folder()\n+    {\n+        return $this->belongsTo(TenderFolder::class);\n+    }\n+}\n"
+                },
+                {
+                    "date": 1764937678257,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -26,5 +26,12 @@\n     }\n     public function tenderPonuda()\n     {\n         return $this->belongsTo(TenderPonuda::class);\n-   \n\\ No newline at end of file\n+    }\n+\n+    public function folder()\n+    {\n+        return $this->belongsTo(TenderFolder::class);\n+    }\n+\n+}\n"
+                }
+            ],
+            "date": 1764937376349,
+            "name": "Commit-0",
+            "content": "<?php\n\nnamespace App\\Models;\n\nuse Illuminate\\Database\\Eloquent\\Factories\\HasFactory;\nuse Illuminate\\Database\\Eloquent\\Model;\n\nclass TenderDocument extends Model\n{\n    use HasFactory;\n    protected $table = 'tender_documents';\n\n    protected $fillable = [\n        'tender_id',\n        'tender_ponuda_id',\n        'folder_id',\n        'file_id',\n        'name',\n        'path',\n        'link',\n    ];\n\n    public function tender()\n    {\n        return $this->belongsTo(Tender::class);\n    }\n\n    public function folder()\n    {\n        return $this->belongsTo(TenderFolder::class); // Ako folder postoji kao model\n    }\n}\n"
+        }
+    ]
+}

@@ -1,0 +1,34 @@
+{
+    "sourceFile": "app/Http/Controllers/AnalizaPonudaController.php",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 4,
+            "patches": [
+                {
+                    "date": 1765194322376,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                },
+                {
+                    "date": 1765194911926,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -5,9 +5,9 @@\n use Illuminate\\Http\\Request;\n \n class AnalizaPonudaController extends Controller\n {\n-    public function pregledAnaliza(Request $request, $tenderId, $grupaRadova = null)\n+    public function pregledAnaliza(Request $request, $tenderId, ?$grupaRadova = null)\n     {\n \n     }\n }\n"
+                },
+                {
+                    "date": 1765194959592,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -5,9 +5,9 @@\n use Illuminate\\Http\\Request;\n \n class AnalizaPonudaController extends Controller\n {\n-    public function pregledAnaliza(Request $request, $tenderId, ?$grupaRadova = null)\n+    public function pregledAnaliza(Request $request, $tenderId, $grupaRadova = null)\n     {\n \n     }\n }\n"
+                },
+                {
+                    "date": 1765206284119,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -8,5 +8,19 @@\n use Illuminate\\Http\\Request;\n \n class AnalizaPonudaController extends Controller\n {\n-    public functi\n\\ No newline at end of file\n+    public function pregledAnaliza(Request $request, $tenderId, $grupaRadova = null)\n+    {\n+        $poslovniPartneri = PoslovniPartner::all();\n+        // dd($poslovniPartneri);\n+        $ponude = ListaPonuda::where('tender_id', $tenderId)\n+            ->with('project', 'poslovniPartner', 'user', 'planUgovaranja', '')\n+            // ->with('project', 'poslovniPartner', 'user', 'planUgovaranja', 'evoluacije', 'dinamikaIzvodjenja')\n+            ->orderBy('created_at', 'desc') // sortiranje od najnovijih\n+            ->paginate(10);\n+        $tender = Tender::find($tenderId);\n+        // $ponude = ListaPonuda::all();\n+        dd($ponude);\n+        return view('ponuda.lista', compact('ponude', 'tender', 'poslovniPartneri'));\n+    }\n+}\n"
+                },
+                {
+                    "date": 1765206303090,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -20,5 +20,7 @@\n             ->paginate(10);\n         $tender = Tender::find($tenderId);\n         // $ponude = ListaPonuda::all();\n         dd($ponude->);\n-        return view('ponuda.lista', compact('ponude', 'tender', 'poslovniPartneri')\n\\ No newline at end of file\n+        return view('ponuda.lista', compact('ponude', 'tender', 'poslovniPartneri'));\n+    }\n+}\n"
+                }
+            ],
+            "date": 1765194322376,
+            "name": "Commit-0",
+            "content": "<?php\n\nnamespace App\\Http\\Controllers;\n\nuse Illuminate\\Http\\Request;\n\nclass AnalizaPonudaController extends Controller\n{\n    public function pregledAnaliza(Request $request, $tenderId, $grupaRadova = null)\n    {\n\n    }\n}\n"
+        }
+    ]
+}

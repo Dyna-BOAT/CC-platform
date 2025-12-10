@@ -1,0 +1,22 @@
+{
+    "sourceFile": "app/Http/Controllers/NabavkeController.php",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 1,
+            "patches": [
+                {
+                    "date": 1763656264190,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                },
+                {
+                    "date": 1763656538777,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -0,0 +1,26 @@\n+<?php\n+\n+namespace App\\Http\\Controllers;\n+\n+use App\\Models\\OsnovneVrsteRadova;\n+use Illuminate\\Http\\Request;\n+\n+class NabavkeController extends Controller\n+{\n+    public function index()\n+    {\n+        return view('nabavke.index');\n+    }\n+\n+    public function show($id)\n+    {\n+        return view('nabavke.show', compact('id'));\n+    }\n+\n+    public function getOsnovnaVrstaRadova(Request $request)\n+    {\n+        // Ovdje možete implementirati logiku za dohvaćanje osnovnih vrsta radova\n+        $osnovneVrsteRadova = OsnovneVrsteRadova::where('naziv', 'like', '%' . $request->query('q') . '%')->get();\n+        return response()->json($osnovneVrsteRadova);\n+    }\n+}\n"
+                }
+            ],
+            "date": 1763656264190,
+            "name": "Commit-0",
+            "content": "<?php\n\nnamespace App\\Http\\Controllers;\n\nuse App\\Models\\OsnovneVrsteRadova;\nuse Illuminate\\Http\\Request;\n\nclass NabavkeController extends Controller\n{\n    public function index()\n    {\n        return view('nabavke.index');\n    }\n\n    public function show($id)\n    {\n        return view('nabavke.show', compact('id'));\n    }\n\n    public function getOsnovnaVrstaRadova(Request $request)\n    {\n        // Ovdje možete implementirati logiku za dohvaćanje osnovnih vrsta radova\n        $osnovneVrsteRadova = OsnovneVrsteRadova::where('naziv', 'like', '%' . $request->query('q') . '%')->get();\n        return response()->json($osnovneVrsteRadova);\n    }\n}\n"
+        }
+    ]
+}

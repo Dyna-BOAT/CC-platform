@@ -1,0 +1,18 @@
+{
+    "sourceFile": "app/Http/Controllers/Admin/KategorijeController.php",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 0,
+            "patches": [
+                {
+                    "date": 1765274217335,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                }
+            ],
+            "date": 1765274217335,
+            "name": "Commit-0",
+            "content": "<?php\n\nnamespace App\\Http\\Controllers\\Admin;\n\nuse App\\Http\\Controllers\\Controller;\nuse App\\Models\\Kategorije\\GrupaRadova;\nuse App\\Models\\Kategorije\\VrstaRadova;\nuse App\\Models\\Kategorije\\PozicijaRadova;\nuse App\\Models\\Kategorije\\PodpozicijaRadova;\nuse Illuminate\\Http\\Request;\n\nclass KategorijeController extends Controller\n{\n    public function index()\n    {\n        return view('admin.kategorije.index', [\n            'grupe' => GrupaRadova::all(),\n            'vrste' => VrstaRadova::with('grupa')->get(),\n            'pozicije' => PozicijaRadova::with('vrsta')->get(),\n            'podpozicije' => PodpozicijaRadova::with(['vrsta','pozicija'])->get(),\n        ]);\n    }\n\n    public function storeGrupa(Request $request)\n    {\n        GrupaRadova::create($request->validate([\n            'naziv' => 'required',\n            'opis' => 'nullable',\n        ]));\n\n        return back();\n    }\n\n    public function storeVrsta(Request $request)\n    {\n        VrstaRadova::create($request->validate([\n            'grupa_radova_id' => 'required',\n            'naziv' => 'required',\n            'opis' => 'nullable',\n        ]));\n\n        return back();\n    }\n\n    public function storePozicija(Request $request)\n    {\n        PozicijaRadova::create($request->validate([\n            'vrsta_radova_id' => 'required',\n            'sifra' => 'nullable',\n            'opis' => 'required',\n            'jedinica_mere' => 'required',\n        ]));\n\n        return back();\n    }\n\n    public function storePodpozicija(Request $request)\n    {\n        PodpozicijaRadova::create($request->validate([\n            'vrsta_radova_id' => 'required',\n            'pozicija_radova_id' => 'required',\n            'sifra' => 'nullable',\n            'naziv' => 'required',\n        ]));\n\n        return back();\n    }\n}\n"
+        }
+    ]
+}

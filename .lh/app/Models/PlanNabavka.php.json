@@ -1,0 +1,22 @@
+{
+    "sourceFile": "app/Models/PlanNabavka.php",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 1,
+            "patches": [
+                {
+                    "date": 1764677835345,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                },
+                {
+                    "date": 1764677871627,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -0,0 +1,54 @@\n+<?php\n+\n+namespace App\\Models;\n+\n+use Illuminate\\Database\\Eloquent\\Factories\\HasFactory;\n+use Illuminate\\Database\\Eloquent\\Model;\n+\n+class PlanNabavka extends Model\n+{\n+    use HasFactory;\n+\n+    protected $table = 'plan_nabavkas'; // naziv tabele u bazi\n+\n+    protected $fillable = [\n+        'projekat_id',\n+        'tender_id',\n+        'pozicija_predmera',\n+        'naziv_materijala',\n+        'opis_materijala',\n+        'jedinica_mere',\n+        'proverene_kolicine',\n+        'poslovni_partner_id',\n+        'proizvodjac',\n+        'poreklo',\n+        'poruceno',\n+        'planirano',\n+        'status',\n+        'aktuelno',\n+        'datum_izrade',\n+        'paritet',\n+        'prevoz_robe',\n+        'isporuka_gradiliste',\n+        'jedinica_cena',\n+        'bez_pdv',\n+        'valuta',\n+        'uslovi_placanja',\n+        'placeno',\n+        'datum_dospeca',\n+        'ostalo_za_uplatu',\n+    ];\n+\n+    // Relacije\n+    public function projekat() {\n+        return $this->belongsTo(Project::class, 'projekat_id');\n+    }\n+\n+    public function tender() {\n+        return $this->belongsTo(Tender::class, 'tender_id');\n+    }\n+\n+    public function partner() {\n+        return $this->belongsTo(PoslovniPartner::class, 'poslovni_partner_id');\n+    }\n+}\n"
+                }
+            ],
+            "date": 1764677835345,
+            "name": "Commit-0",
+            "content": "<?php\n\nnamespace App\\Models;\n\nuse Illuminate\\Database\\Eloquent\\Factories\\HasFactory;\nuse Illuminate\\Database\\Eloquent\\Model;\n\nclass PlanNabavka extends Model\n{\n    use HasFactory;\n\n    protected $table = 'plan_nabavkas'; // naziv tabele u bazi\n\n    protected $fillable = [\n        'projekat_id',\n        'tender_id',\n        'pozicija_predmera',\n        'naziv_materijala',\n        'opis_materijala',\n        'jedinica_mere',\n        'proverene_kolicine',\n        'poslovni_partner_id',\n        'proizvodjac',\n        'poreklo',\n        'poruceno',\n        'planirano',\n        'status',\n        'aktuelno',\n        'datum_izrade',\n        'paritet',\n        'prevoz_robe',\n        'isporuka_gradiliste',\n        'jedinica_cena',\n        'bez_pdv',\n        'valuta',\n        'uslovi_placanja',\n        'placeno',\n        'datum_dospeca',\n        'ostalo_za_uplatu',\n    ];\n\n    // Relacije\n    public function projekat() {\n        return $this->belongsTo(Projekt::class, 'projekat_id');\n    }\n\n    public function tender() {\n        return $this->belongsTo(Tender::class, 'tender_id');\n    }\n\n    public function partner() {\n        return $this->belongsTo(Partner::class, 'poslovni_partner_id');\n    }\n}\n"
+        }
+    ]
+}

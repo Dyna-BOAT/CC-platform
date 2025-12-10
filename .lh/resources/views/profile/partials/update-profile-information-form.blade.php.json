@@ -1,0 +1,18 @@
+{
+    "sourceFile": "resources/views/profile/partials/update-profile-information-form.blade.php",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 0,
+            "patches": [
+                {
+                    "date": 1765188602833,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                }
+            ],
+            "date": 1765188602833,
+            "name": "Commit-0",
+            "content": "<section class=\"mb-5\">\n    <div class=\"mb-3\">\n        <h2 class=\"h5\">Korisnički nalog</h2>\n        <!-- <h2 class=\"h5\">Profile information</h2> -->\n        <p class=\"text-muted\">Ažurirajte informacije o svom profilu i email adresu..</p>\n        <!-- <p class=\"text-muted\">Update your account's profile information and email address.</p> -->\n    </div>\n\n    <!-- Form for sending verification email -->\n    <form id=\"send-verification\" method=\"POST\" action=\"{{ route('verification.send') }}\">\n        @csrf\n    </form>\n\n    <!-- Profile update form -->\n    <form method=\"POST\" action=\"{{ route('profile.update') }}\">\n        @csrf\n        @method('patch')\n\n        <div class=\"mb-3\">\n            <label for=\"name\" class=\"form-label\">Ime</label>\n            <input id=\"name\" name=\"name\" type=\"text\" class=\"form-control\" value=\"{{ old('name', $user->name) }}\" required autofocus autocomplete=\"name\">\n            @error('name')\n                <div class=\"text-danger mt-1\">{{ $message }}</div>\n            @enderror\n        </div>\n\n        <div class=\"mb-3\">\n            <label for=\"email\" class=\"form-label\">Email</label>\n            <input id=\"email\" name=\"email\" type=\"email\" class=\"form-control\" value=\"{{ old('email', $user->email) }}\" required autocomplete=\"username\">\n            @error('email')\n                <div class=\"text-danger mt-1\">{{ $message }}</div>\n            @enderror\n\n            @if ($user instanceof \\Illuminate\\Contracts\\Auth\\MustVerifyEmail && ! $user->hasVerifiedEmail())\n                <div class=\"mt-2\">\n                    <p class=\"small text-muted mb-1\">\n                        Your email address is unverified.\n                        <button form=\"send-verification\" class=\"btn btn-link p-0 align-baseline\">Click here to re-send the verification email.</button>\n                    </p>\n\n                    @if (session('status') === 'verification-link-sent')\n                        <p class=\"text-success small mt-1\">\n                            A new verification link has been sent to your email address.\n                        </p>\n                    @endif\n                </div>\n            @endif\n        </div>\n\n        <div class=\"d-flex align-items-center gap-2\">\n            <button type=\"submit\" class=\"btn btn-sm btn-warning btn-outline-dark\"><small>Sacuvaj promene</small></button>\n\n            @if (session('status') === 'profile-updated')\n                <span class=\"text-success small ms-2\">Sacuvano.</span>\n                <span class=\"text-success small ms-2\">Saved.</span>\n            @endif\n        </div>\n    </form>\n</section>\n"
+        }
+    ]
+}

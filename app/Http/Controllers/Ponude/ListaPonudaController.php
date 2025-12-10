@@ -1,0 +1,203 @@
+<?php
+
+namespace App\Http\Controllers\Ponude;
+
+use App\Http\Adapter\TenderStorage;
+use App\Http\Controllers\Controller;
+use App\Models\Kategorije\GrupaRadova;
+use App\Models\ListaPonuda;
+use App\Models\OsnovneVrsteRadova;
+use App\Models\PonudaDokument;
+use App\Models\PoslovniPartner;
+use App\Models\Tender;
+use App\Models\TenderDocument;
+use App\Services\MailService;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+
+class ListaPonudaController extends Controller
+{
+    public function index(Tender $tender)
+    {
+        $lista = ListaPonuda::where('tender_id', $tender->id);
+
+        return $lista;
+    }
+
+
+    public function show($tenderId)
+    {
+        $poslovniPartneri = PoslovniPartner::all();
+        // dd($poslovniPartneri);
+        $ponude = ListaPonuda::where('tender_id', $tenderId)
+            ->with('project', 'poslovniPartner', 'user', 'planUgovaranja')
+            // ->with('project', 'poslovniPartner', 'user', 'planUgovaranja', 'evoluacije', 'dinamikaIzvodjenja')
+            ->orderBy('created_at', 'desc') // sortiranje od najnovijih
+            ->paginate(10);
+        $tender = Tender::find($tenderId);
+        // $ponude = ListaPonuda::all();
+        // dd($ponude);
+        return view('ponuda.lista', compact('ponude', 'tender', 'poslovniPartneri'));
+    }
+
+    public function store(Request $request)
+    {
+        $data = $request->all();
+        ListaPonuda::create($data);
+
+        return redirect()->back()->with('success', 'Ponuda uspešno dodata.');
+    }
+
+    public function upload(Request $request)
+    {
+        // dd($request);
+        $userId = Auth::id();
+        // dd($userId);
+        $ponudaId = $request->lista_ponuda_id;
+        $files = $request->file('files'); // array fajlova
+        $tenderStorage = new \App\Http\Adapter\TenderStorage();
+
+        $uploadedFiles = $tenderStorage->uploadFilesToPonuda($files);
+
+        foreach ($uploadedFiles as $file) {
+            PonudaDokument::create([
+                'user_id' => $userId ?? 1,
+                'lista_ponuda_id' => $ponudaId,
+                'filename' => $file['name'],
+                'google_file_id' => $file['file_id'],
+                'path' => $file['file_id'],  // možeš držati file_id kao path
+                'poslovni_partner_name' => $request->poslovni_partner_name ?? '1',
+                'poslovni_partner_id' => $request->poslovni_partner_id ?? '1',
+                'tender_id' => $request->tender_id,
+            ]);
+        }
+
+        return back()->with('success', 'Fajlovi uspešno uploadovani u Tenderi/test/ponude!');
+    }
+
+    public function update(Request $request, ListaPonuda $ponuda)
+    {
+        // Validacija unosa
+        $request->validate([
+            'poslovni_partner_id' => 'required|exists:poslovni_partneri,id',
+            'grupa_radova' => 'nullable|string|max:255',
+            'datum_slanja_ponude' => 'nullable|date',
+            'vrednost_radova' => 'nullable|numeric',
+            'ponuda_odbijena' => 'nullable|in:da,ne',
+            'finalna' => 'nullable|in:da,ne',
+            'razlog_odbijanja' => 'nullable|string|max:1000',
+            'valuta_placanja' => 'nullable|string|max:10', // ako dodajemo novo polje
+        ]);
+
+        // Update podataka
+        $ponuda->update([$request->all()]);
+
+        return redirect()->back()->with('success', 'Ponuda uspešno ažurirana.');
+    }
+    public function setFinal(Request $request)
+    {
+        $request->validate([
+            'finalna_ponuda_id' => 'required|exists:lista_ponudas,id',
+            'finalni_dokument' => 'required|exists:ponuda_dokuments,id',
+        ]);
+
+        // Resetuj sve ostale dokumente
+        PonudaDokument::where('lista_ponuda_id', $request->finalna_ponuda_id)
+            ->update(['finalni' => null]);
+
+        // Označi izabrani kao finalni
+        PonudaDokument::where('id', $request->finalni_dokument)
+            ->update(['finalni' => 'da']);
+
+        return back()->with('success', 'Finalni dokument uspešno izabran.');
+    }
+
+    public function sendUpitPage(Request $request, $tenderId)
+    {
+        $osnovne_vrste_radova = OsnovneVrsteRadova::all();
+        $tender = Tender::find($tenderId);
+        $poslovniPartneri = PoslovniPartner::all();
+        $existingDocs = TenderDocument::where('tender_id', $tenderId)->get();
+
+        return view('ponuda.sendUpit', compact('tender', 'poslovniPartneri', 'existingDocs', 'osnovne_vrste_radova'));
+    }
+    public function sendUpite(Request $request, $tenderId)
+    {
+        // dd( $request);
+        $partnerEmails = ['filipovic@structuraconcept.com'];
+        foreach ($request->input('poslovni_partneri_id', []) as $partnerId) {
+            $partner = PoslovniPartner::find($partnerId);
+            $partnerEmails[] = $partner->email;
+        }
+
+        $vrstaIds    = $request->input('vrste_radova_id', []);
+        $pozicijaIds = $request->input('pozicije_radova_id', []);
+        $grupaId     = $request->input('grupa_radova_id');
+
+        try {
+            $lista = ListaPonuda::create([
+                'tender_id'       => $tenderId,
+                'poslovni_partner_id' => $partner->id ?? null,
+                'naziv_ponudjaca'    => $partner->name ?? null,
+                'user_id'        => $request->user_id,
+                'grupa_radova'   => GrupaRadova::find($grupaId)->naziv ?? null,
+                'grupa_radova_id' => $grupaId,
+            ]);
+            // dd($lista);
+        } catch (\Exception $e) {
+            return back()->with('error', 'Greška pri kreiranju ponude: ' . $e->getMessage());
+        }
+
+        $lista->vrstaRadova()->sync($vrstaIds);
+        $lista->pozicijaRadova()->sync($pozicijaIds);
+
+        $docs = TenderDocument::whereIn('id', $request->existing_docs ?? [])->get();
+
+        $emailBody = $request->email_body;
+
+        if ($docs->isNotEmpty()) {
+            $emailBody .= "\n\nTenderska dokumentacija:\n";
+            foreach ($docs as $doc) {
+                $url = $doc->link; // URL fajla
+                $emailBody .= "- {$doc->name}: {$url}\n";
+            }
+        }
+
+        $mailService = new MailService();
+
+        if ($request->has('poslovni_partner_id') && is_array($request->poslovni_partner_id)) {
+            $partnerEmails = [];
+            foreach ($request->poslovni_partner_id as $partnerId) {
+                $partner = PoslovniPartner::find($partnerId);
+            }
+        }
+
+        foreach ($partnerEmails as $mailTo) {
+            $mailService->sendUpit(
+                Auth::user(),
+                $mailTo,
+                'Upit za tender ' . Tender::find($tenderId)->name,
+                $emailBody,
+                $request->file('dokumenti_upit', [])
+            );
+        }
+
+        return back()->with('success', 'Upiti uspešno poslati.');
+    }
+
+    
+    // public function setFinal(Request $request)
+    // {
+    //     $request->validate(['finalna_ponuda_id' => 'required|exists:lista_ponudas,id']);
+
+    //     // Reset all ponude finalna
+    //     ListaPonuda::where('tender_id', $request->tender_id)->update(['finalna' => 'ne']);
+
+    //     // Set chosen one
+    //     $ponuda = ListaPonuda::findOrFail($request->finalna_ponuda_id);
+    //     $ponuda->finalna = 'da';
+    //     $ponuda->save();
+
+    //     return back()->with('success', 'Finalna ponuda postavljena.');
+    // }
+}

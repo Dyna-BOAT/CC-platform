@@ -1,0 +1,98 @@
+<?php
+
+namespace App\Models;
+
+use App\Models\Kategorije\GrupaRadova;
+use App\Models\Kategorije\PozicijaRadova;
+use App\Models\Kategorije\VrstaRadova;
+use Illuminate\Database\Eloquent\Model;
+
+class PlanUgovaranja extends Model
+{
+    public $fillable = [
+        'project_id',
+        'user_id',
+        'parent_id',
+        'grupa_radova',
+        'status',
+        'kooperant',
+        'predlog_ugovaranja',
+        'vrsta_obracuna',
+        'ponuda_poslata',
+        'ponuda_odbijena',
+        'razlog_odbijanja_ponude',
+        'evoluacija_ponude',
+        'finalno_prihvatanje_ponude',
+        'potpisivanje_ugovora',
+        'pocetak_ir',
+        'kraj_ir',
+        'krajnji_datum_odobrenje_podizvodjaca',
+        'vrednost_radova',
+        'dinamika_placanja',
+        'napomene',
+        'odobreni_kooperanti',
+        'verzija_dinamike_br',
+    ];
+
+    // public function dinamika()
+    // {
+    //     return $this->hasOne(DinamikaIzvodjenja::class, 'verzija_br', 'verzija_dinamike_br')
+    //         ->where('project_id', $this->project_id ?? 0);
+    // }
+    public function dinamike()
+    {
+        return $this->hasMany(DinamikaIzvodjenja::class, 'plan_ugovaranja_id');
+    }
+    public function parent()
+    {
+        return $this->belongsTo(PlanUgovaranja::class, 'parent_id');
+    }
+    public function children()
+    {
+        return $this->hasMany(PlanUgovaranja::class, 'parent_id');
+    }
+    public function odobrenaPonuda()
+    {
+        return $this->belongsTo(PonudaDokument::class);
+    }
+    public function grupaRadova()
+    {
+        return $this->belongsTo(GrupaRadova::class, 'grupa_radova_id');
+    }
+    public function vrstaRadova()
+    {
+        return $this->belongsTo(VrstaRadova::class, 'vrsta_radova_id');
+    }
+    public function pozicijaRadova()
+    {
+        return $this->belongsTo(PozicijaRadova::class, 'pozicija_radova_id');
+    }
+
+    public function popuniAktivnosti()
+    {
+        $planId = $this->id;
+
+        $stavke = DinamikaIzvodjenja::where('plan_ugovaranja_id', $planId)
+            ->get();
+
+        if ($stavke->isEmpty()) return;
+
+        $latestPerPozicija = $stavke
+            ->groupBy('pozicija_radova_id')
+            ->map(fn($items) => $items->sortByDesc('verzija_br')->first());
+
+        $first = $latestPerPozicija->first();
+
+        $this->grupa_radova_id = $first->grupa_radova_id;
+        $this->vrsta_radova_id = $first->vrsta_radova_id;
+        $this->pozicija_radova_id = $first->pozicija_radova_id;
+
+        $this->pocetak_ir = $latestPerPozicija->min(fn($d) => $d->pocetak_ir);
+        $this->kraj_ir = $latestPerPozicija->max(fn($d) => $d->kraj_ir);
+
+        $this->vrednost_radova = $latestPerPozicija->sum(fn($d) => $d->vrednost_radova ?? 0);
+        $this->verzija_dinamike_br = $latestPerPozicija->max(fn($d) => $d->verzija_br);
+
+        $this->save();
+    }
+}

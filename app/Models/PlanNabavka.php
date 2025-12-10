@@ -1,0 +1,54 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class PlanNabavka extends Model
+{
+    use HasFactory;
+
+    protected $table = 'plan_nabavkas'; // naziv tabele u bazi
+
+    protected $fillable = [
+        'projekat_id',
+        'tender_id',
+        'pozicija_predmera',
+        'naziv_materijala',
+        'opis_materijala',
+        'jedinica_mere',
+        'proverene_kolicine',
+        'poslovni_partner_id',
+        'proizvodjac',
+        'poreklo',
+        'poruceno',
+        'planirano',
+        'status',
+        'aktuelno',
+        'datum_izrade',
+        'paritet',
+        'prevoz_robe',
+        'isporuka_gradiliste',
+        'jedinica_cena',
+        'bez_pdv',
+        'valuta',
+        'uslovi_placanja',
+        'placeno',
+        'datum_dospeca',
+        'ostalo_za_uplatu',
+    ];
+
+    // Relacije
+    public function projekat() {
+        return $this->belongsTo(Project::class, 'projekat_id');
+    }
+
+    public function tender() {
+        return $this->belongsTo(Tender::class, 'tender_id');
+    }
+
+    public function partner() {
+        return $this->belongsTo(PoslovniPartner::class, 'poslovni_partner_id');
+    }
+}

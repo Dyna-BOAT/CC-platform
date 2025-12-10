@@ -1,0 +1,38 @@
+{
+    "sourceFile": "app/Models/GrupaRadova.php",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 5,
+            "patches": [
+                {
+                    "date": 1764074436083,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                },
+                {
+                    "date": 1764074694630,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -12,5 +12,9 @@\n     public function vrste()\n     {\n         return $this->hasMany(VrstaRadova::class);\n     }\n+    public function pozicije()\n+    {\n+        return $this->hasManyThrough(PozicijaRadova::class, VrstaRadova::class);\n+    }\n }\n"
+                },
+                {
+                    "date": 1764075007256,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -4,17 +4,17 @@\n use Illuminate\\Database\\Eloquent\\Model;\n \n class GrupaRadova extends Model\n {\n-    protected $table = 'grupa_radova';\n+    protected $table = 'grupa_radovas';\n \n     protected $fillable = ['naziv', 'opis'];\n \n-    public function vrste()\n+    public function vrsteRadova()\n     {\n         return $this->hasMany(VrstaRadova::class);\n     }\n-    public function pozicije()\n+    public function pozicijeRadova()\n     {\n         return $this->hasManyThrough(PozicijaRadova::class, VrstaRadova::class);\n     }\n }\n"
+                },
+                {
+                    "date": 1764075332294,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -0,0 +1,20 @@\n+<?php\n+namespace App\\Models;\n+\n+use Illuminate\\Database\\Eloquent\\Model;\n+\n+class GrupaRadova extends Model\n+{\n+    protected $table = 'grupa_radovas';\n+\n+    protected $fillable = ['naziv', 'opis'];\n+\n+    public function vrsteRadova()\n+    {\n+        return $this->hasMany(VrstaRadova::class);\n+    }\n+    public function pozicijeRadova()\n+    {\n+        return $this->hasManyThrough(PozicijaRadova::class, VrstaRadova::class);\n+    }\n+}\n"
+                },
+                {
+                    "date": 1764075413465,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -0,0 +1,20 @@\n+<?php\n+namespace App\\Models;\n+\n+use Illuminate\\Database\\Eloquent\\Model;\n+\n+class GrupaRadova extends Model\n+{\n+    protected $table = 'grupa_radovas';\n+\n+    protected $fillable = ['naziv', 'opis'];\n+\n+    public function vrsteRadova()\n+    {\n+        return $this->hasMany(VrstaRadova::class);\n+    }\n+    public function pozicijeRadova()\n+    {\n+        return $this->hasManyThrough(PozicijaRadova::class, VrstaRadova::class);\n+    }\n+}\n"
+                },
+                {
+                    "date": 1764255244835,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -0,0 +1,20 @@\n+<?php\n+namespace App\\Models;\n+\n+use Illuminate\\Database\\Eloquent\\Model;\n+\n+class GrupaRadova extends Model\n+{\n+    protected $table = 'grupa_radovas';\n+\n+    protected $fillable = ['naziv', 'opis'];\n+\n+    public function vrsteRadova()\n+    {\n+        return $this->hasMany(VrstaRadova::class);\n+    }\n+    public function pozicijeRadova()\n+    {\n+        return $this->hasManyThrough(PozicijaRadova::class, VrstaRadova::class);\n+    }\n+}\n"
+                }
+            ],
+            "date": 1764074436083,
+            "name": "Commit-0",
+            "content": "<?php\nnamespace App\\Models;\n\nuse Illuminate\\Database\\Eloquent\\Model;\n\nclass GrupaRadova extends Model\n{\n    protected $table = 'grupa_radova';\n\n    protected $fillable = ['naziv', 'opis'];\n\n    public function vrste()\n    {\n        return $this->hasMany(VrstaRadova::class);\n    }\n}\n"
+        }
+    ]
+}

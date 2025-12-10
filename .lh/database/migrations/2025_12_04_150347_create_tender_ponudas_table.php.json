@@ -1,0 +1,22 @@
+{
+    "sourceFile": "database/migrations/2025_12_04_150347_create_tender_ponudas_table.php",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 1,
+            "patches": [
+                {
+                    "date": 1764860643488,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                },
+                {
+                    "date": 1764860715184,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -0,0 +1,27 @@\n+<?php\n+\n+use Illuminate\\Database\\Migrations\\Migration;\n+use Illuminate\\Database\\Schema\\Blueprint;\n+use Illuminate\\Support\\Facades\\Schema;\n+\n+return new class extends Migration {\n+    public function up(): void\n+    {\n+        Schema::create('tender_ponudas', function (Blueprint $table) {\n+            $table->id();\n+\n+            $table->foreignId('tender_id')->constrained()->cascadeOnDelete();\n+\n+            $table->decimal('vrednost', 15, 2)->nullable();\n+            $table->date('pocetak_radova')->nullable();\n+            $table->date('datum_predavanja')->nullable();\n+\n+            $table->timestamps();\n+        });\n+    }\n+\n+    public function down(): void\n+    {\n+        Schema::dropIfExists('tender_ponudas');\n+    }\n+};\n"
+                }
+            ],
+            "date": 1764860643488,
+            "name": "Commit-0",
+            "content": "<?php\n\nuse Illuminate\\Database\\Migrations\\Migration;\nuse Illuminate\\Database\\Schema\\Blueprint;\nuse Illuminate\\Support\\Facades\\Schema;\n\nreturn new class extends Migration {\n    public function up(): void\n    {\n        Schema::create('tender_ponudas', function (Blueprint $table) {\n            $table->id();\n\n            $table->foreignId('tender_id')->constrained()->cascadeOnDelete();\n\n            $table->decimal('vrednost', 15, 2)->nullable();\n            $table->date('pocetak_radova')->nullable();\n\n            $table->timestamps();\n        });\n    }\n\n    public function down(): void\n    {\n        Schema::dropIfExists('tender_ponudas');\n    }\n};\n"
+        }
+    ]
+}

@@ -1,0 +1,33 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class PoslovniPartner extends Model
+{
+    protected $fillable = [
+        'naziv',
+        'email',
+        'pib',
+        'identifikacioni_broj',
+        'mesto',
+        'drzava'
+    ];
+
+    public function ugovoriInvestitora()
+    {
+        return $this->hasMany(UgovorInvestitor::class);
+    }
+
+    /** Prikazan kao nominovani / ugovoreni kooperant u planu nabavke */
+    public function planNabavke()
+    {
+        return $this->hasMany(PlanNabavka::class, 'kooperant');
+    }
+    public function planUgovaranja()
+    {
+        return $this->hasMany(PlanUgovaranja::class, 'poslovni_partner_id');
+    }
+
+}

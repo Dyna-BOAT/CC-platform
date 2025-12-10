@@ -1,0 +1,66 @@
+<?php
+
+namespace App\Models;
+
+use App\Models\Kategorije\GrupaRadova;
+use App\Models\Kategorije\PozicijaRadova;
+use App\Models\Kategorije\VrstaRadova;
+use Illuminate\Database\Eloquent\Model;
+
+class DinamikaIzvodjenja extends Model
+{
+    public $fillable = [
+        'project_id',
+        'tender_id',
+        'user_id',
+        'plan_ugovaranja_id',
+        'grupa_radova_id',
+        'vrsta_radova_id',
+        'pozicija_radova_id',
+        'opis_radova',
+        'napomene',
+        'pocetak_ir',
+        'kraj_ir',
+        'realni_pocetak',
+        'realni_kraj',
+        'status_aktivnosti',
+        'planirana_vrednost_radova',
+        'verzija_br',
+    ];
+
+    public function project()
+    {
+        return $this->belongsTo(Project::class);
+    }
+
+    public function tender()
+    {
+        return $this->belongsTo(Tender::class);
+    }
+
+    public function user()
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function planUgovaranja()
+    {
+        return $this->belongsTo(PlanUgovaranja::class);
+    }
+
+        public function grupaRadova()
+    {
+        return $this->belongsTo(GrupaRadova::class);
+    }
+
+    public function vrstaRadova()
+    {
+        return $this->belongsTo(VrstaRadova::class);
+    }
+
+    public function pozicijaRadova()
+    {
+        return $this->belongsTo(PozicijaRadova::class);
+    }
+    
+}

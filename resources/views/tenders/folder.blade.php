@@ -1,0 +1,169 @@
+@php use Illuminate\Support\Str; @endphp
+
+@extends('layouts.app')
+@include('layouts.navigation')
+
+@section('content')
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <!-- <h5 class="fw-bold">Tender: {{ $tender->name }}</h5> -->
+
+        <div>
+            <button class="btn btn-sm btn-warning btn-outline-dark me-2" data-bs-toggle="modal" data-bs-target="#createFolderModal">
+                <small>📁 Novi folder</small>
+            </button>
+            <button class="btn btn-sm btn-warning btn-outline-dark" data-bs-toggle="modal" data-bs-target="#uploadFileModal">
+                <small>📄 Otpremi dokument</small>
+            </button>
+        </div>
+    </div>
+
+    {{-- Poruke o uspehu i greškama --}}
+    @if(session('success'))
+    <div class="alert alert-success">{{ session('success') }}</div>
+    @endif
+    @if(session('error'))
+    <div class="alert alert-danger">{{ session('error') }}</div>
+    @endif
+
+    {{-- Breadcrumb navigacija --}}
+    <!-- @if(!empty($currentPath))
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb">
+            @php
+            $segments = explode('/', $currentPath);
+            $url = '';
+            @endphp
+            @foreach($segments as $segment)
+            @php $url .= ($url ? '/' : '') . $segment; @endphp
+            <li class="breadcrumb-item {{ $loop->last ? 'active' : '' }}">
+                @if(!$loop->last)
+                <a href="{{ route('tenders.folder', ['tender' => $tender->id, 'path' => $url]) }}">
+                    {{ $segment }}
+                </a>
+                @else
+                @if($segment === 'Tenderi' && auth()->user()->hasAnyRole(['admin','superadmin','Direktor']))
+                {{ $segment }}
+                @endif
+                ️@if($segment !== 'Tenderi')
+                {{ $segment }}
+                ️@endif
+                @endif
+            </li>
+            @endforeach
+        </ol>
+    </nav>
+    @endif -->
+
+    <div class="row">
+        {{-- 📁 Folderi --}}
+        <div class="col-md-8">
+            <h5 class="fw-bold mb-2">📁 Folderi</h5>
+            @if(count($folders) > 0)
+            <table class="table table-hover align-middle">
+                <tbody>
+                    @foreach($folders as $folder)
+                    <tr>
+                        <td>
+                            <a href="{{ route('tenders.folder', ['tender' => $tender->id, 'path' => $folder['path']]) }}"
+                                class="text-decoration-none fw-semibold">
+                                📁 {{ $folder['name'] }}
+                            </a>
+                        </td>
+                        <td class="text-end">
+                            <form method="POST" action="{{ route('tenders.folder.delete', $tender->id) }}" class="d-inline">
+                                @csrf
+                                @method('DELETE')
+                                <input type="hidden" name="folder_path" value="{{ Str::afterLast(request()->path(), 'Tenderi/') }}">
+                                <button type="submit"
+                                    onclick="return confirm('Da li ste sigurni da želite da obrišete folder {{ $folder['name'] }}?')"
+                                    class="btn btn-sm btn-outline-danger">
+                                    ✖
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                    @endforeach
+                </tbody>
+            </table>
+            @else
+            <p class="text-muted">Nema podfoldera u ovom direktorijumu.</p>
+            @endif
+        </div>
+
+        {{-- 📄 Dokumenti --}}
+        <div class="col-md-4 bg-light p-3 rounded">
+            <h5 class="fw-bold mb-3">📄 Dokumenti</h5>
+            @if(count($documents) > 0)
+            <ul class="list-group">
+                @foreach($documents as $document)
+                <li class="list-group-item d-flex justify-content-between align-items-center">
+                    <a href="{{ $document['link'] }}" target="_blank" class="text-decoration-none text-truncate">
+                        📄 {{ $document['name'] }}
+                    </a>
+                    <form method="POST" action="{{ route('tenders.file.delete', $tender->id) }}" class="ms-2">
+                        @csrf
+                        @method('DELETE')
+                        <input type="hidden" name="file_path" value="{{ $document['path'] }}">
+                        <button type="submit"
+                            onclick="return confirm('Obrisati dokument {{ $document['name'] }}?')"
+                            class="btn btn-sm btn-outline-danger">
+                            ✖
+                        </button>
+                    </form>
+                </li>
+                @endforeach
+            </ul>
+            @else
+            <p class="text-muted">Nema dokumenata u ovom folderu.</p>
+            @endif
+        </div>
+    </div>
+</div>
+
+{{-- 🔸 Modal: Kreiraj folder --}}
+<div class="modal fade" id="createFolderModal" tabindex="-1" aria-labelledby="createFolderLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content p-4">
+            <h5 class="modal-title mb-3">📁 Novi folder</h5>
+            <form method="POST" action="{{ route('tenders.folder.create', $tender->id) }}">
+                @csrf
+                <input type="hidden" name="current_path" value="{{ $currentPath }}">
+                <div class="mb-3">
+                    <label for="folder_name" class="form-label">Naziv foldera</label>
+                    <input type="text" name="folder_name" id="folder_name" class="form-control" required>
+                    <input type="text" name="current_path"class="form-control" value="{{ Str::afterLast(request()->path(), 'folder/') }}">
+                </div>
+                <div class="text-end">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Otkaži</button>
+                    <button type="submit" class="btn btn-primary">Kreiraj</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{{-- 🔸 Modal: Upload fajla --}}
+<div class="modal fade" id="uploadFileModal" tabindex="-1" aria-labelledby="uploadFileLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content p-4">
+            <h5 class="modal-title mb-3">📄 Otpremi dokument</h5>
+            <form method="POST" action="{{ route('tenders.file.upload', $tender->id) }}" enctype="multipart/form-data">
+                @csrf
+                <input type="hidden" name="current_path" value="{{ $currentPath }}">
+                <div class="mb-3">
+                    <label for="file" class="form-label">Izaberi fajl</label>
+                    <input type="file" name="files[]" id="file" class="form-control" multiple required>
+                    <input type="hidden" name="tender_id" value="{{ $tender->id }}">
+                </div>
+                <div class="text-end">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Otkaži</button>
+                    <button type="submit" class="btn btn-success">Otpremi</button>
+                </div>
+            </form>
+
+        </div>
+    </div>
+</div>
+
+@endsection

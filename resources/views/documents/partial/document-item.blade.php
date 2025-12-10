@@ -1,0 +1,8 @@
+
+@style
+<style>
+    .folder-item:hover {
+        background-color: #e2e8f0;
+    }
+</style>
+@style

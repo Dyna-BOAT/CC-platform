@@ -1,0 +1,18 @@
+{
+    "sourceFile": "resources/views/dashboard.blade.php",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 0,
+            "patches": [
+                {
+                    "date": 1765274600401,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                }
+            ],
+            "date": 1765274600401,
+            "name": "Commit-0",
+            "content": "@include('layouts.navigation')\n<x-app-layout>\n    <x-slot name=\"header\">\n        <!-- <p class=\"text-muted\">Uspešno ste prijavljeni.</p> -->\n        @if (Auth::user()->hasRole('superadmin'))\n        <a href=\"{{ route('admin.users.index') }}\" class=\"btn btn-outline-dark mb-2 col-md-6\">\n            Upravljaj korisnicima\n        </a><br />\n        <a href=\"{{ route('structure') }}\" class=\"btn btn-outline-dark mb-2 col-md-6\">\n            Sistemska obavestenja\n        </a><br />\n        <a href=\"{{ route('kategorije.index') }}\" class=\"btn btn-outline-dark mb-2 col-md-6\">\n            <i class=\"bi bi-folder-gear\"></i> Kategorije radova\n        </a>\n        @endif\n        @if(Auth::check())\n        @if (Auth::user()->hasRole(['superadmin', 'admin', 'izvrsni', 'menadžer službe nabavke', 'menadzer tehnicke pripreme', 'tehnicki']))\n        <a href=\"{{ route('tenders.index') }}\" class=\"btn btn-warning btn-outline-dark mb-2 col-md-6\">\n            Lista tendera\n        </a><br />\n        @endif\n        @if (Auth::user()->hasRole(['superadmin', 'admin', 'izvrsni', 'menadžer službe nabavke', 'menadzer tehnicke pripreme', 'tehnicki']))\n        <a href=\"{{ route('nabavke.index') }}\" class=\"btn btn-warning btn-outline-dark mb-2 col-md-6\">\n            Nabavke\n        </a><br />\n        @endif\n        <a href=\"{{ route('projects.index') }}\" class=\"btn btn-warning btn-outline-dark mb-2 col-md-6\">\n            Lista projekata\n        </a>\n        @endif\n        @if (Auth::user()->hasRole(['superadmin', 'admin', 'izvrsni']))\n        <a href=\"{{ route('finances.finansije') }}\" class=\"btn btn-warning btn-outline-dark mb-2 col-md-6\">\n            Finansijski pregled\n        </a><br />\n        <a href=\"{{ route('kontos.import') }}\" class=\"btn btn-outline-dark mb-2 col-md-6\">\n            Import konta\n        </a><br />\n        @endif\n    </x-slot>\n\n    <!-- <div class=\"container py-5\">\n        <div class=\"row justify-content-center\">\n            <div class=\"col-md-8\">\n                <div class=\"card shadow-sm\">\n                    <div class=\"card-body\">\n                        <h5 class=\"card-title\">{{ __(\"You're logged in!\") }}</h5>\n                        <p class=\"card-text\">Ovo je tvoj board.</p>\n                    </div>\n                </div>\n            </div>\n        </div>\n    </div> -->\n</x-app-layout>"
+        }
+    ]
+}

@@ -1,0 +1,22 @@
+{
+    "sourceFile": "app/Http/Controllers/Document/PoslovniPartneriController.php",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 1,
+            "patches": [
+                {
+                    "date": 1764069689008,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                },
+                {
+                    "date": 1764069974254,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -51,5 +51,7 @@\n         $partners = PoslovniPartner::where('naziv', 'like', \"%{$query}%\")\n             ->select('id', 'naziv', 'email', 'drzava')\n             ->limit(5)\n             ->get();\n-        return response()->json($partners)\n\\ No newline at end of file\n+        return response()->json($partners);\n+    }\n+}\n"
+                }
+            ],
+            "date": 1764069689008,
+            "name": "Commit-0",
+            "content": "<?php\n\nnamespace App\\Http\\Controllers\\Document;\n\nuse App\\Exports\\IzabraniIzvodjaciExport;\nuse App\\Http\\Controllers\\Controller;\nuse App\\Models\\PoslovniPartner;\nuse App\\Models\\SubcontractorList;\nuse Illuminate\\Http\\Request;\nuse Maatwebsite\\Excel\\Facades\\Excel;\n\nclass PoslovniPartneriController extends Controller\n{\n    public function index()\n    {\n        $partneri = PoslovniPartner::all();\n\n        return view('documents.nominovani_pi', compact('partneri'));\n    }\n\n    public function izabraniIzvodjaciExport(Request $request)\n    {\n        // SubcontractorList::create($request->all());\n        $tip_projekta = $request->input('tip_projekta');\n        $naziv_projekta = $request->input('naziv_projekta');\n        $logo = $request->input('logo');\n\n        $items = $request->input('items', []);\n        $data = [];\n\n        foreach ($items as $item) {\n            $data[] = [\n                $item['rednibroj'] ?? '',\n                $item['name'] ?? '',\n                $item['company'] ?? ''\n            ];\n        }\n        // dd($data);\n        return Excel::download(new IzabraniIzvodjaciExport(\n            $data,\n            $naziv_projekta,\n            $tip_projekta,\n            $logo\n        ), 'izvodjaci.xlsx');\n    }\n\n    public function search(Request $request)\n    {\n        $query = $request->input('q', '');\n\n        $partners = PoslovniPartner::where('naziv', 'like', \"%{$query}%\")\n            ->select('id', 'naziv', 'email')\n            ->limit(5)\n            ->get();\n        return response()->json($partners);\n    }\n}\n"
+        }
+    ]
+}

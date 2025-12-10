@@ -1,0 +1,22 @@
+{
+    "sourceFile": "app/Models/Kategorije/VrstaRadova.php",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 1,
+            "patches": [
+                {
+                    "date": 1765270561297,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                },
+                {
+                    "date": 1765274363687,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -0,0 +1,33 @@\n+<?php\n+\n+namespace App\\Models\\Kategorije;\n+\n+use App\\Models\\ListaPonuda;\n+use Illuminate\\Database\\Eloquent\\Model;\n+\n+class VrstaRadova extends Model\n+{\n+    protected $table = 'vrsta_radovas';\n+\n+    protected $fillable = ['grupa_radova_id', 'naziv', 'opis'];\n+\n+    public function grupa()\n+    {\n+        return $this->belongsTo(GrupaRadova::class, 'grupa_radova_id');\n+    }\n+\n+    public function pozicije()\n+    {\n+        return $this->hasMany(PozicijaRadova::class);\n+    }\n+\n+    public function listePonuda()\n+    {\n+    return $this->belongsToMany(\n+        ListaPonuda::class,\n+        'lista_ponuda_vrste_radova',\n+        'lista_ponuda_id',\n+        'vrsta_radova_id'\n+    );\n+    }\n+}\n"
+                }
+            ],
+            "date": 1765270561297,
+            "name": "Commit-0",
+            "content": "<?php\n\nnamespace App\\Models\\Kategorije;\n\nuse Illuminate\\Database\\Eloquent\\Model;\n\nclass VrstaRadova extends Model\n{\n    protected $table = 'vrsta_radovas';\n\n    protected $fillable = ['grupa_radova_id', 'naziv', 'opis'];\n\n    public function grupa()\n    {\n        return $this->belongsTo(GrupaRadova::class, 'grupa_radova_id');\n    }\n\n    public function pozicije()\n    {\n        return $this->hasMany(PozicijaRadova::class);\n    }\n\n    public function listePonuda()\n    {\n    return $this->belongsToMany(\n        ListaPonuda::class,\n        'lista_ponuda_vrste_radova',\n        'lista_ponuda_id',\n        'vrsta_radova_id'\n    );\n    }\n}\n"
+        }
+    ]
+}

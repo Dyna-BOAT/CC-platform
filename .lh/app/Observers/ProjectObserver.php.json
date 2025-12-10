@@ -1,0 +1,18 @@
+{
+    "sourceFile": "app/Observers/ProjectObserver.php",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 0,
+            "patches": [
+                {
+                    "date": 1763723259588,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                }
+            ],
+            "date": 1763723259588,
+            "name": "Commit-0",
+            "content": "<?php\nnamespace App\\Observers;\n\nuse App\\Models\\Project;\nuse App\\Models\\StructureFolder;\n\nclass ProjectObserver\n{\n    public function created(Project $project) {\n\n        // if (empty($project->add_deafult_fodlers)) return;\n        \n        // $structureFolders = StructureFolder::all();\n        // dd($structureFolders);\n        \n        // foreach ($structureFolders as $folder) {\n        //     $project->folders()->create([\n        //         'strucutre_folder_id' => $folder->id,\n        //     ]);\n        // }\n    }\n}"
+        }
+    ]
+}

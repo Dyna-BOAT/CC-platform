@@ -1,0 +1,257 @@
+<?php
+
+namespace App\Http\Adapter;
+
+use Google\Client as GoogleClient;
+use Google\Service\Drive as GoogleServiceDrive;
+use League\Flysystem\Filesystem;
+use Masbug\Flysystem\GoogleDriveAdapter;
+use App\Models\Tender;
+
+class TenderStorage
+{
+    private string $rootFolderId = '';
+
+    private function getGoogleClient(): GoogleClient
+    {
+        $config = Tender::where('name', 'CONFIG')->firstOrFail();
+
+        $client = new GoogleClient();
+        $client->setClientId($config->google_client_id);
+        $client->setClientSecret($config->google_client_secret);
+        $client->refreshToken($config->google_refresh_token);
+
+        return $client;
+    }
+
+    public function getDiskForTenders(): Filesystem
+    {
+        $client = $this->getGoogleClient();
+        $service = new GoogleServiceDrive($client);
+
+        $adapter = new GoogleDriveAdapter($service, $this->rootFolderId);
+
+        return new Filesystem($adapter);
+    }
+
+    public function createFolder(string $folderPath): void
+    {
+        $disk = $this->getDiskForTenders();
+
+        $parent = dirname($folderPath);
+        $parent = $parent === '.' ? '' : $parent;
+
+        // Ovo je sada validno
+        $existing = collect($disk->listContents($parent, false))
+            ->where('type', 'dir')
+            ->pluck('basename');
+
+        if (!$existing->contains(basename($folderPath))) {
+            $disk->createDirectory($folderPath);
+        }
+    }
+
+    public function getOrCreateTenderFolder(string $tenderName): string
+    {
+        $disk = $this->getDiskForTenders();
+
+        $folders = collect($disk->listContents('', false))
+            ->where('type', 'dir')
+            ->pluck('basename');
+
+        if (!$folders->contains($tenderName)) {
+            $disk->createDirectory($tenderName);
+        }
+
+        return $tenderName;
+    }
+
+    public function uploadFile(string $folderPath, \Illuminate\Http\UploadedFile $file): array
+    {
+        $client = $this->getGoogleClient();
+        $service = new GoogleServiceDrive($client);
+
+        // --- Kreiraj foldere ako ne postoje ---
+        $folderId = $this->getOrCreateFolderPathId($service, $folderPath);
+
+        $fileMetadata = new \Google\Service\Drive\DriveFile([
+            'name' => $file->getClientOriginalName(),
+            'parents' => [$folderId],
+        ]);
+
+        $uploadedFile = $service->files->create(
+            $fileMetadata,
+            [
+                'data' => file_get_contents($file->getRealPath()),
+                'mimeType' => $file->getMimeType(),
+                'uploadType' => 'multipart',
+                'fields' => 'id, name',
+            ]
+        );
+
+        return [
+            'file_id' => $uploadedFile->id,
+            'name' => $uploadedFile->name,
+            'folder_id' => $folderId
+        ];
+    }
+
+    public function uploadFilesToPonuda(array $files): array
+    {
+        $client = $this->getGoogleClient();
+        $service = new GoogleServiceDrive($client);
+
+        // Uvek folder: Tenderi/test/ponude
+        $folderPath = 'Ponude';
+        $folderId = $this->getOrCreateFolderPathId($service, $folderPath);
+
+        $uploaded = [];
+
+        foreach ($files as $file) {
+            if (!$file->isValid()) continue;
+
+            $filename = $file->getClientOriginalName();
+            $realPath = $file->getRealPath();
+
+            $fileMetadata = new \Google\Service\Drive\DriveFile([
+                'name' => $filename,
+                'parents' => [$folderId],
+            ]);
+
+            $uploadedFile = $service->files->create(
+                $fileMetadata,
+                [
+                    'data' => file_get_contents($realPath),
+                    'mimeType' => $file->getMimeType(),
+                    'uploadType' => 'multipart',
+                    'fields' => 'id, name',
+                ]
+            );
+
+            $uploaded[] = [
+                'file_id' => $uploadedFile->id,
+                'name' => $uploadedFile->name,
+                'folder_id' => $folderId
+            ];
+        }
+
+        return $uploaded;
+    }
+
+    private function getOrCreateFolderPathId($service, string $folderPath): string
+    {
+        $folders = explode('/', trim($folderPath, '/'));
+        $parentId = null; // root
+
+        foreach ($folders as $folderName) {
+            if (empty($folderName)) continue;
+
+            $query = "name='$folderName' and mimeType='application/vnd.google-apps.folder' and trashed=false";
+            if ($parentId) {
+                $query .= " and '$parentId' in parents";
+            }
+
+            $response = $service->files->listFiles([
+                'q' => $query,
+                'fields' => 'files(id, name)',
+            ]);
+
+            if (count($response->files) > 0) {
+                $parentId = $response->files[0]->id;
+            } else {
+                $folderMetadata = new \Google\Service\Drive\DriveFile([
+                    'name' => $folderName,
+                    'mimeType' => 'application/vnd.google-apps.folder',
+                    'parents' => $parentId ? [$parentId] : []
+                ]);
+                $folder = $service->files->create($folderMetadata, ['fields' => 'id']);
+                $parentId = $folder->id;
+            }
+        }
+
+        return $parentId;
+    }
+
+
+    private function getOrCreateFolderId($service, string $folderName): string
+    {
+        $folderName = trim($folderName, '/');
+
+        $query = sprintf(
+            "name='%s' and mimeType='application/vnd.google-apps.folder' and trashed=false",
+            $folderName
+        );
+
+        $response = $service->files->listFiles([
+            'q' => $query,
+            'fields' => 'files(id, name)'
+        ]);
+
+        if (count($response->files) > 0) {
+            return $response->files[0]->id; // folder postoji
+        }
+
+        // Kreiraj folder
+        $folderMetadata = new \Google\Service\Drive\DriveFile([
+            'name' => $folderName,
+            'mimeType' => 'application/vnd.google-apps.folder'
+        ]);
+
+        $folder = $service->files->create($folderMetadata, [
+            'fields' => 'id'
+        ]);
+
+        return $folder->id;
+    }
+
+    public function listContents(string $path = '', bool $recursive = false)
+    {
+        $disk = $this->getDiskForTenders();
+        return $disk->listContents($path, $recursive);      // za fajlove
+    }
+
+    public function deleteFolder(string $folderPath)
+    {
+        $client = $this->getGoogleClient();
+        $service = new GoogleServiceDrive($client);
+
+        // Pronađi folder po putanji
+        $folderId = $this->getFolderIdByPath($service, $folderPath);
+
+        if (!$folderId) {
+            throw new \Exception("Folder '{$folderPath}' nije pronađen.");
+        }
+
+        // Briše folder (rekurzivno će obrisati sadržaj)
+        $service->files->delete($folderId);
+    }
+
+    /**
+     * Helper funkcija da pronađe folder ID po putanji
+     */
+    private function getFolderIdByPath(GoogleServiceDrive $service, string $path)
+    {
+        $segments = explode('/', $path);
+        $parentId = null; // root folder
+
+        foreach ($segments as $segment) {
+            $query = "mimeType='application/vnd.google-apps.folder' and name='{$segment}'";
+            if ($parentId) {
+                $query .= " and '{$parentId}' in parents";
+            }
+
+            $response = $service->files->listFiles([
+                'q' => $query,
+                'fields' => 'files(id, name)',
+            ]);
+
+            if (count($response->files) === 0) {
+                return null; // folder ne postoji
+            }
+
+            $parentId = $response->files[0]->id;
+        }
+
+        return $parentId;
+    }
+}

@@ -1,0 +1,87 @@
+<nav x-data="{ open: false }" class="border-b border-gray-100 px-4" style="background-color:whitesmoke">
+
+    <!-- Responsive Navigation Menu -->
+    <div :class="{'block': open, 'hidden': ! open}" class="hidden sm:hidden" style="padding-left:50px;">
+        <div class="space-y-1 flex">
+            <a class="navbar-brand" href="{{ url('/') }}">
+                <img src="{{ asset('images/SC_logo_crna_slova.png') }}" alt="Logo" style="height: 95px;">
+            </a>
+            @if(Auth::user())
+            <x-responsive-nav-link
+                :href="route('dashboard')"
+                :active="request()->routeIs('dashboard')"
+                class="btn btn-sm btn-light btn-block">
+                {{ __('Kontrolni panel') }}
+            </x-responsive-nav-link>
+
+            <x-responsive-nav-link
+                :href="route('profile.edit')"
+                :active="request()->routeIs('profile.edit')"
+                class="btn btn-sm btn-light btn-block">
+                {{ __('Upravljaj nalogom') }}
+            </x-responsive-nav-link>
+
+            <!-- <div class="font-medium text-base text-gray-800 btn">{{ Auth::user()->name }}</div> -->
+            <div class="font-medium text-sm text-gray-500 btn">{{ Auth::user()->email }}</div>
+            <div class="font-medium text-sm text-gray-500 btn mt-3">
+                <form method="POST" action="{{ route('logout') }}">
+                    @csrf
+
+                    <x-responsive-nav-link :href="route('logout')"
+                        onclick="event.preventDefault(); this.closest('form').submit();" class="btn btn-sm btn-light btn-outline-dark btn-block">
+                        <small>{{ __('Log Out') }}</small>
+                    </x-responsive-nav-link>
+                </form>
+            </div>
+            <!-- <div style="float: right; margin-right:60px; padding-top: 45px;"> -->
+            <div class="btn btn-sm btn-light btn-block">
+                @include('layouts.notification')
+            </div>
+            @endif
+            <!-- Responsive Settings Options -->
+            <!-- <div class="pb-1 border-gray-200">
+                <a href="javascript:history.back()" class="btn btn-secondary btn-sm small">← Nazad</a><br />
+            </div> -->
+        </div>
+        <div class="pb-4">
+            
+            @if(isset($project))
+
+            <small class="mt-1" style="float:left; padding-right:5px;">Projekat: <b>{{ $project->name }}</b> </small>
+            @endif
+            <div id="navigacija" class="container">
+                @php
+                $segments = [];
+
+                if(request()->segment(4)) $segments[] = ['name' => request()->segment(4), 'path' => request()->segment(4)];
+                if(request()->segment(5)) $segments[] = ['name' => request()->segment(5), 'path' => request()->segment(4) . '/' . request()->segment(5)];
+                if(request()->segment(6)) $segments[] = ['name' => request()->segment(6), 'path' => request()->segment(4) . '/' . request()->segment(5) . '/' . request()->segment(6)];
+                @endphp
+                @isset($project)
+                    @if(auth()->user()->hasAnyRole(['admin','superadmin', 'izvrsni direktor', 'tehnicki direktor', 'direktor', 'Project Manager']))
+                    <a href="{{ route('plan-ugovaranja-projekta', $project) }}" class="btn btn-outline-dark btn-sm"><small>Plan (pod)ugovaranja</small></a>
+                    @endif
+                    <a href="{{ route('projects.communication-plan', $project->id) }}" class="btn btn-outline-dark btn-sm"><small>Matrica komunikacije</small></a>
+                    @if(auth()->user()->hasAnyRole(['admin','superadmin', 'direktor', 'izvrsni direktor', 'tehnicki direktor']))
+                    <a href="{{ route('finances.finansijskiPresek', $project->id) }}" class="btn btn-outline-success btn-sm"><small>Finansije</small></a>
+                    @endif
+                <a href="{{ route('projects.folder', ['project' => $project, 'path' => '' ]) }}" class="btn btn-sm btn-light btn-outline-dark"><small>Dokumentacija</small></a>
+                @endif
+                <a href="javascript:history.back()" class="btn btn-secondary btn-sm mr-10" style="float:right; margin-right:15px;"><small>← Nazad</small></a><br />
+                @foreach($segments as $index => $seg)
+                |
+                <a href="
+                        @if(isset($project))
+                            {{ route('projects.folder', ['project' => $project, 'path' => $seg['path'] ]) }}
+                        @elseif(isset($tender))
+                            {{ route('tender.folder', ['tender' => $tender, 'path' => $seg['path'] ]) }}
+                        @endif
+                    " class="btn @if($loop->last) btn-sm btn-light btn-outline-dark disabled @else btn-sm @endif"
+                    style="@if($loop->last) background-color: @endif">
+                    <small>{{ $seg['name'] }}</small>
+                </a>
+                @endforeach
+            </div>
+        </div>
+
+</nav>

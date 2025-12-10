@@ -1,0 +1,26 @@
+{
+    "sourceFile": "app/Models/DinamikaIzvodjenja.php",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 2,
+            "patches": [
+                {
+                    "date": 1764254048743,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                },
+                {
+                    "date": 1764255001015,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -43,6 +43,21 @@\n     public function planUgovaranja()\n     {\n         return $this->belongsTo(PlanUgovaranja::class);\n     }\n+\n+        public function grupaRadova()\n+    {\n+        return $this->belongsTo(GrupaRadova::class);\n+    }\n+\n+    public function vrstaRadova()\n+    {\n+        return $this->belongsTo(VrstaRadova::class);\n+    }\n+\n+    public function pozicijaRadova()\n+    {\n+        return $this->belongsTo(PozicijaRadova::class);\n+    }\n     \n }\n"
+                },
+                {
+                    "date": 1765270937108,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -1,8 +1,11 @@\n <?php\n \n namespace App\\Models;\n \n+use App\\Models\\Kategorije\\GrupaRadova;\n+use App\\Models\\Kategorije\\PozicijaRadova;\n+use App\\Models\\Kategorije\\VrstaRadova;\n use Illuminate\\Database\\Eloquent\\Model;\n \n class DinamikaIzvodjenja extends Model\n {\n"
+                }
+            ],
+            "date": 1764254048743,
+            "name": "Commit-0",
+            "content": "<?php\n\nnamespace App\\Models;\n\nuse Illuminate\\Database\\Eloquent\\Model;\n\nclass DinamikaIzvodjenja extends Model\n{\n    public $fillable = [\n        'project_id',\n        'tender_id',\n        'user_id',\n        'plan_ugovaranja_id',\n        'grupa_radova_id',\n        'vrsta_radova_id',\n        'pozicija_radova_id',\n        'opis_radova',\n        'napomene',\n        'pocetak_ir',\n        'kraj_ir',\n        'realni_pocetak',\n        'realni_kraj',\n        'status_aktivnosti',\n        'planirana_vrednost_radova',\n        'verzija_br',\n    ];\n\n    public function project()\n    {\n        return $this->belongsTo(Project::class);\n    }\n\n    public function tender()\n    {\n        return $this->belongsTo(Tender::class);\n    }\n\n    public function user()\n    {\n        return $this->belongsTo(User::class);\n    }\n\n    public function planUgovaranja()\n    {\n        return $this->belongsTo(PlanUgovaranja::class);\n    }\n    \n}\n"
+        }
+    ]
+}

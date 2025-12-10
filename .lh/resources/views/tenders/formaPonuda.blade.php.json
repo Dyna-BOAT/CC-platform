@@ -1,0 +1,34 @@
+{
+    "sourceFile": "resources/views/tenders/formaPonuda.blade.php",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 4,
+            "patches": [
+                {
+                    "date": 1764858385086,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                },
+                {
+                    "date": 1764858464661,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -1,7 +1,9 @@\n @extends('layouts.app')\r\n @include('layouts.navigation')\r\n \r\n @section('content')\r\n-<h5>Tenderska ponuda</h5>\r\n+<div class=\"continer m-3\">\r\n+    <h5>Tenderska ponuda</h5>\r\n+</div>\r\n \r\n @endsection\n\\ No newline at end of file\n"
+                },
+                {
+                    "date": 1764858473765,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -1,9 +1,9 @@\n @extends('layouts.app')\r\n @include('layouts.navigation')\r\n \r\n @section('content')\r\n-<div class=\"continer m-3\">\r\n+<div class=\"continer m-3 p-3\">\r\n     <h5>Tenderska ponuda</h5>\r\n </div>\r\n \r\n @endsection\n\\ No newline at end of file\n"
+                },
+                {
+                    "date": 1764858483690,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -5,5 +5,5 @@\n <div class=\"continer m-3 pl-3\">\r\n     <h5>Tenderska ponuda</h5>\r\n </div>\r\n \r\n-@endsectio\n\\ No newline at end of file\n+@endsection\n\\ No newline at end of file\n"
+                },
+                {
+                    "date": 1764858492024,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -0,0 +1,9 @@\n+@extends('layouts.app')\r\n+@include('layouts.navigation')\r\n+\r\n+@section('content')\r\n+<div class=\"continer m-3\">\r\n+    <h5>Tenderska ponuda</h5>\r\n+</div>\r\n+\r\n+@endsection\n\\ No newline at end of file\n"
+                }
+            ],
+            "date": 1764858385086,
+            "name": "Commit-0",
+            "content": "@extends('layouts.app')\r\n@include('layouts.navigation')\r\n\r\n@section('content')\r\n<h5>Tenderska ponuda</h5>\r\n\r\n@endsection"
+        }
+    ]
+}

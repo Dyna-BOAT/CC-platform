@@ -1,0 +1,18 @@
+{
+    "sourceFile": "resources/views/ponuda/uploadPonude.blade.php",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 0,
+            "patches": [
+                {
+                    "date": 1764164531373,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                }
+            ],
+            "date": 1764164531373,
+            "name": "Commit-0",
+            "content": "            <div class=\"modal fade\" id=\"uploadModal\" tabindex=\"-1\" aria-labelledby=\"uploadModalLabel\" aria-hidden=\"true\">\r\n                <div class=\"modal-dialog\">\r\n                    <form method=\"POST\" action=\"{{ route('ponude.upload') }}\" enctype=\"multipart/form-data\" class=\"modal-content\">\r\n                        @csrf\r\n                        <input type=\"text\" name=\"tender_name\" value=\"{{ $tender->naziv }}\" hidden />\r\n                        <div class=\"modal-header\">\r\n                            <h5 class=\"modal-title\" id=\"uploadModalLabel\">Dodaj dokument ponude</h5>\r\n                            <button type=\"button\" class=\"btn-close\" data-bs-dismiss=\"modal\"></button>\r\n                        </div>\r\n\r\n                        <div class=\"modal-body\">\r\n                            <label for=\"poslovni_partner_id_{{ $ponuda->id }}\" class=\"form-label\">Poslovni partner</label>\r\n                            <select name=\"poslovni_partner_id\" id=\"poslovni_partner_id_{{ $ponuda->id }}\" class=\"form-select\" required>\r\n                                @foreach($poslovniPartneri as $partner)\r\n                                <option value=\"{{ $partner->id }}\" @if($ponuda->poslovni_partner_id == $partner->id) selected @endif>{{ $partner->naziv }}</option>\r\n                                @endforeach\r\n                            </select>\r\n                            <input type=\"hidden\" name=\"lista_ponuda_id\" id=\"listaPonudaId\">\r\n                            <input type=\"hidden\" name=\"tender_id\" value=\"{{ $tender->id }}\">\r\n                            <div class=\"mb-3\">\r\n                                <label for=\"files\" class=\"form-label\">Izaberi dokumente</label>\r\n                                <input type=\"file\" name=\"files[]\" id=\"files\" class=\"form-control\" multiple required>\r\n                                <small class=\"text-muted\">Možeš izabrati više fajlova odjednom.</small>\r\n                            </div>\r\n                        </div>\r\n\r\n                        <div class=\"modal-footer\">\r\n                            <button type=\"submit\" class=\"btn btn-outline-dark btn-sm\">Upload</button>\r\n                            <button type=\"button\" class=\"btn btn-outline-dark btn-sm\" data-bs-dismiss=\"modal\">Otkaži</button>\r\n                        </div>\r\n                    </form>\r\n                </div>\r\n            </div>"
+        }
+    ]
+}

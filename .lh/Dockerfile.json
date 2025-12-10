@@ -1,0 +1,30 @@
+{
+    "sourceFile": "Dockerfile",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 3,
+            "patches": [
+                {
+                    "date": 1764845861340,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                },
+                {
+                    "date": 1764846200371,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -0,0 +1,36 @@\n+FROM php:8.2-cli\r\n+\r\n+RUN apt-get update && apt-get install -y \\\r\n+    unzip \\\r\n+    git \\\r\n+    curl \\\r\n+    libpng-dev \\\r\n+    libonig-dev \\\r\n+    libxml2-dev \\\r\n+    libzip-dev \\\r\n+    libicu-dev \\\r\n+    zip \\\r\n+    libzip-dev \\\r\n+    && docker-php-ext-install pdo pdo_mysql mbstring exif pcntl bcmath gd zip intl\r\n+\r\n+# Instalacija Xdebug-a\r\n+RUN pecl install xdebug \\\r\n+    && docker-php-ext-enable xdebug\r\n+\r\n+# Konfiguracija Xdebug-a\r\n+# COPY ./docker/xdebug.ini /usr/local/etc/php/conf.d/xdebug.ini\r\n+# Kopiraj php.ini u container\r\n+# COPY ./docker/php.ini /usr/local/etc/php/conf.d/custom.ini\r\n+RUN echo \"upload_max_filesize = 100M\\npost_max_size = 100M\\nmax_execution_time = 300\\nmemory_limit = 512M\" \\\r\n+    > /usr/local/etc/php/conf.d/uploads.ini\r\n+\r\n+RUN apt-get update && apt-get install -y curl \\\r\n+    && curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \\\r\n+    && apt-get install -y nodejs\r\n+    \r\n+# Instalacija Composera\r\n+COPY --from=composer:latest /usr/bin/composer /usr/bin/composer\r\n+\r\n+WORKDIR /var/www/html\r\n+\r\n+EXPOSE 8001\r\n"
+                },
+                {
+                    "date": 1764847343944,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -0,0 +1,36 @@\n+FROM php:8.2-cli\r\n+\r\n+RUN apt-get update && apt-get install -y \\\r\n+    unzip \\\r\n+    git \\\r\n+    curl \\\r\n+    libpng-dev \\\r\n+    libonig-dev \\\r\n+    libxml2-dev \\\r\n+    libzip-dev \\\r\n+    libicu-dev \\\r\n+    zip \\\r\n+    libzip-dev \\\r\n+    && docker-php-ext-install pdo pdo_mysql mbstring exif pcntl bcmath gd zip intl\r\n+\r\n+# Instalacija Xdebug-a\r\n+RUN pecl install xdebug \\\r\n+    && docker-php-ext-enable xdebug\r\n+\r\n+# Konfiguracija Xdebug-a\r\n+# COPY ./docker/xdebug.ini /usr/local/etc/php/conf.d/xdebug.ini\r\n+# Kopiraj php.ini u container\r\n+# COPY ./docker/php.ini /usr/local/etc/php/conf.d/custom.ini\r\n+RUN echo \"upload_max_filesize = 200M\\npost_max_size = 200M\\nmax_execution_time = 300\\nmemory_limit = 512M\" \\\r\n+    > /usr/local/etc/php/conf.d/uploads.ini\r\n+\r\n+RUN apt-get update && apt-get install -y curl \\\r\n+    && curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \\\r\n+    && apt-get install -y nodejs\r\n+    \r\n+# Instalacija Composera\r\n+COPY --from=composer:latest /usr/bin/composer /usr/bin/composer\r\n+\r\n+WORKDIR /var/www/html\r\n+\r\n+EXPOSE 8001\r\n"
+                },
+                {
+                    "date": 1764847946683,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -32,5 +32,5 @@\n COPY --from=composer:latest /usr/bin/composer /usr/bin/composer\r\n \r\n WORKDIR /var/www/html\r\n \r\n-EXPOSE 800\n\\ No newline at end of file\n+EXPOSE 8001\r\n"
+                }
+            ],
+            "date": 1764845861340,
+            "name": "Commit-0",
+            "content": "FROM php:8.2-cli\r\n\r\nRUN apt-get update && apt-get install -y \\\r\n    unzip \\\r\n    git \\\r\n    curl \\\r\n    libpng-dev \\\r\n    libonig-dev \\\r\n    libxml2-dev \\\r\n    libzip-dev \\\r\n    libicu-dev \\\r\n    zip \\\r\n    libzip-dev \\\r\n    && docker-php-ext-install pdo pdo_mysql mbstring exif pcntl bcmath gd zip intl\r\n\r\n# Instalacija Xdebug-a\r\nRUN pecl install xdebug \\\r\n    && docker-php-ext-enable xdebug\r\n\r\n# Konfiguracija Xdebug-a\r\n# COPY ./docker/xdebug.ini /usr/local/etc/php/conf.d/xdebug.ini\r\n# Kopiraj php.ini u container\r\nCOPY ./docker/php.ini /usr/local/etc/php/conf.d/custom.ini\r\n\r\nRUN apt-get update && apt-get install -y curl \\\r\n    && curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \\\r\n    && apt-get install -y nodejs\r\n    \r\n# Instalacija Composera\r\nCOPY --from=composer:latest /usr/bin/composer /usr/bin/composer\r\n\r\nWORKDIR /var/www/html\r\n\r\nEXPOSE 8001\r\n"
+        }
+    ]
+}

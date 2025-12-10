@@ -1,0 +1,26 @@
+{
+    "sourceFile": "app/Models/TenderPonuda.php",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 2,
+            "patches": [
+                {
+                    "date": 1764860841740,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                },
+                {
+                    "date": 1764863240849,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -23,5 +23,7 @@\n     }\n \n     public function dokumenti()\n     {\n-        return $this->hasMany(PonudaDokumen\n\\ No newline at end of file\n+        return $this->hasMany(PonudaDokument::class, 'tender_ponuda_id');\n+    }\n+}\n"
+                },
+                {
+                    "date": 1764863372844,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -0,0 +1,29 @@\n+<?php\n+\n+namespace App\\Models;\n+\n+use Illuminate\\Database\\Eloquent\\Factories\\HasFactory;\n+use Illuminate\\Database\\Eloquent\\Model;\n+\n+class TenderPonuda extends Model\n+{\n+    use HasFactory;\n+\n+    protected $table = 'tender_ponudas';\n+    protected $fillable = [\n+        'tender_id',\n+        'vrednost',\n+        'pocetak_radova',\n+        'datum_predavanja',\n+    ];\n+\n+    public function tender()\n+    {\n+        return $this->belongsTo(Tender::class);\n+    }\n+\n+    public function dokumenti()\n+    {\n+        return $this->hasMany(PonudaDokument::class, 'tender_ponuda_id');\n+    }\n+}\n"
+                }
+            ],
+            "date": 1764860841740,
+            "name": "Commit-0",
+            "content": "<?php\n\nnamespace App\\Models;\n\nuse Illuminate\\Database\\Eloquent\\Factories\\HasFactory;\nuse Illuminate\\Database\\Eloquent\\Model;\n\nclass TenderPonuda extends Model\n{\n    use HasFactory;\n\n    protected $fillable = [\n        'tender_id',\n        'vrednost',\n        'pocetak_radova',\n        'datum_predavanja',\n    ];\n\n    public function tender()\n    {\n        return $this->belongsTo(Tender::class);\n    }\n\n    public function dokumenti()\n    {\n        return $this->hasMany(PonudaDokument::class, 'tender_ponuda_id');\n    }\n}\n"
+        }
+    ]
+}

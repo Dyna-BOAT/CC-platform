@@ -1,0 +1,22 @@
+{
+    "sourceFile": "app/Models/CommunicationPlan.php",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 1,
+            "patches": [
+                {
+                    "date": 1764601998657,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                },
+                {
+                    "date": 1764665915480,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -8,8 +8,9 @@\n {\n     protected $fillable = [\n         'project_id',\n         'tender_id',\n+        'user_id',\n         'company_name',\n         'contributor_role',\n         'position',\n         'name',\n"
+                }
+            ],
+            "date": 1764601998657,
+            "name": "Commit-0",
+            "content": "<?php\n\nnamespace App\\Models;\n\nuse Illuminate\\Database\\Eloquent\\Model;\n\nclass CommunicationPlan extends Model\n{\n    protected $fillable = [\n        'project_id',\n        'tender_id',\n        'company_name',\n        'contributor_role',\n        'position',\n        'name',\n        'phone',\n        'email'\n    ];\n\n    public function project()\n    {\n        return $this->belongsTo(Project::class);\n    }\n    public function tender()\n    {\n        return $this->belognsTo(Tender::class);\n    }\n}\n"
+        }
+    ]
+}

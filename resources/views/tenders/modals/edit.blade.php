@@ -1,0 +1,75 @@
+<div class="modal fade" id="editTenderModal{{ $tender->id }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header bg-light">
+                <h5 class="modal-title">Izmeni tender – <b>{{ $tender->name }}</b></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ route('tenders.update', $tender->id) }}">
+                @csrf
+                @method('PUT')
+                <div class="modal-body">
+                    <div class="row g-3">
+                        @php
+                            $fields = [
+                                ['label'=>'Naziv tendera','name'=>'name','value'=>$tender->name,'type'=>'text'],
+                                ['label'=>'Investitor','name'=>'investitor','value'=>$tender->investitor,'type'=>'text'],
+                                ['label'=>'Projektant','name'=>'projektant','value'=>$tender->projektant,'type'=>'text'],
+                                ['label'=>'Vrsta projekta','name'=>'vrsta_projekta','value'=>$tender->vrsta_projekta,'type'=>'text'],
+                                ['label'=>'Država','name'=>'drzava','value'=>$tender->drzava,'type'=>'text'],
+                                ['label'=>'Grad','name'=>'grad','value'=>$tender->grad,'type'=>'text'],
+                                ['label'=>'Rok predaje','name'=>'rok_za_predaju','value'=>$tender->rok_za_predaju,'type'=>'date'],
+                            ];
+                        @endphp
+
+                        @foreach($fields as $field)
+                        <div class="col-6">
+                            <label class="form-label">{{ $field['label'] }}</label>
+                        </div>
+                        <div class="col-6">
+                            <input type="{{ $field['type'] }}" name="{{ $field['name'] }}" class="form-control" value="{{ $field['value'] }}">
+                        </div>
+                        @endforeach
+
+                        <div class="col-6">
+                            <label class="form-label">Način tenderisanja</label>
+                        </div>
+                        <div class="col-6">
+                            <select name="nacin_tenderisanja" class="form-select">
+                                @foreach(['Build','Design','Enterior','Design and Build','Build and Enterior','All In'] as $option)
+                                    <option value="{{ $option }}" {{ $tender->nacin_tenderisanja == $option ? 'selected' : '' }}>{{ $option }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <select name="nacin_obracuna" class="form-select">
+                                @foreach(['jedinica mere','kljuć u ruke','open book'] as $option)
+                                    <option value="{{ $option }}" {{ $tender->nacin_obracuna == $option ? 'selected' : '' }}>{{ ucfirst($option) }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div class="col-6">
+                            <label class="form-label">Status</label>
+                        </div>
+                        <div class="col-6">
+                            <select name="status" class="form-select">
+                                @foreach(['Aktivan','Odustali','Dobijen','Odbijen','Otkazan','Zamrznut'] as $status)
+                                    <option value="{{ $status }}" {{ $tender->status == $status ? 'selected' : '' }}>{{ $status }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div class="col-6">
+                            <label class="form-label">Način obračuna</label>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Otkaži</button>
+                    <button type="submit" class="btn btn-warning btn-outline-dark">Sačuvaj izmene</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

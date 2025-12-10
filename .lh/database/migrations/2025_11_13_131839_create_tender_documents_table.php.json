@@ -1,0 +1,26 @@
+{
+    "sourceFile": "database/migrations/2025_11_13_131839_create_tender_documents_table.php",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 2,
+            "patches": [
+                {
+                    "date": 1763655552282,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                },
+                {
+                    "date": 1763655568901,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -0,0 +1,26 @@\n+<?php\n+\n+use Illuminate\\Database\\Migrations\\Migration;\n+use Illuminate\\Database\\Schema\\Blueprint;\n+use Illuminate\\Support\\Facades\\Schema;\n+\n+return new class extends Migration\n+{\n+    public function up(): void\n+    {\n+        Schema::create('tender_documents', function (Blueprint $table) {\n+            $table->id();\n+            $table->foreignId('tender_id')->constrained()->onDelete('cascade');\n+            $table->unsignedBigInteger('folder_id')->nullable(); // samo broj, bez FK\n+            $table->string('name');\n+            $table->string('path');\n+            $table->string('link')->nullable();\n+            $table->timestamps();\n+        });\n+    }\n+\n+    public function down(): void\n+    {\n+        Schema::dropIfExists('tender_documents');\n+    }\n+};\n"
+                },
+                {
+                    "date": 1763655585443,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -0,0 +1,26 @@\n+<?php\n+\n+use Illuminate\\Database\\Migrations\\Migration;\n+use Illuminate\\Database\\Schema\\Blueprint;\n+use Illuminate\\Support\\Facades\\Schema;\n+\n+return new class extends Migration\n+{\n+    public function up(): void\n+    {\n+        Schema::create('tender_documents', function (Blueprint $table) {\n+            $table->id();\n+            $table->foreignId('tender_id')->constrained()->onDelete('cascade');\n+            $table->unsignedBigInteger('folder_id')->nullable(); // samo broj, bez FK\n+            $table->string('name');\n+            $table->string('path');\n+            $table->string('link')->nullable();\n+            $table->timestamps();\n+        });\n+    }\n+\n+    public function down(): void\n+    {\n+        Schema::dropIfExists('tender_documents');\n+    }\n+};\n"
+                }
+            ],
+            "date": 1763655552282,
+            "name": "Commit-0",
+            "content": "<?php\n\nuse Illuminate\\Database\\Migrations\\Migration;\nuse Illuminate\\Database\\Schema\\Blueprint;\nuse Illuminate\\Support\\Facades\\Schema;\n\nreturn new class extends Migration\n{\n    public function up(): void\n    {\n        Schema::create('tender_documents', function (Blueprint $table) {\n            $table->id();\n            $table->foreignId('tender_id')->constrained()->onDelete('cascade');\n            $table->unsignedBigInteger('folder_id')->nullable(); // samo broj, bez FK\n            $table->string('name');\n            $table->string('path');\n            $table->string('link')->nullable();\n            $table->timestamps();\n        });\n    }\n\n    public function down(): void\n    {\n        Schema::dropIfExists('tender_documents');\n    }\n};\n"
+        }
+    ]
+}

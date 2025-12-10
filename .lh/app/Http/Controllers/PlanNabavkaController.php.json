@@ -1,0 +1,26 @@
+{
+    "sourceFile": "app/Http/Controllers/PlanNabavkaController.php",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 2,
+            "patches": [
+                {
+                    "date": 1764681892913,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                },
+                {
+                    "date": 1764681970269,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -0,0 +1,54 @@\n+<?php\n+\n+namespace App\\Http\\Controllers;\n+\n+use App\\Models\\PlanNabavka;\n+use Illuminate\\Http\\Request;\n+\n+class PlanNabavkaController extends Controller\n+{\n+\n+    public function showByProject($projectId)\n+    {\n+        $plans = PlanNabavka::with('tender', 'partner')\n+            ->where('project_id', $projectId)\n+            ->orderBy('pozicija_predmera')\n+            ->get();\n+\n+        return view('nabavka.project', compact('plans', 'projectId'));\n+    }\n+    public function index()\n+    {\n+        //\n+    }\n+\n+    public function create()\n+    {\n+        //\n+    }\n+\n+    public function store(Request $request)\n+    {\n+        //\n+    }\n+\n+    public function show(PlanNabavka $planNabavka)\n+    {\n+        //\n+    }\n+\n+    public function edit(PlanNabavka $planNabavka)\n+    {\n+        //\n+    }\n+\n+    public function update(Request $request, PlanNabavka $planNabavka)\n+    {\n+        //\n+    }\n+\n+    public function destroy(PlanNabavka $planNabavka)\n+    {\n+        //\n+    }\n+}\n"
+                },
+                {
+                    "date": 1764682026752,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -0,0 +1,54 @@\n+<?php\n+\n+namespace App\\Http\\Controllers;\n+\n+use App\\Models\\PlanNabavka;\n+use Illuminate\\Http\\Request;\n+\n+class PlanNabavkaController extends Controller\n+{\n+\n+    public function showByProject($projectId)\n+    {\n+        $plans = PlanNabavka::with('tender', 'partner')\n+            ->where('project_id', $projectId)\n+            ->orderBy('pozicija_predmera')\n+            ->get();\n+\n+        return view('nabavke.project', compact('plans', 'projectId'));\n+    }\n+    public function index()\n+    {\n+        //\n+    }\n+\n+    public function create()\n+    {\n+        //\n+    }\n+\n+    public function store(Request $request)\n+    {\n+        //\n+    }\n+\n+    public function show(PlanNabavka $planNabavka)\n+    {\n+        //\n+    }\n+\n+    public function edit(PlanNabavka $planNabavka)\n+    {\n+        //\n+    }\n+\n+    public function update(Request $request, PlanNabavka $planNabavka)\n+    {\n+        //\n+    }\n+\n+    public function destroy(PlanNabavka $planNabavka)\n+    {\n+        //\n+    }\n+}\n"
+                }
+            ],
+            "date": 1764681892913,
+            "name": "Commit-0",
+            "content": "<?php\n\nnamespace App\\Http\\Controllers;\n\nuse App\\Models\\PlanNabavka;\nuse Illuminate\\Http\\Request;\n\nclass PlanNabavkaController extends Controller\n{\n\n    public function showByProject($projectId)\n    {\n        $plans = PlanNabavka::with('tender', 'partner')\n            ->where('project_id', $projectId)\n            ->orderBy('pozicija_predmera')\n            ->get();\n\n        return view('plan_nabavkas.project_show', compact('plans', 'projectId'));\n    }\n    public function index()\n    {\n        //\n    }\n\n    public function create()\n    {\n        //\n    }\n\n    public function store(Request $request)\n    {\n        //\n    }\n\n    public function show(PlanNabavka $planNabavka)\n    {\n        //\n    }\n\n    public function edit(PlanNabavka $planNabavka)\n    {\n        //\n    }\n\n    public function update(Request $request, PlanNabavka $planNabavka)\n    {\n        //\n    }\n\n    public function destroy(PlanNabavka $planNabavka)\n    {\n        //\n    }\n}\n"
+        }
+    ]
+}

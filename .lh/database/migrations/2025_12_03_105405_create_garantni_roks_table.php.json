@@ -1,0 +1,18 @@
+{
+    "sourceFile": "database/migrations/2025_12_03_105405_create_garantni_roks_table.php",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 0,
+            "patches": [
+                {
+                    "date": 1764768820153,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                }
+            ],
+            "date": 1764768820153,
+            "name": "Commit-0",
+            "content": "<?php\n\nuse Illuminate\\Database\\Migrations\\Migration;\nuse Illuminate\\Database\\Schema\\Blueprint;\nuse Illuminate\\Support\\Facades\\Schema;\n\nreturn new class extends Migration\n{\n    public function up(): void\n    {\n        Schema::create('garantni_roks', function (Blueprint $table) {\n            $table->id();\n            $table->foreignId('ugovor_investitor_id')->constrained()->cascadeOnDelete();\n\n            $table->string('tip_radova')->nullable(); // npr. građevinski radovi, oprema VIK/EL, HVAC\n            $table->integer('trajanje_godine')->nullable(); // trajanje garancije u godinama\n            $table->text('opis')->nullable(); // dodatni detalji garancije\n            $table->date('datum_pocetka')->nullable(); // datum početka garancije\n            $table->date('datum_isteka')->nullable(); // datum isteka garancije\n            $table->boolean('aktivan')->default(true); // da li je garancija još važeća\n\n            $table->timestamps();\n\n            // Indeksi za bržu pretragu\n            $table->index('ugovor_investitor_id');\n            $table->index('tip_radova');\n        });\n    }\n\n    public function down(): void\n    {\n        Schema::dropIfExists('garantni_roks');\n    }\n};\n"
+        }
+    ]
+}

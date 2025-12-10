@@ -1,0 +1,18 @@
+{
+    "sourceFile": "database/migrations/2025_10_08_135725_create_plan_ugovaranja_table.php",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 0,
+            "patches": [
+                {
+                    "date": 1764250654142,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                }
+            ],
+            "date": 1764250654142,
+            "name": "Commit-0",
+            "content": "<?php\n\nuse Illuminate\\Database\\Migrations\\Migration;\nuse Illuminate\\Database\\Schema\\Blueprint;\nuse Illuminate\\Support\\Facades\\Schema;\n\nreturn new class extends Migration\n{\n    /**\n     * Run the migrations.\n     */\n    public function up(): void\n    {\n        Schema::create('plan_ugovaranjas', function (Blueprint $table) {\n            $table->id();\n            $table->unsignedBigInteger('project_id');\n            $table->string('user_id');\n            $table->string('parent_id');\n            $table->string('grupa_radova_id');\n            $table->string('vrsta_radova_id')->nullable();\n            $table->string('pozicija_radova_id')->nullable();\n            $table->string('opis')->nullable();\n            $table->string('status')->nullable();\n            $table->string('kooperant')->nullable();\n            $table->string('vrsta_obracuna')->nullable();\n            $table->string('predlog_ugovaranja')->nullable();\n            $table->string('vrednost_radova')->nullable();\n            $table->text('lista_ponuda')->nullable();\n            $table->text('finalno_prihvatanje_ponude')->nullable();\n            $table->date('potpisivanje_ugovora')->nullable();\n            $table->date('pocetak_ir')->nullable();\n            $table->date('krajnji_datum_odobrenje_podizvodjaca')->nullable();\n            $table->string('dinamika_placanja')->nullable();\n            $table->string('napomene')->nullable();\n            $table->string('odobreni_kooperanti')->nullable();\n            $table->timestamps();\n        });\n    }\n\n    /**\n     * Reverse the migrations.\n     */\n    public function down(): void\n    {\n        Schema::dropIfExists('plan_ugovaranja');\n    }\n};\n"
+        }
+    ]
+}

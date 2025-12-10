@@ -1,0 +1,22 @@
+{
+    "sourceFile": "database/migrations/2025_11_26_093003_create_lista_ponuda_vrste_radove_table.php",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 1,
+            "patches": [
+                {
+                    "date": 1764149431417,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                },
+                {
+                    "date": 1764149520677,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -22,7 +22,7 @@\n      * Reverse the migrations.\n      */\n     public function down(): void\n     {\n-        Schema::dropIfExists('lista_ponuda_vrste_radove');\n+        Schema::dropIfExists('lista_ponuda_vrste_radova');\n     }\n };\n"
+                }
+            ],
+            "date": 1764149431417,
+            "name": "Commit-0",
+            "content": "<?php\n\nuse Illuminate\\Database\\Migrations\\Migration;\nuse Illuminate\\Database\\Schema\\Blueprint;\nuse Illuminate\\Support\\Facades\\Schema;\n\nreturn new class extends Migration\n{\n    /**\n     * Run the migrations.\n     */\n    public function up(): void\n    {\n        Schema::create('lista_ponuda_vrste_radova', function (Blueprint $table) {\n        $table->id();\n        $table->foreignId('lista_ponuda_id')->constrained('lista_ponudas')->onDelete('cascade');\n        $table->foreignId('vrsta_radova_id')->constrained('vrsta_radovas')->onDelete('cascade');\n    });\n    }\n\n    /**\n     * Reverse the migrations.\n     */\n    public function down(): void\n    {\n        Schema::dropIfExists('lista_ponuda_vrste_radove');\n    }\n};\n"
+        }
+    ]
+}

@@ -1,0 +1,22 @@
+{
+    "sourceFile": "database/migrations/2025_11_20_161613_create_osnovne_vrste_radovas_table.php",
+    "activeCommit": 0,
+    "commits": [
+        {
+            "activePatchIndex": 1,
+            "patches": [
+                {
+                    "date": 1763655481897,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n"
+                },
+                {
+                    "date": 1763655499736,
+                    "content": "Index: \n===================================================================\n--- \n+++ \n@@ -54,5 +54,7 @@\n     }\n \n     public function down(): void\n     {\n-        Schema::dropIfExists(\n\\ No newline at end of file\n+        Schema::dropIfExists('osnovne_vrste_radovas');\n+    }\n+};\n"
+                }
+            ],
+            "date": 1763655481897,
+            "name": "Commit-0",
+            "content": "<?php\n\nuse Illuminate\\Database\\Migrations\\Migration;\nuse Illuminate\\Database\\Schema\\Blueprint;\nuse Illuminate\\Support\\Facades\\Schema;\n\nreturn new class extends Migration\n{\n    public function up(): void\n    {\n        Schema::create('osnovne_vrste_radovas', function (Blueprint $table) {\n            $table->id();\n            $table->string('naziv');\n            $table->timestamps();\n        });\n\n        // Default inserti\n        DB::table('osnovne_vrste_radovas')->insert([\n            ['naziv' => 'Pripremni radovi'],\n            ['naziv' => 'Zemljani radovi'],\n            ['naziv' => 'Armirano-betonski radovi'],\n            ['naziv' => 'Armirački radovi'],\n            ['naziv' => 'Tesarski radovi'],\n            ['naziv' => 'Zidarski radovi'],\n            ['naziv' => 'Termoizolaterski radovi'],\n            ['naziv' => 'Čelična konstrukcija'],\n            ['naziv' => 'Krovopokrivački radovi'],\n            ['naziv' => 'Fasadni sendvič paneli'],\n            ['naziv' => 'Limarski radovi'],\n            ['naziv' => 'Hidroizolaterski radovi'],\n            ['naziv' => 'Bravarski radovi'],\n            ['naziv' => 'Industrijska vrata i pretovarna tehnika'],\n            ['naziv' => 'Stolarski radovi'],\n            ['naziv' => 'Suvomontažni radovi'],\n            ['naziv' => 'Podopolagački radovi'],\n            ['naziv' => 'Keramičarski radovi'],\n            ['naziv' => 'Molersko-farbarski radovi'],\n            ['naziv' => 'Razni radovi'],\n            ['naziv' => 'Projektna dokumentacija'],\n            ['naziv' => 'Montažna konstrukcija'],\n            ['naziv' => 'Interna saobraćajnica'],\n            ['naziv' => 'Hidrotehničke instalacije'],\n            ['naziv' => 'Elektroenergetske instalacije'],\n            ['naziv' => 'Telekomunikacione i signalne instalacije'],\n            ['naziv' => 'Automatska dojava požara'],\n            ['naziv' => 'Termotehničke i gasne instalacije'],\n            ['naziv' => 'Sprinkler instalacije'],\n            ['naziv' => 'Saobraćajna signalizacija'],\n            ['naziv' => 'Spoljno uređenje'],\n            ['naziv' => 'Zaštita od požara'],\n            ['naziv' => 'Usluge i naknade (voda, struja, obezbeđenje)'],\n        ]);\n    }\n\n    public function down(): void\n    {\n        Schema::dropIfExists('osnovne_vrste_radovas');\n    }\n};\n"
+        }
+    ]
+}
