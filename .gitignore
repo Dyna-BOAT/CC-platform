@@ -27,4 +27,12 @@ Thumbs.db
 
 .env
 .history/
-.lh/.env*.json
+/.lh
+*.lh
+.lh/docker/nginx.conf.json
+.lh/docker/Dockerfile.json
+.lh/Dockerfile.json
+.lh/.gitignore.json
+.lh/docker/nginx.conf.json
+.lh/.gitignore.json
+.lh/.gitignore.json
