@@ -9,7 +9,8 @@ services:
     restart: always
     volumes:
       # Laravel projekat direktno u /var/www/html
-      - ./collision:/var/www/html
+      # - ./collision:/var/www/html
+      - .:/var/www/html
     networks:
       - app-network
 
@@ -22,7 +23,8 @@ services:
       - "443:443"
     volumes:
       # Laravel projekat (samo read-only)
-      - ./collision:/var/www/html:ro
+      # - ./collision:/var/www/html:ro
+      - .:/var/www/html:ro
       # Nginx konfiguracija
       - ./docker/nginx/conf.d:/etc/nginx/conf.d:ro
       # SSL sertifikati sa servera
