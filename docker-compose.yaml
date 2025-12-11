@@ -20,8 +20,10 @@ services:
       - "80:80"
       - "443:443"
     volumes:
-      - .:/var/www/html
-      - ./docker/nginx.conf:/etc/nginx/conf.d/default.conf
+      - .:/var/www/html:ro
+      - ./docker/nginx/conf.d:/etc/nginx/conf.d:ro
+      - /home/marijana/fullchain.pem:/etc/letsencrypt/live/structuraportal.com/fullchain.pem:ro
+      - /home/marijana/privkey.pem:/etc/letsencrypt/live/structuraportal.com/privkey.pem:ro
       # - ./nginx/certs:/etc/letsencrypt/live/structuraportal.com:ro
       # - ./nginx/certs:/var/www/html/collision/nginx/cert:ro
     networks:
