@@ -8,7 +8,8 @@ services:
     container_name: php-fpm
     restart: always
     volumes:
-      - .:/var/www/html
+      # Laravel projekat direktno u /var/www/html
+      - ./collision:/var/www/html
     networks:
       - app-network
 
@@ -20,14 +21,16 @@ services:
       - "80:80"
       - "443:443"
     volumes:
-      - .:/var/www/html:ro
+      # Laravel public folder
+      - ./collision:/var/www/html:ro
+      # Nginx konfiguracija
       - ./docker/nginx/conf.d:/etc/nginx/conf.d:ro
+      # Postojeći sertifikati sa servera
       - /home/marijana/fullchain.pem:/etc/letsencrypt/live/structuraportal.com/fullchain.pem:ro
       - /home/marijana/privkey.pem:/etc/letsencrypt/live/structuraportal.com/privkey.pem:ro
-      # - ./nginx/certs:/etc/letsencrypt/live/structuraportal.com:ro
-      # - ./nginx/certs:/var/www/html/collision/nginx/cert:ro
     networks:
       - app-network
+    user: "root"
 
   mysql:
     image: mysql:8.0
@@ -50,7 +53,7 @@ services:
     container_name: laravel-queue
     restart: always
     volumes:
-      - .:/var/www/html
+      - ./collision:/var/www/html
     command: php artisan queue:work --sleep=3 --tries=3 --timeout=90
     networks:
       - app-network
