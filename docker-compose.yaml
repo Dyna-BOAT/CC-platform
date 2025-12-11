@@ -25,6 +25,8 @@ services:
       - letsencrypt_data:/etc/letsencrypt
     networks:
       - app-network
+    # Da bi certbot mogao da piše u container, koristiš root korisnika kad ga pokrećeš
+    user: "root"
 
   mysql:
     image: mysql:8.0
