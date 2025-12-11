@@ -21,13 +21,15 @@ services:
       - "80:80"
       - "443:443"
     volumes:
-      # Laravel public folder
+      # Laravel projekat (samo read-only)
       - ./collision:/var/www/html:ro
       # Nginx konfiguracija
       - ./docker/nginx/conf.d:/etc/nginx/conf.d:ro
-      # Postojeći sertifikati sa servera
+      # SSL sertifikati sa servera
       - /home/marijana/fullchain.pem:/etc/letsencrypt/live/structuraportal.com/fullchain.pem:ro
       - /home/marijana/privkey.pem:/etc/letsencrypt/live/structuraportal.com/privkey.pem:ro
+      # Opcionalno: Ako ti treba options-ssl-nginx.conf
+      - /etc/letsencrypt/options-ssl-nginx.conf:/etc/letsencrypt/options-ssl-nginx.conf:ro
     networks:
       - app-network
     user: "root"
