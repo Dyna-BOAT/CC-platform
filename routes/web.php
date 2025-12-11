@@ -63,6 +63,9 @@ Route::get('/dashboard', function () {
     return view('dashboard');
 })->middleware(['auth', 'verified'])->name('dashboard');
 
+Route::get('/', function () {
+    return view('welcome');
+});
 Route::middleware('auth')->group(function () {
     Route::get('ugovor-investitor/{projectID}', [UgovorInvestitorController::class, 'index'])->name('ugovor-investitor');
     Route::post('ugovor-investitor/{projectID}', [UgovorInvestitorController::class, 'update'])->name('ugovor-investitor.update');
@@ -148,9 +151,6 @@ Route::middleware('auth')->group(function () {
     Route::get('/projects/{project}/{parentFolder?}', [ProjectController::class, 'show'])
         ->name('projects.show');
 
-    Route::get('/', function () {
-        return view('welcome');
-    });
     Route::get('/kontos/import', [KontoController::class, 'importForm'])->name('kontos.importForm');
     Route::post('/kontos/import', [KontoController::class, 'import'])->name('kontos.import');
 
