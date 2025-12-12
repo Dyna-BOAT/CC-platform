@@ -41,10 +41,10 @@ services:
     container_name: mysql
     restart: always
     environment:
-      MYSQL_ROOT_PASSWORD: root
+      MYSQL_ROOT_PASSWORD: root.b2be!o
       MYSQL_DATABASE: inhouse
       MYSQL_USER: collision
-      MYSQL_PASSWORD: collision
+      MYSQL_PASSWORD: bee.boop!003
     volumes:
       - mysql_data:/var/lib/mysql
     networks:
@@ -56,7 +56,9 @@ services:
     environment:
       PMA_HOST: mysql
       PMA_USER: collision
-      PMA_PASSWORD: marfi.84
+      PMA_PASSWORD: bee.boop!003
+    networks:
+      - app-network
     ports:
       - "8081:80"
 
