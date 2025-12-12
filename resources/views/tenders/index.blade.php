@@ -213,7 +213,38 @@
         {{-- Modali za izmenu tendera i tim --}}
         @include('tenders.modals.edit', ['tender' => $tender])
         @include('tenders.modals.team', ['tender' => $tender])
-
+ <!-- Modal za dodavanje na listu Projekata -->
+        <div class="modal fade" id="addOnProjectListModal{{ $tender->id }}" tabindex="-1" aria-labelledby="addOnProjectListModal{{ $tender->id }}" aria-hidden="true">
+            <div class="modal-dialog modal-lg modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="editProjectModalLabel{{ $tender->id }}">Dodaj tender <b>{{ $tender->name }}</b> na listu aktivnih Projekata</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
+                    </div>
+                    <form method="POST" action="{{ route('projects.store') }}">
+                        @csrf
+                        <div class="modal-body">
+                            <div class="mb-3">
+                                <label class="form-label">Upisi zavodni broj</label>
+                                <input type="text" name="zavodni_broj" class="form-control" value="" required>
+                                <input type="text" name="tender_name" class="form-control" value="{{ $tender->name }}" hidden>
+                                <input type="text" name="tender_id" class="form-control" value="{{ $tender->id }}" hidden>
+                            </div>
+                            <input type="text" name="investitor" class="form-control" value="{{ $tender->investitor }}" hidden>
+                            <input type="text" name="projektant" class="form-control" value="{{ $tender->projektant }}" hidden>
+                            <input type="text" name="vrsta_projekta" class="form-control" value="{{ $tender->vrsta_projekta }}" hidden>
+                            <input type="text" name="drzava" class="form-control" value="{{ $tender->drzava }}" hidden>
+                            <input type="text" name="grad" class="form-control" value="{{ $tender->grad }}" hidden>
+                            <input type="text" name="adresa" class="form-control" value="{{ $tender->adresa }}" hidden>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Otkaži</button>
+                            <button type="submit" class="btn btn-primary">Sačuvaj izmene</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
         @endforeach
     </div>
 </div>
