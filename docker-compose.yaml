@@ -50,6 +50,16 @@ services:
     networks:
       - app-network
 
+  phpmyadmin:
+    image: phpmyadmin/phpmyadmin
+    container_name: phpmyadmin
+    environment:
+      PMA_HOST: mysql
+      PMA_USER: collision
+      PMA_PASSWORD: marfi.84
+    ports:
+      - "8081:80"
+
   queue:
     build:
       context: .
