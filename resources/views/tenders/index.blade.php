@@ -235,7 +235,7 @@
                             <input type="text" name="vrsta_projekta" class="form-control" value="{{ $tender->vrsta_projekta }}" hidden>
                             <input type="text" name="drzava" class="form-control" value="{{ $tender->drzava }}" hidden>
                             <input type="text" name="grad" class="form-control" value="{{ $tender->grad }}" hidden>
-                            <input type="text" name="adresa" class="form-control" value="{{ $tender->adresa }}" hidden>
+                            <input type="text" name="adresa" class="form-control" value="{{ $tender->adresa ?? '' }}" hidden>
                         </div>
                         <div class="modal-footer">
                             <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Otkaži</button>

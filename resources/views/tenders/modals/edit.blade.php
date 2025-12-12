@@ -18,6 +18,7 @@
                                 ['label'=>'Vrsta projekta','name'=>'vrsta_projekta','value'=>$tender->vrsta_projekta,'type'=>'text'],
                                 ['label'=>'Država','name'=>'drzava','value'=>$tender->drzava,'type'=>'text'],
                                 ['label'=>'Grad','name'=>'grad','value'=>$tender->grad,'type'=>'text'],
+                                ['label'=>'Adresa','name'=>'adresa','value'=>$tender->adresa,'type'=>'text'],
                                 ['label'=>'Rok predaje','name'=>'rok_za_predaju','value'=>$tender->rok_za_predaju,'type'=>'date'],
                             ];
                         @endphp
