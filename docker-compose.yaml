@@ -41,7 +41,7 @@ services:
     container_name: mysql
     restart: always
     environment:
-      MYSQL_ROOT_PASSWORD: root.b2be!o
+      MYSQL_ROOT_PASSWORD: bee.boop
       MYSQL_DATABASE: inhouse
       MYSQL_USER: collision
       MYSQL_PASSWORD: bee.boop
