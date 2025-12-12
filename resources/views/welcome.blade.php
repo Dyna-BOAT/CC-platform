@@ -17,21 +17,21 @@
                                     href="{{ url('/dashboard') }}"
                                     class="btn btn-warning btn-block btn-outline-dark"
                                 >
-                                    Welcome
+                                    {{ __('Welcome') }}
                                 </a>
                             @else
                                 <a
                                     href="{{ route('login') }}"
                                     class="btn btn-warning btn-block btn-outline-dark"
                                 >
-                                    Log in
+                                     {{ __('Login') }}
                                 </a>
 
                                 @if (Route::has('register'))
                                  <a
                                         href="{{ route('register') }}"
                                         class="btn btn-outline-dark">
-                                        Register
+                                        {{ __('Register') }}
                                     </a>
                                 @endif
                             @endauth
