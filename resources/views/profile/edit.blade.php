@@ -34,9 +34,7 @@
         </div>
         <div class="py-6">
             <h1>Procesi poslovanja</h1>
-
-            @php
-            // Definiši procente za svaki node
+            php
             $percentages = [
             'pA' => 80,
             'p10' => 50,
@@ -63,13 +61,15 @@
             </div>
 
             <style>
-                /* Osnovni stil node-ova */
+                /* Node osnovna pozadina */
                 .mermaid svg .node rect {
                     fill: #eee;
-                    /* pozadina */
+                    /* svetlo siva pozadina */
                     stroke: #333;
                     stroke-width: 1px;
                 }
+
+                /* Popunjenost će se dodati JS-om */
             </style>
 
             <script type="module">
@@ -79,33 +79,45 @@
                     startOnLoad: true
                 });
 
-                // Funkcija koja čeka dok se SVG generiše
                 function applyFillPercentages() {
-                    const percentages = @json($percentages); // Blade prosleđuje JS objekt
+                    const percentages = @json($percentages);
                     document.querySelectorAll('.mermaid svg .node').forEach(node => {
                         const classList = Array.from(node.classList);
                         classList.forEach(cls => {
                             if (percentages[cls]) {
                                 const rect = node.querySelector('rect');
                                 if (rect) {
+                                    const width = parseFloat(rect.getAttribute('width'));
                                     const height = parseFloat(rect.getAttribute('height'));
+                                    const x = parseFloat(rect.getAttribute('x'));
+                                    const y = parseFloat(rect.getAttribute('y'));
+
+                                    // Izračunaj visinu popunjenosti
                                     const fillHeight = height * percentages[cls] / 100;
-                                    const y = parseFloat(rect.getAttribute('y')) + (height - fillHeight);
-                                    rect.setAttribute('y', y);
-                                    rect.setAttribute('height', fillHeight);
-                                    rect.setAttribute('fill', '#4caf50'); // zelena boja popunjenosti
+                                    const fillY = y + (height - fillHeight);
+
+                                    // Napravi novi rect za fill
+                                    const fillRect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+                                    fillRect.setAttribute('x', x);
+                                    fillRect.setAttribute('y', fillY);
+                                    fillRect.setAttribute('width', width);
+                                    fillRect.setAttribute('height', fillHeight);
+                                    fillRect.setAttribute('fill', '#4caf50'); // zelena boja popunjenosti
+                                    fillRect.setAttribute('class', 'fill-rect');
+
+                                    // Dodaj unutar node-a pre teksta
+                                    const text = node.querySelector('text');
+                                    node.insertBefore(fillRect, text);
                                 }
                             }
                         });
                     });
                 }
 
-                // Obezbedi da se primeni posle renderovanja mermaid-a
                 document.addEventListener("DOMContentLoaded", () => {
-                    setTimeout(applyFillPercentages, 500); // mali delay da SVG bude generisan
+                    setTimeout(applyFillPercentages, 500);
                 });
             </script>
-
 
         </div>
     </div>
