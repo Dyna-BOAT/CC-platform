@@ -33,19 +33,6 @@
             </div>
         </div>
         <div class="py-6">
-            <!DOCTYPE html>
-            <html lang="sr">
-
-            <head>
-                <meta charset="UTF-8">
-                <title>Mermaid Diagram</title>
-                <!-- Učitaj Mermaid.js -->
-                <script type="module">
-                    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
-                    mermaid.initialize({
-                        startOnLoad: true
-                    });
-                </script>
                 <style>
                     /* Primer dinamičkog CSS-a */
                     .mermaid {
@@ -57,11 +44,7 @@
 
                     /* Kasnije možeš dodavati klase ili inline stil preko JS */
                 </style>
-            </head>
-
-            <body>
-
-                <h1>Proces Tenderisanja</h1>
+                <h1>Procesi poslovanja</h1>
 
                 <div class="mermaid">
                     graph TD
@@ -82,11 +65,14 @@
                     H --> I[Analitika u realnom vremenu i praćenje finansija]
                     I --> J[Ugovaranje sa Investitorom]
                 </div>
-
-            </body>
-
-            </html>
-
         </div>
     </div>
+    @push('script')
+     <script type="module">
+                    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+                    mermaid.initialize({
+                        startOnLoad: true
+                    });
+                </script>
+    @endpush
 </x-app-layout>
