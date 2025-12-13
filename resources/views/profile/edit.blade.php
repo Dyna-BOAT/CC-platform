@@ -68,9 +68,10 @@
                 I --> J[Ugovaranje sa Investitorom]
             </div>
             <style>
+                /* Svi nodovi osnovni */
                 .mermaid svg .node rect {
-                    fill: #ffffff;
-                    /* bela pozadina */
+                    fill: #ffffff !important;
+                    /* BELA pozadina */
                     stroke: #333;
                     stroke-width: 1px;
                 }
@@ -78,17 +79,18 @@
                 /* Popunjenost svetlo sivom bojom */
                 .mermaid svg .node rect.fill-rect {
                     fill: #d3d3d3;
-                    /* svetlo siva */
                     pointer-events: none;
                 }
 
-                /* Tekst ostaje iznad fill rect */
+                /* Tekst iznad fill rect */
                 .mermaid svg .node text {
                     pointer-events: none;
                 }
             </style>
+
             <script type="module">
                 import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+
                 mermaid.initialize({
                     startOnLoad: true
                 });
@@ -97,7 +99,7 @@
                     const percentages = @json($percentages);
 
                     document.querySelectorAll('.mermaid svg .node').forEach(node => {
-                        const rect = node.querySelector('rect.basic'); // uzimamo osnovni rect
+                        const rect = node.querySelector('rect'); // osnovni rect
                         const text = node.querySelector('text');
                         if (!rect || !text) return;
 
@@ -106,7 +108,6 @@
                         const x = parseFloat(rect.getAttribute('x'));
                         const y = parseFloat(rect.getAttribute('y'));
 
-                        // proveravamo da li nod ima klasu u percentages
                         let applied = false;
                         node.classList.forEach(cls => {
                             if (percentages[cls]) {
@@ -125,7 +126,7 @@
                             }
                         });
 
-                        // Ako nije primenjen fill, nod ostaje beli (CSS fill: #ffffff !important)
+                        // Nod bez procenta → ostaje bela pozadina, ništa ne dodajemo
                     });
                 }
 
@@ -133,7 +134,6 @@
                     setTimeout(applyFillPercentages, 500);
                 });
             </script>
-
         </div>
     </div>
 </x-app-layout>
