@@ -34,7 +34,12 @@
         </div>
         <div class="py-6">
             
-
+                <script type="module">
+                    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+                    mermaid.initialize({
+                        startOnLoad: true
+                    });
+                </script>
                 <style>
                     /* Primer dinamičkog CSS-a */
                     .mermaid {
@@ -67,6 +72,9 @@
                     H --> I[Analitika u realnom vremenu i praćenje finansija]
                     I --> J[Ugovaranje sa Investitorom]
                 </div>
+
+
+
         </div>
     </div>
 </x-app-layout>
