@@ -87,7 +87,6 @@
                     pointer-events: none;
                 }
             </style>
-
             <script type="module">
                 import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
                 mermaid.initialize({
@@ -96,8 +95,9 @@
 
                 function applyFillPercentages() {
                     const percentages = @json($percentages);
+
                     document.querySelectorAll('.mermaid svg .node').forEach(node => {
-                        const rect = node.querySelector('rect');
+                        const rect = node.querySelector('rect.basic'); // uzimamo osnovni rect
                         const text = node.querySelector('text');
                         if (!rect || !text) return;
 
@@ -106,7 +106,7 @@
                         const x = parseFloat(rect.getAttribute('x'));
                         const y = parseFloat(rect.getAttribute('y'));
 
-                        // Proveri da li nod ima klasu u percentages
+                        // proveravamo da li nod ima klasu u percentages
                         let applied = false;
                         node.classList.forEach(cls => {
                             if (percentages[cls]) {
@@ -125,17 +125,14 @@
                             }
                         });
 
-                        // Ako nod nema klasu ili klasa nije u percentages, ne dodaj ništa
-                        // Pozadina ostaje bela (#ffffff) iz CSS-a
+                        // Ako nije primenjen fill, nod ostaje beli (CSS fill: #ffffff !important)
                     });
                 }
-
 
                 document.addEventListener("DOMContentLoaded", () => {
                     setTimeout(applyFillPercentages, 500);
                 });
             </script>
-
 
         </div>
     </div>
