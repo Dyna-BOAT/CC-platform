@@ -34,21 +34,6 @@
         </div>
         <div class="py-6">
             <h1>Procesi poslovanja</h1>
-            @php
-            $percentages = [
-            'pA' => 80,
-            'p10' => 10,
-            'p20' => 20,
-            'p30' => 30,
-            'p40' => 40,
-            'p50' => 50,
-            'p60' => 60,
-            'p70' => 70,
-            'p80' => 80,
-            'p90' => 90,
-            'p100' => 100,
-            ];
-            @endphp
 
             <div class="mermaid">
                 graph TD
@@ -69,7 +54,6 @@
             </div>
 
             <style>
-                /* Svi nodovi osnovni */
                 .mermaid svg .node rect {
                     fill: #ffffff !important;
                     /* BELA pozadina */
@@ -77,13 +61,11 @@
                     stroke-width: 1px;
                 }
 
-                /* Popunjenost svetlo sivom bojom */
                 .mermaid svg .node rect.fill-rect {
                     fill: #d3d3d3;
                     pointer-events: none;
                 }
 
-                /* Tekst iznad fill rect */
                 .mermaid svg .node text {
                     pointer-events: none;
                 }
@@ -91,16 +73,27 @@
 
             <script type="module">
                 import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
-
                 mermaid.initialize({
                     startOnLoad: true
                 });
 
-                function applyFillPercentages() {
-                    const percentages = @json($percentages);
+                const percentages = {
+                    'pA': 80,
+                    'p10': 10,
+                    'p20': 20,
+                    'p30': 30,
+                    'p40': 40,
+                    'p50': 50,
+                    'p60': 60,
+                    'p70': 70,
+                    'p80': 80,
+                    'p90': 90,
+                    'p100': 100
+                };
 
+                function applyFillPercentages() {
                     document.querySelectorAll('.mermaid svg .node').forEach(node => {
-                        const rect = node.querySelector('rect'); // osnovni rect
+                        const rect = node.querySelector('rect');
                         const text = node.querySelector('text');
                         if (!rect || !text) return;
 
@@ -109,28 +102,30 @@
                         const x = parseFloat(rect.getAttribute('x'));
                         const y = parseFloat(rect.getAttribute('y'));
 
-                        node.classList.forEach(cls => {
-                            let pct = 0;
+                        // uzmi sve klase
+                        let clsList = Array.from(node.classList);
+                        let pct = 0;
 
-                            // Ako klasa postoji u percentages
+                        clsList.forEach(cls => {
+                            // ako klasa postoji u percentages
                             if (percentages[cls]) pct = percentages[cls];
-                            // Ako je klasa samo broj npr. "70"
+                            // ako je broj, dodaj prefix
                             else if (!isNaN(parseFloat(cls))) pct = parseFloat(cls);
-
-                            if (pct > 0) {
-                                const fillHeight = height * pct / 100;
-                                const fillY = y + (height - fillHeight);
-
-                                const fillRect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
-                                fillRect.setAttribute('x', x);
-                                fillRect.setAttribute('y', fillY);
-                                fillRect.setAttribute('width', width);
-                                fillRect.setAttribute('height', fillHeight);
-                                fillRect.setAttribute('class', 'fill-rect');
-
-                                node.insertBefore(fillRect, text);
-                            }
                         });
+
+                        if (pct > 0) {
+                            const fillHeight = height * pct / 100;
+                            const fillY = y + (height - fillHeight);
+
+                            const fillRect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+                            fillRect.setAttribute('x', x);
+                            fillRect.setAttribute('y', fillY);
+                            fillRect.setAttribute('width', width);
+                            fillRect.setAttribute('height', fillHeight);
+                            fillRect.setAttribute('class', 'fill-rect');
+
+                            node.insertBefore(fillRect, text);
+                        }
                     });
                 }
 
