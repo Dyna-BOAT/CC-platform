@@ -22,7 +22,12 @@
     <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
     <!-- Alpine.js -->
     <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
-
+    <script type="module">
+        import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+        mermaid.initialize({
+            startOnLoad: true
+        });
+    </script>
     @stack('head')
 </head>
 
@@ -61,9 +66,11 @@
     .btn-warning {
         background-color: #FFD400 !important;
     }
+
     .bg-warning {
         background-color: #FFD400 !important;
     }
+
     .btn-warning:hover {
         color: black !important;
     }
