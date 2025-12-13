@@ -68,7 +68,6 @@
                 I --> J[Ugovaranje sa Investitorom]
             </div>
             <style>
-                /* Node osnovna pozadina - bela */
                 .mermaid svg .node rect {
                     fill: #ffffff;
                     /* bela pozadina */
@@ -81,7 +80,6 @@
                     fill: #d3d3d3;
                     /* svetlo siva */
                     pointer-events: none;
-                    /* ne ometa klikove ili tekst */
                 }
 
                 /* Tekst ostaje iznad fill rect */
@@ -108,12 +106,13 @@
                         const x = parseFloat(rect.getAttribute('x'));
                         const y = parseFloat(rect.getAttribute('y'));
 
+                        // Proveri da li nod ima klasu u percentages
+                        let applied = false;
                         node.classList.forEach(cls => {
                             if (percentages[cls]) {
                                 const fillHeight = height * percentages[cls] / 100;
                                 const fillY = y + (height - fillHeight);
 
-                                // Napravi novi rect za popunjenost
                                 const fillRect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
                                 fillRect.setAttribute('x', x);
                                 fillRect.setAttribute('y', fillY);
@@ -121,12 +120,16 @@
                                 fillRect.setAttribute('height', fillHeight);
                                 fillRect.setAttribute('class', 'fill-rect');
 
-                                // Dodaj unutar node-a pre teksta
                                 node.insertBefore(fillRect, text);
+                                applied = true;
                             }
                         });
+
+                        // Ako nod nema klasu ili klasa nije u percentages, ne dodaj ništa
+                        // Pozadina ostaje bela (#ffffff) iz CSS-a
                     });
                 }
+
 
                 document.addEventListener("DOMContentLoaded", () => {
                     setTimeout(applyFillPercentages, 500);
