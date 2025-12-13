@@ -57,17 +57,17 @@
                 graph TD
                 A[Lista Potencijalnih Tendera] --> B[Analiza Tendera]
                 B --> C[Odluka o Tenderisanju]
-                C --> D[Proces Tenderisanja]
-                D --> D1[Analiza tenderske dokumentacije]
-                D --> D2[Slanje upita za ponude i prikupljanje]
-                D --> D3[Priprema opšte i tehničke dokumentacije]
+                C --> D[Proces Tenderisanja]:::pA
+                D --> D1[Analiza tenderske dokumentacije]:::p10
+                D --> D2[Slanje upita za ponude i prikupljanje]:::pT
+                D --> D3[Priprema opšte i tehničke dokumentacije]:::p10
                 D --> D4[Izrada Dinamike]
-                D --> E[Ugovaranje sa Investitorom]
-                E --> E1[Plan Nabavke i Plan Ugovaranja]
-                E --> E2[Upiti za podugovaranje i nabavke]
-                E --> F[Odobrenje ponuda]
-                F --> G[Lista Situacija IZ]
-                G --> G1[Lista situacija ulaznih]
+                D --> E[Ugovaranje sa Investitorom]:::pA
+                E --> E1[Plan Nabavke i Plan Ugovaranja]:::pA
+                E --> E2[Upiti za podugovaranje i nabavke]:::pT
+                E --> F[Odobrenje ponuda]:::pT
+                F --> G[Lista Situacija IZ]:::p10
+                G --> G1[Lista situacija ulaznih]:::p10
                 G1 --> H[Praćenje dokumentacije preko panela u toku izvođenja]
                 H --> I[Analitika u realnom vremenu i praćenje finansija]
                 I --> J[Ugovaranje sa Investitorom]
@@ -81,10 +81,13 @@
             </div>
             @php
             $percentages = [
+            'pT'=>90,
             'pA' => 70,
             'pB' => 50,
             'pC' => 90,
             'pD' => 30,
+            'p10'=> 10,
+            'p20'=> 20,
             'pD1' => 80,
             'pD2' => 60,
             ];
