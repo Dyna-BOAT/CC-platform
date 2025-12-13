@@ -67,6 +67,7 @@
                 H --> I[Analitika u realnom vremenu i praćenje finansija]
                 I --> J[Ugovaranje sa Investitorom]
             </div>
+
             <style>
                 /* Svi nodovi osnovni */
                 .mermaid svg .node rect {
@@ -108,10 +109,16 @@
                         const x = parseFloat(rect.getAttribute('x'));
                         const y = parseFloat(rect.getAttribute('y'));
 
-                        let applied = false;
                         node.classList.forEach(cls => {
-                            if (percentages[cls]) {
-                                const fillHeight = height * percentages[cls] / 100;
+                            let pct = 0;
+
+                            // Ako klasa postoji u percentages
+                            if (percentages[cls]) pct = percentages[cls];
+                            // Ako je klasa samo broj npr. "70"
+                            else if (!isNaN(parseFloat(cls))) pct = parseFloat(cls);
+
+                            if (pct > 0) {
+                                const fillHeight = height * pct / 100;
                                 const fillY = y + (height - fillHeight);
 
                                 const fillRect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
@@ -122,11 +129,8 @@
                                 fillRect.setAttribute('class', 'fill-rect');
 
                                 node.insertBefore(fillRect, text);
-                                applied = true;
                             }
                         });
-
-                        // Nod bez procenta → ostaje bela pozadina, ništa ne dodajemo
                     });
                 }
 
@@ -135,5 +139,6 @@
                 });
             </script>
         </div>
+
     </div>
 </x-app-layout>
