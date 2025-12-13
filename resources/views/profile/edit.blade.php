@@ -33,30 +33,19 @@
             </div>
         </div>
         <div class="py-6">
-
-            <script type="module">
-                import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
-                mermaid.initialize({
-                    startOnLoad: true
-                });
-            </script>
-            <style>
-                /* Primer dinamičkog CSS-a */
-                .mermaid {
-                    background-color: #f9f9f9;
-                    border: 1px solid #ccc;
-                    border-radius: 8px;
-                    padding: 10px;
-                }
-
-                /* Kasnije možeš dodavati klase ili inline stil preko JS */
-            </style>
             <h1>Procesi poslovanja</h1>
+
+            @php
+            // Definiši procente za svaki node
+            $percentages = [
+            'pA' => 80,
+            'p10' => 50,
+            'pT' => 70,
+            ];
+            @endphp
 
             <div class="mermaid">
                 graph TD
-                A[Lista Potencijalnih Tendera] --> B[Analiza Tendera]
-                B --> C[Odluka o Tenderisanju]
                 C --> D[Proces Tenderisanja]:::pA
                 D --> D1[Analiza tenderske dokumentacije]:::p10
                 D --> D2[Slanje upita za ponude i prikupljanje]:::pT
@@ -71,56 +60,51 @@
                 G1 --> H[Praćenje dokumentacije preko panela u toku izvođenja]
                 H --> I[Analitika u realnom vremenu i praćenje finansija]
                 I --> J[Ugovaranje sa Investitorom]
-
-                classDef pA fill:#ffffff,stroke:#000000,stroke-width:1px;
-                classDef pB fill:#ffffff,stroke:#000000,stroke-width:1px;
-                classDef pC fill:#ffffff,stroke:#000000,stroke-width:1px;
-                classDef pD fill:#ffffff,stroke:#000000,stroke-width:1px;
-                classDef pD1 fill:#ffffff,stroke:#000000,stroke-width:1px;
-                classDef pD2 fill:#ffffff,stroke:#000000,stroke-width:1px;
             </div>
-            @php
-            $percentages = [
-            'pT'=>90,
-            'pA' => 70,
-            'pB' => 50,
-            'pC' => 90,
-            'pD' => 30,
-            'p10'=> 10,
-            'p20'=> 20,
-            'pD1' => 80,
-            'pD2' => 60,
-            ];
-            @endphp
 
             <style>
-                @foreach($percentages as $class => $percent) .mermaid svg .node. {
-                        {
-                        $class
-                    }
-                }
-
-                rect {
-                    fill: linear-gradient(to top, #4caf50 {
-                                {
-                                $percent
-                            }
-                        }
-
-                        %, #ffffff {
-                                {
-                                $percent
-                            }
-                        }
-
-                        %);
-                    fill-opacity: 1;
-                    stroke: #000;
+                /* Osnovni stil node-ova */
+                .mermaid svg .node rect {
+                    fill: #eee;
+                    /* pozadina */
+                    stroke: #333;
                     stroke-width: 1px;
                 }
-
-                @endforeach
             </style>
+
+            <script type="module">
+                import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+
+                mermaid.initialize({
+                    startOnLoad: true
+                });
+
+                // Funkcija koja čeka dok se SVG generiše
+                function applyFillPercentages() {
+                    const percentages = @json($percentages); // Blade prosleđuje JS objekt
+                    document.querySelectorAll('.mermaid svg .node').forEach(node => {
+                        const classList = Array.from(node.classList);
+                        classList.forEach(cls => {
+                            if (percentages[cls]) {
+                                const rect = node.querySelector('rect');
+                                if (rect) {
+                                    const height = parseFloat(rect.getAttribute('height'));
+                                    const fillHeight = height * percentages[cls] / 100;
+                                    const y = parseFloat(rect.getAttribute('y')) + (height - fillHeight);
+                                    rect.setAttribute('y', y);
+                                    rect.setAttribute('height', fillHeight);
+                                    rect.setAttribute('fill', '#4caf50'); // zelena boja popunjenosti
+                                }
+                            }
+                        });
+                    });
+                }
+
+                // Obezbedi da se primeni posle renderovanja mermaid-a
+                document.addEventListener("DOMContentLoaded", () => {
+                    setTimeout(applyFillPercentages, 500); // mali delay da SVG bude generisan
+                });
+            </script>
 
 
         </div>
