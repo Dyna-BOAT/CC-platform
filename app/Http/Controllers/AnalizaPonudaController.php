@@ -75,16 +75,16 @@ class AnalizaPonudaController extends Controller
     {
         $odobrenePonude = $request->input('odobrene_ponude') ? [$request->input('odobrene_ponude')] : [];
 
-        $grupa = $grupaId ? GrupaRadova::find($grupaId) : null;
+        if (!empty($odobrenePonude)) {
+            $selectedPonuda = ListaPonuda::find($odobrenePonude[0]);
+            $partnerId = $selectedPonuda->poslovni_partner_id;
 
-        // Reset svih ponuda u grupi
-        $ponudeIds = ListaPonuda::where('tender_id', $tender->id)
-            ->when($grupa, fn($q) => $q->where('grupa_radova_id', $grupa->id), fn($q) => $q->whereNull('grupa_radova_id'))
-            ->pluck('id');
-        ListaPonuda::whereIn('id', $ponudeIds)->update(['finalna' => 'ne', 'odobrio_user_id' => null]);
+            // Reset svih ponuda u tenderu
+            ListaPonuda::where('tender_id', $tender->id)->update(['finalna' => 'ne', 'odobrio_user_id' => null]);
 
-        // Set odobrene
-        ListaPonuda::whereIn('id', $odobrenePonude)->update(['finalna' => 'yes', 'odobrio_user_id' => auth()->id()]);
+            // Set odobrene za partnera
+            ListaPonuda::where('tender_id', $tender->id)->where('poslovni_partner_id', $partnerId)->update(['finalna' => 'yes', 'odobrio_user_id' => auth()->id()]);
+        }
 
         return back()->with('success', 'Ponude odobrene.');
     }

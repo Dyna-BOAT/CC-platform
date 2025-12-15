@@ -121,9 +121,11 @@
                         </div>
                         @endif
                         <!-- Dugme za modal za upload analiza (opciono) -->
+                        @if($grupa)
                         <button type="button" class="btn btn-sm btn-outline-dark" data-bs-toggle="modal" data-bs-target="#uploadAnalizaModal">
                             Upload analiza
                         </button>
+                        @endif
 
                         <!-- Dugme za submit odobrenih fajlova -->
                         <button type="submit" class="btn btn-sm btn-success">
