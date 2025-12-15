@@ -39,11 +39,13 @@ class AnalizaPonudaController extends Controller
         return view('ponuda.upload_analiza', compact('tender', 'grupaRadova'));
     }
 
-    public function uploadAnaliza(Request $request, Tender $tender, GrupaRadova $grupa)
+    public function uploadAnaliza(Request $request, Tender $tender, $grupaId = null)
     {
         $request->validate([
             'analiza_files.*' => 'required|file',
         ]);
+
+        $grupa = $grupaId ? GrupaRadova::find($grupaId) : null;
 
         $userId = Auth::id();
         $files = $request->file('analiza_files');
@@ -51,14 +53,16 @@ class AnalizaPonudaController extends Controller
 
         $uploadedFiles = $tenderStorage->uploadFilesToPonuda($files, 'Analiza');
 
-        $ponudeIds = ListaPonuda::where('tender_id', $tender->id)->where('grupa_radova_id', $grupa->id)->pluck('id');
+        $ponudeIds = ListaPonuda::where('tender_id', $tender->id)
+            ->when($grupa, fn($q) => $q->where('grupa_radova_id', $grupa->id), fn($q) => $q->whereNull('grupa_radova_id'))
+            ->pluck('id');
 
         foreach ($uploadedFiles as $file) {
             $analizaFile = AnalizaFile::create([
                 'filename' => $file['name'],
                 'google_file_id' => $file['file_id'],
                 'tender_id' => $tender->id,
-                'grupa_radova_id' => $grupa->id,
+                'grupa_radova_id' => $grupa ? $grupa->id : null,
             ]);
 
             $analizaFile->ponude()->sync($ponudeIds);
@@ -67,12 +71,16 @@ class AnalizaPonudaController extends Controller
         return back()->with('success', 'Analiza uploadovana i ponude povezane.');
     }
 
-    public function odobriPonude(Request $request, Tender $tender, GrupaRadova $grupa)
+    public function odobriPonude(Request $request, Tender $tender, $grupaId = null)
     {
         $odobrenePonude = $request->input('odobrene_ponude') ? [$request->input('odobrene_ponude')] : [];
 
+        $grupa = $grupaId ? GrupaRadova::find($grupaId) : null;
+
         // Reset svih ponuda u grupi
-        $ponudeIds = ListaPonuda::where('tender_id', $tender->id)->where('grupa_radova_id', $grupa->id)->pluck('id');
+        $ponudeIds = ListaPonuda::where('tender_id', $tender->id)
+            ->when($grupa, fn($q) => $q->where('grupa_radova_id', $grupa->id), fn($q) => $q->whereNull('grupa_radova_id'))
+            ->pluck('id');
         ListaPonuda::whereIn('id', $ponudeIds)->update(['finalna' => 'ne', 'odobrio_user_id' => null]);
 
         // Set odobrene
