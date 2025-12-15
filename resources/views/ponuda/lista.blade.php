@@ -313,6 +313,7 @@
 <style>
     th,
     td {
+        padding: 0 !important;
         white-space: wrap;
         min-width: 100px;
         max-width: 200px;
