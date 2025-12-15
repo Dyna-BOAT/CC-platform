@@ -52,7 +52,7 @@
                                     @if($ponuda->documents->count())
                                         <ul class="list-unstyled m-0 p-0">
                                             @foreach($ponuda->documents as $doc)
-                                            <li class="d-flex justify-content-between align-items-center mb-1">
+                                            <li class="d-flex justify-content-between align-items-center mb-1 {{ $grupaAnaliza->isNotEmpty() ? 'analyzed' : '' }} {{ $ponuda->finalna === 'da' ? 'approved' : '' }}">
                                                 <div class="d-flex align-items-center gap-2">
                                                     <!-- Checkbox za analizu -->
                                                     <input type="checkbox" class="form-check-input analiza-checkbox" 
@@ -64,6 +64,12 @@
                                                     <a href="https://drive.google.com/file/d/{{ $doc->google_file_id }}/view" target="_blank">
                                                         {{ $doc->filename }}
                                                     </a>
+                                                    @if($grupaAnaliza->isNotEmpty())
+                                                        <span class="badge bg-info">Analiziran</span>
+                                                    @endif
+                                                    @if($ponuda->finalna === 'da')
+                                                        <span class="badge bg-success">Odobren</span>
+                                                    @endif
                                                 </div>
 
                                                 <!-- Checkbox za odobrenje -->

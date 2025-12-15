@@ -32,6 +32,7 @@ class PlanUgovaranja extends Model
         'napomene',
         'odobreni_kooperanti',
         'verzija_dinamike_br',
+        'odobrena_ponuda_id',
     ];
 
     // public function dinamika()

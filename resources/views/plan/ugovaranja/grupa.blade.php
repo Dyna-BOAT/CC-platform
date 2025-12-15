@@ -1,5 +1,13 @@
 <div class="grupaRadovaContainer">
     <input type="text" name="project_id" value="{{ $project->id }}" hidden />
+    @php
+    $matchingPonude = isset($odobrenaPonuda) ? $odobrenaPonuda->filter(function($ponuda) use ($item) {
+        if ($ponuda->grupa_radova_id != $item->grupa_radova_id) return false;
+        if ($item->vrsta_radova_id && !$ponuda->vrstaRadova->pluck('id')->contains($item->vrsta_radova_id)) return false;
+        if ($item->pozicija_radova_id && !$ponuda->pozicijaRadova->pluck('id')->contains($item->pozicija_radova_id)) return false;
+        return true;
+    }) : collect();
+    @endphp
     <tr class="card-row" data-grupa="{{ $item->grupa_radova }} {{ $item->kooperant }}" data-status="{{ $item->status }}">
         <input type="text" name="items[{{ $index }}][plan_id]" value="{{ $item->id }}" hidden />
         <td rowspan="4" class="text-center align-middle">{{ $item->id }}</td>
@@ -207,6 +215,17 @@
                     <div class="col-6">
                         <label>Nominovani podizvođači</label>
                         <textarea class="form-control modalField" data-target="nominovani_podizvodjaci">{{ $item->nominovani_podizvodjaci }}</textarea>
+                    </div>
+                    <div class="col-12">
+                        <label>Odobrena ponuda</label>
+                        <select name="items[{{ $index }}][odobrena_ponuda_id]" class="form-select">
+                            <option value="">Izaberi odobrenu ponudu</option>
+                            @foreach($matchingPonude as $ponuda)
+                            <option value="{{ $ponuda->id }}" {{ $item->odobrena_ponuda_id == $ponuda->id ? 'selected' : '' }}>
+                                {{ $ponuda->poslovniPartner?->naziv ?? $ponuda->naziv_ponudjaca }} - {{ $ponuda->vrednost_radova }}
+                            </option>
+                            @endforeach
+                        </select>
                     </div>
                     <div class="col-12">
                         <label>Tekst email upita kooperantima</label>
