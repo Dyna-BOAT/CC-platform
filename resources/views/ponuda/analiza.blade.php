@@ -58,7 +58,7 @@
                                                     <a href="https://drive.google.com/file/d/{{ $doc->google_file_id }}/view" target="_blank">
                                                         {{ $doc->filename }}
                                                     </a>
-                                                    @if($grupa && $grupaAnaliza->isNotEmpty())
+                                                    @if($grupaAnaliza->isNotEmpty())
                                                         <span class="badge bg-info">Analiziran</span>
                                                     @endif
                                                     @if($doc->approved)
@@ -90,7 +90,7 @@
                     </div>
 
                     <div class="mt-3 d-flex justify-content-between">
-                        @if($grupa && $grupaAnaliza->isNotEmpty())
+                        @if($grupaAnaliza->isNotEmpty())
                         <div>
                             <strong>Postojeći analiza fajlovi:</strong>
                             <ul class="list-unstyled">
