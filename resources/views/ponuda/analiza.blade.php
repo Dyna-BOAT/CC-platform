@@ -40,7 +40,7 @@
                         <tbody>
                             @foreach($grupaPonude as $ponuda)
                             <tr>
-                                <td>{{ $ponuda->poslovniPartner?->naziv ?? $ponuda->naziv_ponudjaca ?? $ponuda->poslovni_partner_name ?? '-' }}</td>
+                                <td>{{ $ponuda->poslovniPartner?->naziv ?: $ponuda->naziv_ponudjaca ?: $ponuda->poslovni_partner_name ?: '-' }}</td>
                                 <td>{{ $ponuda->created_at->format('d.m.Y') }}</td>
                                 <td>
                                     @if($ponuda->documents->count())
