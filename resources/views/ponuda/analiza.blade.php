@@ -8,7 +8,7 @@
     @foreach($ponude->groupBy('grupa_radova_id') as $grupaId => $grupaPonude)
         @php
             $grupa = $grupeRadova->firstWhere('id', $grupaId);
-            $grupaAnaliza = $analizaFiles->where('grupa_radova_id', $grupaId);
+            $grupaAnaliza = $analizaFiles[$grupaId] ?? collect();
         @endphp
 
         <div class="card mb-4 shadow-sm">
