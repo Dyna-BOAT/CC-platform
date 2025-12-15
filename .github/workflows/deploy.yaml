@@ -1,0 +1,39 @@
+name: Deploy to Server
+
+on:
+  push:
+    branches:
+      - prod   # ili main, zavisi šta koristiš
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    - name: Set up SSH
+      uses: webfactory/ssh-agent@v0.8.1
+      with:
+        ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+
+    - name: Deploy to server
+      run: |
+        echo "Deploying code to server..."
+        ssh ${{ secrets.marijana }}@${{ secrets.SSH_HOST }} << 'EOF'
+          cd /var/www/html/collision
+          
+          # Fetch latest changes without touching storage or .env
+          git pull
+          # git fetch --all
+          # git reset --hard origin/prod   # ili main
+          
+          # Composer install
+         # composer install --no-dev --optimize-autoloader
+          
+          # Laravel specific
+         # php artisan migrate --force
+          # php artisan config:cache
+          # php artisan route:cache
+          # php artisan view:cache
