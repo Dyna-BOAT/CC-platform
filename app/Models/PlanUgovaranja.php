@@ -33,6 +33,7 @@ class PlanUgovaranja extends Model
         'odobreni_kooperanti',
         'verzija_dinamike_br',
         'odobrena_ponuda_id',
+        'odobrena_document_id',
     ];
 
     // public function dinamika()
@@ -54,7 +55,7 @@ class PlanUgovaranja extends Model
     }
     public function odobrenaPonuda()
     {
-        return $this->belongsTo(PonudaDokument::class);
+        return $this->belongsTo(PonudaDokument::class, 'odobrena_document_id');
     }
     public function grupaRadova()
     {

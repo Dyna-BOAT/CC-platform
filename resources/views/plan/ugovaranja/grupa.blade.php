@@ -212,12 +212,15 @@
                         <textarea class="form-control modalField" data-target="nominovani_podizvodjaci">{{ $item->nominovani_podizvodjaci }}</textarea>
                     </div>
                     <div class="col-12">
-                        <label>Odobrena ponuda</label>
-                        <select name="items[{{ $index }}][odobrena_ponuda_id]" class="form-select">
-                            <option value="">Izaberi odobrenu ponudu</option>
-                            @foreach($matchingPonude as $ponuda)
-                            <option value="{{ $ponuda->id }}" {{ $item->odobrena_ponuda_id == $ponuda->id ? 'selected' : '' }}>
-                                {{ $ponuda->poslovniPartner?->naziv ?? $ponuda->naziv_ponudjaca }} - {{ $ponuda->vrednost_radova }}
+                        <label>Odobren dokument ponude</label>
+                        @php
+                        $matchingDocuments = $item->grupaRadova ? \App\Models\ListaPonuda::where('grupa_radova_id', $item->grupa_radova_id)->where('tender_id', $project->tender_id ?? 0)->with('documents')->get()->pluck('documents')->flatten() : collect();
+                        @endphp
+                        <select name="items[{{ $index }}][odobrena_document_id]" class="form-select">
+                            <option value="">Izaberi odobren dokument</option>
+                            @foreach($matchingDocuments as $doc)
+                            <option value="{{ $doc->id }}" {{ $item->odobrena_document_id == $doc->id ? 'selected' : '' }}>
+                                {{ $doc->ponuda->poslovniPartner?->naziv ?? $doc->poslovni_partner_name ?? $doc->ponuda->naziv_ponudjaca ?? '-' }} - {{ $doc->filename }}
                             </option>
                             @endforeach
                         </select>

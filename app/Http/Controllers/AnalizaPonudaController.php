@@ -74,9 +74,9 @@ class AnalizaPonudaController extends Controller
 
     public function odobriPonude(Request $request, Tender $tender, $grupaId = null)
     {
-        $odobrenaPonudaId = $request->input('odobrena_ponuda');
-        if ($odobrenaPonudaId == 0) {
-            $odobrenaPonudaId = null;
+        $odobrenaDocumentId = $request->input('odobrena_document');
+        if ($odobrenaDocumentId == 0) {
+            $odobrenaDocumentId = null;
         }
 
         // Find the plan for the grupa
@@ -85,7 +85,7 @@ class AnalizaPonudaController extends Controller
             ->first();
 
         if ($plan) {
-            $plan->update(['odobrena_ponuda_id' => $odobrenaPonudaId]);
+            $plan->update(['odobrena_document_id' => $odobrenaDocumentId]);
         }
 
         // Reset finalna for ponude in the grupa
@@ -95,9 +95,19 @@ class AnalizaPonudaController extends Controller
 
         ListaPonuda::whereIn('id', $ponudeInGrupa)->update(['finalna' => 'ne', 'odobrio_user_id' => null]);
 
-        // Set odobrena
-        if ($odobrenaPonudaId) {
-            ListaPonuda::where('id', $odobrenaPonudaId)->update(['finalna' => 'yes', 'odobrio_user_id' => auth()->id()]);
+        // Reset approved for documents in the grupa
+        \App\Models\PonudaDokument::whereHas('ponuda', function($q) use ($tender, $grupaId) {
+            $q->where('tender_id', $tender->id)
+              ->where('grupa_radova_id', $grupaId == 0 ? null : $grupaId);
+        })->update(['approved' => false]);
+
+        // Set approved
+        if ($odobrenaDocumentId) {
+            \App\Models\PonudaDokument::where('id', $odobrenaDocumentId)->update(['approved' => true]);
+            $document = \App\Models\PonudaDokument::find($odobrenaDocumentId);
+            if ($document) {
+                ListaPonuda::where('id', $document->lista_ponuda_id)->update(['finalna' => 'yes', 'odobrio_user_id' => auth()->id()]);
+            }
         }
 
         return back()->with('success', 'Ponude odobrene.');

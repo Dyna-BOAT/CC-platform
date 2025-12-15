@@ -10,7 +10,7 @@
             $grupa = $grupeRadova->firstWhere('id', $grupaId);
             $grupaAnaliza = $analizaFiles[$grupaId] ?? collect();
             $planItem = $planItems->firstWhere('grupa_radova_id', $grupaId);
-            $currentOdobrena = $planItem ? $planItem->odobrena_ponuda_id : null;
+            $currentOdobrena = $planItem ? $planItem->odobrena_document_id : null;
         @endphp
 
         <div class="card mb-4 shadow-sm">
@@ -61,12 +61,15 @@
                                                     @if($grupa && $grupaAnaliza->isNotEmpty())
                                                         <span class="badge bg-info">Analiziran</span>
                                                     @endif
+                                                    @if($doc->approved)
+                                                        <span class="badge bg-success">Odobren</span>
+                                                    @endif
                                                 </div>
 
                                                 <!-- Checkbox za odobrenje -->
                                                 <input type="radio" class="form-check-input odobrena-checkbox"
-                                                       name="odobrena_ponuda" value="{{ $ponuda->id }}"
-                                                       {{ $currentOdobrena == $ponuda->id ? 'checked' : '' }}>
+                                                       name="odobrena_document" value="{{ $doc->id }}"
+                                                       {{ $currentOdobrena == $doc->id ? 'checked' : '' }}>
                                             </li>
                                             @endforeach
                                         </ul>
