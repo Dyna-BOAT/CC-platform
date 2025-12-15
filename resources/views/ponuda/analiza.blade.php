@@ -39,7 +39,7 @@
                         <tbody>
                             @foreach($grupaPonude as $ponuda)
                             <tr>
-                                <td>{{ $ponuda->poslovniPartner?->naziv ?? '-' }}</td>
+                                <td>{{ $ponuda->poslovniPartner?->naziv ?? $ponuda->naziv_ponudjaca ?? '-' }}</td>
                                 <td>{{ $ponuda->created_at->format('d.m.Y') }}</td>
                                 <td>
                                     @if($ponuda->ponuda_odbijena == 'da')
