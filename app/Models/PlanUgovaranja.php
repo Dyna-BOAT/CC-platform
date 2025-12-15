@@ -13,26 +13,35 @@ class PlanUgovaranja extends Model
         'project_id',
         'user_id',
         'parent_id',
-        'grupa_radova',
+
+        'grupa_radova_id',
+        'vrsta_radova_id',
+        'pozicija_radova_id',
+
         'status',
         'kooperant',
         'predlog_ugovaranja',
+
         'vrsta_obracuna',
         'ponuda_poslata',
         'ponuda_odbijena',
         'razlog_odbijanja_ponude',
         'evoluacija_ponude',
         'finalno_prihvatanje_ponude',
+
         'potpisivanje_ugovora',
         'pocetak_ir',
         'kraj_ir',
         'krajnji_datum_odobrenje_podizvodjaca',
+
         'vrednost_radova',
         'dinamika_placanja',
         'napomene',
         'odobreni_kooperanti',
+
         'verzija_dinamike_br',
-        'odobrena_ponuda_id',
+
+        // 👇 OVO JE JEDINO VEZIVANJE
         'odobrena_document_id',
     ];
 

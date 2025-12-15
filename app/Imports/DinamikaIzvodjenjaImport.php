@@ -3,11 +3,10 @@
 namespace App\Imports;
 
 use App\Models\DinamikaIzvodjenja;
-use App\Models\PlanUgovaranja;
-use App\Models\PozicijaRadova;
-use Carbon\Carbon;
+use App\Models\Kategorije\PozicijaRadova;
 use Maatwebsite\Excel\Concerns\ToModel;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
+
 
 class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
 {

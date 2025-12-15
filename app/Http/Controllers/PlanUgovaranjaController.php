@@ -45,7 +45,7 @@ class PlanUgovaranjaController extends Controller
             ->max('verzija_dinamike_br');
         $planUgovaranja = PlanUgovaranja::where('project_id', $project->id)->with('grupaRadova', 'vrstaRadova', 'pozicijaRadova')->get();
 
-        $odobrenaPonuda = \App\Models\ListaPonuda::where('project_id', $project->id)->where('finalna', 'yes')->with('poslovniPartner', 'grupaRadova', 'vrstaRadova', 'pozicijaRadova')->get();
+        $odobrenaPonuda = ListaPonuda::where('project_id', $project->id)->where('finalna', 'yes')->with('poslovniPartner', 'grupaRadova', 'vrstaRadova', 'pozicijaRadova')->get();
 
         // dd($planUgovaranja);
 

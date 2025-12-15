@@ -18,7 +18,6 @@ class PonudaDokument extends Model
         'poslovni_partner_id',
         'path',
         'tender_id',
-        'approved',
     ];
 
     protected $casts = [
