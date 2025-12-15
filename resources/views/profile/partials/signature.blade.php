@@ -1,6 +1,6 @@
 <section class="mb-5">
     <div class="mb-3">
-        <h2 class="h5">Promena potpisa korisnika {{ $user->name }} ID: {{ $user->id }}</h2>
+        <h2 class="h5">Promena potpisa korisnika</h2>
     </div>
 
     <form method="POST" action="{{ route('signature.update') }}">
