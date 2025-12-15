@@ -46,7 +46,7 @@ class DinamikaIzvodjenjaController extends Controller
           $dinamika = DinamikaIzvodjenja::where('project_id', $request->project_id)
                 ->where('verzija_br', $verzija)
                 ->get();
-                dd($dinamika);
+                // dd($dinamika);
                 
             foreach ($dinamika as $item) {
                 // dd($item);
