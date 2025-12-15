@@ -70,9 +70,9 @@
             </strong>
         </div>
         <div class="container mt-4">
-            <h4>Upload analiza za: {{ $grupaRadova->sifra }} - {{ $grupaRadova->naziv }}</h4>
+            <h4>Upload analiza za: {{ $grupa->sifra }} - {{ $grupa->naziv }}</h4>
 
-            <form action="{{ route('analiza.upload', [$tender->id, $grupaRadova->id]) }}" method="POST" enctype="multipart/form-data">
+            <form action="{{ route('analiza.upload', [$tender->id, $grupa->id]) }}" method="POST" enctype="multipart/form-data">
                 @csrf
                 <div class="mb-3">
                     <label class="form-label">Odaberi fajlove (min 2)</label>
