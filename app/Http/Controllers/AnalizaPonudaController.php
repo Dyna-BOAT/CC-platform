@@ -22,7 +22,7 @@ class AnalizaPonudaController extends Controller
         $poslovniPartneri = PoslovniPartner::all();
         // dd($poslovniPartneri);
         $ponude = ListaPonuda::where('tender_id', $tenderId)
-            ->with('project', 'poslovniPartner', 'user', 'planUgovaranja', 'documents')
+            ->with('project', 'poslovniPartner', 'user', 'planUgovaranja', 'documents', 'odobrioUser')
             // ->with('project', 'poslovniPartner', 'user', 'planUgovaranja', 'evoluacije', 'dinamikaIzvodjenja')
             ->orderBy('created_at', 'desc') // sortiranje od najnovijih
             ->paginate(10);
@@ -69,14 +69,14 @@ class AnalizaPonudaController extends Controller
 
     public function odobriPonude(Request $request, Tender $tender, GrupaRadova $grupa)
     {
-        $odobrenePonude = $request->input('odobrene_ponude', []);
+        $odobrenePonude = $request->input('odobrene_ponude') ? [$request->input('odobrene_ponude')] : [];
 
         // Reset svih ponuda u grupi
         $ponudeIds = ListaPonuda::where('tender_id', $tender->id)->where('grupa_radova_id', $grupa->id)->pluck('id');
-        ListaPonuda::whereIn('id', $ponudeIds)->update(['finalna' => 'ne']);
+        ListaPonuda::whereIn('id', $ponudeIds)->update(['finalna' => 'ne', 'odobrio_user_id' => null]);
 
         // Set odobrene
-        ListaPonuda::whereIn('id', $odobrenePonude)->update(['finalna' => 'yes']);
+        ListaPonuda::whereIn('id', $odobrenePonude)->update(['finalna' => 'yes', 'odobrio_user_id' => auth()->id()]);
 
         return back()->with('success', 'Ponude odobrene.');
     }

@@ -18,6 +18,7 @@ class ListaPonuda extends Model
         'tender_id',
         'project_id',
         'user_id',
+        'odobrio_user_id',
         'finalna',
         'plan_ugovaranja_id',
         'poslovni_partner_id',
@@ -42,6 +43,11 @@ class ListaPonuda extends Model
     public function user()
     {
         return $this->belongsTo(User::class, 'user_id');
+    }
+
+    public function odobrioUser()
+    {
+        return $this->belongsTo(User::class, 'odobrio_user_id');
     }
 
     public function project()

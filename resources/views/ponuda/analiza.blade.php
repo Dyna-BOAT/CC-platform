@@ -69,12 +69,15 @@
                                                     @endif
                                                     @if($ponuda->finalna === 'yes')
                                                         <span class="badge bg-success">Odobren</span>
+                                                        @if($ponuda->odobrioUser)
+                                                            <small>od {{ $ponuda->odobrioUser->name }}</small>
+                                                        @endif
                                                     @endif
                                                 </div>
 
                                                 <!-- Checkbox za odobrenje -->
-                                                <input type="checkbox" class="form-check-input odobrena-checkbox"
-                                                       name="odobrene_ponude[]" value="{{ $ponuda->id }}"
+                                                <input type="radio" class="form-check-input odobrena-checkbox"
+                                                       name="odobrene_ponude" value="{{ $ponuda->id }}"
                                                        @if($ponuda->finalna === 'yes') checked @endif>
                                             </li>
                                             @endforeach
