@@ -113,7 +113,7 @@
                     </div>
 
                     <div class="mt-3 d-flex justify-content-between">
-                        @if($grupaAnaliza->isNotEmpty())
+                        @if($grupa && $grupaAnaliza->isNotEmpty())
                         <div>
                             <strong>Postojeći analiza fajlovi:</strong>
                             <ul class="list-unstyled">
