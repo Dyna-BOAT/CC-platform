@@ -1,35 +1,3 @@
-@extends('layouts.app')
-@include('layouts.navigation')
-
-@section('content')
-
-<div class="container" style="overflow:hidden;">
-    <h3 class="mt-3" style="float:left">Lista poslatih upita za ponudu - tender {{ $tender->name }}</h3>
-    <div class="m-3" style="float: right;">
-        <a href="{{ route('tenders.index', $tender->id) }}" class="btn btn-sm btn-outline-secondary" style="margin-left: 10px;">
-            <small>Nazad na tendere</small>
-        </a>
-        <a class="btn btn-sm btn-outline-dark" href="{{ route('analiza.ponuda', ['tender' => $tender->id]) }}">
-            <small>Dodaj analizu</small>
-        </a>
-        @if($tender->projects?->first()?->planStavke?->isNotEmpty())
-        <a class="btn btn-sm btn-outline-dark" href="{{ route('odobrena.ponuda', $tender->id) }}">
-            <small>Dodaj odobrenje</small>
-        </a>
-        @endif
-        <a class="btn btn-sm btn-success" href="{{ route('sendUpitPage', $tender->id) }}">
-            <small>+ Novi upit</small>
-        </a>
-    </div>
-</div>
-<div class="container mt-3">
-    <form method="POST" action="{{ route('pretraga.ponuda', $tender->id) }}" class="d-flex gap-2 align-items-center mb-3">
-        <input type="text" name="partner" class="form-control form-control-sm" placeholder="Pretraži po partneru" value="{{ request('partner') }}">
-        <input type="text" name="grupa" class="form-control form-control-sm" placeholder="Pretraži po grupi radova" value="{{ request('grupa') }}">
-        <button type="submit" class="btn btn-sm btn-outline-dark">Filtriraj</button>
-        <a href="{{ route('lista-upita-ponuda', $tender->id) }}" class="btn btn-sm btn-outline-secondary">Reset</a>
-    </form>
-</div>
 <div class="container mt-4">
     <table class="table table-striped table-bordered align-middle">
         <thead class="table-dark">
@@ -37,286 +5,64 @@
                 <th>Naziv ponuđača</th>
                 <th>Datum slanja</th>
                 <th>Status</th>
-                <th>Kategorija radova</th>
-                <th>Vidi ponudu</th>
-                <th>Akcije</th>
+                <th>Fajlovi (za analizu)</th>
+                <th>Odobrena ponuda</th>
             </tr>
         </thead>
         <tbody>
-            {{ $ponude->links('pagination.custom') }}
             @foreach($ponude as $ponuda)
             <tr>
-                <!-- <td>{{ $ponuda->id }}</td> -->
-                <td>{{ $ponuda->poslovniPartner->naziv ?? '-' }}</td>
+                <td>{{ $ponuda->poslovniPartner?->naziv ?? '-' }}</td>
                 <td>{{ $ponuda->created_at->format('d-m-Y') ?? '-' }}</td>
                 <td>
                     @if($ponuda->ponuda_odbijena == 'da')
-                    <span class="badge bg-danger">Da</span>
+                        <span class="badge bg-danger">Odbijena</span>
                     @elseif($ponuda->ponuda_odbijena == 'ne')
-                    <span class="badge bg-success">Ne</span>
+                        <span class="badge bg-success">Razmatra se</span>
                     @else
-                    <span class="badge bg-secondary">N/A</span>
+                        <span class="badge bg-secondary">N/A</span>
                     @endif
                 </td>
-                <!-- <td>{{ $ponuda->razlog_odbijanja ?? '-' }}</td> -->
+
+                <!-- Checkboxovi za povezivanje fajlova sa analizom -->
                 <td>
-                    <div class="d-flex flex-wrap gap-1">
-
-                        {{-- Grupa radova --}}
-                        @if($ponuda->grupaRadova)
-                        <span class="badge bg-secondary text-white small">
-                            {{ $ponuda->grupaRadova?->sifra }} {{ $ponuda->grupaRadova?->naziv }}
-                        </span>
-                        @endif
-
-                        {{-- Vrste radova --}}
-                        @if($ponuda->vrstaRadova->count())
-                        @foreach($ponuda->vrstaRadova as $vrsta)
-                        <span class="badge bg-success text-white small">
-                            {{ $vrsta->sifra }} {{ $vrsta->naziv }}
-                        </span>
-                        @endforeach
-                        @endif
-                        <br>
-                        {{-- Pozicije radova --}}
-                        @if($ponuda->pozicijaRadova?->count())
-                        @foreach($ponuda->pozicijaRadova as $pozicija)
-                        <span class="badge bg-warning text-dark small">
-                            {{ $pozicija->sifra }} {{ $pozicija->naziv }}
-                        </span>
-                        @endforeach
-                        @endif
-                        <br>
-                    </div>
-
-                </td>
-                <td>
-                    @if($ponuda->documents && $ponuda->documents->count())
-                    <button class="btn btn-outline-dark btn-sm"
-                        data-bs-toggle="modal"
-                        data-bs-target="#finalnaPonudaModal"
-                        data-ponuda-id="{{ $ponuda->id }}"
-                        data-documents='@json($ponuda->documents)'>
-                        Vidi dokumente
-                    </button>
-                    @else
-                    Nema dokumenata
-                    @endif
-                </td>
-                <td>
-                    <a href="#" class="btn btn-outline-dark btn-sm" data-bs-toggle="modal" data-bs-target="#uploadModal" data-id="{{ $ponuda->id }}">Dodaj ponudu</a>
-                    <!-- Modal za upload fajlova -->
-                    <div class="modal fade" id="uploadModal" tabindex="-1" aria-labelledby="uploadModalLabel{{ $ponuda->id }}" aria-hidden="true">
-                        <div class="modal-dialog">
-                            <form method="POST" action="{{ route('ponude.upload') }}" enctype="multipart/form-data" class="modal-content">
-                                @csrf
-                                <input type="text" name="tender_name" value="{{ $tender->naziv }}" hidden />
-                                <div class="modal-header">
-                                    <h5 class="modal-title" id="uploadModalLabel">Dodaj dokument ponude</h5>
-                                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                                </div>
-
-                                <div class="modal-body">
-                                    <label for="poslovni_partner_id_{{ $ponuda->id }}" class="form-label">Poslovni partner </label>
-                                    <div class="form-control">{{ $ponuda->poslovniPartner?->naziv }}</div>
-                                    <input type="hidden" name="poslovni_partner_id" value="{{ $ponuda->poslovni_partner_id }}">
-                                    <input type="hidden" name="lista_ponuda_id" id="listaPonudaId">
-                                    <input type="hidden" name="tender_id" value="{{ $tender->id }}">
-                                    <div class="mb-3">
-                                        <label for="files" class="form-label">Izaberi dokumente</label>
-                                        <input type="file" name="files[]" id="files" class="form-control" multiple required>
-                                        <small class="text-muted">Možeš izabrati više fajlova odjednom.</small>
-                                    </div>
-                                </div>
-
-                                <div class="modal-footer">
-                                    <button type="submit" class="btn btn-outline-dark btn-sm">Upload</button>
-                                    <button type="button" class="btn btn-outline-dark btn-sm" data-bs-dismiss="modal">Otkaži</button>
-                                </div>
-                            </form>
-                        </div>
-                    </div>
-                    <!-- <a href="#" class="btn btn-outline-dark btn-sm" data-bs-toggle="modal" data-bs-target="#editPonudaModal{{ $ponuda->id }}">Uredi</a> -->
-                    <!-- <form action="#" method="POST" class="d-inline">
+                    @if($ponuda->documents->count())
+                    <form action="{{ route('link.analiza.ponuda', [$tender->id, $ponuda->grupaRadova?->id]) }}" method="POST">
                         @csrf
-                        @method('DELETE')
-                        <button class="btn btn-outline-dark btn-sm" onclick="return confirm('Obrisati ponudu?')">Obriši</button>
-                    </form> -->
+                        @foreach($ponuda->documents as $doc)
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox"
+                                   name="ponuda_files[{{ $ponuda->id }}][]"
+                                   value="{{ $doc->id }}"
+                                   @if(collect($ponuda->analizaFiles ?? [])->pluck('id')->contains($doc->id)) checked @endif>
+                            <label class="form-check-label">
+                                {{ $doc->filename }}
+                            </label>
+                        </div>
+                        @endforeach
+                        <button type="submit" class="btn btn-success btn-sm mt-1">Poveži sa analizom</button>
+                    </form>
+                    @else
+                        <span class="text-muted">Nema fajlova</span>
+                    @endif
+                </td>
+
+                <!-- Checkbox za odobravanje ponude -->
+                <td>
+                    <form action="{{ route('ponude.odobri', [$tender->id, $ponuda->grupaRadova?->id]) }}" method="POST">
+                        @csrf
+                        <div class="form-check d-flex align-items-center gap-1">
+                            <input class="form-check-input" type="checkbox"
+                                   name="odobrene_ponude[]"
+                                   value="{{ $ponuda->id }}"
+                                   @if($ponuda->finalna === 'da') checked @endif>
+                            <label class="form-check-label">Odobrena</label>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-sm mt-1">Sačuvaj</button>
+                    </form>
                 </td>
             </tr>
             @endforeach
         </tbody>
     </table>
 </div>
-
-@if($ponude->isEmpty())
-<div class="alert alert-info mt-3">
-    Trenutno nema unetih ponuda.
-</div>
-@endif
-<!-- Modal za izmenu ponude -->
-@include('ponuda.modals.izmenaPonude')
-
-<!-- Modal za kreiranje nove ponude -->
-
-<!-- Modal za pregled ponuda -->
-@include('ponuda.modals.pregledPonuda')
-<!-- Modal za izbor finalne ponude -->
-
-<script>
-    document.addEventListener('DOMContentLoaded', function() {
-        const addBtn = document.getElementById('addDocBtn');
-        const wrapper = document.getElementById('newDocsWrapper');
-        const existingContainer = document.getElementById('dokumentiContainer');
-
-        if (addBtn) {
-            addBtn.addEventListener('click', function() {
-                const div = document.createElement('div');
-                div.className = 'input-group mb-2';
-                div.innerHTML = `
-                <input type="file" name="dokumenti_upit[]" class="form-control form-control-sm">
-                <button type="button" class="btn btn-danger btn-sm removeDocBtn">-</button>
-            `;
-                wrapper.appendChild(div);
-            });
-        }
-
-        // uklanjanje novododatih inputa
-        wrapper.addEventListener('click', function(e) {
-            if (e.target.classList.contains('removeDocBtn')) {
-                e.target.closest('.input-group').remove();
-            }
-        });
-
-        // uklanjanje existing dokumenata
-        existingContainer.addEventListener('click', function(e) {
-            if (e.target.classList.contains('removeExistingDoc')) {
-                e.target.closest('.existing-doc').remove();
-            }
-        });
-    });
-
-    document.addEventListener('DOMContentLoaded', function() {
-        const modal = document.getElementById('finalnaPonudaModal');
-        modal.addEventListener('show.bs.modal', function(event) {
-            const button = event.relatedTarget;
-            const ponudaId = button.getAttribute('data-ponuda-id');
-            const ponudaNaziv = button.getAttribute('data-ponuda-naziv');
-            const ponudaDocs = JSON.parse(button.getAttribute('data-ponuda-docs'));
-
-            // Podesi hidden input
-            modal.querySelector('#finalnaPonudaId').value = ponudaId;
-
-            // Generiši HTML sa dokumentima
-            let html = `<h6>Dokumenti za: ${ponudaNaziv}</h6><ul>`;
-            ponudaDocs.forEach(doc => {
-                html += `<li><a href="${doc.google_file_id}" target="_blank">${doc.filename}</a></li>`;
-            });
-            html += `</ul>`;
-            html += `<div class="form-check mt-2">
-                            <input class="form-check-input" type="radio" name="finalna_ponuda_id" value="${ponudaId}" checked>
-                            <label class="form-check-label">Označi kao finalnu ponudu</label>
-                        </div>`;
-
-            modal.querySelector('#finalnaPonudaBody').innerHTML = html;
-        });
-    });
-
-    document.addEventListener('DOMContentLoaded', function() {
-        const uploadModal = document.getElementById('uploadModal');
-        uploadModal.addEventListener('show.bs.modal', function(event) {
-            const button = event.relatedTarget;
-            const ponudaId = button.getAttribute('data-id');
-            uploadModal.querySelector('#listaPonudaId').value = ponudaId;
-        });
-    });
-
-    document.addEventListener('DOMContentLoaded', function() {
-        const modal = document.getElementById('finalnaPonudaModal');
-        const modalBody = document.getElementById('finalnaPonudaBody');
-        const inputPonudaId = document.getElementById('finalnaPonudaId');
-
-        modal.addEventListener('show.bs.modal', function(event) {
-            const button = event.relatedTarget;
-            const ponudaId = button.getAttribute('data-ponuda-id');
-            const documents = JSON.parse(button.getAttribute('data-documents'));
-
-            inputPonudaId.value = ponudaId;
-
-            if (!documents.length) {
-                modalBody.innerHTML = '<p class="text-muted">Nema dokumenata za ovu ponudu.</p>';
-                return;
-            }
-
-            let html = `
-            <table class="table table-bordered align-middle">
-                <thead class="table-dark">
-                    <tr>
-                        <th>Naziv fajla</th>
-                        <th>Pregled</th>
-                    </tr>
-                </thead>
-                <tbody>
-        `;
-
-            documents.forEach((doc, index) => {
-                const fileUrl = `/${doc.path}`;
-                html += `
-                <tr>
-                    <td>${doc.filename}</td>
-                    <td><a href="https://drive.google.com/file/d/${fileUrl}/view" target="_blank" class="btn btn-sm btn-outline-secondary">Otvori</a></td>
-                </tr>
-            `;
-            });
-
-            html += '</tbody></table>';
-            modalBody.innerHTML = html;
-        });
-    });
-</script>
-<script>
-    document.addEventListener('DOMContentLoaded', function() {
-        // Selektujemo sve modal-dialog elemente
-        document.querySelectorAll('.modal-dialog').forEach(function(modal) {
-            let isDragging = false;
-            let offsetX, offsetY;
-
-            const header = modal.querySelector('.modal-header');
-            if (!header) return;
-
-            header.style.cursor = 'move';
-
-            header.addEventListener('mousedown', function(e) {
-                isDragging = true;
-                const rect = modal.getBoundingClientRect();
-                offsetX = e.clientX - rect.left;
-                offsetY = e.clientY - rect.top;
-                modal.style.position = 'absolute';
-                modal.style.margin = 0;
-                modal.style.maxWidth = '700px';
-                modal.style.minWidth = '700px';
-            });
-
-            document.addEventListener('mousemove', function(e) {
-                if (isDragging) {
-                    modal.style.left = (e.clientX - offsetX) + 'px';
-                    modal.style.top = (e.clientY - offsetY) + 'px';
-                }
-            });
-
-            document.addEventListener('mouseup', function() {
-                isDragging = false;
-            });
-        });
-    });
-</script>
-<style>
-    th,
-    td {
-        padding: 0 !important;
-        white-space: wrap;
-        min-width: 100px;
-        max-width: 200px;
-    }
-</style>
-@endsection
