@@ -70,12 +70,10 @@
             </strong>
         </div>
         <div class="container mt-4">
+            @if($grupa)
             <h4>Upload analiza za:  
-                @if($grupa)
                 {{ $grupa->sifra }} - {{ $grupa->naziv }}
-                @else
-                ❗ Nema kategorije
-                @endif</h4>
+            </h4>
 
             <form action="{{ route('analiza.upload', [$tender->id, $grupa->id]) }}" method="POST" enctype="multipart/form-data">
                 @csrf
@@ -85,6 +83,7 @@
                 </div>
                 <button type="submit" class="btn btn-success">Upload</button>
             </form>
+            @endif
         </div>
         <div class="card-body p-0">
             <table class="table table-bordered m-0">
