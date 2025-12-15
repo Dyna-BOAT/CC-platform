@@ -21,14 +21,14 @@ jobs:
       - name: Deploy to server
         run: |
           ssh -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} << 'EOF'
-            cd ${{ secrets.SSH_PATH }}
-            git pull
-            # git fetch --all
-            # git reset --hard origin/prod
-            # docker compose down
-            # docker compose up -d --build
-            # docker exec collision-app php artisan migrate --force
-            # docker exec collision-app php artisan config:cache
-            # docker exec collision-app php artisan cache:clear
-            # docker exec collision-app php artisan view:clear
+cd ${{ secrets.SSH_PATH }}
+git pull
+# git fetch --all
+# git reset --hard origin/prod
+# docker compose down
+# docker compose up -d --build
+# docker exec collision-app php artisan migrate --force
+# docker exec collision-app php artisan config:cache
+# docker exec collision-app php artisan cache:clear
+# docker exec collision-app php artisan view:clear
 EOF
