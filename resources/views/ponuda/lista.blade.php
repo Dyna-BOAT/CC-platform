@@ -13,7 +13,7 @@
             <small>Dodaj analizu</small>
         </a>
         {{-- Provera da li prvi projekat postoji i da li ima planStavke --}}
-        @if($tender->projects->first()?->planStavke->isNotEmpty())
+        @if(optional($tender->projects->first())->planStavke->isNotEmpty())
         <a class="btn btn-sm btn-outline-dark" href="{{ route('odobrena.ponuda', $tender->id) }}">
             <small>Dodaj odobrenje</small>
         </a>
