@@ -49,7 +49,7 @@ class AnalizaPonudaController extends Controller
         $files = $request->file('analiza_files');
         $tenderStorage = new \App\Http\Adapter\TenderStorage();
 
-        $uploadedFiles = $tenderStorage->uploadFilesToPonuda($files);
+        $uploadedFiles = $tenderStorage->uploadFilesToPonuda($files, 'Analiza');
 
         $ponudeIds = ListaPonuda::where('tender_id', $tender->id)->where('grupa_radova_id', $grupa->id)->pluck('id');
 

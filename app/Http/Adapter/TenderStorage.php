@@ -96,13 +96,13 @@ class TenderStorage
         ];
     }
 
-    public function uploadFilesToPonuda(array $files): array
+    public function uploadFilesToPonuda(array $files, string $folderPath = 'Ponude'): array
     {
         $client = $this->getGoogleClient();
         $service = new GoogleServiceDrive($client);
 
-        // Uvek folder: Tenderi/test/ponude
-        $folderPath = 'Ponude';
+        // Uvek folder: Tenderi/test/ponude ili analiza
+        $folderPath = $folderPath;
         $folderId = $this->getOrCreateFolderPathId($service, $folderPath);
 
         $uploaded = [];
