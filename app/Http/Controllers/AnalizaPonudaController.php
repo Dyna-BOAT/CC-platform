@@ -31,4 +31,32 @@ class AnalizaPonudaController extends Controller
         // dd($ponude);
         return view('ponuda.analiza', compact('ponude', 'tender', 'poslovniPartneri', 'grupeRadova', 'vrstaRadova'));
     }
+    public function showUploadForm(Tender $tender, GrupaRadova $grupaRadova)
+    {
+        return view('ponuda.upload_analiza', compact('tender', 'grupaRadova'));
+    }
+
+    public function uploadAnaliza(Request $request, Tender $tender, GrupaRadova $grupaRadova)
+    {
+        $request->validate([
+            'analiza_files.*' => 'required|file|mimes:pdf,xlsx,docx',
+        ]);
+
+        foreach ($request->file('analiza_files') as $file) {
+            $filename = $file->getClientOriginalName();
+            $path = $file->store('analize', 'public');
+
+            // Primer modela ListaAnalizaFajlova, povezan sa ponudom i grupom radova
+            \App\Models\ListaAnalizaFajlova::create([
+                'tender_id' => $tender->id,
+                'grupa_radova_id' => $grupaRadova->id,
+                'filename' => $filename,
+                'path' => $path,
+                'uploaded_by' => auth()->id(),
+            ]);
+        }
+
+        return redirect()->route('analiza.ponuda', ['tender' => $tender->id, 'grupaRadova' => $grupaRadova->id])
+            ->with('success', 'Fajlovi analize uspešno uploadovani.');
+    }
 }
