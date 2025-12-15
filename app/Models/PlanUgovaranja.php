@@ -69,6 +69,11 @@ class PlanUgovaranja extends Model
         return $this->belongsTo(PozicijaRadova::class, 'pozicija_radova_id');
     }
 
+    public function project()
+    {
+        return $this->belongsTo(Project::class);
+    }
+
     public function popuniAktivnosti()
     {
         $planId = $this->id;
