@@ -137,5 +137,9 @@
     {{ $ponude->links('pagination.custom') }}
 
 </div>
-
+<style>
+td {
+    padding: 0 !important;
+}
+</style>
 @endsection
