@@ -26,7 +26,7 @@ class AnalizaPonudaController extends Controller
             ->paginate(10);
         $tender = Tender::find($tenderId);
         $grupeRadova = GrupaRadova::all();
-        $vrstaRadova = VrstaRadova::all();
+        $vrstaRadova = VrstaRadova::all();       
         // $ponude = ListaPonuda::all();
         // dd($ponude);
         return view('ponuda.analiza', compact('ponude', 'tender', 'poslovniPartneri', 'grupeRadova', 'vrstaRadova'));
