@@ -70,7 +70,12 @@
             </strong>
         </div>
         <div class="container mt-4">
-            <h4>Upload analiza za: {{ $grupa->sifra }} - {{ $grupa->naziv }}</h4>
+            <h4>Upload analiza za:  
+                @if($grupa)
+                {{ $grupa->sifra }} - {{ $grupa->naziv }}
+                @else
+                ❗ Nema kategorije
+                @endif</h4>
 
             <form action="{{ route('analiza.upload', [$tender->id, $grupa->id]) }}" method="POST" enctype="multipart/form-data">
                 @csrf
