@@ -25,9 +25,8 @@
 
             <!-- Upload analiza (neobavezno) -->
             @if($grupa)
-            <div class="card-body">
+            <div class="card-body mb-3">
                 <h5>Upload analiza za: {{ $grupa->sifra }} - {{ $grupa->naziv }}</h5>
-
                 <form action="{{ route('analiza.upload', [$tender->id, $grupa->id]) }}" method="POST" enctype="multipart/form-data">
                     @csrf
                     <div class="mb-3">
@@ -93,13 +92,13 @@
                             @endif
                         </td>
 
-                        <!-- Checkboxovi za fajlove (forma za vezivanje fajlova) -->
+                        <!-- Checkboxovi za fajlove (posebna forma za svaki ponudu) -->
                         <td>
-                            <form action="{{ route('ponude.updateFiles', $ponuda->id) }}" method="POST">
+                            <form action="{{ route('link.analiza.ponuda', [$tender->id, $grupa->id]) }}" method="POST">
                                 @csrf
                                 @foreach($ponuda->documents as $doc)
                                 <div>
-                                    <input type="checkbox" name="ponuda_files[]" value="{{ $doc->id }}"
+                                    <input type="checkbox" name="ponuda_files[{{ $ponuda->id }}][]" value="{{ $doc->id }}"
                                         @if(isset($ponuda->analizaFiles) && collect($ponuda->analizaFiles)->pluck('id')->contains($doc->id)) checked @endif>
                                     {{ $doc->filename }}
                                 </div>
@@ -110,7 +109,7 @@
 
                         <!-- Checkbox za odobrenu ponudu (odvojena forma) -->
                         <td>
-                            <form action="{{ route('ponude.odobri', $ponuda->id) }}" method="POST">
+                            <form action="{{ route('ponude.odobri', [$tender->id, $grupa->id]) }}" method="POST">
                                 @csrf
                                 <input type="checkbox" name="finalna" value="da" @if($ponuda->finalna === 'da') checked @endif>
                                 <button type="submit" class="btn btn-sm btn-primary mt-1">Odobri</button>
