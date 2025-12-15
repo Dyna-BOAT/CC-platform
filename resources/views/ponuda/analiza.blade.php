@@ -67,7 +67,7 @@
                                                     @if($grupaAnaliza->isNotEmpty())
                                                         <span class="badge bg-info">Analiziran</span>
                                                     @endif
-                                                    @if($ponuda->finalna === 'da')
+                                                    @if($ponuda->finalna === 'yes')
                                                         <span class="badge bg-success">Odobren</span>
                                                     @endif
                                                 </div>
@@ -75,7 +75,7 @@
                                                 <!-- Checkbox za odobrenje -->
                                                 <input type="checkbox" class="form-check-input odobrena-checkbox"
                                                        name="odobrene_ponude[]" value="{{ $ponuda->id }}"
-                                                       @if($ponuda->finalna === 'da') checked @endif>
+                                                       @if($ponuda->finalna === 'yes') checked @endif>
                                             </li>
                                             @endforeach
                                         </ul>
@@ -103,6 +103,20 @@
                     </table>
 
                     <div class="mt-3 d-flex justify-content-between">
+                        @if($grupaAnaliza->isNotEmpty())
+                        <div>
+                            <strong>Postojeći analiza fajlovi:</strong>
+                            <ul class="list-unstyled">
+                                @foreach($grupaAnaliza as $analiza)
+                                <li>
+                                    <a href="https://drive.google.com/file/d/{{ $analiza->google_file_id }}/view" target="_blank">
+                                        {{ $analiza->filename }}
+                                    </a>
+                                </li>
+                                @endforeach
+                            </ul>
+                        </div>
+                        @endif
                         <!-- Dugme za modal za upload analiza (opciono) -->
                         <button type="button" class="btn btn-sm btn-outline-dark" data-bs-toggle="modal" data-bs-target="#uploadAnalizaModal">
                             Upload analiza

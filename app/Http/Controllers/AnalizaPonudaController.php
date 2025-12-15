@@ -72,10 +72,11 @@ class AnalizaPonudaController extends Controller
         $odobrenePonude = $request->input('odobrene_ponude', []);
 
         // Reset svih ponuda u grupi
-        ListaPonuda::whereIn('id', $grupa->ponude->pluck('id'))->update(['finalna' => null]);
+        $ponudeIds = ListaPonuda::where('tender_id', $tender->id)->where('grupa_radova_id', $grupa->id)->pluck('id');
+        ListaPonuda::whereIn('id', $ponudeIds)->update(['finalna' => null]);
 
         // Set odobrene
-        ListaPonuda::whereIn('id', $odobrenePonude)->update(['finalna' => 'da']);
+        ListaPonuda::whereIn('id', $odobrenePonude)->update(['finalna' => 'yes']);
 
         return back()->with('success', 'Ponude odobrene.');
     }

@@ -1,12 +1,7 @@
 <div class="grupaRadovaContainer">
     <input type="text" name="project_id" value="{{ $project->id }}" hidden />
     @php
-    $matchingPonude = isset($odobrenaPonuda) ? $odobrenaPonuda->filter(function($ponuda) use ($item) {
-        if ($ponuda->grupa_radova_id != $item->grupa_radova_id) return false;
-        if ($item->vrsta_radova_id && !$ponuda->vrstaRadova->pluck('id')->contains($item->vrsta_radova_id)) return false;
-        if ($item->pozicija_radova_id && !$ponuda->pozicijaRadova->pluck('id')->contains($item->pozicija_radova_id)) return false;
-        return true;
-    }) : collect();
+    $matchingPonude = $odobrenaPonuda ?? collect();
     @endphp
     <tr class="card-row" data-grupa="{{ $item->grupa_radova }} {{ $item->kooperant }}" data-status="{{ $item->status }}">
         <input type="text" name="items[{{ $index }}][plan_id]" value="{{ $item->id }}" hidden />
