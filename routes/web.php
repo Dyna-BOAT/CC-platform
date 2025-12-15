@@ -235,6 +235,9 @@ Route::post('/analiza-ponuda/{tender}/{grupaRadova?}/link-analiza-ponuda', [Anal
 Route::get('/analiza-ponuda/{tender}/{grupaRadova}', [AnalizaPonudaController::class, 'showUploadForm'])->name('analiza.upload.form');
 Route::post('/analiza-ponuda/{tender}/{grupaRadova}/upload', [AnalizaPonudaController::class, 'uploadAnaliza'])->name('analiza.upload');
 
+Route::post('/tender/{tender}/grupa/{grupa}/odobri', [AnalizaPonudaController::class, 'odobriPonude'])
+    ->name('ponude.odobri');
+
 Route::post('/plan/set-odobrena', [PlanUgovaranjaController::class, 'setOdobrena']);
 
 Route::get('/ajax/search-grupa', [KategorijeRadovaController::class,'searchGrupa']);
