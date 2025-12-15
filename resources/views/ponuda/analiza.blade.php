@@ -35,22 +35,26 @@
                         <label class="form-label">Odaberi fajlove (min 2)</label>
                         <input type="file" name="analiza_files[]" multiple required class="form-control">
                     </div>
-                    <button type="submit" class="btn btn-success">Upload</button>
-                </form>
 
-                @if($analize->count())
-                    <h6 class="mt-3">Već uploadovani fajlovi:</h6>
-                    <ul class="list-group">
-                        @foreach($analize as $file)
-                        <li class="list-group-item d-flex justify-content-between align-items-center">
-                            <a href="https://drive.google.com/file/d/{{ $file->google_file_id }}/view" target="_blank">
-                                📄 {{ $file->filename }}
-                            </a>
-                            <span class="badge bg-success">✅ Uploadovan</span>
-                        </li>
-                        @endforeach
-                    </ul>
-                @endif
+                    @if($analize->count())
+                        <h6 class="mt-3">Već uploadovani fajlovi (čekiraj za povezivanje):</h6>
+                        <ul class="list-group">
+                            @foreach($analize as $file)
+                            <li class="list-group-item d-flex justify-content-between align-items-center">
+                                <div>
+                                    <input type="checkbox" name="checked_files[]" value="{{ $file->id }}" checked>
+                                    <a href="https://drive.google.com/file/d/{{ $file->google_file_id }}/view" target="_blank">
+                                        📄 {{ $file->filename }}
+                                    </a>
+                                </div>
+                                <span class="badge bg-success">✅ Uploadovan</span>
+                            </li>
+                            @endforeach
+                        </ul>
+                    @endif
+
+                    <button type="submit" class="btn btn-success mt-3">Upload / Sačuvaj selektovane</button>
+                </form>
             </div>
             @endif
 
@@ -102,5 +106,9 @@
     @endforeach
 
 </div>
-
+<style>
+td {
+    padding: 0 !important;
+}
+</style>
 @endsection
