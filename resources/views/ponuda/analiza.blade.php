@@ -67,7 +67,7 @@
                                                 <!-- Checkbox za odobrenje -->
                                                 <input type="checkbox" class="form-check-input odobrena-checkbox"
                                                        name="odobrene_ponude[]" value="{{ $ponuda->id }}"
-                                                       @if($ponuda->finalna === 'da') checked @endif>
+                                                       @if($ponuda->finalna === 'yes') checked @endif>
                                             </li>
                                             @endforeach
                                         </ul>

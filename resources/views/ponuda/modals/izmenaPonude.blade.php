@@ -58,7 +58,7 @@
                         <label for="finalna_{{ $ponuda->id }}" class="form-label">Finalna ponuda</label>
                         <select name="finalna" id="finalna_{{ $ponuda->id }}" class="form-select">
                             <option value="ne" @if($ponuda->finalna == 'ne') selected @endif>Ne</option>
-                            <option value="da" @if($ponuda->finalna == 'da') selected @endif>Da</option>
+                            <option value="yes" @if($ponuda->finalna == 'yes') selected @endif>Yes</option>
                         </select>
                     </div> -->
 

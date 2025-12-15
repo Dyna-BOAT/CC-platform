@@ -59,7 +59,7 @@
                         <label for="finalna_new" class="form-label">Finalna ponuda</label>
                         <select name="finalna" id="finalna_new" class="form-select">
                             <option value="ne" selected>Ne</option>
-                            <option value="da">Da</option>
+                            <option value="yes">Yes</option>
                         </select>
                     </div>
 

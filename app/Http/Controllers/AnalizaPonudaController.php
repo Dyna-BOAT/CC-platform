@@ -10,6 +10,7 @@ use App\Models\ListaPonuda;
 use App\Models\PoslovniPartner;
 use App\Models\Tender;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 class AnalizaPonudaController extends Controller
 {
@@ -42,17 +43,24 @@ class AnalizaPonudaController extends Controller
             'analiza_files.*' => 'required|file',
         ]);
 
-        $ponudeIds = $request->input('ponude_ids', []);
+        $userId = Auth::id();
+        $files = $request->file('analiza_files');
+        $tenderStorage = new \App\Http\Adapter\TenderStorage();
 
-        // foreach ($request->file('analiza_files') as $file) {
-        //     $uploadedFile = AnalizaFile::create([
-        //         'filename' => $file->getClientOriginalName(),
-        //         'tender_id' => $tender->id,
-        //         'grupa_radova_id' => $grupa->id,
-        //     ]);
+        $uploadedFiles = $tenderStorage->uploadFilesToPonuda($files);
 
-        //     $uploadedFile->ponude()->sync($ponudeIds);
-        // }
+        $ponudeIds = ListaPonuda::where('tender_id', $tender->id)->where('grupa_radova_id', $grupa->id)->pluck('id');
+
+        foreach ($uploadedFiles as $file) {
+            $analizaFile = AnalizaFile::create([
+                'filename' => $file['name'],
+                'google_file_id' => $file['file_id'],
+                'tender_id' => $tender->id,
+                'grupa_radova_id' => $grupa->id,
+            ]);
+
+            $analizaFile->ponude()->sync($ponudeIds);
+        }
 
         return back()->with('success', 'Analiza uploadovana i ponude povezane.');
     }

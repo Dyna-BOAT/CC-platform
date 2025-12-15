@@ -269,6 +269,37 @@
                             });
                         </script>
                     </div>
+                    @php
+                    $matchingPonude = isset($odobrenaPonuda) ? $odobrenaPonuda->filter(function($ponuda) use ($item) {
+                        if ($ponuda->grupa_radova_id != $item->grupa_radova_id) return false;
+                        if ($item->vrsta_radova_id && !$ponuda->vrstaRadova->pluck('id')->contains($item->vrsta_radova_id)) return false;
+                        if ($item->pozicija_radova_id && !$ponuda->pozicijaRadova->pluck('id')->contains($item->pozicija_radova_id)) return false;
+                        return true;
+                    }) : collect();
+                    @endphp
+                    @if($matchingPonude->isNotEmpty())
+                    <div class="col-12 mt-4">
+                        <h6>Odobrene ponude</h6>
+                        <table class="table table-sm table-bordered">
+                            <thead>
+                                <tr>
+                                    <th>Ponudjač</th>
+                                    <th>Vrednost radova</th>
+                                    <th>Datum</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach($matchingPonude as $ponuda)
+                                <tr>
+                                    <td>{{ $ponuda->poslovniPartner?->naziv ?? $ponuda->naziv_ponudjaca }}</td>
+                                    <td>{{ $ponuda->vrednost_radova }}</td>
+                                    <td>{{ $ponuda->created_at->format('d.m.Y') }}</td>
+                                </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                    @endif
                     <button type="button" class="btn btn-primary btn-sm">Pošalji upite kooperantima</button>
                 </div>
             </div>

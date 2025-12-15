@@ -56,7 +56,7 @@
                     <tbody id="tableBody">
                         @if(!$planUgovaranja->isEmpty())
                         @foreach ($planUgovaranja as $index => $item)
-                        @include('plan.ugovaranja.grupa')
+                        @include('plan.ugovaranja.grupa', ['item' => $item, 'index' => $index, 'odobrenaPonuda' => $odobrenaPonuda])
                         @endforeach
                         @endif
                         @if($planUgovaranja->isEmpty())
