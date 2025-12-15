@@ -8,6 +8,7 @@
     @foreach($ponude->groupBy('grupa_radova_id') as $grupaId => $grupaPonude)
         @php
             $grupa = $grupeRadova->firstWhere('id', $grupaId);
+            $grupaAnaliza = $analizaFiles[$grupaId] ?? collect();
         @endphp
 
         <div class="card mb-4 shadow-sm">
@@ -56,7 +57,8 @@
                                                     <!-- Checkbox za analizu -->
                                                     <input type="checkbox" class="form-check-input analiza-checkbox" 
                                                            name="analiza_files[]" value="{{ $doc->id }}"
-                                                           data-ponuda="{{ $ponuda->id }}">
+                                                           data-ponuda="{{ $ponuda->id }}"
+                                                           @if($grupaAnaliza->isNotEmpty()) checked @endif>
 
                                                     <!-- Naziv fajla sa linkom -->
                                                     <a href="https://drive.google.com/file/d/{{ $doc->google_file_id }}/view" target="_blank">
@@ -67,10 +69,24 @@
                                                 <!-- Checkbox za odobrenje -->
                                                 <input type="checkbox" class="form-check-input odobrena-checkbox"
                                                        name="odobrene_ponude[]" value="{{ $ponuda->id }}"
-                                                       @if($ponuda->finalna === 'yes') checked @endif>
+                                                       @if($ponuda->finalna === 'da') checked @endif>
                                             </li>
                                             @endforeach
                                         </ul>
+                                        @if($grupaAnaliza->isNotEmpty())
+                                        <div class="mt-2">
+                                            <strong>Analiza fajlovi:</strong>
+                                            <ul class="list-unstyled">
+                                                @foreach($grupaAnaliza as $analiza)
+                                                <li>
+                                                    <a href="https://drive.google.com/file/d/{{ $analiza->google_file_id }}/view" target="_blank">
+                                                        {{ $analiza->filename }}
+                                                    </a>
+                                                </li>
+                                                @endforeach
+                                            </ul>
+                                        </div>
+                                        @endif
                                     @else
                                         <span class="text-muted">Nema fajlova</span>
                                     @endif

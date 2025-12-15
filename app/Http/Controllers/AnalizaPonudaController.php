@@ -6,6 +6,7 @@ use App\Models\Kategorije\GrupaRadova;
 use App\Models\Kategorije\PodpozicijaRadova;
 use App\Models\Kategorije\PozicijaRadova;
 use App\Models\Kategorije\VrstaRadova;
+use App\Models\AnalizaFile;
 use App\Models\ListaPonuda;
 use App\Models\PoslovniPartner;
 use App\Models\Tender;
@@ -28,9 +29,10 @@ class AnalizaPonudaController extends Controller
         $tender = Tender::find($tenderId);
         $grupeRadova = GrupaRadova::all();
         $vrstaRadova = VrstaRadova::all();       
+        $analizaFiles = \App\Models\AnalizaFile::where('tender_id', $tenderId)->get()->groupBy('grupa_radova_id');
         // $ponude = ListaPonuda::all();
         // dd($ponude);
-        return view('ponuda.analiza', compact('ponude', 'tender', 'poslovniPartneri', 'grupeRadova', 'vrstaRadova'));
+        return view('ponuda.analiza', compact('ponude', 'tender', 'poslovniPartneri', 'grupeRadova', 'vrstaRadova', 'analizaFiles'));
     }
     public function showUploadForm(Tender $tender, GrupaRadova $grupaRadova)
     {
