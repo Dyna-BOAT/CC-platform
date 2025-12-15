@@ -93,7 +93,7 @@ class AnalizaPonudaController extends Controller
             ->where('grupa_radova_id', $grupaId == 0 ? null : $grupaId)
             ->pluck('id');
 
-        ListaPonuda::whereIn('id', $ponudeInGrupa)->update(['finalna' => null, 'odobrio_user_id' => null]);
+        ListaPonuda::whereIn('id', $ponudeInGrupa)->update(['finalna' => 'ne', 'odobrio_user_id' => null]);
 
         // Set odobrena
         if ($odobrenaPonudaId) {
