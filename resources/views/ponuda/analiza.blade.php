@@ -47,7 +47,8 @@
                     <li class="list-group-item d-flex justify-content-between align-items-center">
                         <div>
                             <input type="checkbox" name="ponuda_files[{{ $ponuda->id }}][]" value="{{ $doc->id }}"
-                                @if(optional($ponuda->analizaFiles->pluck('id'))->contains($doc->id)) checked @endif>
+                                @if(collect($ponuda->analizaFiles)->pluck('id')->contains($doc->id)) checked @endif>
+
                             {{ $doc->filename }}
                         </div>
 
