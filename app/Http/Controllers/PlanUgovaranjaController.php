@@ -132,7 +132,10 @@ class PlanUgovaranjaController extends Controller
         // dd($tender);
         // dd($tender->projects()->first()->id);
         $tender = Tender::with('projects')->find($tender->id);
-        $planStavke = PlanUgovaranja::where('project_id', $tender->projects()->first()->id)
+        // $planStavke = PlanUgovaranja::where('project_id', $tender->projects()->first()->id)
+        //     ->with('odobrenaPonuda')
+        //     ->get();
+        $planStavke = PlanUgovaranja::where('project_id', optional($tender->projects->first())->id)
             ->with('odobrenaPonuda')
             ->get();
         // $planStavke = $tender->projects->first()->id; // relacija sa stavkama plana
@@ -147,7 +150,7 @@ class PlanUgovaranjaController extends Controller
             ])
             ->get();
 
-            // dd($ponude);
+        // dd($ponude);
         return view('plan.odobrenaPonuda', compact('tender', 'planStavke', 'ponude'));
     }
 

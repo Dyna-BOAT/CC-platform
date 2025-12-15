@@ -7,14 +7,17 @@
     <h3 class="mt-3" style="float:left">Lista poslatih upita za ponudu - tender {{ $tender->name }}</h3>
     <div class="m-3" style="float: right;">
         <a href="{{ route('tenders.index', $tender->id) }}" class="btn btn-sm btn-outline-secondary" style="margin-left: 10px;">
-           <small>Nazad na tendere</small> 
+            <small>Nazad na tendere</small>
         </a>
         <a class="btn btn-sm btn-outline-dark" href="{{ route('analiza.ponuda', ['tender' => $tender->id]) }}">
             <small>Dodaj analizu</small>
         </a>
+        {{-- Provera da li prvi projekat postoji i da li ima planStavke --}}
+        @if($tender->projects->first()?->planStavke->isNotEmpty())
         <a class="btn btn-sm btn-outline-dark" href="{{ route('odobrena.ponuda', $tender->id) }}">
             <small>Dodaj odobrenje</small>
         </a>
+        @endif
         <a class="btn btn-sm btn-success" href="{{ route('sendUpitPage', $tender->id) }}">
             <small>+ Novi upit</small>
         </a>
@@ -66,7 +69,7 @@
                             {{ $ponuda->grupaRadova?->sifra }} {{ $ponuda->grupaRadova?->naziv }}
                         </span>
                         @endif
-                        
+
                         {{-- Vrste radova --}}
                         @if($ponuda->vrstaRadova->count())
                         @foreach($ponuda->vrstaRadova as $vrsta)
@@ -117,20 +120,20 @@
                                 <div class="modal-body">
                                     <label for="poslovni_partner_id_{{ $ponuda->id }}" class="form-label">Poslovni partner </label>
                                     <div class="form-control">{{ $ponuda->poslovniPartner?->naziv }}</div>
-                                        <input type="hidden" name="poslovni_partner_id" value="{{ $ponuda->poslovni_partner_id }}">
-                                        <input type="hidden" name="lista_ponuda_id" id="listaPonudaId">
-                                        <input type="hidden" name="tender_id" value="{{ $tender->id }}">
-                                        <div class="mb-3">
-                                            <label for="files" class="form-label">Izaberi dokumente</label>
-                                            <input type="file" name="files[]" id="files" class="form-control" multiple required>
-                                            <small class="text-muted">Možeš izabrati više fajlova odjednom.</small>
-                                        </div>
+                                    <input type="hidden" name="poslovni_partner_id" value="{{ $ponuda->poslovni_partner_id }}">
+                                    <input type="hidden" name="lista_ponuda_id" id="listaPonudaId">
+                                    <input type="hidden" name="tender_id" value="{{ $tender->id }}">
+                                    <div class="mb-3">
+                                        <label for="files" class="form-label">Izaberi dokumente</label>
+                                        <input type="file" name="files[]" id="files" class="form-control" multiple required>
+                                        <small class="text-muted">Možeš izabrati više fajlova odjednom.</small>
                                     </div>
+                                </div>
 
-                                    <div class="modal-footer">
-                                        <button type="submit" class="btn btn-outline-dark btn-sm">Upload</button>
-                                        <button type="button" class="btn btn-outline-dark btn-sm" data-bs-dismiss="modal">Otkaži</button>
-                                    </div>
+                                <div class="modal-footer">
+                                    <button type="submit" class="btn btn-outline-dark btn-sm">Upload</button>
+                                    <button type="button" class="btn btn-outline-dark btn-sm" data-bs-dismiss="modal">Otkaži</button>
+                                </div>
                             </form>
                         </div>
                     </div>
@@ -153,12 +156,12 @@
 </div>
 @endif
 <!-- Modal za izmenu ponude -->
- @include('ponuda.modals.izmenaPonude')
+@include('ponuda.modals.izmenaPonude')
 
 <!-- Modal za kreiranje nove ponude -->
 
 <!-- Modal za pregled ponuda -->
- @include('ponuda.modals.pregledPonuda')
+@include('ponuda.modals.pregledPonuda')
 <!-- Modal za izbor finalne ponude -->
 
 <script>
@@ -273,46 +276,47 @@
     });
 </script>
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-    // Selektujemo sve modal-dialog elemente
-    document.querySelectorAll('.modal-dialog').forEach(function(modal) {
-        let isDragging = false;
-        let offsetX, offsetY;
+    document.addEventListener('DOMContentLoaded', function() {
+        // Selektujemo sve modal-dialog elemente
+        document.querySelectorAll('.modal-dialog').forEach(function(modal) {
+            let isDragging = false;
+            let offsetX, offsetY;
 
-        const header = modal.querySelector('.modal-header');
-        if (!header) return;
+            const header = modal.querySelector('.modal-header');
+            if (!header) return;
 
-        header.style.cursor = 'move';
+            header.style.cursor = 'move';
 
-        header.addEventListener('mousedown', function(e) {
-            isDragging = true;
-            const rect = modal.getBoundingClientRect();
-            offsetX = e.clientX - rect.left;
-            offsetY = e.clientY - rect.top;
-            modal.style.position = 'absolute';
-            modal.style.margin = 0;
-            modal.style.maxWidth = '700px';
-            modal.style.minWidth = '700px';
-        });
+            header.addEventListener('mousedown', function(e) {
+                isDragging = true;
+                const rect = modal.getBoundingClientRect();
+                offsetX = e.clientX - rect.left;
+                offsetY = e.clientY - rect.top;
+                modal.style.position = 'absolute';
+                modal.style.margin = 0;
+                modal.style.maxWidth = '700px';
+                modal.style.minWidth = '700px';
+            });
 
-        document.addEventListener('mousemove', function(e) {
-            if (isDragging) {
-                modal.style.left = (e.clientX - offsetX) + 'px';
-                modal.style.top = (e.clientY - offsetY) + 'px';
-            }
-        });
+            document.addEventListener('mousemove', function(e) {
+                if (isDragging) {
+                    modal.style.left = (e.clientX - offsetX) + 'px';
+                    modal.style.top = (e.clientY - offsetY) + 'px';
+                }
+            });
 
-        document.addEventListener('mouseup', function() {
-            isDragging = false;
+            document.addEventListener('mouseup', function() {
+                isDragging = false;
+            });
         });
     });
-});
 </script>
 <style>
-    th, td {
+    th,
+    td {
         white-space: wrap;
         min-width: 100px;
         max-width: 200px;
     }
-    </style>
+</style>
 @endsection
