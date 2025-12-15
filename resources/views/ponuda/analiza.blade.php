@@ -5,7 +5,6 @@
 
 <div class="container mt-4">
 
-    <!-- GRUPISANE PONUDE -->
     @foreach($ponude->groupBy('grupa_radova_id') as $grupaId => $grupaPonude)
         @php
             $grupa = $grupeRadova->firstWhere('id', $grupaId);
@@ -15,32 +14,33 @@
         <div class="card mb-4 shadow-sm">
             <div class="card-header bg-dark text-white">
                 <strong>
-                    {{ $grupa?->sifra ?? '❗ Nema kategorije' }} — Analiza ponuda
+                    @if($grupa)
+                        {{ $grupa->sifra }} - {{ $grupa->naziv }}
+                    @else
+                        ❗ Nema kategorije
+                    @endif
+                    — Analiza ponuda
                 </strong>
             </div>
 
-            <!-- Upload analiza forma -->
+            <!-- Upload analiza i povezivanje sa ponudama -->
             @if($grupa)
             <div class="card-body">
-                <h5>Upload analiza za: {{ $grupa->sifra ?? '' }} - {{ $grupa->naziv ?? '' }}</h5>
+                <h5>Upload analiza za: {{ $grupa->sifra }} - {{ $grupa->naziv }}</h5>
                 <form action="{{ route('analiza.upload', [$tender->id, $grupa->id]) }}" method="POST" enctype="multipart/form-data">
                     @csrf
-
                     <div class="mb-3">
                         <label class="form-label">Odaberi fajlove (min 2)</label>
                         <input type="file" name="analiza_files[]" multiple required class="form-control">
                     </div>
 
-                    <h6>Poveži fajlove sa ponudama:</h6>
+                    <h6>Odaberi ponude koje se povezuju sa analizom:</h6>
                     <ul class="list-group mb-3">
                         @foreach($grupaPonude as $ponuda)
-                        @php
-                            $checkedAnaliza = $analize->pluck('ponude_ids')->flatten()->contains($ponuda->id);
-                        @endphp
                         <li class="list-group-item d-flex justify-content-between align-items-center">
                             <div>
                                 <input type="checkbox" name="ponude_ids[]" value="{{ $ponuda->id }}"
-                                    {{ $checkedAnaliza ? 'checked' : '' }}>
+                                    @if(optional($ponuda->analizaFiles->pluck('id') ?? collect())->count()) checked @endif>
                                 {{ $ponuda->poslovniPartner?->naziv }} ({{ $ponuda->created_at->format('d.m.Y') }})
                             </div>
                         </li>
@@ -50,7 +50,6 @@
                     <button type="submit" class="btn btn-success">Upload i poveži sa ponudama</button>
                 </form>
 
-                <!-- Prikaz već uploadovanih fajlova -->
                 @if($analize->count())
                     <h6 class="mt-3">Već uploadovani fajlovi:</h6>
                     <ul class="list-group">
@@ -59,7 +58,15 @@
                             <a href="https://drive.google.com/file/d/{{ $file->google_file_id }}/view" target="_blank">
                                 📄 {{ $file->filename }}
                             </a>
-                            <span class="badge bg-success">✅ Uploadovan</span>
+                            <div>
+                                @foreach($grupaPonude as $ponuda)
+                                    <label class="me-2">
+                                        <input type="checkbox" name="checked_files[{{ $file->id }}][]" value="{{ $ponuda->id }}"
+                                            @if(in_array($ponuda->id, $file->ponude->pluck('id')->toArray())) checked @endif>
+                                        {{ $ponuda->poslovniPartner?->naziv }}
+                                    </label>
+                                @endforeach
+                            </div>
                         </li>
                         @endforeach
                     </ul>
@@ -68,15 +75,17 @@
 
             <!-- Forma za odobravanje ponuda -->
             <div class="card-body">
-                <h5>Odobri ponude:</h5>
                 <form action="{{ route('ponude.odobri', [$tender->id, $grupa->id]) }}" method="POST">
                     @csrf
+                    <h6>Odobri ponude:</h6>
                     <ul class="list-group mb-3">
                         @foreach($grupaPonude as $ponuda)
                         <li class="list-group-item d-flex justify-content-between align-items-center">
-                            <span>{{ $ponuda->poslovniPartner?->naziv }} ({{ $ponuda->created_at->format('d.m.Y') }})</span>
-                            <input type="checkbox" name="odobrene_ponude[]" value="{{ $ponuda->id }}"
-                                {{ $ponuda->finalna === 'da' ? 'checked' : '' }}>
+                            <div>
+                                <input type="checkbox" name="odobrene_ponude[]" value="{{ $ponuda->id }}"
+                                    @if($ponuda->finalna == 'da') checked @endif>
+                                {{ $ponuda->poslovniPartner?->naziv }} ({{ $ponuda->created_at->format('d.m.Y') }})
+                            </div>
                         </li>
                         @endforeach
                     </ul>
