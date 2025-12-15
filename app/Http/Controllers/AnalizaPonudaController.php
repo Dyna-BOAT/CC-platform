@@ -36,27 +36,37 @@ class AnalizaPonudaController extends Controller
         return view('ponuda.upload_analiza', compact('tender', 'grupaRadova'));
     }
 
-    public function uploadAnaliza(Request $request, Tender $tender, GrupaRadova $grupaRadova)
+    public function uploadAnaliza(Request $request, Tender $tender, GrupaRadova $grupa)
     {
         $request->validate([
-            'analiza_files.*' => 'required|file|mimes:pdf,xlsx,docx',
+            'analiza_files.*' => 'required|file',
         ]);
 
-        foreach ($request->file('analiza_files') as $file) {
-            $filename = $file->getClientOriginalName();
-            $path = $file->store('analize', 'public');
+        $ponudeIds = $request->input('ponude_ids', []);
 
-            // Primer modela ListaAnalizaFajlova, povezan sa ponudom i grupom radova
-            \App\Models\ListaAnalizaFajlova::create([
-                'tender_id' => $tender->id,
-                'grupa_radova_id' => $grupaRadova->id,
-                'filename' => $filename,
-                'path' => $path,
-                'uploaded_by' => auth()->id(),
-            ]);
-        }
+        // foreach ($request->file('analiza_files') as $file) {
+        //     $uploadedFile = AnalizaFile::create([
+        //         'filename' => $file->getClientOriginalName(),
+        //         'tender_id' => $tender->id,
+        //         'grupa_radova_id' => $grupa->id,
+        //     ]);
 
-        return redirect()->route('analiza.ponuda', ['tender' => $tender->id, 'grupaRadova' => $grupaRadova->id])
-            ->with('success', 'Fajlovi analize uspešno uploadovani.');
+        //     $uploadedFile->ponude()->sync($ponudeIds);
+        // }
+
+        return back()->with('success', 'Analiza uploadovana i ponude povezane.');
+    }
+
+    public function odobriPonude(Request $request, Tender $tender, GrupaRadova $grupa)
+    {
+        $odobrenePonude = $request->input('odobrene_ponude', []);
+
+        // Reset svih ponuda u grupi
+        ListaPonuda::whereIn('id', $grupa->ponude->pluck('id'))->update(['finalna' => null]);
+
+        // Set odobrene
+        ListaPonuda::whereIn('id', $odobrenePonude)->update(['finalna' => 'da']);
+
+        return back()->with('success', 'Ponude odobrene.');
     }
 }

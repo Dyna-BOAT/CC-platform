@@ -6,7 +6,7 @@
 <div class="p-5 container" style="padding-top:5px !important;">
     <h3>Upit za ponudu - tender: {{ $tender->name }}</h3>
     <!-- proveri da li je ulogovan user ima ulogu referenet tehnicke pripreme i da li ne na communicationPlanu   -->
-    <a href="{{ route('lista-upita-ponuda', $tender->id) }}" class="btn btn-light btn-outline-dark btn-sm">Lista upita i ponuda</a>
+    <a href="{{ route('lista-upita-ponuda', $tender->id) }}" class="btn btn-light btn-outline-dark btn-sm"><small>Lista upita i ponuda</small></a>
 
     <form method="POST" action="{{ route('upit.sendMail', $tender) }}" enctype="multipart/form-data">
         @csrf
