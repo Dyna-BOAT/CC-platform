@@ -6,12 +6,9 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
-        Schema::table('ponuda_dokumenti', function (Blueprint $table) {
+        Schema::table('ponuda_dokuments', function (Blueprint $table) {
             $table->boolean('approved')->default(false);
         });
     }
@@ -21,7 +18,7 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('ponuda_dokumenti', function (Blueprint $table) {
+        Schema::table('ponuda_dokuments', function (Blueprint $table) {
             $table->dropColumn('approved');
         });
     }
