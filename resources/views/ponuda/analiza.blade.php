@@ -9,6 +9,8 @@
         @php
             $grupa = $grupeRadova->firstWhere('id', $grupaId);
             $grupaAnaliza = $analizaFiles[$grupaId] ?? collect();
+            $planItem = $planItems->firstWhere('grupa_radova_id', $grupaId);
+            $currentOdobrena = $planItem ? $planItem->odobrena_ponuda_id : null;
         @endphp
 
         <div class="card mb-4 shadow-sm">
@@ -32,22 +34,14 @@
                             <tr>
                                 <th>Ponudjač</th>
                                 <th>Datum</th>
-                                <th>Status</th>
                                 <th>Fajlovi (checkbox levo = analiza, desno = odobrena)</th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach($grupaPonude as $ponuda)
                             <tr>
-                                <td>{{ $ponuda->poslovniPartner?->naziv ?? $ponuda->naziv_ponudjaca ?? '-' }}</td>
+                                <td>{{ $ponuda->poslovniPartner?->naziv ?? $ponuda->naziv_ponudjaca ?? $ponuda->poslovni_partner_name ?? '-' }}</td>
                                 <td>{{ $ponuda->created_at->format('d.m.Y') }}</td>
-                                <td>
-                                    @if($ponuda->ponuda_odbijena == 'da')
-                                        <span class="badge bg-danger">Odbijena</span>
-                                    @else
-                                        <span class="badge bg-success">Razmatra se</span>
-                                    @endif
-                                </td>
                                 <td>
                                     @if($ponuda->documents->count())
                                         <ul class="list-unstyled m-0 p-0">
@@ -64,38 +58,18 @@
                                                     <a href="https://drive.google.com/file/d/{{ $doc->google_file_id }}/view" target="_blank">
                                                         {{ $doc->filename }}
                                                     </a>
-                                                    @if($grupaAnaliza->isNotEmpty())
+                                                    @if($grupa && $grupaAnaliza->isNotEmpty())
                                                         <span class="badge bg-info">Analiziran</span>
-                                                    @endif
-                                                    @if($ponuda->finalna === 'yes')
-                                                        <span class="badge bg-success">Odobren</span>
-                                                        @if($ponuda->odobrioUser)
-                                                            <small>od {{ $ponuda->odobrioUser->name }}</small>
-                                                        @endif
                                                     @endif
                                                 </div>
 
                                                 <!-- Checkbox za odobrenje -->
                                                 <input type="radio" class="form-check-input odobrena-checkbox"
-                                                       name="odobrene_ponude" value="{{ $ponuda->id }}"
-                                                       @if($ponuda->finalna === 'yes') checked @endif>
+                                                       name="odobrena_ponuda" value="{{ $ponuda->id }}"
+                                                       {{ $currentOdobrena == $ponuda->id ? 'checked' : '' }}>
                                             </li>
                                             @endforeach
                                         </ul>
-                                        @if($grupaAnaliza->isNotEmpty())
-                                        <div class="mt-2">
-                                            <strong>Analiza fajlovi:</strong>
-                                            <ul class="list-unstyled">
-                                                @foreach($grupaAnaliza as $analiza)
-                                                <li>
-                                                    <a href="https://drive.google.com/file/d/{{ $analiza->google_file_id }}/view" target="_blank">
-                                                        {{ $analiza->filename }}
-                                                    </a>
-                                                </li>
-                                                @endforeach
-                                            </ul>
-                                        </div>
-                                        @endif
                                     @else
                                         <span class="text-muted">Nema fajlova</span>
                                     @endif
@@ -107,7 +81,7 @@
 
                     <div class="mt-3">
                         <label>
-                            <input type="radio" name="odobrene_ponude" value="" @if(!collect($ponude)->contains('finalna', 'yes')) checked @endif>
+                            <input type="radio" name="odobrena_ponuda" value="0" {{ !$currentOdobrena ? 'checked' : '' }}>
                             Ne odobri nijednu ponudu
                         </label>
                     </div>

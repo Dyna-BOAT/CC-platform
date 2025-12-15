@@ -30,9 +30,10 @@ class AnalizaPonudaController extends Controller
         $grupeRadova = GrupaRadova::all();
         $vrstaRadova = VrstaRadova::all();       
         $analizaFiles = \App\Models\AnalizaFile::where('tender_id', $tenderId)->get()->groupBy('grupa_radova_id');
+        $planItems = \App\Models\PlanUgovaranja::where('tender_id', $tenderId)->get();
         // $ponude = ListaPonuda::all();
         // dd($ponude);
-        return view('ponuda.analiza', compact('ponude', 'tender', 'poslovniPartneri', 'grupeRadova', 'vrstaRadova', 'analizaFiles'));
+        return view('ponuda.analiza', compact('ponude', 'tender', 'poslovniPartneri', 'grupeRadova', 'vrstaRadova', 'analizaFiles', 'planItems'));
     }
     public function showUploadForm(Tender $tender, GrupaRadova $grupaRadova)
     {
@@ -73,14 +74,30 @@ class AnalizaPonudaController extends Controller
 
     public function odobriPonude(Request $request, Tender $tender, $grupaId = null)
     {
-        $odobrenePonude = $request->input('odobrene_ponude') ? [$request->input('odobrene_ponude')] : [];
+        $odobrenaPonudaId = $request->input('odobrena_ponuda');
+        if ($odobrenaPonudaId == 0) {
+            $odobrenaPonudaId = null;
+        }
 
-        // Reset svih ponuda u tenderu
-        ListaPonuda::where('tender_id', $tender->id)->update(['finalna' => 'ne', 'odobrio_user_id' => null]);
+        // Find the plan for the grupa
+        $plan = \App\Models\PlanUgovaranja::where('tender_id', $tender->id)
+            ->where('grupa_radova_id', $grupaId == 0 ? null : $grupaId)
+            ->first();
 
-        // Set odobrene
-        if (!empty($odobrenePonude) && !empty($odobrenePonude[0])) {
-            ListaPonuda::whereIn('id', $odobrenePonude)->update(['finalna' => 'yes', 'odobrio_user_id' => auth()->id()]);
+        if ($plan) {
+            $plan->update(['odobrena_ponuda_id' => $odobrenaPonudaId]);
+        }
+
+        // Reset finalna for ponude in the grupa
+        $ponudeInGrupa = ListaPonuda::where('tender_id', $tender->id)
+            ->where('grupa_radova_id', $grupaId == 0 ? null : $grupaId)
+            ->pluck('id');
+
+        ListaPonuda::whereIn('id', $ponudeInGrupa)->update(['finalna' => null, 'odobrio_user_id' => null]);
+
+        // Set odobrena
+        if ($odobrenaPonudaId) {
+            ListaPonuda::where('id', $odobrenaPonudaId)->update(['finalna' => 'yes', 'odobrio_user_id' => auth()->id()]);
         }
 
         return back()->with('success', 'Ponude odobrene.');
