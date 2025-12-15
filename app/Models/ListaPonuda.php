@@ -82,6 +82,14 @@ class ListaPonuda extends Model
             'lista_ponuda_id', 
             'vrsta_radova_id');   
     }
+    public function pozicijaRadova()
+    {
+        return $this->belongsToMany(
+            PozicijaRadova::class, 
+            'lista_ponuda_pozicije_radova', 
+            'lista_ponuda_id', 
+            'pozicija_radova_id'); 
+    }
     public function analizaFiles()
     {
         return $this->belongsToMany(AnalizaFile::class, 'analiza_file_ponuda', 'lista_ponuda_id', 'analiza_file_id');

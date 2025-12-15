@@ -148,8 +148,12 @@ class ListaPonudaController extends Controller
             return back()->with('error', 'Greška pri kreiranju ponude: ' . $e->getMessage());
         }
 
-        $lista->vrstaRadova()->sync($vrstaIds);
-        $lista->pozicijaRadova()->sync($pozicijaIds);
+        if (!empty($vrstaIds)) {
+            $lista->vrstaRadova()->sync($vrstaIds);
+        }
+        if (!empty($pozicijaIds)) {
+            $lista->pozicijaRadova()->sync($pozicijaIds);
+        }
 
         $docs = TenderDocument::whereIn('id', $request->existing_docs ?? [])->get();
 
