@@ -3,119 +3,89 @@
 
 @section('content')
 <div class="container mt-4">
-    <h3>Lista poslatih upita za ponudu - tender {{ $tender->name }}</h3>
 
-    <table class="table table-striped table-bordered align-middle mt-3">
-        <thead class="table-dark">
-            <tr>
-                <th>Naziv ponuđača</th>
-                <th>Datum slanja</th>
-                <th>Status</th>
-                <th>Kategorija radova</th>
-                <th>Dokumenti</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach($ponude as $ponuda)
-            <tr>
-                <td>{{ $ponuda->poslovniPartner?->naziv ?? '-' }}</td>
-                <td>{{ $ponuda->created_at->format('d-m-Y') ?? '-' }}</td>
-                <td>
-                    @if($ponuda->ponuda_odbijena == 'da')
-                        <span class="badge bg-danger">Odbijena</span>
-                    @elseif($ponuda->ponuda_odbijena == 'ne')
-                        <span class="badge bg-success">Razmatra se</span>
+    <!-- GRUPISANE PONUDE PO GRUPAMA RADOVA -->
+    @foreach($ponude->groupBy('grupa_radova_id') as $grupaId => $grupaPonude)
+        @php
+            $grupa = $grupeRadova->firstWhere('id', $grupaId);
+        @endphp
+
+        <div class="card mb-4 shadow-sm">
+            <div class="card-header bg-dark text-white">
+                <strong>
+                    @if($grupa)
+                        {{ $grupa->sifra }} - {{ $grupa->naziv }}
                     @else
-                        <span class="badge bg-secondary">N/A</span>
+                        ❗ Nema kategorije
                     @endif
-                </td>
-                <td>
-                    <div class="d-flex flex-wrap gap-1">
-                        @if($ponuda->grupaRadova)
-                            <span class="badge bg-secondary text-white small">
-                                {{ $ponuda->grupaRadova?->sifra }} {{ $ponuda->grupaRadova?->naziv }}
-                            </span>
-                        @endif
+                    — Analiza fajlova i odobrenja
+                </strong>
+            </div>
 
-                        @if($ponuda->vrstaRadova->count())
-                            @foreach($ponuda->vrstaRadova as $vrsta)
-                                <span class="badge bg-success text-white small">
-                                    {{ $vrsta->sifra }} {{ $vrsta->naziv }}
-                                </span>
-                            @endforeach
-                        @endif
+            <div class="card-body p-0">
+                <table class="table table-bordered m-0">
+                    <thead class="table-secondary">
+                        <tr>
+                            <th>Ponudjač</th>
+                            <th>Datum</th>
+                            <th>Status</th>
+                            <th>Fajlovi (checkbox levo = analiza, desno = odobrena)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach($grupaPonude as $ponuda)
+                        <tr>
+                            <td>{{ $ponuda->poslovniPartner?->naziv ?? '-' }}</td>
+                            <td>{{ $ponuda->created_at->format('d.m.Y') }}</td>
+                            <td>
+                                @if($ponuda->ponuda_odbijena == 'da')
+                                    <span class="badge bg-danger">Odbijena</span>
+                                @else
+                                    <span class="badge bg-success">Razmatra se</span>
+                                @endif
+                            </td>
+                            <td>
+                                @if($ponuda->documents->count())
+                                    <ul class="list-unstyled m-0 p-0">
+                                        @foreach($ponuda->documents as $doc)
+                                        <li class="d-flex justify-content-between align-items-center mb-1">
+                                            <div class="d-flex align-items-center gap-2">
+                                                <!-- Checkbox za analizu -->
+                                                <input type="checkbox" class="form-check-input analiza-checkbox" 
+                                                       name="analiza_files[]" value="{{ $doc->id }}"
+                                                       data-ponuda="{{ $ponuda->id }}">
 
-                        @if($ponuda->pozicijaRadova?->count())
-                            @foreach($ponuda->pozicijaRadova as $pozicija)
-                                <span class="badge bg-warning text-dark small">
-                                    {{ $pozicija->sifra }} {{ $pozicija->naziv }}
-                                </span>
-                            @endforeach
-                        @endif
-                    </div>
-                </td>
-                <td>
-                    @if($ponuda->documents && $ponuda->documents->count())
-                    <ul class="list-group mb-0">
-                        @foreach($ponuda->documents as $doc)
-                        <li class="list-group-item d-flex align-items-center justify-content-start gap-2">
-                            <!-- Checkbox za analizu -->
-                            <input type="checkbox" class="analiza-checkbox" 
-                                   data-ponuda-id="{{ $ponuda->id }}" 
-                                   data-doc-id="{{ $doc->id }}">
+                                                <!-- Naziv fajla sa linkom -->
+                                                <a href="https://drive.google.com/file/d/{{ $doc->google_file_id }}/view" target="_blank">
+                                                    {{ $doc->filename }}
+                                                </a>
+                                            </div>
 
-                            <!-- Link fajla -->
-                            <a href="https://drive.google.com/file/d/{{ $doc->google_file_id }}/view" target="_blank" class="flex-grow-1">
-                                📄 {{ $doc->filename }}
-                            </a>
-
-                            <!-- Checkbox za odobrenje -->
-                            <input type="checkbox" class="odobrena-checkbox" 
-                                   data-ponuda-id="{{ $ponuda->id }}" 
-                                   data-doc-id="{{ $doc->id }}" 
-                                   @if($doc->finalna === 'da') checked @endif>
-                        </li>
+                                            <!-- Checkbox za odobrenje -->
+                                            <input type="checkbox" class="form-check-input odobrena-checkbox"
+                                                   name="odobrene_files[]" value="{{ $doc->id }}"
+                                                   @if($ponuda->finalna === 'da') checked @endif>
+                                        </li>
+                                        @endforeach
+                                    </ul>
+                                @else
+                                    <span class="text-muted">Nema fajlova</span>
+                                @endif
+                            </td>
+                        </tr>
                         @endforeach
-                    </ul>
-                    @else
-                        <span class="text-muted">Nema fajlova</span>
-                    @endif
-                </td>
-            </tr>
-            @endforeach
-        </tbody>
-    </table>
+                    </tbody>
+                </table>
+            </div>
 
-    {{ $ponude->links('pagination.custom') }}
+        </div>
+    @endforeach
+
 </div>
 
 <style>
-    th, td {
-        padding: 0.4rem !important;
+    td, th {
         vertical-align: middle;
     }
-    .list-group-item {
-        padding: 0.4rem 0.5rem;
-    }
 </style>
-
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    // Ovde JS kasnije može da skuplja id-jeve checked fajlova i popuni forme za submit
-    const analizaCheckboxes = document.querySelectorAll('.analiza-checkbox');
-    const odobrenaCheckboxes = document.querySelectorAll('.odobrena-checkbox');
-
-    analizaCheckboxes.forEach(cb => {
-        cb.addEventListener('change', function() {
-            console.log('Analiza checkbox changed:', cb.dataset.ponudaId, cb.dataset.docId, cb.checked);
-        });
-    });
-
-    odobrenaCheckboxes.forEach(cb => {
-        cb.addEventListener('change', function() {
-            console.log('Odobrena checkbox changed:', cb.dataset.ponudaId, cb.dataset.docId, cb.checked);
-        });
-    });
-});
-</script>
 @endsection
