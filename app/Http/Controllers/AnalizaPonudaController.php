@@ -75,7 +75,7 @@ class AnalizaPonudaController extends Controller
     {
         $odobrenePonude = $request->input('odobrene_ponude') ? [$request->input('odobrene_ponude')] : [];
 
-        if (!empty($odobrenePonude)) {
+        if (!empty($odobrenePonude) && !empty($odobrenePonude[0])) {
             $selectedPonuda = ListaPonuda::find($odobrenePonude[0]);
             $partnerId = $selectedPonuda->poslovni_partner_id;
 
@@ -84,6 +84,9 @@ class AnalizaPonudaController extends Controller
 
             // Set odobrene za partnera
             ListaPonuda::where('tender_id', $tender->id)->where('poslovni_partner_id', $partnerId)->update(['finalna' => 'yes', 'odobrio_user_id' => auth()->id()]);
+        } else {
+            // Reset svih ponuda u tenderu
+            ListaPonuda::where('tender_id', $tender->id)->update(['finalna' => 'ne', 'odobrio_user_id' => null]);
         }
 
         return back()->with('success', 'Ponude odobrene.');

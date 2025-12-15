@@ -105,6 +105,13 @@
                         </tbody>
                     </table>
 
+                    <div class="mt-3">
+                        <label>
+                            <input type="radio" name="odobrene_ponude" value="" @if(!collect($ponude)->contains('finalna', 'yes')) checked @endif>
+                            Ne odobri nijednu ponudu
+                        </label>
+                    </div>
+
                     <div class="mt-3 d-flex justify-content-between">
                         @if($grupaAnaliza->isNotEmpty())
                         <div>
