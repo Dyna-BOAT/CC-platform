@@ -3,6 +3,7 @@
 namespace App\Imports;
 
 use App\Models\DinamikaIzvodjenja;
+use App\Models\Kategorije\GrupaRadova;
 use App\Models\Kategorije\PozicijaRadova;
 use Illuminate\Support\Carbon;
 use Maatwebsite\Excel\Concerns\ToModel;
@@ -27,6 +28,8 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
             $pozicija = PozicijaRadova::with('vrsta.grupa')
                 ->where('sifra', $row['sifra'])
                 ->first();
+            
+           
                 // dd($pozicija->vrsta->id);
 
             if (!$pozicija) return null;
@@ -41,7 +44,7 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
             'tender_id' => $this->extra['tender_id'] ?? null,
             'user_id' => $this->extra['user_id'] ?? null,
             'plan_ugovaranja_id' => $this->extra['plan_ugovaranja_id'] ?? null,
-            'grupa_radova_id'=> $pozicija->grupa->id ?? null,
+            'grupa_radova_id'=> $pozicija->vrsta->grupa->id ?? null,
             'vrsta_radova_id' => $pozicija->vrsta->id ?? null,
             'pozicija_radova_id' => $pozicija->id ?? null,
             'opis' => $row['activity'] ?? null,

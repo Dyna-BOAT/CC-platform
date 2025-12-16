@@ -46,6 +46,9 @@
                     @if(auth()->user()->hasAnyRole(['admin','superadmin', 'izvrsni direktor', 'tehnicki direktor', 'direktor', 'Project Manager']))
                     <a href="{{ route('plan-ugovaranja-projekta', $project) }}" class="btn btn-outline-dark btn-sm"><small>Plan (pod)ugovaranja</small></a>
                     @endif
+                    @if(auth()->user()->hasAnyRole(['admin','superadmin', 'izvrsni direktor', 'tehnicki direktor', 'direktor', 'Project Manager']))
+                    <a href="{{ route('plan-nabavka.project.show', $project) }}" class="btn btn-outline-dark btn-sm"><small>Plan nabavke</small></a>
+                    @endif
                     
                     <!-- Matrica komunikacije i Finansije -->
                     <a href="{{ route('projects.communication-plan', $project->id) }}" class="btn btn-outline-dark btn-sm"><small>Matrica komunikacije</small></a>
