@@ -53,22 +53,36 @@ class PlanUgovaranjaController extends Controller
     public function index(Project $project)
     {
         $project = Project::find($project->id);
+
         $maxVerzija = PlanUgovaranja::where('project_id', $project->id)
             ->max('verzija_dinamike_br');
+
         $planUgovaranja = PlanUgovaranja::where('project_id', $project->id)
-            ->with('grupaRadova', 'vrstaRadova', 'pozicijaRadova')
+            ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova'])
             ->get();
+
         $odobrenaPonuda = ListaPonuda::where('project_id', $project->id)
             ->where('finalna', 'yes')
-            ->with('poslovniPartner', 'grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'documents')
+            ->with(['poslovniPartner', 'grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'documents'])
             ->get();
+
+        // Mapiraj planove na njihove odobrene ponude
         $planPonudeMap = $planUgovaranja->mapWithKeys(function ($plan) use ($odobrenaPonuda) {
             $matching = $odobrenaPonuda->filter(function ($ponuda) use ($plan) {
+                // Grupa radova mora da se poklapa
                 if ($ponuda->grupa_radova_id != $plan->grupa_radova_id) return false;
 
-                if ($plan->vrsta_radova_id && !$ponuda->vrstaRadova->pluck('id')->contains($plan->vrsta_radova_id)) return false;
+                // Vrsta radova - ako plan ima postavljeno, ponuda mora da sadrži tu vrstu
+                if ($plan->vrsta_radova_id) {
+                    $vrstePonude = $ponuda->vrstaRadova->pluck('id')->toArray();
+                    if (!in_array($plan->vrsta_radova_id, $vrstePonude)) return false;
+                }
 
-                if ($plan->pozicija_radova_id && !$ponuda->pozicijaRadova->pluck('id')->contains($plan->pozicija_radova_id)) return false;
+                // Pozicija radova - ako plan ima postavljeno, ponuda mora da sadrži tu poziciju
+                if ($plan->pozicija_radova_id) {
+                    $pozicijePonude = $ponuda->pozicijaRadova->pluck('id')->toArray();
+                    if (!in_array($plan->pozicija_radova_id, $pozicijePonude)) return false;
+                }
 
                 return true;
             });
@@ -81,9 +95,10 @@ class PlanUgovaranjaController extends Controller
             'project',
             'maxVerzija',
             'odobrenaPonuda',
-            'planPonudeMap'  // prosledi i mapu u Blade
+            'planPonudeMap'
         ));
     }
+
 
     public function show(Project $project)
     {

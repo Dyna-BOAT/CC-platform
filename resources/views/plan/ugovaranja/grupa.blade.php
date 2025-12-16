@@ -146,26 +146,6 @@
             <button type="button" class="btn btn-secondary btn-outline-light btn-sm">Analiza</button>
             <small>Verzija dinamike: {{ $item->verzija_dinamike_br ?? 'N/A' }}</small>
         </td>
-                 @if($matchingPonude->isNotEmpty())
-                <table class="table table-sm table-bordered">
-                    <thead>
-                        <tr>
-                            <th>Ponudjač</th>
-                            <th>Vrednost radova</th>
-                            <th>Datum</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach($matchingPonude as $ponuda)
-                        <tr>
-                            <td>{{ $ponuda->poslovniPartner?->naziv ?? $ponuda->naziv_ponudjaca }}</td>
-                            <td>{{ $ponuda->vrednost_radova }}</td>
-                            <td>{{ $ponuda->created_at->format('d.m.Y') }}</td>
-                        </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-                @endif
     </tr>
 </div>
 <!-- Modali za ponude -->
@@ -177,169 +157,26 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
-               
-                <div class="row g-3">
-                    <div class="col-md-3">
-                        <label>Vrsta obračuna</label>
-                        <input type="text" class="form-control modalField" data-target="vrsta_obracuna" value="{{ $item->vrsta_obracuna }}">
-                    </div>
-                    <div class="col-md-3">
-                        <label>Ponuda poslata</label>
-                        <input type="date" class="form-control modalField" data-target="ponuda_poslata" value="{{ $item->ponuda_poslata }}">
-                    </div>
-                    <div class="col-md-3">
-                        <label>Ponuda odbijena</label>
-                        <input type="date" class="form-control modalField" data-target="ponuda_odbijena" value="{{ $item->ponuda_odbijena }}">
-                    </div>
-                    <div class="col-3">
-                        <label>Evoluacija ponude</label>
-                        <div class="evolContainer">
-                            @php
-                            $dates = json_decode($item->evoluacija_ponude) ?? [];
-                            @endphp
-                            @if(!empty($dates))
-                            @foreach($dates as $d)
-                            <div class="input-group mb-2">
-                                <input type="date" class="form-control evol_input" value="{{ $d }}">
-                                <button type="button" class="btn btn-success btn-sm addEvolDate">+</button>
-                            </div>
-                            @endforeach
-                            @else
-                            <div class="input-group mb-2">
-                                <input type="date" class="form-control evol_input">
-                                <button type="button" class="btn btn-success btn-sm addEvolDate">+</button>
-                            </div>
-                            @endif
-                        </div>
-                    </div>
-                    <div class="col-md-3">
-                        <label>Finalno prihvatanje ponude</label>
-                        <input type="date" class="form-control modalField" data-target="finalno_prihvatanje_ponude" value="{{ $item->finalno_prihvatanje_ponude }}">
-                    </div>
-                    <div class="col-md-3">
-                        <label>Vrednost radova</label>
-                        <input type="integer" class="form-control modalField" data-target="vrednost_radova" value="{{ $item->vrednost_radova }}">
-                    </div>
-                    <div class="col-md-6">
-                        <label>Dinamika plaćanja</label>
-                        <input type="text" class="form-control modalField" data-target="dinamika_placanja" value="{{ $item->dinamika_placanja }}">
-                    </div>
-                    <div class="col-6">
-                        <label>Napomene</label>
-                        <textarea class="form-control modalField" data-target="napomene">{{ $item->napomene }}</textarea>
-                    </div>
-                    <div class="col-6">
-                        <label>Nominovani podizvođači</label>
-                        <textarea class="form-control modalField" data-target="nominovani_podizvodjaci">{{ $item->nominovani_podizvodjaci }}</textarea>
-                    </div>
-                    <div class="col-12">
-                        <label>Odobren dokument ponude</label>
-                        @php
-                        $matchingDocuments = $item->grupaRadova ? \App\Models\ListaPonuda::where('grupa_radova_id', $item->grupa_radova_id)->where('tender_id', $project->tender_id ?? 0)->with('documents')->get()->pluck('documents')->flatten() : collect();
-                        @endphp
-                        <select name="items[{{ $index }}][odobrena_document_id]" class="form-select">
-                            <option value="">Izaberi odobren dokument</option>
-                            @foreach($matchingDocuments as $doc)
-                            <option value="{{ $doc->id }}" {{ $item->odobrena_document_id == $doc->id ? 'selected' : '' }}>
-                                {{ $doc->ponuda->poslovniPartner?->naziv ?? $doc->poslovni_partner_name ?? $doc->ponuda->naziv_ponudjaca ?? '-' }} - {{ $doc->filename }}
-                            </option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div class="col-12">
-                        <label>Tekst email upita kooperantima</label>
-                        <textarea class="form-control" rows="4">Poštovani, šaljemo vam upit za dostavu ponude za radove iz grupe: {{ $item->grupa_radova }}. Molimo vas da nam dostavite vašu ponudu u što kraćem roku. Hvala unapred. Srdačan pozdrav, STRUCTURA CONCEPT d.o.o.</textarea>
-                        <div class="mt-2 col-6">
-                            <label>Dokumenti za upit</label>
-                            upload vise dokumenata za slanje kooperantima
+                @php
+                $matchingPonude = $planPonudeMap[$item->id] ?? collect();
+                @endphp
 
-                            <div id="dokumentiContainer{{ $index }}">
-                                @php $docs = json_decode($item->dokumenti_upit) ?? []; @endphp
-                                @if(!empty($docs))
-                                @foreach($docs as $d)
-                                <div class="existing-doc input-group mb-2">
-                                    <a href="{{ asset($d) }}" target="_blank" class="form-control form-control-sm">{{ basename($d) }}</a>
-                                    <input type="hidden" name="items[{{ $index }}][existing_dokumenti][]" value="{{ $d }}">
-                                    <button type="button" class="btn btn-danger btn-sm removeExistingDoc">Ukloni</button>
-                                </div>
-                                @endforeach
-                                @endif
-                            </div>
+                @if($matchingPonude->isEmpty())
+                <p>Nema odobrenih ponuda za ovaj plan.</p>
+                @else
+                @foreach($matchingPonude as $ponuda)
 
-                            <div id="newDocsWrapper{{ $index }}">
-                                <div class="input-group mb-2">
-                                    <input type="file" name="items[{{ $index }}][dokumenti_upit][]" class="form-control form-control-sm">
-                                    <button type="button" class="btn btn-success btn-sm" id="addDocBtn{{ $index }}">+</button>
-                                </div>
-                            </div>
-                        </div>
-
-                        <script>
-                            document.addEventListener('DOMContentLoaded', function() {
-                                var addBtn = document.getElementById('addDocBtn{{ $index }}');
-                                var wrapper = document.getElementById('newDocsWrapper{{ $index }}');
-                                var existingContainer = document.getElementById('dokumentiContainer{{ $index }}');
-
-                                if (addBtn) {
-                                    addBtn.addEventListener('click', function() {
-                                        var div = document.createElement('div');
-                                        div.className = 'input-group mb-2';
-                                        div.innerHTML = '<input type="file" name="items[{{ $index }}][dokumenti_upit][]" class="form-control form-control-sm"> <button type="button" class="btn btn-danger btn-sm removeDocBtn">-</button>';
-                                        wrapper.appendChild(div);
-                                    });
-                                }
-
-                                // remove newly added file input
-                                wrapper.addEventListener('click', function(e) {
-                                    if (e.target.classList.contains('removeDocBtn')) {
-                                        e.target.closest('.input-group').remove();
-                                    }
-                                });
-
-                                // remove existing document row (removes hidden input too)
-                                if (existingContainer) {
-                                    existingContainer.addEventListener('click', function(e) {
-                                        if (e.target.classList.contains('removeExistingDoc')) {
-                                            e.target.closest('.existing-doc').remove();
-                                        }
-                                    });
-                                }
-                            });
-                        </script>
-                    </div>
-                    @php
-                    $matchingPonude = isset($odobrenaPonuda) ? $odobrenaPonuda->filter(function($ponuda) use ($item) {
-                    if ($ponuda->grupa_radova_id != $item->grupa_radova_id) return false;
-                    if ($item->vrsta_radova_id && !$ponuda->vrstaRadova->pluck('id')->contains($item->vrsta_radova_id)) return false;
-                    if ($item->pozicija_radova_id && !$ponuda->pozicijaRadova->pluck('id')->contains($item->pozicija_radova_id)) return false;
-                    return true;
-                    }) : collect();
-                    @endphp
-                    @if($matchingPonude->isNotEmpty())
-                    <div class="col-12 mt-4">
-                        <h6>Odobrene ponude</h6>
-                        <table class="table table-sm table-bordered">
-                            <thead>
-                                <tr>
-                                    <th>Ponudjač</th>
-                                    <th>Vrednost radova</th>
-                                    <th>Datum</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach($matchingPonude as $ponuda)
-                                <tr>
-                                    <td>{{ $ponuda->poslovniPartner?->naziv ?? $ponuda->naziv_ponudjaca }}</td>
-                                    <td>{{ $ponuda->vrednost_radova }}</td>
-                                    <td>{{ $ponuda->created_at->format('d.m.Y') }}</td>
-                                </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-                    @endif
-                    <button type="button" class="btn btn-primary btn-sm">Pošalji upite kooperantima</button>
-                </div>
+                <td>{{ $ponuda->poslovniPartner?->naziv ?? $ponuda->naziv_ponudjaca }}</td>
+                <td>{{ $ponuda->vrednost_radova }}</td>
+                <td>{{ $ponuda->created_at->format('d.m.Y') }}</td>
+                <td>
+                    @foreach($ponuda->documents as $doc)
+                    <a href="{{ asset($doc->path ?? '#') }}" target="_blank">{{ $doc->filename }}</a><br>
+                    @endforeach
+                </td>
+                </tr>
+                @endforeach
+                @endif
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary closeModal" data-bs-dismiss="modal">Zatvori</button>
