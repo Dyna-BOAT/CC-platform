@@ -106,10 +106,10 @@
         <td>
             <small>Opis angažovanja</small>
             <input type="text"
-            name="items[{{ $index }}][vrsta_angazovanja]"
-            value="{{ $item->vrsta_angazovanja }}"
-            class="form-control form-control-sm"
-            data-toggle="tooltip" data-placement="top" title="M Materijal, R Rad, MR Materijal i rad">
+                name="items[{{ $index }}][vrsta_angazovanja]"
+                value="{{ $item->vrsta_angazovanja }}"
+                class="form-control form-control-sm"
+                data-toggle="tooltip" data-placement="top" title="M Materijal, R Rad, MR Materijal i rad">
         </td>
         <td>
             <small>Dinamika plaćanja</small>
@@ -122,14 +122,14 @@
         <td colspan="1">
             <small>Kooperanti za slanje upita:</small>
             <textarea name="items[{{ $index }}][nominovani_kooperanti]" class="form-control form-control-sm nominovani"
-            @if($isDirector || ($krajnjiDatum && $krajnjiDatum->gte($today))) disabled @endif
+                @if($isDirector || ($krajnjiDatum && $krajnjiDatum->gte($today))) disabled @endif
             >{{ $item->nominovani_kooperanti }}</textarea>
         </td>
         <td colspan="1">
             <div>
                 <label class="form-label">Predlog podizvođača:</label>
                 <input type="text" class="form-control userSearch komitentSearch" placeholder="Unesi ime ili email." autocomplete="off"
-                @if($isDirector || ($krajnjiDatum && $krajnjiDatum->gte($today))) disabled @endif
+                    @if($isDirector || ($krajnjiDatum && $krajnjiDatum->gte($today))) disabled @endif
                 />
             </div>
         </td>
@@ -138,12 +138,13 @@
             <input type="text" name="items[{{ $index }}][kooperant]" class="form-control form-control-sm" value="{{ $item->kooperant ?? '' }}">
         </td>
     </tr>
-    
+
     <tr class="card-row" data-grupa="{{ $item->grupa_radova }} {{ $item->kooperant }}" data-status="{{ $item->status }}">
         <td colspan="6" class="text-center">
             <!-- <button type="button" class="btn btn-secondary btn-outline-light btn-sm">Posalji upite</button> -->
             <button type="button" class="btn btn-secondary btn-outline-light btn-sm" data-bs-toggle="modal" data-bs-target="#offerModal{{ $index }}">Odobrena Ponuda</button>
             <button type="button" class="btn btn-secondary btn-outline-light btn-sm">Analiza</button>
+
             <small>Verzija dinamike: {{ $item->verzija_dinamike_br ?? 'N/A' }}</small>
         </td>
     </tr>
@@ -157,6 +158,26 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
+                @if($matchingPonude->isNotEmpty())
+                <table class="table table-sm table-bordered">
+                    <thead>
+                        <tr>
+                            <th>Ponudjač</th>
+                            <th>Vrednost radova</th>
+                            <th>Datum</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach($matchingPonude as $ponuda)
+                        <tr>
+                            <td>{{ $ponuda->poslovniPartner?->naziv ?? $ponuda->naziv_ponudjaca }}</td>
+                            <td>{{ $ponuda->vrednost_radova }}</td>
+                            <td>{{ $ponuda->created_at->format('d.m.Y') }}</td>
+                        </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+                @endif
                 <div class="row g-3">
                     <div class="col-md-3">
                         <label>Vrsta obračuna</label>
@@ -288,10 +309,10 @@
                     </div>
                     @php
                     $matchingPonude = isset($odobrenaPonuda) ? $odobrenaPonuda->filter(function($ponuda) use ($item) {
-                        if ($ponuda->grupa_radova_id != $item->grupa_radova_id) return false;
-                        if ($item->vrsta_radova_id && !$ponuda->vrstaRadova->pluck('id')->contains($item->vrsta_radova_id)) return false;
-                        if ($item->pozicija_radova_id && !$ponuda->pozicijaRadova->pluck('id')->contains($item->pozicija_radova_id)) return false;
-                        return true;
+                    if ($ponuda->grupa_radova_id != $item->grupa_radova_id) return false;
+                    if ($item->vrsta_radova_id && !$ponuda->vrstaRadova->pluck('id')->contains($item->vrsta_radova_id)) return false;
+                    if ($item->pozicija_radova_id && !$ponuda->pozicijaRadova->pluck('id')->contains($item->pozicija_radova_id)) return false;
+                    return true;
                     }) : collect();
                     @endphp
                     @if($matchingPonude->isNotEmpty())
