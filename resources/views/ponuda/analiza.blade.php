@@ -21,7 +21,7 @@
                     @else
                         ❗ Nema kategorije
                     @endif
-                    — Analiza i odobrenje fajlova
+                    — Analiza i odobrenje Ponude
                 </strong>
             </div>
 
