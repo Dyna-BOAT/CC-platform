@@ -111,4 +111,28 @@ class PlanUgovaranja extends Model
 
         $this->save();
     }
+
+
+    public function approvedPonudaDokument()
+    {
+        return PonudaDokument::where('approved', true)
+            ->whereHas('ponuda', function ($q) {
+
+                $q->where('grupa_radova_id', $this->grupa_radova_id);
+
+                if ($this->vrsta_radova_id) {
+                    $q->whereHas('vrstaRadova', function ($q2) {
+                        $q2->where('vrsta_radova_id', $this->vrsta_radova_id);
+                    });
+                }
+
+                if ($this->pozicija_radova_id) {
+                    $q->whereHas('pozicijaRadova', function ($q3) {
+                        $q3->where('pozicija_radova_id', $this->pozicija_radova_id);
+                    });
+                }
+            })
+            ->latest()
+            ->first();
+    }
 }

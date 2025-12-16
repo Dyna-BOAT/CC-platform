@@ -152,7 +152,17 @@
 
                 <div class="td-item flex-full text-center">
                     <button type="button" class="btn btn-light btn-outline-secondary btn-sm">Lista Ponuda i Upita</button>
-                    <button type="button" class="btn btn-secondary btn-outline-light btn-sm">Odobrena Ponuda</button>
+                    <button type="button" class="btn btn-secondary btn-outline-light btn-sm">@php
+                        $doc = $plan->approvedPonudaDokument();
+                        @endphp
+
+                        @if($doc)
+                        <a href="{{ asset($doc->path) }}" target="_blank">
+                            {{ $doc->filename ?? 'Odobrena ponuda' }}
+                        </a>
+                        @else
+                        <span class="text-muted">—</span>
+                        @endif</button>
                     <button type="button" class="btn btn-secondary btn-outline-light btn-sm" data-bs-toggle="modal" data-bs-target="#offerModal{{ $index }}">Posalji Upite</button>
                     <button type="button" class="btn btn-secondary btn-outline-light btn-sm">Analiza</button>
                     <small>Verzija dinamike: {{ $item->verzija_dinamike_br ?? 'N/A' }}</small>
