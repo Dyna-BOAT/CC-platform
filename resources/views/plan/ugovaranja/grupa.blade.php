@@ -3,7 +3,7 @@
     @php
     $matchingPonude = $odobrenaPonuda ?? collect();
     @endphp
-    <tr class="card-row" data-grupa="{{ $item->grupa_radova }} {{ $item->kooperant }}" data-status="{{ $item->status }}">
+    <tr class="card-row" data-grupa="{{ items[{{ $index }}][grupa_radova] }} {{ items[{{ $index }}][grupa_radova][kooperant] }}" data-status="{{ $item->status }}">
         <input type="text" name="items[{{ $index }}][plan_id]" value="{{ $item->id }}" hidden />
         <td rowspan="4" class="text-center align-middle">{{ $item->id }}</td>
         <td>
