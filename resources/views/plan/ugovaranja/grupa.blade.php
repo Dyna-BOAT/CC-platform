@@ -146,9 +146,7 @@
             <button type="button" class="btn btn-secondary btn-outline-light btn-sm">Analiza</button>
             <small>Verzija dinamike: {{ $item->verzija_dinamike_br ?? 'N/A' }}</small>
         </td>
-    </tr>
-    <tr>ODOBRENA PONUDA
-         @if($matchingPonude->isNotEmpty())
+                 @if($matchingPonude->isNotEmpty())
                 <table class="table table-sm table-bordered">
                     <thead>
                         <tr>
