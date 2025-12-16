@@ -38,53 +38,53 @@ class PlanUgovaranjaController extends Controller
         ), 'plan_ugovaranja.xlsx');
     }
 
-    // public function index(Project $project)
-    // {
-    //     $project = Project::find($project->id);
-    //     $maxVerzija = PlanUgovaranja::where('project_id', $project->id)
-    //         ->max('verzija_dinamike_br');
-    //     $planUgovaranja = PlanUgovaranja::where('project_id', $project->id)->with('grupaRadova', 'vrstaRadova', 'pozicijaRadova')->get();
-
-    //     $odobrenaPonuda = ListaPonuda::where('project_id', $project->id)->where('finalna', 'yes')->with('poslovniPartner', 'grupaRadova', 'vrstaRadova', 'pozicijaRadova')->get();
-
-    //     return view('plan.ugovaranja.karticni_prikaz', compact('planUgovaranja', 'project', 'maxVerzija', 'odobrenaPonuda'));
-    // }
-
     public function index(Project $project)
     {
         $project = Project::find($project->id);
-
         $maxVerzija = PlanUgovaranja::where('project_id', $project->id)
             ->max('verzija_dinamike_br');
+        $planUgovaranja = PlanUgovaranja::where('project_id', $project->id)->with('grupaRadova', 'vrstaRadova', 'pozicijaRadova')->get();
 
-        $planUgovaranja = PlanUgovaranja::where('project_id', $project->id)
-            ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova'])
-            ->get();
+        $odobrenaPonuda = ListaPonuda::where('project_id', $project->id)->where('finalna', 'yes')->with('poslovniPartner', 'grupaRadova', 'vrstaRadova', 'pozicijaRadova')->get();
 
-        $odobrenaPonuda = ListaPonuda::where('project_id', $project->id)
-            ->where('finalna', 'yes')
-            ->with(['poslovniPartner', 'grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'documents'])
-            ->get();
-
-        $planPonudeMap = $planUgovaranja->mapWithKeys(function ($plan) use ($odobrenaPonuda) {
-            $matching = $odobrenaPonuda->filter(function ($ponuda) use ($plan) {
-                return ($ponuda->grupa_radova == $plan->grupaRadova->naziv ?? '')
-                    && ($plan->vrstaRadova->naziv ? in_array($plan->vrstaRadova->naziv, $ponuda->vrstaRadova->pluck('naziv')->toArray()) : true)
-                    && ($plan->pozicijaRadova->naziv ? in_array($plan->pozicijaRadova->naziv, $ponuda->pozicijaRadova->pluck('naziv')->toArray()) : true);
-            });
-            return [$plan->id => $matching];
-        });
-
-
-
-        return view('plan.ugovaranja.karticni_prikaz', compact(
-            'planUgovaranja',
-            'project',
-            'maxVerzija',
-            'odobrenaPonuda',
-            'planPonudeMap'
-        ));
+        return view('plan.ugovaranja.karticni_prikaz', compact('planUgovaranja', 'project', 'maxVerzija', 'odobrenaPonuda'));
     }
+
+    // public function index(Project $project)
+    // {
+    //     $project = Project::find($project->id);
+
+    //     $maxVerzija = PlanUgovaranja::where('project_id', $project->id)
+    //         ->max('verzija_dinamike_br');
+
+    //     $planUgovaranja = PlanUgovaranja::where('project_id', $project->id)
+    //         ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova'])
+    //         ->get();
+
+    //     $odobrenaPonuda = ListaPonuda::where('project_id', $project->id)
+    //         ->where('finalna', 'yes')
+    //         ->with(['poslovniPartner', 'grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'documents'])
+    //         ->get();
+
+    //     $planPonudeMap = $planUgovaranja->mapWithKeys(function ($plan) use ($odobrenaPonuda) {
+    //         $matching = $odobrenaPonuda->filter(function ($ponuda) use ($plan) {
+    //             return ($ponuda->grupa_radova == $plan->grupaRadova->naziv ?? '')
+    //                 && ($plan->vrstaRadova->naziv ? in_array($plan->vrstaRadova->naziv, $ponuda->vrstaRadova->pluck('naziv')->toArray()) : true)
+    //                 && ($plan->pozicijaRadova->naziv ? in_array($plan->pozicijaRadova->naziv, $ponuda->pozicijaRadova->pluck('naziv')->toArray()) : true);
+    //         });
+    //         return [$plan->id => $matching];
+    //     });
+
+
+
+    //     return view('plan.ugovaranja.karticni_prikaz', compact(
+    //         'planUgovaranja',
+    //         'project',
+    //         'maxVerzija',
+    //         'odobrenaPonuda',
+    //         'planPonudeMap'
+    //     ));
+    // }
 
 
     public function show(Project $project)
