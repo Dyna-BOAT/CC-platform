@@ -7,8 +7,8 @@
     <form method="POST" action="{{ route('plan-nabavkas.update', $projectId) }}">
         @csrf
         @method('PUT')
-
-        <table class="table table-bordered table-striped" >
+    <div class="table-warrper">
+        <table class="table table-bordered table-striped mb-0">
             <thead>
                 <tr>
                     <th>Pozicija</th>
@@ -116,13 +116,43 @@
                 </tr>
             </tbody>
         </table>
-
+</div>
         <button type="submit" class="btn btn-primary mt-3">Sačuvaj izmene</button>
     </form>
 </div>
 <style>
 td{
     min-width: 150px;
+}
+.table-wrapper {
+    max-height: calc(100vh - 220px); /* da ostane u ekranu */
+    overflow: auto;
+    border: 1px solid #dee2e6;
+    background: #fff;
+}
+
+/* da header ostane vidljiv */
+.table thead th {
+    position: sticky;
+    top: 0;
+    background: #f8f9fa;
+    z-index: 2;
+}
+
+/* kolone ne budu zbijene */
+td, th {
+    min-width: 150px;
+    white-space: nowrap;
+}
+.table th:first-child,
+.table td:first-child {
+    position: sticky;
+    left: 0;
+    background: #fff;
+    z-index: 3;
+}
+.table thead th:first-child {
+    z-index: 4;
 }
 </style>
 @endsection
