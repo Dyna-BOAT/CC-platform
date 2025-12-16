@@ -125,7 +125,7 @@ class DinamikaIzvodjenjaController extends Controller
                 'plan_ugovaranja_id' => $request->plan_ugovaranja_id ?? null,
                 'verzija_br' => $verzija,
             ]), $request->file('file'));
-        } catch (\Throwable $th) {
+        } catch (\Maatwebsite\Excel\Excel $th) {
 
             dd($th->getMessage());
         }
