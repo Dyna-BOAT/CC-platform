@@ -144,21 +144,11 @@
             <!-- <button type="button" class="btn btn-secondary btn-outline-light btn-sm">Posalji upite</button> -->
             <button type="button" class="btn btn-secondary btn-outline-light btn-sm" data-bs-toggle="modal" data-bs-target="#offerModal{{ $index }}">Odobrena Ponuda</button>
             <button type="button" class="btn btn-secondary btn-outline-light btn-sm">Analiza</button>
-
             <small>Verzija dinamike: {{ $item->verzija_dinamike_br ?? 'N/A' }}</small>
         </td>
     </tr>
-</div>
-<!-- Modali za ponude -->
-<div class="modal fade" id="offerModal{{ $index }}" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-fullscreen">
-        <div class="modal-content">
-            <div class="modal-header bg-warning">
-                <h5 class="modal-title">Ponude - Redni broj {{ $index + 1 }} - {{ $item->grupa_radova }}</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                @if($matchingPonude->isNotEmpty())
+    <tr>ODOBRENA PONUDA
+         @if($matchingPonude->isNotEmpty())
                 <table class="table table-sm table-bordered">
                     <thead>
                         <tr>
@@ -178,6 +168,18 @@
                     </tbody>
                 </table>
                 @endif
+    </tr>
+</div>
+<!-- Modali za ponude -->
+<div class="modal fade" id="offerModal{{ $index }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-fullscreen">
+        <div class="modal-content">
+            <div class="modal-header bg-warning">
+                <h5 class="modal-title">Ponude - Redni broj {{ $index + 1 }} - {{ $item->grupa_radova }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+               
                 <div class="row g-3">
                     <div class="col-md-3">
                         <label>Vrsta obračuna</label>
