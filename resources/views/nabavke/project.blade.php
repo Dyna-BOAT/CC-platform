@@ -7,7 +7,7 @@
     <form method="POST" action="{{ route('plan-nabavkas.update', $projectId) }}">
         @csrf
         @method('PUT')
-    <div class="table-warrper">
+    <div class="table-scroll-wrapper w-100">
         <table class="table table-bordered table-striped mb-0">
             <thead>
                 <tr>
@@ -124,6 +124,62 @@
 td{
     min-width: 150px;
 }
+
+.table-scroll-wrapper {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: auto;
+    max-height: calc(100vh - 220px);
+    position: relative;
+}
+
+/* tabela NE sme da širi stranu */
+.table {
+    width: max-content;
+    min-width: 100%;
+    table-layout: fixed;
+}
+
+/* zaglavlje */
+.table thead th {
+    position: sticky;
+    top: 0;
+    background: #f8f9fa;
+    z-index: 5;
+}
+
+/* osnovna širina kolona */
+.table th,
+.table td {
+    min-width: 150px;
+    white-space: nowrap;
+}
+
+/* 1️⃣ POZICIJA – fiksna */
+.table th:nth-child(1),
+.table td:nth-child(1) {
+    position: sticky;
+    left: 0;
+    z-index: 6;
+    background: #fff;
+}
+
+/* 2️⃣ NAZIV MATERIJALA – fiksna */
+.table th:nth-child(2),
+.table td:nth-child(2) {
+    position: sticky;
+    left: 150px; /* mora = širina prve kolone */
+    z-index: 6;
+    background: #fff;
+}
+
+/* header preko body */
+.table thead th:nth-child(1),
+.table thead th:nth-child(2) {
+    z-index: 7;
+}
+
 .table-wrapper {
     max-height: calc(100vh - 220px); /* da ostane u ekranu */
     overflow: auto;
