@@ -66,29 +66,16 @@ class PlanUgovaranjaController extends Controller
             ->with(['poslovniPartner', 'grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'documents'])
             ->get();
 
-        // Mapiraj planove na njihove odobrene ponude
         $planPonudeMap = $planUgovaranja->mapWithKeys(function ($plan) use ($odobrenaPonuda) {
             $matching = $odobrenaPonuda->filter(function ($ponuda) use ($plan) {
-                // Grupa radova mora da se poklapa
-                if ($ponuda->grupa_radova_id != $plan->grupa_radova_id) return false;
-
-                // Vrsta radova - ako plan ima postavljeno, ponuda mora da sadrži tu vrstu
-                if ($plan->vrsta_radova_id) {
-                    $vrstePonude = $ponuda->vrstaRadova->pluck('id')->toArray();
-                    if (!in_array($plan->vrsta_radova_id, $vrstePonude)) return false;
-                }
-
-                // Pozicija radova - ako plan ima postavljeno, ponuda mora da sadrži tu poziciju
-                if ($plan->pozicija_radova_id) {
-                    $pozicijePonude = $ponuda->pozicijaRadova->pluck('id')->toArray();
-                    if (!in_array($plan->pozicija_radova_id, $pozicijePonude)) return false;
-                }
-
-                return true;
+                return ($ponuda->grupa_radova == $plan->grupaRadova->naziv ?? '')
+                    && ($plan->vrstaRadova->naziv ? in_array($plan->vrstaRadova->naziv, $ponuda->vrstaRadova->pluck('naziv')->toArray()) : true)
+                    && ($plan->pozicijaRadova->naziv ? in_array($plan->pozicijaRadova->naziv, $ponuda->pozicijaRadova->pluck('naziv')->toArray()) : true);
             });
-
             return [$plan->id => $matching];
         });
+
+
 
         return view('plan.ugovaranja.karticni_prikaz', compact(
             'planUgovaranja',
