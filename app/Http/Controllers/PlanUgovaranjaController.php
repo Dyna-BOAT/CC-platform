@@ -7,6 +7,7 @@ use App\Models\ListaPonuda;
 use App\Models\PlanUgovaranja;
 use App\Models\Project;
 use App\Models\Tender;
+use App\Models\UgovorPodizvodjac;
 use Illuminate\Http\Request;
 use Maatwebsite\Excel\Facades\Excel;
 
@@ -171,7 +172,7 @@ class PlanUgovaranjaController extends Controller
     // }
     public function store(Request $request)
     {
-        dd($request);
+        // Export ako je čekirano
         if ($request->export == 1) {
             return $this->planUgovaranjaExport($request, $request->project_name);
         }
@@ -179,85 +180,79 @@ class PlanUgovaranjaController extends Controller
         $items = $request->input('items', []);
         $projectId = $request->project_id;
 
-        foreach ($items as $index => $item) {
-            if (empty($item['grupa_radova'])) continue;
+        foreach ($items as $index => $itemData) {
+            if (empty($itemData['grupa_radova'])) continue;
 
-            $planId = $item['plan_id'] ?? null;
-            $item['project_id'] = $projectId;
-            $item['user_id'] = $item['user_id'] ?? auth()->id();
+            $planId = $itemData['plan_id'] ?? null;
+            $itemData['project_id'] = $projectId;
+            $itemData['user_id'] = $itemData['user_id'] ?? auth()->id();
 
-            $file = $request->file("items.$index.predlog_ugovaranja");
-            $ugovor = $request->file("items.$index.ugovor");
+            // Kreiranje ili update plana
+            if (is_null($planId)) {
+                $plan = PlanUgovaranja::create($itemData);
+            } else {
+                $plan = PlanUgovaranja::find($planId);
+                if ($plan) $plan->update($itemData);
+            }
 
-            // Predlog ugovaranja upload
-            if ($file instanceof \Illuminate\Http\UploadedFile) {
+            if (!$plan) continue;
+
+            // Upload predloga ugovaranja
+            $predlogFile = $request->file("items.$index.predlog_ugovaranja");
+            if ($predlogFile instanceof \Illuminate\Http\UploadedFile) {
                 $timestamp = now()->format('Ymd_His');
-                $fileName = $timestamp . '_' . $file->getClientOriginalName();
+                $fileName = $timestamp . '_' . $predlogFile->getClientOriginalName();
 
                 $googleAuthController = new GoogleAuthController();
-                $uploadedFile = $request->file("items.$index.predlog_ugovaranja");
-                $requestNew = new Request();
-
+                $uploadRequest = new Request();
                 $googleAuthController->upload(
                     Project::find($projectId),
-                    $requestNew,
-                    $uploadedFile,
+                    $uploadRequest,
+                    $predlogFile,
                     $fileName,
                     null,
                     'Ponude/PredlogUgovaranja'
                 );
 
-                $item['predlog_ugovaranja'] = $fileName;
+                $plan->update(['predlog_ugovaranja' => $fileName]);
             }
 
-            // Ugovor podizvodjac upload
-            if ($ugovor instanceof \Illuminate\Http\UploadedFile) {
+            // Upload ugovora podizvodjaca
+            $ugovorFile = $request->file("items.$index.ugovor");
+            if ($ugovorFile instanceof \Illuminate\Http\UploadedFile) {
                 $timestamp = now()->format('Ymd_His');
-                $fileName = $timestamp . '_' . $ugovor->getClientOriginalName();
+                $fileName = $timestamp . '_' . $ugovorFile->getClientOriginalName();
 
                 $googleAuthController = new GoogleAuthController();
-                $uploadedFile = $request->file("items.$index.ugovor");
-                $requestNew = new Request();
-
-                $googleFileId = $googleAuthController->upload(
+                $uploadRequest = new Request();
+                $googleAuthController->upload(
                     Project::find($projectId),
-                    $requestNew,
-                    $uploadedFile,
+                    $uploadRequest,
+                    $ugovorFile,
                     $fileName,
                     null,
                     '000 Administracija/040 Ugovori/Podizvođači'
                 );
 
-                $item['ugovor'] = $fileName;
+                // Sacuvaj/azuriraj ugovor_podizvodjac
+                UgovorPodizvodjac::updateOrCreate(
+                    [
+                        'plan_ugovaranja_id' => $plan->id,
+                        'poslovni_partner_id' => $itemData['kooperant_id'] ?? null,
+                    ],
+                    [
+                        'google_file_id' => $fileName,
+                        'iznos' => $itemData['vrednost_radova'] ?? 0,
+                    ]
+                );
 
-                // Čuvanje u tabelu ugovor_podizvodjac
-                if (!empty($item['kooperant_id'])) { // hidden input u Blade
-                    \App\Models\UgovorPodizvodjac::updateOrCreate(
-                        [
-                            'plan_ugovaranja_id' => $planId,
-                            'poslovni_partner_id' => $item['kooperant_id'],
-                        ],
-                        [
-                            'google_file_id' => $googleFileId,
-                            'vrednost' => $item['vrednost_radova'] ?? null,
-                        ]
-                    );
-                }
-            }
-
-            // Kreiranje ili ažuriranje plana
-            if (is_null($planId)) {
-                PlanUgovaranja::create($item);
-            } else {
-                $existingPlan = PlanUgovaranja::find($planId);
-                if ($existingPlan) {
-                    $existingPlan->update($item);
-                }
+                $plan->update(['ugovor' => $fileName]);
             }
         }
 
         return redirect()->back()->with('success', 'Plan ugovaranja je ažuriran.');
     }
+
 
     public function delete(Request $request)
     {
