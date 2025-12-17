@@ -59,7 +59,7 @@
     ? \Carbon\Carbon::parse($item->krajnji_datum_odobrenje_podizvodjaca)
     : null;
     $isDirector = auth()->user()->hasAnyRole(['direktor', 'izvrsni_direktor']);
-    $disableField = $isDirector || ($krajnjiDatum instanceof \Carbon\Carbon && $krajnjiDatum->lt($today));
+    $disableField = $isDirector || $krajnjiDatum->lt($today);
     @endphp
 
     <tr class="card-row" data-grupa="{{ $item->grupa_radova }} {{ $item->kooperant }}" data-status="{{ $item->status }}">
@@ -144,7 +144,8 @@
                     autocomplete="off"
                     value="{{ $item->kooperant ?? '' }}"
                     data-plan-id="{{ $item->id }}"
-                    @if($disableField) disabled @endif />
+                    @if($isDirector || ($krajnjiDatum && $krajnjiDatum->gte($today))) disabled @endif 
+                    />
             </div>
             <!-- <input type="text" name="items[{{ $index }}][kooperant]" class="form-control form-control-sm" value="{{ $item->kooperant ?? '' }}"> -->
         </td>
