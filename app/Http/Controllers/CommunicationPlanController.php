@@ -24,34 +24,41 @@ class CommunicationPlanController extends Controller
 
     public function store(Request $request)
     {
-         CommunicationPlan::create([
-        'project_id' => $request->project_id,
-        'company_name' => $request->company_name,
-        'contributor_role' => $request->contributor_role,
-        'position' => $request->position,
-        'name' => $request->name,
-        'email' => $request->email,
-        'phone' => $request->phone,
-    ]);
-        // $selectedUsers = $request->input('selected_users', []);
+        if ($request->input('selected_users', [])) {
+            $selectedUsers = $request->input('selected_users', []);
 
-        // if (empty($selectedUsers)) {
-        //     return back()->with('error', 'Niste izabrali nijednog korisnika.');
-        // }
+            if (empty($selectedUsers)) {
+                return back()->with('error', 'Niste izabrali nijednog korisnika.');
+            }
 
-        // foreach ($selectedUsers as $id) {
-        //     $user = User::with('roles')->find($id);
-        //     if (!$user) continue;
+            foreach ($selectedUsers as $id) {
+                $user = User::with('roles')->find($id);
+                if (!$user) continue;
 
-        //     CommunicationPlan::create($request->except('selected_users') + [
-        //         'user_id' => $id,
-        //         'company_name' => 'Structura Concept',
-        //         'name' => $user->name,
-        //         'email' => $user->email,
-        //         'phone' => $user->phone,
-        //         'position' => $user->roles->pluck('name')->join(', '), // u string
-        //     ]);
-        // }
+                CommunicationPlan::create($request->except('selected_users') + [
+                    'user_id' => $id,
+                    'company_name' => 'Structura Concept',
+                    'name' => $user->name,
+                    'email' => $user->email,
+                    'phone' => $user->phone,
+                    'position' => $user->roles->pluck('name')->join(', '), // u string
+                ]);
+            }
+        } else {
+            try {
+                CommunicationPlan::create([
+                    'project_id' => $request->project_id,
+                    'company_name' => $request->company_name,
+                    'contributor_role' => $request->contributor_role,
+                    'position' => $request->position,
+                    'name' => $request->name,
+                    'email' => $request->email,
+                    'phone' => $request->phone,
+                ]);
+            } catch (\Throwable $th) {
+                dd($th);
+            }
+        }
 
         return back()->with('success', 'Podaci su uspešno sačuvani.');
     }
