@@ -197,17 +197,17 @@ class PlanUgovaranjaController extends Controller
 
             if (!$plan) continue;
 
+            $googleAuthController = new GoogleAuthController();
+
             // Upload predloga ugovaranja
             $predlogFile = $request->file("items.$index.predlog_ugovaranja");
             if ($predlogFile instanceof \Illuminate\Http\UploadedFile) {
                 $timestamp = now()->format('Ymd_His');
                 $fileName = $timestamp . '_' . $predlogFile->getClientOriginalName();
 
-                $googleAuthController = new GoogleAuthController();
-                $uploadRequest = new Request();
                 $googleAuthController->upload(
                     Project::find($projectId),
-                    $uploadRequest,
+                    new Request(),
                     $predlogFile,
                     $fileName,
                     null,
@@ -223,76 +223,41 @@ class PlanUgovaranjaController extends Controller
                 $timestamp = now()->format('Ymd_His');
                 $fileName = $timestamp . '_' . $ugovorFile->getClientOriginalName();
 
-                $googleAuthController = new GoogleAuthController();
-                $uploadRequest = new Request();
                 $googleAuthController->upload(
                     Project::find($projectId),
-                    $uploadRequest,
+                    new Request(),
                     $ugovorFile,
                     $fileName,
                     null,
                     '000 Administracija/040 Ugovori/Podizvođači'
                 );
 
-                // Sacuvaj/azuriraj ugovor_podizvodjac
-                UgovorPodizvodjac::updateOrCreate(
-                    [
-                        'plan_ugovaranja_id' => $plan->id,
-                        'poslovni_partner_id' => $itemData['kooperant_id'] ?? null,
-                    ],
-                    [
-                        'google_file_id' => $fileName,
-                        'iznos' => $itemData['vrednost_radova'] ?? 0,
-                    ]
-                );
+                // Sačuvaj u UgovorPodizvodjac tabelu
+                $kooperantName = $itemData['kooperant'] ?? null;
 
-                $plan->update(['ugovor' => $fileName]);
+                if ($kooperantName) {
+                    $partner = PoslovniPartner::where('naziv', $kooperantName)->first();
+                    if ($partner) {
+                        UgovorPodizvodjac::updateOrCreate(
+                            [
+                                'plan_ugovaranja_id' => $plan->id,
+                                'poslovni_partner_id' => $partner->id,
+                            ],
+                            [
+                                'google_file_id' => $fileName,
+                                'iznos' => $itemData['vrednost_radova'] ?? 0,
+                            ]
+                        );
+                    } else {
+                        Log::warning("Kooperant {$kooperantName} ne postoji u bazi.");
+                    }
+                }
             }
         }
 
         return redirect()->back()->with('success', 'Plan ugovaranja je ažuriran.');
     }
 
-
-    public function delete(Request $request)
-    {
-        $plan = PlanUgovaranja::find($request->id);
-
-        if ($plan) {
-            $plan->delete();
-
-            return redirect()->back()->with('success', 'Plan ugovaranja deleted successfully.');
-        }
-
-        return redirect()->back()->with('error', 'Plan ugovaranja not found.');
-    }
-
-    public function linkPonuda(Tender $tender)
-    {
-        // dd($tender);
-        // dd($tender->projects()->first()->id);
-        $tender = Tender::with('projects')->find($tender->id);
-        // $planStavke = PlanUgovaranja::where('project_id', $tender->projects()->first()->id)
-        //     ->with('odobrenaPonuda')
-        //     ->get();
-        $planStavke = PlanUgovaranja::where('project_id', optional($tender->projects->first())->id)
-            ->with('odobrenaPonuda')
-            ->get();
-        // $planStavke = $tender->projects->first()->id; // relacija sa stavkama plana
-        $ponude = ListaPonuda::where('tender_id', $tender->id)
-            ->whereNotNull('poslovni_partner_id')
-            ->with([
-                'poslovniPartner',
-                'grupaRadova',
-                'vrstaRadova',
-                'pozicijaRadova',
-                'documents'
-            ])
-            ->get();
-
-        // dd($ponude);
-        return view('plan.odobrenaPonuda', compact('tender', 'planStavke', 'ponude'));
-    }
 
     public function odobrenaPonudaView(Request $request)
     {
