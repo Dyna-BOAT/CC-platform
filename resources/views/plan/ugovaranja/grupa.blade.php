@@ -135,10 +135,7 @@
         </td>
         <td>
             <small>Nominiovani Kooperant</small>
-            <div>
-                <label class="form-label">Nominiovani Kooperant:</label>
                 <div>
-                    <label class="form-label">Nominiovani Kooperant:</label>
                     <input type="text"
                         name="items[{{ $index }}][kooperant]"
                         class="form-control nominovaniKooperantSearch"
@@ -149,9 +146,6 @@
                         @if($isDirector || ($krajnjiDatum && $krajnjiDatum->gte($today))) disabled @endif
                     />
                 </div>
-
-            </div>
-
             <!-- <input type="text" name="items[{{ $index }}][kooperant]" class="form-control form-control-sm" value="{{ $item->kooperant ?? '' }}"> -->
         </td>
     </tr>
