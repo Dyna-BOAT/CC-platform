@@ -226,7 +226,7 @@ class PlanUgovaranjaController extends Controller
                 $timestamp = now()->format('Ymd_His');
                 $fileName = $timestamp . '_' . $ugovorFile->getClientOriginalName();
 
-                $googleAuthController->upload(
+                $ugovor = $googleAuthController->upload(
                     Project::find($projectId),
                     new Request(),
                     $ugovorFile,
@@ -245,7 +245,7 @@ class PlanUgovaranjaController extends Controller
                             [
                                 'plan_ugovaranja_id' => $plan->id,
                                 'poslovni_partner_id' => $partner->id,
-                                'google_file_id' => $fileName,
+                                'google_file_id' => $ugovor->id,
                                 'vrednost' => $itemData['vrednost_radova'] ?? 0,
                             ]
                         );
