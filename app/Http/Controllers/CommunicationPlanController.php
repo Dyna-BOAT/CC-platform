@@ -24,6 +24,7 @@ class CommunicationPlanController extends Controller
 
     public function store(Request $request)
     {
+        dd($request);
         foreach ($request->selected_users as $id) {
             $user = User::with('roles')->find($id);
             CommunicationPlan::create($request->except('selected_users') + [
