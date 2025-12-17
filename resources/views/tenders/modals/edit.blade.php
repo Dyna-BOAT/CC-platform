@@ -15,7 +15,7 @@
                         ['label'=>'Naziv tendera','name'=>'name','value'=>$tender->name,'type'=>'text'],
                         ['label'=>'Investitor','name'=>'investitor','value'=>$tender->investitor,'type'=>'text'],
                         ['label'=>'Projektant','name'=>'projektant','value'=>$tender->projektant,'type'=>'text'],
-                        <!-- ['label'=>'Vrsta projekta','name'=>'vrsta_projekta','value'=>$tender->vrsta_projekta,'type'=>'text'], -->
+                        // ['label'=>'Vrsta projekta','name'=>'vrsta_projekta','value'=>$tender->vrsta_projekta,'type'=>'text'],
                         ['label'=>'Država','name'=>'drzava','value'=>$tender->drzava,'type'=>'text'],
                         ['label'=>'Grad','name'=>'grad','value'=>$tender->grad,'type'=>'text'],
                         ['label'=>'Adresa','name'=>'adresa','value'=>$tender->adresa,'type'=>'text'],
