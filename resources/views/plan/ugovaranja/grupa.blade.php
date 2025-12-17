@@ -1,8 +1,5 @@
 <div class="grupaRadovaContainer">
     <input type="text" name="project_id" value="{{ $project->id }}" hidden />
-    @php
-    $matchingPonude = $odobrenaPonuda ?? collect();
-    @endphp
     <tr class="card-row">
         <input type="text" name="items[{{ $index }}][plan_id]" value="{{ $item->id }}" hidden />
         <td rowspan="4" class="text-center align-middle">{{ $item->id }}</td>
@@ -96,7 +93,7 @@
             </a><br />
             @endif
             <!-- ako je Pravna sluzba -->
-            @if(auth()->user()->hasAnyRole(['Rukovodilac pravne službe']))
+            @if(auth()->user()->hasAnyRole(['Rukovodilac pravne službe', 'admin']))
             <input type="file" name="items[{{ $index }}][ugovor]"
                 data-bs-toggle="tooltip"
                 title="Zamenite postojeći"
@@ -132,12 +129,11 @@
             <div>
                 <label class="form-label">Predlog podizvođača:</label>
                 <input type="text" class="form-control userSearch komitentSearch" placeholder="Unesi ime ili email." autocomplete="off"
-                    @if($isDirector || ($krajnjiDatum && $krajnjiDatum->gte($today))) disabled @endif
                 />
             </div>
         </td>
         <td>
-            <small>Nominiovani Kooperant</small>
+            <small>Nominovani Kooperant</small>
             <div>
                 <input type="text"
                     name="items[{{ $index }}][kooperant]"
