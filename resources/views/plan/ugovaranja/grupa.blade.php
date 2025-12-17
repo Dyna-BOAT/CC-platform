@@ -135,7 +135,24 @@
         </td>
         <td>
             <small>Nominiovani Kooperant</small>
-            <input type="text" name="items[{{ $index }}][kooperant]" class="form-control form-control-sm" value="{{ $item->kooperant ?? '' }}">
+            <div>
+                <label class="form-label">Nominiovani Kooperant:</label>
+                <div>
+                    <label class="form-label">Nominiovani Kooperant:</label>
+                    <input type="text"
+                        name="items[{{ $index }}][kooperant]"
+                        class="form-control nominovaniKooperantSearch"
+                        placeholder="Unesi ime kooperanta"
+                        autocomplete="off"
+                        value="{{ $item->kooperant ?? '' }}"
+                        data-plan-id="{{ $item->id }}"
+                        @if($isDirector || ($krajnjiDatum && $krajnjiDatum->gte($today))) disabled @endif
+                    />
+                </div>
+
+            </div>
+
+            <!-- <input type="text" name="items[{{ $index }}][kooperant]" class="form-control form-control-sm" value="{{ $item->kooperant ?? '' }}"> -->
         </td>
     </tr>
 
@@ -184,3 +201,47 @@
         </div>
     </div>
 </div>
+<script>
+    $(document).ready(function() {
+        $('.nominovaniKooperantSearch').each(function() {
+            let $input = $(this);
+
+            $input.on('input', function() {
+                let term = $(this).val();
+                if (term.length < 1) return;
+
+                let planId = $input.data('plan-id');
+
+                $.get("{{ route('partners.search') }}", {
+                    q: term,
+                    plan_id: planId,
+                    onlyApproved: 1
+                }, function(data) {
+                    let dropdown = $('<div class="autocomplete-dropdown"></div>').css({
+                        position: 'absolute',
+                        zIndex: 9999,
+                        background: '#fff',
+                        border: '1px solid #ccc'
+                    });
+                    dropdown.empty();
+                    data.forEach(item => {
+                        let option = $('<div class="autocomplete-item"></div>').text(item.naziv);
+                        option.on('click', function() {
+                            $input.val(item.naziv);
+                            dropdown.remove();
+                        });
+                        dropdown.append(option);
+                    });
+                    $('.autocomplete-dropdown').remove();
+                    $input.after(dropdown);
+                });
+            });
+
+            $(document).on('click', function(e) {
+                if (!$(e.target).closest('.nominovaniKooperantSearch').length) {
+                    $('.autocomplete-dropdown').remove();
+                }
+            });
+        });
+    });
+</script>

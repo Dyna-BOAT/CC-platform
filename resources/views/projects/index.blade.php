@@ -43,7 +43,7 @@
                     <a href="{{ route('ugovor-investitor', $project) }}" class="btn btn-outline-dark btn-sm"><small>Ugovorne obaveze  (inventitor)</small></a>
                     
                     <!-- Plan ugovaranja -->
-                    @if(auth()->user()->hasAnyRole(['admin','superadmin', 'izvrsni direktor', 'tehnicki direktor', 'direktor', 'Project Manager']))
+                    @if(auth()->user()->hasAnyRole(['admin','superadmin', 'izvrsni direktor', 'tehnicki direktor', 'direktor', 'Project Manager', 'Rukovodilac radova na gradilistu AG']))
                     <a href="{{ route('plan-ugovaranja-projekta', $project) }}" class="btn btn-outline-dark btn-sm"><small>Plan (pod)ugovaranja</small></a>
                     @endif
                     @if(auth()->user()->hasAnyRole(['admin','superadmin', 'izvrsni direktor', 'tehnicki direktor', 'direktor', 'Project Manager']))
