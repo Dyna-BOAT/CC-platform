@@ -43,6 +43,9 @@
                             </select>
                         </div>
                         <div class="col-6">
+                            <label class="form-label">Način obračuna</label>
+                        </div>
+                        <div class="col-6">
                             <select name="nacin_obracuna" class="form-select">
                                 @foreach(['jedinica mere','kljuć u ruke','open book'] as $option)
                                 <option value="{{ $option }}" {{ $tender->nacin_obracuna == $option ? 'selected' : '' }}>{{ ucfirst($option) }}</option>
@@ -61,9 +64,6 @@
                             </select>
                         </div>
 
-                        <div class="col-6">
-                            <label class="form-label">Način obračuna</label>
-                        </div>
                     </div>
                 </div>
                 <div class="modal-footer">
