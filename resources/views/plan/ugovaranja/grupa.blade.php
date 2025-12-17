@@ -58,8 +58,8 @@
     $krajnjiDatum = isset($item->krajnji_datum_odobrenje_podizvodjaca)
     ? \Carbon\Carbon::parse($item->krajnji_datum_odobrenje_podizvodjaca)
     : null;
-    $isDirectorOrExec = auth()->user()->hasAnyRole(['direktor', 'izvrsni_direktor']);
-    $disableField = $isDirectorOrExec || ($krajnjiDatum instanceof \Carbon\Carbon && $krajnjiDatum->lt($today));
+    $isDirector = auth()->user()->hasAnyRole(['direktor', 'izvrsni_direktor']);
+    $disableField = $isDirector || ($krajnjiDatum instanceof \Carbon\Carbon && $krajnjiDatum->lt($today));
     @endphp
 
     <tr class="card-row" data-grupa="{{ $item->grupa_radova }} {{ $item->kooperant }}" data-status="{{ $item->status }}">
