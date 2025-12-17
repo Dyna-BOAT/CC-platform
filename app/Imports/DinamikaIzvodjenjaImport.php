@@ -22,7 +22,7 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
     public function model(array $row)
     {
         //  if (!preg_match('/^\d+\.\d+\.\d+\.(?:[a-zA-Z])?$/', $row['sifra'])) return null;
-         if (!preg_match('/^\d+\.\d+\.(?:[a-zA-Z])?$/', $row['sifra'])) return null;
+         if ($row['sifra'] == null) return null;
 
             $pozicija = PozicijaRadova::with('vrsta.grupa')
                 ->where('sifra', $row['sifra'])
