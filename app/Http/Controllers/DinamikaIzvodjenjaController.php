@@ -140,20 +140,37 @@ class DinamikaIzvodjenjaController extends Controller
 
         foreach ($dinamika as $item) {
             try {
-                PlanUgovaranja::create([
-                    'project_id' => $item->project_id,
-                    'grupa_radova_id' => $item->grupa_radova_id,
-                    'vrsta_radova_id' => $item->vrsta_radova_id,
-                    'pozicija_radova_id' => $item->pozicija_radova_id,
-                    'opis_radova' => $item->opis_radova,
-                    'pocetak_ir' => $item->pocetak_ir,
-                    'kraj_ir' => $item->kraj_ir,
-                    'vrednost_radova' => $item->vrednost_radova,
-                    'napomene' => $item->napomene,
-                    'verzija_dinamike_br' => $verzija + 1,
-                    'user_id' => Auth::id(),
-                    'tender_id' => $request->tender_id ?? null,
-                ]);
+                $plan = PlanUgovaranja::where('project_id', $item->project_id)
+                    ->where('grupa_radova_id', $item->grupa_radova_id)
+                    ->where('vrsta_radova_id', $item->vrsta_radova_id)
+                    ->where('pozicija_radova_id', $item->pozicija_radova_id)
+                    ->first();
+                if ($plan) {
+                    // Update postojećeg plana
+                    $plan->update([
+                        'pocetak_ir' => $item->pocetak_ir,
+                        'kraj_ir' => $item->kraj_ir,
+                        'opis_radova' => $item->opis_radova,
+                        'vrednost_radova' => $item->vrednost_radova,
+                        'napomene' => $item->napomene,
+                        'verzija_dinamike_br' => $item->verzija_br + 1,
+                    ]);
+                } else {
+                    PlanUgovaranja::create([
+                        'project_id' => $item->project_id,
+                        'grupa_radova_id' => $item->grupa_radova_id,
+                        'vrsta_radova_id' => $item->vrsta_radova_id,
+                        'pozicija_radova_id' => $item->pozicija_radova_id,
+                        'opis_radova' => $item->opis_radova,
+                        'pocetak_ir' => $item->pocetak_ir,
+                        'kraj_ir' => $item->kraj_ir,
+                        'vrednost_radova' => $item->vrednost_radova,
+                        'napomene' => $item->napomene,
+                        'verzija_dinamike_br' => $verzija + 1,
+                        'user_id' => Auth::id(),
+                        'tender_id' => $request->tender_id ?? null,
+                    ]);
+                }
             } catch (Throwable $e) {
                 dd($e);
             }
