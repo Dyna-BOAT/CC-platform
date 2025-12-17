@@ -57,7 +57,10 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
                 }
             }
         }
-
+        
+        if (!$pozicija_id && !$vrsta_id && !$grupa_id) {
+            return null;
+        }
         // Format datuma iz Excela
         $planirani_pocetak = isset($row['start'])
             ? Carbon::createFromTimestamp(strtotime('1900-01-01') + ($row['start'] - 2) * 86400)->format('Y-m-d')
