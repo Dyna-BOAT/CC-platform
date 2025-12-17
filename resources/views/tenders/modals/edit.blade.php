@@ -11,16 +11,16 @@
                 <div class="modal-body">
                     <div class="row g-3">
                         @php
-                            $fields = [
-                                ['label'=>'Naziv tendera','name'=>'name','value'=>$tender->name,'type'=>'text'],
-                                ['label'=>'Investitor','name'=>'investitor','value'=>$tender->investitor,'type'=>'text'],
-                                ['label'=>'Projektant','name'=>'projektant','value'=>$tender->projektant,'type'=>'text'],
-                                ['label'=>'Vrsta projekta','name'=>'vrsta_projekta','value'=>$tender->vrsta_projekta,'type'=>'text'],
-                                ['label'=>'Država','name'=>'drzava','value'=>$tender->drzava,'type'=>'text'],
-                                ['label'=>'Grad','name'=>'grad','value'=>$tender->grad,'type'=>'text'],
-                                ['label'=>'Adresa','name'=>'adresa','value'=>$tender->adresa,'type'=>'text'],
-                                ['label'=>'Rok predaje','name'=>'rok_za_predaju','value'=>$tender->rok_za_predaju,'type'=>'date'],
-                            ];
+                        $fields = [
+                        ['label'=>'Naziv tendera','name'=>'name','value'=>$tender->name,'type'=>'text'],
+                        ['label'=>'Investitor','name'=>'investitor','value'=>$tender->investitor,'type'=>'text'],
+                        ['label'=>'Projektant','name'=>'projektant','value'=>$tender->projektant,'type'=>'text'],
+                        <!-- ['label'=>'Vrsta projekta','name'=>'vrsta_projekta','value'=>$tender->vrsta_projekta,'type'=>'text'], -->
+                        ['label'=>'Država','name'=>'drzava','value'=>$tender->drzava,'type'=>'text'],
+                        ['label'=>'Grad','name'=>'grad','value'=>$tender->grad,'type'=>'text'],
+                        ['label'=>'Adresa','name'=>'adresa','value'=>$tender->adresa,'type'=>'text'],
+                        ['label'=>'Rok predaje','name'=>'rok_za_predaju','value'=>$tender->rok_za_predaju ? \Carbon\Carbon::parse($tender->rok_za_predaju)->format('Y-m-d') : null,'type'=>'date'],
+                        ];
                         @endphp
 
                         @foreach($fields as $field)
@@ -38,14 +38,14 @@
                         <div class="col-6">
                             <select name="nacin_tenderisanja" class="form-select">
                                 @foreach(['Build','Design','Enterior','Design and Build','Build and Enterior','All In'] as $option)
-                                    <option value="{{ $option }}" {{ $tender->nacin_tenderisanja == $option ? 'selected' : '' }}>{{ $option }}</option>
+                                <option value="{{ $option }}" {{ $tender->nacin_tenderisanja == $option ? 'selected' : '' }}>{{ $option }}</option>
                                 @endforeach
                             </select>
                         </div>
                         <div class="col-6">
                             <select name="nacin_obracuna" class="form-select">
                                 @foreach(['jedinica mere','kljuć u ruke','open book'] as $option)
-                                    <option value="{{ $option }}" {{ $tender->nacin_obracuna == $option ? 'selected' : '' }}>{{ ucfirst($option) }}</option>
+                                <option value="{{ $option }}" {{ $tender->nacin_obracuna == $option ? 'selected' : '' }}>{{ ucfirst($option) }}</option>
                                 @endforeach
                             </select>
                         </div>
@@ -56,7 +56,7 @@
                         <div class="col-6">
                             <select name="status" class="form-select">
                                 @foreach(['Aktivan','Odustali','Dobijen','Odbijen','Otkazan','Zamrznut'] as $status)
-                                    <option value="{{ $status }}" {{ $tender->status == $status ? 'selected' : '' }}>{{ $status }}</option>
+                                <option value="{{ $status }}" {{ $tender->status == $status ? 'selected' : '' }}>{{ $status }}</option>
                                 @endforeach
                             </select>
                         </div>
