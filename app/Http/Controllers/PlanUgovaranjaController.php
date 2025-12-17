@@ -11,6 +11,7 @@ use App\Models\Project;
 use App\Models\Tender;
 use App\Models\UgovorPodizvodjac;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Maatwebsite\Excel\Facades\Excel;
 
 class PlanUgovaranjaController extends Controller
@@ -247,7 +248,7 @@ class PlanUgovaranjaController extends Controller
                             ],
                             [
                                 'google_file_id' => $fileName,
-                                'iznos' => $itemData['vrednost_radova'] ?? 0,
+                                'vresdnost' => $itemData['vrednost_radova'] ?? 0,
                             ]
                         );
                     } else {
