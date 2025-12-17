@@ -21,7 +21,8 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
 
     public function model(array $row)
     {
-         if (!preg_match('/^\d+\.\d+\.\d+\.(?:[a-zA-Z])?$/', $row['sifra'])) return null;
+        //  if (!preg_match('/^\d+\.\d+\.\d+\.(?:[a-zA-Z])?$/', $row['sifra'])) return null;
+         if (!preg_match('/^\d+\.\d+\.(?:[a-zA-Z])?$/', $row['sifra'])) return null;
 
             $pozicija = PozicijaRadova::with('vrsta.grupa')
                 ->where('sifra', $row['sifra'])
@@ -35,7 +36,7 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
         $planirani_kraj = isset($row['finish']) ?  Carbon::createFromTimestamp(strtotime('1900-01-01') + ($row['finish'] - 2) * 86400)->format('Y-m-d') : null;
 
 
-        $dinamika = DinamikaIzvodjenja::create([
+        return $dinamika = DinamikaIzvodjenja::create([
             'project_id' => $this->extra['project_id'] ?? null,
             'tender_id' => $this->extra['tender_id'] ?? null,
             'user_id' => $this->extra['user_id'] ?? null,
