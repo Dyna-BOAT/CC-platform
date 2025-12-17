@@ -1,0 +1,26 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class UgovorPodizvodjac extends Model
+{
+    use HasFactory;
+
+    protected $fillable = [
+        'plan_ugovaranja_id',
+        'poslovni_partner_id',
+        'google_file_id',
+        'vrednost',
+    ];
+
+    public function planUgovaranja() {
+        return $this->belongsTo(PlanUgovaranja::class);
+    }
+
+    public function partner() {
+        return $this->belongsTo(PoslovniPartner::class, 'poslovni_partner_id');
+    }
+}

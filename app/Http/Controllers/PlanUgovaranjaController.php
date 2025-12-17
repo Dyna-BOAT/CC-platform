@@ -94,44 +94,154 @@ class PlanUgovaranjaController extends Controller
         return view('plan.ugovaranja.index', compact('project'));
     }
 
+    // public function store(Request $request)
+    // {
+    //     // dd($request->all());
+    //     if ($request->export == 1) {
+    //         return $this->planUgovaranjaExport($request, $request->project_name);
+    //     }
+
+    //     $items = $request->input('items', []);
+    //     $projectId = $request->project_id; // iz requesta
+    //     // dd($items);
+    //     foreach ($items as $index => $item) {
+    //         if (empty($item['grupa_radova'])) {
+    //             continue;
+    //         }
+    //         $planId = $item['plan_id'] ?? null;
+    //         $item['project_id'] = $projectId;
+    //         $item['user_id'] = $item['user_id'] ?? auth()->id(); // ako već nije setovano
+
+    //         $file = $request->file("items.$index.predlog_ugovaranja");
+    //         $ugovor = $request->file("items.$index.ugovor");
+
+    //         if ($file instanceof \Illuminate\Http\UploadedFile) {
+    //             // Dodaj timestamp u ime fajla
+    //             $timestamp = now()->format('Ymd_His');
+    //             $fileName = $timestamp . '_' . $file->getClientOriginalName();
+
+    //             // Poziv postojećeg Google upload metoda
+    //             $googleAuthController = new GoogleAuthController();
+    //             // $googleAuthController->upload(Project::find($projectId), new Request([
+    //             //     'file' => $file,
+    //             //     'current_path' => 'Ponude/Ugovaranja'
+    //             // ]));
+    //             /** @var \Illuminate\Http\UploadedFile|null $uploadedFile */
+    //             $uploadedFile = $request->file("items.$index.predlog_ugovaranja");
+    //             $request = new Request();
+    //             $googleAuthController->upload(Project::find($projectId), $request, $uploadedFile, $fileName, null, 'Ponude/PredlogUgovaranja');
+
+    //             // Sačuvaj ime fajla u item-u (ili webViewLink)
+    //             $item['predlog_ugovaranja'] = $fileName;
+    //         }
+
+    //          if ($ugovor instanceof \Illuminate\Http\UploadedFile) {
+    //             // Dodaj timestamp u ime fajla
+    //             $timestamp = now()->format('Ymd_His');
+    //             $fileName = $timestamp . '_' . $file->getClientOriginalName();
+
+    //             // Poziv postojećeg Google upload metoda
+    //             $googleAuthController = new GoogleAuthController();
+    //             // $googleAuthController->upload(Project::find($projectId), new Request([
+    //             //     'file' => $file,
+    //             //     'current_path' => 'Ponude/Ugovaranja'
+    //             // ]));
+    //             /** @var \Illuminate\Http\UploadedFile|null $uploadedFile */
+    //             $uploadedFile = $request->file("items.$index.ugovor");
+    //             $request = new Request();
+    //             $googleAuthController->upload(Project::find($projectId), $request, $uploadedFile, $fileName, null, '000 Administracija/040 Ugovori/Podizvođači');
+
+    //             // Sačuvaj ime fajla u item-u (ili webViewLink)
+    //             $item['ugovor'] = $fileName;
+    //         }
+
+    //         // Kreiranje ili ažuriranje plana
+    //         if (is_null($planId)) {
+    //             PlanUgovaranja::create($item);
+    //         } else {
+    //             $existingPlan = PlanUgovaranja::find($planId);
+    //             if ($existingPlan) {
+    //                 $existingPlan->update($item);
+    //             }
+    //         }
+    //     }
+
+    //     return redirect()->back()
+    //         ->with('success', 'Plan ugovaranja je ažuriran.');
+    // }
     public function store(Request $request)
     {
-        // dd($request->all());
         if ($request->export == 1) {
             return $this->planUgovaranjaExport($request, $request->project_name);
         }
 
         $items = $request->input('items', []);
-        $projectId = $request->project_id; // iz requesta
-        // dd($items);
+        $projectId = $request->project_id;
+
         foreach ($items as $index => $item) {
-            if (empty($item['grupa_radova'])) {
-                continue;
-            }
+            if (empty($item['grupa_radova'])) continue;
+
             $planId = $item['plan_id'] ?? null;
             $item['project_id'] = $projectId;
-            $item['user_id'] = $item['user_id'] ?? auth()->id(); // ako već nije setovano
+            $item['user_id'] = $item['user_id'] ?? auth()->id();
 
             $file = $request->file("items.$index.predlog_ugovaranja");
+            $ugovor = $request->file("items.$index.ugovor");
 
+            // Predlog ugovaranja upload
             if ($file instanceof \Illuminate\Http\UploadedFile) {
-                // Dodaj timestamp u ime fajla
                 $timestamp = now()->format('Ymd_His');
                 $fileName = $timestamp . '_' . $file->getClientOriginalName();
 
-                // Poziv postojećeg Google upload metoda
                 $googleAuthController = new GoogleAuthController();
-                // $googleAuthController->upload(Project::find($projectId), new Request([
-                //     'file' => $file,
-                //     'current_path' => 'Ponude/Ugovaranja'
-                // ]));
-                /** @var \Illuminate\Http\UploadedFile|null $uploadedFile */
                 $uploadedFile = $request->file("items.$index.predlog_ugovaranja");
-                $request = new Request();
-                $googleAuthController->upload(Project::find($projectId), $request, $uploadedFile, $fileName, null, 'Ponude/Ugovaranja');
+                $requestNew = new Request();
 
-                // Sačuvaj ime fajla u item-u (ili webViewLink)
+                $googleAuthController->upload(
+                    Project::find($projectId),
+                    $requestNew,
+                    $uploadedFile,
+                    $fileName,
+                    null,
+                    'Ponude/PredlogUgovaranja'
+                );
+
                 $item['predlog_ugovaranja'] = $fileName;
+            }
+
+            // Ugovor podizvodjac upload
+            if ($ugovor instanceof \Illuminate\Http\UploadedFile) {
+                $timestamp = now()->format('Ymd_His');
+                $fileName = $timestamp . '_' . $ugovor->getClientOriginalName();
+
+                $googleAuthController = new GoogleAuthController();
+                $uploadedFile = $request->file("items.$index.ugovor");
+                $requestNew = new Request();
+
+                $googleFileId = $googleAuthController->upload(
+                    Project::find($projectId),
+                    $requestNew,
+                    $uploadedFile,
+                    $fileName,
+                    null,
+                    '000 Administracija/040 Ugovori/Podizvođači'
+                );
+
+                $item['ugovor'] = $fileName;
+
+                // Čuvanje u tabelu ugovor_podizvodjac
+                if (!empty($item['kooperant_id'])) { // hidden input u Blade
+                    \App\Models\UgovorPodizvodjac::updateOrCreate(
+                        [
+                            'plan_ugovaranja_id' => $planId,
+                            'poslovni_partner_id' => $item['kooperant_id'],
+                        ],
+                        [
+                            'google_file_id' => $googleFileId,
+                            'vrednost' => $item['vrednost_radova'] ?? null,
+                        ]
+                    );
+                }
             }
 
             // Kreiranje ili ažuriranje plana
@@ -145,11 +255,8 @@ class PlanUgovaranjaController extends Controller
             }
         }
 
-        return redirect()->back()
-            ->with('success', 'Plan ugovaranja je ažuriran.');
+        return redirect()->back()->with('success', 'Plan ugovaranja je ažuriran.');
     }
-
-
 
     public function delete(Request $request)
     {

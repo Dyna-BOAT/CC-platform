@@ -145,6 +145,7 @@
                     @if($isDirector || ($krajnjiDatum && $krajnjiDatum->gte($today))) disabled @endif
                 />
             </div>
+            <input type="hidden" name="items[{{ $index }}][kooperant_id]" class="kooperantId" value="{{ $item->kooperant_id ?? '' }}">
             <!-- <input type="text" name="items[{{ $index }}][kooperant]" class="form-control form-control-sm" value="{{ $item->kooperant ?? '' }}"> -->
         </td>
     </tr>
