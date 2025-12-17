@@ -110,15 +110,16 @@ class DinamikaIzvodjenjaController extends Controller
         $request->validate([
             'file' => 'required|mimes:xlsx,xls,csv'
         ]);
+        $verzija = 1;
 
-        // Verzija za ovaj import
         $poslednja = DinamikaIzvodjenja::where('project_id', $request->project_id)
             ->orderBy('verzija_br', 'desc')
             ->first();
 
-        $verzija = ($poslednja->verzija_br ?? 0) + 1;
+        if ($poslednja) {
+            $verzija = $poslednja->verzija_br ?? 0;
+        }
 
-        // Import Excel-a
         try {
             Excel::import(new DinamikaIzvodjenjaImport([
                 'project_id' => $request->project_id,
@@ -127,35 +128,18 @@ class DinamikaIzvodjenjaController extends Controller
                 'plan_ugovaranja_id' => $request->plan_ugovaranja_id ?? null,
                 'verzija_br' => $verzija,
             ]), $request->file('file'));
-        } catch (\Throwable $th) {
+        } catch (\Maatwebsite\Excel\Excel $th) {
+
             dd($th->getMessage());
         }
 
-        // Dohvati sve stavke u ovom importu
         $dinamika = DinamikaIzvodjenja::where('project_id', $request->project_id)
             ->where('verzija_br', $verzija)
             ->get();
+        // dd($dinamika);
 
         foreach ($dinamika as $item) {
-            // Pokušaj da nađeš PlanUgovaranja po kombinaciji grupa+vrsta+pozicija+project
-            $plan = PlanUgovaranja::where('project_id', $item->project_id)
-                ->where('grupa_radova_id', $item->grupa_radova_id)
-                ->where('vrsta_radova_id', $item->vrsta_radova_id)
-                ->where('pozicija_radova_id', $item->pozicija_radova_id)
-                ->first();
-
-            if ($plan) {
-                // Update postojećeg plana
-                $plan->update([
-                    'pocetak_ir' => $item->pocetak_ir,
-                    'kraj_ir' => $item->kraj_ir,
-                    'opis_radova' => $item->opis_radova,
-                    'vrednost_radova' => $item->vrednost_radova,
-                    'napomene' => $item->napomene,
-                    'verzija_dinamike_br' => $item->verzija_br,
-                ]);
-            } else {
-                // Kreiraj novi PlanUgovaranja
+            try {
                 PlanUgovaranja::create([
                     'project_id' => $item->project_id,
                     'grupa_radova_id' => $item->grupa_radova_id,
@@ -166,13 +150,14 @@ class DinamikaIzvodjenjaController extends Controller
                     'kraj_ir' => $item->kraj_ir,
                     'vrednost_radova' => $item->vrednost_radova,
                     'napomene' => $item->napomene,
-                    'verzija_dinamike_br' => $item->verzija_br,
+                    'verzija_dinamike_br' => $verzija + 1,
                     'user_id' => Auth::id(),
                     'tender_id' => $request->tender_id ?? null,
                 ]);
+            } catch (Throwable $e) {
+                dd($e);
             }
         }
-
         return redirect()->back()->with('success', 'Uspešno uvezeni podaci iz Excela!');
     }
 }
