@@ -4,6 +4,7 @@ namespace App\Imports;
 
 use App\Models\DinamikaIzvodjenja;
 use App\Models\Kategorije\PozicijaRadova;
+use App\Models\Kategorije\VrstaRadova;
 use Carbon\Carbon;
 use Maatwebsite\Excel\Concerns\ToModel;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
