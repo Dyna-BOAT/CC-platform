@@ -171,6 +171,7 @@ class PlanUgovaranjaController extends Controller
     // }
     public function store(Request $request)
     {
+        dd($request);
         if ($request->export == 1) {
             return $this->planUgovaranjaExport($request, $request->project_name);
         }
