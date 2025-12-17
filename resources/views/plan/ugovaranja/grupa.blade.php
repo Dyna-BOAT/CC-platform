@@ -58,7 +58,8 @@
     $krajnjiDatum = isset($item->krajnji_datum_odobrenje_podizvodjaca)
     ? \Carbon\Carbon::parse($item->krajnji_datum_odobrenje_podizvodjaca)
     : null;
-    $isDirector = auth()->user()->hasRole('direktor');
+    $isDirectorOrExec = auth()->user()->hasAnyRole(['direktor', 'izvrsni_direktor']);
+    $disableField = $isDirectorOrExec || ($krajnjiDatum instanceof \Carbon\Carbon && $krajnjiDatum->lt($today));
     @endphp
 
     <tr class="card-row" data-grupa="{{ $item->grupa_radova }} {{ $item->kooperant }}" data-status="{{ $item->status }}">
@@ -135,17 +136,16 @@
         </td>
         <td>
             <small>Nominiovani Kooperant</small>
-                <div>
-                    <input type="text"
-                        name="items[{{ $index }}][kooperant]"
-                        class="form-control nominovaniKooperantSearch"
-                        placeholder="Unesi ime kooperanta"
-                        autocomplete="off"
-                        value="{{ $item->kooperant ?? '' }}"
-                        data-plan-id="{{ $item->id }}"
-                        @if($isDirector || ($krajnjiDatum && $krajnjiDatum->gte($today))) disabled @endif
-                    />
-                </div>
+            <div>
+                <input type="text"
+                    name="items[{{ $index }}][kooperant]"
+                    class="form-control nominovaniKooperantSearch"
+                    placeholder="Unesi ime kooperanta"
+                    autocomplete="off"
+                    value="{{ $item->kooperant ?? '' }}"
+                    data-plan-id="{{ $item->id }}"
+                    @if($disableField) disabled @endif />
+            </div>
             <!-- <input type="text" name="items[{{ $index }}][kooperant]" class="form-control form-control-sm" value="{{ $item->kooperant ?? '' }}"> -->
         </td>
     </tr>
