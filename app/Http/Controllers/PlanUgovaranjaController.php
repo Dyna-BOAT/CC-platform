@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Exports\PlanUgovaranjaExport;
+use App\Http\Controllers\Document\PoslovniPartneriController;
 use App\Models\ListaPonuda;
 use App\Models\PlanUgovaranja;
+use App\Models\PoslovniPartner;
 use App\Models\Project;
 use App\Models\Tender;
 use App\Models\UgovorPodizvodjac;
