@@ -59,7 +59,6 @@
     ? \Carbon\Carbon::parse($item->krajnji_datum_odobrenje_podizvodjaca)
     : null;
     $isDirector = auth()->user()->hasAnyRole(['direktor', 'izvrsni_direktor']);
-    $disableField = $isDirector || $krajnjiDatum->lt($today);
     @endphp
 
     <tr class="card-row" data-grupa="{{ $item->grupa_radova }} {{ $item->kooperant }}" data-status="{{ $item->status }}">
@@ -96,10 +95,13 @@
                 Pogledaj fajl
             </a><br />
             @endif
+            <!-- ako je Pravna sluzba -->
+            @if(auth()->user()->hasAnyRole(['Rukovodilac pravne službe']))
             <input type="file" name="items[{{ $index }}][ugovor]"
                 data-bs-toggle="tooltip"
                 title="Zamenite postojeći"
                 class="form-control form-control-sm mt-2">
+            @endif
         </td>
     </tr>
 
@@ -123,7 +125,7 @@
         <td colspan="1">
             <small>Kooperanti za slanje upita:</small>
             <textarea name="items[{{ $index }}][nominovani_kooperanti]" class="form-control form-control-sm nominovani"
-                @if($isDirector || ($krajnjiDatum && $krajnjiDatum->gte($today))) disabled @endif
+                @if($isDirector || ($krajnjiDatum !=null && $krajnjiDatum->gte($today))) disabled @endif
             >{{ $item->nominovani_kooperanti }}</textarea>
         </td>
         <td colspan="1">
@@ -144,8 +146,8 @@
                     autocomplete="off"
                     value="{{ $item->kooperant ?? '' }}"
                     data-plan-id="{{ $item->id }}"
-                    @if($isDirector || ($krajnjiDatum && $krajnjiDatum->gte($today))) disabled @endif 
-                    />
+                    @if($isDirector || ($krajnjiDatum && $krajnjiDatum->gte($today))) disabled @endif
+                />
             </div>
             <!-- <input type="text" name="items[{{ $index }}][kooperant]" class="form-control form-control-sm" value="{{ $item->kooperant ?? '' }}"> -->
         </td>
