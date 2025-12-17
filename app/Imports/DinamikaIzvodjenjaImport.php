@@ -22,37 +22,66 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
     public function model(array $row)
     {
         //  if (!preg_match('/^\d+\.\d+\.\d+\.(?:[a-zA-Z])?$/', $row['sifra'])) return null;
-         if ($row['sifra'] == null) return null;
+         public function model(array $row)
+{
+    if ($row['sifra'] == null) return null;
 
-            $pozicija = PozicijaRadova::with('vrsta.grupa')
-                ->where('sifra', $row['sifra'])
-                ->first();
-                // dd($pozicija->vrsta->id);
+    // Pokušaj prvo da nađeš poziciju
+    $pozicija = PozicijaRadova::with('vrsta.grupa')
+        ->where('sifra', $row['sifra'])
+        ->first();
 
-            if (!$pozicija) return null;
+    $grupa_id = null;
+    $vrsta_id = null;
+    $pozicija_id = null;
 
-        // Format datuma iz Excela
-        $planirani_pocetak = isset($row['start']) ?  Carbon::createFromTimestamp(strtotime('1900-01-01') + ($row['start'] - 2) * 86400)->format('Y-m-d') : null;
-        $planirani_kraj = isset($row['finish']) ?  Carbon::createFromTimestamp(strtotime('1900-01-01') + ($row['finish'] - 2) * 86400)->format('Y-m-d') : null;
+    if ($pozicija) {
+        // Ako postoji pozicija
+        $pozicija_id = $pozicija->id;
+        $vrsta_id = $pozicija->vrsta->id ?? null;
+        $grupa_id = $pozicija->vrsta->grupa->id ?? null;
+    } else {
+        // Ako nema pozicije, pokušaj da nađeš vrstu radova
+        $vrsta = VrstaRadova::with('grupa')
+            ->where('sifra', $row['sifra'])
+            ->first();
 
+        if ($vrsta) {
+            $vrsta_id = $vrsta->id;
+            $grupa_id = $vrsta->grupa->id ?? null;
+        } else {
+            // Ako nema ni vrste, pokušaj da nađeš grupu radova
+            $grupa = GrupaRadova::where('sifra', $row['sifra'])->first();
+            if ($grupa) {
+                $grupa_id = $grupa->id;
+            }
+        }
+    }
 
-        return $dinamika = DinamikaIzvodjenja::create([
-            'project_id' => $this->extra['project_id'] ?? null,
-            'tender_id' => $this->extra['tender_id'] ?? null,
-            'user_id' => $this->extra['user_id'] ?? null,
-            'plan_ugovaranja_id' => $this->extra['plan_ugovaranja_id'] ?? null,
-            'grupa_radova_id '=> $pozicija->grupa->id ?? null,
-            'vrsta_radova_id' => $pozicija->vrsta->id ?? null,
-            'pozicija_radova_id' => $pozicija->id ?? null,
-            'opis' => $row['activity'] ?? null,
-            'planirani_pocetak' => $planirani_pocetak,
-            'planirani_kraj' => $planirani_kraj,
-            'napomene' => $row['duration'] ?? null,
-            'vrednost_radova' => null,
-            'verzija_br' => $this->extra['verzija_br'] +1 ?? null,
-        ]);
+    // Format datuma iz Excela
+    $planirani_pocetak = isset($row['start'])
+        ? Carbon::createFromTimestamp(strtotime('1900-01-01') + ($row['start'] - 2) * 86400)->format('Y-m-d')
+        : null;
+    $planirani_kraj = isset($row['finish'])
+        ? Carbon::createFromTimestamp(strtotime('1900-01-01') + ($row['finish'] - 2) * 86400)->format('Y-m-d')
+        : null;
 
-
+    return DinamikaIzvodjenja::create([
+        'project_id' => $this->extra['project_id'] ?? null,
+        'tender_id' => $this->extra['tender_id'] ?? null,
+        'user_id' => $this->extra['user_id'] ?? null,
+        'plan_ugovaranja_id' => $this->extra['plan_ugovaranja_id'] ?? null,
+        'grupa_radova_id' => $grupa_id,
+        'vrsta_radova_id' => $vrsta_id,
+        'pozicija_radova_id' => $pozicija_id,
+        'opis' => $row['activity'] ?? null,
+        'planirani_pocetak' => $planirani_pocetak,
+        'planirani_kraj' => $planirani_kraj,
+        'napomene' => $row['duration'] ?? null,
+        'vrednost_radova' => null,
+        'verzija_br' => ($this->extra['verzija_br'] ?? 0) + 1,
+    ]);
+    
         // return PlanUgovaranja::create([
         //     'grupa_radova_id' => $row['grupa_radova_id'],
         //     'vrsta_radova_id' => $row['vrsta_radova_id'],
