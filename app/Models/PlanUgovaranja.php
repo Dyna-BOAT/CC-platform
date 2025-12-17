@@ -135,4 +135,12 @@ class PlanUgovaranja extends Model
             ->latest()
             ->first();
     }
+    public function ugovoriPodizvodjaca()
+    {
+        return $this->hasMany(UgovorPodizvodjac::class, 'plan_ugovaranja_id');
+    }
+    public function poslednjiUgovorPodizvodjac()
+    {
+        return $this->hasOne(UgovorPodizvodjac::class, 'plan_ugovaranja_id')->latest('created_at');
+    }
 }

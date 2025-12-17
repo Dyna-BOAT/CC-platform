@@ -83,14 +83,12 @@
         </td>
         <td>
             <small>Ugovor</small><br />
-            @if($item->ugovor)
-            <a href="#"
-                class="google-file-link text-decoration-none fw-semibold mt-2"
-                data-file-name="{{ $item->ugovor }}"
-                data-bs-toggle="tooltip"
-                title="{{ $item->ugovor }}">
-                Pogledaj fajl
-            </a><br />
+            @if($item->poslednjiUgovorPodizvodjac)
+            <a href="https://drive.google.com/file/d/{{ $item->poslednjiUgovorPodizvodjac->google_file_id }}/view" target="_blank" class="text-decoration-none fw-semibold">
+                {{ $item->poslednjiUgovorPodizvodjac->google_file_id }}
+            </a>
+            @else
+            Nema ugovora
             @endif
             <!-- ako je Pravna sluzba -->
             @if(auth()->user()->hasAnyRole(['Rukovodilac pravne službe', 'admin']))
@@ -128,8 +126,7 @@
         <td colspan="1">
             <div>
                 <label class="form-label">Predlog podizvođača:</label>
-                <input type="text" class="form-control userSearch komitentSearch" placeholder="Unesi ime ili email." autocomplete="off"
-                />
+                <input type="text" class="form-control userSearch komitentSearch" placeholder="Unesi ime ili email." autocomplete="off" />
             </div>
         </td>
         <td>
@@ -145,7 +142,6 @@
                     @if($isDirector || ($krajnjiDatum && $krajnjiDatum->gte($today))) disabled @endif
                 />
             </div>
-            <input type="hidden" name="items[{{ $index }}][kooperant_id]" class="kooperantId" value="{{ $item->kooperant_id ?? '' }}">
             <!-- <input type="text" name="items[{{ $index }}][kooperant]" class="form-control form-control-sm" value="{{ $item->kooperant ?? '' }}"> -->
         </td>
     </tr>

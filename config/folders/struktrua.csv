@@ -2,21 +2,30 @@
 000 Administracija/010 Prijave
 000 Administracija/020 Rešenja
 000 Administracija/030 Imenovanja
-000 Administracija/030 Imenovanja/Imenovanja Stručni Nadzor
-000 Administracija/030 Imenovanja/Odgovorni izvodjač radova - rešenja i licence
-000 Administracija/030 Imenovanja/Rešenja o imenovanju i odluke
+000 Administracija/030 Imenovanja/Stručni Nadzor
+000 Administracija/030 Imenovanja/Odgovorni izvodjač
+000 Administracija/030 Imenovanja/BZNR
 000 Administracija/040 Ugovori
 000 Administracija/040 Ugovori/Dobavljači
 000 Administracija/040 Ugovori/Investitor
 000 Administracija/040 Ugovori/Konsultanti
 000 Administracija/040 Ugovori/Podizvođači
 000 Administracija/050 Primopredaja
-000 Administracija/050 Primopredaja/051 Geodetska primopredaja
-000 Administracija/050 Primopredaja/052 Zapisnik o primopredaji
+000 Administracija/050 Primopredaja/051 Geodetski elaborati
+000 Administracija/050 Primopredaja/052 Atesti
+000 Administracija/050 Primopredaja/052 Atesti/Gradjevina
+000 Administracija/050 Primopredaja/052 Atesti/Masinstvo
+000 Administracija/050 Primopredaja/052 Atesti/Elektro
+000 Administracija/050 Primopredaja/052 Atesti/Sadrzaj
+000 Administracija/050 Primopredaja/052 Atesti/ZOP
 000 Administracija/050 Primopredaja/053 Zapisnik o stanju radova
 000 Administracija/050 Primopredaja/054 Primopredaja radova
+000 Administracija/050 Primopredaja/054 Zapisnik o primopredaji
 000 Administracija/060 Dozvole
+000 Administracija/060 Dozvole/Lokacijski uslovi
 000 Administracija/060 Dozvole/Građevinska dozvola
+000 Administracija/060 Dozvole/MUP
+000 Administracija/060 Dozvole/PUO
 000 Administracija/070 QMS
 000 Administracija/070 QMS/QMS-Prilozi
 000 Administracija/070 QMS/Radno
@@ -59,6 +68,7 @@
 200 Projektovanje/210 Koncept
 200 Projektovanje/220 IDR
 200 Projektovanje/230 PGD
+200 Projektovanje/230 PGD/IDP
 200 Projektovanje/240 PZI
 200 Projektovanje/250 PIO
 Izvođenje
@@ -119,18 +129,10 @@ Izvođenje/700 Izveštavanje/720 Nedeljno
 Izvođenje/700 Izveštavanje/730 Mesečno
 Izvođenje/700 Izveštavanje/740 Status komunikacije
 Izvođenje/700 Izveštavanje/750 Izveštaj sa obilaska gradilišta
-800 Opšta dokumentacija
-800 Opšta dokumentacija/Građevinska dozvola
-800 Opšta dokumentacija/Matrica komunikacije
-800 Opšta dokumentacija/Organizaciona šema gradilišta 
-800 Opšta dokumentacija/Rešenja-odgovorni izvođači
-800 Opšta dokumentacija/Rešenja-odgovorni izvođači/Rešenja - Odgovorni izvođači
-800 Opšta dokumentacija/Rešenja-odgovorni izvođači/Rešenja - Odgovorni izvođači/Izvođači radova
-800 Opšta dokumentacija/Rešenja-odgovorni izvođači/Rešenja - Odgovorni izvođači/Nadzor
-800 Opšta dokumentacija/Ugovor
 900 Tehnički prijem
 900 Tehnički prijem/01_Atestno-tehnička dokumentacija
 900 Tehnički prijem/010_Gradjevinski dnevnik
+900 Tehnički prijem/020_Gradjevinska knjiga
 900 Tehnički prijem/02_Geodetski elaborati
 900 Tehnički prijem/03_Izjave OIR
 900 Tehnički prijem/04_Opšta dokumentacija
