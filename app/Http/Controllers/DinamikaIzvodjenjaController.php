@@ -5,9 +5,11 @@ namespace App\Http\Controllers;
 use App\Imports\DinamikaIzvodjenjaImport;
 use App\Models\DinamikaIzvodjenja;
 use App\Models\PlanUgovaranja;
+use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Maatwebsite\Excel\Facades\Excel;
+use Throwable;
 
 class DinamikaIzvodjenjaController extends Controller
 {
@@ -117,6 +119,7 @@ class DinamikaIzvodjenjaController extends Controller
         if ($poslednja) {
             $verzija = $poslednja->verzija_br ?? 0;
         }
+
         try {
             Excel::import(new DinamikaIzvodjenjaImport([
                 'project_id' => $request->project_id,
@@ -155,7 +158,8 @@ class DinamikaIzvodjenjaController extends Controller
                     $plan->update();
                 } else {
                     // Ako plan ne postoji, kreiramo novi red
-                    PlanUgovaranja::create([
+                    try {
+                        PlanUgovaranja::create([
                         'project_id' => $item->project_id,
                         'grupa_radova_id' => $item->grupa_radova_id,
                         'vrsta_radova_id' => $item->vrsta_radova_id,
@@ -169,6 +173,9 @@ class DinamikaIzvodjenjaController extends Controller
                         'user_id' => Auth::id(),
                         'tender_id' => $request->tender_id ?? null,
                     ]);
+                    }catch(Throwable $e) {
+                        dd($e);
+                    }
                 }
             }
         return redirect()->back()->with('success', 'Uspešno uvezeni podaci iz Excela!');
