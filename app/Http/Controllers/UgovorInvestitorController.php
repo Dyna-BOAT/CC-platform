@@ -20,7 +20,7 @@ class UgovorInvestitorController extends Controller
         $grupe = GrupaRadova::all();
         $vrsta = VrstaRadova::all();
 
-        return view('projects.investitor', compact('project', 'ugovor', 'projectId', 'grupa', 'vrsta'));
+        return view('projects.investitor', compact('project', 'ugovor', 'projectId', 'grupe', 'vrsta'));
     }
 
     public function update(Request $request, $projectId)
