@@ -59,8 +59,13 @@ class UgovorInvestitor extends Model
     // }
     public function grupeRadova()
     {
-        return $this->belongsToMany(GrupaRadova::class, 'ugovor_investitor_grupa_radova')
-            ->withPivot('vrsta_radova', 'napomena')
+        return $this->belongsToMany(
+            GrupaRadova::class,
+            'ugovor_investitor_grupa_radova',
+            'ugovor_investitor_id',
+            'grupa_radova_id'
+        )
+            ->withPivot(['vrsta_radova_id', 'napomena']) // tvoja pivot kolona
             ->withTimestamps();
     }
 
