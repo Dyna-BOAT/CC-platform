@@ -187,7 +187,7 @@
                 <label>Vrsta radova</label>
                 <select name="grupe_radova[new_${index}][vrsta_radova_id]" class="form-select">
                     <option value="">-- izaberi --</option>
-                    @foreach(\App\Models\VrstaRadova::all() as $v)
+                    @foreach($vrsta as $v)
                         <option value="{{ $v->id }}">{{ $v->naziv }}</option>
                     @endforeach
                 </select>
