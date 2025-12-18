@@ -12,11 +12,11 @@ class UgovorInvestitorController extends Controller
     {
         $project = Project::with('ugovorInvestitora')->find($projectId);
 
-        $ugovori = UgovorInvestitor::with('poslovniPartner')
+        $ugovor = UgovorInvestitor::with('poslovniPartner')
             ->where('project_id', $projectId)
-            ->get();
+            ->first();
 
-        return view('projects.investitor', compact('project', 'ugovori', 'projectId'));
+        return view('projects.investitor', compact('project', 'ugovor', 'projectId'));
     }
 
     public function update(Request $request, $projectId)
