@@ -3,7 +3,7 @@
 
 @section('content')
 <div class="container">
-    <h3>Ugovor - Investitor – projekat: #{{ $projectId }}</h2>
+    <h5>Ugovor - Investitor – projekat: #{{ $projectId }}</h5>
 
     <form method="POST"
           action="{{ route('ugovor-investitor.update', $projectId) }}"
