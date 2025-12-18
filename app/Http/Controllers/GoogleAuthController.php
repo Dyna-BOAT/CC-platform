@@ -185,6 +185,23 @@ class GoogleAuthController extends Controller
         $client->setClientSecret($project->google_client_secret);
         $client->fetchAccessTokenWithRefreshToken($project->google_refresh_token);
 
+        if (!$project->google_refresh_token) {
+            abort(400, 'Google Drive nije autorizovan za ovaj projekat. Molimo prvo autorizujte projekat.');
+        }
+
+        // Postavi refresh token i osveži access token
+        $client->setAccessToken([
+            'access_token' => $project->google_access_token ?? '',
+            'refresh_token' => $project->google_refresh_token,
+        ]);
+
+        if ($client->isAccessTokenExpired()) {
+            $newToken = $client->fetchAccessTokenWithRefreshToken($project->google_refresh_token);
+            $project->google_access_token = $newToken['access_token'] ?? $project->google_access_token;
+            $project->save();
+            $client->setAccessToken($newToken);
+        }
+
         $service = new Google_Service_Drive($client);
 
         $parents = [];
