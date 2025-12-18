@@ -18,4 +18,80 @@ class UgovorInvestitorController extends Controller
 
         return view('projects.investitor', compact('project', 'ugovori', 'projectId'));
     }
+
+    public function update(Request $request, $projectId)
+    {
+        // Nađi ugovor po projectId (ili kreiraj ako ne postoji)
+        $ugovor = UgovorInvestitor::firstOrNew(['project_id' => $projectId]);
+
+        // Popuni polja iz requesta
+        $ugovor->poslovni_partner_id = $request->input('ugovor.poslovni_partner_id');
+        $ugovor->vrednost_ugovora = $request->input('ugovor.vrednost_ugovora');
+        $ugovor->predmet_ugovora = $request->input('ugovor.predmet_ugovora');
+        $ugovor->uslovi_placanja = $request->input('ugovor.uslovi_placanja');
+        $ugovor->pocetak = $request->input('ugovor.pocetak');
+        $ugovor->kraj = $request->input('ugovor.kraj');
+        $ugovor->valuta_placanja = $request->input('ugovor.valuta_placanja');
+
+        // Sačuvaj fajl ako postoji
+        if ($request->hasFile('ugovor.dokument')) {
+            $file = $request->file('ugovor.dokument');
+            $path = $file->store('ugovori', 'public'); // čuvanje u storage/app/public/ugovori
+            $ugovor->ugovor_dokument = $path;
+        }
+
+        $ugovor->save();
+
+        return redirect()->back()->with('success', 'Ugovor uspešno sačuvan.');
+    }
+    public function updateAnex(Request $request, $ugovorId)
+    {
+        // Nađi osnovni ugovor
+        $ugovor = UgovorInvestitor::findOrFail($ugovorId);
+
+        // Nađi ili kreiraj anex ugovor
+        $anex = \App\Models\AnexUgovorInvestitor::firstOrCreate(
+            ['ugovor_id' => $ugovor->id], // kriterijum pretrage
+            [
+                // default vrednosti ako se kreira novi
+                'vrednost_ugovora' => $request->input('anex.vrednost_ugovora', 0),
+                'predmet_ugovora' => $request->input('anex.predmet_ugovora', ''),
+                'uslovi_placanja' => $request->input('anex.uslovi_placanja', ''),
+                'pocetak' => $request->input('anex.pocetak'),
+                'kraj' => $request->input('anex.kraj'),
+                'valuta_placanja' => $request->input('anex.valuta_placanja', ''),
+            ]
+        );
+
+        // Update polja u svakom slučaju
+        $anex->fill([
+            'vrednost_ugovora' => $request->input('anex.vrednost_ugovora'),
+            'predmet_ugovora' => $request->input('anex.predmet_ugovora'),
+            'uslovi_placanja' => $request->input('anex.uslovi_placanja'),
+            'pocetak' => $request->input('anex.pocetak'),
+            'kraj' => $request->input('anex.kraj'),
+            'valuta_placanja' => $request->input('anex.valuta_placanja'),
+        ]);
+
+        // Upload fajla ako postoji
+        if ($request->hasFile('anex.dokument')) {
+            $file = $request->file('anex.dokument');
+            $path = $file->store('anexi', 'public');
+            $anex->dokument = $path;
+        }
+
+        $anex->save();
+
+        // Čuvanje grupa radova ako ih ima
+        if ($request->has('grupe_radova')) {
+            foreach ($request->input('grupe_radova') as $data) {
+                $anex->grupeRadova()->updateOrCreate(
+                    ['naziv' => $data['naziv']],
+                    ['vrsta' => $data['vrsta'], 'avans' => $data['avans'] ?? null]
+                );
+            }
+        }
+
+        return redirect()->back()->with('success', 'Anex ugovor uspešno sačuvan.');
+    }
 }
