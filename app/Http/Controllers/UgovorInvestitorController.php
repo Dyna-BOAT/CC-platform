@@ -35,10 +35,25 @@ class UgovorInvestitorController extends Controller
 
         // Sačuvaj fajl ako postoji
         if ($request->hasFile('ugovor.dokument')) {
+            $googleController = new \App\Http\Controllers\GoogleAuthController();
             $file = $request->file('ugovor.dokument');
-            $path = $file->store('ugovori', 'public'); // čuvanje u storage/app/public/ugovori
-            $ugovor->ugovor_dokument = $path;
+
+            // Ovo je folder na Drive-u gde želiš da ide fajl
+            $drivePath = '000 Administracija/040 Ugovori/Investitor';
+
+            $uploadedFile = $googleController->upload(
+                $projectId,
+                $request,
+                $file,
+                $file->getClientOriginalName(), // ili dodaj timestamp
+                null, // $client - optional
+                $drivePath // putanja na Drive-u
+            );
+
+            // Sačuvaj Google file id u bazi
+            $ugovor->ugovor_dokument_id = $uploadedFile->id;
         }
+
 
         $ugovor->save();
 
