@@ -73,9 +73,9 @@
                     <div class="mb-2">
                         <label>Ugovor – dokument (PDF)</label>
 
-                        @if(!empty($ugovor->ugovor_dokument))
+                        @if(!empty($ugovor->ugovor_dokument_google_file_id))
                             <div class="mb-1">
-                                <a href="{{ route('google.file', $ugovor->ugovor_dokument) }}"
+                                <a href="https://drive.google.com/file/d/{{ $ugovor->google_file_id }}/view"
                                 target="_blank"
                                 class="text-decoration-none fw-semibold">
                                     📄 Pogledaj postojeći ugovor
