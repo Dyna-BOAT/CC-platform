@@ -122,7 +122,6 @@
 
     </form>
 </div>
-@endsection
 
 
 @push('scripts')
@@ -166,3 +165,4 @@
     });
 </script>
 @endpush
+@endsection
