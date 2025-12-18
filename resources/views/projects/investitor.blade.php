@@ -50,7 +50,7 @@
                     <div class="mb-2">
                         <label>Početak</label>
                         <input type="date"
-                            name="grupe_radova[{{ $index }}][pocetak]"
+                            name="grupe_radova[pocetak]"
                             value="{{ $grupa->pocetak }}"
                             class="form-control">
                     </div>
@@ -58,7 +58,7 @@
                     <div class="mb-2">
                         <label>Kraj</label>
                         <input type="date"
-                            name="grupe_radova[{{ $index }}][kraj]"
+                            name="grupe_radova[kraj]"
                             value="{{ $grupa->kraj }}"
                             class="form-control">
                     </div>
