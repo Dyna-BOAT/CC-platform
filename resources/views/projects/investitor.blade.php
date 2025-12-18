@@ -126,12 +126,8 @@
 
 @push('scripts')
 <script>
-    let grupaIndex = {
-        {
-            $ugovor - > grupeRadova ? - > count() ?? 0
-        }
-    };
-
+    let grupaIndex = {{ $ugovor->grupeRadova ?->count() ?? 0 }};
+ 
     document.getElementById('add-grupa').addEventListener('click', () => {
         const container = document.getElementById('grupe-radova-list');
         const index = grupaIndex++;
