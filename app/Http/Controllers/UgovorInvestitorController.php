@@ -42,7 +42,7 @@ class UgovorInvestitorController extends Controller
             $drivePath = '000 Administracija/040 Ugovori/Investitor';
 
             $uploadedFile = $googleController->upload(
-                $projectId,
+                Project::find($projectId),
                 $request,
                 $file,
                 $file->getClientOriginalName(), // ili dodaj timestamp
