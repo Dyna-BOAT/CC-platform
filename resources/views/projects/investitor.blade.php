@@ -51,7 +51,7 @@
                         <label>Početak</label>
                         <input type="date"
                             name="ugovor[pocetak]"
-                            value="{{ $ugovor->pocetak }}"
+                            value="{{ $ugovor->pocetak ?? '' }}"
                             class="form-control">
                     </div>
 
@@ -59,7 +59,7 @@
                         <label>Kraj</label>
                         <input type="date"
                             name="ugovor[kraj]"
-                            value="{{ $ugovor->kraj }}"
+                            value="{{ $ugovor->kraj ?? '' }}"
                             class="form-control">
                     </div>
 
