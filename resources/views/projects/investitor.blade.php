@@ -45,36 +45,40 @@
         </div>
 
         {{-- Grupa radova --}}
-        <div id="grupe-radova-list" class="col-md-6">
+        <div id="grupe-radova-list" class="flex col-md-6 mb-3 p-3">
             <h5>Grupa radova</h5>
             @if(!empty($ugovor->grupeRadova))
-                @foreach($ugovor->grupeRadova as $index => $grupa)
-                <div class="card mb-3 p-3 border grupa-radova-card">
-                    <h6>Grupa radova #{{ $loop->iteration }}</h6>
+            @foreach($ugovor->grupeRadova as $index => $grupa)
+            <div class="card mb-3 p-3 border grupa-radova-card">
+                <h6>Grupa radova #{{ $loop->iteration }}</h6>
 
-                    <div class="mb-2">
-                        <label>Naziv grupe radova</label>
-                        <input type="text" name="grupe_radova[{{ $index }}][naziv]" value="{{ $grupa->naziv }}" class="form-control">
-                    </div>
-
-                    <div class="mb-2">
-                        <label>Vrsta radova</label>
-                        <input type="text" name="grupe_radova[{{ $index }}][vrsta]" value="{{ $grupa->vrsta }}" class="form-control">
-                    </div>
-
-                    <div class="mb-2">
-                        <label>Početak radova</label>
-                        <input type="date" name="grupe_radova[{{ $index }}][pocetak]" value="{{ $grupa->pocetak }}" class="form-control">
-                    </div>
-
-                    <div class="mb-2">
-                        <label>Avans / dodatni opis plaćanja</label>
-                        <textarea name="grupe_radova[{{ $index }}][avans]" class="form-control">{{ $grupa->avans ?? '' }}</textarea>
-                    </div>
-
-                    <button type="button" class="btn btn-danger remove-grupa mt-2">Obriši grupu</button>
+                <div class="mb-2">
+                    <label>Naziv grupe radova</label>
+                    <input type="text" name="grupe_radova[{{ $index }}][naziv]" value="{{ $grupa->naziv }}" class="form-control">
                 </div>
-                @endforeach
+
+                <div class="mb-2">
+                    <label>Vrsta radova</label>
+                    <input type="text" name="grupe_radova[{{ $index }}][vrsta]" value="{{ $grupa->vrsta }}" class="form-control">
+                </div>
+
+                <div class="mb-2">
+                    <label>Početak radova</label>
+                    <input type="date" name="grupe_radova[{{ $index }}][pocetak]" value="{{ $grupa->pocetak }}" class="form-control">
+                </div>
+
+                <div class="mb-2">
+                    <label>Početak radova</label>
+                    <input type="date" name="grupe_radova[new_${grupaIndex}][pocetak]" class="form-control">
+                </div>
+                <div class="mb-2">
+                    <label>Kraj radova</label>
+                    <input type="date" name="grupe_radova[new_${grupaIndex}][kraj]" class="form-control">
+                </div>
+
+                <button type="button" class="btn btn-danger remove-grupa mt-2">Obriši grupu</button>
+            </div>
+            @endforeach
             @endif
         </div>
 
@@ -84,7 +88,11 @@
 </div>
 
 <script>
-    let grupaIndex = {{ !empty($ugovor->grupeRadova) ? count($ugovor->grupeRadova) : 0 }};
+    let grupaIndex = {
+        {
+            !empty($ugovor - > grupeRadova) ? count($ugovor - > grupeRadova) : 0
+        }
+    };
 
     document.getElementById('add-grupa').addEventListener('click', function() {
         grupaIndex++;
@@ -101,10 +109,6 @@
             <div class="mb-2">
                 <label>Vrsta radova</label>
                 <input type="text" name="grupe_radova[new_${grupaIndex}][vrsta]" class="form-control">
-            </div>
-            <div class="mb-2">
-                <label>Početak radova</label>
-                <input type="date" name="grupe_radova[new_${grupaIndex}][pocetak]" class="form-control">
             </div>
             <div class="mb-2">
                 <label>Avans / dodatni opis plaćanja</label>
@@ -126,4 +130,9 @@
         });
     });
 </script>
+<style>
+    .col-md-6 {
+        float: left;
+    }
+</style>
 @endsection
