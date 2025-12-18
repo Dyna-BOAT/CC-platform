@@ -122,7 +122,7 @@
                                 <select name="grupe_radova[{{ $index }}][vrsta_radova_id]"
                                         class="form-select">
                                     <option value="">-- izaberi --</option>
-                                    @foreach(\App\Models\VrstaRadova::all() as $v)
+                                    @foreach($vrsta as $v)
                                         <option value="{{ $v->id }}"
                                             @selected($v->id == $grupa->pivot->vrsta_radova_id)>
                                             {{ $v->naziv }}
