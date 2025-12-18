@@ -12,7 +12,7 @@ class UgovorInvestitorController extends Controller
     {
         $project = Project::with('ugovorInvestitora')->find($projectId);
 
-        $ugovori = UgovorInvestitor::with('poslovniPartner:id,name')
+        $ugovori = UgovorInvestitor::with('poslovniPartner')
             ->where('project_id', $projectId)
             ->get();
 
