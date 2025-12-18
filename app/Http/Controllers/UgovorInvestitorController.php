@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Kategorije\GrupaRadova;
+use App\Models\Kategorije\VrstaRadova;
 use App\Models\Project;
 use App\Models\UgovorInvestitor;
 use Illuminate\Http\Request;
@@ -15,8 +17,10 @@ class UgovorInvestitorController extends Controller
         $ugovor = UgovorInvestitor::with('poslovniPartner')
             ->where('project_id', $projectId)
             ->first();
+        $grupe = GrupaRadova::all();
+        $vrsta = VrstaRadova::all();
 
-        return view('projects.investitor', compact('project', 'ugovor', 'projectId'));
+        return view('projects.investitor', compact('project', 'ugovor', 'projectId', 'grupa', 'vrsta'));
     }
 
     public function update(Request $request, $projectId)
@@ -24,16 +28,20 @@ class UgovorInvestitorController extends Controller
         // Nađi ugovor po projectId (ili kreiraj ako ne postoji)
         $ugovor = UgovorInvestitor::firstOrNew(['project_id' => $projectId]);
 
-        if ($request->has('grupe_radova')) {
-            $syncData = [];
-            foreach ($request->input('grupe_radova') as $item) {
-                $syncData[$item['grupa_radova_id'] ?? null] = [
-                    'vrsta_radova_id' => $item['vrsta_radova_id'] ?? null,
-                    'napomena' => $item['napomena'] ?? null,
-                ];
+        $syncData = [];
+
+        foreach ($request->input('grupe_radova', []) as $item) {
+            if (empty($item['grupa_radova_id'])) {
+                continue; // ⛔ preskoči prazne redove
             }
-            $ugovor->grupeRadova()->sync($syncData);
+
+            $syncData[(int) $item['grupa_radova_id']] = [
+                'vrsta_radova_id' => $item['vrsta_radova_id'] ?? null,
+                'napomena'       => $item['napomena'] ?? null,
+            ];
         }
+
+        $ugovor->grupeRadova()->sync($syncData);
         // Popuni polja iz requesta
         $ugovor->poslovni_partner_id = $request->input('ugovor.poslovni_partner_id');
         $ugovor->vrednost_ugovora = $request->input('ugovor.vrednost_ugovora');
