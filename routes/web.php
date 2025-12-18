@@ -11,6 +11,7 @@ use App\Http\Controllers\FinanceController;
 use App\Http\Middleware\CheckFinanceAccess;
 use App\Http\Controllers\AlarmController;
 use App\Http\Controllers\AnalizaPonudaController;
+use App\Http\Controllers\AnexUgovorInvestitorController;
 use App\Http\Controllers\CommunicationPlanController;
 use App\Http\Controllers\DinamikaIzvodjenjaController;
 use App\Http\Controllers\Document\CreateDriveStructureController;
@@ -244,6 +245,11 @@ Route::post('/plan/set-odobrena', [PlanUgovaranjaController::class, 'setOdobrena
 Route::get('/ajax/search-grupa', [KategorijeRadovaController::class,'searchGrupa']);
 Route::get('/ajax/vrste-radova/{grupaId}', [KategorijeRadovaController::class,'searchVrsteByGrupa']);
 Route::get('/ajax/pozicije-radova', [KategorijeRadovaController::class,'searchPozicije']);
+
+Route::prefix('projects/{project}/anex-ugovor')->group(function() {
+    Route::get('/', [AnexUgovorInvestitorController::class, 'edit'])->name('anex-ugovor-investitor.edit');
+    Route::post('/', [AnexUgovorInvestitorController::class, 'update'])->name('anex-ugovor-investitor.update');
+});
 
  // Route::prefix('tenders')->group(function () {
 //     Route::get('{tender}/folder/{path?}', [TenderController::class, 'folder'])->name('tender.folder');
