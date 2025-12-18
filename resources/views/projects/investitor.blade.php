@@ -2,138 +2,167 @@
 @include('layouts.navigation')
 
 @section('content')
-<div class="container ">
+<div class="container">
     <h2>Ugovor Investitor za projekat #{{ $projectId }}</h2>
 
     <form method="POST" action="{{ route('ugovor-investitor.update', $projectId) }}">
         @csrf
         @method('PUT')
-        <div class="row justify-content-start">
-            {{-- Polja za osnovni ugovor --}}
-            <div class="card mb-3 p-3 border col-md-6">
-                <h5>Osnovni podaci ugovora</h5>
 
-                <div class="mb-2">
-                    <label>Poslovni partner</label>
-                    <select name="ugovor[poslovni_partner_id]" class="form-control">
-                        @foreach(\App\Models\PoslovniPartner::all() as $partner)
-                        <option value="{{ $partner->id }}" {{ ($ugovor->poslovni_partner_id ?? '') == $partner->id ? 'selected' : '' }}>
-                            {{ $partner->name }}
-                        </option>
-                        @endforeach
-                    </select>
-                </div>
+        <div class="row g-4 align-items-start">
 
-                <div class="mb-2">
-                    <label>Vrednost ugovora</label>
-                    <input type="number" step="0.01" name="ugovor[vrednost_ugovora]" value="{{ $ugovor->vrednost_ugovora ?? '' }}" class="form-control">
-                </div>
+            {{-- OSNOVNI UGOVOR --}}
+            <div class="col-md-6">
+                <div class="card p-3 border">
+                    <h5>Osnovni podaci ugovora</h5>
 
-                <div class="mb-2">
-                    <label>Predmet ugovora</label>
-                    <textarea name="ugovor[predmet_ugovora]" class="form-control">{{ $ugovor->predmet_ugovora ?? '' }}</textarea>
-                </div>
+                    <div class="mb-2">
+                        <label>Poslovni partner</label>
+                        <select name="ugovor[poslovni_partner_id]" class="form-select">
+                            @foreach(\App\Models\PoslovniPartner::all() as $partner)
+                            <option value="{{ $partner->id }}"
+                                @selected(($ugovor->poslovni_partner_id ?? null) === $partner->id)>
+                                {{ $partner->naziv }}
+                            </option>
+                            @endforeach
+                        </select>
+                    </div>
 
-                <div class="mb-2">
-                    <label>Uslovi plaćanja / avansi</label>
-                    <textarea name="ugovor[uslovi_placanja]" class="form-control">{{ $ugovor->uslovi_placanja ?? '' }}</textarea>
-                </div>
-                <div class="mb-2">
-                    <label>Valuta plaćanja</label>
-                    <textarea name="ugovor[valuta_placanja]" class="form-control">{{ $ugovor->valuta_placanja ?? '' }}</textarea>
+                    <div class="mb-2">
+                        <label>Vrednost ugovora</label>
+                        <input type="number" step="0.01"
+                            name="ugovor[vrednost_ugovora]"
+                            value="{{ $ugovor->vrednost_ugovora ?? '' }}"
+                            class="form-control">
+                    </div>
+
+                    <div class="mb-2">
+                        <label>Predmet ugovora</label>
+                        <textarea name="ugovor[predmet_ugovora]" class="form-control">
+                        {{ $ugovor->predmet_ugovora ?? '' }}</textarea>
+                    </div>
+
+                    <div class="mb-2">
+                        <label>Uslovi plaćanja / avansi</label>
+                        <textarea name="ugovor[uslovi_placanja]" class="form-control">
+                        {{ $ugovor->uslovi_placanja ?? '' }}</textarea>
+                    </div>
+
+                    <div class="mb-2">
+                        <label>Valuta plaćanja</label>
+                        <input type="text"
+                            name="ugovor[valuta_placanja]"
+                            value="{{ $ugovor->valuta_placanja ?? '' }}"
+                            class="form-control">
+                    </div>
                 </div>
             </div>
 
-            {{-- Grupa radova --}}
-            <div id="grupe-radova-list" class="flex col-md-6 mb-3 p-3" style="flex-direction: column;">
-                <h5>Grupa radova</h5>
-                @if(!empty($ugovor->grupeRadova))
-                @foreach($ugovor->grupeRadova as $index => $grupa)
-                <div class="card mb-3 p-3 border grupa-radova-card">
-                    <h6>Grupa radova #{{ $loop->iteration }}</h6>
+            {{-- GRUPE RADOVA --}}
+            <div class="col-md-6">
+                <div id="grupe-radova-list">
+                    <h5>Grupe radova</h5>
 
-                    <div class="mb-2">
-                        <label>Naziv grupe radova</label>
-                        <input type="text" name="grupe_radova[{{ $index }}][naziv]" value="{{ $grupa->naziv }}" class="form-control">
-                    </div>
+                    @foreach($ugovor->grupeRadova ?? [] as $index => $grupa)
+                    <div class="card p-3 mb-3 border grupa-radova-card">
+                        <h6>Grupa #{{ $loop->iteration }}</h6>
 
-                    <div class="mb-2">
-                        <label>Vrsta radova</label>
-                        <input type="text" name="grupe_radova[{{ $index }}][vrsta]" value="{{ $grupa->vrsta }}" class="form-control">
-                    </div>
+                        <div class="mb-2">
+                            <label>Naziv</label>
+                            <input type="text"
+                                name="grupe_radova[{{ $index }}][naziv]"
+                                value="{{ $grupa->naziv }}"
+                                class="form-control">
+                        </div>
 
-                    <div class="mb-2">
-                        <label>Početak radova</label>
-                        <input type="date" name="grupe_radova[{{ $index }}][pocetak]" value="{{ $grupa->pocetak }}" class="form-control">
-                    </div>
+                        <div class="mb-2">
+                            <label>Vrsta radova</label>
+                            <input type="text"
+                                name="grupe_radova[{{ $index }}][vrsta]"
+                                value="{{ $grupa->vrsta }}"
+                                class="form-control">
+                        </div>
 
-                    <div class="mb-2">
-                        <label>Početak radova</label>
-                        <input type="date" name="grupe_radova[new_${grupaIndex}][pocetak]" class="form-control">
-                    </div>
-                    <div class="mb-2">
-                        <label>Kraj radova</label>
-                        <input type="date" name="grupe_radova[new_${grupaIndex}][kraj]" class="form-control">
-                    </div>
+                        <div class="mb-2">
+                            <label>Početak</label>
+                            <input type="date"
+                                name="grupe_radova[{{ $index }}][pocetak]"
+                                value="{{ $grupa->pocetak }}"
+                                class="form-control">
+                        </div>
 
-                    <button type="button" class="btn btn-danger remove-grupa mt-2">Obriši grupu</button>
+                        <div class="mb-2">
+                            <label>Kraj</label>
+                            <input type="date"
+                                name="grupe_radova[{{ $index }}][kraj]"
+                                value="{{ $grupa->kraj }}"
+                                class="form-control">
+                        </div>
+
+                        <button type="button"
+                            class="btn btn-sm btn-danger remove-grupa">
+                            Obriši
+                        </button>
+                    </div>
+                    @endforeach
                 </div>
-                @endforeach
-                @endif
+
+                <button type="button" id="add-grupa" class="btn btn-secondary mt-2">
+                    Dodaj grupu
+                </button>
             </div>
 
-            <button type="button" id="add-grupa" class="btn btn-secondary mt-3">Dodaj grupu radova</button>
-            <button type="submit" class="btn btn-primary mt-3">Sačuvaj ugovor</button>
         </div>
+
+        <div class="mt-4">
+            <button type="submit" class="btn btn-primary">
+                Sačuvaj ugovor
+            </button>
+        </div>
+
     </form>
 </div>
+@endsection
 
+
+@push('scripts')
 <script>
     let grupaIndex = {
         {
-            !empty($ugovor - > grupeRadova) ? count($ugovor - > grupeRadova) : 0
+            $ugovor - > grupeRadova ? - > count() ?? 0
         }
     };
 
-    document.getElementById('add-grupa').addEventListener('click', function() {
-        grupaIndex++;
+    document.getElementById('add-grupa').addEventListener('click', () => {
         const container = document.getElementById('grupe-radova-list');
+        const index = grupaIndex++;
 
         const card = document.createElement('div');
-        card.className = 'card mb-3 p-3 border grupa-radova-card';
+        card.className = 'card p-3 mb-3 border grupa-radova-card';
         card.innerHTML = `
-            <h6>Nova grupa radova</h6>
+            <h6>Nova grupa</h6>
             <div class="mb-2">
-                <label>Naziv grupe radova</label>
-                <input type="text" name="grupe_radova[new_${grupaIndex}][naziv]" class="form-control">
+                <label>Naziv</label>
+                <input type="text" name="grupe_radova[new_${index}][naziv]" class="form-control">
             </div>
             <div class="mb-2">
-                <label>Vrsta radova</label>
-                <input type="text" name="grupe_radova[new_${grupaIndex}][vrsta]" class="form-control">
+                <label>Vrsta</label>
+                <input type="text" name="grupe_radova[new_${index}][vrsta]" class="form-control">
             </div>
             <div class="mb-2">
-                <label>Avans / dodatni opis plaćanja</label>
-                <textarea name="grupe_radova[new_${grupaIndex}][avans]" class="form-control"></textarea>
+                <label>Avans / napomena</label>
+                <textarea name="grupe_radova[new_${index}][avans]" class="form-control"></textarea>
             </div>
-            <button type="button" class="btn btn-danger remove-grupa mt-2">Obriši grupu</button>
+            <button type="button" class="btn btn-sm btn-danger remove-grupa">Obriši</button>
         `;
 
         container.appendChild(card);
 
-        card.querySelector('.remove-grupa').addEventListener('click', function() {
-            card.remove();
-        });
+        card.querySelector('.remove-grupa').onclick = () => card.remove();
     });
 
     document.querySelectorAll('.remove-grupa').forEach(btn => {
-        btn.addEventListener('click', function() {
-            btn.closest('.grupa-radova-card').remove();
-        });
+        btn.onclick = () => btn.closest('.grupa-radova-card').remove();
     });
 </script>
-<style>
-    .col-md-6 {
-        float: left;
-    }
-</style>
-@endsection
+@endpush
