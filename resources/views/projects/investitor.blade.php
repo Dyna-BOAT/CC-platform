@@ -29,7 +29,7 @@
                     </div>
 
                     <div class="mb-2">
-                        <label>Vrednost ugovora</label>
+                        <label>Ugovorna vrednost</label>
                         <input type="number" step="0.01"
                             name="ugovor[vrednost_ugovora]"
                             value="{{ $ugovor->vrednost_ugovora ?? '' }}"
@@ -46,6 +46,21 @@
                         <label>Uslovi plaćanja / avansi</label>
                         <textarea name="ugovor[uslovi_placanja]" class="form-control">
                         {{ $ugovor->uslovi_placanja ?? '' }}</textarea>
+                    </div>
+                    <div class="mb-2">
+                        <label>Početak</label>
+                        <input type="date"
+                            name="grupe_radova[{{ $index }}][pocetak]"
+                            value="{{ $grupa->pocetak }}"
+                            class="form-control">
+                    </div>
+
+                    <div class="mb-2">
+                        <label>Kraj</label>
+                        <input type="date"
+                            name="grupe_radova[{{ $index }}][kraj]"
+                            value="{{ $grupa->kraj }}"
+                            class="form-control">
                     </div>
 
                     <div class="mb-2">
@@ -84,20 +99,9 @@
                         </div>
 
                         <div class="mb-2">
-                            <label>Početak</label>
-                            <input type="date"
-                                name="grupe_radova[{{ $index }}][pocetak]"
-                                value="{{ $grupa->pocetak }}"
-                                class="form-control">
-                        </div>
-
-                        <div class="mb-2">
-                            <label>Kraj</label>
-                            <input type="date"
-                                name="grupe_radova[{{ $index }}][kraj]"
-                                value="{{ $grupa->kraj }}"
-                                class="form-control">
-                        </div>
+                            <label>Avans / napomena</label>
+                            <textarea name="grupe_radova[{{ $index }}][avans]" class="form-control">
+                            {{ $grupa->avans }}</textarea>
 
                         <button type="button"
                             class="btn btn-sm btn-danger remove-grupa">
