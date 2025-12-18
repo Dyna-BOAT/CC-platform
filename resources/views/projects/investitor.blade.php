@@ -213,4 +213,12 @@
     });
 </script>
 @endpush
+<style>
+body{
+    font-size: x-small;
+}
+.form-select{
+    padding: 0 !important;
+}
+</style>
 @endsection
