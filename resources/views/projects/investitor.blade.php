@@ -3,8 +3,8 @@
 
 @section('content')
 <div class="container">
-    <h2>Ugovor - Investitor – projekat: #{{ $projectId }}</
-    h2>
+    <h5>Ugovor - Investitor – projekat: #{{ $projectId }}</
+    h5>
 
     <form method="POST"
           action="{{ route('ugovor-investitor.update', $projectId) }}"
@@ -12,11 +12,7 @@
         @csrf
         <div class="d-flex justify-content-between align-items-center mb-3 sticky-top bg-white py-2"
             style="z-index: 100; border-bottom: 1px solid #eee;">
-            
-            <div class="fw-semibold text-muted">
-                Ugovor investitor
-            </div>
-
+        
             <div class="d-flex gap-2">
                 <button type="submit"
                         form="ugovor-investitor-form"
