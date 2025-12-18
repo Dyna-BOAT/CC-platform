@@ -51,7 +51,7 @@ class UgovorInvestitorController extends Controller
             );
 
             // Sačuvaj Google file id u bazi
-            $ugovor->ugovor_dokument_id = $uploadedFile->id;
+            $ugovor->ugovor_dokument_google_file_id = $uploadedFile->id;
         }
 
 

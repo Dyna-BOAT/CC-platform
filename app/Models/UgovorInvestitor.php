@@ -34,7 +34,7 @@ class UgovorInvestitor extends Model
         'pocetak',
         'kraj',
         'valuta_placanja',
-        'ugovor_dokument_id'
+        'ugovor_dokument_google_file_id'
     ];
 
     // RELACIJE
