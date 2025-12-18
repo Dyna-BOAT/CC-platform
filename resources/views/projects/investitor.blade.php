@@ -2,7 +2,7 @@
 @include('layouts.navigation')
 
 @section('content')
-<div class="container">
+<div class="container flex">
     <h2>Ugovor Investitor za projekat #{{ $projectId }}</h2>
 
     <form method="POST" action="{{ route('ugovor-investitor.update', $projectId) }}">
@@ -10,7 +10,7 @@
         @method('PUT')
 
         {{-- Polja za osnovni ugovor --}}
-        <div class="card mb-3 p-3 border">
+        <div class="card mb-3 p-3 border col-md-6">
             <h5>Osnovni podaci ugovora</h5>
 
             <div class="mb-2">
@@ -38,11 +38,15 @@
                 <label>Uslovi plaćanja / avansi</label>
                 <textarea name="ugovor[uslovi_placanja]" class="form-control">{{ $ugovor->uslovi_placanja ?? '' }}</textarea>
             </div>
+            <div class="mb-2">
+                <label>Valuta plaćanja</label>
+                <textarea name="ugovor[valuta_placanja]" class="form-control">{{ $ugovor->valuta_placanja ?? '' }}</textarea>
+            </div>
         </div>
 
         {{-- Grupa radova --}}
-        <h5>Grupa radova</h5>
-        <div id="grupe-radova-list">
+        <div id="grupe-radova-list" class="col-md-6">
+            <h5>Grupa radova</h5>
             @if(!empty($ugovor->grupeRadova))
                 @foreach($ugovor->grupeRadova as $index => $grupa)
                 <div class="card mb-3 p-3 border grupa-radova-card">
