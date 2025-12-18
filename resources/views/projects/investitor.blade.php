@@ -3,7 +3,7 @@
 
 @section('content')
 <div class="container">
-    <h2>Ugovor investitor – projekat #{{ $projectId }}</h2>
+    <h3>Ugovor - Investitor – projekat: #{{ $projectId }}</h2>
 
     <form method="POST"
           action="{{ route('ugovor-investitor.update', $projectId) }}"
@@ -18,7 +18,7 @@
                     <h5>Osnovni podaci</h5>
 
                     <div class="mb-2">
-                        <label>Poslovni partner</label>
+                        <label>Poslovni partner | Investitor</label>
                         <select name="ugovor[poslovni_partner_id]" class="form-select">
                             @foreach(\App\Models\PoslovniPartner::all() as $partner)
                                 <option value="{{ $partner->id }}"
@@ -217,7 +217,7 @@
 body{
     font-size: x-small;
 }
-.form-select{
+.form-select, form-control{
     padding: 0 !important;
 }
 </style>
