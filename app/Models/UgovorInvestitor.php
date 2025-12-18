@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Kategorije\GrupaRadova;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 
@@ -30,6 +31,9 @@ class UgovorInvestitor extends Model
         'izmene_dopune',
         'prelazne_odredbe',
         'zavrsne_odredbe',
+        'pocetak',
+        'kraj',
+        'valuta_placanja',
     ];
 
     // RELACIJE
@@ -55,8 +59,8 @@ class UgovorInvestitor extends Model
     public function grupeRadova()
     {
         return $this->belongsToMany(GrupaRadova::class, 'ugovor_investitor_grupa_radova')
-                    ->withPivot('pocetak_radova', 'avans')
-                    ->withTimestamps();
+            ->withPivot('vrsta_radova', 'napomena')
+            ->withTimestamps();
     }
 
     // Kasnije garantni rok kao posebnu tabelu
