@@ -7,7 +7,7 @@
 
     <form method="POST" action="{{ route('ugovor-investitor.update', $projectId) }}" enctype="multipart/form-data">
         @csrf
-        @method('PUT')
+        <!-- @method('PUT') -->
 
         <div class="row g-4 align-items-start">
 
