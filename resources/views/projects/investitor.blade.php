@@ -101,7 +101,7 @@
                         <h6>Grupa #{{ $loop->iteration }}</h6>
 
                         <div class="mb-2">
-                            <label>Naziv</label>
+                            <label>Naziv grupe</label>
                             <input type="text"
                                 name="grupe_radova[{{ $index }}][naziv]"
                                 value="{{ $grupa->naziv }}"
@@ -110,21 +110,22 @@
 
                         <div class="mb-2">
                             <label>Vrsta radova</label>
-                            <input type="text"
-                                name="grupe_radova[{{ $index }}][vrsta]"
-                                value="{{ $grupa->vrsta }}"
-                                class="form-control">
+                            <select name="grupe_radova[{{ $index }}][vrsta_radova_id]" class="form-select">
+                                @foreach(\App\Models\VrstaRadova::all() as $vrsta)
+                                    <option value="{{ $vrsta->id }}"
+                                        @selected($vrsta->id == $grupa->pivot->vrsta_radova_id)>
+                                        {{ $vrsta->naziv }}
+                                    </option>
+                                @endforeach
+                            </select>
                         </div>
 
                         <div class="mb-2">
-                            <label>Avans / napomena</label>
-                            <textarea name="grupe_radova[{{ $index }}][napomena]" class="form-control">
-                            {{ $grupa->avans }}</textarea>
+                            <label>Napomena / avans</label>
+                            <textarea name="grupe_radova[{{ $index }}][napomena]" class="form-control">{{ $grupa->pivot->napomena ?? '' }}</textarea>
+                        </div>
 
-                        <button type="button"
-                            class="btn btn-sm btn-danger remove-grupa">
-                            Obriši
-                        </button>
+                        <button type="button" class="btn btn-sm btn-danger remove-grupa">Obriši</button>
                     </div>
                     @endforeach
                 </div>

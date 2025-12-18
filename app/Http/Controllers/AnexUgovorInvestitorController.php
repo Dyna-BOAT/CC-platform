@@ -1,0 +1,65 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\AnexUgovorInvestitor;
+use App\Models\Kategorije\GrupaRadova;
+use App\Models\Project;
+use Illuminate\Http\Request;
+
+class AnexUgovorInvestitorController extends Controller
+{
+    public function edit($projectId)
+    {
+        $project = Project::with('anexUgovorInvestitori.grupeRadova')->findOrFail($projectId);
+        $ugovor = $project->anexUgovorInvestitori->first(); // pretpostavljamo jedan aneks po projektu
+
+        return view('projects.anex_investitor', compact('project', 'ugovor', 'projectId'));
+    }
+
+    public function update(Request $request, $projectId)
+    {
+        $project = Project::findOrFail($projectId);
+        $data = $request->input('anekso_ugovor');
+
+        // Sačuvaj osnovni aneks ugovor
+        $ugovor = AnexUgovorInvestitor::updateOrCreate(
+            ['project_id' => $project->id],
+            [
+                'poslovni_partner_id' => $data['poslovni_partner_id'] ?? null,
+                'vrednost_ugovora' => $data['vrednost_ugovora'] ?? null,
+                'predmet_ugovora' => $data['predmet_ugovora'] ?? null,
+                'uslovi_placanja' => $data['uslovi_placanja'] ?? null,
+                'pocetak' => $data['pocetak'] ?? null,
+                'kraj' => $data['kraj'] ?? null,
+                'valuta_placanja' => $data['valuta_placanja'] ?? null,
+            ]
+        );
+
+        // Ako je uploadovan dokument, sačuvaj google file id
+        if ($request->hasFile('anekso_ugovor.dokument')) {
+            $file = $request->file('anekso_ugovor.dokument');
+            // Ovdje ide upload na disk / Google Drive
+            // Pretpostavimo da već imaš funkciju: GoogleAuthController::upload(...)
+            $uploadedFile = GoogleAuthController::upload($project, $request, $file);
+            $ugovor->ugovor_dokument_id = $uploadedFile->id;
+            $ugovor->save();
+        }
+
+        // Sačuvaj grupe radova
+        $grupe = $request->input('anekso_grupe_radova', []);
+        $syncData = [];
+        foreach ($grupe as $grupa) {
+            if (!empty($grupa['naziv'])) {
+                $grupaModel = GrupaRadova::firstOrCreate(['naziv' => $grupa['naziv']]);
+                $syncData[$grupaModel->id] = [
+                    'vrsta_radova_id' => $grupa['vrsta'] ?? null,
+                    'napomena' => $grupa['avans'] ?? null,
+                ];
+            }
+        }
+        $ugovor->grupeRadova()->sync($syncData);
+
+        return redirect()->back()->with('success', 'Aneks ugovor uspešno sačuvan!');
+    }
+}
