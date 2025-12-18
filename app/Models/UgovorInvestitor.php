@@ -64,6 +64,7 @@ class UgovorInvestitor extends Model
             ->withTimestamps();
     }
 
+
     // Kasnije garantni rok kao posebnu tabelu
     // public function garantniRokovi()
     // {

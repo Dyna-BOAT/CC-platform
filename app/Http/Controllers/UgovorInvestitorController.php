@@ -10,7 +10,7 @@ class UgovorInvestitorController extends Controller
 {
     public function index($projectId)
     {
-        $project = Project::with('ugovorInvestitore')->find($projectId);
+        $project = Project::with('ugovorInvestitora')->find($projectId);
 
         $ugovori = UgovorInvestitor::with('poslovniPartner:id,name')
             ->where('project_id', $projectId)

@@ -48,9 +48,9 @@ class Project extends Model
     {
         return $this->belongsTo(Tender::class);
     }
-    public function ugovorInvestitore()
+    public function ugovorInvestitora()
     {
-        return $this->hasMany(UgovorInvestitor::class, 'id');
+        return $this->hasMany(UgovorInvestitor::class);
     }
     
 }
