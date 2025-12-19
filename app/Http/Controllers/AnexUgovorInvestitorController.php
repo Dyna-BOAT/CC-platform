@@ -54,7 +54,15 @@ class AnexUgovorInvestitorController extends Controller
             $file = $request->file('anekso_ugovor.dokument');
 
             $googleController = new \App\Http\Controllers\GoogleAuthController();
-            $uploadedFile = $googleController->upload($project, $request, $file);
+            $drivePath = '000 Administracija/040 Ugovori/Investitor/Anexi';
+            $uploadedFile = $googleController->upload(
+                $project,
+                $request,
+                $file,
+                $file->getClientOriginalName(),
+                null,
+                $drivePath
+            );
 
             $anex->ugovor_dokument_id = $uploadedFile->id;
             $anex->save();
