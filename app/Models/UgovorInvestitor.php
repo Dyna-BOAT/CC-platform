@@ -69,6 +69,10 @@ class UgovorInvestitor extends Model
             ->withTimestamps();
     }
 
+    public function anexi()
+    {
+        return $this->hasMany(AnexUgovorInvestitor::class, 'ugovor_investitor_id');
+    }
 
     // Kasnije garantni rok kao posebnu tabelu
     // public function garantniRokovi()

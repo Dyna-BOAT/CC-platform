@@ -6,7 +6,6 @@ use App\Models\AnexUgovorInvestitor;
 use App\Models\Kategorije\GrupaRadova;
 use App\Models\Kategorije\VrstaRadova;
 use App\Models\Project;
-use App\Models\UgovorInvestitor;
 use Illuminate\Http\Request;
 
 class AnexUgovorInvestitorController extends Controller
@@ -18,73 +17,63 @@ class AnexUgovorInvestitorController extends Controller
             'ugovorInvestitora.grupeRadova'
         ])->findOrFail($projectId);
 
-        $ugovor = $project->ugovorInvestitora->firstOrFail();
-
-        $anexi = $ugovor->anexi()->latest()->get();
+        $ugovori = $project->ugovorInvestitora;
 
         $grupe = GrupaRadova::all();
         $vrste = VrstaRadova::all();
-        
-        return view('projects.anex', compact('project', 'ugovor', 'anexi', 'grupe', 'vrste'));
+
+        return view('projects.anex', compact('project', 'ugovori', 'grupe', 'vrste'));
     }
 
-    public function store(Request $request)
+    public function update(Request $request)
     {
-        $request->validate([
-            'project_id' => 'required|exists:projects,id',
-            'ugovor_investitor_id' => 'required|exists:ugovor_investitors,id',
-        ]);
-
         $project = Project::findOrFail($request->project_id);
-        $ugovor  = UgovorInvestitor::findOrFail($request->ugovor_investitor_id);
-        $data    = $request->input('anekso_ugovor', []);
+        $ugovorId = $request->input('ugovor_investitor_id');
+        $data = $request->input('anekso_ugovor', []);
 
-        $anex = AnexUgovorInvestitor::create([
-            'project_id' => $project->id,
-            'ugovor_investitor_id' => $ugovor->id,
-            'poslovni_partner_id' => $data['poslovni_partner_id'] ?? null,
-            'vrednost_ugovora'    => $data['vrednost_ugovora'] ?? null,
-            'predmet_ugovora'     => $data['predmet_ugovora'] ?? null,
-            'uslovi_placanja'     => $data['uslovi_placanja'] ?? null,
-            'pocetak'             => $data['pocetak'] ?? null,
-            'kraj'                => $data['kraj'] ?? null,
-            'valuta_placanja'     => $data['valuta_placanja'] ?? null,
-        ]);
+        // Kreiranje ili update aneksa
+        $anex = AnexUgovorInvestitor::updateOrCreate(
+            [
+                'project_id' => $project->id,
+                'ugovor_investitor_id' => $ugovorId,
+                'id' => $request->input('anex_id') // Ako update-uješ postojeći aneks
+            ],
+            [
+                'poslovni_partner_id' => $data['poslovni_partner_id'] ?? null,
+                'vrednost_ugovora' => $data['vrednost_ugovora'] ?? null,
+                'predmet_ugovora' => $data['predmet_ugovora'] ?? null,
+                'uslovi_placanja' => $data['uslovi_placanja'] ?? null,
+                'pocetak' => $data['pocetak'] ?? null,
+                'kraj' => $data['kraj'] ?? null,
+                'valuta_placanja' => $data['valuta_placanja'] ?? null,
+            ]
+        );
 
+        // Upload dokumenta ako postoji
         if ($request->hasFile('anekso_ugovor.dokument')) {
-            $googleController = new GoogleAuthController();
+            $file = $request->file('anekso_ugovor.dokument');
 
-            $uploadedFile = $googleController->upload(
-                $project,
-                $request,
-                $request->file('anekso_ugovor.dokument')
-            );
+            $googleController = new \App\Http\Controllers\GoogleAuthController();
+            $uploadedFile = $googleController->upload($project, $request, $file);
 
-            $anex->update([
-                'ugovor_dokument_id' => $uploadedFile->id
-            ]);
+            $anex->ugovor_dokument_id = $uploadedFile->id;
+            $anex->save();
         }
 
+        // Sačuvaj grupe radova
+        $grupeInput = $request->input('anekso_grupe_radova', []);
         $syncData = [];
-
-        foreach ($request->input('anekso_grupe_radova', []) as $grupa) {
+        foreach ($grupeInput as $grupa) {
             if (!empty($grupa['naziv'])) {
-                $grupaModel = GrupaRadova::firstOrCreate([
-                    'naziv' => $grupa['naziv']
-                ]);
-
+                $grupaModel = GrupaRadova::firstOrCreate(['naziv' => $grupa['naziv']]);
                 $syncData[$grupaModel->id] = [
                     'vrsta_radova_id' => $grupa['vrsta'] ?? null,
-                    'napomena'       => $grupa['avans'] ?? null,
+                    'napomena' => $grupa['avans'] ?? null,
                 ];
             }
         }
-
         $anex->grupeRadova()->sync($syncData);
 
-        $grupe = GrupaRadova::all();
-        $vrste = VrstaRadova::all();
-
-        return view('projects.anex', compact('project', 'ugovor', 'anexi', 'grupe', 'vrste'));
+        return redirect()->back()->with('success', 'Aneks ugovor uspešno sačuvan!');
     }
 }

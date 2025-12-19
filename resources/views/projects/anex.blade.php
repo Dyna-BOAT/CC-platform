@@ -69,11 +69,19 @@
             <div class="card p-3 mb-3 border grupa-radova-card">
                 <div class="mb-2">
                     <label>Naziv</label>
-                    <input type="text" name="anekso_grupe_radova[{{ $index }}][naziv]" value="{{ $grupa->naziv }}" class="form-control">
+                    <select name="anekso_grupe_radova[{{ $index }}][naziv]" class="form-select">
+                        @foreach($grupe as $g)
+                            <option value="{{ $g->naziv }}" @selected($grupa->naziv == $g->naziv)>{{ $g->naziv }}</option>
+                        @endforeach
+                    </select>
                 </div>
                 <div class="mb-2">
                     <label>Vrsta</label>
-                    <input type="text" name="anekso_grupe_radova[{{ $index }}][vrsta]" value="{{ $grupa->pivot->vrsta_radova_id ?? '' }}" class="form-control">
+                    <select name="anekso_grupe_radova[{{ $index }}][vrsta]" class="form-select">
+                        @foreach($vrste as $v)
+                            <option value="{{ $v->id }}" @selected(($grupa->pivot->vrsta_radova_id ?? '') == $v->id)>{{ $v->naziv }}</option>
+                        @endforeach
+                    </select>
                 </div>
                 <div class="mb-2">
                     <label>Napomena / Avans</label>
@@ -94,22 +102,25 @@
 
 @push('scripts')
 <script>
-let grupaIndexAneks = {{ isset($anex) ? $anex->grupeRadova->count() : 0  }};
+let grupaIndexAneks = {{ isset($anex) ? $anex->grupeRadova->count() : 0 }};
 
 document.getElementById('add-grupa-aneks').addEventListener('click', () => {
     const container = document.getElementById('grupe-radova-aneks');
     const index = grupaIndexAneks++;
+
+    const grupeOptions = `@foreach($grupe as $g)<option value="{{ $g->naziv }}">{{ $g->naziv }}</option>@endforeach`;
+    const vrsteOptions = `@foreach($vrste as $v)<option value="{{ $v->id }}">{{ $v->naziv }}</option>@endforeach`;
 
     const card = document.createElement('div');
     card.className = 'card p-3 mb-3 border grupa-radova-card';
     card.innerHTML = `
         <div class="mb-2">
             <label>Naziv</label>
-            <input type="text" name="anekso_grupe_radova[new_${index}][naziv]" class="form-control">
+            <select name="anekso_grupe_radova[new_${index}][naziv]" class="form-select">${grupeOptions}</select>
         </div>
         <div class="mb-2">
             <label>Vrsta</label>
-            <input type="text" name="anekso_grupe_radova[new_${index}][vrsta]" class="form-control">
+            <select name="anekso_grupe_radova[new_${index}][vrsta]" class="form-select">${vrsteOptions}</select>
         </div>
         <div class="mb-2">
             <label>Napomena / Avans</label>
