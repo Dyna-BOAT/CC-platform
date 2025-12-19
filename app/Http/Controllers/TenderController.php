@@ -16,27 +16,57 @@ class TenderController extends Controller
     {
         $request->validate([
             'ponuda_id' => 'required|exists:tender_ponudas,id',
-            'status' => 'required|in:da,ne',
         ]);
 
         try {
             $ponuda = TenderPonuda::findOrFail($request->ponuda_id);
-            $ponuda->prihvacena = $request->status;
+
+            // Postavi sve ostale ponude za isti tender na 'ne'
+            TenderPonuda::where('tender_id', $ponuda->tender_id)
+                ->where('id', '!=', $ponuda->id)
+                ->update(['prihvacena' => 'ne']);
+
+            // Ovu ponudu postavi na 'da'
+            $ponuda->prihvacena = 'da';
             $ponuda->save();
 
             return response()->json([
                 'success' => true,
-                'message' => 'Status ponude uspešno ažuriran.',
+                'message' => 'Ponuda je sada odobrena.',
                 'status' => $ponuda->prihvacena
             ]);
-
-        } catch (Exception $e) {
+        } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Došlo je do greške: ' . $e->getMessage(),
             ], 500);
         }
     }
+    // public function updatePonudaStatus(Request $request)
+    // {
+    //     $request->validate([
+    //         'ponuda_id' => 'required|exists:tender_ponudas,id',
+    //         'status' => 'required|in:da,ne',
+    //     ]);
+
+    //     try {
+    //         $ponuda = TenderPonuda::findOrFail($request->ponuda_id);
+    //         $ponuda->prihvacena = $request->status;
+    //         $ponuda->save();
+
+    //         return response()->json([
+    //             'success' => true,
+    //             'message' => 'Status ponude uspešno ažuriran.',
+    //             'status' => $ponuda->prihvacena
+    //         ]);
+
+    //     } catch (Exception $e) {
+    //         return response()->json([
+    //             'success' => false,
+    //             'message' => 'Došlo je do greške: ' . $e->getMessage(),
+    //         ], 500);
+    //     }
+    // }
     public function index(Request $request)
     {
         $query = Tender::query();
