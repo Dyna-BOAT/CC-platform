@@ -71,7 +71,7 @@ class AnexUgovorInvestitorController extends Controller
         // Ako već postoji aneks za taj ugovor, uzmi ga
         $anex = $ugovor ? AnexUgovorInvestitor::where('project_id', $project->id)->first() : null;
 
-        return view('projects.anex_investitor', compact('project', 'ugovor', 'anex', 'projectId'));
+        return view('projects.anex', compact('project', 'ugovor', 'anex', 'projectId'));
     }
 
     // public function update(Request $request, $projectId)
