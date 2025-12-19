@@ -15,24 +15,37 @@ class TenderController extends Controller
     public function updatePonudaStatus(Request $request)
     {
         $request->validate([
+            'tender_id' => 'required|exists:tenders,id',
             'ponuda_id' => 'required|exists:tender_ponudas,id',
         ]);
 
         try {
+            $tender = Tender::findOrFail($request->tender_id);
             $ponuda = TenderPonuda::findOrFail($request->ponuda_id);
 
-            // Postavi sve ostale ponude za isti tender na 'ne'
-            TenderPonuda::where('tender_id', $ponuda->tender_id)
-                ->where('id', '!=', $ponuda->id)
-                ->update(['prihvacena' => 'ne']);
+            // Provera da li tender već ima odobrenu ponudu
+            $existingApproved = TenderPonuda::where('tender_id', $tender->id)
+                ->where('prihvacena', 'da')
+                ->first();
 
-            // Ovu ponudu postavi na 'da'
+            if ($existingApproved && $existingApproved->id != $ponuda->id) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Ovaj tender već ima odobrenu ponudu (#' . $existingApproved->verzija_br . ').',
+                ], 400);
+            }
+
+            // Odbriši prethodnu ako želiš da bude automatski "ne"
+            // TenderPonuda::where('tender_id', $tender->id)->update(['prihvacena' => 'ne']);
+
+            // Odožri novu ponudu
             $ponuda->prihvacena = 'da';
             $ponuda->save();
 
             return response()->json([
                 'success' => true,
                 'message' => 'Ponuda je sada odobrena.',
+                'ponuda_id' => $ponuda->id,
                 'status' => $ponuda->prihvacena
             ]);
         } catch (\Exception $e) {
@@ -42,6 +55,7 @@ class TenderController extends Controller
             ], 500);
         }
     }
+
     // public function updatePonudaStatus(Request $request)
     // {
     //     $request->validate([

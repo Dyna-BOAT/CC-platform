@@ -124,6 +124,7 @@ $(document).ready(function() {
             data: {
                 _token: "{{ csrf_token() }}",
                 ponuda_id: ponudaId,
+                tender_id: {{ $tender->id }},
                 status: 'da'
             },
             success: function(response) {
