@@ -5,7 +5,7 @@
 
     <form method="POST" action="{{ route('anex-ugovor-investitor.update') }}" enctype="multipart/form-data">
         @csrf
-        <input type="hidden" name="project_id" value="{{ $projectId }}">
+        <input type="hidden" name="project_id" value="{{ $project->id }}">
         <input type="hidden" name="ugovor_investitor_id" value="{{ $ugovor->id ?? '' }}">
 
         <div class="card p-3 mb-3 border">
