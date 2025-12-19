@@ -94,7 +94,7 @@
 
 @push('scripts')
 <script>
-let grupaIndexAneks = {{ $anex->grupeRadova->count() ?? 0 }};
+let grupaIndexAneks = {{ isset($anex) ? $anex->grupeRadova->count() : 0  }};
 
 document.getElementById('add-grupa-aneks').addEventListener('click', () => {
     const container = document.getElementById('grupe-radova-aneks');
