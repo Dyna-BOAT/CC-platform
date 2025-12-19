@@ -104,7 +104,7 @@
 @foreach($anexi as $anexItem)
 <h4 class="mt-5">Sačuvani aneksi</h4>
 <div class="card p-3 mb-3 border">
-    <h5>Aneks #{{ $anexItem->id }} - Ugovor investitor #{{ $ugovor->id }}</h5>
+    <h5>Aneks #{{ $anexItem->id }}</h5>
     <p><strong>Poslovni partner:</strong> {{ $anexItem->poslovniPartner->naziv ?? '-' }}</p>
     <p><strong>Vrednost ugovora:</strong> {{ $anexItem->vrednost_ugovora ?? '-' }}</p>
     <p><strong>Predmet:</strong> {{ $anexItem->predmet_ugovora ?? '-' }}</p>
