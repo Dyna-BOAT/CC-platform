@@ -172,7 +172,7 @@
         </div>
 
         <div class="mt-4">
-            <button class="btn btn-primary">Sačuvaj ugovor</button>
+            <!-- <button class="btn btn-primary">Sačuvaj ugovor</button> -->
         </div>
     </form>
 </div>
