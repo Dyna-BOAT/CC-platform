@@ -47,7 +47,6 @@
         <table class="table table-sm table-hover align-middle">
             <thead class="table-light">
                 <tr>
-                    <th>#</th>
                     <th>Verzija</th>
                     <th>Vrednost</th>
                     <th>Početak radova</th>
@@ -59,7 +58,6 @@
             <tbody>
                 @forelse($tender->ponuda as $p)
                 <tr>
-                    <td>{{ $loop->iteration }}</td>
                     <td>{{ $p->verzija_br }}</td>
                     <td>{{ number_format($p->vrednost, 2, ',', '.') }} RSD</td>
                     <td>{{ $p->pocetak_radova ? \Carbon\Carbon::parse($p->pocetak_radova)->format('d.m.Y') : '-' }}</td>
