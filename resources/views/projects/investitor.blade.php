@@ -166,8 +166,7 @@
         </div>
 
         <div class="mt-4">
-            <button type="submit"
-                form="ugovor-investitor-form"
+            <button
                 class="btn btn-sm btn-primary">
             💾 Sačuvaj
             </button>
