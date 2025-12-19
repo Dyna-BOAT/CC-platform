@@ -1,4 +1,5 @@
 @extends('layouts.app')
+@include('layouts.navigation')
 @section('content')
 <div class="container">
     <h2>Aneks ugovor za projekat #{{ $project->name }}</h2>
