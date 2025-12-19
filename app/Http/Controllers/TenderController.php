@@ -12,6 +12,31 @@ use Exception;
 
 class TenderController extends Controller
 {
+    public function updatePonudaStatus(Request $request)
+    {
+        $request->validate([
+            'ponuda_id' => 'required|exists:tender_ponudas,id',
+            'status' => 'required|in:da,ne',
+        ]);
+
+        try {
+            $ponuda = TenderPonuda::findOrFail($request->ponuda_id);
+            $ponuda->prihvacena = $request->status;
+            $ponuda->save();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Status ponude uspešno ažuriran.',
+                'status' => $ponuda->prihvacena
+            ]);
+
+        } catch (Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Došlo je do greške: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
     public function index(Request $request)
     {
         $query = Tender::query();

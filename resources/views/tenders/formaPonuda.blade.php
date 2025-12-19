@@ -53,6 +53,7 @@
                     <th>Datum predavanja</th>
                     <th>Zapisnik</th>
                     <th>Fajlovi ponude</th>
+                    <th>Odobrena</th>
                 </tr>
             </thead>
             <tbody>
@@ -89,6 +90,16 @@
                             -
                         @endif
                     </td>
+                    <td>
+                        @if($p->prihvacena === 'da')
+                            <span class="badge bg-success">Odobreno</span>
+                        @else
+                            <button class="btn btn-sm btn-outline-success approve-btn"
+                                    data-id="{{ $p->id }}">
+                                Odobri
+                            </button>
+                        @endif
+                    </td>
                 </tr>
                 @empty
                 <tr>
@@ -101,4 +112,33 @@
         </table>
     </div>
 </div>
+<script>
+$(document).ready(function() {
+    $('.approve-btn').click(function() {
+        const btn = $(this);
+        const ponudaId = btn.data('id');
+
+        $.ajax({
+            url: "{{ route('tender-ponuda.update-status') }}",
+            method: "POST",
+            data: {
+                _token: "{{ csrf_token() }}",
+                ponuda_id: ponudaId,
+                status: 'da'
+            },
+            success: function(response) {
+                if(response.success) {
+                    btn.replaceWith('<span class="badge bg-success">Odobreno</span>');
+                } else {
+                    alert(response.message);
+                }
+            },
+            error: function(xhr) {
+                alert('Greška pri ažuriranju statusa.');
+            }
+        });
+    });
+});
+</script>
+
 @endsection

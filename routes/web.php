@@ -267,17 +267,8 @@ Route::prefix('admin/kategorije')->group(function () {
 
 Route::get('/kategorije', [KategorijeController::class, 'index'])->name('kategorije.index');
 
-Route::get('/pretraga-odobrenih-ponuda', function(Request $request) {
-    $q = $request->get('q');
-    $planId = $request->get('plan_id');
-
-    $kooperanti = \App\Models\Ponuda::where('plan_id', $planId)
-        ->where('status', 'ugovoreno') // samo finalne ponude
-        ->where('naziv_ponudjaca', 'like', "%{$q}%")
-        ->get(['id', 'naziv_ponudjaca as naziv']);
-
-    return response()->json($kooperanti);
-});
+Route::post('/tender-ponuda/update-status', [TenderController::class, 'updatePonudaStatus'])
+    ->name('tender-ponuda.update-status');
 
 
 require __DIR__ . '/auth.php';
