@@ -13,10 +13,15 @@ class TenderPonuda extends Model
     protected $fillable = [
         'tender_id',
         'user_id',
+        'prihvacena',
         'vrednost',
+        'datum_sastanka',
+        'zapisnik_sastanka_google_id',
         'verzija_br',
         'pocetak_radova',
+        'rok_izvodjenja',
         'datum_predavanja',
+        'napomene',
     ];
 
     public function tender()

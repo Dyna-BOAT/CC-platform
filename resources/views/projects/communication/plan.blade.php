@@ -4,7 +4,6 @@
 @section('content')
 <div class="container mt-4">
     <h5>Tim za komunikaciju</h5>
-    <h5>Projekat: {{ $project->name }}</h5>
     <div class="card mb-4">
         <div class="card-header">
         </div>
