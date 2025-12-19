@@ -6,9 +6,9 @@
     <h5>Tender: {{ $tender->name }}</h5>
 </div>
 
-<div class="container my-3 row">
+<div class="container">
     <!-- Forma za upload ponude -->
-    <div class="col-3">
+    <div class="col-12">
         <form action="{{ route('tender-ponuda.upload') }}" method="POST" enctype="multipart/form-data">
             @csrf
             <input type="hidden" name="tender_id" value="{{ $tender->id }}">
@@ -43,7 +43,7 @@
     </div>
 
     <!-- Tabela ponuda -->
-    <div class="col-9">
+    <div class="col-12">
         <table class="table table-sm table-hover align-middle">
             <thead class="table-light">
                 <tr>
