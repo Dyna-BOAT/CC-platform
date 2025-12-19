@@ -13,11 +13,10 @@
             style="z-index: 100; border-bottom: 1px solid #eee;">
         
             <div class="d-flex gap-2">
-                <button type="button"
-                        id="add-aneks"
-                        class="btn btn-sm btn-outline-secondary">
-                    ➕ Aneks
-                </button>
+                <a href="{{ route('anex-ugovor-investitor.edit', $project->id) }}" 
+                class="btn btn-sm btn-outline-primary mb-3">
+                ➕ AneksDodaj / Uredi aneks ugovora
+                </a>
             </div>
         </div>
 
