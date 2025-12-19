@@ -99,6 +99,46 @@
         </div>
     </form>
 </div>
+{{-- Ispod forme --}}
+@if($project->ugovorInvestitora)
+    <h4 class="mt-5">Sačuvani aneksi</h4>
+    @foreach($project->ugovorInvestitora as $ugovor)
+        @if($ugovor->anexi->count())
+            @foreach($ugovor->anexi as $anexItem)
+                <div class="card p-3 mb-3 border">
+                    <h5>Aneks #{{ $anexItem->id }} - Ugovor investitor #{{ $ugovor->id }}</h5>
+                    <p><strong>Poslovni partner:</strong> {{ $anexItem->poslovniPartner->naziv ?? '-' }}</p>
+                    <p><strong>Vrednost ugovora:</strong> {{ $anexItem->vrednost_ugovora ?? '-' }}</p>
+                    <p><strong>Predmet:</strong> {{ $anexItem->predmet_ugovora ?? '-' }}</p>
+                    <p><strong>Početak:</strong> {{ $anexItem->pocetak ?? '-' }} | <strong>Kraj:</strong> {{ $anexItem->kraj ?? '-' }}</p>
+                    
+                    @if($anexItem->ugovor_dokument_id)
+                        <p><strong>Dokument:</strong> 
+                            <a href="{{ route('google.file', $anexItem->ugovor_dokument_id) }}" target="_blank">
+                                📄 Pogledaj dokument
+                            </a>
+                        </p>
+                    @endif
+
+                    @if($anexItem->grupeRadova->count())
+                        <p><strong>Grupe radova:</strong></p>
+                        <ul>
+                            @foreach($anexItem->grupeRadova as $grupa)
+                                <li>
+                                    {{ $grupa->naziv }} 
+                                    (Vrsta: {{ $grupa->pivot->vrsta_radova_id ?? '-' }}, 
+                                    Napomena: {{ $grupa->pivot->napomena ?? '-' }})
+                                </li>
+                            @endforeach
+                        </ul>
+                    @endif
+                </div>
+            @endforeach
+        @else
+            <p>Nema sačuvanih aneksa za ugovor investitor #{{ $ugovor->id }}</p>
+        @endif
+    @endforeach
+@endif
 
 @push('scripts')
 <script>
