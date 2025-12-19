@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('content')
 <div class="container">
-    <h2>Aneks ugovor za projekat #{{ $projectId }}</h2>
+    <h2>Aneks ugovor za projekat #{{ $project->name }}</h2>
 
     <form method="POST" action="{{ route('anex-ugovor-investitor.update') }}" enctype="multipart/form-data">
         @csrf
