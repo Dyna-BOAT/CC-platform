@@ -112,9 +112,11 @@
 
     @if($anexItem->ugovor_dokument_id)
     <p><strong>Dokument:</strong>
-        <a href="{{ route('google.file', $anexItem->ugovor_dokument_id) }}" target="_blank">
-            📄 Pogledaj dokument
-        </a>
+     <a href="https://drive.google.com/file/d/{{ $anexItem->ugovor_dokument_id }}}/view"
+        target="_blank"
+        class="fw-semibold text-decoration-none">
+        📄 Pogledaj anex ugovora
+    </a>
     </p>
     @endif
 
