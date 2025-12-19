@@ -12,7 +12,9 @@ class AnexUgovorInvestitorController extends Controller
     public function edit($projectId)
     {
         $project = Project::with('anexUgovorInvestitori.grupeRadova')->findOrFail($projectId);
-        $ugovor = $project->anexUgovorInvestitori->first(); // pretpostavljamo jedan aneks po projektu
+        dd($project);
+    //    $anexs = $project->anexUgovorInvestitori;
+        // $ugovor = $project->anexUgovorInvestitori->first(); // pretpostavljamo jedan aneks po projektu
 
         return view('projects.anex_investitor', compact('project', 'ugovor', 'projectId'));
     }
