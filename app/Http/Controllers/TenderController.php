@@ -6,9 +6,9 @@ use App\Http\Adapter\TenderStorage;
 use App\Models\Tender;
 use App\Models\TenderDocument;
 use App\Models\TenderPonuda;
-use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Exception;
 
 class TenderController extends Controller
 {
@@ -33,88 +33,68 @@ class TenderController extends Controller
         return view('tenders.formaPonuda', compact('tender'));
     }
 
-    use App\Models\Tender;
-    use App\Models\TenderPonuda;
-    use App\Models\TenderDocument;
-    use Illuminate\Http\Request;
-    use Illuminate\Support\Facades\Auth;
-
     public function uploadPonuda(Request $request)
     {
         $request->validate([
-            'tender_id'          => 'required|exists:tenders,id',
-            'vrednost'           => 'nullable|numeric',
-            'pocetak_radova'     => 'nullable|date',
-            'datum_predavanja'  => 'nullable|date',
-
-            // ponuda fajlovi
+            'tender_id' => 'required|exists:tenders,id',
+            'vrednost' => 'nullable|numeric',
+            'pocetak_radova' => 'nullable|date',
+            'datum_predavanja' => 'nullable|date',
+            'zapisnik_sastanka' => 'nullable|file|max:512000', // ~500MB
             'files.*' => 'required|file|max:512000',
-
-            // zapisnik
-            'zapisnik_sastanka' => 'nullable|file|mimes:pdf|max:512000',
         ]);
 
         $tender = Tender::findOrFail($request->tender_id);
 
-        // sledeća verzija ponude
+        // Verzija ponude
         $lastVersion = TenderPonuda::where('tender_id', $tender->id)->max('verzija_br') ?? 0;
         $nextVersion = $lastVersion + 1;
 
-        // kreiranje ponude
+        // Kreiranje ponude
         $ponuda = TenderPonuda::create([
-            'tender_id'        => $tender->id,
-            'user_id'          => Auth::id(),
-            'prihvacena'       => 'ne',
-            'verzija_br'       => $nextVersion,
-            'vrednost'         => $request->vrednost,
-            'pocetak_radova'   => $request->pocetak_radova,
+            'tender_id' => $tender->id,
+            'user_id' => Auth::id(),
+            'prihvacena' => $request->prihvacena ?? 'ne',
+            'vrednost' => $request->vrednost,
+            'pocetak_radova' => $request->pocetak_radova,
             'datum_predavanja' => $request->datum_predavanja,
-            'napomene'         => $request->napomene,
+            'verzija_br' => $nextVersion,
         ]);
 
         $tenderStorage = new \App\Http\Adapter\TenderStorage();
 
-        /*
-    |--------------------------------------------------------------------------
-    | UPLOAD PONUDE (više fajlova)
-    |--------------------------------------------------------------------------
-    */
-        $ponudaPath = 'Tenderi/' . $tender->name . '/Tenderske Ponude/V' . $ponuda->verzija_br;
+        // Upload zapisnika sastanka
+        if ($request->hasFile('zapisnik_sastanka')) {
+            $folderPath = 'Tenderi/' . $tender->name . '/ZapisniciSastanaka';
+            $file = $request->file('zapisnik_sastanka');
 
+            $uploaded = $tenderStorage->uploadFile($folderPath, $file);
+
+            $ponuda->zapisnik_sastanka_google_id = $uploaded['file_id'];
+            $ponuda->save();
+        }
+
+        // Upload više fajlova ponude
         if ($request->hasFile('files')) {
+            $folderPath = 'Tenderi/' . $tender->name . '/TenderskePonude/Ponuda_' . $nextVersion;
+
             foreach ($request->file('files') as $file) {
-                $uploaded = $tenderStorage->uploadFile($ponudaPath, $file);
+                $uploaded = $tenderStorage->uploadFile($folderPath, $file);
 
                 TenderDocument::create([
-                    'tender_id'        => $tender->id,
+                    'tender_id' => $tender->id,
                     'tender_ponuda_id' => $ponuda->id,
-                    'folder_id'        => $uploaded['folder_id'],
-                    'file_id'          => $uploaded['file_id'],
-                    'name'             => $uploaded['name'],
-                    'path'             => $ponudaPath,
-                    'link'             => 'https://drive.google.com/file/d/' . $uploaded['file_id'] . '/view',
+                    'folder_id' => $uploaded['folder_id'],
+                    'file_id' => $uploaded['file_id'],
+                    'name' => $uploaded['name'],
+                    'path' => $folderPath,
+                    'link' => 'https://drive.google.com/file/d/' . $uploaded['file_id'] . '/view',
                 ]);
             }
         }
 
-        if ($request->hasFile('zapisnik_sastanka')) {
-            $zapisnikPath = 'Tenderi/' . $tender->name . '/Zapisnici Sastanaka';
-
-            $uploadedZapisnik = $tenderStorage->uploadFile(
-                $zapisnikPath,
-                $request->file('zapisnik_sastanka')
-            );
-
-            $ponuda->update([
-                'zapisnik_sastanka_google_id' => $uploadedZapisnik['file_id'],
-                'datum_sastanka' => now(),
-            ]);
-        }
-
-        return back()->with('success', 'Ponuda i zapisnik su uspešno sačuvani.');
+        return back()->with('success', 'Ponuda uspešno uploadovana.');
     }
-
-
 
     public function createFolder(Request $request)
     {
