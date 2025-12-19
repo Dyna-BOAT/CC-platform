@@ -3,8 +3,7 @@
 
 @section('content')
 <div class="container">
-    <h5>Ugovor - Investitor – projekat: #{{ $projectId }}</
-    h5>
+    <h5>Ugovor - Investitor – projekat: #{{ $projectId }}</h5>
 
     <form method="POST"
           action="{{ route('ugovor-investitor.update', $projectId) }}"
@@ -178,7 +177,7 @@
 {{-- SCRIPTS --}}
 @push('scripts')
 <script>
-    let grupaIndex = {{ $ugovor->grupeRadova?->count() ?? 0 }};
+    let grupaIndex = {{ isset($ugovor) ? $ugovor->grupeRadova->count() : 0  }};
 
     document.getElementById('add-grupa').addEventListener('click', () => {
         const container = document.getElementById('grupe-radova-list');
