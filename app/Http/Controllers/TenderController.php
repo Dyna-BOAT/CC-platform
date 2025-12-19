@@ -51,7 +51,7 @@ class TenderController extends Controller
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Došlo je do greške: ' . $e->getMessage(),
+                'message' => 'Već postoji odobrena Ponuda. Ili proverite da li je došlo je do greške: ' . $e->getMessage(),
             ], 500);
         }
     }
