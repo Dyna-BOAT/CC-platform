@@ -3,17 +3,18 @@
 
 @section('content')
 <div class="container mt-4">
-    <h2 class="mb-4">Plan komunikacije za projekat: {{ $project->name }}</h2>
+    <h5>Tim za komunikaciju</h5>
+    <h5>Projekat: {{ $project->name }}</h5>
     <div class="card mb-4">
         <div class="card-header">
-            <h5>Tim za komunikaciju</h5>
         </div>
         <div class="card-body">
             <p>Ovde možete navesti članove tima odgovorne za komunikaciju, njihove uloge i kontakt informacije.</p>
             <!-- Primer tabele sa članovima tima -->
             <table class="table">
                 <thead>
-                    <form method="POST" action="{{ route('projects.communication-plan.store', $project->id) }}">
+                    @if(auth()->user()->hasAnyRole(['admin','superadmin']))
+                        <form method="POST" action="{{ route('projects.communication-plan.store', $project->id) }}">
                         @csrf
                         <tr>
                             <th>Firma <input type="text" name="company_name" value="" placehodler="naziv firme" class="form-control" /></th>
@@ -45,6 +46,7 @@
                             <th><input type="submit" name="submit" class="btn btn-secondary mt-4 mb-3" value="Sačuvaj"></th>
                         </tr>
                     </form>
+                    @endif
                 </thead>
                 <tbody>
                     @foreach($communicationPlan as $plan)
