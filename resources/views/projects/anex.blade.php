@@ -3,8 +3,10 @@
 <div class="container">
     <h2>Aneks ugovor za projekat #{{ $projectId }}</h2>
 
-    <form method="POST" action="{{ route('anex-ugovor-investitor.update', $projectId) }}" enctype="multipart/form-data">
+    <form method="POST" action="{{ route('anex-ugovor-investitor.update') }}" enctype="multipart/form-data">
         @csrf
+        <input type="hidden" name="project_id" value="{{ $projectId }}">
+        <input type="hidden" name="ugovor_investitor_id" value="{{ $ugovor->id ?? '' }}">
 
         <div class="card p-3 mb-3 border">
             <h5>Osnovni podaci aneksa</h5>
@@ -13,9 +15,9 @@
                 <label>Poslovni partner</label>
                 <select name="anekso_ugovor[poslovni_partner_id]" class="form-select">
                     @foreach(\App\Models\PoslovniPartner::all() as $partner)
-                    <option value="{{ $partner->id }}" @selected(($ugovor->poslovni_partner_id ?? null) == $partner->id)>
-                        {{ $partner->naziv }}
-                    </option>
+                        <option value="{{ $partner->id }}" @selected(($anex->poslovni_partner_id ?? null) == $partner->id)>
+                            {{ $partner->naziv }}
+                        </option>
                     @endforeach
                 </select>
             </div>
@@ -23,38 +25,38 @@
             <div class="mb-2">
                 <label>Ugovorna vrednost</label>
                 <input type="number" step="0.01" name="anekso_ugovor[vrednost_ugovora]" 
-                       value="{{ $ugovor->vrednost_ugovora ?? '' }}" class="form-control">
+                       value="{{ $anex->vrednost_ugovora ?? '' }}" class="form-control">
             </div>
 
             <div class="mb-2">
                 <label>Predmet ugovora</label>
-                <textarea name="anekso_ugovor[predmet_ugovora]" class="form-control">{{ $ugovor->predmet_ugovora ?? '' }}</textarea>
+                <textarea name="anekso_ugovor[predmet_ugovora]" class="form-control">{{ $anex->predmet_ugovora ?? '' }}</textarea>
             </div>
 
             <div class="mb-2">
                 <label>Uslovi plaćanja / avansi</label>
-                <textarea name="anekso_ugovor[uslovi_placanja]" class="form-control">{{ $ugovor->uslovi_placanja ?? '' }}</textarea>
+                <textarea name="anekso_ugovor[uslovi_placanja]" class="form-control">{{ $anex->uslovi_placanja ?? '' }}</textarea>
             </div>
 
             <div class="mb-2">
                 <label>Početak</label>
-                <input type="date" name="anekso_ugovor[pocetak]" value="{{ $ugovor->pocetak ?? '' }}" class="form-control">
+                <input type="date" name="anekso_ugovor[pocetak]" value="{{ $anex->pocetak ?? '' }}" class="form-control">
             </div>
 
             <div class="mb-2">
                 <label>Kraj</label>
-                <input type="date" name="anekso_ugovor[kraj]" value="{{ $ugovor->kraj ?? '' }}" class="form-control">
+                <input type="date" name="anekso_ugovor[kraj]" value="{{ $anex->kraj ?? '' }}" class="form-control">
             </div>
 
             <div class="mb-2">
                 <label>Valuta plaćanja</label>
-                <input type="text" name="anekso_ugovor[valuta_placanja]" value="{{ $ugovor->valuta_placanja ?? '' }}" class="form-control">
+                <input type="text" name="anekso_ugovor[valuta_placanja]" value="{{ $anex->valuta_placanja ?? '' }}" class="form-control">
             </div>
 
             <div class="mb-2">
                 <label>Dokument (PDF)</label>
-                @if(!empty($ugovor->ugovor_dokument_id))
-                    <a href="{{ route('google.file', $ugovor->ugovor_dokument_id) }}" target="_blank">📄 Pogledaj postojeći dokument</a>
+                @if(!empty($anex->ugovor_dokument_id))
+                    <a href="{{ route('google.file', $anex->ugovor_dokument_id) }}" target="_blank">📄 Pogledaj postojeći dokument</a>
                 @endif
                 <input type="file" name="anekso_ugovor[dokument]" class="form-control" accept=".pdf">
             </div>
@@ -63,7 +65,7 @@
         {{-- Grupe radova --}}
         <div id="grupe-radova-aneks">
             <h5>Grupe radova</h5>
-            @foreach($ugovor->grupeRadova ?? [] as $index => $grupa)
+            @foreach($anex->grupeRadova ?? [] as $index => $grupa)
             <div class="card p-3 mb-3 border grupa-radova-card">
                 <div class="mb-2">
                     <label>Naziv</label>
@@ -92,7 +94,7 @@
 
 @push('scripts')
 <script>
-let grupaIndexAneks = {{ $ugovor->grupeRadova->count() ?? 0 }};
+let grupaIndexAneks = {{ $anex->grupeRadova->count() ?? 0 }};
 
 document.getElementById('add-grupa-aneks').addEventListener('click', () => {
     const container = document.getElementById('grupe-radova-aneks');
