@@ -109,13 +109,12 @@ class UgovorInvestitorController extends Controller
 
     $ugovor->save();
 
-    // 4. Obradi grupe radova
     $grupeRadova = $request->input('grupe_radova', []);
 
     foreach ($grupeRadova as $key => $item) {
         if (str_starts_with($key, 'new_')) {
             // Nova grupa – kreiraj GrupaRadova pa attach
-            $novaGrupa = \App\Models\GrupaRadova::create([
+            $novaGrupa = GrupaRadova::create([
                 'naziv' => $item['grupa_radova_id'] ?? $item['naziv'] ?? 'Nova grupa',
             ]);
 
