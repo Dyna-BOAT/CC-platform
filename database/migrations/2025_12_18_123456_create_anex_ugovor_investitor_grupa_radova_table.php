@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('anex_ugovor_investitor_grupa_radova', function (Blueprint $table) {
+        Schema::create('anex_grupa_radova', function (Blueprint $table) {
             $table->id();
             $table->foreignId('anex_ugovor_investitor_id')->constrained()->cascadeOnDelete();
             $table->foreignId('grupa_radova_id')->constrained()->cascadeOnDelete();
@@ -26,6 +26,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('anex_ugovor_investitor_grupa_radova');
+        Schema::dropIfExists('anex_grupa_radova');
     }
 };
