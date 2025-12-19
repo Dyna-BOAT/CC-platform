@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Kategorije\GrupaRadova;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -11,6 +12,7 @@ class AnexUgovorInvestitor extends Model
 
     protected $fillable = [
         'project_id',
+        'ugovor_investitor_id',
         'poslovni_partner_id',
         'vrednost_ugovora',
         'predmet_ugovora',
