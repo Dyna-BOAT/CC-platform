@@ -246,10 +246,8 @@ Route::get('/ajax/search-grupa', [KategorijeRadovaController::class,'searchGrupa
 Route::get('/ajax/vrste-radova/{grupaId}', [KategorijeRadovaController::class,'searchVrsteByGrupa']);
 Route::get('/ajax/pozicije-radova', [KategorijeRadovaController::class,'searchPozicije']);
 
-Route::prefix('projects/{project}/anex-ugovor')->group(function() {
-    Route::get('/', [AnexUgovorInvestitorController::class, 'edit'])->name('anex-ugovor-investitor.edit');
-    Route::post('/', [AnexUgovorInvestitorController::class, 'update'])->name('anex-ugovor-investitor.update');
-});
+Route::get('anex-ugovor-investitor', [AnexUgovorInvestitorController::class, 'edit'])->name('anex-ugovor-investitor');
+Route::post('anex-ugovor-investitor-post', [AnexUgovorInvestitorController::class, 'update'])->name('anex-ugovor-investitor.update');
 
  // Route::prefix('tenders')->group(function () {
 //     Route::get('{tender}/folder/{path?}', [TenderController::class, 'folder'])->name('tender.folder');

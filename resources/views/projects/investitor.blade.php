@@ -13,7 +13,7 @@
             style="z-index: 100; border-bottom: 1px solid #eee;">
         
             <div class="d-flex gap-2">
-                <a href="{{ route('anex-ugovor-investitor.edit', $project->id) }}" 
+                <a href="{{ route('anex-ugovor-investitor', $project->id) }}" 
                 class="btn btn-sm btn-outline-primary mb-3">
                 ➕ AneksDodaj / Uredi aneks ugovora
                 </a>
