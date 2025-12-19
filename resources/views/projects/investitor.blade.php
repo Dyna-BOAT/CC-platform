@@ -14,12 +14,6 @@
             style="z-index: 100; border-bottom: 1px solid #eee;">
         
             <div class="d-flex gap-2">
-                <button type="submit"
-                        form="ugovor-investitor-form"
-                        class="btn btn-sm btn-primary">
-                    💾 Sačuvaj
-                </button>
-
                 <button type="button"
                         id="add-aneks"
                         class="btn btn-sm btn-outline-secondary">
@@ -172,6 +166,11 @@
         </div>
 
         <div class="mt-4">
+            <button type="submit"
+                form="ugovor-investitor-form"
+                class="btn btn-sm btn-primary">
+            💾 Sačuvaj
+            </button>
             <!-- <button class="btn btn-primary">Sačuvaj ugovor</button> -->
         </div>
     </form>
