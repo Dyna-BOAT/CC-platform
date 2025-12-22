@@ -35,7 +35,9 @@
         </thead>
         <tbody>
             @forelse($projects as $project)
-             @if($project->google_refresh_token)
+            
+            <tr>
+                <td>{{ $project->name }}  @if($project->google_refresh_token)
                 <span class="text-success">Autorizovan ✅</span>
             @else
                 <span class="text-danger">Nije autorizovan ❌</span>
@@ -48,9 +50,7 @@
             @else
                 Autorizuj Google Drive
             @endif
-        </a>
-            <tr>
-                <td>{{ $project->name }}</td>
+        </a></td>
                 <td>{{ $project->investitor }}</td>
                 <td>{{ ucfirst($project->status) ?? 'Nepoznat' }}</td>
                 <td class="d-flex flex-wrap gap-2">
