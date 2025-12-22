@@ -22,6 +22,49 @@ use Illuminate\Support\Str;
 
 class GoogleAuthController extends Controller
 {
+    public function projectCallback(Request $request, Project $project)
+    {
+        $client = new Google_Client();
+        $client->setClientId($project->google_client_id);
+        $client->setClientSecret($project->google_client_secret);
+        $client->setRedirectUri(route('project.callback', $project));
+
+        $code = $request->query('code');
+        if (!$code) {
+            return redirect()->route('projects.index')->with('error', 'Autorizacija nije uspela.');
+        }
+
+        $token = $client->fetchAccessTokenWithAuthCode($code);
+
+        if (isset($token['error'])) {
+            return redirect()->route('projects.index')->with('error', $token['error_description'] ?? 'Greška pri dobijanju tokena.');
+        }
+
+        // Sačuvaj access i refresh token
+        $project->google_access_token = $token['access_token'];
+        if (isset($token['refresh_token'])) {
+            $project->google_refresh_token = $token['refresh_token'];
+        }
+        $project->google_token_expires_at = now()->addSeconds($token['expires_in'] ?? 3600);
+        $project->save();
+
+        return redirect()->route('projects.index')->with('success', 'Projekat uspešno autorizovan na Google Drive.');
+    }
+
+    public function authorizeProject(Project $project)
+    {
+        $client = new Google_Client();
+        $client->setClientId($project->google_client_id);
+        $client->setClientSecret($project->google_client_secret);
+        $client->setRedirectUri(route('project.callback', $project)); // napravi callback rutu
+        $client->setAccessType('offline'); // ključno za refresh token
+        $client->setPrompt('consent');     // prikazuje consent prvi put
+        $client->addScope(Google_Service_Drive::DRIVE);
+
+        // Preusmeri korisnika na Google OAuth ekran
+        return redirect()->away($client->createAuthUrl());
+    }
+
     public function redirectUser()
     {
         $client = new Google_Client();

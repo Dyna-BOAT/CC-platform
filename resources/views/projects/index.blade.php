@@ -35,6 +35,20 @@
         </thead>
         <tbody>
             @forelse($projects as $project)
+             @if($project->google_refresh_token)
+                <span class="text-success">Autorizovan ✅</span>
+            @else
+                <span class="text-danger">Nije autorizovan ❌</span>
+            @endif
+        </p>
+        <!-- Dugme za autorizaciju -->
+        <a href="{{ route('project.authorize', $project) }}" class="btn btn-primary btn-sm">
+            @if($project->google_refresh_token)
+                Ponovo autorizuj
+            @else
+                Autorizuj Google Drive
+            @endif
+        </a>
             <tr>
                 <td>{{ $project->name }}</td>
                 <td>{{ $project->investitor }}</td>
