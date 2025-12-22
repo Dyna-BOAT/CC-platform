@@ -161,7 +161,9 @@
 <!-- Modal za kreiranje nove ponude -->
 
 <!-- Modal za pregled ponuda -->
-@include('ponuda.modals.pregledPonuda')
+@if($ponude->count())
+    @include('ponuda.modals.pregledPonuda')
+@endif
 <!-- Modal za izbor finalne ponude -->
 
 <script>
