@@ -16,7 +16,10 @@ class PoslovniPartnerController extends Controller
         //     'planUgovaranja.planNabavke',
         // ]);
 
-        $partner->load(['ugovoriInvestitora', 'ugovoriKooperant']);
+        $partner->load([
+            'ugovoriKooperant.planUgovaranja',
+            'ponudeKooperant'
+        ]);
 
         return view('partner.kartica', compact('partner'));
     }

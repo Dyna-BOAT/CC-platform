@@ -46,8 +46,7 @@ class PoslovniPartner extends Model
     }
     public function ugovoriKooperant()
     {
-        return $this->planUgovaranja()
-            ->with(['project'])
-            ->select(['id', 'kooperant', 'project_id', 'pocetak_ir', 'kraj_ir', 'vrednost_radova']);
+        return $this->hasMany(UgovorPodizvodjac::class, 'poslovni_partner_id', 'id')
+            ->with('planUgovaranja'); // eager load plana ugovaranja
     }
 }
