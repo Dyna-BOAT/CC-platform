@@ -9,14 +9,14 @@ class PoslovniPartnerController extends Controller
 {
     public function panel(PoslovniPartner $partner)
     {
-        // eager load šta god ti treba u panelu
+
         $partner->load([
-            // 'kontakti',
-            // 'tenderi',
-            // 'ugovori',
-            // 'ponude',
+            'ugovoriInvestitora.project',
+            'planUgovaranja.project',
+            'planUgovaranja.planNabavke',
         ]);
 
-        return view('poslovni-partner.panel', compact('partner'));
+
+        return view('partner.kartica', compact('partner'));
     }
 }
