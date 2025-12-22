@@ -11,6 +11,7 @@
 
     <hr>
 
+    <!-- Ugovori kao Investitor -->
     <h5>Ugovori kao Investitor</h5>
     @if($partner->ugovoriInvestitora->count())
     <table class="table table-sm table-bordered">
@@ -41,6 +42,7 @@
 
     <hr>
 
+    <!-- Ugovori kao Kooperant -->
     <h5>Ugovori kao Kooperant</h5>
     @if($partner->ugovoriKooperant->count())
     <table class="table table-sm table-bordered">
@@ -68,13 +70,17 @@
     @else
     <p>Nema ugovora kao kooperant.</p>
     @endif
+
+    <hr>
+
+    <!-- Statistika ponuda -->
     <h4 class="mt-4">Statistika ponuda</h4>
     @if($partner->ponudeKooperant->count() > 0)
     @php
-    $totalPonude = $partner->ponudeKooperant->count();
-    $odobrenePonude = $partner->ponudeKooperant->where('approved', true);
-    $brojOdobrenih = $odobrenePonude->count();
-    $ukupnaVrednost = $odobrenePonude->sum('vrednost'); // ako postoji polje vrednost
+        $totalPonude = $partner->ponudeKooperant->count();
+        $odobrenePonude = $partner->ponudeKooperant->where('approved', true);
+        $brojOdobrenih = $odobrenePonude->count();
+        $ukupnaVrednost = $odobrenePonude->sum('vrednost');
     @endphp
     <ul>
         <li>Ukupno ponuda: {{ $totalPonude }}</li>
@@ -84,12 +90,15 @@
     @else
     <p>Ovaj partner još nema ponuda.</p>
     @endif
-    <!-- Dugme za modal -->
+
+    <hr>
+
+    <!-- Dugme za modal kontakt osoba -->
     <button type="button" class="btn btn-primary btn-sm mb-3" data-bs-toggle="modal" data-bs-target="#kontaktModal">
         Dodaj kontakt osobu
     </button>
 
-    <!-- Modal -->
+    <!-- Modal kontakt osoba -->
     <div class="modal fade" id="kontaktModal" tabindex="-1" aria-labelledby="kontaktModalLabel" aria-hidden="true">
         <div class="modal-dialog">
             <form method="POST" action="{{ route('partner.kontakt.store', $partner->id) }}">
@@ -147,9 +156,9 @@
             <tr>
                 <td>{{ $kontakt->ime }}</td>
                 <td>{{ $kontakt->prezime }}</td>
-                <td>{{ $kontakt->email }}</td>
-                <td>{{ $kontakt->telefon }}</td>
-                <td>{{ $kontakt->pozicija }}</td>
+                <td>{{ $kontakt->email ?? '-' }}</td>
+                <td>{{ $kontakt->telefon ?? '-' }}</td>
+                <td>{{ $kontakt->pozicija ?? '-' }}</td>
             </tr>
             @empty
             <tr>
@@ -158,5 +167,6 @@
             @endforelse
         </tbody>
     </table>
+
 </div>
 @endsection
