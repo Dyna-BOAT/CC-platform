@@ -253,7 +253,7 @@ Route::post('/posalji-upit/{tender}', [ListaPonudaController::class, 'sendUpite'
     ->name('upit.sendMail');
 
 Route::get('/vrste-radova/search', [NabavkeController::class, 'getOsnovnaVrstaRadova'])->name('vrste-radova.search');
- 
+
 Route::get('/odobrena-ponuda/{tender}', [PlanUgovaranjaController::class, 'linkPonuda'])->name('odobrena.ponuda');
 Route::post('/plan-ugovaranja/{tender}/link-ponuda', [PlanUgovaranjaController::class, 'storeLinkPonuda'])->name('plan.storeLinkPonuda');
 
@@ -268,9 +268,9 @@ Route::post('/tender/{tender}/grupa/{grupa}/odobri', [AnalizaPonudaController::c
 
 Route::post('/plan/set-odobrena', [PlanUgovaranjaController::class, 'setOdobrena']);
 
-Route::get('/ajax/search-grupa', [KategorijeRadovaController::class,'searchGrupa']);
-Route::get('/ajax/vrste-radova/{grupaId}', [KategorijeRadovaController::class,'searchVrsteByGrupa']);
-Route::get('/ajax/pozicije-radova', [KategorijeRadovaController::class,'searchPozicije']);
+Route::get('/ajax/search-grupa', [KategorijeRadovaController::class, 'searchGrupa']);
+Route::get('/ajax/vrste-radova/{grupaId}', [KategorijeRadovaController::class, 'searchVrsteByGrupa']);
+Route::get('/ajax/pozicije-radova', [KategorijeRadovaController::class, 'searchPozicije']);
 
 Route::get('/anex-ugovor-investitor/{projectId}', [AnexUgovorInvestitorController::class, 'edit'])->name('anex-ugovor-investitor');
 Route::post('/anex-ugovor-investitor-post', [AnexUgovorInvestitorController::class, 'update'])->name('anex-ugovor-investitor.update');
@@ -282,7 +282,14 @@ Route::middleware(['auth'])->group(function () {
     )->name('poslovni-partner.panel');
 });
 
- // Route::prefix('tenders')->group(function () {
+Route::get('/project/{project}/callback', [GoogleAuthController::class, 'projectCallback'])
+    ->name('project.callback');
+
+Route::get('/project/{project}/authorize', [GoogleAuthController::class, 'authorizeProject'])
+    ->name('project.authorize');
+
+
+// Route::prefix('tenders')->group(function () {
 //     Route::get('{tender}/folder/{path?}', [TenderController::class, 'folder'])->name('tender.folder');
 //     Route::post('{tender}/upload', [TenderController::class, 'upload'])->name('google.upload');
 //     Route::post('{tender}/create-folder', [TenderController::class, 'createFolder'])->name('create.folder'); 
