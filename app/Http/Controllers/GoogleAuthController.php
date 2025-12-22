@@ -84,15 +84,28 @@ class GoogleAuthController extends Controller
         $client->setClientId($project->google_client_id);
         $client->setClientSecret($project->google_client_secret);
         $client->setRedirectUri(route('google.callback'));
-        $client->setAccessType('offline');
-        $client->setPrompt('consent');
-        $client->addScope(Drive::DRIVE);
+        $client->setAccessType('offline'); // važno da dobijemo refresh token
+        $client->setPrompt('consent');     // prikazati consent ekran
+        $client->addScope(\Google\Service\Drive::DRIVE);
         $client->setState($project->id);
 
-        $authUrl = $client->createAuthUrl();
-
-        return redirect()->away($authUrl);
+        return redirect()->away($client->createAuthUrl());
     }
+    // public function redirect(Project $project)
+    // {
+    //     $client = new Google_Client();
+    //     $client->setClientId($project->google_client_id);
+    //     $client->setClientSecret($project->google_client_secret);
+    //     $client->setRedirectUri(route('google.callback'));
+    //     $client->setAccessType('offline');
+    //     $client->setPrompt('consent');
+    //     $client->addScope(Drive::DRIVE);
+    //     $client->setState($project->id);
+
+    //     $authUrl = $client->createAuthUrl();
+
+    //     return redirect()->away($authUrl);
+    // }
 
     public function redirectTender(Tender $tender)
     {

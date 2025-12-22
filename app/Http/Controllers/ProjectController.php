@@ -101,14 +101,14 @@ class ProjectController extends Controller
      */
     public function index(Request $request)
     {
-         $query = Project::query();
+        $query = Project::query();
 
         if ($request->filled('tenderId')) {
             $query->where('id', $request->projectId);
         }
-        
+
         $query->orderBy('created_at', 'desc')->with('communicationPlan');
-        
+
         // $statusFilter= $request->input('tenderId', '');
         $user = auth()->user();
 
@@ -149,7 +149,7 @@ class ProjectController extends Controller
      */
     public function store(Request $request)
     {
-            // dd($request);
+        // dd($request);
         if ($request->filled('zavodni_broj')) {
             $request->merge([
                 'name' => $request->zavodni_broj . ' ' . $request->tender_name
@@ -226,7 +226,13 @@ class ProjectController extends Controller
         if (!Auth::check()) {
             abort(403, "Nemate pristup ovom projektu.");
         }
+        if (!$project->google_refresh_token) {
+            // Preusmeri korisnika na Google OAuth flow
+            return redirect()->route('google.auth', $project->id)
+                ->with('info', 'Poveži Google nalog da bi pristupio fajlovima.');
+        }
 
+        // $storage = new \App\Http\Adapter\ProjectStorage();
         $disk = (new \App\Http\Adapter\ProjectStorage())->getDiskForProject($project);
         $dbFolders = $project->folders()->with(['roles', 'alarms', 'structureFolder'])->get();
 
@@ -344,7 +350,7 @@ class ProjectController extends Controller
 
     public function folder(Project $project, $path = '')
     {
-         
+
         if (!Auth::check()) {
             abort(403, "Nemate pristup ovom folderu.");
         }
@@ -353,7 +359,7 @@ class ProjectController extends Controller
         $dbFolders = $project->folders()->with(['roles', 'alarms', 'structureFolder'])->get();
 
         $currentPath = trim($path, '/');
-        
+
         $cacheKey = "project:{$project->id}:folder:" . ($currentPath ?: 'root');
 
         try {
@@ -450,7 +456,7 @@ class ProjectController extends Controller
                 'documents' => [],
             ];
         }
-        
+
         // Uvek osiguraj da su prisutni ključevi
         $foldersOut = $data['folders'] ?? [];
         $documentsOut = $data['documents'] ?? [];
@@ -462,7 +468,7 @@ class ProjectController extends Controller
                 'documents' => $documentsOut,
             ]);
         }
-       
+
         // Inače — renderuj Blade template
         return view('projects.folder', [
             'project' => $project,
