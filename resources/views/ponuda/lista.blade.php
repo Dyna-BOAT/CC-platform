@@ -155,8 +155,9 @@
 </div>
 @endif
 <!-- Modal za izmenu ponude -->
-@include('ponuda.modals.izmenaPonude')
-
+@if($ponude->count())
+    @include('ponuda.modals.izmenaPonude')
+@endif
 <!-- Modal za kreiranje nove ponude -->
 
 <!-- Modal za pregled ponuda -->
