@@ -126,7 +126,7 @@ class GoogleAuthController extends Controller
 
     public function callback(Request $request)
     {
-        dd($request);
+        // dd($request);
         $projectId = $request->query('state'); // uzmi iz state
         $project = Project::findOrFail($projectId);
 
@@ -136,7 +136,7 @@ class GoogleAuthController extends Controller
         $client->setRedirectUri(route('google.callback'));
         $client->setAccessType('offline');
         $client->setPrompt('consent');
-        // $client->addScope(Google_Service_Drive::DRIVE);
+        $client->addScope(Google_Service_Drive::DRIVE);
 
         $code = $request->query('code');
 
