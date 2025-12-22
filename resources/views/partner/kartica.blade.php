@@ -1,89 +1,51 @@
 @extends('layouts.app')
+@include('layouts.navigation')
 @section('content')
-<div class="container py-5">
+<div class="container p-5">
+    <h3>Poslovni partner: {{ $partner->naziv }}</h3>
+    <p>Email: {{ $partner->email }}</p>
+    <p>Mesto: {{ $partner->mesto }}, {{ $partner->drzava }}</p>
+    <hr>
 
-    <h3>{{ $partner->naziv }}</h3>
+    <h5>Statistika ponuda</h5>
+    <ul>
+        <li>Ukupno ponuda: {{ $ponudeStats['total'] }}</li>
+        <li>Odobrene ponude: {{ $ponudeStats['approved'] }}</li>
+        <li>Vrednost odobrenih ponuda: {{ number_format($ponudeStats['odobrene_vrednost'], 2) }}</li>
+    </ul>
+
+    <h5>Ugovoreni period radova</h5>
     <p>
-        Email: {{ $partner->email ?? '-' }} <br>
-        PIB: {{ $partner->pib ?? '-' }} <br>
-        Mesto: {{ $partner->mesto ?? '-' }}, Država: {{ $partner->drzava ?? '-' }}
+        @if($ugovoreniPeriod['start'] && $ugovoreniPeriod['end'])
+            {{ \Carbon\Carbon::parse($ugovoreniPeriod['start'])->format('d.m.Y') }} —
+            {{ \Carbon\Carbon::parse($ugovoreniPeriod['end'])->format('d.m.Y') }}
+        @else
+            Nema planiranih radova
+        @endif
     </p>
 
-    <hr>
-
-    <h5>Ugovori kao Investitor</h5>
-    @if($partner->ugovoriInvestitora->count())
-    <table class="table table-sm table-bordered">
+    <h5>Ugovori kooperanta</h5>
+    <table class="table table-sm">
         <thead>
             <tr>
-                <th>ID</th>
-                <th>Projekt</th>
-                <th>Početak radova</th>
+                <th>ID ugovora</th>
+                <th>Projekat</th>
+                <th>Pocetak radova</th>
                 <th>Kraj radova</th>
-                <th>Vrednost radova</th>
+                <th>Vrednost ugovora</th>
             </tr>
         </thead>
         <tbody>
-            @foreach($partner->ugovoriInvestitora as $ugovor)
+            @foreach($ugovoriKooperanta as $ugovor)
             <tr>
                 <td>{{ $ugovor->id }}</td>
-                <td>{{ $ugovor->project->name ?? '-' }}</td>
-                <td>{{ $ugovor->pocetak_radova ?? '-' }}</td>
-                <td>{{ $ugovor->kraj_radova ?? '-' }}</td>
-                <td>{{ number_format($ugovor->vrednost_radova ?? 0, 2, ',', '.') }}</td>
+                <td>{{ $ugovor->planUgovaranja->project->name ?? 'N/A' }}</td>
+                <td>{{ $ugovor->planUgovaranja->pocetak_ir ?? '-' }}</td>
+                <td>{{ $ugovor->planUgovaranja->kraj_ir ?? '-' }}</td>
+                <td>{{ number_format($ugovor->vrednost, 2) }}</td>
             </tr>
             @endforeach
         </tbody>
     </table>
-    @else
-    <p>Nema ugovora kao investitor.</p>
-    @endif
-
-    <hr>
-
-    <h5>Ugovori kao Kooperant</h5>
-    @if($partner->ugovoriKooperant->count())
-    <table class="table table-sm table-bordered">
-        <thead>
-            <tr>
-                <th>ID</th>
-                <th>Projekt</th>
-                <th>Početak radova</th>
-                <th>Kraj radova</th>
-                <th>Vrednost radova</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach($partner->ugovoriKooperant as $plan)
-            <tr>
-                <td>{{ $plan->id }}</td>
-                <td>{{ $plan->project->name ?? '-' }}</td>
-                <td>{{ $plan->pocetak_ir ?? '-' }}</td>
-                <td>{{ $plan->kraj_ir ?? '-' }}</td>
-                <td>{{ number_format($plan->vrednost_radova ?? 0, 2, ',', '.') }}</td>
-            </tr>
-            @endforeach
-        </tbody>
-    </table>
-    @else
-    <p>Nema ugovora kao kooperant.</p>
-    @endif
-    <h4 class="mt-4">Statistika ponuda</h4>
-    @if($partner->ponudeKooperant->count() > 0)
-    @php
-    $totalPonude = $partner->ponudeKooperant->count();
-    $odobrenePonude = $partner->ponudeKooperant->where('approved', true);
-    $brojOdobrenih = $odobrenePonude->count();
-    $ukupnaVrednost = $odobrenePonude->sum('vrednost'); // ako postoji polje vrednost
-    @endphp
-    <ul>
-        <li>Ukupno ponuda: {{ $totalPonude }}</li>
-        <li>Odobrene ponude: {{ $brojOdobrenih }}</li>
-        <li>Ukupna vrednost odobrenih ponuda: {{ number_format($ukupnaVrednost, 2, ',', '.') }} RSD</li>
-    </ul>
-    @else
-    <p>Ovaj partner još nema ponuda.</p>
-    @endif
-
 </div>
 @endsection

@@ -51,13 +51,31 @@ class PoslovniPartner extends Model
     }
     public function ponudeKooperant()
     {
-        return $this->hasManyThrough(
-            PonudaDokument::class,        // konačni model
-            PlanUgovaranja::class,        // posredni model
-            'kooperant',                  // FK u PlanUgovaranja prema PoslovniPartner
-            'ponuda_id',                  // FK u PonudaDokument prema PlanUgovaranja (ili prilagodi)
-            'id',                         // lokalni PK PoslovniPartner
-            'id'                          // lokalni PK PlanUgovaranja
-        );
+        return PonudaDokument::whereHas('ponuda', function ($q) {
+            $q->whereHas('planUgovaranja', function ($q2) {
+                $q2->where('kooperant', $this->id);
+            });
+        });
+    }
+    
+    // Broj ukupnih i odobrenih ponuda
+    public function ponudeStatistika()
+    {
+        $ponude = $this->ponudeKooperant()->get();
+        return [
+            'total' => $ponude->count(),
+            'approved' => $ponude->where('approved', true)->count(),
+            'odobrene_vrednost' => $ponude->where('approved', true)->sum('vrednost_radova') // ako postoji polje vrednost_radova
+        ];
+    }
+
+    // Period ugovorenih radova
+    public function ugovoreniPeriod()
+    {
+        $planovi = $this->planUgovaranja()->get();
+        return [
+            'start' => $planovi->min('pocetak_ir'),
+            'end' => $planovi->max('kraj_ir'),
+        ];
     }
 }

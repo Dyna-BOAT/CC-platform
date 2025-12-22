@@ -9,18 +9,17 @@ class PoslovniPartnerController extends Controller
 {
     public function panel(PoslovniPartner $partner)
     {
-
-        // $partner->load([
-        //     'ugovoriInvestitora.project',
-        //     'planUgovaranja.project',
-        //     'planUgovaranja.planNabavke',
-        // ]);
-
+        // eager load sve što može biti potrebno
         $partner->load([
-            'ugovoriKooperant.planUgovaranja',
-            'ponudeKooperant'
+            'planUgovaranja',
+            'ugovoriKooperant.planUgovaranja.project',
         ]);
 
-        return view('partner.kartica', compact('partner'));
+        // ponude i statistika
+        $ponudeStats = $partner->ponudeStatistika();
+        $ugovoreniPeriod = $partner->ugovoreniPeriod();
+        $ugovoriKooperanta = $partner->ugovoriKooperant()->with('planUgovaranja.project')->get();
+
+        return view('partner.kartica', compact('partner', 'ponudeStats', 'ugovoreniPeriod', 'ugovoriKooperanta'));
     }
 }
