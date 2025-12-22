@@ -31,6 +31,7 @@ use App\Http\Controllers\PlanUgovaranjaController;
 use App\Http\Controllers\Ponude\ListaPonudaController;
 use App\Http\Controllers\Ponude\PretagaPonudaController;
 use App\Http\Controllers\Ponude\PretragaPonudaController;
+use App\Http\Controllers\PoslovniPartnerController;
 use App\Http\Controllers\Role\UserRolesController;
 use App\Http\Controllers\TenderController;
 use App\Http\Controllers\UgovorInvestitorController;
@@ -277,7 +278,7 @@ Route::post('/anex-ugovor-investitor-post', [AnexUgovorInvestitorController::cla
 Route::middleware(['auth'])->group(function () {
     Route::get(
         '/poslovni-partner/{partner}',
-        [PoslovniPartneriController::class, 'panel']
+        [PoslovniPartnerController::class, 'panel']
     )->name('poslovni-partner.panel');
 });
 
