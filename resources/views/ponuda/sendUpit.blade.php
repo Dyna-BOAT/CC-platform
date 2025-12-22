@@ -73,10 +73,35 @@
             <!-- Tenderska dokumentacija -->
             <div class="col-12 mt-3">
                 <label>Tenderska dokumentacija</label>
-                <button type="button" id="toggleDocsBtn" class="btn btn-light btn-outline-dark btn-sm mt-2">
+               <button type="button" class="btn btn-light btn-outline-dark btn-sm" data-bs-toggle="modal" data-bs-target="#tenderDocsModal">
                     Dodaj tendersku dokumentaciju
                 </button>
-
+                <!-- Modal za tendersku dokumentaciju -->
+                <div class="modal fade" id="tenderDocsModal" tabindex="-1" aria-labelledby="tenderDocsModalLabel" aria-hidden="true">
+                <div class="modal-dialog modal-lg">
+                    <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="tenderDocsModalLabel">Tenderska dokumentacija</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
+                    </div>
+                    <div class="modal-body">
+                        <ul class="list-group">
+                        @foreach($tender->documents as $doc)
+                            <li class="list-group-item d-flex justify-content-between align-items-center">
+                            <span>{{ $doc->name }}</span>
+                            <button type="button" class="btn btn-sm btn-outline-primary addDocLinkBtn" data-link="{{ $doc->link }}" data-name="{{ $doc->name }}">
+                                Dodaj u poruku
+                            </button>
+                            </li>
+                        @endforeach
+                        </ul>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Zatvori</button>
+                    </div>
+                    </div>
+                </div>
+                </div>
                 <div id="dokumentiContainerWrapper" style="display: none;">
                     <div id="dokumentiContainer"></div>
                     <div id="newDocsWrapper" class="mt-2"></div>
@@ -102,37 +127,24 @@
 @include('includes.scripts.radovi-autocomplete')
 <script>
     document.addEventListener('DOMContentLoaded', function() {
+    const emailBody = document.getElementById('email_body');
 
-    const toggleDocsBtn = document.getElementById('toggleDocsBtn');
-    const docsWrapper = document.getElementById('dokumentiContainerWrapper');
-    const addDocBtn = document.getElementById('addDocBtn');
-    const newDocsWrapper = document.getElementById('newDocsWrapper');
+        document.querySelectorAll('.addDocLinkBtn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const link = this.dataset.link;
+                const name = this.dataset.name;
 
-    // Prikaz/skrivanje dokumentacije na klik
-    toggleDocsBtn.addEventListener('click', function() {
-        docsWrapper.style.display = docsWrapper.style.display === 'none' ? 'block' : 'none';
-    });
+                // Ubaci link u textarea na kraju
+                emailBody.value += `\n${name}: ${link}`;
 
-    // Dodavanje novog fajla
-    addDocBtn.addEventListener('click', function() {
-        const div = document.createElement('div');
-        div.className = 'input-group mb-2';
-        div.innerHTML = `
-            <input type="file" name="dokumenti_upit[]" class="form-control form-control-sm">
-            <button type="button" class="btn btn-danger btn-sm removeDocBtn">-</button>
-        `;
-        newDocsWrapper.appendChild(div);
-    });
-
-    newDocsWrapper.addEventListener('click', function(e) {
-        if (e.target.classList.contains('removeDocBtn')) {
-            e.target.closest('.input-group').remove();
-        }
-    });
-
-});
-
-    document.addEventListener('DOMContentLoaded', function() {
+                // Opcionalno zatvori modal
+                const modalEl = document.getElementById('tenderDocsModal');
+                const modal = bootstrap.Modal.getInstance(modalEl);
+                modal.hide();
+            });
+        });
+ 
+ 
         const partnerInput = document.getElementById('poslovniPartnerSearch');
         const partnerResults = document.getElementById('partnerResults');
         const partnerSelectedContainer = document.getElementById('selectedPartners');
