@@ -274,6 +274,13 @@ Route::get('/ajax/pozicije-radova', [KategorijeRadovaController::class,'searchPo
 Route::get('/anex-ugovor-investitor/{projectId}', [AnexUgovorInvestitorController::class, 'edit'])->name('anex-ugovor-investitor');
 Route::post('/anex-ugovor-investitor-post', [AnexUgovorInvestitorController::class, 'update'])->name('anex-ugovor-investitor.update');
 
+Route::middleware(['auth'])->group(function () {
+    Route::get(
+        '/poslovni-partner/{partner}',
+        [PoslovniPartnerController::class, 'panel']
+    )->name('poslovni-partner.panel');
+});
+
  // Route::prefix('tenders')->group(function () {
 //     Route::get('{tender}/folder/{path?}', [TenderController::class, 'folder'])->name('tender.folder');
 //     Route::post('{tender}/upload', [TenderController::class, 'upload'])->name('google.upload');

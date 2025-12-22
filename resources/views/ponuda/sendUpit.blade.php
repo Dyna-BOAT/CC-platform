@@ -125,118 +125,138 @@
 @push('scripts')
 @include('includes.scripts.radovi-autocomplete')
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-    const emailBody = document.getElementById('email_body');
+    document.addEventListener('DOMContentLoaded', function() {
+        const emailBody = document.getElementById('email_body');
 
-    // ===== Tenderska dokumentacija: ubacivanje u textarea =====
-    document.querySelectorAll('.addDocLinkBtn').forEach(btn => {
-        btn.addEventListener('click', function() {
-            const link = this.dataset.link;
-            const name = this.dataset.name;
+        // ===== Tenderska dokumentacija: ubacivanje u textarea =====
+        document.querySelectorAll('.addDocLinkBtn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const link = this.dataset.link;
+                const name = this.dataset.name;
 
-            emailBody.value += `\n${name}: ${link}`;
+                emailBody.value += `\n${name}: ${link}`;
 
-            // Zatvori modal
-            const modalEl = document.getElementById('tenderDocsModal');
-            const modal = bootstrap.Modal.getInstance(modalEl);
-            modal.hide();
+                // Zatvori modal
+                const modalEl = document.getElementById('tenderDocsModal');
+                const modal = bootstrap.Modal.getInstance(modalEl);
+                modal.hide();
+            });
         });
-    });
 
-    // ===== Pretraga partnera =====
-    const partnerInput = document.getElementById('poslovniPartnerSearch');
-    const partnerResults = document.getElementById('partnerResults');
-    const partnerSelectedContainer = document.getElementById('selectedPartners');
-    const partnerHiddenWrapper = document.getElementById('partnersHiddenWrapper');
-    let selectedPartners = [];
-    let partnerTimeout = null;
+        // ===== Pretraga partnera =====
+        const partnerInput = document.getElementById('poslovniPartnerSearch');
+        const partnerResults = document.getElementById('partnerResults');
+        const partnerSelectedContainer = document.getElementById('selectedPartners');
+        const partnerHiddenWrapper = document.getElementById('partnersHiddenWrapper');
+        let selectedPartners = [];
+        let partnerTimeout = null;
 
-    partnerInput.addEventListener('input', function() {
-        const query = this.value.trim();
-        clearTimeout(partnerTimeout);
-        partnerResults.innerHTML = '';
-        if (query.length < 2) return;
+        partnerInput.addEventListener('input', function() {
+            const query = this.value.trim();
+            clearTimeout(partnerTimeout);
+            partnerResults.innerHTML = '';
+            if (query.length < 2) return;
 
-        partnerTimeout = setTimeout(() => {
-            fetch(`/partners/search?q=${encodeURIComponent(query)}`)
-                .then(res => res.json())
-                .then(data => {
-                    partnerResults.innerHTML = '';
-                    if (!data.length) {
-                        partnerResults.innerHTML = '<li class="list-group-item">Nema rezultata</li>';
-                        return;
-                    }
-                    data.forEach(partner => {
-                        const li = document.createElement('li');
-                        li.className = 'list-group-item list-group-item-action';
-                        li.textContent = partner.naziv + (partner.email ? ` (${partner.email})` : '');
-                        li.addEventListener('click', () => {
-                            addPartnerTag(partner);
-                            partnerResults.innerHTML = '';
-                            partnerInput.value = '';
+            partnerTimeout = setTimeout(() => {
+                fetch(`/partners/search?q=${encodeURIComponent(query)}`)
+                    .then(res => res.json())
+                    .then(data => {
+                        partnerResults.innerHTML = '';
+                        if (!data.length) {
+                            partnerResults.innerHTML = '<li class="list-group-item">Nema rezultata</li>';
+                            return;
+                        }
+                        data.forEach(partner => {
+                            const li = document.createElement('li');
+                            li.className = 'list-group-item list-group-item-action';
+                            li.textContent = partner.naziv + (partner.email ? ` (${partner.email})` : '');
+                            li.addEventListener('click', () => {
+                                addPartnerTag(partner);
+                                partnerResults.innerHTML = '';
+                                partnerInput.value = '';
+                            });
+                            partnerResults.appendChild(li);
                         });
-                        partnerResults.appendChild(li);
                     });
-                });
-        }, 300);
-    });
+            }, 300);
+        });
 
-    function addPartnerTag(partner) {
-        if (selectedPartners.find(p => p.id === partner.id)) return;
+        function addPartnerTag(partner) {
+            if (selectedPartners.find(p => p.id === partner.id)) return;
 
-        selectedPartners.push(partner);
+            selectedPartners.push(partner);
 
-        const tag = document.createElement('div');
-        tag.className = 'btn btn-sm btn-secondary bg-lightgrey me-1 mb-1 w-100 d-flex justify-content-between align-items-center';
-        let shortName = partner.naziv.length > 120 ? partner.naziv.substring(0, 120) + '...' : partner.naziv;
-        tag.textContent = shortName + (partner.email ? ` (${partner.email})` : '') + (partner.drzava ? ` - ${partner.drzava}` : '');
+            const tag = document.createElement('div');
+            tag.className = 'btn btn-sm btn-secondary bg-lightgrey me-1 mb-1 w-100 d-flex justify-content-between align-items-center';
 
-        const removeBtn = document.createElement('button');
-        removeBtn.type = 'button';
-        removeBtn.className = 'btn-close btn-close-white btn-sm ms-1';
-        removeBtn.addEventListener('click', () => {
-            selectedPartners = selectedPartners.filter(p => p.id !== partner.id);
+            // ===== LINK ka poslovnom partneru =====
+            const link = document.createElement('a');
+            link.href = `/poslovni-partner/${partner.id}`;
+            link.target = '_blank';
+            link.className = 'text-dark text-decoration-none flex-grow-1 text-start';
+
+            let shortName = partner.naziv.length > 120 ?
+                partner.naziv.substring(0, 120) + '...' :
+                partner.naziv;
+
+            link.textContent =
+                shortName +
+                (partner.email ? ` (${partner.email})` : '') +
+                (partner.drzava ? ` - ${partner.drzava}` : '');
+
+            // ===== Dugme za uklanjanje =====
+            const removeBtn = document.createElement('button');
+            removeBtn.type = 'button';
+            removeBtn.className = 'btn-close btn-close-white btn-sm ms-2';
+
+            removeBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+
+                selectedPartners = selectedPartners.filter(p => p.id !== partner.id);
+                updatePartnerHiddenInputs();
+                tag.remove();
+            });
+
+            tag.appendChild(link);
+            tag.appendChild(removeBtn);
+
+            partnerSelectedContainer.appendChild(tag);
             updatePartnerHiddenInputs();
-            tag.remove();
-        });
+        }
 
-        tag.appendChild(removeBtn);
-        partnerSelectedContainer.appendChild(tag);
-        updatePartnerHiddenInputs();
-    }
+        function updatePartnerHiddenInputs() {
+            partnerHiddenWrapper.innerHTML = '';
+            selectedPartners.forEach(p => {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'poslovni_partneri_id[]';
+                input.value = p.id;
+                partnerHiddenWrapper.appendChild(input);
+            });
+        }
 
-    function updatePartnerHiddenInputs() {
-        partnerHiddenWrapper.innerHTML = '';
-        selectedPartners.forEach(p => {
-            const input = document.createElement('input');
-            input.type = 'hidden';
-            input.name = 'poslovni_partneri_id[]';
-            input.value = p.id;
-            partnerHiddenWrapper.appendChild(input);
-        });
-    }
-
-    // ===== Dodavanje fajlova (attachments) =====
-    document.querySelectorAll('.add-doc-btn').forEach(btn => {
-        btn.addEventListener('click', function() {
-            const wrapper = document.getElementById('newDocsWrapper');
-            const div = document.createElement('div');
-            div.className = 'input-group mb-2';
-            div.innerHTML = `
+        // ===== Dodavanje fajlova (attachments) =====
+        document.querySelectorAll('.add-doc-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const wrapper = document.getElementById('newDocsWrapper');
+                const div = document.createElement('div');
+                div.className = 'input-group mb-2';
+                div.innerHTML = `
                 <input type="file" name="dokumenti_upit[]" class="form-control form-control-sm">
                 <button type="button" class="btn btn-danger btn-sm removeDocBtn">-</button>
             `;
-            wrapper.appendChild(div);
+                wrapper.appendChild(div);
+            });
         });
-    });
 
-    document.getElementById('newDocsWrapper').addEventListener('click', function(e) {
-        if (e.target.classList.contains('removeDocBtn')) {
-            e.target.closest('.input-group').remove();
-        }
-    });
+        document.getElementById('newDocsWrapper').addEventListener('click', function(e) {
+            if (e.target.classList.contains('removeDocBtn')) {
+                e.target.closest('.input-group').remove();
+            }
+        });
 
-});
+    });
 </script>
 @endpush
 

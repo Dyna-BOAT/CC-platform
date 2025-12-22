@@ -30,4 +30,14 @@ class PoslovniPartner extends Model
         return $this->hasMany(PlanUgovaranja::class, 'poslovni_partner_id');
     }
 
+    public function isInvestitor(): bool
+    {
+        return $this->ugovoriInvestitora()->exists();
+    }
+
+    public function isKooperant(): bool
+    {
+        return $this->planNabavke()->exists()
+            || $this->planUgovaranja()->exists();
+    }
 }
