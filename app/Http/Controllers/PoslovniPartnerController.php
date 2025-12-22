@@ -10,12 +10,13 @@ class PoslovniPartnerController extends Controller
     public function panel(PoslovniPartner $partner)
     {
 
-        $partner->load([
-            'ugovoriInvestitora.project',
-            'planUgovaranja.project',
-            'planUgovaranja.planNabavke',
-        ]);
+        // $partner->load([
+        //     'ugovoriInvestitora.project',
+        //     'planUgovaranja.project',
+        //     'planUgovaranja.planNabavke',
+        // ]);
 
+        $partner->load(['ugovoriInvestitora', 'ugovoriKooperant']);
 
         return view('partner.kartica', compact('partner'));
     }

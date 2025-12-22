@@ -25,10 +25,10 @@ class PoslovniPartner extends Model
     {
         return $this->hasMany(PlanNabavka::class, 'kooperant');
     }
-    public function planUgovaranja()
-    {
-        return $this->hasMany(PlanUgovaranja::class, 'poslovni_partner_id');
-    }
+    // public function planUgovaranja()
+    // {
+    //     return $this->hasMany(PlanUgovaranja::class, 'poslovni_partner_id');
+    // }
 
     public function isInvestitor(): bool
     {
@@ -39,5 +39,15 @@ class PoslovniPartner extends Model
     {
         return $this->planNabavke()->exists()
             || $this->planUgovaranja()->exists();
+    }
+    public function planUgovaranja()
+    {
+        return $this->hasMany(PlanUgovaranja::class, 'kooperant');
+    }
+    public function ugovoriKooperant()
+    {
+        return $this->planUgovaranja()
+            ->with(['project'])
+            ->select(['id', 'kooperant', 'project_id', 'pocetak_ir', 'kraj_ir', 'vrednost_radova']);
     }
 }
