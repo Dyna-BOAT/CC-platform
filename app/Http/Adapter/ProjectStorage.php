@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Http\Adapter;
 
 use Illuminate\Filesystem\FilesystemAdapter;
@@ -6,46 +7,81 @@ use Masbug\Flysystem\GoogleDriveAdapter;
 use League\Flysystem\Filesystem;
 use Google\Client as GoogleClient;
 use Google\Service\Drive as GoogleServiceDrive;
+use App\Models\Project;
 
-class ProjectStorage {
-
-    public function getDiskForProject($project) {
-      $client = new GoogleClient();
-        $client->setClientId($project->google_client_id);
-        $client->setClientSecret($project->google_client_secret);
-        $client->refreshToken($project->google_refresh_token);
+class ProjectStorage
+{
+    /**
+     * Dohvati Google Drive disk za dati projekat
+     */
+    public function getDiskForProject(Project $project): FilesystemAdapter
+    {
+        $client = $this->prepareClient($project);
 
         $service = new GoogleServiceDrive($client);
-        if ($project->name == 'Test Projekat') {
-            $adapter = new GoogleDriveAdapter($service, $project->google_folder_id ?? 'Test Drive Structure');
-        } else {
-            $adapter = new GoogleDriveAdapter($service, $project->google_folder_id ?? '');
+
+        $folderId = $project->google_folder_id ?? 'root';
+        if ($project->name === 'Test Projekat') {
+            $folderId = $project->google_folder_id ?? 'Test Drive Structure';
         }
-        
+
+        $adapter = new GoogleDriveAdapter($service, $folderId);
         $filesystem = new Filesystem($adapter);
 
         return new FilesystemAdapter($filesystem, $adapter, [
             'visibility' => 'private',
         ]);
     }
-    public function getDiskForTenders($config) {
-        // dd($config);
-      $client = new GoogleClient();
-        $client->setClientId($config->google_client_id);
-        $client->setClientSecret($config->google_client_secret);
-        $client->refreshToken($config->google_refresh_token);
+
+    /**
+     * Dohvati Google Drive disk za tender
+     */
+    public function getDiskForTenders($config): FilesystemAdapter
+    {
+        $client = $this->prepareClient($config);
 
         $service = new GoogleServiceDrive($client);
-        if ($config->name == 'Config') {
-            $adapter = new GoogleDriveAdapter($service, 'Tenderi');
-        } else {
-            $adapter = new GoogleDriveAdapter($service, $config->google_folder_id ?? '');
+
+        $folderId = $config->google_folder_id ?? 'root';
+        if ($config->name === 'Config') {
+            $folderId = 'Tenderi';
         }
-        
+
+        $adapter = new GoogleDriveAdapter($service, $folderId);
         $filesystem = new Filesystem($adapter);
 
         return new FilesystemAdapter($filesystem, $adapter, [
             'visibility' => 'private',
         ]);
+    }
+
+    /**
+     * Helper: priprema Google Client i osvežava token ako je istekao
+     */
+    protected function prepareClient($project): GoogleClient
+    {
+        $client = new GoogleClient();
+        $client->setClientId($project->google_client_id);
+        $client->setClientSecret($project->google_client_secret);
+
+        if (!$project->google_refresh_token) {
+            throw new \LogicException('Google refresh token nije postavljen za ovaj projekat.');
+        }
+
+        // Postavi access i refresh token
+        $client->setAccessToken([
+            'access_token' => $project->google_access_token ?? '',
+            'refresh_token' => $project->google_refresh_token,
+        ]);
+
+        // Ako je access token istekao, osveži ga
+        if ($client->isAccessTokenExpired()) {
+            $newToken = $client->fetchAccessTokenWithRefreshToken($project->google_refresh_token);
+            $project->google_access_token = $newToken['access_token'] ?? $project->google_access_token;
+            $project->save();
+            $client->setAccessToken($newToken);
+        }
+
+        return $client;
     }
 }
