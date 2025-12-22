@@ -277,7 +277,7 @@ Route::post('/anex-ugovor-investitor-post', [AnexUgovorInvestitorController::cla
 Route::middleware(['auth'])->group(function () {
     Route::get(
         '/poslovni-partner/{partner}',
-        [PoslovniPartnerController::class, 'panel']
+        [PoslovniPartneriController::class, 'panel']
     )->name('poslovni-partner.panel');
 });
 
