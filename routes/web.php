@@ -46,7 +46,7 @@ Route::resource('lista-upita-ponuda', ListaPonudaController::class);
 Route::resource('projects.communication-plan', CommunicationPlanController::class);
 
 
-// Route::get('/google/auth/{project}', [GoogleAuthController::class, 'redirect'])->name('google.auth');
+Route::get('/google/auth/{project}', [GoogleAuthController::class, 'redirect'])->name('google.auth');
 
 Route::post('/google/auth/{project}', [GoogleAuthController::class, 'redirectTender'])->name('google.tender');
 
