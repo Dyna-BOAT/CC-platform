@@ -49,4 +49,15 @@ class PoslovniPartner extends Model
         return $this->hasMany(UgovorPodizvodjac::class, 'poslovni_partner_id', 'id')
             ->with('planUgovaranja'); // eager load plana ugovaranja
     }
+    public function ponudeKooperant()
+    {
+        return $this->hasManyThrough(
+            PonudaDokument::class,        // konačni model
+            PlanUgovaranja::class,        // posredni model
+            'kooperant',                  // FK u PlanUgovaranja prema PoslovniPartner
+            'ponuda_id',                  // FK u PonudaDokument prema PlanUgovaranja (ili prilagodi)
+            'id',                         // lokalni PK PoslovniPartner
+            'id'                          // lokalni PK PlanUgovaranja
+        );
+    }
 }
