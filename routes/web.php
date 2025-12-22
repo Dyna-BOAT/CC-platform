@@ -288,6 +288,9 @@ Route::get('/project/{project}/callback', [GoogleAuthController::class, 'project
 Route::get('/project/{project}/authorize', [GoogleAuthController::class, 'authorizeProject'])
     ->name('project.authorize');
 
+Route::post('partner/{partner}/kontakt', [PoslovniPartnerController::class, 'dodajKontakt'])
+    ->name('partner.kontakt.store');
+
 
 // Route::prefix('tenders')->group(function () {
 //     Route::get('{tender}/folder/{path?}', [TenderController::class, 'folder'])->name('tender.folder');

@@ -57,7 +57,7 @@ class PoslovniPartner extends Model
             });
         });
     }
-    
+
     // Broj ukupnih i odobrenih ponuda
     public function ponudeStatistika()
     {
@@ -77,5 +77,9 @@ class PoslovniPartner extends Model
             'start' => $planovi->min('pocetak_ir'),
             'end' => $planovi->max('kraj_ir'),
         ];
+    }
+    public function kontakti()
+    {
+        return $this->hasMany(KontaktOsoba::class, 'partner_id');
     }
 }

@@ -4,47 +4,80 @@
 <div class="container p-5">
     <h3>Poslovni partner: {{ $partner->naziv }}</h3>
     <p>Email: {{ $partner->email }}</p>
-    <p>Mesto: {{ $partner->mesto }}, {{ $partner->drzava }}</p>
     <hr>
 
-    <h5>Statistika ponuda</h5>
-    <ul>
-        <li>Ukupno ponuda: {{ $ponudeStats['total'] }}</li>
-        <li>Odobrene ponude: {{ $ponudeStats['approved'] }}</li>
-        <li>Vrednost odobrenih ponuda: {{ number_format($ponudeStats['odobrene_vrednost'], 2) }}</li>
-    </ul>
+    <!-- Dugme za modal -->
+    <button type="button" class="btn btn-primary btn-sm mb-3" data-bs-toggle="modal" data-bs-target="#kontaktModal">
+        Dodaj kontakt osobu
+    </button>
 
-    <h5>Ugovoreni period radova</h5>
-    <p>
-        @if($ugovoreniPeriod['start'] && $ugovoreniPeriod['end'])
-            {{ \Carbon\Carbon::parse($ugovoreniPeriod['start'])->format('d.m.Y') }} —
-            {{ \Carbon\Carbon::parse($ugovoreniPeriod['end'])->format('d.m.Y') }}
-        @else
-            Nema planiranih radova
-        @endif
-    </p>
+    <!-- Modal -->
+    <div class="modal fade" id="kontaktModal" tabindex="-1" aria-labelledby="kontaktModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <form method="POST" action="{{ route('partner.kontakt.store', $partner->id) }}">
+                @csrf
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="kontaktModalLabel">Dodaj kontakt osobu</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-2">
+                            <label>Ime</label>
+                            <input type="text" name="ime" class="form-control" required>
+                        </div>
+                        <div class="mb-2">
+                            <label>Prezime</label>
+                            <input type="text" name="prezime" class="form-control" required>
+                        </div>
+                        <div class="mb-2">
+                            <label>Email</label>
+                            <input type="email" name="email" class="form-control">
+                        </div>
+                        <div class="mb-2">
+                            <label>Telefon</label>
+                            <input type="text" name="telefon" class="form-control">
+                        </div>
+                        <div class="mb-2">
+                            <label>Pozicija</label>
+                            <input type="text" name="pozicija" class="form-control">
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="submit" class="btn btn-success btn-sm">Sačuvaj</button>
+                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Zatvori</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
 
-    <h5>Ugovori kooperanta</h5>
-    <table class="table table-sm">
+    <!-- Tabela kontakata -->
+    <h5>Kontakt osobe</h5>
+    <table class="table table-bordered table-sm">
         <thead>
             <tr>
-                <th>ID ugovora</th>
-                <th>Projekat</th>
-                <th>Pocetak radova</th>
-                <th>Kraj radova</th>
-                <th>Vrednost ugovora</th>
+                <th>Ime</th>
+                <th>Prezime</th>
+                <th>Email</th>
+                <th>Telefon</th>
+                <th>Pozicija</th>
             </tr>
         </thead>
         <tbody>
-            @foreach($ugovoriKooperanta as $ugovor)
+            @forelse($partner->kontakti as $kontakt)
             <tr>
-                <td>{{ $ugovor->id }}</td>
-                <td>{{ $ugovor->planUgovaranja->project->name ?? 'N/A' }}</td>
-                <td>{{ $ugovor->planUgovaranja->pocetak_ir ?? '-' }}</td>
-                <td>{{ $ugovor->planUgovaranja->kraj_ir ?? '-' }}</td>
-                <td>{{ number_format($ugovor->vrednost, 2) }}</td>
+                <td>{{ $kontakt->ime }}</td>
+                <td>{{ $kontakt->prezime }}</td>
+                <td>{{ $kontakt->email }}</td>
+                <td>{{ $kontakt->telefon }}</td>
+                <td>{{ $kontakt->pozicija }}</td>
             </tr>
-            @endforeach
+            @empty
+            <tr>
+                <td colspan="5" class="text-center">Nema dodatih kontakata</td>
+            </tr>
+            @endforelse
         </tbody>
     </table>
 </div>
