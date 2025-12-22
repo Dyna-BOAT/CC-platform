@@ -21,6 +21,7 @@ use App\Http\Controllers\Document\FileController;
 use App\Http\Controllers\Document\PoslovniPartneriController;
 use App\Http\Controllers\Document\StructureController;
 use App\Http\Controllers\FolderController;
+use App\Http\Controllers\GoogleOAuthController;
 use App\Http\Controllers\KategorijeRadovaController;
 use App\Http\Controllers\NabavkeController;
 use App\Http\Controllers\Notification\NotificationController;
@@ -45,13 +46,37 @@ Route::resource('lista-upita-ponuda', ListaPonudaController::class);
 Route::resource('projects.communication-plan', CommunicationPlanController::class);
 
 
-Route::get('/google/auth/{project}', [GoogleAuthController::class, 'redirect'])->name('google.auth');
+// Route::get('/google/auth/{project}', [GoogleAuthController::class, 'redirect'])->name('google.auth');
 
 Route::post('/google/auth/{project}', [GoogleAuthController::class, 'redirectTender'])->name('google.tender');
 
 Route::post('/google/callback/', [GoogleAuthController::class, 'callback'])->name('google.callback');
 
-Route::get('/google/callback/', [GoogleAuthController::class, 'callback'])->name('google.callback');
+// Route::get('/google/callback/', [GoogleAuthController::class, 'callback'])->name('google.callback');
+
+Route::get('/google/redirect/{project}', [GoogleAuthController::class, 'redirect'])
+    ->name('google.redirect'); // Pokreće auth flow za Drive projekat
+
+Route::get('/google/callback', [GoogleAuthController::class, 'callback'])
+    ->name('google.callback'); // Callback za Drive projekat
+
+// -----------------------
+// GOOGLE DRIVE - TENDER
+// -----------------------
+Route::get('/google/redirect-tender/{tender}', [GoogleAuthController::class, 'redirectTender'])
+    ->name('google.redirectTender'); // Pokreće auth flow za Drive tender
+
+Route::get('/google/callback-tender', [GoogleAuthController::class, 'callbackTender'])
+    ->name('google.callbackTender'); // Callback za Drive tender
+
+// -----------------------
+// GOOGLE GMAIL - USER
+// -----------------------
+Route::get('/google/redirect-user', [GoogleOAuthController::class, 'redirect'])
+    ->name('google.redirectUser'); // Pokreće auth flow za Gmail korisnika
+
+Route::get('/google/callback-user', [GoogleOAuthController::class, 'callback'])
+    ->name('google.callbackUser'); // Callback za Gmail korisnika
 
 Route::get('/admin/users/', [UserRoleController::class, 'index'])
     ->middleware(['auth', 'verified'])

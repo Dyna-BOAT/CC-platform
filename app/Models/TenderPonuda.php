@@ -15,12 +15,12 @@ class TenderPonuda extends Model
         'user_id',
         'prihvacena',
         'vrednost',
-        'datum_sastanka',
-        'zapisnik_sastanka_google_id',
         'verzija_br',
         'pocetak_radova',
-        'rok_izvodjenja',
+        'datum_sastanka',
+        'zapisnik_sastanka_google_id',
         'datum_predavanja',
+        'rok_izvodjenja',
         'napomene',
     ];
 

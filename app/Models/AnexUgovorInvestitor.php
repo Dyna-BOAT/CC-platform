@@ -44,4 +44,8 @@ class AnexUgovorInvestitor extends Model
     {
         return $this->belongsTo(PoslovniPartner::class);
     }
+        public function ugovorInvestitor()
+    {
+        return $this->belongsTo(UgovorInvestitor::class);
+    }
 }
