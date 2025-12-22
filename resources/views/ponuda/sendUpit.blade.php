@@ -5,12 +5,14 @@
 
 <div class="p-5 container" style="padding-top:5px !important;">
     <h3>Upit za ponudu - tender: {{ $tender->name }}</h3>
-    <!-- proveri da li je ulogovan user ima ulogu referenet tehnicke pripreme i da li ne na communicationPlanu   -->
-    <a href="{{ route('lista-upita-ponuda', $tender->id) }}" class="btn btn-light btn-outline-dark btn-sm"><small>Lista upita i ponuda</small></a>
+    <a href="{{ route('lista-upita-ponuda', $tender->id) }}" class="btn btn-light btn-outline-dark btn-sm">
+        <small>Lista upita i ponuda</small>
+    </a>
 
     <form method="POST" action="{{ route('upit.sendMail', $tender) }}" enctype="multipart/form-data">
         @csrf
         <input type="hidden" name="user_id" value="{{ auth()->user()->id }}">
+
         <div class="row mb-3">
             <div class="col-3" style="background-color: lightgrey; padding: 3px; border-radius: 5px; margin: 3px; text-align:center;">
                 <label>Materijal</label>
@@ -27,6 +29,7 @@
         </div>
 
         <div class="row g-3">
+            <!-- Grupa radova -->
             <div class="col-md-12 position-relative">
                 <label>Grupa radova</label>
                 <input type="text" id="grupaRadovaSearch" class="form-control" autocomplete="off">
@@ -52,7 +55,6 @@
                 <div id="pozicijaHiddenWrapper"></div>
             </div>
 
-
             <!-- Pretraga partnera -->
             <div class="col-md-12 position-relative">
                 <label for="poslovniPartnerSearch">Pretrazi poslovnog partnera</label>
@@ -65,191 +67,177 @@
             <!-- Tekst email upita -->
             <div class="col-12 mt-3">
                 <label for="email_body">Tekst email poruke</label>
-                <textarea id="email_body" name="email_body" class=" form-control"></textarea>
+                <textarea id="email_body" name="email_body" class="form-control"></textarea>
             </div>
 
             <!-- Tenderska dokumentacija -->
             @if(count($tender->documents) > 0)
-            <!-- Tenderska dokumentacija -->
             <div class="col-12 mt-3">
                 <label>Tenderska dokumentacija</label>
-               <button type="button" class="btn btn-light btn-outline-dark btn-sm" data-bs-toggle="modal" data-bs-target="#tenderDocsModal">
+                <button type="button" class="btn btn-light btn-outline-dark btn-sm" data-bs-toggle="modal" data-bs-target="#tenderDocsModal">
                     Dodaj tendersku dokumentaciju
                 </button>
-                <!-- Modal za tendersku dokumentaciju -->
+
+                <!-- Modal -->
                 <div class="modal fade" id="tenderDocsModal" tabindex="-1" aria-labelledby="tenderDocsModalLabel" aria-hidden="true">
-                <div class="modal-dialog modal-lg">
-                    <div class="modal-content">
-                    <div class="modal-header">
-                        <h5 class="modal-title" id="tenderDocsModalLabel">Tenderska dokumentacija</h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
+                    <div class="modal-dialog modal-lg">
+                        <div class="modal-content">
+                            <div class="modal-header">
+                                <h5 class="modal-title" id="tenderDocsModalLabel">Tenderska dokumentacija</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
+                            </div>
+                            <div class="modal-body">
+                                <ul class="list-group">
+                                    @foreach($tender->documents as $doc)
+                                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                                        <span>{{ $doc->name }}</span>
+                                        <button type="button" class="btn btn-sm btn-outline-primary addDocLinkBtn" data-link="{{ $doc->link }}" data-name="{{ $doc->name }}">
+                                            Dodaj u poruku
+                                        </button>
+                                    </li>
+                                    @endforeach
+                                </ul>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Zatvori</button>
+                            </div>
+                        </div>
                     </div>
-                    <div class="modal-body">
-                        <ul class="list-group">
-                        @foreach($tender->documents as $doc)
-                            <li class="list-group-item d-flex justify-content-between align-items-center">
-                            <span>{{ $doc->name }}</span>
-                            <button type="button" class="btn btn-sm btn-outline-primary addDocLinkBtn" data-link="{{ $doc->link }}" data-name="{{ $doc->name }}">
-                                Dodaj u poruku
-                            </button>
-                            </li>
-                        @endforeach
-                        </ul>
-                    </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Zatvori</button>
-                    </div>
-                    </div>
-                </div>
-                </div>
-                <div id="dokumentiContainerWrapper" style="display: none;">
-                    <div id="dokumentiContainer"></div>
-                    <div id="newDocsWrapper" class="mt-2"></div>
-                    <button type="button" id="addDocBtn" class="btn btn-light btn-outline-dark btn-sm mt-2">Dodaj fajl</button>
                 </div>
             </div>
             @endif
+
+            <!-- Dodavanje fajlova (attachment) -->
             <div class="col-12 mt-3">
-                <button type="button" id="addDocBtn" class="btn btn-light btn-outline-dark btn-sm mt-2">Dodaj fajl</button>
+                <button type="button" class="btn btn-light btn-outline-dark btn-sm add-doc-btn mt-2">Dodaj fajl</button>
                 <div id="newDocsWrapper" class="mt-2"></div>
             </div>
+
         </div>
 
         <!-- Submit -->
         <div class="col-12 mt-3">
             <button type="submit" class="btn btn-warning btn-outline-dark col-12">Pošalji upite</button>
         </div>
-</div>
-</form>
+    </form>
 </div>
 
 @push('scripts')
 @include('includes.scripts.radovi-autocomplete')
 <script>
-    document.addEventListener('DOMContentLoaded', function() {
+document.addEventListener('DOMContentLoaded', function() {
     const emailBody = document.getElementById('email_body');
 
-        document.querySelectorAll('.addDocLinkBtn').forEach(btn => {
-            btn.addEventListener('click', function() {
-                const link = this.dataset.link;
-                const name = this.dataset.name;
+    // ===== Tenderska dokumentacija: ubacivanje u textarea =====
+    document.querySelectorAll('.addDocLinkBtn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const link = this.dataset.link;
+            const name = this.dataset.name;
 
-                // Ubaci link u textarea na kraju
-                emailBody.value += `\n${name}: ${link}`;
+            emailBody.value += `\n${name}: ${link}`;
 
-                // Opcionalno zatvori modal
-                const modalEl = document.getElementById('tenderDocsModal');
-                const modal = bootstrap.Modal.getInstance(modalEl);
-                modal.hide();
-            });
+            // Zatvori modal
+            const modalEl = document.getElementById('tenderDocsModal');
+            const modal = bootstrap.Modal.getInstance(modalEl);
+            modal.hide();
         });
     });
 
-    document.addEventListener('DOMContentLoaded', function() {
-        const partnerInput = document.getElementById('poslovniPartnerSearch');
-        const partnerResults = document.getElementById('partnerResults');
-        const partnerSelectedContainer = document.getElementById('selectedPartners');
-        const partnerHiddenWrapper = document.getElementById('partnersHiddenWrapper');
+    // ===== Pretraga partnera =====
+    const partnerInput = document.getElementById('poslovniPartnerSearch');
+    const partnerResults = document.getElementById('partnerResults');
+    const partnerSelectedContainer = document.getElementById('selectedPartners');
+    const partnerHiddenWrapper = document.getElementById('partnersHiddenWrapper');
+    let selectedPartners = [];
+    let partnerTimeout = null;
 
-        let selectedPartners = [];
-        let partnerTimeout = null;
+    partnerInput.addEventListener('input', function() {
+        const query = this.value.trim();
+        clearTimeout(partnerTimeout);
+        partnerResults.innerHTML = '';
+        if (query.length < 2) return;
 
-        partnerInput.addEventListener('input', function() {
-            const query = this.value.trim();
-            clearTimeout(partnerTimeout);
-            partnerResults.innerHTML = '';
-            if (query.length < 2) return;
-
-            partnerTimeout = setTimeout(() => {
-                fetch(`/partners/search?q=${encodeURIComponent(query)}`)
-                    .then(res => res.json())
-                    .then(data => {
-                        partnerResults.innerHTML = '';
-                        if (!data.length) {
-                            partnerResults.innerHTML = '<li class="list-group-item">Nema rezultata</li>';
-                            return;
-                        }
-                        data.forEach(partner => {
-                            const li = document.createElement('li');
-                            li.className = 'list-group-item list-group-item-action';
-                            li.textContent = partner.naziv + (partner.email ? ` (${partner.email})` : '');
-                            li.addEventListener('click', () => {
-                                addPartnerTag(partner);
-                                partnerResults.innerHTML = '';
-                                partnerInput.value = '';
-                            });
-                            partnerResults.appendChild(li);
+        partnerTimeout = setTimeout(() => {
+            fetch(`/partners/search?q=${encodeURIComponent(query)}`)
+                .then(res => res.json())
+                .then(data => {
+                    partnerResults.innerHTML = '';
+                    if (!data.length) {
+                        partnerResults.innerHTML = '<li class="list-group-item">Nema rezultata</li>';
+                        return;
+                    }
+                    data.forEach(partner => {
+                        const li = document.createElement('li');
+                        li.className = 'list-group-item list-group-item-action';
+                        li.textContent = partner.naziv + (partner.email ? ` (${partner.email})` : '');
+                        li.addEventListener('click', () => {
+                            addPartnerTag(partner);
+                            partnerResults.innerHTML = '';
+                            partnerInput.value = '';
                         });
+                        partnerResults.appendChild(li);
                     });
-            }, 300);
+                });
+        }, 300);
+    });
+
+    function addPartnerTag(partner) {
+        if (selectedPartners.find(p => p.id === partner.id)) return;
+
+        selectedPartners.push(partner);
+
+        const tag = document.createElement('div');
+        tag.className = 'btn btn-sm btn-secondary bg-lightgrey me-1 mb-1 w-100 d-flex justify-content-between align-items-center';
+        let shortName = partner.naziv.length > 120 ? partner.naziv.substring(0, 120) + '...' : partner.naziv;
+        tag.textContent = shortName + (partner.email ? ` (${partner.email})` : '') + (partner.drzava ? ` - ${partner.drzava}` : '');
+
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className = 'btn-close btn-close-white btn-sm ms-1';
+        removeBtn.addEventListener('click', () => {
+            selectedPartners = selectedPartners.filter(p => p.id !== partner.id);
+            updatePartnerHiddenInputs();
+            tag.remove();
         });
 
-        function addPartnerTag(partner) {
-            if (selectedPartners.find(p => p.id === partner.id)) return;
+        tag.appendChild(removeBtn);
+        partnerSelectedContainer.appendChild(tag);
+        updatePartnerHiddenInputs();
+    }
 
-            selectedPartners.push(partner);
+    function updatePartnerHiddenInputs() {
+        partnerHiddenWrapper.innerHTML = '';
+        selectedPartners.forEach(p => {
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = 'poslovni_partneri_id[]';
+            input.value = p.id;
+            partnerHiddenWrapper.appendChild(input);
+        });
+    }
 
-            const tag = document.createElement('div');
-            tag.className = 'btn btn-sm btn-secondary bg-lightgrey me-1 mb-1 w-100 d-flex justify-content-between align-items-center';
-
-            let shortName = partner.naziv.length > 120 ? partner.naziv.substring(0, 120) + '...' : partner.naziv;
-            tag.textContent = shortName + (partner.email ? ` (${partner.email})` : '') + (partner.drzava ? ` - ${partner.drzava}` : '');
-
-            const removeBtn = document.createElement('button');
-            removeBtn.type = 'button';
-            removeBtn.className = 'btn-close btn-close-white btn-sm ms-1';
-            removeBtn.addEventListener('click', () => {
-                selectedPartners = selectedPartners.filter(p => p.id !== partner.id);
-                updatePartnerHiddenInputs();
-                tag.remove();
-            });
-
-            tag.appendChild(removeBtn);
-            partnerSelectedContainer.appendChild(tag);
-            updatePartnerHiddenInputs();
-        }
-
-        function updatePartnerHiddenInputs() {
-            partnerHiddenWrapper.innerHTML = ''; // obriši stare inpute
-            selectedPartners.forEach(p => {
-                const input = document.createElement('input');
-                input.type = 'hidden';
-                input.name = 'poslovni_partneri_id[]';
-                input.value = p.id;
-                partnerHiddenWrapper.appendChild(input);
-            });
-        }
-
-
-        // ===== Upload dokumenata =====
-        const addDocBtn = document.getElementById('addDocBtn');
-        const newDocsWrapper = document.getElementById('newDocsWrapper');
-        const existingContainer = document.getElementById('dokumentiContainer');
-
-        addDocBtn.addEventListener('click', function() {
+    // ===== Dodavanje fajlova (attachments) =====
+    document.querySelectorAll('.add-doc-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const wrapper = document.getElementById('newDocsWrapper');
             const div = document.createElement('div');
             div.className = 'input-group mb-2';
             div.innerHTML = `
-            <input type="file" name="dokumenti_upit[]" class="form-control form-control-sm">
-            <button type="button" class="btn btn-danger btn-sm removeDocBtn">-</button>
-        `;
-            newDocsWrapper.appendChild(div);
+                <input type="file" name="dokumenti_upit[]" class="form-control form-control-sm">
+                <button type="button" class="btn btn-danger btn-sm removeDocBtn">-</button>
+            `;
+            wrapper.appendChild(div);
         });
-
-        newDocsWrapper.addEventListener('click', function(e) {
-            if (e.target.classList.contains('removeDocBtn')) {
-                e.target.closest('.input-group').remove();
-            }
-        });
-
-        existingContainer.addEventListener('click', function(e) {
-            if (e.target.classList.contains('removeExistingDoc')) {
-                e.target.closest('.existing-doc').remove();
-            }
-        });
-
     });
-</script>
 
+    document.getElementById('newDocsWrapper').addEventListener('click', function(e) {
+        if (e.target.classList.contains('removeDocBtn')) {
+            e.target.closest('.input-group').remove();
+        }
+    });
+
+});
+</script>
 @endpush
+
 @endsection
