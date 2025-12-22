@@ -143,8 +143,9 @@
                 modal.hide();
             });
         });
- 
- 
+    });
+
+    document.addEventListener('DOMContentLoaded', function() {
         const partnerInput = document.getElementById('poslovniPartnerSearch');
         const partnerResults = document.getElementById('partnerResults');
         const partnerSelectedContainer = document.getElementById('selectedPartners');
