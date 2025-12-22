@@ -1,4 +1,5 @@
 @extends('layouts.app')
+
 @section('content')
 <div class="container py-5">
 
@@ -11,7 +12,6 @@
 
     <hr>
 
-    <!-- Ugovori kao Investitor -->
     <h5>Ugovori kao Investitor</h5>
     @if($partner->ugovoriInvestitora->count())
     <table class="table table-sm table-bordered">
@@ -42,7 +42,6 @@
 
     <hr>
 
-    <!-- Ugovori kao Kooperant -->
     <h5>Ugovori kao Kooperant</h5>
     @if($partner->ugovoriKooperant->count())
     <table class="table table-sm table-bordered">
@@ -59,9 +58,9 @@
             @foreach($partner->ugovoriKooperant as $plan)
             <tr>
                 <td>{{ $plan->id }}</td>
-                <td>{{ $plan->project->name ?? '-' }}</td>
-                <td>{{ $plan->pocetak_ir ?? '-' }}</td>
-                <td>{{ $plan->kraj_ir ?? '-' }}</td>
+                <td>{{ $plan->planUgovaranja->project->name ?? '-' }}</td>
+                <td>{{ $plan->planUgovaranja->pocetak_ir ?? '-' }}</td>
+                <td>{{ $plan->planUgovaranja->kraj_ir ?? '-' }}</td>
                 <td>{{ number_format($plan->vrednost_radova ?? 0, 2, ',', '.') }}</td>
             </tr>
             @endforeach
@@ -73,19 +72,15 @@
 
     <hr>
 
-    <!-- Statistika ponuda -->
     <h4 class="mt-4">Statistika ponuda</h4>
-    @if($partner->ponudeKooperant->count() > 0)
     @php
-        $totalPonude = $partner->ponudeKooperant->count();
-        $odobrenePonude = $partner->ponudeKooperant->where('approved', true);
-        $brojOdobrenih = $odobrenePonude->count();
-        $ukupnaVrednost = $odobrenePonude->sum('vrednost');
+        $stats = $partner->ponudeStatistika();
     @endphp
+    @if($stats['total'] > 0)
     <ul>
-        <li>Ukupno ponuda: {{ $totalPonude }}</li>
-        <li>Odobrene ponude: {{ $brojOdobrenih }}</li>
-        <li>Ukupna vrednost odobrenih ponuda: {{ number_format($ukupnaVrednost, 2, ',', '.') }} RSD</li>
+        <li>Ukupno ponuda: {{ $stats['total'] }}</li>
+        <li>Odobrene ponude: {{ $stats['approved'] }}</li>
+        <li>Ukupna vrednost odobrenih ponuda: {{ number_format($stats['odobrene_vrednost'], 2, ',', '.') }} RSD</li>
     </ul>
     @else
     <p>Ovaj partner još nema ponuda.</p>
@@ -93,12 +88,12 @@
 
     <hr>
 
-    <!-- Dugme za modal kontakt osoba -->
+    <!-- Dugme za modal dodavanje kontakta -->
     <button type="button" class="btn btn-primary btn-sm mb-3" data-bs-toggle="modal" data-bs-target="#kontaktModal">
         Dodaj kontakt osobu
     </button>
 
-    <!-- Modal kontakt osoba -->
+    <!-- Modal za dodavanje kontakta -->
     <div class="modal fade" id="kontaktModal" tabindex="-1" aria-labelledby="kontaktModalLabel" aria-hidden="true">
         <div class="modal-dialog">
             <form method="POST" action="{{ route('partner.kontakt.store', $partner->id) }}">
@@ -156,9 +151,9 @@
             <tr>
                 <td>{{ $kontakt->ime }}</td>
                 <td>{{ $kontakt->prezime }}</td>
-                <td>{{ $kontakt->email ?? '-' }}</td>
-                <td>{{ $kontakt->telefon ?? '-' }}</td>
-                <td>{{ $kontakt->pozicija ?? '-' }}</td>
+                <td>{{ $kontakt->email }}</td>
+                <td>{{ $kontakt->telefon }}</td>
+                <td>{{ $kontakt->pozicija }}</td>
             </tr>
             @empty
             <tr>
