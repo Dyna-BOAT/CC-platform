@@ -70,16 +70,17 @@
 
             <!-- Tenderska dokumentacija -->
             @if(count($tender->documents) > 0)
+            <!-- Tenderska dokumentacija -->
             <div class="col-12 mt-3">
                 <label>Tenderska dokumentacija</label>
-                <div id="dokumentiContainer">
-                    @foreach($tender->documents as $doc)
-                    <div class="existing-doc input-group mb-2" data-doc-id="{{ $doc->id }}">
-                        <a href="{{ $doc->link }}" target="_blank" class="form-control form-control-sm">{{ $doc->name }}</a>
-                        <button type="button" class="btn btn-danger btn-sm removeExistingDoc">-</button>
-                        <input type="hidden" name="existing_docs[]" value="{{ $doc->id }}">
-                    </div>
-                    @endforeach
+                <button type="button" id="toggleDocsBtn" class="btn btn-light btn-outline-dark btn-sm mt-2">
+                    Dodaj tendersku dokumentaciju
+                </button>
+
+                <div id="dokumentiContainerWrapper" style="display: none;">
+                    <div id="dokumentiContainer"></div>
+                    <div id="newDocsWrapper" class="mt-2"></div>
+                    <button type="button" id="addDocBtn" class="btn btn-light btn-outline-dark btn-sm mt-2">Dodaj fajl</button>
                 </div>
             </div>
             @endif
@@ -100,6 +101,37 @@
 @push('scripts')
 @include('includes.scripts.radovi-autocomplete')
 <script>
+    document.addEventListener('DOMContentLoaded', function() {
+
+    const toggleDocsBtn = document.getElementById('toggleDocsBtn');
+    const docsWrapper = document.getElementById('dokumentiContainerWrapper');
+    const addDocBtn = document.getElementById('addDocBtn');
+    const newDocsWrapper = document.getElementById('newDocsWrapper');
+
+    // Prikaz/skrivanje dokumentacije na klik
+    toggleDocsBtn.addEventListener('click', function() {
+        docsWrapper.style.display = docsWrapper.style.display === 'none' ? 'block' : 'none';
+    });
+
+    // Dodavanje novog fajla
+    addDocBtn.addEventListener('click', function() {
+        const div = document.createElement('div');
+        div.className = 'input-group mb-2';
+        div.innerHTML = `
+            <input type="file" name="dokumenti_upit[]" class="form-control form-control-sm">
+            <button type="button" class="btn btn-danger btn-sm removeDocBtn">-</button>
+        `;
+        newDocsWrapper.appendChild(div);
+    });
+
+    newDocsWrapper.addEventListener('click', function(e) {
+        if (e.target.classList.contains('removeDocBtn')) {
+            e.target.closest('.input-group').remove();
+        }
+    });
+
+});
+
     document.addEventListener('DOMContentLoaded', function() {
         const partnerInput = document.getElementById('poslovniPartnerSearch');
         const partnerResults = document.getElementById('partnerResults');
