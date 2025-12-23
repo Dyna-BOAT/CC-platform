@@ -134,20 +134,20 @@ document.addEventListener('DOMContentLoaded', function () {
     const containers = document.querySelectorAll('.grupaRadovaContainer');
 
     function applyFilters() {
-        const grupaVal = filterGrupa?.value.toLowerCase().trim();
-        const koopVal = filterKooperant?.value.toLowerCase().trim();
-        const statusVal = filterStatus?.value.toLowerCase().trim();
-
-        // Ako su svi filteri prazni, ne radimo ništa
-        if (!grupaVal && !koopVal && !statusVal) return;
+        const grupaVal = filterGrupa?.value.toLowerCase().trim() || '';
+        const koopVal = filterKooperant?.value.toLowerCase().trim() || '';
+        const statusVal = filterStatus?.value.toLowerCase().trim() || '';
 
         containers.forEach(container => {
             const firstRow = container.querySelector('[data-grupa]');
             if (!firstRow) return;
 
             const grupa = (firstRow.dataset.grupa || '').toLowerCase();
-            const kooperant = (firstRow.dataset.kooperant || '').toLowerCase();
             const status = (firstRow.dataset.status || '').toLowerCase();
+
+            // Uzmi vrednost kooperanta iz inputa u kartici
+            const kooperantInput = container.querySelector('.nominovaniKooperantSearch');
+            const kooperant = (kooperantInput?.value || '').toLowerCase();
 
             const matchGrupa = !grupaVal || grupa.includes(grupaVal);
             const matchKoop = !koopVal || kooperant.includes(koopVal);
@@ -161,7 +161,6 @@ document.addEventListener('DOMContentLoaded', function () {
     if (filterKooperant) filterKooperant.addEventListener('input', applyFilters);
     if (filterStatus) filterStatus.addEventListener('change', applyFilters);
 });
-
 </script>
 @include('includes.scripts.komitentSearch')
 @endpush
