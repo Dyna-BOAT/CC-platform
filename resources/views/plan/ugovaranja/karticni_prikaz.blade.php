@@ -141,11 +141,11 @@ document.addEventListener('DOMContentLoaded', function () {
         containers.forEach(container => {
             const firstRow = container.querySelector('[data-grupa]');
             if (!firstRow) return;
-            console.log(firstRow);
+
             const grupa = (firstRow.dataset.grupa || '').toLowerCase();
             const status = (firstRow.dataset.status || '').toLowerCase();
 
-            // Uzmi vrednost kooperanta iz inputa u kartici
+            // Uzmi vrednost kooperanta direktno iz input polja unutar kartice
             const kooperantInput = container.querySelector('.nominovaniKooperantSearch');
             const kooperant = (kooperantInput?.value || '').toLowerCase();
 
@@ -161,6 +161,7 @@ document.addEventListener('DOMContentLoaded', function () {
     if (filterKooperant) filterKooperant.addEventListener('input', applyFilters);
     if (filterStatus) filterStatus.addEventListener('change', applyFilters);
 });
+
 </script>
 @include('includes.scripts.komitentSearch')
 @endpush
