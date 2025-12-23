@@ -18,7 +18,7 @@
         </td>
         <td>
             <small>Kooperanti</small>
-            <input type="text" name="items[[kooperanti]" class="form-control form-control-sm">
+            <input type="text" name="items[][kooperanti]" class="form-control form-control-sm">
         </td>
         <td>
             <small>Status</small>

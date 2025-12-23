@@ -3,7 +3,8 @@
         <!-- Pretraga po nazivu grupe radova: -->
         <div class="mb-3 col-md-6">
             <label for="searchGrupaRadova" class="form-label"><b>Pretraga:</b></label>
-            <input type="text" id="searchGrupaRadova" class="form-control" placeholder="Unesi naziv grupe radova ili naziv komitenta...">
+            <input type="text" id="searchGrupaRadova" class="form-control" placeholder="Unesi naziv grupe radova">
+            <input type="text" id="searchGrupaRadova" class="form-control" placeholder="Unesi naziv komitenta">
         </div>
         <!-- Filter po statusu -->
         <!-- <div class="mb-3 col-md-6">

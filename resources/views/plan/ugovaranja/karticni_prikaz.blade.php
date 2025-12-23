@@ -70,7 +70,7 @@
     </form>
 </div>
 <!-- Template za novi red -->
-@include('plan.ugovaranja.rowTemplate')
+<!-- @include('plan.ugovaranja.rowTemplate') -->
 @include('includes.scrollTop')
 
 <style>
@@ -121,9 +121,11 @@
 </style>
 
 @push('scripts')
+<script>
 $(function () {
   $('[data-toggle="tooltip"]').tooltip()
 })
+</script>
 @include('includes.scripts.fileInput')
 @include('includes.scripts.dynamicRows')
 @include('includes.scripts.searchFilter')
