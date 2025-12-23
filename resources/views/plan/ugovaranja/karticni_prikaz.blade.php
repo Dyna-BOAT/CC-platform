@@ -119,6 +119,6 @@ document.addEventListener('DOMContentLoaded', function () {
 </script>
 
 @include('includes.scripts.komitentSearch')
-@endpush
+ 
 
 @endsection
