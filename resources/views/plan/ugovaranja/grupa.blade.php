@@ -1,29 +1,24 @@
-<div class="grupaRadovaContainer" data-id="{{ $item->id }}">
-    <input type="hidden" name="project_id" value="{{ $project->id }}" />
+<div class="grupaRadovaContainer" 
+     data-grupa="{{ Str::lower($item->grupaRadova->naziv ?? '') }}" 
+     data-status="{{ Str::lower($item->status) }}" 
+     data-kooperant="{{ Str::lower($item->kooperant ?? '') }}">
+    
+    <input type="text" name="project_id" value="{{ $project->id }}" hidden />
 
-    <tr
-        class="card-row"
-        data-grupa="{{ Str::lower($item->grupaRadova->naziv ?? '') }}"
-        data-kooperant="{{ Str::lower($item->kooperant ?? '') }}"
-        data-status="{{ Str::lower($item->status) }}"
-    >
-        <input type="hidden" name="items[{{ $index }}][plan_id]" value="{{ $item->id }}" />
+    <!-- Osnovni podaci o radovima -->
+    <tr class="card-row">
+        <input type="text" name="items[{{ $index }}][plan_id]" value="{{ $item->id }}" hidden />
         <td rowspan="4" class="text-center align-middle">{{ $item->id }}</td>
-
-        <td>
-            <small>Grupa radova</small>
+        <td><small>Grupa radova</small>
             <input type="text" name="items[{{ $index }}][grupa_radova]" class="form-control form-control-sm" value="{{ $item->grupaRadova->naziv ?? '' }}">
         </td>
-        <td>
-            <small>Vrsta radova</small>
+        <td><small>Vrsta radova</small>
             <input type="text" name="items[{{ $index }}][vrsta_radova]" class="form-control form-control-sm" value="{{ $item->vrstaRadova->naziv ?? '' }}">
         </td>
-        <td>
-            <small>Pozicija radova</small>
+        <td><small>Pozicija radova</small>
             <input type="text" name="items[{{ $index }}][pozicija_radova]" class="form-control form-control-sm" value="{{ $item->pozicijaRadova->naziv ?? '' }}">
         </td>
-        <td>
-            <small>Opis radova</small>
+        <td><small>Opis radova</small>
             <input type="text" name="items[{{ $index }}][opis_radova]" class="form-control form-control-sm" value="{{ $item->opis_radova ?? '' }}">
         </td>
         <td>
@@ -34,53 +29,122 @@
                 <option value="u_toku_ugovaranja" {{ $item->status == 'u_toku_ugovaranja' ? 'selected' : '' }}>U toku ugovaranja</option>
             </select>
         </td>
+        <td>
+            <small>Predlog ugovaranja</small><br />
+            @if($item->predlog_ugovaranja)
+                <a href="#" class="google-file-link text-decoration-none fw-semibold mt-2"
+                   data-file-name="{{ $item->predlog_ugovaranja }}" data-bs-toggle="tooltip" title="{{ $item->predlog_ugovaranja }}">
+                   Pogledaj fajl
+                </a><br />
+            @endif
+            <input type="file" name="items[{{ $index }}][predlog_ugovaranja]" class="form-control form-control-sm mt-2" data-bs-toggle="tooltip" title="Zamenite postojeći">
+        </td>
     </tr>
 
+    @php
+        $today = \Carbon\Carbon::today();
+        $krajnjiDatum = isset($item->krajnji_datum_odobrenje_podizvodjaca) 
+                        ? \Carbon\Carbon::parse($item->krajnji_datum_odobrenje_podizvodjaca) 
+                        : null;
+        $isDirector = auth()->user()->hasAnyRole(['direktor', 'izvrsni_direktor']);
+    @endphp
+
+    <!-- Datumi, vrednosti i ugovori -->
     <tr class="card-row">
-        <td>
-            <small>Početak izvođenja</small>
+        <td><small>Krajnji datum odobrenja</small>
+            <input type="date" name="items[{{ $index }}][krajnji_datum_odobrenje_podizvodjaca]" value="{{ $item->krajnji_datum_odobrenje_podizvodjaca }}" class="form-control form-control-sm">
+        </td>
+        <td><small>Početak izvođenja</small>
             <input type="date" name="items[{{ $index }}][pocetak_ir]" value="{{ $item->pocetak_ir }}" class="form-control form-control-sm">
         </td>
-        <td>
-            <small>Kraj izvođenja</small>
+        <td><small>Kraj izvođenja</small>
             <input type="date" name="items[{{ $index }}][kraj_ir]" value="{{ $item->kraj_ir }}" class="form-control form-control-sm">
         </td>
-        <td colspan="2">
-            <small>Vrednost radova</small>
+        <td><small>Potpisivanje ugovora</small>
+            <input type="date" name="items[{{ $index }}][potpisivanje_ugovora]" value="{{ $item->potpisivanje_ugovora }}" class="form-control form-control-sm">
+        </td>
+        <td><small>Vrednost radova</small>
             <input type="number" name="items[{{ $index }}][vrednost_radova]" value="{{ $item->vrednost_radova }}" class="form-control form-control-sm">
         </td>
         <td>
-            <small>Ugovor</small>
-            @if($item->poslednjiUgovorPodizvodjac)
-                <a href="https://drive.google.com/file/d/{{ $item->poslednjiUgovorPodizvodjac->google_file_id }}/view" target="_blank">{{ $item->poslednjiUgovorPodizvodjac->google_file_id }}</a>
-            @else
-                Nema ugovora
+            <small>Ugovor</small><br />
+            @if($item->ugovor)
+                <a href="#" class="google-file-link text-decoration-none fw-semibold mt-2"
+                   data-file-name="{{ $item->ugovor }}" data-bs-toggle="tooltip" title="{{ $item->ugovor }}">
+                   Pogledaj fajl
+                </a><br />
+            @endif
+            @if(auth()->user()->hasAnyRole(['Rukovodilac pravne službe', 'admin']))
+                <input type="file" name="items[{{ $index }}][ugovor]" class="form-control form-control-sm mt-2" data-bs-toggle="tooltip" title="Zamenite postojeći">
             @endif
         </td>
     </tr>
 
+    <!-- Nominovani kooperanti i predlog podizvođača -->
     <tr class="card-row">
-        <td>
-            <small>Opis angažovanja</small>
-            <input type="text" name="items[{{ $index }}][vrsta_angazovanja]" value="{{ $item->vrsta_angazovanja }}" class="form-control form-control-sm">
+        <td><small>Opis angažovanja</small>
+            <input type="text" name="items[{{ $index }}][vrsta_angazovanja]" value="{{ $item->vrsta_angazovanja }}" class="form-control form-control-sm" data-toggle="tooltip" title="M Materijal, R Rad, MR Materijal i rad">
         </td>
-        <td>
-            <small>Dinamika plaćanja</small>
+        <td><small>Dinamika plaćanja</small>
             <textarea name="items[{{ $index }}][dinamika_placanja]" class="form-control form-control-sm">{{ $item->dinamika_placanja ?? '' }}</textarea>
         </td>
-        <td colspan="2">
-            <small>Kooperanti</small>
-            <textarea name="items[{{ $index }}][nominovani_kooperanti]" class="form-control form-control-sm nominovani">{{ $item->nominovani_kooperanti }}</textarea>
+        <td><small>Napomene</small>
+            <textarea name="items[{{ $index }}][napomene]" class="form-control form-control-sm">{{ $item->napomene }}</textarea>
+        </td>
+        <td><small>Kooperanti za slanje upita:</small>
+            <textarea name="items[{{ $index }}][nominovani_kooperanti]" class="form-control form-control-sm nominovani" @if($isDirector || ($krajnjiDatum && $krajnjiDatum->gte($today))) disabled @endif>{{ $item->nominovani_kooperanti }}</textarea>
         </td>
         <td>
-            <input type="text" class="form-control nominovaniKooperantSearch" placeholder="Unesi ime kooperanta" value="{{ $item->kooperant ?? '' }}" data-plan-id="{{ $item->id }}">
+            <label class="form-label">Predlog podizvođača:</label>
+            <input type="text" class="form-control userSearch komitentSearch" placeholder="Unesi ime ili email." autocomplete="off">
+        </td>
+        <td>
+            <small>Nominovani Kooperant</small>
+            <input type="text" name="items[{{ $index }}][kooperant]" class="form-control nominovaniKooperantSearch" placeholder="Unesi ime kooperanta" value="{{ $item->kooperant ?? '' }}" data-plan-id="{{ $item->id }}" @if($isDirector || ($krajnjiDatum && $krajnjiDatum->gte($today))) disabled @endif>
+            <input type="hidden" name="items[{{ $index }}][kooperant_id]" class="kooperantId" value="{{ $item->kooperant_id ?? '' }}">
         </td>
     </tr>
 
+    <!-- Dugmad i verzija dinamike -->
     <tr class="card-row">
         <td colspan="6" class="text-center">
-            <button type="button" class="btn btn-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#offerModal{{ $index }}">Odobrena Ponuda</button>
+            <button type="button" class="btn btn-secondary btn-outline-light btn-sm" data-bs-toggle="modal" data-bs-target="#offerModal{{ $index }}">Odobrena Ponuda</button>
+            <button type="button" class="btn btn-secondary btn-outline-light btn-sm">Analiza</button>
             <small>Verzija dinamike: {{ $item->verzija_dinamike_br ?? 'N/A' }}</small>
         </td>
     </tr>
+</div>
+
+<!-- Modal za ponude -->
+<div class="modal fade" id="offerModal{{ $index }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-fullscreen">
+        <div class="modal-content">
+            <div class="modal-header bg-warning">
+                <h5 class="modal-title">Ponude - Redni broj {{ $index + 1 }} - {{ $item->grupa_radova }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                @php
+                    $matchingPonude = $planPonudeMap[$item->id] ?? collect();
+                @endphp
+                @if($matchingPonude->isEmpty())
+                    <p>Nema odobrenih ponuda za ovaj plan.</p>
+                @else
+                    @foreach($matchingPonude as $ponuda)
+                        <td>{{ $ponuda->poslovniPartner?->naziv ?? $ponuda->naziv_ponudjaca }}</td>
+                        <td>{{ $ponuda->vrednost_radova }}</td>
+                        <td>{{ $ponuda->created_at->format('d.m.Y') }}</td>
+                        <td>
+                            @foreach($ponuda->documents as $doc)
+                                <a href="{{ asset($doc->path ?? '#') }}" target="_blank">{{ $doc->filename }}</a><br>
+                            @endforeach
+                        </td>
+                    @endforeach
+                @endif
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary closeModal" data-bs-dismiss="modal">Zatvori</button>
+            </div>
+        </div>
+    </div>
 </div>
