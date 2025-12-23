@@ -22,7 +22,6 @@
 
     <!-- Visible interactive rows -->
     <tr class="card-row">
-        <td rowspan="4" class="text-center align-middle">{{ $item->id }}</td>
         <td>
             <small>Nominovani Kooperant</small>
             <input type="text" name="items[{{ $index }}][kooperant]" class="form-control nominovaniKooperantSearch" value="{{ $item->kooperant ?? '' }}" data-plan-id="{{ $item->id }}" @if($isDirector || ($krajnjiDatum && $krajnjiDatum->gte($today))) disabled @endif>
