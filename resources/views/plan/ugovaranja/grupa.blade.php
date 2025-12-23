@@ -27,7 +27,7 @@
             <input type="text" name="items[{{ $index }}][kooperant]" class="form-control nominovaniKooperantSearch" value="{{ $item->kooperant ?? '' }}" data-plan-id="{{ $item->id }}" @if($isDirector || ($krajnjiDatum && $krajnjiDatum->gte($today))) disabled @endif>
             <input type="hidden" name="items[{{ $index }}][kooperant_id]" class="kooperantId" value="{{ $item->kooperant_id ?? '' }}">
         </td>
-        <td colspan="5">
+        <td colspan="1">
             <label class="form-label">Predlog podizvođača:</label>
             <input type="text" class="form-control userSearch komitentSearch" placeholder="Unesi ime ili email." autocomplete="off">
         </td>
@@ -70,7 +70,7 @@
         <td colspan="1"><small>Napomene</small>
             <textarea name="items[{{ $index }}][napomene]" class="form-control form-control-sm">{{ $item->napomene }}</textarea>
         </td>
-        <td colspan="2"><small>Kooperanti za slanje upita</small>
+        <td colspan="1"><small>Kooperanti za slanje upita</small>
             <textarea name="items[{{ $index }}][nominovani_kooperanti]" class="form-control form-control-sm nominovani" @if($isDirector || ($krajnjiDatum && $krajnjiDatum->gte($today))) disabled @endif>{{ $item->nominovani_kooperanti }}</textarea>
         </td>
         <td colspan="1">
