@@ -132,13 +132,13 @@ document.addEventListener('DOMContentLoaded', function() {
     const tableBody = document.getElementById('tableBody');
 
     function filterContainers() {
-        const grupaText = searchGrupa?.value.toLowerCase() || '';
-        const kooperantText = searchKooperant?.value.toLowerCase() || '';
-        const statusText = searchStatus?.value.toLowerCase() || '';
+        const grupaText = searchGrupa.value.toLowerCase();
+        const kooperantText = searchKooperant.value.toLowerCase();
+        const statusText = searchStatus.value.toLowerCase();
 
         tableBody.querySelectorAll('.grupaRadovaContainer').forEach(container => {
-            // uzmi **prvi red koji ima data-grupa**
-            const firstRow = container.querySelector('.card-row[data-grupa]');
+            // uzmi prvi red koji ima data-grupa
+            const firstRow = container.querySelector('tr.card-row[data-grupa]');
             if (!firstRow) return;
 
             const rowGrupa = (firstRow.dataset.grupa || '').toLowerCase();
@@ -153,10 +153,11 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    searchGrupa?.addEventListener('input', filterContainers);
-    searchKooperant?.addEventListener('input', filterContainers);
-    searchStatus?.addEventListener('change', filterContainers);
+    searchGrupa.addEventListener('input', filterContainers);
+    searchKooperant.addEventListener('input', filterContainers);
+    searchStatus.addEventListener('change', filterContainers);
 });
+
 
 </script>
 @include('includes.scripts.komitentSearch')

@@ -58,7 +58,7 @@
     $isDirector = auth()->user()->hasAnyRole(['direktor', 'izvrsni_direktor']);
     @endphp
 
-    <tr class="card-row" data-grupa="{{ $item->grupa_radova }} {{ $item->kooperant }}" data-status="{{ $item->status }}">
+    <tr class="card-row" data-grupa="{{ $item->grupaRadova->naziv }}" data-kooperant="{{ $item->kooperant }}" data-status="{{ $item->status }}">
         <td>
             <small>Krajnji datum odobrenja</small>
             <input type="date" name="items[{{ $index }}][krajnji_datum_odobrenje_podizvodjaca]"
@@ -100,7 +100,7 @@
         </td>
     </tr>
 
-    <tr class="card-row" data-grupa="{{ $item->grupa_radova }} {{ $item->kooperant }}" data-status="{{ $item->status }}">
+    <tr class="card-row" data-grupa="{{ $item->grupaRadova->naziv }} {{ $item->kooperant }}" data-status="{{ $item->status }}">
         <td>
             <small>Opis angažovanja</small>
             <input type="text"
