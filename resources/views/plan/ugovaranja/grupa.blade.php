@@ -1,6 +1,8 @@
 <div class="grupaRadovaContainer">
     <input type="text" name="project_id" value="{{ $project->id }}" hidden />
-    <tr class="card-row grupaRadovaRow"
+    <tr 
+    id="planRow_{{ $item->id }}"
+    class="card-row grupaRadovaRow"
     data-grupa="{{ Str::lower($item->grupaRadova->naziv ?? '') }}"
     data-status="{{ Str::lower($item->status) }}"
     data-kooperant="{{ Str::lower($item->kooperant ?? '') }}"
