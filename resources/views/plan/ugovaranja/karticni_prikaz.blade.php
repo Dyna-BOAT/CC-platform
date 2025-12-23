@@ -138,7 +138,7 @@ document.addEventListener('DOMContentLoaded', function() {
         document.querySelectorAll('.grupaRadovaContainer').forEach(container => {
             const firstRow = container.querySelector('tr.card-row');
             if (!firstRow) return;
-
+            console.log(firstRow);
             const rowGrupa = (firstRow.dataset.grupa || '').toLowerCase();
             const rowKooperant = (firstRow.dataset.kooperant || '').toLowerCase();
             const rowStatus = (firstRow.dataset.status || '').toLowerCase();
