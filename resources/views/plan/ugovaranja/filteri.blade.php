@@ -9,9 +9,9 @@
             <label for="searchStatus" class="form-label"><b>Status:</b></label>
             <select id="filterStatus" class="form-select">
                 <option value="">Svi</option>
-                <option value="nije ugovoreno">Nije ugovoreno</option>
+                <option value="nije_ugovoreno">Nije ugovoreno</option>
                 <option value="ugovoreno">Ugovoreno</option>
-                <option value="u toku ugovaranja">U toku ugovaranja</option>
+                <option value="u_toku_ugovaranja">U toku ugovaranja</option>
             </select>
         </div>
         <!-- Filter po statusu -->

@@ -144,10 +144,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
             const grupa = (firstRow.dataset.grupa || '').toLowerCase();
             const status = (firstRow.dataset.status || '').toLowerCase();
-
-            // Uzmi vrednost kooperanta direktno iz input polja unutar kartice
-            const kooperantInput = container.querySelector('.nominovaniKooperantSearch');
-            const kooperant = (kooperantInput?.value || '').toLowerCase();
+            const kooperant = (firstRow.dataset.kooperant || '').toLowerCase();
 
             const matchGrupa = !grupaVal || grupa.includes(grupaVal);
             const matchKoop = !koopVal || kooperant.includes(koopVal);
