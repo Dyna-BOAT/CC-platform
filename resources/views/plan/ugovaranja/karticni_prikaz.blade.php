@@ -141,7 +141,7 @@ document.addEventListener('DOMContentLoaded', function () {
         containers.forEach(container => {
             const firstRow = container.querySelector('[data-grupa]');
             if (!firstRow) return;
-
+            console.log(firstRow);
             const grupa = (firstRow.dataset.grupa || '').toLowerCase();
             const status = (firstRow.dataset.status || '').toLowerCase();
 
