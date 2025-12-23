@@ -126,8 +126,7 @@
 //   $('[data-toggle="tooltip"]').tooltip()
 // });
 // 
-document.addEventListener('DOMContentLoaded', function() {
-    // FILTER INPUTI
+document.addEventListener('DOMContentLoaded', function () {
     const filterGrupa = document.getElementById('filterGrupa');
     const filterKooperant = document.getElementById('filterKooperant');
     const filterStatus = document.getElementById('filterStatus');
@@ -135,9 +134,12 @@ document.addEventListener('DOMContentLoaded', function() {
     const containers = document.querySelectorAll('.grupaRadovaContainer');
 
     function applyFilters() {
-        const grupaVal = filterGrupa?.value.toLowerCase().trim() || '';
-        const koopVal = filterKooperant?.value.toLowerCase().trim() || '';
-        const statusVal = filterStatus?.value.toLowerCase().trim() || '';
+        const grupaVal = filterGrupa?.value.toLowerCase().trim();
+        const koopVal = filterKooperant?.value.toLowerCase().trim();
+        const statusVal = filterStatus?.value.toLowerCase().trim();
+
+        // Ako su svi filteri prazni, ne radimo ništa
+        if (!grupaVal && !koopVal && !statusVal) return;
 
         containers.forEach(container => {
             const firstRow = container.querySelector('[data-grupa]');
@@ -155,51 +157,11 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    filterGrupa?.addEventListener('input', applyFilters);
-    filterKooperant?.addEventListener('input', applyFilters);
-    filterStatus?.addEventListener('change', applyFilters);
-
-    // AUTOCOMPLETE ZA NOMINOVANE KOOPERANTE
-    document.querySelectorAll('.nominovaniKooperantSearch').forEach(input => {
-        input.addEventListener('input', function() {
-            const term = input.value.trim();
-            if (term.length < 1) return;
-
-            const planId = input.dataset.planId;
-            $.get("{{ route('partners.search') }}", { q: term, plan_id: planId, onlyApproved: 1 }, function(data) {
-                const container = input.closest('.grupaRadovaContainer');
-                const existingDropdown = container.querySelector('.autocomplete-dropdown');
-                if (existingDropdown) existingDropdown.remove();
-
-                const dropdown = document.createElement('div');
-                dropdown.classList.add('autocomplete-dropdown');
-                dropdown.style.position = 'absolute';
-                dropdown.style.zIndex = '9999';
-                dropdown.style.background = '#fff';
-                dropdown.style.border = '1px solid #ccc';
-
-                data.forEach(item => {
-                    const option = document.createElement('div');
-                    option.classList.add('autocomplete-item');
-                    option.textContent = item.naziv;
-                    option.addEventListener('click', () => {
-                        input.value = item.naziv;
-                        dropdown.remove();
-                    });
-                    dropdown.appendChild(option);
-                });
-
-                input.after(dropdown);
-            });
-        });
-
-        document.addEventListener('click', function(e) {
-            if (!e.target.closest('.nominovaniKooperantSearch')) {
-                document.querySelectorAll('.autocomplete-dropdown').forEach(d => d.remove());
-            }
-        });
-    });
+    if (filterGrupa) filterGrupa.addEventListener('input', applyFilters);
+    if (filterKooperant) filterKooperant.addEventListener('input', applyFilters);
+    if (filterStatus) filterStatus.addEventListener('change', applyFilters);
 });
+
 </script>
 @include('includes.scripts.komitentSearch')
 @endpush
