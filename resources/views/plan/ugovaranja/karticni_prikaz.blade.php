@@ -124,7 +124,7 @@
 <script>
 $(function () {
   $('[data-toggle="tooltip"]').tooltip()
-})
+});
 document.addEventListener('DOMContentLoaded', function() {
     const searchGrupa = document.getElementById('searchGrupaRadova');
     const searchKooperant = document.getElementById('searchKooperant');
@@ -132,12 +132,12 @@ document.addEventListener('DOMContentLoaded', function() {
     const tableBody = document.getElementById('tableBody');
 
     function filterContainers() {
-        const grupaText = searchGrupa.value.toLowerCase();
-        const kooperantText = searchKooperant.value.toLowerCase();
-        const statusText = searchStatus.value.toLowerCase();
+        const grupaText = searchGrupa?.value.toLowerCase() || '';
+        const kooperantText = searchKooperant?.value.toLowerCase() || '';
+        const statusText = searchStatus?.value.toLowerCase() || '';
 
         tableBody.querySelectorAll('.grupaRadovaContainer').forEach(container => {
-            // uzmi prvi red koji ima data-grupa
+            // uzmi prvi red sa data-grupa
             const firstRow = container.querySelector('tr.card-row[data-grupa]');
             if (!firstRow) return;
 
@@ -153,12 +153,10 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    searchGrupa.addEventListener('input', filterContainers);
-    searchKooperant.addEventListener('input', filterContainers);
-    searchStatus.addEventListener('change', filterContainers);
+    if(searchGrupa) searchGrupa.addEventListener('input', filterContainers);
+    if(searchKooperant) searchKooperant.addEventListener('input', filterContainers);
+    if(searchStatus) searchStatus.addEventListener('change', filterContainers);
 });
-
-
 </script>
 @include('includes.scripts.komitentSearch')
 @endpush
