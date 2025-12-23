@@ -2,12 +2,17 @@
 @include('layouts.navigation')
 
 @section('content')
-<div style="margin-left:50px; margin-right:30px;">
-    <!-- Header tabele -->
-    <table id="planUgovaranjaTable" class="table table-bordered" style="margin-bottom:0px;">
+<div style="margin-left: 50px; margin-right:30px !important;">
+    <!-- <h1 class="mb-4">Plan ugovaranja</h1> -->
+    <!-- Header tabela -->
+    <table id="planUgovaranjaTable" class="table table-bordered" style="margin-bottom: 0px !important;">
         <tr>
-            <td style="width:150px; text-align:center;" rowspan="3">
+            <td style="width: 150px; text-align:center;" rowspan="3">
                 <img src="{{ asset('images/SC_logo_crna_slova.png') }}" alt="Logo" style="width:220px;">
+                <input type="hidden" name="logo" value="{{ asset('images/SC_logo_crna_slova.png') }}">
+                <input type="hidden" name="project_name" value="{{ $project->name }}">
+                <input type="hidden" name="project_id" value="{{ $project->id }}">
+                <input type="hidden" name="verzija_br" value="{{ $maxVerzija }}">
             </td>
             <td>STRUCTURA CONCEPT d.o.o. Beograd</td>
         </tr>
@@ -18,101 +23,111 @@
             <td>PROJEKAT: <strong>{{ $project->name }}</strong></td>
         </tr>
     </table>
-
-    <!-- Filter -->
-    <div id="filtersContainer" class="col-12 mb-3">
-        <div class="d-flex gap-3">
-            <div class="col-md-4">
-                <label for="searchGrupaRadova" class="form-label"><b>Pretraga po grupi ili kooperantu:</b></label>
-                <input type="text" id="searchGrupaRadova" class="form-control" placeholder="Unesi naziv grupe radova ili kooperanta...">
-            </div>
-            <div class="col-md-3">
-                <label for="searchStatus" class="form-label"><b>Status:</b></label>
-                <select id="searchStatus" class="form-select">
-                    <option value="">Svi</option>
-                    <option value="nije_ugovoreno">Nije ugovoreno</option>
-                    <option value="ugovoreno">Ugovoreno</option>
-                    <option value="u_toku_ugovaranja">U toku ugovaranja</option>
-                </select>
-            </div>
-        </div>
-    </div>
-
+    @include('plan.ugovaranja.filteri')
     <div class="mt-4" style="overflow:hidden">
+        @if(session('success'))
+        <div class="alert alert-success">{{ session('success') }}</div>
+        @endif
         <form method="POST" action="{{ route('plan-ugovaranja.store') }}" enctype="multipart/form-data">
             @csrf
-            <div class="container d-flex align-items-center mb-3">
-                <div class="form-check btn ml-5" style="background-color: white; padding-left:30px;">
-                    <input type="checkbox" class="form-check-input" id="exportCheck" name="export" value="1">
-                    <label class="form-check-label" for="exportCheck">Preuzmi Excel</label>
+            <!-- <div class="col-2 fixed-controls" style="float:left; padding-left:50px; padding-top:15px;"> -->
+                <div class="container d-flex align-items-center mb-3">
+                    <div class="form-check btn ml-5" style="background-color: white; padding-left:30px;">
+                        <input type="checkbox" class="form-check-input" id="exportCheck" name="export" value="1">
+                        <label class="form-check-label" for="exportCheck">Preuzmi Excel</label>
+                    </div>
+                    <button type="submit" class="btn btn-warning ml-3">Sačuvaj</button>
                 </div>
-                <button type="submit" class="btn btn-warning ml-3">Sačuvaj</button>
-            </div>
-
+                <!-- <button type="button" class="btn btn-sm btn-success" id="addRowBtn">+ Dodaj grupu radova</button> -->
+            <!-- </div> -->
             <div class="col-12" style="float:left; padding-left:10px; padding-right:10px;">
                 <table class="table table-bordered align-middle mt-3">
                     <thead class="table-light">
                         <tr>
-                            <th>R.br.</th>
-                            <th>Grupa radova</th>
-                            <th>Vrsta radova</th>
-                            <th>Pozicija radova</th>
-                            <th>Opis radova</th>
-                            <th>Status</th>
-                            <th>Kooperant</th>
+                            <th style="width: 50px;">R.br.</th>
+                            <th style="width: 250px;">Grupa radova</th>
+                            <th></th>
+                            <th></th>
+                            <th></th>
+                            <th></th>
+                            <th></th>
                         </tr>
                     </thead>
                     <tbody id="tableBody">
-                        @foreach($planUgovaranja as $index => $item)
-
-                            <!-- DODATNI TR unutar grupe (krajnji datum, vrednost, ugovor, napomene...) -->
-                            @include('plan.ugovaranja.grupa', ['item' => $item, 'index' => $index, 'odobrenaPonuda' => $odobrenaPonuda])
-                        
+                        @if(!$planUgovaranja->isEmpty())
+                        @foreach ($planUgovaranja as $index => $item)
+                        @include('plan.ugovaranja.grupa', ['item' => $item, 'index' => $index, 'odobrenaPonuda' => $odobrenaPonuda])
                         @endforeach
+                        @endif
+                        @if($planUgovaranja->isEmpty())
+                        PLAN UGOVARANJA JE EMPTY
+                        @include('plan.ugovaranja.rowTemplate', ['index' => 0, 'item' => null])
+                        @endif
                     </tbody>
                 </table>
             </div>
-        </form>
     </div>
+    </form>
 </div>
+<!-- Template za novi red -->
+@include('plan.ugovaranja.rowTemplate')
+@include('includes.scrollTop')
 
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    const tableBody = document.getElementById('tableBody');
-    const searchInput = document.getElementById('searchGrupaRadova');
-    const statusSelect = document.getElementById('searchStatus');
-
-    function filterRows() {
-        const text = searchInput.value.toLowerCase();
-        const status = statusSelect.value.toLowerCase();
-
-        tableBody.querySelectorAll('.grupaRadovaContainer').forEach(container => {
-            let matchText = false;
-            container.querySelectorAll('.card-row').forEach(row => {
-                const grupa = row.dataset.grupa ?? '';
-                const kooperant = row.dataset.kooperant ?? '';
-                if(grupa.includes(text) || kooperant.includes(text)) matchText = true;
-            });
-
-            let matchStatus = false;
-            container.querySelectorAll('.card-row').forEach(row => {
-                const rowStatus = row.dataset.status ?? '';
-                if(!status || rowStatus.includes(status)) matchStatus = true;
-            });
-
-            container.style.display = (matchText && matchStatus) ? '' : 'none';
-        });
+<style>
+    .brake {
+        margin-top: 10px;
     }
 
-    searchInput.addEventListener('input', filterRows);
-    statusSelect.addEventListener('change', filterRows);
-});
-</script>
+    #templateRow {
+        border: 2px solid #000;
+    }
 
+    .card-row td {
+        border-top: 3px solid #dee2e6;
+    }
+
+    .card-row:first-child td {
+        background-color: #f8f9fa;
+    }
+
+    .card-row:nth-of-type(4n) td {
+        border-bottom: 10px solid darkgrey !important;
+        padding-bottom: 10px;
+    }
+
+    .card-row small {
+        font-size: 1rem;
+    }
+
+    #filtersContainer {
+        background-color: lightgrey;
+        padding: 10px;
+        /* border-radius: 5px; */
+        margin-bottom: 5px;
+    }
+
+    #idPlanUgovaranjaTable {
+        margin-bottom: 0px !important;
+    }
+ .fixed-controls {
+        position: fixed;
+        top: 70%;
+        right: 10px;                /* kao što je bilo “padding-left:50px” */
+        transform: translateY(-50%);
+        z-index: 1000;
+        width: 300px;           /* ekvivalentno col-2 (2/12 kolona = 16.6667%) */
+    }
+
+</style>
+
+@push('scripts')
+$(function () {
+  $('[data-toggle="tooltip"]').tooltip()
+})
 @include('includes.scripts.fileInput')
 @include('includes.scripts.dynamicRows')
 @include('includes.scripts.searchFilter')
 @include('includes.scripts.googleFileLink')
 @include('includes.scripts.komitentSearch')
-
+@endpush
 @endsection
