@@ -64,31 +64,10 @@
                     </thead>
                     <tbody id="tableBody">
                         @foreach($planUgovaranja as $index => $item)
-                        <div class="grupaRadovaContainer" data-id="{{ $item->id }}">
-                            <!-- PRVI TR u grupi -->
-                            <tr class="card-row"
-                                data-grupa="{{ Str::lower($item->grupaRadova->naziv ?? '') }}"
-                                data-kooperant="{{ Str::lower($item->kooperant ?? '') }}"
-                                data-status="{{ Str::lower($item->status) }}"
-                            >
-                                <td rowspan="4">{{ $item->id }}</td>
-                                <td><input type="text" name="items[{{ $index }}][grupa_radova]" class="form-control form-control-sm" value="{{ $item->grupaRadova->naziv ?? '' }}"></td>
-                                <td><input type="text" name="items[{{ $index }}][vrsta_radova]" class="form-control form-control-sm" value="{{ $item->vrstaRadova->naziv ?? '' }}"></td>
-                                <td><input type="text" name="items[{{ $index }}][pozicija_radova]" class="form-control form-control-sm" value="{{ $item->pozicijaRadova->naziv ?? '' }}"></td>
-                                <td><input type="text" name="items[{{ $index }}][opis_radova]" class="form-control form-control-sm" value="{{ $item->opis_radova ?? '' }}"></td>
-                                <td>
-                                    <select name="items[{{ $index }}][status]" class="form-select">
-                                        <option value="nije_ugovoreno" {{ $item->status == 'nije_ugovoreno' ? 'selected' : '' }}>Nije ugovoreno</option>
-                                        <option value="ugovoreno" {{ $item->status == 'ugovoreno' ? 'selected' : '' }}>Ugovoreno</option>
-                                        <option value="u_toku_ugovaranja" {{ $item->status == 'u_toku_ugovaranja' ? 'selected' : '' }}>U toku ugovaranja</option>
-                                    </select>
-                                </td>
-                                <td><input type="text" name="items[{{ $index }}][kooperant]" class="form-control nominovaniKooperantSearch" value="{{ $item->kooperant ?? '' }}" data-plan-id="{{ $item->id }}"></td>
-                            </tr>
 
                             <!-- DODATNI TR unutar grupe (krajnji datum, vrednost, ugovor, napomene...) -->
                             @include('plan.ugovaranja.grupa', ['item' => $item, 'index' => $index, 'odobrenaPonuda' => $odobrenaPonuda])
-                        </div>
+                        
                         @endforeach
                     </tbody>
                 </table>
