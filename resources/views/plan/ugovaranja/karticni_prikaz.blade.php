@@ -81,8 +81,6 @@
     #idPlanUgovaranjaTable { margin-bottom: 0px !important; }
     .fixed-controls { position: fixed; top: 70%; right: 10px; transform: translateY(-50%); z-index: 1000; width: 300px; }
 </style>
-
-@push('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     const filterGrupa = document.getElementById('filterGrupa');
