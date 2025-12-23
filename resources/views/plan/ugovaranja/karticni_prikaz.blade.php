@@ -125,38 +125,62 @@
 // $(function () {
 //   $('[data-toggle="tooltip"]').tooltip()
 // });
-document.addEventListener('DOMContentLoaded', function() {
-    const searchGrupa = document.getElementById('searchGrupaRadova');
-    const searchKooperant = document.getElementById('searchKooperant');
-    const searchStatus = document.getElementById('searchStatus');
+document.addEventListener('DOMContentLoaded', () => {
 
-    function filterGroups() {
-        const grupaText = searchGrupa?.value.toLowerCase() || '';
-        const kooperantText = searchKooperant?.value.toLowerCase() || '';
-        const statusText = searchStatus?.value.toLowerCase() || '';
+    const grupaInput     = document.getElementById('filterGrupa');      // input
+    const kooperantInput = document.getElementById('filterKooperant');  // input
+    const statusSelect   = document.getElementById('filterStatus');     // select
 
-        document.querySelectorAll('.grupaRadovaContainer').forEach(container => {
-            const firstRow = container.querySelector('tr.card-row');
-            // if (!firstRow) return;
-            console.log(firstRow);
-            const rowGrupa = (firstRow.dataset.grupa || '').toLowerCase();
-            const rowKooperant = (firstRow.dataset.kooperant || '').toLowerCase();
-            const rowStatus = (firstRow.dataset.status || '').toLowerCase();
+    const containers = document.querySelectorAll('.grupaRadovaContainer');
 
-            const matches = 
-                (grupaText === '' || rowGrupa.includes(grupaText)) &&
-                (kooperantText === '' || rowKooperant.includes(kooperantText)) &&
-                (statusText === '' || rowStatus.includes(statusText));
+    function normalize(val) {
+        return (val || '').toString().toLowerCase().trim();
+    }
 
-            container.querySelectorAll('tr.card-row').forEach(row => {
-                row.style.display = matches ? '' : 'none';
-            });
+    function applyFilters() {
+        const grupaVal     = normalize(grupaInput?.value);
+        const kooperantVal = normalize(kooperantInput?.value);
+        const statusVal    = normalize(statusSelect?.value);
+
+        containers.forEach(container => {
+
+            const firstRow = container.querySelector('[data-grupa]');
+            if (!firstRow) return;
+
+            const grupaData     = normalize(firstRow.dataset.grupa);
+            const kooperantData = normalize(firstRow.dataset.kooperant);
+            const statusData    = normalize(firstRow.dataset.status);
+
+            let visible = true;
+
+            if (grupaVal && !grupaData.includes(grupaVal)) {
+                visible = false;
+            }
+
+            if (kooperantVal && !kooperantData.includes(kooperantVal)) {
+                visible = false;
+            }
+
+            if (statusVal && statusVal !== statusData) {
+                visible = false;
+            }
+
+            // sakrij / prikaži CELOM grupom
+            container.style.display = visible ? '' : 'none';
         });
     }
 
-    if(searchGrupa) searchGrupa.addEventListener('input', filterGroups);
-    if(searchKooperant) searchKooperant.addEventListener('input', filterGroups);
-    if(searchStatus) searchStatus.addEventListener('change', filterGroups);
+    if (grupaInput) {
+        grupaInput.addEventListener('input', applyFilters);
+    }
+
+    if (kooperantInput) {
+        kooperantInput.addEventListener('input', applyFilters);
+    }
+
+    if (statusSelect) {
+        statusSelect.addEventListener('change', applyFilters);
+    }
 });
 
 </script>
