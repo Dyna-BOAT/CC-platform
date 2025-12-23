@@ -126,8 +126,8 @@
 //   $('[data-toggle="tooltip"]').tooltip()
 // });
 // 
-document.addEventListener('DOMContentLoaded', function () {
-
+document.addEventListener('DOMContentLoaded', function() {
+    // FILTER INPUTI
     const filterGrupa = document.getElementById('filterGrupa');
     const filterKooperant = document.getElementById('filterKooperant');
     const filterStatus = document.getElementById('filterStatus');
@@ -140,7 +140,6 @@ document.addEventListener('DOMContentLoaded', function () {
         const statusVal = filterStatus?.value.toLowerCase().trim() || '';
 
         containers.forEach(container => {
-            // uzimamo PRVI red samo za čitanje data atributa
             const firstRow = container.querySelector('[data-grupa]');
             if (!firstRow) return;
 
@@ -152,25 +151,55 @@ document.addEventListener('DOMContentLoaded', function () {
             const matchKoop = !koopVal || kooperant.includes(koopVal);
             const matchStatus = !statusVal || status === statusVal;
 
-            const visible = matchGrupa && matchKoop && matchStatus;
-
-            container.style.display = visible ? '' : 'none';
+            container.style.display = (matchGrupa && matchKoop && matchStatus) ? '' : 'none';
         });
     }
 
-    if (filterGrupa) {
-        filterGrupa.addEventListener('input', applyFilters);
-    }
+    filterGrupa?.addEventListener('input', applyFilters);
+    filterKooperant?.addEventListener('input', applyFilters);
+    filterStatus?.addEventListener('change', applyFilters);
 
-    if (filterKooperant) {
-        filterKooperant.addEventListener('input', applyFilters);
-    }
+    // AUTOCOMPLETE ZA NOMINOVANE KOOPERANTE
+    document.querySelectorAll('.nominovaniKooperantSearch').forEach(input => {
+        input.addEventListener('input', function() {
+            const term = input.value.trim();
+            if (term.length < 1) return;
 
-    if (filterStatus) {
-        filterStatus.addEventListener('change', applyFilters);
-    }
+            const planId = input.dataset.planId;
+            $.get("{{ route('partners.search') }}", { q: term, plan_id: planId, onlyApproved: 1 }, function(data) {
+                const container = input.closest('.grupaRadovaContainer');
+                const existingDropdown = container.querySelector('.autocomplete-dropdown');
+                if (existingDropdown) existingDropdown.remove();
+
+                const dropdown = document.createElement('div');
+                dropdown.classList.add('autocomplete-dropdown');
+                dropdown.style.position = 'absolute';
+                dropdown.style.zIndex = '9999';
+                dropdown.style.background = '#fff';
+                dropdown.style.border = '1px solid #ccc';
+
+                data.forEach(item => {
+                    const option = document.createElement('div');
+                    option.classList.add('autocomplete-item');
+                    option.textContent = item.naziv;
+                    option.addEventListener('click', () => {
+                        input.value = item.naziv;
+                        dropdown.remove();
+                    });
+                    dropdown.appendChild(option);
+                });
+
+                input.after(dropdown);
+            });
+        });
+
+        document.addEventListener('click', function(e) {
+            if (!e.target.closest('.nominovaniKooperantSearch')) {
+                document.querySelectorAll('.autocomplete-dropdown').forEach(d => d.remove());
+            }
+        });
+    });
 });
-
 </script>
 @include('includes.scripts.komitentSearch')
 @endpush
