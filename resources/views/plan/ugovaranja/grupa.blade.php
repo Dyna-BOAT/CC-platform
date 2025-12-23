@@ -100,7 +100,7 @@
         </td>
     </tr>
 
-    <tr class="card-row" data-grupa="{{ $item->grupaRadova->naziv }} {{ $item->kooperant }}" data-status="{{ $item->status }}">
+    <tr class="card-row" data-grupa="{{ strtolower($item->grupaRadova->naziv ?? '') }}" data-kooperant="{{ strtolower($item->kooperant ?? '') }}" data-status="{{ strtolower($item->status ?? 'nije_ugovoreno') }}">
         <td>
             <small>Opis angažovanja</small>
             <input type="text"
