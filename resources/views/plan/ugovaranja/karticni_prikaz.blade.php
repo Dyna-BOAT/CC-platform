@@ -125,40 +125,40 @@
 $(function () {
   $('[data-toggle="tooltip"]').tooltip()
 });
-
 document.addEventListener('DOMContentLoaded', function() {
     const searchGrupa = document.getElementById('searchGrupaRadova');
     const searchKooperant = document.getElementById('searchKooperant');
     const searchStatus = document.getElementById('searchStatus');
-    const tableBody = document.getElementById('tableBody');
 
-    function filterContainers() {
-        console.log('Filtering...');
+    function filterGroups() {
         const grupaText = searchGrupa?.value.toLowerCase() || '';
         const kooperantText = searchKooperant?.value.toLowerCase() || '';
         const statusText = searchStatus?.value.toLowerCase() || '';
 
-        tableBody.querySelectorAll('.grupaRadovaContainer').forEach(container => {
-            // uzmi prvi red sa data-grupa
-            const firstRow = container.querySelector('tr.card-row[data-grupa]');
+        document.querySelectorAll('.grupaRadovaContainer').forEach(container => {
+            const firstRow = container.querySelector('tr.card-row');
             if (!firstRow) return;
 
             const rowGrupa = (firstRow.dataset.grupa || '').toLowerCase();
             const rowKooperant = (firstRow.dataset.kooperant || '').toLowerCase();
             const rowStatus = (firstRow.dataset.status || '').toLowerCase();
 
-            const matchesGrupa = grupaText === '' || rowGrupa.includes(grupaText);
-            const matchesKooperant = kooperantText === '' || rowKooperant.includes(kooperantText);
-            const matchesStatus = statusText === '' || rowStatus.includes(statusText);
+            const matches = 
+                (grupaText === '' || rowGrupa.includes(grupaText)) &&
+                (kooperantText === '' || rowKooperant.includes(kooperantText)) &&
+                (statusText === '' || rowStatus.includes(statusText));
 
-            container.style.display = (matchesGrupa && matchesKooperant && matchesStatus) ? '' : 'none';
+            container.querySelectorAll('tr.card-row').forEach(row => {
+                row.style.display = matches ? '' : 'none';
+            });
         });
     }
 
-    if(searchGrupa) searchGrupa.addEventListener('input', filterContainers);
-    if(searchKooperant) searchKooperant.addEventListener('input', filterContainers);
-    if(searchStatus) searchStatus.addEventListener('change', filterContainers);
+    if(searchGrupa) searchGrupa.addEventListener('input', filterGroups);
+    if(searchKooperant) searchKooperant.addEventListener('input', filterGroups);
+    if(searchStatus) searchStatus.addEventListener('change', filterGroups);
 });
+
 </script>
 @include('includes.scripts.komitentSearch')
 @endpush
