@@ -126,10 +126,6 @@ $(function () {
   $('[data-toggle="tooltip"]').tooltip()
 })
 </script>
-@include('includes.scripts.fileInput')
-@include('includes.scripts.dynamicRows')
-@include('includes.scripts.searchFilter')
-@include('includes.scripts.googleFileLink')
 @include('includes.scripts.komitentSearch')
 @endpush
 @endsection
