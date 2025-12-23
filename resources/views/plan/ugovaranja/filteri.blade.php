@@ -5,7 +5,7 @@
             <label for="searchGrupaRadova" class="form-label"><b>Pretraga:</b></label>
             <input type="text" id="searchGrupaRadova" class="form-control" placeholder="Unesi naziv grupe radova">
             <input type="text" id="searchKooperant" class="form-control" placeholder="Unesi naziv komitenta">
-            <div class="col-md-3">
+            
             <label for="searchStatus" class="form-label"><b>Status:</b></label>
             <select id="searchStatus" class="form-select">
                 <option value="">Svi</option>

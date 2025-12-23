@@ -125,6 +125,38 @@
 $(function () {
   $('[data-toggle="tooltip"]').tooltip()
 })
+document.addEventListener('DOMContentLoaded', function() {
+    const searchGrupa = document.getElementById('searchGrupaRadova');
+    const searchKooperant = document.getElementById('searchKooperant'); // input za kooperanta
+    const searchStatus = document.getElementById('searchStatus');
+    const tableBody = document.getElementById('tableBody');
+
+    function filterContainers() {
+        const grupaText = searchGrupa ? searchGrupa.value.toLowerCase() : '';
+        const kooperantText = searchKooperant ? searchKooperant.value.toLowerCase() : '';
+        const statusText = searchStatus ? searchStatus.value.toLowerCase() : '';
+
+        tableBody.querySelectorAll('.grupaRadovaContainer').forEach(container => {
+            // uzimamo podatke iz prvog reda
+            const firstRow = container.querySelector('.card-row');
+            if (!firstRow) return;
+
+            const rowGrupa = (firstRow.dataset.grupa || '').toLowerCase();
+            const rowKooperant = (firstRow.dataset.kooperant || '').toLowerCase();
+            const rowStatus = (firstRow.dataset.status || '').toLowerCase();
+
+            const matchesGrupa = grupaText === '' || rowGrupa.includes(grupaText);
+            const matchesKooperant = kooperantText === '' || rowKooperant.includes(kooperantText);
+            const matchesStatus = statusText === '' || rowStatus.includes(statusText);
+
+            container.style.display = (matchesGrupa && matchesKooperant && matchesStatus) ? '' : 'none';
+        });
+    }
+
+    if(searchGrupa) searchGrupa.addEventListener('input', filterContainers);
+    if(searchKooperant) searchKooperant.addEventListener('input', filterContainers);
+    if(searchStatus) searchStatus.addEventListener('change', filterContainers);
+});
 </script>
 @include('includes.scripts.komitentSearch')
 @endpush
