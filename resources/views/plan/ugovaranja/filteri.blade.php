@@ -1,15 +1,15 @@
-<div id="filtersContainer" class="col-12 ml-5">
-    <div class="mb-3 d-flex gap-3">
-        <!-- Pretraga po grupi radova ili kooperantu -->
-        <div class="mb-3 col-md-6">
-            <label for="searchGrupaRadova" class="form-label"><b>Pretraga:</b></label>
+<div id="filtersContainer" class="col-12 mb-3">
+    <div class="d-flex gap-3 flex-wrap">
+        <!-- Pretraga po nazivu grupe radova ili kooperantu -->
+        <div class="col-md-4">
+            <label for="searchGrupaRadova" class="form-label"><b>Pretraga po grupi ili kooperantu:</b></label>
             <input type="text" id="searchGrupaRadova" class="form-control" placeholder="Unesi naziv grupe radova ili kooperanta...">
         </div>
 
         <!-- Filter po statusu -->
-        <div class="mb-3 col-md-6">
+        <div class="col-md-3">
             <label for="searchStatus" class="form-label"><b>Status:</b></label>
-            <select name="selectedStatus" class="form-select" id="searchStatus">
+            <select id="searchStatus" class="form-select">
                 <option value="">Svi</option>
                 <option value="nije_ugovoreno">Nije ugovoreno</option>
                 <option value="ugovoreno">Ugovoreno</option>
@@ -21,36 +21,26 @@
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    const tableBody = document.getElementById('tableBody');
     const searchGrupa = document.getElementById('searchGrupaRadova');
     const searchStatus = document.getElementById('searchStatus');
+    const tableBody = document.getElementById('tableBody');
 
     function filterRows() {
-        const searchText = searchGrupa?.value.toLowerCase() || '';
-        const statusText = searchStatus?.value.toLowerCase() || '';
+        const grupaText = searchGrupa ? searchGrupa.value.toLowerCase() : '';
+        const statusText = searchStatus ? searchStatus.value.toLowerCase() : '';
 
-        // Grupisanje po grupi radova
-        const grupaMap = {};
+        tableBody.querySelectorAll('.grupaRadovaContainer').forEach(container => {
+            const firstRow = container.querySelector('.card-row');
+            if (!firstRow) return;
 
-        tableBody.querySelectorAll('.card-row').forEach(row => {
-            const grupa = row.dataset.grupa?.toLowerCase() || '';
-            const kooperant = row.dataset.kooperant?.toLowerCase() || '';
-            const status = row.dataset.status?.toLowerCase() || '';
+            const rowGrupa = (firstRow.dataset.grupa || '').toLowerCase();
+            const rowStatus = (firstRow.dataset.status || '').toLowerCase();
+            const rowKooperant = (firstRow.dataset.kooperant || '').toLowerCase();
 
-            const matchesText = grupa.includes(searchText) || kooperant.includes(searchText);
-            const matchesStatus = !statusText || status === statusText;
+            const matchesGrupa = rowGrupa.includes(grupaText) || rowKooperant.includes(grupaText);
+            const matchesStatus = statusText === '' || rowStatus.includes(statusText);
 
-            // Sačuvaj red po grupi
-            if(!grupaMap[grupa]) grupaMap[grupa] = [];
-            grupaMap[grupa].push({row, matchesText, matchesStatus});
-        });
-
-        // Prikaži ili sakrij redove po grupi
-        Object.values(grupaMap).forEach(rows => {
-            const anyVisible = rows.some(r => r.matchesText && r.matchesStatus);
-            rows.forEach(r => {
-                r.row.style.display = anyVisible ? '' : 'none';
-            });
+            container.style.display = (matchesGrupa && matchesStatus) ? '' : 'none';
         });
     }
 
