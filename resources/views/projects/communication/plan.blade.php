@@ -45,11 +45,13 @@
                             <th><input type="submit" name="submit" class="btn btn-secondary mt-4 mb-3" value="Sačuvaj"></th>
                         </tr>
                     </form>
-                    @elseif(auth()->user() === true)
-                    <th>Pozicija na projektu</th>
-                    <th>Ime i Prezime</th>
-                    <th>Email  </th>
-                    <th>Telefon</th>
+                    @else
+                    <tr>
+                        <th>Pozicija na projektu</th>
+                        <th>Ime i Prezime</th>
+                        <th>Email  </th>
+                        <th>Telefon</th>
+                    </tr>
                     @endif
                 </thead>
                 <tbody>
