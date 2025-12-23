@@ -122,9 +122,9 @@
 
 @push('scripts')
 <script>
-$(function () {
-  $('[data-toggle="tooltip"]').tooltip()
-});
+// $(function () {
+//   $('[data-toggle="tooltip"]').tooltip()
+// });
 document.addEventListener('DOMContentLoaded', function() {
     const searchGrupa = document.getElementById('searchGrupaRadova');
     const searchKooperant = document.getElementById('searchKooperant');

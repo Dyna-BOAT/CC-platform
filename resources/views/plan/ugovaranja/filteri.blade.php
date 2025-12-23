@@ -1,7 +1,7 @@
 <div id="filtersContainer" class="col-12 ml-5">
     <div class="mb-3 d-flex gap-3">
         <!-- Pretraga po nazivu grupe radova: -->
-        <div class="mb-3 col-md-6">
+        <div class="mb-3 col-md-3">
             <label for="searchGrupaRadova" class="form-label"><b>Pretraga:</b></label>
             <input type="text" id="searchGrupaRadova" class="form-control" placeholder="Unesi naziv grupe radova">
             <input type="text" id="searchKooperant" class="form-control" placeholder="Unesi naziv komitenta">

@@ -1,6 +1,6 @@
 <div class="grupaRadovaContainer">
     <input type="text" name="project_id" value="{{ $project->id }}" hidden />
-    <tr class="card-row" data-grupa="{{ $item->grupaRadova->naziv }}" data-kooperant="{{ $item->kooperant ?? '' }}" data-status="{{ $item->status }}">
+    <tr class="card-row" data-grupa="{{ strtolower($item->grupaRadova->naziv ?? '') }}" data-kooperant="{{ strtolower($item->kooperant ?? '') }}" data-status="{{ strtolower($item->status ?? 'nije_ugovoreno') }}">
         <input type="text" name="items[{{ $index }}][plan_id]" value="{{ $item->id }}" hidden />
         <td rowspan="4" class="text-center align-middle">{{ $item->id }}</td>
         <td>
@@ -58,7 +58,7 @@
     $isDirector = auth()->user()->hasAnyRole(['direktor', 'izvrsni_direktor']);
     @endphp
 
-    <tr class="card-row" data-grupa="{{ $item->grupaRadova->naziv }}" data-kooperant="{{ $item->kooperant }}" data-status="{{ $item->status }}">
+    <tr class="card-row" data-grupa="{{ strtolower($item->grupaRadova->naziv ?? '') }}" data-kooperant="{{ strtolower($item->kooperant ?? '') }}" data-status="{{ strtolower($item->status ?? 'nije_ugovoreno') }}">
         <td>
             <small>Krajnji datum odobrenja</small>
             <input type="date" name="items[{{ $index }}][krajnji_datum_odobrenje_podizvodjaca]"
@@ -146,7 +146,7 @@
         </td>
     </tr>
 
-    <tr class="card-row" data-grupa="{{ $item->grupaRadova->naziv }}" data-kooperant="{{ $item->kooperant }}" data-status="{{ $item->status }}">
+    <tr class="card-row" data-grupa="{{ strtolower($item->grupaRadova->naziv ?? '') }}" data-kooperant="{{ strtolower($item->kooperant ?? '') }}" data-status="{{ strtolower($item->status ?? 'nije_ugovoreno') }}">
         <td colspan="6" class="text-center">
             <!-- <button type="button" class="btn btn-secondary btn-outline-light btn-sm">Posalji upite</button> -->
             <button type="button" class="btn btn-secondary btn-outline-light btn-sm" data-bs-toggle="modal" data-bs-target="#offerModal{{ $index }}">Odobrena Ponuda</button>
