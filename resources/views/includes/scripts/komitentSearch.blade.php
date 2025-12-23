@@ -1,14 +1,22 @@
 <script>
 document.addEventListener("DOMContentLoaded", function() {
     document.querySelectorAll("input.komitentSearch").forEach(input => {
+        // Kreiramo container za rezultate
         const results = document.createElement("ul");
         results.className = "list-group position-absolute mt-1 w-100";
         input.parentNode.style.position = "relative";
         input.parentNode.appendChild(results);
 
-        const textArea = input.closest('td').querySelector("textarea.nominovani") ||
-            input.closest('tr').querySelector("textarea.nominovani");
+        // Sigurno tražimo textarea.nominovani
+        const td = input.closest('td');
+        const tr = input.closest('tr');
+        const textArea = (td ? td.querySelector("textarea.nominovani") : null) ||
+                         (tr ? tr.querySelector("textarea.nominovani") : null);
 
+        // Ako nema textarea, ništa ne radimo
+        if(!textArea) return;
+
+        // Container za vizuelne tagove selektovanih korisnika
         const selectedUsersContainer = document.createElement("div");
         selectedUsersContainer.className = "mt-2 d-flex flex-wrap gap-2";
         input.parentNode.appendChild(selectedUsersContainer);
@@ -20,14 +28,18 @@ document.addEventListener("DOMContentLoaded", function() {
             const query = input.value.trim();
             clearTimeout(timeout);
             results.innerHTML = "";
-            if(query.length < 2) return;
+
+            if(query.length < 2) return; // ne traži ako je premalo slova
 
             timeout = setTimeout(() => {
                 fetch(`/partners/search?q=${encodeURIComponent(query)}`)
                 .then(res => res.json())
                 .then(data => {
                     results.innerHTML = "";
-                    if(!data.length) { results.innerHTML = `<li class="list-group-item">Nema rezultata</li>`; return; }
+                    if(!data.length) { 
+                        results.innerHTML = `<li class="list-group-item">Nema rezultata</li>`; 
+                        return; 
+                    }
 
                     data.forEach(user => {
                         const li = document.createElement("li");
@@ -36,12 +48,16 @@ document.addEventListener("DOMContentLoaded", function() {
                         li.dataset.id = user.id;
 
                         li.addEventListener("click", () => {
+                            // Dodajemo korisnika samo ako nije već selektovan
                             if(!selectedUsers.find(u => u.id === user.id)) {
                                 selectedUsers.push(user);
+
+                                // Ažuriramo textarea
                                 let current = textArea.value.trim();
                                 if(current && !current.endsWith(',')) current += ', ';
                                 textArea.value = current + user.naziv;
 
+                                // Kreiramo vizuelni tag
                                 const tag = document.createElement("span");
                                 tag.className = "badge bg-primary d-flex align-items-center gap-1";
                                 tag.style.padding = "0.5em 0.75em";
@@ -65,14 +81,23 @@ document.addEventListener("DOMContentLoaded", function() {
                                 tag.appendChild(removeBtn);
                                 selectedUsersContainer.appendChild(tag);
                             }
+
                             input.value = "";
                             results.innerHTML = "";
                         });
+
                         results.appendChild(li);
                     });
                 })
                 .catch(err => console.error("Greška:", err));
             }, 300);
+        });
+
+        // Zatvori dropdown ako klikneš van inputa
+        document.addEventListener("click", function(e) {
+            if (!e.target.closest('.komitentSearch')) {
+                results.innerHTML = "";
+            }
         });
     });
 });
