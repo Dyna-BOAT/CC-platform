@@ -125,6 +125,7 @@
 $(function () {
   $('[data-toggle="tooltip"]').tooltip()
 });
+
 document.addEventListener('DOMContentLoaded', function() {
     const searchGrupa = document.getElementById('searchGrupaRadova');
     const searchKooperant = document.getElementById('searchKooperant');
@@ -132,6 +133,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const tableBody = document.getElementById('tableBody');
 
     function filterContainers() {
+        console.log('Filtering...');
         const grupaText = searchGrupa?.value.toLowerCase() || '';
         const kooperantText = searchKooperant?.value.toLowerCase() || '';
         const statusText = searchStatus?.value.toLowerCase() || '';
