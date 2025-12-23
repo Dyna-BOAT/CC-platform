@@ -146,7 +146,7 @@
         </td>
     </tr>
 
-    <tr class="card-row" data-grupa="{{ $item->grupaRadova->naziv }} {{ $item->kooperant }}" data-status="{{ $item->status }}">
+    <tr class="card-row" data-grupa="{{ $item->grupaRadova->naziv }}" data-kooperant="{{ $item->kooperant }}" data-status="{{ $item->status }}">
         <td colspan="6" class="text-center">
             <!-- <button type="button" class="btn btn-secondary btn-outline-light btn-sm">Posalji upite</button> -->
             <button type="button" class="btn btn-secondary btn-outline-light btn-sm" data-bs-toggle="modal" data-bs-target="#offerModal{{ $index }}">Odobrena Ponuda</button>
