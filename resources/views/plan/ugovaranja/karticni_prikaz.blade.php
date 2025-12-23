@@ -128,6 +128,6 @@ $(function () {
 @include('includes.scripts.dynamicRows')
 <!-- @include('includes.scripts.searchFilter') -->
 @include('includes.scripts.googleFileLink')
-<!-- @include('includes.scripts.komitentSearch') -->
+@include('includes.scripts.komitentSearch')
 @endpush
 @endsection
