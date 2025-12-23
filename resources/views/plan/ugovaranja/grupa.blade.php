@@ -1,9 +1,6 @@
 <div class="grupaRadovaContainer">
     <input type="text" name="project_id" value="{{ $project->id }}" hidden />
-    @php
-    $matchingPonude = $odobrenaPonuda ?? collect();
-    @endphp
-    <tr class="card-row" data-grupa="{{ items[{{ $index }}][grupa_radova] items[{{ $index }}][kooperant] }}" data-status="{{ $item->status }}">
+    <tr class="card-row">
         <input type="text" name="items[{{ $index }}][plan_id]" value="{{ $item->id }}" hidden />
         <td rowspan="4" class="text-center align-middle">{{ $item->id }}</td>
         <td>
@@ -58,7 +55,7 @@
     $krajnjiDatum = isset($item->krajnji_datum_odobrenje_podizvodjaca)
     ? \Carbon\Carbon::parse($item->krajnji_datum_odobrenje_podizvodjaca)
     : null;
-    $isDirector = auth()->user()->hasRole('direktor');
+    $isDirector = auth()->user()->hasAnyRole(['direktor', 'izvrsni_direktor']);
     @endphp
 
     <tr class="card-row" data-grupa="{{ $item->grupa_radova }} {{ $item->kooperant }}" data-status="{{ $item->status }}">
@@ -86,19 +83,20 @@
         </td>
         <td>
             <small>Ugovor</small><br />
-            @if($item->ugovor)
-            <a href="#"
-                class="google-file-link text-decoration-none fw-semibold mt-2"
-                data-file-name="{{ $item->ugovor }}"
-                data-bs-toggle="tooltip"
-                title="{{ $item->ugovor }}">
-                Pogledaj fajl
-            </a><br />
+            @if($item->poslednjiUgovorPodizvodjac)
+            <a href="https://drive.google.com/file/d/{{ $item->poslednjiUgovorPodizvodjac->google_file_id }}/view" target="_blank" class="text-decoration-none fw-semibold">
+                {{ $item->poslednjiUgovorPodizvodjac->google_file_id }}
+            </a>
+            @else
+            Nema ugovora
             @endif
+            <!-- ako je Pravna sluzba -->
+            @if(auth()->user()->hasAnyRole(['Rukovodilac pravne službe', 'admin']))
             <input type="file" name="items[{{ $index }}][ugovor]"
                 data-bs-toggle="tooltip"
                 title="Zamenite postojeći"
                 class="form-control form-control-sm mt-2">
+            @endif
         </td>
     </tr>
 
@@ -122,20 +120,29 @@
         <td colspan="1">
             <small>Kooperanti za slanje upita:</small>
             <textarea name="items[{{ $index }}][nominovani_kooperanti]" class="form-control form-control-sm nominovani"
-                @if($isDirector || ($krajnjiDatum && $krajnjiDatum->gte($today))) disabled @endif
+                @if($isDirector || ($krajnjiDatum !=null && $krajnjiDatum->gte($today))) disabled @endif
             >{{ $item->nominovani_kooperanti }}</textarea>
         </td>
         <td colspan="1">
             <div>
                 <label class="form-label">Predlog podizvođača:</label>
-                <input type="text" class="form-control userSearch komitentSearch" placeholder="Unesi ime ili email." autocomplete="off"
-                    @if($isDirector || ($krajnjiDatum && $krajnjiDatum->gte($today))) disabled @endif
-                />
+                <input type="text" class="form-control userSearch komitentSearch" placeholder="Unesi ime ili email." autocomplete="off" />
             </div>
         </td>
         <td>
-            <small>Nominiovani Kooperant</small>
-            <input type="text" name="items[{{ $index }}][kooperant]" class="form-control form-control-sm" value="{{ $item->kooperant ?? '' }}">
+            <small>Nominovani Kooperant</small>
+            <div>
+                <input type="text"
+                    name="items[{{ $index }}][kooperant]"
+                    class="form-control nominovaniKooperantSearch"
+                    placeholder="Unesi ime kooperanta"
+                    autocomplete="off"
+                    value="{{ $item->kooperant ?? '' }}"
+                    data-plan-id="{{ $item->id }}"
+                    @if($isDirector || ($krajnjiDatum && $krajnjiDatum->gte($today))) disabled @endif
+                />
+            </div>
+            <!-- <input type="text" name="items[{{ $index }}][kooperant]" class="form-control form-control-sm" value="{{ $item->kooperant ?? '' }}"> -->
         </td>
     </tr>
 
@@ -184,3 +191,47 @@
         </div>
     </div>
 </div>
+<script>
+    $(document).ready(function() {
+        $('.nominovaniKooperantSearch').each(function() {
+            let $input = $(this);
+
+            $input.on('input', function() {
+                let term = $(this).val();
+                if (term.length < 1) return;
+
+                let planId = $input.data('plan-id');
+
+                $.get("{{ route('partners.search') }}", {
+                    q: term,
+                    plan_id: planId,
+                    onlyApproved: 1
+                }, function(data) {
+                    let dropdown = $('<div class="autocomplete-dropdown"></div>').css({
+                        position: 'absolute',
+                        zIndex: 9999,
+                        background: '#fff',
+                        border: '1px solid #ccc'
+                    });
+                    dropdown.empty();
+                    data.forEach(item => {
+                        let option = $('<div class="autocomplete-item"></div>').text(item.naziv);
+                        option.on('click', function() {
+                            $input.val(item.naziv);
+                            dropdown.remove();
+                        });
+                        dropdown.append(option);
+                    });
+                    $('.autocomplete-dropdown').remove();
+                    $input.after(dropdown);
+                });
+            });
+
+            $(document).on('click', function(e) {
+                if (!$(e.target).closest('.nominovaniKooperantSearch').length) {
+                    $('.autocomplete-dropdown').remove();
+                }
+            });
+        });
+    });
+</script>
