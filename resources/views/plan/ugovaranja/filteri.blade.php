@@ -3,11 +3,11 @@
         <!-- Pretraga po nazivu grupe radova: -->
         <div class="mb-3 col-md-3">
             <label for="searchGrupaRadova" class="form-label"><b>Pretraga:</b></label>
-            <input type="text" id="searchGrupaRadova" class="form-control" placeholder="Unesi naziv grupe radova">
-            <input type="text" id="searchKooperant" class="form-control" placeholder="Unesi naziv komitenta">
+            <input type="text" id="filterGrupa" class="form-control" placeholder="Unesi naziv grupe radova">
+            <input type="text" id="filterKooperant" class="form-control" placeholder="Unesi naziv komitenta">
             
             <label for="searchStatus" class="form-label"><b>Status:</b></label>
-            <select id="searchStatus" class="form-select">
+            <select id="filterStatus" class="form-select">
                 <option value="">Svi</option>
                 <option value="nije_ugovoreno">Nije ugovoreno</option>
                 <option value="ugovoreno">Ugovoreno</option>

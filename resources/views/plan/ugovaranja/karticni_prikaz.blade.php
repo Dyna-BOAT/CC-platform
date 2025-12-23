@@ -125,61 +125,49 @@
 // $(function () {
 //   $('[data-toggle="tooltip"]').tooltip()
 // });
-document.addEventListener('DOMContentLoaded', () => {
+// 
+document.addEventListener('DOMContentLoaded', function () {
 
-    const grupaInput     = document.getElementById('filterGrupa');      // input
-    const kooperantInput = document.getElementById('filterKooperant');  // input
-    const statusSelect   = document.getElementById('filterStatus');     // select
+    const filterGrupa = document.getElementById('filterGrupa');
+    const filterKooperant = document.getElementById('filterKooperant');
+    const filterStatus = document.getElementById('filterStatus');
 
     const containers = document.querySelectorAll('.grupaRadovaContainer');
 
-    function normalize(val) {
-        return (val || '').toString().toLowerCase().trim();
-    }
-
     function applyFilters() {
-        const grupaVal     = normalize(grupaInput?.value);
-        const kooperantVal = normalize(kooperantInput?.value);
-        const statusVal    = normalize(statusSelect?.value);
+        const grupaVal = filterGrupa?.value.toLowerCase().trim() || '';
+        const koopVal = filterKooperant?.value.toLowerCase().trim() || '';
+        const statusVal = filterStatus?.value.toLowerCase().trim() || '';
 
         containers.forEach(container => {
-
+            // uzimamo PRVI red samo za čitanje data atributa
             const firstRow = container.querySelector('[data-grupa]');
             if (!firstRow) return;
 
-            const grupaData     = normalize(firstRow.dataset.grupa);
-            const kooperantData = normalize(firstRow.dataset.kooperant);
-            const statusData    = normalize(firstRow.dataset.status);
+            const grupa = (firstRow.dataset.grupa || '').toLowerCase();
+            const kooperant = (firstRow.dataset.kooperant || '').toLowerCase();
+            const status = (firstRow.dataset.status || '').toLowerCase();
 
-            let visible = true;
+            const matchGrupa = !grupaVal || grupa.includes(grupaVal);
+            const matchKoop = !koopVal || kooperant.includes(koopVal);
+            const matchStatus = !statusVal || status === statusVal;
 
-            if (grupaVal && !grupaData.includes(grupaVal)) {
-                visible = false;
-            }
+            const visible = matchGrupa && matchKoop && matchStatus;
 
-            if (kooperantVal && !kooperantData.includes(kooperantVal)) {
-                visible = false;
-            }
-
-            if (statusVal && statusVal !== statusData) {
-                visible = false;
-            }
-
-            // sakrij / prikaži CELOM grupom
             container.style.display = visible ? '' : 'none';
         });
     }
 
-    if (grupaInput) {
-        grupaInput.addEventListener('input', applyFilters);
+    if (filterGrupa) {
+        filterGrupa.addEventListener('input', applyFilters);
     }
 
-    if (kooperantInput) {
-        kooperantInput.addEventListener('input', applyFilters);
+    if (filterKooperant) {
+        filterKooperant.addEventListener('input', applyFilters);
     }
 
-    if (statusSelect) {
-        statusSelect.addEventListener('change', applyFilters);
+    if (filterStatus) {
+        filterStatus.addEventListener('change', applyFilters);
     }
 });
 
