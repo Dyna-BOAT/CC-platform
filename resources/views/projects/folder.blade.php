@@ -2,7 +2,7 @@
 @include('layouts.navigation')
 
 @section('content')
-<div class="container py-3">
+<div class="container">
     <div class="col-md-12 mb-3" style="overflow:hidden">
         <button type="button" class="btn btn-sm btn-warning btn-outline-dark col-md-6" style="float:left" data-bs-toggle="modal"
             data-bs-target="#alarmModalDokument">
@@ -97,7 +97,7 @@
 
     <!-- Dokumenti -->
     @if($documents && count($documents) > 0)
-    <div id="filesContainer" class="col-md-12" style="float:left; background-color:lightgrey; padding:15px; border-radius:5px; margin-left:20px; width:100%;">
+    <div id="filesContainer" class="col-md-12" style="float:left; background-color:lightgrey; padding:15px; border-radius:1px; margin-left:20px; width:100%;">
         <h6 class="">📄 Dokumenta</h6>
         <div class="">
             @foreach($documents as $document)
