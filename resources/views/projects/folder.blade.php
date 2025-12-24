@@ -21,6 +21,7 @@
         </button>
     </form>
     @endif
+</div>
 
     <!-- Modal Dokument-->
     <div class="modal fade" id="alarmModalDokument" tabindex="-1"
