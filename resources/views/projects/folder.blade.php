@@ -36,19 +36,19 @@
             <tbody>
                 @foreach($rootFolders as $folder)
                 <tr>
-                    <a href="{{ route('projects.folder', ['project' => $project, 'path' => $folder['path']]) }}"
-                        class="text-decoration-none fw-semibold"
-                        data-bs-toggle="tooltip"
-                        title="Otvori folder '{{ $folder['name'] }}'">
                     <td>
+                        <a href="{{ route('projects.folder', ['project' => $project, 'path' => $folder['path']]) }}"
+                            class="text-decoration-none fw-semibold"
+                            data-bs-toggle="tooltip"
+                            title="Otvori folder '{{ $folder['name'] }}'">
                             📁 {{ $folder['name'] }}
-                            <small class="text-muted">
-                                @if(!empty($folder['last_modified']))
+                        </a><br>
+                        <small class="text-muted">
+                            @if(!empty($folder['last_modified']))
                                 — {{ $folder['last_modified']->format('d.m.Y H:i') }}
-                                @endif
-                            </small>
-                        </td>
-                    </a><br>
+                            @endif
+                        </small>
+                    </td>
 
                     <td>
                         @if(!empty($folder['documents']))
