@@ -3,8 +3,6 @@
 
 @section('content')
 <div class="container py-3">
-
-    <h4>Dokumentacija za projekat #{{ $project->name }}</h4>
     <div class="col-md-12 mb-3" style="overflow:hidden">
         <button type="button" class="btn btn-sm btn-warning btn-outline-dark col-md-6" style="float:left" data-bs-toggle="modal"
             data-bs-target="#alarmModalDokument">
