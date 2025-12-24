@@ -73,7 +73,6 @@
                         </div>
                     </div>
                 </form>
-
             </div>
         </div>
 
@@ -83,7 +82,7 @@
             <div class="modal-dialog modal-dialog-centered">
                 <div class="modal-content p-4">
                     <div class="modal-header">
-                        <h5 class="modal-title">Napravi novi folder</h2>
+                        <h5 class="modal-title">Napravi novi folder</h5>
                             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
                     </div>
                     @if(session('success'))
@@ -211,7 +210,6 @@
                             </a><br>
 
                             <small class="text-muted">
-                                📄 {{ $folder['file_count'] ?? 0 }} dokumenata
                                 @if(!empty($folder['last_modified']))
                                 — {{ $folder['last_modified']->format('d.m.Y H:i') }}
                                 @endif
