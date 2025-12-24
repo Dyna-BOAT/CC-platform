@@ -16,7 +16,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get(
         '/google/project/{project}/authorize',
         [GoogleAuthController::class, 'authorizeProject']
-    )->name('google.project.authorize');
+    )->name('project.authorize');
 
     Route::get(
         '/google/project/{project}/callback',
