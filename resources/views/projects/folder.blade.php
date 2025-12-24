@@ -199,7 +199,7 @@
                     @if(isset($data['folders']))
                     @php $folders = $data['folders']; @endphp
                     @endif
-                    @foreach($folders as $folder)
+                    @foreach($rootFolders  as $folder)
                     <tr>
                         <td>
                             <a href="{{ route('projects.folder', ['project' => $project, 'path' => $folder['path']]) }}"
