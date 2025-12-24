@@ -70,7 +70,7 @@
                 <a href="javascript:history.back()" class="btn btn-secondary btn-sm mr-10" style="float:right; margin-right:15px;"><small>← Nazad</small></a><br />
 
             </div>
-            <div style="margin-top:15px;">
+            <div class="container" style="margin-top:15px;">
                 @foreach($segments as $index => $seg)
                 |
                 <a href="
