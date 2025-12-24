@@ -35,44 +35,45 @@
         </thead>
         <tbody>
             @forelse($projects as $project)
-            
+
             <tr>
-                <td>{{ $project->name }}  @if($project->google_refresh_token)
-                <span class="text-success">Autorizovan ✅</span>
-            @else
-                <span class="text-danger">Nije autorizovan ❌</span>
-            @endif
-        </p>
-        <!-- Dugme za autorizaciju -->
-        <a href="{{ route('google.project.authorize', $project) }}" class="btn btn-primary btn-sm">
-            @if($project->google_refresh_token)
-                Ponovo autorizuj
-            @else
-                Autorizuj Google Drive
-            @endif
-        </a></td>
+                <td>{{ $project->name }} @if($project->google_refresh_token)
+                    <span class="text-success">Autorizovan ✅</span>
+                    @else
+                    <span class="text-danger">Nije autorizovan ❌</span>
+                    @endif
+                    </p>
+                    <!-- Dugme za autorizaciju -->
+                    <a href="{{ route('google.project.authorize', $project) }}" class="btn btn-primary btn-sm">
+                        @if($project->google_refresh_token)
+                        Ponovo autorizuj
+                        @else
+                        Autorizuj Google Drive
+                        @endif
+                    </a>
+                </td>
                 <td>{{ $project->investitor }}</td>
                 <td>{{ ucfirst($project->status) ?? 'Nepoznat' }}</td>
                 <td class="d-flex flex-wrap gap-2">
-                    @if(auth()->user()->hasAnyRole(['admin','superadmin', 'izvrsni direktor', 'tehnicki direktor', 
+                    @if(auth()->user()->hasAnyRole(['admin','superadmin', 'izvrsni direktor', 'tehnicki direktor',
                     'direktor', 'Project Manager', 'Rukovodilac pravne službe']))
                     <a href="{{ route('ugovor-investitor', $project) }}" class="btn btn-outline-dark btn-sm">
                         <small>Ugovor (inventitor)</small></a>
                     @endif
                     <!-- Plan ugovaranja -->
                     @if(auth()->user()->hasAnyRole([
-                        'admin','superadmin', 'izvrsni direktor', 'tehnicki direktor', 'direktor', 'Project Manager', 
-                        'Rukovodilac radova na gradilistu AG', 'Koordinator projekta']))
+                    'admin','superadmin', 'izvrsni direktor', 'tehnicki direktor', 'direktor', 'Project Manager',
+                    'Rukovodilac radova na gradilistu AG', 'Koordinator projekta']))
                     <a href="{{ route('plan-ugovaranja-projekta', $project) }}" class="btn btn-outline-dark btn-sm">
                         <small>Plan (pod)ugovaranja</small></a>
                     @endif
-                    @if(auth()->user()->hasAnyRole(['admin','superadmin', 'izvrsni direktor', 'tehnicki direktor', 
+                    @if(auth()->user()->hasAnyRole(['admin','superadmin', 'izvrsni direktor', 'tehnicki direktor',
                     'direktor', 'Project Manager']))
                     <a href="{{ route('plan-nabavka.project.show', $project) }}" class="btn btn-outline-dark btn-sm">
                         <small>Plan nabavke</small>
                     </a>
                     @endif
-                    
+
                     <!-- Matrica komunikacije i Finansije -->
                     <a href="{{ route('projects.communication-plan', $project->id) }}" class="btn btn-outline-dark btn-sm"><small>Matrica komunikacije</small></a>
                     @if(auth()->user()->hasAnyRole(['admin','superadmin', 'direktor', 'izvrsni direktor', 'tehnicki direktor']))
@@ -80,7 +81,7 @@
                     @endif
                     <!-- Dokumentacija -->
                     <a href="{{ route('google.project.callback', $project) }}" class="btn btn-outline-primary btn-sm">Dokumentacija</a>
-                    
+
                     <!-- Admin dugmići -->
                     @if(auth()->user()->hasAnyRole(['admin','superadmin']))
                     <button class="btn btn-warning btn-sm" data-bs-toggle="modal" data-bs-target="#editProjectModal{{ $project->id }}">
@@ -135,12 +136,9 @@
                             <h5 class="modal-title" id="googleSettingsModalLabel{{ $project->id }}">Google podešavanja – {{ $project->name }}</h5>
                             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
                         </div>
-                        <form method="POST" action="{{ route('google.project.authorize', $project->id) }}" class="d-inline">
-                            @csrf
-                            <button type="submit" class="btn btn-warning btn-sm mb-2">
-                                🔄 Osveži Refresh Token
-                            </button>
-                        </form>
+                        <a href="{{ route('google.project.authorize', $project) }}" class="btn btn-warning btn-sm mb-2">
+                            🔄 Osveži Refresh Token
+                        </a>
 
                         <form method="POST" action="{{ route('projects.update', $project->id) }}">
                             @csrf
@@ -184,7 +182,7 @@
     </table>
 
     <!-- Pagination -->
-   
+
 </div>
 
 <!-- Modal za dodavanje novog projekta -->
