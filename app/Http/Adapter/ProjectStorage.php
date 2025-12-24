@@ -28,7 +28,7 @@ class ProjectStorage
 
     $service = new GoogleDrive($client);
 
-    return new GoogleDriveAdapter($service, $project->google_folder_id);
+    return new GoogleDriveAdapter($service, $project->google_folder_id ?? '');
 }
     // public function getDiskForProject(Project $project): FilesystemAdapter
     // {
