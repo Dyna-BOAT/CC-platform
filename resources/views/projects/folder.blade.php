@@ -29,61 +29,60 @@
     <!-- Folderi -->
     <div id="foldersContainer" class="col-md-12" style="float:left">
         @php
-        $rootFolders = collect($folders)->sortBy('name')->values()->all();
+            $rootFolders = collect($folders)->sortBy('name')->values()->all();
         @endphp
         <h6 class="mt-3 mb-2">📁 Folderi</h6>
         <table class="table table-hover align-middle">
             <tbody>
                 @foreach($rootFolders as $folder)
                 <tr>
-                    <td>
-                        <a href="{{ route('projects.folder', ['project' => $project, 'path' => $folder['path']]) }}"
-                            class="text-decoration-none fw-semibold"
-                            data-bs-toggle="tooltip"
-                            title="Otvori folder '{{ $folder['name'] }}'">
-                            📁 {{ $folder['name'] }}
-                        </a><br>
-                        <small class="text-muted">
-                            @if(!empty($folder['last_modified']))
-                            — {{ $folder['last_modified']->format('d.m.Y H:i') }}
-                            @endif
-                        </small>
-                    </td>
-
-                    <a href="{{ $file['link'] }}" target="_blank"
-                     class="d-block text-truncate text-decoration-none"
+                    <a href="{{ route('projects.folder', ['project' => $project, 'path' => $folder['path']]) }}"
+                        class="text-decoration-none fw-semibold"
                         data-bs-toggle="tooltip"
-                        title="{{ $file['name'] }}">
-                        <td>
-                        @if(!empty($folder['documents']))
-                        @foreach($folder['documents'] as $file)
-                       
-                        📄 {{ $file['name'] }}
-                        @endforeach
-                        @endif
+                        title="Otvori folder '{{ $folder['name'] }}'">
+                    <td>
+                            📁 {{ $folder['name'] }}
+                            <small class="text-muted">
+                                @if(!empty($folder['last_modified']))
+                                — {{ $folder['last_modified']->format('d.m.Y H:i') }}
+                                @endif
+                            </small>
                         </td>
-                    </a>
+                    </a><br>
+
+                    <td>
+                        @if(!empty($folder['documents']))
+                            @foreach($folder['documents'] as $file)
+                                <a href="{{ $file['link'] }}" target="_blank"
+                                    class="d-block text-truncate text-decoration-none"
+                                    data-bs-toggle="tooltip"
+                                    title="{{ $file['name'] }}">
+                                    📄 {{ $file['name'] }}
+                                </a>
+                            @endforeach
+                        @endif
+                    </td>
 
                     <td class="text-end">
                         @if(auth()->user()->hasRole(['superadmin', 'admin']))
-                        <form method="POST" action="{{ route('delete.folder') }}" class="d-inline">
-                            @csrf
-                            <input type="hidden" name="folder_name" value="{{ $folder['name'] }}">
-                            <input type="hidden" name="project_id" value="{{ $project->id }}">
-                            <input type="hidden" name="current_path" value="{{ url()->current() }}">
-                            <button type="submit" class="btn btn-sm btn-outline-danger"
-                                data-bs-toggle="tooltip"
-                                title="Obriši folder"
-                                onclick="return confirm('Da li ste sigurni da želite da obrišete folder {{ $folder['name'] }}?');">
-                                ✖
-                            </button>
-                        </form>
+                            <form method="POST" action="{{ route('delete.folder') }}" class="d-inline">
+                                @csrf
+                                <input type="hidden" name="folder_name" value="{{ $folder['name'] }}">
+                                <input type="hidden" name="project_id" value="{{ $project->id }}">
+                                <input type="hidden" name="current_path" value="{{ url()->current() }}">
+                                <button type="submit" class="btn btn-sm btn-outline-danger"
+                                    data-bs-toggle="tooltip"
+                                    title="Obriši folder"
+                                    onclick="return confirm('Da li ste sigurni da želite da obrišete folder {{ $folder['name'] }}?');">
+                                    ✖
+                                </button>
+                            </form>
                         @endif
 
                         @include('projects.partials.alarm-modal', [
-                        'project' => $project,
-                        'folderName' => $folder['name'],
-                        'folderHash' => md5($folder['name'])
+                            'project' => $project,
+                            'folderName' => $folder['name'],
+                            'folderHash' => md5($folder['name'])
                         ])
                     </td>
                 </tr>
@@ -98,33 +97,33 @@
         <h6 class="mt-4 mb-2">📄 Dokumenta</h6>
         <div class="">
             @foreach($documents as $document)
-            @if(!empty($document['link']))
-            <div class="">
-                <div class="card shadow-sm d-flex flex-row align-items-center p-2"
-                    data-bs-toggle="tooltip" title="{{ $document['name'] }}">
-                    <div class="fs-4 me-2">📄</div>
-                    <div class="flex-grow-1">
-                        <a href="{{ $document['link'] }}" target="_blank"
-                            class="text-decoration-none text-truncate d-block">
-                            {{ $document['name'] }}
-                        </a>
+                @if(!empty($document['link']))
+                <div class="">
+                    <div class="card shadow-sm d-flex flex-row align-items-center p-2"
+                        data-bs-toggle="tooltip" title="{{ $document['name'] }}">
+                        <div class="fs-4 me-2">📄</div>
+                        <div class="flex-grow-1">
+                            <a href="{{ $document['link'] }}" target="_blank"
+                                class="text-decoration-none text-truncate d-block">
+                                {{ $document['name'] }}
+                            </a>
+                        </div>
+                        @if(auth()->user()->hasRole(['superadmin', 'admin']))
+                        <form method="POST" action="{{ route('delete.file') }}" class="ms-2">
+                            @csrf
+                            <input type="hidden" name="file_id" value="{{ $document['id'] }}">
+                            <input type="hidden" name="project_id" value="{{ $project->id }}">
+                            <input type="hidden" name="current_path" value="{{ url()->current() }}">
+                            <button type="submit" class="btn btn-sm btn-outline-danger"
+                                data-bs-toggle="tooltip" title="Obriši dokument"
+                                onclick="return confirm('Da li ste sigurni da želite da obrišete fajl {{ $document['name'] }}?');">
+                                ✖
+                            </button>
+                        </form>
+                        @endif
                     </div>
-                    @if(auth()->user()->hasRole(['superadmin', 'admin']))
-                    <form method="POST" action="{{ route('delete.file') }}" class="ms-2">
-                        @csrf
-                        <input type="hidden" name="file_id" value="{{ $document['id'] }}">
-                        <input type="hidden" name="project_id" value="{{ $project->id }}">
-                        <input type="hidden" name="current_path" value="{{ url()->current() }}">
-                        <button type="submit" class="btn btn-sm btn-outline-danger"
-                            data-bs-toggle="tooltip" title="Obriši dokument"
-                            onclick="return confirm('Da li ste sigurni da želite da obrišete fajl {{ $document['name'] }}?');">
-                            ✖
-                        </button>
-                    </form>
-                    @endif
                 </div>
-            </div>
-            @endif
+                @endif
             @endforeach
         </div>
     </div>
@@ -135,15 +134,15 @@
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content" style="padding: 15px;">
             @if(session('success'))
-            <div class="bg-green-200 text-green-800 p-2 rounded mb-4">
-                {{ session('success') }}
-            </div>
+                <div class="bg-green-200 text-green-800 p-2 rounded mb-4">
+                    {{ session('success') }}
+                </div>
             @endif
 
             @if(session('error'))
-            <div class="bg-red-200 text-red-800 p-2 rounded mb-4">
-                {{ session('error') }}
-            </div>
+                <div class="bg-red-200 text-red-800 p-2 rounded mb-4">
+                    {{ session('error') }}
+                </div>
             @endif
 
             <form action="{{ route('google.upload', $project->id) }}" method="POST" enctype="multipart/form-data" class="space-y-4">
@@ -157,7 +156,7 @@
                         <span id="fileName" class="ms-2 text-muted">Nije izabrano</span>
 
                         @error('file')
-                        <p class="text-red-600 text-sm mt-1">{{ $message }}</p>
+                            <p class="text-red-600 text-sm mt-1">{{ $message }}</p>
                         @enderror
                     </div>
 
@@ -184,15 +183,15 @@
             </div>
 
             @if(session('success'))
-            <div class="bg-green-200 text-green-800 p-2 rounded mb-4">
-                {{ session('success') }}
-            </div>
+                <div class="bg-green-200 text-green-800 p-2 rounded mb-4">
+                    {{ session('success') }}
+                </div>
             @endif
 
             @if(session('error'))
-            <div class="bg-red-200 text-red-800 p-2 rounded mb-4">
-                {{ session('error') }}
-            </div>
+                <div class="bg-red-200 text-red-800 p-2 rounded mb-4">
+                    {{ session('error') }}
+                </div>
             @endif
 
             <p class="mt-4">Dokumentacija | {{ request()->segment(4) }}
@@ -222,10 +221,10 @@
 </div>
 
 @if(session('success'))
-<div class="alert alert-success">{{ session('success') }}</div>
+    <div class="alert alert-success">{{ session('success') }}</div>
 @endif
 @if(session('error'))
-<div class="alert alert-danger">{{ session('error') }}</div>
+    <div class="alert alert-danger">{{ session('error') }}</div>
 @endif
 
 <!-- Breadcrumbs i specijalni dugmići -->
@@ -261,9 +260,9 @@
     </nav>
 
     @include('projects.partials.communication-folder', [
-    'project' => $project,
-    'folders' => $folders,
-    'documents' => $documents
+        'project' => $project,
+        'folders' => $folders,
+        'documents' => $documents
     ])
 </div>
 @endif
