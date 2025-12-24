@@ -118,7 +118,7 @@
                         <div class="mb-3">
                             <button type="submit"
                                 class="px-4 py-2 bg-indigo-600 text-black rounded-md hover:bg-indigo-700">
-                                Kreiraj fodler
+                                Kreiraj folder
                             </button>
                         </div>
                     </form>
