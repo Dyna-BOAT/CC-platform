@@ -49,8 +49,6 @@
         </div>
         @endif
         <div class="pb-4">
-
-
             <div id="navigacija" class="container">
                 @php
                 $segments = [];
@@ -70,7 +68,7 @@
                 <a href="{{ route('projects.folder', ['project' => $project, 'path' => '' ]) }}" class="btn btn-sm btn-light btn-outline-dark"><small>Dokumentacija</small></a>
                 @endif
                 <a href="javascript:history.back()" class="btn btn-secondary btn-sm mr-10" style="float:right; margin-right:15px;"><small>← Nazad</small></a><br />
-                <div style="margin-top:15px;">
+ 
                     @foreach($segments as $index => $seg)
                     |
                     <a href="
@@ -83,8 +81,7 @@
                         style="@if($loop->last) background-color: secondary @endif">
                         <small>{{ $seg['name'] }}</small>
                     </a>
-                    @endforeach
-                </div>
+                    @endforeach 
             </div>
         </div>
 
