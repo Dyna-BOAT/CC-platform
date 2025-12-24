@@ -40,7 +40,7 @@ class GoogleAuthController extends Controller
         $client = new Google_Client();
         $client->setClientId($project->google_client_id);
         $client->setClientSecret($project->google_client_secret);
-        $client->setRedirectUri(route('google.project.authorize', $project));
+        $client->setRedirectUri(route('google.project.callback', $project));
 
         $code = $request->query('code');
         if (!$code) {
