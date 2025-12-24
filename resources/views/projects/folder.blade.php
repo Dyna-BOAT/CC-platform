@@ -64,11 +64,6 @@
 
                 <div>
                     <input type="text" name="current_path" id="currentPathDokument" class="form-control" value="{{ url()->current() }}" hidden />
-                    <div class="mt-4">
-                        <button type="submit" class="btn btn-secondary">
-                            Sačuvaj
-                        </button>
-                    </div>
                 </div>
             </form>
         </div>
