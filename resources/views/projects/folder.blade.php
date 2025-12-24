@@ -25,6 +25,12 @@
     </button>
 </form>
 @endif
+@if(session('success'))
+    <div class="alert alert-success">{{ session('success') }}</div>
+@endif
+@if(session('error'))
+    <div class="alert alert-danger">{{ session('error') }}</div>
+@endif
 <div class="container" style="overflow:hidden">
     <!-- Folderi -->
     <div id="foldersContainer" class="col-md-12" style="float:left">
@@ -219,13 +225,6 @@
         </div>
     </div>
 </div>
-
-@if(session('success'))
-    <div class="alert alert-success">{{ session('success') }}</div>
-@endif
-@if(session('error'))
-    <div class="alert alert-danger">{{ session('error') }}</div>
-@endif
 
 <!-- Breadcrumbs i specijalni dugmići -->
 @if(request()->segment(5) == '100 Komunikacija')
