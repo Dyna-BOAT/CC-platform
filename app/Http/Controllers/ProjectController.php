@@ -177,50 +177,120 @@ class ProjectController extends Controller
             return response()->json(['exists' => $exists]);
         }
     }
+    public function show(Project $project)
+    {
+        if (!Auth::check()) {
+            abort(403, "Nemate pristup ovom projektu.");
+        }
+
+        // Proveri da li postoji bar validan access token
+        if (!$project->google_access_token) {
+            return redirect()->route('google.project.authorize', $project->id)
+                ->with('info', 'Poveži Google nalog da bi pristupio fajlovima.');
+        }
+
+        $client = new Google_Client();
+        $client->setClientId($project->google_client_id);
+        $client->setClientSecret($project->google_client_secret);
+        $client->setAccessToken([
+            'access_token' => $project->google_access_token,
+            'expires_in' => now()->diffInSeconds($project->google_token_expires_at),
+            'refresh_token' => $project->google_refresh_token, // može biti null
+        ]);
+
+        $service = new GoogleServiceDrive($client);
+
+        $rootFolderId = $project->google_folder_id;
+        $folders = [];
+        $documents = [];
+
+        try {
+            // Funkcija za rekurzivno učitavanje foldera
+            $loadFolder = function ($folderId) use (&$loadFolder, $service, &$folders, &$documents) {
+                $params = [
+                    'q' => "'$folderId' in parents and trashed=false",
+                    'fields' => 'files(id, name, mimeType)'
+                ];
+
+                $results = $service->files->listFiles($params);
+
+                foreach ($results->getFiles() as $file) {
+                    if ($file->mimeType === 'application/vnd.google-apps.folder') {
+                        // Folder
+                        $folders[] = [
+                            'id' => $file->id,
+                            'name' => $file->name,
+                            'path' => $file->name,
+                        ];
+                        // rekurzivno uđi u podfolder
+                        $loadFolder($file->id);
+                    } else {
+                        // Fajl
+                        $documents[] = [
+                            'id' => $file->id,
+                            'name' => $file->name,
+                            'link' => "https://drive.google.com/file/d/{$file->id}/view?usp=sharing",
+                        ];
+                    }
+                }
+            };
+
+            $loadFolder($rootFolderId);
+        } catch (\Throwable $e) {
+            Log::error("Greška pri učitavanju Google Drive fajlova za project {$project->id}: " . $e->getMessage());
+        }
+
+        return view('projects.folder', [
+            'project' => $project,
+            'folders' => $folders,
+            'documents' => $documents,
+            'path' => '',
+        ]);
+    }
 
     /**
      * Display the specified resource.
      */
-    public function show(Project $project)
-    {
-        $disk = (new \App\Http\Adapter\ProjectStorage())->getDiskForProject($project);
-        $diskDirectories = $disk->directories();
-        // dd($disk);
-        // $all = $disk->listContents('/', true);
-        // dd($all);
-        $dbFolders = ProjectFolder::where('project_id', $project->id)
-            ->with(['roles', 'alarms'])->get();
+    // public function show(Project $project)
+    // {
+    //     $disk = (new \App\Http\Adapter\ProjectStorage())->getDiskForProject($project);
+    //     $diskDirectories = $disk->directories();
+    //     // dd($disk);
+    //     // $all = $disk->listContents('/', true);
+    //     // dd($all);
+    //     $dbFolders = ProjectFolder::where('project_id', $project->id)
+    //         ->with(['roles', 'alarms'])->get();
 
-        $rootFolders = collect($diskDirectories)->map(function ($name) use ($dbFolders) {
-            $folder = $dbFolders->first(function ($dbFolder) use ($name) {
-                return $dbFolder->structureFolder
-                    && $dbFolder->structureFolder->name === $name;
-            });
+    //     $rootFolders = collect($diskDirectories)->map(function ($name) use ($dbFolders) {
+    //         $folder = $dbFolders->first(function ($dbFolder) use ($name) {
+    //             return $dbFolder->structureFolder
+    //                 && $dbFolder->structureFolder->name === $name;
+    //         });
 
-            return [
-                'name'   => $name,
-                'id'     => $folder ? $folder->id : null,
-                'path'   => $folder ? $folder->structureFolder->path : null,
-                'roles'  => $folder ? $folder->roles : collect(),
-                'alarms' => $folder ? $folder->alarms : collect(),
-            ];
-        });
+    //         return [
+    //             'name'   => $name,
+    //             'id'     => $folder ? $folder->id : null,
+    //             'path'   => $folder ? $folder->structureFolder->path : null,
+    //             'roles'  => $folder ? $folder->roles : collect(),
+    //             'alarms' => $folder ? $folder->alarms : collect(),
+    //         ];
+    //     });
 
-        if (empty($rootFolders)) {
-            $rootFolders = [];
-            // return view('projects.folder', compact('project'));
-            return view('projects.folder', [
-            'project' => $project,
-            'path' => '',
-            'folders' => $rootFolders,
-            'documents' => '',
-        ]);
-        } else {
-            $rootFolders->sortBy('name');
-            // sort($rootFolders);
-            return view('projects.folder', compact('project', 'rootFolders'));
-        }
-    }
+    //     if (empty($rootFolders)) {
+    //         $rootFolders = [];
+    //         // return view('projects.folder', compact('project'));
+    //         return view('projects.folder', [
+    //         'project' => $project,
+    //         'path' => '',
+    //         'folders' => $rootFolders,
+    //         'documents' => '',
+    //     ]);
+    //     } else {
+    //         $rootFolders->sortBy('name');
+    //         // sort($rootFolders);
+    //         return view('projects.folder', compact('project', 'rootFolders'));
+    //     }
+    // }
     // public function show(Project $project)
     // {
     //     if (!Auth::check()) {
