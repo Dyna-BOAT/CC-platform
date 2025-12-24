@@ -8,30 +8,45 @@ use League\Flysystem\Filesystem;
 use Google\Client as GoogleClient;
 use Google\Service\Drive as GoogleServiceDrive;
 use App\Models\Project;
+use Google_Client;
+use Google\Service\Drive as GoogleDrive;
 
 class ProjectStorage
 {
     /**
      * Dohvati Google Drive disk za dati projekat
      */
-    public function getDiskForProject(Project $project): FilesystemAdapter
-    {
-        $client = $this->prepareClient($project);
+    public function getDiskForProject(Project $project)
+{
+    $client = new Google_Client();
+    $client->setClientId($project->google_client_id);
+    $client->setClientSecret($project->google_client_secret);
+    $client->setAccessType('offline');
+    $client->setScopes([GoogleDrive::DRIVE]);
+    $client->fetchAccessTokenWithRefreshToken($project->google_refresh_token);
 
-        $service = new GoogleServiceDrive($client);
+    $service = new GoogleDrive($client);
 
-        $folderId = $project->google_folder_id ?? 'root';
-        if ($project->name === 'Test Projekat') {
-            $folderId = $project->google_folder_id ?? 'Test Drive Structure';
-        }
+    return new \App\Services\GoogleDriveAdapter($service, $project->google_folder_id);
+}
+    // public function getDiskForProject(Project $project): FilesystemAdapter
+    // {
+    //     $client = $this->prepareClient($project);
 
-        $adapter = new GoogleDriveAdapter($service, $folderId);
-        $filesystem = new Filesystem($adapter);
+    //     $service = new GoogleServiceDrive($client);
 
-        return new FilesystemAdapter($filesystem, $adapter, [
-            'visibility' => 'private',
-        ]);
-    }
+    //     $folderId = $project->google_folder_id ?? 'root';
+    //     if ($project->name === 'Test Projekat') {
+    //         $folderId = $project->google_folder_id ?? 'Test Drive Structure';
+    //     }
+
+    //     $adapter = new GoogleDriveAdapter($service, $folderId);
+    //     $filesystem = new Filesystem($adapter);
+
+    //     return new FilesystemAdapter($filesystem, $adapter, [
+    //         'visibility' => 'private',
+    //     ]);
+    // }
 
     /**
      * Dohvati Google Drive disk za tender

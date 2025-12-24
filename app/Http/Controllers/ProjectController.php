@@ -183,70 +183,114 @@ class ProjectController extends Controller
             abort(403, "Nemate pristup ovom projektu.");
         }
 
-        // Proveri da li postoji bar validan access token
-        if (!$project->google_access_token) {
+        if (!$project->google_refresh_token) {
             return redirect()->route('google.project.authorize', $project->id)
-                ->with('info', 'Poveži Google nalog da bi pristupio fajlovima.');
+                ->with('info', 'Admin mora autorizovati Google nalog za ovaj projekat.');
         }
 
+        // Kreiraj Google Client sa tokenom projekta
         $client = new Google_Client();
         $client->setClientId($project->google_client_id);
         $client->setClientSecret($project->google_client_secret);
-        $client->setAccessToken([
-            'access_token' => $project->google_access_token,
-            'expires_in' => now()->diffInSeconds($project->google_token_expires_at),
-            'refresh_token' => $project->google_refresh_token, // može biti null
+        $client->setAccessType('offline');
+        $client->setScopes([GoogleServiceDrive::DRIVE]);
+
+        $client->fetchAccessTokenWithRefreshToken($project->google_refresh_token);
+
+        $driveService = new GoogleServiceDrive($client);
+
+        // Sada možeš da pristupiš folderima i fajlovima projekta
+        $files = $driveService->files->listFiles([
+            'q' => "'" . $project->google_folder_id . "' in parents and trashed = false"
         ]);
 
-        $service = new GoogleServiceDrive($client);
+        // Mapiranje fajlova u oblik pogodan za view
+        $documentsOut = collect($files->getFiles())->map(function ($file) {
+            return [
+                'id' => $file->getId(),
+                'name' => $file->getName(),
+                'link' => "https://drive.google.com/file/d/{$file->getId()}/view?usp=sharing",
+            ];
+        });
 
-        $rootFolderId = $project->google_folder_id;
-        $folders = [];
-        $documents = [];
-
-        try {
-            // Funkcija za rekurzivno učitavanje foldera
-            $loadFolder = function ($folderId) use (&$loadFolder, $service, &$folders, &$documents) {
-                $params = [
-                    'q' => "'$folderId' in parents and trashed=false",
-                    'fields' => 'files(id, name, mimeType)'
-                ];
-
-                $results = $service->files->listFiles($params);
-
-                foreach ($results->getFiles() as $file) {
-                    if ($file->mimeType === 'application/vnd.google-apps.folder') {
-                        // Folder
-                        $folders[] = [
-                            'id' => $file->id,
-                            'name' => $file->name,
-                            'path' => $file->name,
-                        ];
-                        // rekurzivno uđi u podfolder
-                        $loadFolder($file->id);
-                    } else {
-                        // Fajl
-                        $documents[] = [
-                            'id' => $file->id,
-                            'name' => $file->name,
-                            'link' => "https://drive.google.com/file/d/{$file->id}/view?usp=sharing",
-                        ];
-                    }
-                }
-            };
-
-            $loadFolder($rootFolderId);
-        } catch (\Throwable $e) {
-            Log::error("Greška pri učitavanju Google Drive fajlova za project {$project->id}: " . $e->getMessage());
-        }
-
+        // View sa folderima i fajlovima
         return view('projects.folder', [
             'project' => $project,
-            'folders' => $folders,
-            'documents' => $documents,
             'path' => '',
+            'folders' => [], // ako hoćeš možeš kasnije da dodaš podfoldere
+            'documents' => $documentsOut,
         ]);
     }
+    // public function show(Project $project)
+    // {
+    //     if (!Auth::check()) {
+    //         abort(403, "Nemate pristup ovom projektu.");
+    //     }
+
+    //     // Proveri da li postoji bar validan access token
+    //     if (!$project->google_access_token) {
+    //         return redirect()->route('google.project.authorize', $project->id)
+    //             ->with('info', 'Poveži Google nalog da bi pristupio fajlovima.');
+    //     }
+
+    //     $client = new Google_Client();
+    //     $client->setClientId($project->google_client_id);
+    //     $client->setClientSecret($project->google_client_secret);
+    //     $client->setAccessToken([
+    //         'access_token' => $project->google_access_token,
+    //         'expires_in' => now()->diffInSeconds($project->google_token_expires_at),
+    //         'refresh_token' => $project->google_refresh_token, // može biti null
+    //     ]);
+
+    //     $service = new GoogleServiceDrive($client);
+
+    //     $rootFolderId = $project->google_folder_id;
+    //     $folders = [];
+    //     $documents = [];
+
+    //     try {
+    //         // Funkcija za rekurzivno učitavanje foldera
+    //         $loadFolder = function ($folderId) use (&$loadFolder, $service, &$folders, &$documents) {
+    //             $params = [
+    //                 'q' => "'$folderId' in parents and trashed=false",
+    //                 'fields' => 'files(id, name, mimeType)'
+    //             ];
+
+    //             $results = $service->files->listFiles($params);
+
+    //             foreach ($results->getFiles() as $file) {
+    //                 if ($file->mimeType === 'application/vnd.google-apps.folder') {
+    //                     // Folder
+    //                     $folders[] = [
+    //                         'id' => $file->id,
+    //                         'name' => $file->name,
+    //                         'path' => $file->name,
+    //                     ];
+    //                     // rekurzivno uđi u podfolder
+    //                     $loadFolder($file->id);
+    //                 } else {
+    //                     // Fajl
+    //                     $documents[] = [
+    //                         'id' => $file->id,
+    //                         'name' => $file->name,
+    //                         'link' => "https://drive.google.com/file/d/{$file->id}/view?usp=sharing",
+    //                     ];
+    //                 }
+    //             }
+    //         };
+
+    //         $loadFolder($rootFolderId);
+    //     } catch (\Throwable $e) {
+    //         Log::error("Greška pri učitavanju Google Drive fajlova za project {$project->id}: " . $e->getMessage());
+    //     }
+
+    //     return view('projects.folder', [
+    //         'project' => $project,
+    //         'folders' => $folders,
+    //         'documents' => $documents,
+    //         'path' => '',
+    //     ]);
+    // }
 
     /**
      * Display the specified resource.
