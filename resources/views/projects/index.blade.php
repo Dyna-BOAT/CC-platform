@@ -135,7 +135,7 @@
                             <h5 class="modal-title" id="googleSettingsModalLabel{{ $project->id }}">Google podešavanja – {{ $project->name }}</h5>
                             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
                         </div>
-                        <form method="POST" action="{{ route('google.auth', $project->id) }}" class="d-inline">
+                        <form method="POST" action="{{ route('google.project.authorize', $project->id) }}" class="d-inline">
                             @csrf
                             <button type="submit" class="btn btn-warning btn-sm mb-2">
                                 🔄 Osveži Refresh Token
