@@ -9,10 +9,10 @@
         <!-- <h5 class="fw-bold">Tender: {{ $tender->name }}</h5> -->
 
         <div>
-            <button class="btn btn-sm btn-warning btn-outline-dark me-2" data-bs-toggle="modal" data-bs-target="#createFolderModal">
+            <button class="btn btn-sm bg-warning btn-outline-dark me-2" data-bs-toggle="modal" data-bs-target="#createFolderModal">
                 <small>📁 Novi folder</small>
             </button>
-            <button class="btn btn-sm btn-warning btn-outline-dark" data-bs-toggle="modal" data-bs-target="#uploadFileModal">
+            <button class="btn btn-sm bg-warning btn-outline-dark" data-bs-toggle="modal" data-bs-target="#uploadFileModal">
                 <small>📄 Otpremi dokument</small>
             </button>
         </div>
