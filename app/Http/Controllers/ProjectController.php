@@ -228,7 +228,7 @@ class ProjectController extends Controller
         }
         if (!$project->google_refresh_token) {
             // Preusmeri korisnika na Google OAuth flow
-            return redirect()->route('google.auth', $project->id)
+            return redirect()->route('google.project.authorize', $project->id)
                 ->with('info', 'Poveži Google nalog da bi pristupio fajlovima.');
         }
 
