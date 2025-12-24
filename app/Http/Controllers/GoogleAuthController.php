@@ -22,14 +22,14 @@ use Illuminate\Support\Str;
 
 class GoogleAuthController extends Controller
 {
-    public function authorizeProject(Project $project)
+     public function authorizeProject(Project $project)
     {
         $client = new Google_Client();
         $client->setClientId($project->google_client_id);
         $client->setClientSecret($project->google_client_secret);
-        $client->setRedirectUri(route('google.project.callback', $project)); // ispravno ime rute
-        $client->setAccessType('offline');
-        $client->setPrompt('consent');
+        $client->setRedirectUri(route('google.project.callback', $project));
+        $client->setAccessType('offline');  // traži refresh token
+        $client->setPrompt('consent');      // forsira refresh token svaki put
         $client->addScope(Google_Service_Drive::DRIVE);
 
         return redirect()->away($client->createAuthUrl());
@@ -53,6 +53,7 @@ class GoogleAuthController extends Controller
             return redirect()->route('projects.index')->with('error', $token['error_description'] ?? 'Greška pri dobijanju tokena.');
         }
 
+        // Upis tokena u bazu
         $project->google_access_token = $token['access_token'];
         $project->google_refresh_token = $token['refresh_token'] ?? $project->google_refresh_token;
         $project->google_token_expires_at = now()->addSeconds($token['expires_in'] ?? 3600);
