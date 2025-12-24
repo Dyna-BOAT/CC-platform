@@ -4,6 +4,8 @@
 @section('content')
 <div class="container py-3">
 
+    <h4>Dokumentacija za projekat #{{ $project->name }}</h4>
+    <div class="col-md-12 mb-3" style="overflow:hidden">
     <button type="button" class="btn btn-sm btn-warning btn-outline-dark ms-2 col-md-6" style="float:left" data-bs-toggle="modal"
         data-bs-target="#alarmModalDokument">
         <small>Dodaj dokument 📄</small>
@@ -12,16 +14,16 @@
         data-bs-target="#alarmModalFolder">
         <small>Napravi folder 📁</small>
     </button>
-
-    @if( auth()->user()->hasRole(['superadmin', 'admin', 'izvrsni']))
-    <form action="{{ route('structure.create', $project->id) }}" method="POST" enctype="multipart/form-data" class="space-y-4">
-        @csrf
-        <button type="submit" class="btn btn-sm btn-outline-dark ms-2 col-md-3">
-            Dodaj semu dokumentacije
-        </button>
-    </form>
-    @endif
+    </div>
 </div>
+@if( auth()->user()->hasRole(['superadmin', 'admin', 'izvrsni']))
+<form action="{{ route('structure.create', $project->id) }}" method="POST" enctype="multipart/form-data" class="space-y-4">
+    @csrf
+    <button type="submit" class="btn btn-sm btn-outline-dark ms-2 col-md-3">
+        Dodaj semu dokumentacije
+    </button>
+</form>
+@endif
 
     <!-- Modal Dokument-->
     <div class="modal fade" id="alarmModalDokument" tabindex="-1"
