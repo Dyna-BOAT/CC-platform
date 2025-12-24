@@ -177,50 +177,50 @@ class ProjectController extends Controller
             return response()->json(['exists' => $exists]);
         }
     }
-    // public function show(Project $project)
-    // {
-    //     if (!Auth::check()) {
-    //         abort(403, "Nemate pristup ovom projektu.");
-    //     }
+    public function show(Project $project)
+    {
+        if (!Auth::check()) {
+            abort(403, "Nemate pristup ovom projektu.");
+        }
 
-    //     if (!$project->google_refresh_token) {
-    //         return redirect()->route('google.project.authorize', $project->id)
-    //             ->with('info', 'Admin mora autorizovati Google nalog za ovaj projekat.');
-    //     }
+        if (!$project->google_refresh_token) {
+            return redirect()->route('google.project.authorize', $project->id)
+                ->with('info', 'Admin mora autorizovati Google nalog za ovaj projekat.');
+        }
 
-    //     // Kreiraj Google Client sa tokenom projekta
-    //     $client = new Google_Client();
-    //     $client->setClientId($project->google_client_id);
-    //     $client->setClientSecret($project->google_client_secret);
-    //     $client->setAccessType('offline');
-    //     $client->setScopes([GoogleServiceDrive::DRIVE]);
+        // Kreiraj Google Client sa tokenom projekta
+        $client = new Google_Client();
+        $client->setClientId($project->google_client_id);
+        $client->setClientSecret($project->google_client_secret);
+        $client->setAccessType('offline');
+        $client->setScopes([GoogleServiceDrive::DRIVE]);
 
-    //     $client->fetchAccessTokenWithRefreshToken($project->google_refresh_token);
+        $client->fetchAccessTokenWithRefreshToken($project->google_refresh_token);
 
-    //     $driveService = new GoogleServiceDrive($client);
+        $driveService = new GoogleServiceDrive($client);
 
-    //     // Sada možeš da pristupiš folderima i fajlovima projekta
-    //     $files = $driveService->files->listFiles([
-    //         'q' => "'" . $project->google_folder_id . "' in parents and trashed = false"
-    //     ]);
+        // Sada možeš da pristupiš folderima i fajlovima projekta
+        $files = $driveService->files->listFiles([
+            'q' => "'" . $project->google_folder_id . "' in parents and trashed = false"
+        ]);
 
-    //     // Mapiranje fajlova u oblik pogodan za view
-    //     $documentsOut = collect($files->getFiles())->map(function ($file) {
-    //         return [
-    //             'id' => $file->getId(),
-    //             'name' => $file->getName(),
-    //             'link' => "https://drive.google.com/file/d/{$file->getId()}/view?usp=sharing",
-    //         ];
-    //     });
+        // Mapiranje fajlova u oblik pogodan za view
+        $documentsOut = collect($files->getFiles())->map(function ($file) {
+            return [
+                'id' => $file->getId(),
+                'name' => $file->getName(),
+                'link' => "https://drive.google.com/file/d/{$file->getId()}/view?usp=sharing",
+            ];
+        });
 
-    //     // View sa folderima i fajlovima
-    //     return view('projects.folder', [
-    //         'project' => $project,
-    //         'path' => '',
-    //         'folders' => [], // ako hoćeš možeš kasnije da dodaš podfoldere
-    //         'documents' => $documentsOut,
-    //     ]);
-    // }
+        // View sa folderima i fajlovima
+        return view('projects.folder', [
+            'project' => $project,
+            'path' => '',
+            'folders' => [], // ako hoćeš možeš kasnije da dodaš podfoldere
+            'documents' => $documentsOut,
+        ]);
+    }
     // public function show(Project $project)
     // {
     //     if (!Auth::check()) {
@@ -295,46 +295,46 @@ class ProjectController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(Project $project)
-    {
-        $disk = (new \App\Http\Adapter\ProjectStorage())->getDiskForProject($project);
-        $diskDirectories = $disk->directories();
-        // dd($disk);
-        // $all = $disk->listContents('/', true);
-        // dd($all);
-        $dbFolders = ProjectFolder::where('project_id', $project->id)
-            ->with(['roles', 'alarms'])->get();
+    // public function show(Project $project)
+    // {
+    //     $disk = (new \App\Http\Adapter\ProjectStorage())->getDiskForProject($project);
+    //     $diskDirectories = $disk->directories();
+    //     // dd($disk);
+    //     // $all = $disk->listContents('/', true);
+    //     // dd($all);
+    //     $dbFolders = ProjectFolder::where('project_id', $project->id)
+    //         ->with(['roles', 'alarms'])->get();
 
-        $rootFolders = collect($diskDirectories)->map(function ($name) use ($dbFolders) {
-            $folder = $dbFolders->first(function ($dbFolder) use ($name) {
-                return $dbFolder->structureFolder
-                    && $dbFolder->structureFolder->name === $name;
-            });
+    //     $rootFolders = collect($diskDirectories)->map(function ($name) use ($dbFolders) {
+    //         $folder = $dbFolders->first(function ($dbFolder) use ($name) {
+    //             return $dbFolder->structureFolder
+    //                 && $dbFolder->structureFolder->name === $name;
+    //         });
 
-            return [
-                'name'   => $name,
-                'id'     => $folder ? $folder->id : null,
-                'path'   => $folder ? $folder->structureFolder->path : null,
-                'roles'  => $folder ? $folder->roles : collect(),
-                'alarms' => $folder ? $folder->alarms : collect(),
-            ];
-        });
+    //         return [
+    //             'name'   => $name,
+    //             'id'     => $folder ? $folder->id : null,
+    //             'path'   => $folder ? $folder->structureFolder->path : null,
+    //             'roles'  => $folder ? $folder->roles : collect(),
+    //             'alarms' => $folder ? $folder->alarms : collect(),
+    //         ];
+    //     });
 
-        if (empty($rootFolders)) {
-            $rootFolders = [];
-            // return view('projects.folder', compact('project'));
-            return view('projects.folder', [
-            'project' => $project,
-            'path' => '',
-            'folders' => $rootFolders,
-            'documents' => '',
-        ]);
-        } else {
-            $rootFolders->sortBy('name');
-            // sort($rootFolders);
-            return view('projects.folder', compact('project', 'rootFolders'));
-        }
-    }
+    //     if (empty($rootFolders)) {
+    //         $rootFolders = [];
+    //         // return view('projects.folder', compact('project'));
+    //         return view('projects.folder', [
+    //         'project' => $project,
+    //         'path' => '',
+    //         'folders' => $rootFolders,
+    //         'documents' => '',
+    //     ]);
+    //     } else {
+    //         $rootFolders->sortBy('name');
+    //         // sort($rootFolders);
+    //         return view('projects.folder', compact('project', 'rootFolders'));
+    //     }
+    // }
     // public function show(Project $project)
     // {
     //     if (!Auth::check()) {
