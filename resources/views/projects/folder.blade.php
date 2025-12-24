@@ -4,13 +4,13 @@
 @section('content')
 <div class="container py-3">
 
-    <button type="button" class="btn btn-warning btn-outline-dark ms-2 col-md-3" style="float:left" data-bs-toggle="modal"
+    <button type="button" class="btn btn-sm btn-warning btn-outline-dark ms-2 col-md-6" style="float:left" data-bs-toggle="modal"
         data-bs-target="#alarmModalDokument">
-        Dodaj dokument 📄
+        <small>Dodaj dokument 📄</small>
     </button>
-    <button type="button" class="btn btn-warning btn-outline-dark ms-2 col-md-3" style="float:left" data-bs-toggle="modal"
+    <button type="button" class="btn btn-sm btn-warning btn-outline-dark ms-2 col-md-6" style="float:left" data-bs-toggle="modal"
         data-bs-target="#alarmModalFolder">
-        Napravi folder 📁
+        <small>Napravi folder 📁</small>
     </button>
 
     @if( auth()->user()->hasRole(['superadmin', 'admin', 'izvrsni']))
