@@ -22,12 +22,25 @@ use Illuminate\Support\Str;
 
 class GoogleAuthController extends Controller
 {
+    public function authorizeProject(Project $project)
+    {
+        $client = new Google_Client();
+        $client->setClientId($project->google_client_id);
+        $client->setClientSecret($project->google_client_secret);
+        $client->setRedirectUri(route('project.auth', $project)); // ispravno ime rute
+        $client->setAccessType('offline');
+        $client->setPrompt('consent');
+        $client->addScope(Google_Service_Drive::DRIVE);
+
+        return redirect()->away($client->createAuthUrl());
+    }
+
     public function projectCallback(Request $request, Project $project)
     {
         $client = new Google_Client();
         $client->setClientId($project->google_client_id);
         $client->setClientSecret($project->google_client_secret);
-        $client->setRedirectUri(route('callback'));
+        $client->setRedirectUri(route('project.auth', $project));
 
         $code = $request->query('code');
         if (!$code) {
@@ -40,31 +53,13 @@ class GoogleAuthController extends Controller
             return redirect()->route('projects.index')->with('error', $token['error_description'] ?? 'Greška pri dobijanju tokena.');
         }
 
-        // Sačuvaj access i refresh token
         $project->google_access_token = $token['access_token'];
-        if (isset($token['refresh_token'])) {
-            $project->google_refresh_token = $token['refresh_token'];
-        }
+        $project->google_refresh_token = $token['refresh_token'] ?? $project->google_refresh_token;
         $project->google_token_expires_at = now()->addSeconds($token['expires_in'] ?? 3600);
         $project->save();
 
         return redirect()->route('projects.index')->with('success', 'Projekat uspešno autorizovan na Google Drive.');
     }
-
-    public function authorizeProject(Project $project)
-    {
-        $client = new Google_Client();
-        $client->setClientId($project->google_client_id);
-        $client->setClientSecret($project->google_client_secret);
-        $client->setRedirectUri(route('project.callback', $project)); // napravi callback rutu
-        $client->setAccessType('offline'); // ključno za refresh token
-        $client->setPrompt('consent');     // prikazuje consent prvi put
-        $client->addScope(Google_Service_Drive::DRIVE);
-
-        // Preusmeri korisnika na Google OAuth ekran
-        return redirect()->away($client->createAuthUrl());
-    }
-
     public function redirectUser()
     {
         $client = new Google_Client();
@@ -126,7 +121,7 @@ class GoogleAuthController extends Controller
         $client = new Google_Client();
         $client->setClientId($project->google_client_id);
         $client->setClientSecret($project->google_client_secret);
-        $client->setRedirectUri(route('google.callback'));
+        $client->setRedirectUri(route('google.project.callback'));
         $client->setAccessType('offline'); // važno da dobijemo refresh token
         $client->setPrompt('consent');     // prikazati consent ekran
         $client->addScope(Drive::DRIVE);
@@ -200,38 +195,44 @@ class GoogleAuthController extends Controller
 
         return redirect()->route('projects.index')->with('success', 'Google Drive uspešno povezan!');
     }
-    public function callbackTender(Request $request)
+
+    public function authorizeTender(Tender $tender)
     {
-        // dd($request);
-
-        $project = Tender::find(1);
-
         $client = new Google_Client();
-        $client->setClientId($project->google_client_id);
-        $client->setClientSecret($project->google_client_secret);
-        $client->setRedirectUri(route('google.callbackTender'));
+        $client->setClientId($tender->google_client_id);
+        $client->setClientSecret($tender->google_client_secret);
+        $client->setRedirectUri(route('google.tender.callback', $tender)); // ispravno ime rute
         $client->setAccessType('offline');
         $client->setPrompt('consent');
-        // $client->addScope(Google_Service_Drive::DRIVE);
+        $client->addScope(Google_Service_Drive::DRIVE);
+
+        return redirect()->away($client->createAuthUrl());
+    }
+
+    public function tenderCallback(Request $request, Tender $tender)
+    {
+        $client = new Google_Client();
+        $client->setClientId($tender->google_client_id);
+        $client->setClientSecret($tender->google_client_secret);
+        $client->setRedirectUri(route('google.tender.callback', $tender));
 
         $code = $request->query('code');
-
         if (!$code) {
-            return redirect()->route('projects.index')->with('error', 'Autorizacija nije uspela.');
+            return redirect()->route('tenders.index')->with('error', 'Autorizacija nije uspela.');
         }
 
         $token = $client->fetchAccessTokenWithAuthCode($code);
 
         if (isset($token['error'])) {
-            return redirect()->route('projects.index')->with('error', $token['error_description'] ?? 'Greška pri dobijanju tokena.');
+            return redirect()->route('tenders.index')->with('error', $token['error_description'] ?? 'Greška pri dobijanju tokena.');
         }
 
-        if (isset($token['refresh_token'])) {
-            $project->google_refresh_token = $token['refresh_token'];
-            $project->save();
-        }
+        $tender->google_access_token = $token['access_token'];
+        $tender->google_refresh_token = $token['refresh_token'] ?? $tender->google_refresh_token;
+        $tender->google_token_expires_at = now()->addSeconds($token['expires_in'] ?? 3600);
+        $tender->save();
 
-        return redirect()->route('projects.index')->with('success', 'Google Drive uspešno povezan!');
+        return redirect()->route('tenders.index')->with('success', 'Tender uspešno autorizovan na Google Drive.');
     }
     public function upload(Project $project, Request $request, $uploadedFile = null, $fileName = null, $client = null, $path = null)
     {
