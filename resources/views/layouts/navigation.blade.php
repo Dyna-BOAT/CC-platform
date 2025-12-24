@@ -48,8 +48,8 @@
             <h5 class="mt-1" style="float:left; padding-right:5px;">Projekat: <b>{{ $project->name }}</b> </h5>
         </div>
         @endif
-        <div class="pb-4">
-            <div id="navigacija" class="container">
+        <div id="navigacija" class="pb-4">
+            <div class="container">
                 @php
                 $segments = [];
 
