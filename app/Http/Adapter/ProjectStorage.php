@@ -36,7 +36,7 @@ class ProjectStorage
 
         $service = new GoogleServiceDrive($client);
 
-        $folderId = $project->google_folder_id ?? 'root';
+        $folderId = $project->google_folder_id ?? '';
         if ($project->name === 'Test Projekat') {
             $folderId = $project->google_folder_id ?? 'Test Drive Structure';
         }
