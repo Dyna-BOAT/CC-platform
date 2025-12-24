@@ -77,8 +77,8 @@
                         @elseif(isset($tender))
                             {{ route('tender.folder', ['tender' => $tender, 'path' => $seg['path'] ]) }}
                         @endif
-                    " class="btn @if($loop->last) btn-sm btn-secondary btn-outline-dark disabled @else btn-sm @endif"
-                    style="@if($loop->last) background-color: @endif">
+                    " class="btn @if($loop->last) btn-sm btn-secondary disabled @else btn-sm @endif"
+                    style="@if($loop->last) background-color: secondary @endif">
                     <small>{{ $seg['name'] }}</small>
                 </a>
                 @endforeach
