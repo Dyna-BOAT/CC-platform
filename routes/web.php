@@ -48,7 +48,7 @@ Route::resource('projects.communication-plan', CommunicationPlanController::clas
 
 // Route::get('/google/auth/{project}', [GoogleAuthController::class, 'redirect'])->name('google.auth');
 
-// Route::post('/google/auth/{project}', [GoogleAuthController::class, 'redirectTender'])->name('google.tender');
+Route::post('/google/auth/{project}', [GoogleAuthController::class, 'redirectTender'])->name('google.tender');
 
 // Route::get('/google/callback/', [GoogleAuthController::class, 'callback'])->name('google.callback');
 
@@ -77,9 +77,9 @@ Route::resource('projects.communication-plan', CommunicationPlanController::clas
 // Route::get('/google/callback-user', [GoogleOAuthController::class, 'callback'])
 //     ->name('google.callbackUser'); // Callback za Gmail korisnika
 
-// Route::get('/admin/users/', [UserRoleController::class, 'index'])
-//     ->middleware(['auth', 'verified'])
-//     ->name('admin.users.index');
+Route::get('/admin/users/', [UserRoleController::class, 'index'])
+    ->middleware(['auth', 'verified'])
+    ->name('admin.users.index');
 
 Route::post('/admin/users/{user}/roles', [UserRoleController::class, 'updateRoles'])
     ->name('admin.users.updateRoles');
