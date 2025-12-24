@@ -8,7 +8,6 @@ use League\Flysystem\Filesystem;
 use Google\Client as GoogleClient;
 use Google\Service\Drive as GoogleServiceDrive;
 use App\Models\Project;
-use App\Services\GoogleDriveAdapter as ServicesGoogleDriveAdapter;
 use Google_Client;
 use Google\Service\Drive as GoogleDrive;
 
@@ -28,7 +27,7 @@ class ProjectStorage
 
     $service = new GoogleDrive($client);
 
-    return new ServicesGoogleDriveAdapter($service, $project->google_folder_id);
+    return new GoogleDriveAdapter($service, $project->google_folder_id);
 }
     // public function getDiskForProject(Project $project): FilesystemAdapter
     // {
