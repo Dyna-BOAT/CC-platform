@@ -352,13 +352,13 @@ class ProjectController extends Controller
         $dbFolders = $project->folders()->with(['roles', 'alarms', 'structureFolder'])->get();
         $currentPath = ''; // root
         $cacheKey = "project:{$project->id}:folder:root";
-
         try {
-            $data = Cache::remember($cacheKey, 120, function () use ($disk, $dbFolders, $project, $currentPath) {
-
-                $files = collect($disk->files($currentPath, false) ?: []);
-                dd($disk->directories());
-                $directories = collect($disk->directories($currentPath, false) ?: []);
+            // $data = Cache::remember($cacheKey, 120, function () use ($disk, $dbFolders, $project, $currentPath) {
+                
+            $files = collect($disk->files($currentPath, false) ?: []);
+            $directories = collect($disk->directories($currentPath, false) ?: []);
+            
+                    dd($disk->directories());
                 dd($directories);
                 $folderMap = $dbFolders->mapWithKeys(fn($f) => [$f->structureFolder->path ?? '' => $f]);
 
