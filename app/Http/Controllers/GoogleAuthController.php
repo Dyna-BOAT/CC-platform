@@ -238,7 +238,7 @@ class GoogleAuthController extends Controller
     public function upload(Project $project, Request $request, $uploadedFile = null, $fileName = null, $client = null, $path = null)
     {
         $currentPath = $path ?? ($request ? urldecode(Str::after($request->current_path, 'folder/')) : '');
-        dd($path);
+        dd($currentPath);
         $client = $client ?? new Google_Client();
         $client->setClientId($project->google_client_id);
         $client->setClientSecret($project->google_client_secret);
