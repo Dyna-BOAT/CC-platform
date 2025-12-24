@@ -29,7 +29,7 @@ class GoogleAuthController extends Controller
         $client->setClientSecret($project->google_client_secret);
         $client->setRedirectUri(route('google.project.callback', $project)); // ispravno ime rute
         $client->setAccessType('offline');
-        // $client->setPrompt('consent');
+        $client->setPrompt('consent');
         $client->addScope(Google_Service_Drive::DRIVE);
 
         return redirect()->away($client->createAuthUrl());
