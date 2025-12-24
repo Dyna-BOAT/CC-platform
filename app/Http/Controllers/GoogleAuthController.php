@@ -121,7 +121,7 @@ class GoogleAuthController extends Controller
         $client = new Google_Client();
         $client->setClientId($project->google_client_id);
         $client->setClientSecret($project->google_client_secret);
-        $client->setRedirectUri(route('google.project.callback'));
+        $client->setRedirectUri(route('google.project.callback', $project->id));
         $client->setAccessType('offline'); // važno da dobijemo refresh token
         $client->setPrompt('consent');     // prikazati consent ekran
         $client->addScope(Drive::DRIVE);
