@@ -23,6 +23,10 @@ Route::middleware(['auth'])->group(function () {
         [GoogleAuthController::class, 'projectCallback']
     )->name('google.project.callback');
 
+    Route::get(
+        '/google/auth/{project}', 
+        [GoogleAuthController::class, 'redirect']
+    )->name('google.auth');
     // TENDER DRIVE
     Route::get(
         '/google/tender/{tender}/authorize',
