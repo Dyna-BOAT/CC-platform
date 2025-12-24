@@ -69,3 +69,4 @@
             </table>
         </div>
     </div>
+    @endsection
