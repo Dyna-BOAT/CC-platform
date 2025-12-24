@@ -103,7 +103,7 @@
             @foreach($documents as $document)
                 @if(!empty($document['link']))
                 <div class="">
-                    <div class="card shadow-sm d-flex flex-row align-items-center p-2"
+                    <div class="card shadow-sm d-flex flex-row align-items-center"
                         data-bs-toggle="tooltip" title="{{ $document['name'] }}">
                         <div class="fs-4 me-2">📄</div>
                         <div class="flex-grow-1">
