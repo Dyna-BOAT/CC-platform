@@ -28,7 +28,7 @@ class GoogleDriveAdapter
 
     public function directories($path = '')
     {
-        $folderId = $path ?: $this->rootFolderId;
+        $folderId = $path ?: $this->rootFolderId ?? '';
 
         $response = $this->service->files->listFiles([
             'q' => "'$folderId' in parents and mimeType='application/vnd.google-apps.folder' and trashed = false",
