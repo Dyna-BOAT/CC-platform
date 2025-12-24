@@ -47,7 +47,7 @@
             
             @if(isset($project))
 
-            <h5 class="mt-1" style="float:left; padding-right:5px;">Projekat: <b>{{ $project->name }}</b> </h5>
+            <h5 class="mt-1" style="float:left; padding-right:5px;">Projekat: <b>{{ $project->name }}</b> </h5><br /><br />
             @endif
             <div id="navigacija" class="container">
                 @php
