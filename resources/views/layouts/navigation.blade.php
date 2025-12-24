@@ -68,20 +68,22 @@
                 <a href="{{ route('projects.folder', ['project' => $project, 'path' => '' ]) }}" class="btn btn-sm btn-light btn-outline-dark"><small>Dokumentacija</small></a>
                 @endif
                 <a href="javascript:history.back()" class="btn btn-secondary btn-sm mr-10" style="float:right; margin-right:15px;"><small>← Nazad</small></a><br />
- 
-                    @foreach($segments as $index => $seg)
-                    |
-                    <a href="
+
+            </div>
+            <div style="margin-top:15px;">
+                @foreach($segments as $index => $seg)
+                |
+                <a href="
                         @if(isset($project))
                             {{ route('projects.folder', ['project' => $project, 'path' => $seg['path'] ]) }}
                         @elseif(isset($tender))
                             {{ route('tender.folder', ['tender' => $tender, 'path' => $seg['path'] ]) }}
                         @endif
                     " class="btn @if($loop->last) btn-sm btn-secondary disabled @else btn-sm @endif"
-                        style="@if($loop->last) background-color: secondary @endif">
-                        <small>{{ $seg['name'] }}</small>
-                    </a>
-                    @endforeach 
+                    style="@if($loop->last) background-color: secondary @endif">
+                    <small>{{ $seg['name'] }}</small>
+                </a>
+                @endforeach
             </div>
         </div>
 
