@@ -43,12 +43,12 @@
                 <a href="javascript:history.back()" class="btn btn-secondary btn-sm small">← Nazad</a><br />
             </div> -->
         </div>
+        @if(isset($project))
+        <h5 class="mt-1" style="float:left; padding-right:5px;">Projekat: <b>{{ $project->name }}</b> </h5>
+        @endif
         <div class="pb-4">
-            
-            @if(isset($project))
 
-            <h5 class="mt-1" style="float:left; padding-right:5px;">Projekat: <b>{{ $project->name }}</b> </h5><br /><br />
-            @endif
+
             <div id="navigacija" class="container">
                 @php
                 $segments = [];
@@ -58,31 +58,31 @@
                 if(request()->segment(6)) $segments[] = ['name' => request()->segment(6), 'path' => request()->segment(4) . '/' . request()->segment(5) . '/' . request()->segment(6)];
                 @endphp
                 @isset($project)
-                    @if(auth()->user()->hasAnyRole(['admin','superadmin', 'izvrsni direktor', 'tehnicki direktor', 'direktor', 'Project Manager']))
-                    <a href="{{ route('plan-ugovaranja-projekta', $project) }}" class="btn btn-outline-dark btn-sm"><small>Plan (pod)ugovaranja</small></a>
-                    @endif
-                    <a href="{{ route('projects.communication-plan', $project->id) }}" class="btn btn-outline-dark btn-sm"><small>Matrica komunikacije</small></a>
-                    @if(auth()->user()->hasAnyRole(['admin','superadmin', 'direktor', 'izvrsni direktor', 'tehnicki direktor']))
-                    <a href="{{ route('finances.finansijskiPresek', $project->id) }}" class="btn btn-outline-success btn-sm"><small>Finansije</small></a>
-                    @endif
+                @if(auth()->user()->hasAnyRole(['admin','superadmin', 'izvrsni direktor', 'tehnicki direktor', 'direktor', 'Project Manager']))
+                <a href="{{ route('plan-ugovaranja-projekta', $project) }}" class="btn btn-outline-dark btn-sm"><small>Plan (pod)ugovaranja</small></a>
+                @endif
+                <a href="{{ route('projects.communication-plan', $project->id) }}" class="btn btn-outline-dark btn-sm"><small>Matrica komunikacije</small></a>
+                @if(auth()->user()->hasAnyRole(['admin','superadmin', 'direktor', 'izvrsni direktor', 'tehnicki direktor']))
+                <a href="{{ route('finances.finansijskiPresek', $project->id) }}" class="btn btn-outline-success btn-sm"><small>Finansije</small></a>
+                @endif
                 <a href="{{ route('projects.folder', ['project' => $project, 'path' => '' ]) }}" class="btn btn-sm btn-light btn-outline-dark"><small>Dokumentacija</small></a>
                 @endif
                 <a href="javascript:history.back()" class="btn btn-secondary btn-sm mr-10" style="float:right; margin-right:15px;"><small>← Nazad</small></a><br />
-               <div style="margin-top:15px;">
-                @foreach($segments as $index => $seg)
-                |
-                <a href="
+                <div style="margin-top:15px;">
+                    @foreach($segments as $index => $seg)
+                    |
+                    <a href="
                         @if(isset($project))
                             {{ route('projects.folder', ['project' => $project, 'path' => $seg['path'] ]) }}
                         @elseif(isset($tender))
                             {{ route('tender.folder', ['tender' => $tender, 'path' => $seg['path'] ]) }}
                         @endif
                     " class="btn @if($loop->last) btn-sm btn-secondary disabled @else btn-sm @endif"
-                    style="@if($loop->last) background-color: secondary @endif">
-                    <small>{{ $seg['name'] }}</small>
-                </a>
-                @endforeach
-               </div>
+                        style="@if($loop->last) background-color: secondary @endif">
+                        <small>{{ $seg['name'] }}</small>
+                    </a>
+                    @endforeach
+                </div>
             </div>
         </div>
 
