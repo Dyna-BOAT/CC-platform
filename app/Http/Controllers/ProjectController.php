@@ -221,124 +221,167 @@ class ProjectController extends Controller
     //         return view('projects.folder', compact('project', 'rootFolders'));
     //     }
     // }
+    // public function show(Project $project)
+    // {
+    //     if (!Auth::check()) {
+    //         abort(403, "Nemate pristup ovom projektu.");
+    //     }
+    //     if (!$project->google_refresh_token) {
+    //         // Preusmeri korisnika na Google OAuth flow
+    //         return redirect()->route('google.project.authorize', $project->id)
+    //             ->with('info', 'Poveži Google nalog da bi pristupio fajlovima.');
+    //     }
+
+    //     // $storage = new \App\Http\Adapter\ProjectStorage();
+    //     $disk = (new \App\Http\Adapter\ProjectStorage())->getDiskForProject($project);
+    //     $dbFolders = $project->folders()->with(['roles', 'alarms', 'structureFolder'])->get();
+
+    //     $currentPath = ''; // root
+    //     $cacheKey = "project:{$project->id}:folder:root";
+
+    //     try {
+    //         $data = Cache::remember($cacheKey, 120, function () use ($disk, $dbFolders, $project, $currentPath) {
+
+    //             $files = collect($disk->files($currentPath, false) ?: []);
+    //             $directories = collect($disk->directories($currentPath, false) ?: []);
+
+    //             $folderMap = $dbFolders->mapWithKeys(fn($f) => [$f->structureFolder->path ?? '' => $f]);
+
+    //             $documents = $files->map(function ($f) use ($project, $currentPath) {
+    //                 $fileName = basename($f);
+    //                 $fileId = null;
+    //                 $parentId = $currentPath ?: $project->google_folder_id;
+
+    //                 if (!empty($parentId) && !empty($fileName)) {
+    //                     try {
+    //                         $fileId = $this->getFileIdByName($project, $fileName, $parentId);
+    //                     } catch (\Throwable $e) {
+    //                         Log::warning("Neuspeo getFileIdByName za {$fileName}: " . $e->getMessage());
+    //                     }
+    //                 }
+
+    //                 return [
+    //                     'id' => $fileId,
+    //                     'name' => $fileName,
+    //                     'path' => $f,
+    //                     'link' => $fileId ? "https://drive.google.com/file/d/{$fileId}/view?usp=sharing" : null,
+    //                 ];
+    //             })->values()->toArray();
+
+    //             $folders = $directories->map(function ($dir) use ($disk, $folderMap, $project) {
+    //                 $name = basename($dir);
+    //                 $folderPath = ltrim($name, '/');
+    //                 $folder = $folderMap[$folderPath] ?? null;
+
+    //                 $folderFiles = collect($disk->files($folderPath, false) ?: []);
+    //                 $fileCount = $folderFiles->count();
+    //                 $lastModifiedTs = $folderFiles->map(fn($f) => $disk->lastModified($f) ?? 0)->max();
+    //                 $lastModified = $lastModifiedTs ? \Carbon\Carbon::createFromTimestamp($lastModifiedTs) : null;
+
+    //                 $documentsForFolder = $folderFiles->map(function ($f) use ($project, $folderPath) {
+    //                     $fileName = basename($f);
+    //                     $fileId = null;
+    //                     $parentId = $folderPath ?: $project->google_folder_id;
+
+    //                     if (!empty($parentId) && !empty($fileName)) {
+    //                         try {
+    //                             $fileId = $this->getFileIdByName($project, $fileName, $parentId);
+    //                         } catch (\Throwable $e) {
+    //                             Log::warning("Neuspeo getFileIdByName za {$fileName}: " . $e->getMessage());
+    //                         }
+    //                     }
+
+    //                     return [
+    //                         'id' => $fileId,
+    //                         'name' => $fileName,
+    //                         'path' => $f,
+    //                         'link' => $fileId ? "https://drive.google.com/file/d/{$fileId}/view?usp=sharing" : null,
+    //                     ];
+    //                 })->values()->toArray();
+
+    //                 return [
+    //                     'name' => $name,
+    //                     'path' => $folderPath,
+    //                     'id' => $folder?->id,
+    //                     'roles' => $folder?->roles ?? collect(),
+    //                     'alarms' => $folder?->alarms ?? collect(),
+    //                     'file_count' => $fileCount,
+    //                     'last_modified' => $lastModified,
+    //                     'documents' => $documentsForFolder,
+    //                 ];
+    //             })->values()->toArray();
+
+    //             return [
+    //                 'folders' => $folders,
+    //                 'documents' => $documents,
+    //             ];
+    //         });
+    //     } catch (\Throwable $e) {
+    //         Log::error("Greška pri generisanju show() za project {$project->id}: " . $e->getMessage());
+    //         $data = ['folders' => [], 'documents' => []];
+    //     }
+
+    //     $foldersOut = $data['folders'] ?? [];
+    //     $documentsOut = $data['documents'] ?? [];
+
+    //     if (request()->ajax()) {
+    //         return response()->json([
+    //             'folders' => $foldersOut,
+    //             'documents' => $documentsOut,
+    //         ]);
+    //     }
+
+    //     return view('projects.folder', [
+    //         'project' => $project,
+    //         'path' => '',
+    //         'folders' => $foldersOut,
+    //         'documents' => $documentsOut,
+    //     ]);
+    // }
     public function show(Project $project)
     {
         if (!Auth::check()) {
             abort(403, "Nemate pristup ovom projektu.");
         }
-        if (!$project->google_refresh_token) {
-            // Preusmeri korisnika na Google OAuth flow
+
+        if (!$project->google_access_token) {
             return redirect()->route('google.project.authorize', $project->id)
                 ->with('info', 'Poveži Google nalog da bi pristupio fajlovima.');
         }
 
-        // $storage = new \App\Http\Adapter\ProjectStorage();
-        $disk = (new \App\Http\Adapter\ProjectStorage())->getDiskForProject($project);
-        $dbFolders = $project->folders()->with(['roles', 'alarms', 'structureFolder'])->get();
+        $client = new Google_Client();
+        $client->setClientId($project->google_client_id);
+        $client->setClientSecret($project->google_client_secret);
+        $client->setAccessToken([
+            'access_token' => $project->google_access_token,
+            'expires_in' => now()->diffInSeconds($project->google_token_expires_at),
+            'refresh_token' => $project->google_refresh_token,
+        ]);
 
-        $currentPath = ''; // root
-        $cacheKey = "project:{$project->id}:folder:root";
+        $service = new Google_Service_Drive($client);
 
-        try {
-            $data = Cache::remember($cacheKey, 120, function () use ($disk, $dbFolders, $project, $currentPath) {
+        // root folder ID za projekat
+        $folderId = $project->google_folder_id;
 
-                $files = collect($disk->files($currentPath, false) ?: []);
-                $directories = collect($disk->directories($currentPath, false) ?: []);
+        $files = [];
+        $params = ['q' => "'$folderId' in parents and trashed=false"];
+        $results = $service->files->listFiles($params);
 
-                $folderMap = $dbFolders->mapWithKeys(fn($f) => [$f->structureFolder->path ?? '' => $f]);
-
-                $documents = $files->map(function ($f) use ($project, $currentPath) {
-                    $fileName = basename($f);
-                    $fileId = null;
-                    $parentId = $currentPath ?: $project->google_folder_id;
-
-                    if (!empty($parentId) && !empty($fileName)) {
-                        try {
-                            $fileId = $this->getFileIdByName($project, $fileName, $parentId);
-                        } catch (\Throwable $e) {
-                            Log::warning("Neuspeo getFileIdByName za {$fileName}: " . $e->getMessage());
-                        }
-                    }
-
-                    return [
-                        'id' => $fileId,
-                        'name' => $fileName,
-                        'path' => $f,
-                        'link' => $fileId ? "https://drive.google.com/file/d/{$fileId}/view?usp=sharing" : null,
-                    ];
-                })->values()->toArray();
-
-                $folders = $directories->map(function ($dir) use ($disk, $folderMap, $project) {
-                    $name = basename($dir);
-                    $folderPath = ltrim($name, '/');
-                    $folder = $folderMap[$folderPath] ?? null;
-
-                    $folderFiles = collect($disk->files($folderPath, false) ?: []);
-                    $fileCount = $folderFiles->count();
-                    $lastModifiedTs = $folderFiles->map(fn($f) => $disk->lastModified($f) ?? 0)->max();
-                    $lastModified = $lastModifiedTs ? \Carbon\Carbon::createFromTimestamp($lastModifiedTs) : null;
-
-                    $documentsForFolder = $folderFiles->map(function ($f) use ($project, $folderPath) {
-                        $fileName = basename($f);
-                        $fileId = null;
-                        $parentId = $folderPath ?: $project->google_folder_id;
-
-                        if (!empty($parentId) && !empty($fileName)) {
-                            try {
-                                $fileId = $this->getFileIdByName($project, $fileName, $parentId);
-                            } catch (\Throwable $e) {
-                                Log::warning("Neuspeo getFileIdByName za {$fileName}: " . $e->getMessage());
-                            }
-                        }
-
-                        return [
-                            'id' => $fileId,
-                            'name' => $fileName,
-                            'path' => $f,
-                            'link' => $fileId ? "https://drive.google.com/file/d/{$fileId}/view?usp=sharing" : null,
-                        ];
-                    })->values()->toArray();
-
-                    return [
-                        'name' => $name,
-                        'path' => $folderPath,
-                        'id' => $folder?->id,
-                        'roles' => $folder?->roles ?? collect(),
-                        'alarms' => $folder?->alarms ?? collect(),
-                        'file_count' => $fileCount,
-                        'last_modified' => $lastModified,
-                        'documents' => $documentsForFolder,
-                    ];
-                })->values()->toArray();
-
-                return [
-                    'folders' => $folders,
-                    'documents' => $documents,
-                ];
-            });
-        } catch (\Throwable $e) {
-            Log::error("Greška pri generisanju show() za project {$project->id}: " . $e->getMessage());
-            $data = ['folders' => [], 'documents' => []];
-        }
-
-        $foldersOut = $data['folders'] ?? [];
-        $documentsOut = $data['documents'] ?? [];
-
-        if (request()->ajax()) {
-            return response()->json([
-                'folders' => $foldersOut,
-                'documents' => $documentsOut,
-            ]);
+        foreach ($results->getFiles() as $file) {
+            $files[] = [
+                'id' => $file->id,
+                'name' => $file->name,
+                'mimeType' => $file->mimeType,
+                'link' => "https://drive.google.com/file/d/{$file->id}/view?usp=sharing",
+            ];
         }
 
         return view('projects.folder', [
             'project' => $project,
-            'path' => '',
-            'folders' => $foldersOut,
-            'documents' => $documentsOut,
+            'folders' => [], // možeš kasnije dodati rekurzivno
+            'documents' => $files,
         ]);
     }
-
     public function rootFolders(Project $project)
     {
         $disk = (new \App\Http\Adapter\ProjectStorage())->getDiskForProject($project);
