@@ -29,7 +29,6 @@ use App\Http\Controllers\PanelDocumentController;
 use App\Http\Controllers\PlanNabavkaController;
 use App\Http\Controllers\PlanUgovaranjaController;
 use App\Http\Controllers\Ponude\ListaPonudaController;
-use App\Http\Controllers\Ponude\PretagaPonudaController;
 use App\Http\Controllers\Ponude\PretragaPonudaController;
 use App\Http\Controllers\PoslovniPartnerController;
 use App\Http\Controllers\Role\UserRolesController;
@@ -47,41 +46,40 @@ Route::resource('lista-upita-ponuda', ListaPonudaController::class);
 Route::resource('projects.communication-plan', CommunicationPlanController::class);
 
 
-Route::get('/google/auth/{project}', [GoogleAuthController::class, 'redirect'])->name('google.auth');
+// Route::get('/google/auth/{project}', [GoogleAuthController::class, 'redirect'])->name('google.auth');
 
-Route::post('/google/auth/{project}', [GoogleAuthController::class, 'redirectTender'])->name('google.tender');
-
-Route::post('/google/callback/', [GoogleAuthController::class, 'callback'])->name('google.callback');
+// Route::post('/google/auth/{project}', [GoogleAuthController::class, 'redirectTender'])->name('google.tender');
 
 // Route::get('/google/callback/', [GoogleAuthController::class, 'callback'])->name('google.callback');
 
-Route::get('/google/redirect/{project}', [GoogleAuthController::class, 'redirect'])
-    ->name('google.redirect'); // Pokreće auth flow za Drive projekat
+// Route::get('/google/redirect/{project}', [GoogleAuthController::class, 'redirect'])
+//     ->name('google.redirect'); 
+    // Pokreće auth flow za Drive projekat
+// Callback za Drive projekat
 
-Route::get('/google/callback', [GoogleAuthController::class, 'callback'])
-    ->name('google.callback'); // Callback za Drive projekat
-
+// Route::get('/google/callback', [GoogleAuthController::class, 'callback'])
+//     ->name('google.callback'); 
 // -----------------------
 // GOOGLE DRIVE - TENDER
 // -----------------------
-Route::get('/google/redirect-tender/{tender}', [GoogleAuthController::class, 'redirectTender'])
-    ->name('google.redirectTender'); // Pokreće auth flow za Drive tender
+// Route::get('/google/redirect-tender/{tender}', [GoogleAuthController::class, 'redirectTender'])
+//     ->name('google.redirectTender'); // Pokreće auth flow za Drive tender
 
-Route::get('/google/callback-tender', [GoogleAuthController::class, 'callbackTender'])
-    ->name('google.callbackTender'); // Callback za Drive tender
+// Route::get('/google/callback-tender', [GoogleAuthController::class, 'callbackTender'])
+//     ->name('google.callbackTender'); // Callback za Drive tender
 
 // -----------------------
 // GOOGLE GMAIL - USER
 // -----------------------
-Route::get('/google/redirect-user', [GoogleOAuthController::class, 'redirect'])
-    ->name('google.redirectUser'); // Pokreće auth flow za Gmail korisnika
+// Route::get('/google/redirect-user', [GoogleOAuthController::class, 'redirect'])
+//     ->name('google.redirectUser'); // Pokreće auth flow za Gmail korisnika
 
-Route::get('/google/callback-user', [GoogleOAuthController::class, 'callback'])
-    ->name('google.callbackUser'); // Callback za Gmail korisnika
+// Route::get('/google/callback-user', [GoogleOAuthController::class, 'callback'])
+//     ->name('google.callbackUser'); // Callback za Gmail korisnika
 
-Route::get('/admin/users/', [UserRoleController::class, 'index'])
-    ->middleware(['auth', 'verified'])
-    ->name('admin.users.index');
+// Route::get('/admin/users/', [UserRoleController::class, 'index'])
+//     ->middleware(['auth', 'verified'])
+//     ->name('admin.users.index');
 
 Route::post('/admin/users/{user}/roles', [UserRoleController::class, 'updateRoles'])
     ->name('admin.users.updateRoles');
@@ -149,8 +147,8 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/projects/{project}', [ProjectController::class, 'show'])->name('projects.show');
 
-    Route::get('/projects/{project}/root', [ProjectController::class, 'rootFolders'])
-        ->name('projects.root');
+    // Route::get('/projects/{project}/root', [ProjectController::class, 'rootFolders'])
+    //     ->name('projects.root');
 
     Route::get('/panel/{project}/folders', [PanelDocumentController::class, 'rollesFolders'])
         ->name('roles.folders.root');
@@ -164,12 +162,6 @@ Route::middleware('auth')->group(function () {
     Route::get('/tenders/{tender}/folder/{path?}', [TenderController::class, 'folder'])
         ->where('path', '.*')
         ->name('tender.folder');
-
-    Route::post('/google/auth', [GoogleAuthController::class, 'redirectTender'])->name('google.tender');
-    Route::get('/google/callback', [GoogleAuthController::class, 'callbackTender'])->name('google.callbackTender');
-
-    Route::get('/google/authUser', [GoogleAuthController::class, 'redirectUser'])->name('google.user');
-    Route::get('/google/callbackOut', [GoogleAuthController::class, 'callbackUser'])->name('google.callbackOut');
 
     Route::get('/projects/{project}/download/{path}', [ProjectController::class, 'download'])
         ->where('path', '.*')
@@ -282,12 +274,6 @@ Route::middleware(['auth'])->group(function () {
     )->name('poslovni-partner.panel');
 });
 
-Route::get('/project/{project}/callback', [GoogleAuthController::class, 'projectCallback'])
-    ->name('project.callback');
-
-Route::get('/project/{project}/authorize', [GoogleAuthController::class, 'authorizeProject'])
-    ->name('project.authorize');
-
 Route::post('partner/{partner}/kontakt', [PoslovniPartnerController::class, 'dodajKontakt'])
     ->name('partner.kontakt.store');
 
@@ -313,3 +299,4 @@ Route::post('/tender-ponuda/update-status', [TenderController::class, 'updatePon
 
 
 require __DIR__ . '/auth.php';
+require __DIR__.'/google.php';
