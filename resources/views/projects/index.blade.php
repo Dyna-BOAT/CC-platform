@@ -44,7 +44,7 @@
             @endif
         </p>
         <!-- Dugme za autorizaciju -->
-        <a href="{{ route('project.authorize', $project) }}" class="btn btn-primary btn-sm">
+        <a href="{{ route('authorizeProject', $project) }}" class="btn btn-primary btn-sm">
             @if($project->google_refresh_token)
                 Ponovo autorizuj
             @else
