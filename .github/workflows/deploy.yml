@@ -3,7 +3,7 @@ name: Deploy Laravel App
 on:
   push:
     branches:
-      - prod  # ili master, branch koji deploy-uješ
+      - prod
 
 jobs:
   deploy:
@@ -17,14 +17,6 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
-          extensions: mbstring, bcmath, pcntl, pdo, curl, zip, gd
-          coverage: none
-
-      # - name: Install dependencies
-      #   run: composer install --no-dev --prefer-dist --optimize-autoloader
-
-      - name: Copy .env file
-        run: scp -o StrictHostKeyChecking=no .env ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:${{ secrets.SSH_PATH }}/.env
 
       - name: Deploy via SSH
         uses: appleboy/ssh-action@v0.1.7
@@ -36,10 +28,3 @@ jobs:
           script: |
             cd ${{ secrets.SSH_PATH }}
             git pull origin prod
-            # composer install --no-dev --optimize-autoloader
-            # php artisan migrate --force
-            # php artisan config:cache
-            # php artisan route:cache
-            # php artisan view:cache
-            # # opcionalno: restart queue/workers
-            # php artisan queue:restart
