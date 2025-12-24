@@ -79,7 +79,7 @@
                     <a href="{{ route('finances.finansijskiPresek', $project->id) }}" class="btn btn-outline-success btn-sm"><small>Finansije</small></a>
                     @endif
                     <!-- Dokumentacija -->
-                    <a href="{{ route('projects.show', $project) }}" class="btn btn-outline-primary btn-sm">Dokumentacija</a>
+                    <a href="{{ route('project.auth', $project) }}" class="btn btn-outline-primary btn-sm">Dokumentacija</a>
                     
                     <!-- Admin dugmići -->
                     @if(auth()->user()->hasAnyRole(['admin','superadmin']))
