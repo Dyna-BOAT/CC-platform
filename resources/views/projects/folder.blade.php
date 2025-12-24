@@ -271,9 +271,9 @@
             </table>
         </div>
         <!-- Dokumenti -->
+        @if($documents && count($documents) > 0)
         <div id="filesContainer" class="col-md-4" style="float:left; background-color:darkgrey; padding:15px; border-radius:5px; margin-left:20px; width:30%;">
             <h6 class="mt-4 mb-2">📄 Dokumenta</h6>
-            @if($documents && count($documents) > 0)
             <div class="">
                 @foreach($documents as $document)
                 @if(!empty($document['link']))
@@ -305,10 +305,8 @@
                 @endif
                 @endforeach
             </div>
-            @else
-            <p class="text-muted">Nema dokumenata u ovom folderu.</p>
-            @endif
         </div>
+        @endif
     </div>
     @push('scripts')
     <script>
