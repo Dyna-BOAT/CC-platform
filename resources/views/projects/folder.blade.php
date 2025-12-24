@@ -190,7 +190,7 @@
         </div>
         @endif
     </div>
-    <div style="overflow:hidden">
+    <div class="container" style="overflow:hidden">
         <!-- Folderi -->
         <div id="foldersContainer" class="col-md-8" style="float:left">
             @php
