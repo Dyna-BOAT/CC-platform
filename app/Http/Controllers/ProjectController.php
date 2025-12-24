@@ -350,7 +350,7 @@ class ProjectController extends Controller
         $disk = (new \App\Http\Adapter\ProjectStorage())->getDiskForProject($project);
         
         $dbFolders = $project->folders()->with(['roles', 'alarms', 'structureFolder'])->get();
-dd($dbFolders);
+dd($disk);
         $currentPath = ''; // root
         $cacheKey = "project:{$project->id}:folder:root";
 
