@@ -50,18 +50,19 @@
                         </small>
                     </td>
 
-                    <td>
+                    <a href="{{ $file['link'] }}" target="_blank"
+                     class="d-block text-truncate text-decoration-none"
+                        data-bs-toggle="tooltip"
+                        title="{{ $file['name'] }}">
+                        <td>
                         @if(!empty($folder['documents']))
                         @foreach($folder['documents'] as $file)
-                        <a href="{{ $file['link'] }}" target="_blank"
-                            class="d-block text-truncate text-decoration-none"
-                            data-bs-toggle="tooltip"
-                            title="{{ $file['name'] }}">
-                            📄 {{ $file['name'] }}
-                        </a>
+                       
+                        📄 {{ $file['name'] }}
                         @endforeach
                         @endif
-                    </td>
+                        </td>
+                    </a>
 
                     <td class="text-end">
                         @if(auth()->user()->hasRole(['superadmin', 'admin']))
@@ -99,30 +100,29 @@
             @foreach($documents as $document)
             @if(!empty($document['link']))
             <div class="">
-                <a href="{{ $document['link'] }}" target="_blank"
-                    class="text-decoration-none text-truncate d-block">
-                    <div class="card shadow-sm d-flex flex-row align-items-center p-2"
-                        data-bs-toggle="tooltip" title="{{ $document['name'] }}">
-                        <div class="fs-4 me-2">📄</div>
-                        <div class="flex-grow-1">
+                <div class="card shadow-sm d-flex flex-row align-items-center p-2"
+                    data-bs-toggle="tooltip" title="{{ $document['name'] }}">
+                    <div class="fs-4 me-2">📄</div>
+                    <div class="flex-grow-1">
+                        <a href="{{ $document['link'] }}" target="_blank"
+                            class="text-decoration-none text-truncate d-block">
                             {{ $document['name'] }}
-                        </div>
-
+                        </a>
                     </div>
-                </a>
-                @if(auth()->user()->hasRole(['superadmin', 'admin']))
-                <form method="POST" action="{{ route('delete.file') }}" class="ms-2">
-                    @csrf
-                    <input type="hidden" name="file_id" value="{{ $document['id'] }}">
-                    <input type="hidden" name="project_id" value="{{ $project->id }}">
-                    <input type="hidden" name="current_path" value="{{ url()->current() }}">
-                    <button type="submit" class="btn btn-sm btn-outline-danger"
-                        data-bs-toggle="tooltip" title="Obriši dokument"
-                        onclick="return confirm('Da li ste sigurni da želite da obrišete fajl {{ $document['name'] }}?');">
-                        ✖
-                    </button>
-                </form>
-                @endif
+                    @if(auth()->user()->hasRole(['superadmin', 'admin']))
+                    <form method="POST" action="{{ route('delete.file') }}" class="ms-2">
+                        @csrf
+                        <input type="hidden" name="file_id" value="{{ $document['id'] }}">
+                        <input type="hidden" name="project_id" value="{{ $project->id }}">
+                        <input type="hidden" name="current_path" value="{{ url()->current() }}">
+                        <button type="submit" class="btn btn-sm btn-outline-danger"
+                            data-bs-toggle="tooltip" title="Obriši dokument"
+                            onclick="return confirm('Da li ste sigurni da želite da obrišete fajl {{ $document['name'] }}?');">
+                            ✖
+                        </button>
+                    </form>
+                    @endif
+                </div>
             </div>
             @endif
             @endforeach
