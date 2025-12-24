@@ -27,7 +27,7 @@
 @endif
 <div class="container" style="overflow:hidden">
     <!-- Folderi -->
-    <div id="foldersContainer" class="col-md-8" style="float:left">
+    <div id="foldersContainer" class="col-md-12" style="float:left">
         @php
             $rootFolders = collect($folders)->sortBy('name')->values()->all();
         @endphp
@@ -93,7 +93,7 @@
 
     <!-- Dokumenti -->
     @if($documents && count($documents) > 0)
-    <div id="filesContainer" class="col-md-4" style="float:left; background-color:darkgrey; padding:15px; border-radius:5px; margin-left:20px; width:30%;">
+    <div id="filesContainer" class="col-md-12" style="float:left; background-color:darkgrey; padding:15px; border-radius:5px; margin-left:20px; width:30%;">
         <h6 class="mt-4 mb-2">📄 Dokumenta</h6>
         <div class="">
             @foreach($documents as $document)
