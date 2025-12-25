@@ -55,7 +55,7 @@
             <tr>
                 <!-- <td>{{ $ponuda->id }}</td> -->
                 <td>{{ $ponuda->poslovniPartner->naziv ?? '-' }}</td>
-                <td>{{ $ponuda->created_at->format('d-m-Y') ?? '-' }}</td>
+                <td>{{ $ponuda->created_at->format('d.m.Y') ?? '-' }}</td>
                 <td>
                     @if($ponuda->ponuda_odbijena == 'da')
                     <span class="badge bg-danger">Da</span>
