@@ -33,6 +33,7 @@ class UgovorInvestitor extends Model
         'zavrsne_odredbe',
         'pocetak',
         'kraj',
+        'valuta',
         'valuta_placanja',
         'ugovor_dokument_google_file_id'
     ];
