@@ -10,7 +10,7 @@
         </button>
         <button type="button" class="btn btn-sm btn-warning btn-outline-dark col-md-6" style="float:left" data-bs-toggle="modal"
             data-bs-target="#alarmModalFolder">
-            <small style="font-weight:500;">Napravi folder 📁</small>
+            <small style="font-weight:500;">Napravi folder <span>📁</span></small>
         </button>
     </div>
 </div>
