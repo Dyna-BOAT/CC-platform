@@ -2,13 +2,13 @@
 @include('layouts.navigation')
 
 @section('content')
-<div class="container mt-4">
+<div class="container">
 
     <!-- Filter Forma -->
-    <div class="card mb-4">
-        <div class="card-body p-2">
+    <div class="card">
+        <div class="p-2">
             <form method="GET" action="{{ route('analiza.ponuda', $tender->id) }}" class="row g-3">
-                <div class="col-md-4">
+                <div class="col-md-10">
                     <label for="grupa" class="form-label">Filtriraj po grupi radova</label>
                     <select name="grupa" id="grupa" class="form-select">
                         <option value="">Sve grupe</option>
@@ -19,7 +19,7 @@
                     </select>
                 </div>
                 <div class="col-md-2 d-flex align-items-end">
-                    <button type="submit" class="btn btn-sm btn-outline-dark">Filtriraj</button>
+                    <button type="submit" class="col-md-12 btn btn-outline-dark">Filtriraj</button>
                 </div>
             </form>
         </div>
