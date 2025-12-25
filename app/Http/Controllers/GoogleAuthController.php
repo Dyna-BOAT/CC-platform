@@ -334,8 +334,17 @@ class GoogleAuthController extends Controller
                 'webViewLink' => $file->webViewLink,
             ]);
         }
+        return response()->json([
+            'success' => true,
+            'message' => 'Fajl je uspešno uploadovan.',
+            'file' => [
+                'id' => $file->id,
+                'name' => $file->name,
+                'link' => $file->webViewLink,
+            ]
+        ]);
 
-        return redirect()->back()->with('success', 'Dokument uspešno dodat!');
+        // return redirect()->back()->with('success', 'Dokument uspešno dodat!');
     }
 
 
