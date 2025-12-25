@@ -148,15 +148,14 @@
     .analiza-checkbox, .odobrena-checkbox {
         transform: scale(1.5);
         margin: 0 10px;
-        accent-color: #007bff;
+        accent-color: #28a745;
+        border: 2px solid #007bff;
     }
     .analiza-checkbox:checked {
-        background-color: #28a745;
-        border-color: #28a745;
+        accent-color: #28a745;
     }
     .odobrena-checkbox:checked {
-        background-color: #dc3545;
-        border-color: #dc3545;
+        accent-color: #dc3545;
     }
 </style>
 @endsection
