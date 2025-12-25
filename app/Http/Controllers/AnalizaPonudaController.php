@@ -65,7 +65,7 @@ class AnalizaPonudaController extends Controller
                 'grupa_radova_id' => $grupa ? $grupa->id : null,
             ]);
 
-            $analizaFile->ponude()->sync($ponudeIds);
+            // Removed sync to ponude, will be done via linkAnalizaPonuda
         }
 
         return back()->with('success', 'Analiza uploadovana i ponude povezane.');
@@ -110,5 +110,57 @@ class AnalizaPonudaController extends Controller
         }
 
         return back()->with('success', 'Ponude odobrene.');
+    }
+
+    public function linkAnalizaPonuda(Request $request, $tenderId, $grupaRadova = null)
+    {
+        $documentIds = $request->input('analiza_files', []);
+        $odobrenaDocumentId = $request->input('odobrena_document');
+        if ($odobrenaDocumentId == 0) {
+            $odobrenaDocumentId = null;
+        }
+
+        // Link analiza to ponude
+        $ponudeIds = \App\Models\PonudaDokument::whereIn('id', $documentIds)->pluck('lista_ponuda_id')->unique();
+        $analizaFiles = AnalizaFile::where('tender_id', $tenderId)
+            ->when($grupaRadova, fn($q) => $q->where('grupa_radova_id', $grupaRadova), fn($q) => $q->whereNull('grupa_radova_id'))
+            ->get();
+        foreach ($analizaFiles as $analizaFile) {
+            $analizaFile->ponude()->sync($ponudeIds);
+        }
+
+        // Handle odobrenje
+        if ($odobrenaDocumentId) {
+            // Find the plan for the grupa
+            $plan = \App\Models\PlanUgovaranja::whereHas('project', fn($q) => $q->where('tender_id', $tenderId))
+                ->where('grupa_radova_id', $grupaRadova == 0 ? null : $grupaRadova)
+                ->first();
+
+            if ($plan) {
+                $plan->update(['odobrena_document_id' => $odobrenaDocumentId]);
+            }
+
+            // Reset finalna for ponude in the grupa
+            $ponudeInGrupa = ListaPonuda::where('tender_id', $tenderId)
+                ->where('grupa_radova_id', $grupaRadova == 0 ? null : $grupaRadova)
+                ->pluck('id');
+
+            ListaPonuda::whereIn('id', $ponudeInGrupa)->update(['finalna' => 'ne', 'odobrio_user_id' => null]);
+
+            // Reset approved for documents in the grupa
+            \App\Models\PonudaDokument::whereHas('ponuda', function($q) use ($tenderId, $grupaRadova) {
+                $q->where('tender_id', $tenderId)
+                  ->where('grupa_radova_id', $grupaRadova == 0 ? null : $grupaRadova);
+            })->update(['approved' => false]);
+
+            // Set approved
+            \App\Models\PonudaDokument::where('id', $odobrenaDocumentId)->update(['approved' => true]);
+            $document = \App\Models\PonudaDokument::find($odobrenaDocumentId);
+            if ($document) {
+                ListaPonuda::where('id', $document->lista_ponuda_id)->update(['finalna' => 'yes', 'odobrio_user_id' => auth()->id()]);
+            }
+        }
+
+        return back()->with('success', 'Analiza i odobrenje sačuvani.');
     }
 }

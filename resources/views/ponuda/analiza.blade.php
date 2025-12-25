@@ -27,7 +27,7 @@
 
             <div class="card-body p-0">
                 <!-- Forma za submit odobrenih fajlova -->
-                <form method="POST" action="{{ route('ponude.odobri', [$tender->id, $grupa?->id ?? 0]) }}">
+                <form method="POST" action="{{ route('link.analiza.ponuda', [$tender->id, $grupaId ?? null]) }}">
                     @csrf
                     <table class="table table-bordered m-0">
                         <thead class="table-secondary">
@@ -46,7 +46,7 @@
                                     @if($ponuda->documents->count())
                                         <ul class="list-unstyled m-0 p-0">
                                             @foreach($ponuda->documents as $doc)
-                                            <li class="d-flex justify-content-between align-items-center mb-1 {{ $grupaAnaliza->isNotEmpty() ? 'analyzed' : '' }} {{ $ponuda->finalna === 'da' ? 'approved' : '' }}">
+                                            <li class="d-flex justify-content-between align-items-center mb-1 {{ $ponuda->analizaFiles->isNotEmpty() ? 'analyzed' : '' }} {{ $ponuda->finalna === 'yes' ? 'approved' : '' }}">
                                                 <div class="d-flex align-items-center gap-2">
                                                     <!-- Checkbox za analizu -->
                                                     <input type="checkbox" class="form-check-input analiza-checkbox" 
