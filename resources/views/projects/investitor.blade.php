@@ -4,20 +4,20 @@
 @section('content')
 <div class="container">
     <h5>Ugovor - Investitor – projekat: #{{ $projectId }}</h5>
-    <div class="mt-4">
-        <button
-            class="btn btn-sm btn-primary">
-        💾 Sačuvaj
-        </button>
-        <!-- <button class="btn btn-primary">Sačuvaj ugovor</button> -->
-    </div>
+   
     <form method="POST"
           action="{{ route('ugovor-investitor.update', $projectId) }}"
           enctype="multipart/form-data">
         @csrf
         <div class="d-flex justify-content-between align-items-center mb-3 sticky-top bg-white py-2"
             style="z-index: 100; border-bottom: 1px solid #eee;">
-        
+            <div class="mt-4">
+                <button
+                    class="btn btn-sm btn-primary">
+                💾 Sačuvaj
+                </button>
+                <!-- <button class="btn btn-primary">Sačuvaj ugovor</button> -->
+            </div>
             <div class="d-flex gap-2">
                 @if($ugovor)
                 <a href="{{ route('anex-ugovor-investitor', $project->id) }}" 
