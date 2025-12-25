@@ -117,8 +117,9 @@
 
                     <table class="table table-borderless mt-3">
                         <tr>
+                            <td></td>
                             @if($grupaAnaliza->isNotEmpty())
-                            <td colspan="2" class="text-center">
+                            <td class="text-center">
                                 <strong>Postojeći analiza fajlovi:</strong>
                                 <ul class="list-unstyled d-inline-block text-start">
                                     @foreach($grupaAnaliza as $analiza)
@@ -131,15 +132,13 @@
                                 </ul>
                             </td>
                             @else
-                            <td colspan="2"></td>
+                            <td></td>
                             @endif
                             <td>
                                 <div class="d-flex justify-content-between">
-                                    @if($grupa)
                                     <button type="button" class="btn btn-sm btn-outline-dark" data-bs-toggle="modal" data-bs-target="#uploadAnalizaModal{{ $grupaId }}">
                                         Upload analiza
                                     </button>
-                                    @endif
                                     <button type="submit" class="btn btn-sm btn-success">
                                         Sačuvaj odobrenu ponudu
                                     </button>
