@@ -104,7 +104,7 @@
         <div class="container bg-light border-bottom">
             <nav aria-label="breadcrumb">
                 <ol class="breadcrumb mb-0">
-                    <li class="breadcrumb-item active" aria-current="page">Analiza ponuda - Tender: {{ $tender->naziv ?? 'Tender ' . $tender->id }}</li>
+                    <li class="breadcrumb-item active" aria-current="page"><h5>Analiza ponuda - Tender: {{ $tender->naziv ?? 'Tender ' . $tender->id }}</h5></li>
                 </ol>
             </nav>
         </div>
