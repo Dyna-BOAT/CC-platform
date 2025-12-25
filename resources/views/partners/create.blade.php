@@ -3,7 +3,7 @@
 
 @section('content')
 <div class="container">
-    <h1>Dodaj Novog Poslovnog Partnera</h1>
+    <h6>Dodaj Novog Poslovnog Partnera</h6>
     <form method="POST" action="{{ route('partners.store') }}">
         @csrf
         <div class="form-group">
@@ -39,7 +39,7 @@
                 <option value="dobavljac">Dobavljač</option>
             </select>
         </div>
-        <button type="submit" class="btn btn-primary">Sačuvaj</button>
+        <button type="submit" class="btn btn-outline-dark mt-1"><small>Sačuvaj</small></button>
     </form>
 </div>
 @endsection
