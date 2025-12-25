@@ -13,7 +13,6 @@ class UgovorInvestitorController extends Controller
     public function index($projectId)
     {
         $project = Project::with('ugovorInvestitora')->find($projectId);
-
         $ugovor = UgovorInvestitor::with('poslovniPartner')
             ->where('project_id', $projectId)
             ->first();
@@ -28,7 +27,6 @@ class UgovorInvestitorController extends Controller
         $ugovor = UgovorInvestitor::firstOrNew([
             'project_id' => $projectId
         ]);
-
         $ugovor->fill([
             'poslovni_partner_id' => $request->input('ugovor.poslovni_partner_id'),
             'vrednost_ugovora'    => $request->input('ugovor.vrednost_ugovora'),
@@ -38,14 +36,11 @@ class UgovorInvestitorController extends Controller
             'kraj'                => $request->input('ugovor.kraj'),
             'valuta_placanja'     => $request->input('ugovor.valuta_placanja'),
         ]);
-
-        // 3. Upload ugovora (ako postoji)
+ 
         if ($request->hasFile('ugovor.dokument')) {
             $googleController = new \App\Http\Controllers\GoogleAuthController();
-
             $file = $request->file('ugovor.dokument');
             $drivePath = '000 Administracija/040 Ugovori/Investitor';
-
             $uploadedFile = $googleController->upload(
                 Project::findOrFail($projectId),
                 $request,
@@ -54,7 +49,6 @@ class UgovorInvestitorController extends Controller
                 null,
                 $drivePath
             );
-            // dd($uploadedFile);
 
             $ugovor->ugovor_dokument_google_file_id = $uploadedFile['id'];
         }
@@ -62,34 +56,27 @@ class UgovorInvestitorController extends Controller
         $ugovor->save();
 
         $syncData = [];
-
         foreach ($request->input('grupe_radova', []) as $item) {
             if (empty($item['grupa_radova_id'])) {
                 continue;
             }
-
             $syncData[(int) $item['grupa_radova_id']] = [
                 'vrsta_radova_id' => $item['vrsta_radova_id'] ?: null,
                 'napomena'       => $item['napomena'] ?? null,
             ];
         }
-
         $ugovor->grupeRadova()->sync($syncData);
 
         return redirect()->back()->with('success', 'Ugovor uspešno sačuvan.');
     }
 
-
     public function updateAnex(Request $request, $ugovorId)
     {
-        // Nađi osnovni ugovor
         $ugovor = UgovorInvestitor::findOrFail($ugovorId);
 
-        // Nađi ili kreiraj anex ugovor
         $anex = \App\Models\AnexUgovorInvestitor::firstOrCreate(
             ['ugovor_id' => $ugovor->id], // kriterijum pretrage
             [
-                // default vrednosti ako se kreira novi
                 'vrednost_ugovora' => $request->input('anex.vrednost_ugovora', 0),
                 'predmet_ugovora' => $request->input('anex.predmet_ugovora', ''),
                 'uslovi_placanja' => $request->input('anex.uslovi_placanja', ''),
@@ -99,7 +86,6 @@ class UgovorInvestitorController extends Controller
             ]
         );
 
-        // Update polja u svakom slučaju
         $anex->fill([
             'vrednost_ugovora' => $request->input('anex.vrednost_ugovora'),
             'predmet_ugovora' => $request->input('anex.predmet_ugovora'),
@@ -109,7 +95,6 @@ class UgovorInvestitorController extends Controller
             'valuta_placanja' => $request->input('anex.valuta_placanja'),
         ]);
 
-        // Upload fajla ako postoji
         if ($request->hasFile('anex.dokument')) {
             $file = $request->file('anex.dokument');
             $path = $file->store('anexi', 'public');
@@ -118,7 +103,6 @@ class UgovorInvestitorController extends Controller
 
         $anex->save();
 
-        // Čuvanje grupa radova ako ih ima
         if ($request->has('grupe_radova')) {
             foreach ($request->input('grupe_radova') as $data) {
                 $anex->grupeRadova()->updateOrCreate(
