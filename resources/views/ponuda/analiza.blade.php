@@ -19,7 +19,7 @@
                     </select>
                 </div>
                 <div class="col-md-2 d-flex align-items-end">
-                    <button type="submit" class="btn btn-primary">Filtriraj</button>
+                    <button type="submit" class="btn btn-sm btn-outline-dark">Filtriraj</button>
                 </div>
             </form>
         </div>
