@@ -34,7 +34,7 @@
     @foreach($ponude->groupBy('grupa_radova_id') as $grupaId => $grupaPonude)
         @php
             $grupa = $grupeRadova->firstWhere('id', $grupaId);
-            $grupaAnaliza = $grupaPonude->flatMap->analizaFiles->unique('id');
+            $grupaAnaliza = $analizaFiles[$grupaId] ?? collect();
             $planItem = $planItems->firstWhere('grupa_radova_id', $grupaId);
             $currentOdobrena = $planItem ? $planItem->odobrena_document_id : null;
         @endphp

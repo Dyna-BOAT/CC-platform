@@ -34,10 +34,11 @@ class AnalizaPonudaController extends Controller
         $tender = Tender::find($tenderId);
         $grupeRadova = GrupaRadova::all();
         $vrstaRadova = VrstaRadova::all();       
+        $analizaFiles = \App\Models\AnalizaFile::where('tender_id', $tenderId)->get()->groupBy('grupa_radova_id');
         $planItems = \App\Models\PlanUgovaranja::whereHas('project', fn($q) => $q->where('tender_id', $tenderId))->get();
         // $ponude = ListaPonuda::all();
         // dd($ponude);
-        return view('ponuda.analiza', compact('ponude', 'tender', 'poslovniPartneri', 'grupeRadova', 'vrstaRadova', 'planItems'));
+        return view('ponuda.analiza', compact('ponude', 'tender', 'poslovniPartneri', 'grupeRadova', 'vrstaRadova', 'analizaFiles', 'planItems'));
     }
     public function showUploadForm(Tender $tender, GrupaRadova $grupaRadova)
     {
