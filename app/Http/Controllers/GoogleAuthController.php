@@ -334,11 +334,11 @@ class GoogleAuthController extends Controller
             'success' => 'Dokument uspešno dodat!',
         ];
 
-        if (request()->wantsJson()) {
-            return response()->json($fileData);
-        }
+        // if (request()->wantsJson()) {
+        // }
+        return response()->json($fileData);
 
-        return redirect()->back()->with('success', 'Dokument uspešno dodat!')->with('file', $fileData);
+        // return redirect()->back()->with('success', 'Dokument uspešno dodat!')->with('file', $fileData);
     }
 
     private static function getOrCreateFolder(Google_Service_Drive $service, string $path, string $parentId = 'root')
