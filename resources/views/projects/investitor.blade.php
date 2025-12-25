@@ -4,7 +4,13 @@
 @section('content')
 <div class="container">
     <h5>Ugovor - Investitor – projekat: #{{ $projectId }}</h5>
-
+    <div class="mt-4">
+        <button
+            class="btn btn-sm btn-primary">
+        💾 Sačuvaj
+        </button>
+        <!-- <button class="btn btn-primary">Sačuvaj ugovor</button> -->
+    </div>
     <form method="POST"
           action="{{ route('ugovor-investitor.update', $projectId) }}"
           enctype="multipart/form-data">
@@ -13,10 +19,12 @@
             style="z-index: 100; border-bottom: 1px solid #eee;">
         
             <div class="d-flex gap-2">
+                @if($ugovor)
                 <a href="{{ route('anex-ugovor-investitor', $project->id) }}" 
                 class="btn btn-sm btn-outline-primary mb-3">
-                ➕ AneksDodaj / Uredi aneks ugovora
+                ➕ Aneks dodaj / Uredi aneks ugovora
                 </a>
+                @endif
             </div>
         </div>
 
@@ -157,18 +165,10 @@
 
                 <button type="button"
                         id="add-grupa"
-                        class="btn btn-secondary mt-2">
+                        class="btn btn-sm btn-secondary mt-2">
                     Dodaj grupu
                 </button>
             </div>
-        </div>
-
-        <div class="mt-4">
-            <button
-                class="btn btn-sm btn-primary">
-            💾 Sačuvaj
-            </button>
-            <!-- <button class="btn btn-primary">Sačuvaj ugovor</button> -->
         </div>
     </form>
 </div>
