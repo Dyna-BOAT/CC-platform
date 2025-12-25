@@ -12,7 +12,8 @@ class PoslovniPartner extends Model
         'pib',
         'identifikacioni_broj',
         'mesto',
-        'drzava'
+        'drzava',
+        'tip'
     ];
 
     public function ugovoriInvestitora()
@@ -51,23 +52,27 @@ class PoslovniPartner extends Model
     }
     public function ponudeKooperant()
     {
-        return PonudaDokument::whereHas('ponuda', function ($q) {
-            $q->whereHas('planUgovaranja', function ($q2) {
-                $q2->where('kooperant', $this->id);
-            });
-        });
+        return $this->hasManyThrough(
+            \App\Models\PonudaDokument::class, // finalni model
+            \App\Models\PlanUgovaranja::class, // posredni model
+            'kooperant',   // foreign key u plan_ugovaranja koji pokazuje na poslovnog partnera
+            'lista_ponuda_id', // foreign key u PonudaDokument koji pokazuje na ListaPonuda (može trebati prilagoditi)
+            'id',          // local key u PoslovniPartner
+            'id'           // local key u PlanUgovaranja
+        );
     }
 
     // Broj ukupnih i odobrenih ponuda
-    public function ponudeStatistika()
-    {
-        $ponude = $this->ponudeKooperant()->get();
-        return [
-            'total' => $ponude->count(),
-            'approved' => $ponude->where('approved', true)->count(),
-            'odobrene_vrednost' => $ponude->where('approved', true)->sum('vrednost_radova') // ako postoji polje vrednost_radova
-        ];
-    }
+public function ponudeStatistika()
+{
+    $ponude = $this->ponudeKooperant()->get();
+
+    return [
+        'total' => $ponude->count(),
+        'approved' => $ponude->where('approved', true)->count(),
+        'odobrene_vrednost' => $ponude->where('approved', true)->sum('vrednost'), // polje vrednost
+    ];
+}
 
     // Period ugovorenih radova
     public function ugovoreniPeriod()

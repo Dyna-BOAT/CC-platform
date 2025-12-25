@@ -268,6 +268,9 @@ Route::get('/anex-ugovor-investitor/{projectId}', [AnexUgovorInvestitorControlle
 Route::post('/anex-ugovor-investitor-post', [AnexUgovorInvestitorController::class, 'update'])->name('anex-ugovor-investitor.update');
 
 Route::middleware(['auth'])->group(function () {
+    Route::get('/partners', [PoslovniPartnerController::class, 'index'])->name('partners.index');
+    Route::get('/partners/create', [PoslovniPartnerController::class, 'create'])->name('partners.create');
+    Route::post('/partners', [PoslovniPartnerController::class, 'store'])->name('partners.store');
     Route::get(
         '/poslovni-partner/{partner}',
         [PoslovniPartnerController::class, 'panel']
