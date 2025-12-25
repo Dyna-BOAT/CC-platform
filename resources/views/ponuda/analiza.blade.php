@@ -4,6 +4,27 @@
 @section('content')
 <div class="container mt-4">
 
+    <!-- Filter Forma -->
+    <div class="card mb-4">
+        <div class="card-body">
+            <form method="GET" action="{{ route('analiza.ponuda', $tender->id) }}" class="row g-3">
+                <div class="col-md-4">
+                    <label for="grupa" class="form-label">Filtriraj po grupi radova</label>
+                    <select name="grupa" id="grupa" class="form-select">
+                        <option value="">Sve grupe</option>
+                        <option value="null" {{ request('grupa') == 'null' ? 'selected' : '' }}>Nema kategorije</option>
+                        @foreach($grupeRadova as $grupa)
+                            <option value="{{ $grupa->id }}" {{ request('grupa') == $grupa->id ? 'selected' : '' }}>{{ $grupa->sifra }} - {{ $grupa->naziv }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary">Filtriraj</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- GRUPISANE PONUDE PO GRUPAMA RADOVA -->
     @foreach($ponude->groupBy('grupa_radova_id') as $grupaId => $grupaPonude)
         @php

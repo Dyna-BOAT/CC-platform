@@ -21,11 +21,16 @@ class AnalizaPonudaController extends Controller
         // dd($podPozicija);
         $poslovniPartneri = PoslovniPartner::all();
         // dd($poslovniPartneri);
-        $ponude = ListaPonuda::where('tender_id', $tenderId)
+        $query = ListaPonuda::where('tender_id', $tenderId)
             ->with('project', 'poslovniPartner', 'user', 'planUgovaranja', 'documents', 'odobrioUser', 'analizaFiles')
             // ->with('project', 'poslovniPartner', 'user', 'planUgovaranja', 'evoluacije', 'dinamikaIzvodjenja')
-            ->orderBy('created_at', 'desc') // sortiranje od najnovijih
-            ->paginate(10);
+            ->orderBy('created_at', 'desc'); // sortiranje od najnovijih
+
+        if ($request->has('grupa') && $request->grupa != '') {
+            $query->where('grupa_radova_id', $request->grupa == 'null' ? null : $request->grupa);
+        }
+
+        $ponude = $query->paginate(10);
         $tender = Tender::find($tenderId);
         $grupeRadova = GrupaRadova::all();
         $vrstaRadova = VrstaRadova::all();       
