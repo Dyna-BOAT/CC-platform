@@ -8,12 +8,12 @@
     <div class="d-flex justify-content-between align-items-center mb-3">
         <!-- <h5 class="fw-bold">Tender: {{ $tender->name }}</h5> -->
 
-        <div>
-            <button class="btn btn-sm bg-warning btn-outline-dark me-2" data-bs-toggle="modal" data-bs-target="#createFolderModal">
-                <small>📁 Novi folder</small>
+        <div class="col-md-12 row">
+            <button class="col-md-6 btn btn-sm bg-warning btn-outline-dark" data-bs-toggle="modal" data-bs-target="#createFolderModal">
+                <small>Novi folder <span style="box-shadow: 0 0 2px rgba(0,0,0,0.8);">📁</span></small>
             </button>
-            <button class="btn btn-sm bg-warning btn-outline-dark" data-bs-toggle="modal" data-bs-target="#uploadFileModal">
-                <small>📄 Otpremi dokument</small>
+            <button class="col-md-6 btn btn-sm bg-warning btn-outline-dark" data-bs-toggle="modal" data-bs-target="#uploadFileModal">
+                <small>Otpremi dokument <span style="box-shadow: 0 0 2px rgba(0,0,0,0.8);">📄</span></small>
             </button>
         </div>
     </div>
