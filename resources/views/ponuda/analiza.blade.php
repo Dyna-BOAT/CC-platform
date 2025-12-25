@@ -83,9 +83,7 @@
                                             <a href="https://drive.google.com/file/d/{{ $doc->google_file_id }}/view" target="_blank">
                                                 {{ $doc->filename }}
                                             </a>
-                                            @if($grupaAnaliza->isNotEmpty())
-                                            <span class="badge bg-info">Analiziran</span>
-                                            @endif
+                                            <span class="badge bg-info badge-analiziran" style="display: none;">Analiziran</span>
                                             @if($doc->approved)
                                             <span class="badge bg-success">Odobren</span>
                                             @endif
@@ -198,4 +196,20 @@
         accent-color: grey;
     }
 </style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('.analiza-checkbox').forEach(function(checkbox) {
+        checkbox.addEventListener('change', function() {
+            var li = this.closest('li');
+            var badge = li.querySelector('.badge-analiziran');
+            if (this.checked) {
+                badge.style.display = 'inline';
+            } else {
+                badge.style.display = 'none';
+            }
+        });
+    });
+});
+</script>
 @endsection
