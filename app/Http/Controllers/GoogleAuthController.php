@@ -334,6 +334,7 @@ class GoogleAuthController extends Controller
             'success' => 'Dokument uspešno dodat!',
         ];
 
+        dd($fileData);
         if (request()->wantsJson()) {
             return response()->json($fileData);
         }
