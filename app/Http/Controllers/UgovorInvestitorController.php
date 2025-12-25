@@ -54,8 +54,9 @@ class UgovorInvestitorController extends Controller
                 null,
                 $drivePath
             );
+            // dd($uploadedFile);
 
-            $ugovor->ugovor_dokument_google_file_id = $uploadedFile->id;
+            $ugovor->ugovor_dokument_google_file_id = $uploadedFile['id'];
         }
 
         $ugovor->save();
