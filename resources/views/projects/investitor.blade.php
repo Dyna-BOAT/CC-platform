@@ -29,7 +29,7 @@
 
                     <div class="mb-2">
                         <label>Poslovni partner | Investitor</label>
-                        <select name="ugovor[poslovni_partner_id]" class="form-select">
+                        <select name="ugovor[poslovni_partner_id]" class="form-select select2">
                             @foreach(\App\Models\PoslovniPartner::all() as $partner)
                                 <option value="{{ $partner->id }}"
                                     @selected(($ugovor->poslovni_partner_id ?? null) == $partner->id)>
@@ -225,5 +225,14 @@
     });
 </script>
 @endpush
+
+<script>
+$(document).ready(function() {
+    $('.select2').select2({
+        placeholder: 'Izaberite poslovnog partnera',
+        allowClear: true
+    });
+});
+</script>
 
 @endsection
