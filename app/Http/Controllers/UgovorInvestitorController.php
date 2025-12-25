@@ -61,7 +61,7 @@ class UgovorInvestitorController extends Controller
                 continue;
             }
             $syncData[(int) $item['grupa_radova_id']] = [
-                'vrsta_radova_id' => $item['vrsta_radova_id'] ?: null,
+                'vrsta_radova_id' => $item['vrsta_radova_id'] ?? null,
                 'napomena'       => $item['napomena'] ?? null,
             ];
         }
