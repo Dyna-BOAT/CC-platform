@@ -172,8 +172,6 @@
         </div>
     </form>
 </div>
-
-{{-- SCRIPTS --}}
 @push('scripts')
 <script>
     let grupaIndex = {{ isset($ugovor) ? $ugovor->grupeRadova->count() : 0  }};
@@ -227,40 +225,5 @@
     });
 </script>
 @endpush
-<style>
-    .card {
-        font-size: 0.85rem;
-    }
 
-    .card h5 {
-        font-size: 0.95rem;
-        margin-bottom: .75rem;
-    }
-
-    .card h6 {
-        font-size: 0.85rem;
-        margin-bottom: .5rem;
-    }
-
-    label {
-        font-size: 0.75rem;
-        font-weight: 600;
-        margin-bottom: 2px;
-    }
-
-    .form-control,
-    .form-select {
-        font-size: 0.8rem;
-        padding: .25rem .5rem;
-    }
-
-    textarea.form-control {
-        min-height: 60px;
-    }
-
-    .btn-sm {
-        font-size: 0.7rem;
-        padding: .2rem .45rem;
-    }
-</style>
 @endsection

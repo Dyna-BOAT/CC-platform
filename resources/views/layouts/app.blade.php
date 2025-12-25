@@ -28,11 +28,6 @@
             startOnLoad: true
         });
     </script> -->
-    <style>
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-        }
-    </style>
     @stack('head')
 </head>
 
