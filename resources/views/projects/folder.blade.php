@@ -6,7 +6,7 @@
     <div class="col-md-12 mb-3" style="overflow:hidden">
         <button type="button" class="btn btn-sm btn-warning btn-outline-dark col-md-6" style="float:left" data-bs-toggle="modal"
             data-bs-target="#alarmModalDokument">
-            <small>Dodaj dokument 📄</small>
+            <small style="font-weight:400px;">Dodaj dokument 📄</small>
         </button>
         <button type="button" class="btn btn-sm btn-warning btn-outline-dark col-md-6" style="float:left" data-bs-toggle="modal"
             data-bs-target="#alarmModalFolder">
