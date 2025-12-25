@@ -104,8 +104,7 @@
         <div class="container bg-light border-bottom">
             <nav aria-label="breadcrumb">
                 <ol class="breadcrumb mb-0">
-                    <li class="breadcrumb-item"><a href="{{ route('dashboard') }}">Panel</a></li>
-                    <li class="breadcrumb-item active" aria-current="page">Analiza ponuda - {{ $tender->naziv ?? 'Tender ' . $tender->id }}</li>
+                    <li class="breadcrumb-item active" aria-current="page">Analiza ponuda - Tender: {{ $tender->naziv ?? 'Tender ' . $tender->id }}</li>
                 </ol>
             </nav>
         </div>
