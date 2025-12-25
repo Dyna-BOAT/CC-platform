@@ -329,22 +329,18 @@ class GoogleAuthController extends Controller
 
         if (request()->wantsJson()) {
             return response()->json([
-                'id' => $file->id,
-                'name' => $file->name,
-                'webViewLink' => $file->webViewLink,
+                'success' => true,
+                'message' => 'Fajl je uspešno uploadovan.',
+                'file' => [
+                    'id' => $file->id,
+                    'name' => $file->name,
+                    'link' => $file->webViewLink,
+                ]
             ]);
+        } else {
+            
+            return redirect()->back()->with('success', 'Dokument uspešno dodat!');
         }
-        return response()->json([
-            'success' => true,
-            'message' => 'Fajl je uspešno uploadovan.',
-            'file' => [
-                'id' => $file->id,
-                'name' => $file->name,
-                'link' => $file->webViewLink,
-            ]
-        ]);
-
-        // return redirect()->back()->with('success', 'Dokument uspešno dodat!');
     }
 
 
