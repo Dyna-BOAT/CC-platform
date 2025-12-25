@@ -81,12 +81,13 @@
                         </tbody>
                     </table>
 
-                    <div class="mt-3">
+
+                    <!-- <div class="mt-3">
                         <label>
-                            <input type="radio" name="odobrena_ponuda" value="0" {{ !$currentOdobrena ? 'checked' : '' }}>
+                            <input type="radio" name="odobrena_document" value="0" {{ !$currentOdobrena ? 'checked' : '' }}>
                             Ne odobri nijednu ponudu
                         </label>
-                    </div>
+                    </div> -->
 
                     <div class="mt-3 d-flex justify-content-between">
                         @if($grupaAnaliza->isNotEmpty())
