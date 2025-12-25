@@ -9,7 +9,7 @@ class PoslovniPartnerController extends Controller
 {
     public function index()
     {
-        $partners = PoslovniPartner::all();
+        $partners = PoslovniPartner::with('updatedBy')->get();
         return view('partners.index', compact('partners'));
     }
 
@@ -21,7 +21,7 @@ class PoslovniPartnerController extends Controller
     public function store(Request $request)
     {
         $request->validate([
-            'naziv' => 'required|string|max:255',
+            'naziv' => 'required|string|max:255|unique:poslovni_partners,naziv',
             'email' => 'nullable|email|max:255',
             'pib' => 'nullable|string|max:255',
             'identifikacioni_broj' => 'nullable|string|max:255',
@@ -30,9 +30,37 @@ class PoslovniPartnerController extends Controller
             'tip' => 'required|in:investitor,podizvodjac,dobavljac',
         ]);
 
-        PoslovniPartner::create($request->all());
+        $data = $request->all();
+        $data['user_id'] = auth()->id();
+
+        PoslovniPartner::create($data);
 
         return redirect()->route('partners.index')->with('success', 'Poslovni partner uspešno dodat!');
+    }
+
+    public function edit(PoslovniPartner $partner)
+    {
+        return view('partners.edit', compact('partner'));
+    }
+
+    public function update(Request $request, PoslovniPartner $partner)
+    {
+        $request->validate([
+            'naziv' => 'required|string|max:255|unique:poslovni_partners,naziv,' . $partner->id,
+            'email' => 'nullable|email|max:255',
+            'pib' => 'nullable|string|max:255',
+            'identifikacioni_broj' => 'nullable|string|max:255',
+            'mesto' => 'nullable|string|max:255',
+            'drzava' => 'nullable|string|max:255',
+            'tip' => 'required|in:investitor,podizvodjac,dobavljac',
+        ]);
+
+        $data = $request->all();
+        $data['user_id'] = auth()->id();
+
+        $partner->update($data);
+
+        return redirect()->route('partners.index')->with('success', 'Poslovni partner uspešno ažuriran!');
     }
     public function panel(PoslovniPartner $partner)
     {

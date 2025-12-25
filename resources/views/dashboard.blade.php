@@ -28,6 +28,11 @@
             Lista projekata
         </a>
         @endif
+        @if (Auth::user()->hasRole(['superadmin', 'admin']))
+        <a href="{{ route('partners.create') }}" class="btn btn-outline-dark mb-2 col-md-6">
+            Dodavanje Poslovnog Partnera
+        </a><br />
+        @endif
         @if (Auth::user()->hasRole(['superadmin', 'admin', 'izvrsni']))
         <a href="{{ route('finances.finansije') }}" class="btn btn-warning btn-outline-dark mb-2 col-md-6">
             Finansijski pregled
