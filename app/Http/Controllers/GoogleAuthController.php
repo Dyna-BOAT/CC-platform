@@ -22,7 +22,7 @@ use Illuminate\Support\Str;
 
 class GoogleAuthController extends Controller
 {
-    public function authorizeProject(Project $project)
+     public function authorizeProject(Project $project)
     {
         $client = new Google_Client();
         $client->setClientId($project->google_client_id);
@@ -327,19 +327,9 @@ class GoogleAuthController extends Controller
         $panelController = new ProjectController();
         $panelController->folder($project, $currentPath);
 
-        $fileData = [
-            'id' => $file->getId(),
-            'name' => $file->getName(),
-            'link' => $file->getWebViewLink(),
-            'success' => 'Dokument uspešno dodat!',
-        ];
-
-        // if (request()->wantsJson()) {
-        // }
-        return response()->json($fileData);
-
-        // return redirect()->back()->with('success', 'Dokument uspešno dodat!')->with('file', $fileData);
+        return $file;
     }
+
 
     private static function getOrCreateFolder(Google_Service_Drive $service, string $path, string $parentId = 'root')
     {
