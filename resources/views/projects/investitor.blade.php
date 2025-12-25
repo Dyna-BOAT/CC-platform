@@ -116,7 +116,7 @@
                             <div class="mb-2">
                                 <label>Grupa radova</label>
                                 <select name="grupe_radova[{{ $index }}][grupa_radova_id]"
-                                        class="form-select">
+                                        class="form-select select2">
                                     <option value="">-- izaberi --</option>
                                     @foreach($grupe as $g)
                                         <option value="{{ $g->id }}"
@@ -128,12 +128,12 @@
                             </div>
 
                             <div class="mb-2">
-                                <label>Vrsta radova</label>
-                                <select name="grupe_radova[{{ $index }}][vrsta_radova_id]"
-                                        class="form-select">
-                                    <option value="">-- izaberi --</option>
+                                <label>Vrsta radova (multi-select)</label>
+                                <select name="grupe_radova[{{ $index }}][vrste_radova][]"
+                                        class="form-select select2" multiple>
                                     @foreach($vrsta as $v)
                                         <option value="{{ $v->id }}"
+                                            data-grupa="{{ $v->grupa_radova_id ?? '' }}"
                                             @selected($v->id == $grupa->pivot->vrsta_radova_id)>
                                             {{ $v->naziv }}
                                         </option>
@@ -187,7 +187,7 @@
 
             <div class="mb-2">
                 <label>Grupa radova</label>
-                <select name="grupe_radova[new_${index}][grupa_radova_id]" class="form-select">
+                <select name="grupe_radova[new_${index}][grupa_radova_id]" class="form-select select2">
                     <option value="">-- izaberi --</option>
                     @foreach($grupe as $g)
                         <option value="{{ $g->id }}">{{ $g->naziv }}</option>
@@ -196,11 +196,10 @@
             </div>
 
             <div class="mb-2">
-                <label>Vrsta radova</label>
-                <select name="grupe_radova[new_${index}][vrsta_radova_id]" class="form-select">
-                    <option value="">-- izaberi --</option>
+                <label>Vrsta radova (multi-select)</label>
+                <select name="grupe_radova[new_${index}][vrste_radova][]" class="form-select select2" multiple>
                     @foreach($vrsta as $v)
-                        <option value="{{ $v->id }}">{{ $v->naziv }}</option>
+                        <option value="{{ $v->id }}" data-grupa="{{ $v->grupa_radova_id ?? '' }}">{{ $v->naziv }}</option>
                     @endforeach
                 </select>
             </div>
@@ -217,11 +216,61 @@
         `;
 
         container.appendChild(card);
+        // Initialize select2 for new selects
+        card.querySelectorAll('.select2').forEach(el => {
+            $(el).select2({
+                placeholder: el.multiple ? 'Izaberite vrste radova' : 'Izaberite',
+                allowClear: true
+            });
+        });
+        // Add filter for vrste
+        const grupaSelect = card.querySelector('select[name*="grupa_radova_id"]');
+        const vrsteSelect = card.querySelector('select[name*="vrste_radova"]');
+        if (grupaSelect && vrsteSelect) {
+            grupaSelect.addEventListener('change', function() {
+                const selectedGrupa = this.value;
+                const options = vrsteSelect.querySelectorAll('option');
+                options.forEach(option => {
+                    if (selectedGrupa === '' || option.getAttribute('data-grupa') === selectedGrupa) {
+                        option.style.display = '';
+                    } else {
+                        option.style.display = 'none';
+                        option.selected = false;
+                    }
+                });
+                $(vrsteSelect).trigger('change.select2');
+            });
+        }
         card.querySelector('.remove-grupa').onclick = () => card.remove();
     });
 
     document.querySelectorAll('.remove-grupa').forEach(btn => {
         btn.onclick = () => btn.closest('.grupa-radova-card').remove();
+    });
+
+    // Add filter for existing groups
+    document.querySelectorAll('.grupa-radova-card').forEach(card => {
+        const grupaSelect = card.querySelector('select[name*="grupa_radova_id"]');
+        const vrsteSelect = card.querySelector('select[name*="vrste_radova"]');
+        if (grupaSelect && vrsteSelect) {
+            grupaSelect.addEventListener('change', function() {
+                const selectedGrupa = this.value;
+                const options = vrsteSelect.querySelectorAll('option');
+                options.forEach(option => {
+                    if (selectedGrupa === '' || option.getAttribute('data-grupa') === selectedGrupa) {
+                        option.style.display = '';
+                    } else {
+                        option.style.display = 'none';
+                        option.selected = false;
+                    }
+                });
+                $(vrsteSelect).trigger('change.select2');
+            });
+            // Trigger initial filter if grupa is selected
+            if (grupaSelect.value) {
+                grupaSelect.dispatchEvent(new Event('change'));
+            }
+        }
     });
 </script>
 @endpush
@@ -229,7 +278,9 @@
 <script>
 $(document).ready(function() {
     $('.select2').select2({
-        placeholder: 'Izaberite poslovnog partnera',
+        placeholder: function() {
+            return $(this).is('[multiple]') ? 'Izaberite vrste radova' : 'Izaberite';
+        },
         allowClear: true
     });
 });
