@@ -67,7 +67,7 @@
                 @endif
                 @if($project->tender)
                 @php
-                $approvedPonuda = $project->tender->ponuda->where('prihvacena', 1)->first();
+                $approvedPonuda = $project->tender->ponuda->where('prihvacena', 'da')->first();
                 @endphp
                 @if($approvedPonuda)
                 <a href="{{ route('tender.folder', ['tender' => $project->tender, 'path' => 'Tenderi/'.$project->tender->name.'/TenderskePonude/Ponuda_' . $approvedPonuda->verzija_br ]) }}" class="btn btn-outline-dark btn-sm"><small>Tenderska Dokumentacija</small></a>
