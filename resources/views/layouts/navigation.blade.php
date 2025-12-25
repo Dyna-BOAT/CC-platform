@@ -66,7 +66,12 @@
                 <a href="{{ route('finances.finansijskiPresek', $project->id) }}" class="btn btn-outline-success btn-sm"><small>Finansije</small></a>
                 @endif
                 @if($project->tender)
-                <a href="{{ route('tender.folder', ['tender' => $project->tender, 'path' => 'Tenderi/'.$project->tender->name ]) }}" class="btn btn-outline-dark btn-sm"><small>Tenderska Dokumentacija</small></a>
+                @php
+                $approvedPonuda = $project->tender->ponuda->where('prihvacena', 1)->first();
+                @endphp
+                @if($approvedPonuda)
+                <a href="{{ route('tender.folder', ['tender' => $project->tender, 'path' => 'Tenderi/'.$project->tender->name.'/TenderskePonude/Ponuda_' . $approvedPonuda->verzija_br ]) }}" class="btn btn-outline-dark btn-sm"><small>Tenderska Dokumentacija</small></a>
+                @endif
                 @endif
                 <a href="{{ route('projects.folder', ['project' => $project, 'path' => '' ]) }}" class="btn btn-sm btn-light btn-outline-dark"><small>Dokumentacija</small></a>
                 @endif
