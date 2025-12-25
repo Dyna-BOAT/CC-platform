@@ -146,16 +146,16 @@
 <style>
     td, th { vertical-align: middle; }
     .analiza-checkbox, .odobrena-checkbox {
-        transform: scale(1.5);
-        margin: 0 10px;
-        accent-color: #28a745;
-        border: 2px solid #007bff;
+        transform: scale(1);
+        margin: 0 2px;
+        accent-color: #0dcaf0;
+        border: 1px solid grey;
     }
     .analiza-checkbox:checked {
-        accent-color: #28a745;
+        accent-color: #0dcaf0;
     }
     .odobrena-checkbox:checked {
-        accent-color: #dc3545;
+        accent-color: grey;
     }
 </style>
 @endsection
