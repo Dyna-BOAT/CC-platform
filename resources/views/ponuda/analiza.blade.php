@@ -51,8 +51,7 @@
                                                     <!-- Checkbox za analizu -->
                                                     <input type="checkbox" class="form-check-input analiza-checkbox" 
                                                            name="analiza_files[]" value="{{ $doc->id }}"
-                                                           data-ponuda="{{ $ponuda->id }}"
-                                                           @if($grupaAnaliza->isNotEmpty()) checked @endif>
+                                                           data-ponuda="{{ $ponuda->id }}">
 
                                                     <!-- Naziv fajla sa linkom -->
                                                     <a href="https://drive.google.com/file/d/{{ $doc->google_file_id }}/view" target="_blank">
