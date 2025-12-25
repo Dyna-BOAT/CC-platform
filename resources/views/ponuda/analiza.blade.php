@@ -122,7 +122,7 @@
                         </td>
                         @if($grupaAnaliza->isNotEmpty())
                         <td class="text-center">
-                            <strong>Postojeći analiza fajlovi:</strong>
+                            <strong>Analiza:</strong><br />
                             <ul class="list-unstyled d-inline-block text-start">
                                 @foreach($grupaAnaliza as $analiza)
                                 <li>
