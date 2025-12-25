@@ -115,31 +115,38 @@
                         </label>
                     </div> -->
 
-                    <div class="mt-3 d-flex justify-content-between">
-                        @if($grupaAnaliza->isNotEmpty())
-                        <div class="text-center">
-                            <strong>Postojeći analiza fajlovi:</strong>
-                            <ul class="list-unstyled d-inline-block text-start">
-                                @foreach($grupaAnaliza as $analiza)
-                                <li>
-                                    <a href="https://drive.google.com/file/d/{{ $analiza->google_file_id }}/view" target="_blank">
-                                        {{ $analiza->filename }}
-                                    </a>
-                                </li>
-                                @endforeach
-                            </ul>
-                        </div>
-                        @endif
-                        <!-- Dugme za modal za upload analiza (opciono) -->
-                        <button type="button" class="btn btn-sm btn-outline-dark" data-bs-toggle="modal" data-bs-target="#uploadAnalizaModal{{ $grupaId }}">
-                            Upload analiza
-                        </button>
-
-                        <!-- Dugme za submit odobrenih fajlova -->
-                        <button type="submit" class="btn btn-sm btn-success">
-                            Sačuvaj odobrenu ponudu
-                        </button>
-                    </div>
+                    <table class="table table-borderless mt-3">
+                        <tr>
+                            @if($grupaAnaliza->isNotEmpty())
+                            <td colspan="2" class="text-center">
+                                <strong>Postojeći analiza fajlovi:</strong>
+                                <ul class="list-unstyled d-inline-block text-start">
+                                    @foreach($grupaAnaliza as $analiza)
+                                    <li>
+                                        <a href="https://drive.google.com/file/d/{{ $analiza->google_file_id }}/view" target="_blank">
+                                            {{ $analiza->filename }}
+                                        </a>
+                                    </li>
+                                    @endforeach
+                                </ul>
+                            </td>
+                            @else
+                            <td colspan="2"></td>
+                            @endif
+                            <td class="text-end">
+                                <div class="d-flex justify-content-end gap-2">
+                                    @if($grupa)
+                                    <button type="button" class="btn btn-sm btn-outline-dark" data-bs-toggle="modal" data-bs-target="#uploadAnalizaModal{{ $grupaId }}">
+                                        Upload analiza
+                                    </button>
+                                    @endif
+                                    <button type="submit" class="btn btn-sm btn-success">
+                                        Sačuvaj odobrenu ponudu
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    </table>
                 </form>
             </div>
         </div>
