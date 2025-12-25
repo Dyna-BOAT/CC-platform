@@ -105,11 +105,9 @@
                         </div>
                         @endif
                         <!-- Dugme za modal za upload analiza (opciono) -->
-                        @if($grupa)
-                        <button type="button" class="btn btn-sm btn-outline-dark" data-bs-toggle="modal" data-bs-target="#uploadAnalizaModal">
+                        <button type="button" class="btn btn-sm btn-outline-dark" data-bs-toggle="modal" data-bs-target="#uploadAnalizaModal{{ $grupaId }}">
                             Upload analiza
                         </button>
-                        @endif
 
                         <!-- Dugme za submit odobrenih fajlova -->
                         <button type="submit" class="btn btn-sm btn-success">
@@ -119,31 +117,31 @@
                 </form>
             </div>
         </div>
+
+        <!-- Modal za upload analiza za ovu grupu -->
+        <div class="modal fade" id="uploadAnalizaModal{{ $grupaId }}" tabindex="-1" aria-labelledby="uploadAnalizaLabel{{ $grupaId }}" aria-hidden="true">
+            <div class="modal-dialog">
+                <form action="{{ route('analiza.upload', [$tender->id, $grupaId ?? 0]) }}" method="POST" enctype="multipart/form-data" class="modal-content">
+                    @csrf
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="uploadAnalizaLabel{{ $grupaId }}">Upload analiza fajlova</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label">Izaberi fajlove</label>
+                            <input type="file" name="analiza_files[]" multiple class="form-control">
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="submit" class="btn btn-success btn-sm">Upload</button>
+                        <button type="button" class="btn btn-outline-dark btn-sm" data-bs-dismiss="modal">Otkaži</button>
+                    </div>
+                </form>
+            </div>
+        </div>
     @endforeach
 
-</div>
-
-<!-- Modal za upload analiza -->
-<div class="modal fade" id="uploadAnalizaModal" tabindex="-1" aria-labelledby="uploadAnalizaLabel" aria-hidden="true">
-    <div class="modal-dialog">
-        <form action="{{ route('analiza.upload', [$tender->id, $grupa?->id ?? 0]) }}" method="POST" enctype="multipart/form-data" class="modal-content">
-            @csrf
-            <div class="modal-header">
-                <h5 class="modal-title" id="uploadAnalizaLabel">Upload analiza fajlova</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <div class="mb-3">
-                    <label class="form-label">Izaberi fajlove</label>
-                    <input type="file" name="analiza_files[]" multiple class="form-control">
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button type="submit" class="btn btn-success btn-sm">Upload</button>
-                <button type="button" class="btn btn-outline-dark btn-sm" data-bs-dismiss="modal">Otkaži</button>
-            </div>
-        </form>
-    </div>
 </div>
 
 <style>
