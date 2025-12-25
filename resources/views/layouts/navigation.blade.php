@@ -102,7 +102,7 @@
             $tenderId = request()->route('tender');
             $tender = \App\Models\Tender::find($tenderId);
         @endphp
-        <div class="bg-light px-4 py-2 border-bottom">
+        <div class="containerbg-light px-4 py-2 border-bottom">
             <nav aria-label="breadcrumb">
                 <ol class="breadcrumb mb-0">
                     <li class="breadcrumb-item"><a href="{{ route('dashboard') }}">Početna</a></li>
