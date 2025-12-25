@@ -29,7 +29,11 @@ class PretragaPonudaController extends Controller
         }
 
         if ($request->filled('status')) {
-            $query->where('ponuda_odbijena', $request->status);
+            if ($request->status == 'prihvacen') {
+                $query->where('finalna', 'yes');
+            } elseif ($request->status == 'odbijen') {
+                $query->where('ponuda_odbijena', 'da');
+            }
         }
 
         if ($request->filled('date_from')) {

@@ -28,8 +28,8 @@
         <input type="text" name="grupa" class="form-control form-control-sm" placeholder="Pretraži po grupi radova" value="{{ request('grupa') }}">
         <select name="status" class="form-control form-control-sm">
             <option value="">Svi statusi</option>
-            <option value="ne" {{ request('status') == 'ne' ? 'selected' : '' }}>Prihvaćene</option>
-            <option value="da" {{ request('status') == 'da' ? 'selected' : '' }}>Odbijene</option>
+            <option value="prihvacen" {{ request('status') == 'prihvacen' ? 'selected' : '' }}>Prihvaćen</option>
+            <option value="odbijen" {{ request('status') == 'odbijen' ? 'selected' : '' }}>Odbijen</option>
         </select>
         <input type="date" name="date_from" class="form-control form-control-sm" placeholder="Datum od" value="{{ request('date_from') }}">
         <input type="date" name="date_to" class="form-control form-control-sm" placeholder="Datum do" value="{{ request('date_to') }}">
@@ -57,10 +57,12 @@
                 <td>{{ $ponuda->poslovniPartner->naziv ?? '-' }}</td>
                 <td>{{ $ponuda->created_at->format('d.m.Y') ?? '-' }}</td>
                 <td>
-                    @if($ponuda->ponuda_odbijena == 'da')
-                    <span class="badge bg-danger">Da</span>
+                    @if($ponuda->finalna == 'yes')
+                    <span class="badge bg-success">Prihvaćen</span>
+                    @elseif($ponuda->ponuda_odbijena == 'da')
+                    <span class="badge bg-danger">Odbijen</span>
                     @elseif($ponuda->ponuda_odbijena == 'ne')
-                    <span class="badge bg-success">Ne</span>
+                    <span class="badge bg-success">Prihvaćen</span>
                     @else
                     <span class="badge bg-secondary">N/A</span>
                     @endif
