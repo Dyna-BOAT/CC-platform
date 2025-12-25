@@ -50,7 +50,7 @@ class UgovorInvestitorController extends Controller
                 $drivePath
             );
 
-            dd( $uploadedFile );
+            dd( $uploadedFile['content']['id'] );
             $ugovor->ugovor_dokument_google_file_id = $uploadedFile['id'];
         }
 
