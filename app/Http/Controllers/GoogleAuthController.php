@@ -327,14 +327,18 @@ class GoogleAuthController extends Controller
         $panelController = new ProjectController();
         $panelController->folder($project, $currentPath);
 
+        $fileData = [
+            'id' => $file->getId(),
+            'name' => $file->getName(),
+            'link' => $file->getWebViewLink(),
+            'success' => 'Dokument uspešno dodat!',
+        ];
+
         if (request()->wantsJson()) {
-            return response()->json([
-                'id'   => $file->id,
-                'name' => $file->name,
-                'link' => $file->webViewLink,
-                'success' => 'Dokument uspešno dodat!',
-            ]);
+            return response()->json($fileData);
         }
+
+        return redirect()->back()->with('success', 'Dokument uspešno dodat!')->with('file', $fileData);
     }
 
     private static function getOrCreateFolder(Google_Service_Drive $service, string $path, string $parentId = 'root')
