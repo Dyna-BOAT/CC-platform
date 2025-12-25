@@ -25,6 +25,11 @@
         </div>
     </div>
 
+    @if($ponude->isEmpty())
+        <div class="alert alert-info">
+            Nema ponuda za izabranu grupu radova.
+        </div>
+    @else
     <!-- GRUPISANE PONUDE PO GRUPAMA RADOVA -->
     @foreach($ponude->groupBy('grupa_radova_id') as $grupaId => $grupaPonude)
         @php
@@ -162,6 +167,7 @@
             </div>
         </div>
     @endforeach
+    @endif
 
 </div>
 
