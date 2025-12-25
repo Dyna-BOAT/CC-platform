@@ -117,7 +117,7 @@
 
                     <table class="table table-borderless mt-3">
                         <tr>
-                            <td></td>
+                            
                             @if($grupaAnaliza->isNotEmpty())
                             <td class="text-center">
                                 <strong>Postojeći analiza fajlovi:</strong>
@@ -132,7 +132,7 @@
                                 </ul>
                             </td>
                             @else
-                            <td></td>
+                            <td collspan="2"></td>
                             @endif
                             <td>
                                 <div class="d-flex justify-content-between">
