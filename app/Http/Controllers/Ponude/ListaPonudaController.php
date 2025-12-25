@@ -125,20 +125,26 @@ class ListaPonudaController extends Controller
     {
         // dd( $request);
         $partnerEmails = ['filipovic@structuraconcept.com'];
-        foreach ($request->input('poslovni_partneri_id', []) as $partnerId) {
-            $partner = PoslovniPartner::find($partnerId);
-            $partnerEmails[] = $partner->email;
+        $partnerEmailsData = $request->input('partner_emails', []);
+        foreach ($partnerEmailsData as $partnerId => $emails) {
+            $partnerEmails = array_merge($partnerEmails, $emails);
         }
 
         $vrstaIds    = $request->input('vrste_radova_id', []);
         $pozicijaIds = $request->input('pozicije_radova_id', []);
         $grupaId     = $request->input('grupa_radova_id');
 
+        // Since multiple partners, perhaps create multiple ListaPonuda or handle differently
+        // For now, assume one partner or adjust logic
+        $partnerIds = $request->input('poslovni_partneri_id', []);
+        $firstPartnerId = $partnerIds[0] ?? null;
+        $partner = $firstPartnerId ? PoslovniPartner::find($firstPartnerId) : null;
+
         try {
             $lista = ListaPonuda::create([
                 'tender_id'       => $tenderId,
                 'poslovni_partner_id' => $partner->id ?? null,
-                'naziv_ponudjaca'    => $partner->name ?? null,
+                'naziv_ponudjaca'    => $partner->naziv ?? null,
                 'user_id'        => $request->user_id,
                 'grupa_radova'   => GrupaRadova::find($grupaId)->naziv ?? null,
                 'grupa_radova_id' => $grupaId,
@@ -168,13 +174,6 @@ class ListaPonudaController extends Controller
         }
 
         $mailService = new MailService();
-
-        if ($request->has('poslovni_partner_id') && is_array($request->poslovni_partner_id)) {
-            $partnerEmails = [];
-            foreach ($request->poslovni_partner_id as $partnerId) {
-                $partner = PoslovniPartner::find($partnerId);
-            }
-        }
 
         foreach ($partnerEmails as $mailTo) {
             $mailService->sendUpit(

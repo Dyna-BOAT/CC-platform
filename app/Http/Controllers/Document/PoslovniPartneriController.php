@@ -48,10 +48,24 @@ class PoslovniPartneriController extends Controller
     {
         $query = $request->input('q', '');
 
-        $partners = PoslovniPartner::where('naziv', 'like', "%{$query}%")
+        $partners = PoslovniPartner::with('kontakti')
+            ->where('naziv', 'like', "%{$query}%")
             ->select('id', 'naziv', 'email', 'drzava')
             ->limit(5)
-            ->get();
+            ->get()
+            ->map(function ($partner) {
+                $emails = [];
+                if ($partner->email) {
+                    $emails[] = $partner->email;
+                }
+                foreach ($partner->kontakti as $kontakt) {
+                    if ($kontakt->email) {
+                        $emails[] = $kontakt->email;
+                    }
+                }
+                $partner->emails = array_unique($emails);
+                return $partner;
+            });
         return response()->json($partners);
     }
 }

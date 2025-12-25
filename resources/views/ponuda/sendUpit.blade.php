@@ -186,53 +186,86 @@
 
             selectedPartners.push(partner);
 
-            const tag = document.createElement('div');
-            tag.className = 'btn btn-sm btn-secondary bg-lightgrey me-1 mb-1 w-100 d-flex justify-content-between align-items-center';
+            const container = document.createElement('div');
+            container.className = 'border p-2 mb-2 bg-light';
 
-            // ===== LINK ka poslovnom partneru =====
-            const link = document.createElement('a');
-            link.href = `/poslovni-partner/${partner.id}`;
-            link.target = '_blank';
-            link.className = 'text-dark text-decoration-none flex-grow-1 text-start';
+            // Partner name and remove button
+            const header = document.createElement('div');
+            header.className = 'd-flex justify-content-between align-items-center mb-2';
 
-            let shortName = partner.naziv.length > 120 ?
-                partner.naziv.substring(0, 120) + '...' :
-                partner.naziv;
+            const nameLink = document.createElement('a');
+            nameLink.href = `/poslovni-partner/${partner.id}`;
+            nameLink.target = '_blank';
+            nameLink.className = 'text-dark text-decoration-none';
+            nameLink.textContent = partner.naziv + (partner.drzava ? ` - ${partner.drzava}` : '');
 
-            link.textContent =
-                shortName +
-                (partner.email ? ` (${partner.email})` : '') +
-                (partner.drzava ? ` - ${partner.drzava}` : '');
-
-            // ===== Dugme za uklanjanje =====
             const removeBtn = document.createElement('button');
             removeBtn.type = 'button';
-            removeBtn.className = 'btn-close btn-close-white btn-sm ms-2';
+            removeBtn.className = 'btn-close btn-sm';
 
-            removeBtn.addEventListener('click', (e) => {
-                e.preventDefault();
-                e.stopPropagation();
-
+            removeBtn.addEventListener('click', () => {
                 selectedPartners = selectedPartners.filter(p => p.id !== partner.id);
                 updatePartnerHiddenInputs();
-                tag.remove();
+                container.remove();
             });
 
-            tag.appendChild(link);
-            tag.appendChild(removeBtn);
+            header.appendChild(nameLink);
+            header.appendChild(removeBtn);
+            container.appendChild(header);
 
-            partnerSelectedContainer.appendChild(tag);
+            // Emails
+            if (partner.emails && partner.emails.length > 0) {
+                const emailLabel = document.createElement('small');
+                emailLabel.textContent = 'Izaberite email adrese:';
+                emailLabel.className = 'text-muted d-block mb-1';
+                container.appendChild(emailLabel);
+
+                partner.emails.forEach(email => {
+                    const emailDiv = document.createElement('div');
+                    emailDiv.className = 'form-check';
+
+                    const checkbox = document.createElement('input');
+                    checkbox.type = 'checkbox';
+                    checkbox.className = 'form-check-input';
+                    checkbox.id = `email-${partner.id}-${email}`;
+                    checkbox.value = email;
+                    checkbox.checked = true; // Default checked
+
+                    const label = document.createElement('label');
+                    label.className = 'form-check-label';
+                    label.htmlFor = `email-${partner.id}-${email}`;
+                    label.textContent = email;
+
+                    emailDiv.appendChild(checkbox);
+                    emailDiv.appendChild(label);
+                    container.appendChild(emailDiv);
+                });
+            }
+
+            partnerSelectedContainer.appendChild(container);
             updatePartnerHiddenInputs();
         }
 
         function updatePartnerHiddenInputs() {
             partnerHiddenWrapper.innerHTML = '';
             selectedPartners.forEach(p => {
-                const input = document.createElement('input');
-                input.type = 'hidden';
-                input.name = 'poslovni_partneri_id[]';
-                input.value = p.id;
-                partnerHiddenWrapper.appendChild(input);
+                // Partner ID
+                const idInput = document.createElement('input');
+                idInput.type = 'hidden';
+                idInput.name = 'poslovni_partneri_id[]';
+                idInput.value = p.id;
+                partnerHiddenWrapper.appendChild(idInput);
+
+                // Selected emails
+                const checkedEmails = Array.from(document.querySelectorAll(`input[id^="email-${p.id}-"]:checked`))
+                    .map(cb => cb.value);
+                checkedEmails.forEach(email => {
+                    const emailInput = document.createElement('input');
+                    emailInput.type = 'hidden';
+                    emailInput.name = `partner_emails[${p.id}][]`;
+                    emailInput.value = email;
+                    partnerHiddenWrapper.appendChild(emailInput);
+                });
             });
         }
 
