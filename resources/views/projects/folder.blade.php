@@ -6,11 +6,11 @@
     <div class="col-md-12 mb-3" style="overflow:hidden">
         <button type="button" class="btn btn-sm btn-warning btn-outline-dark col-md-6" style="float:left" data-bs-toggle="modal"
             data-bs-target="#alarmModalDokument">
-            <small style="font-weight:500;">Dodaj dokument <span>📄</span></small>
+            <small style="font-weight:500;">Dodaj dokument <span style="box-shadow: 0 0 5px rgba(0,0,0,0.2);">📄</span></small>
         </button>
         <button type="button" class="btn btn-sm btn-warning btn-outline-dark col-md-6" style="float:left" data-bs-toggle="modal"
             data-bs-target="#alarmModalFolder">
-            <small style="font-weight:500;">Napravi folder <span>📁</span></small>
+            <small style="font-weight:500;">Napravi folder <span style="box-shadow: 0 0 5px rgba(0,0,0,0.2);">📁</span></small>
         </button>
     </div>
 </div>
