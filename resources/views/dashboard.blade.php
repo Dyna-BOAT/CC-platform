@@ -43,16 +43,19 @@
         @endif
     </x-slot>
 
-    <!-- <div class="container py-5">
+    <div class="container py-5">
         <div class="row justify-content-center">
             <div class="col-md-8">
                 <div class="card shadow-sm">
                     <div class="card-body">
                         <h5 class="card-title">{{ __("You're logged in!") }}</h5>
                         <p class="card-text">Ovo je tvoj board.</p>
+                        @if (Auth::user()->hasRole(['superadmin', 'admin']))
+                        <a href="{{ route('partners.create') }}" class="btn btn-primary">Dodaj Novog Poslovnog Partnera</a>
+                        @endif
                     </div>
                 </div>
             </div>
         </div>
-    </div> -->
+    </div>
 </x-app-layout>
