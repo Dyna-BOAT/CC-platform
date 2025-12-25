@@ -48,7 +48,7 @@
             <h5 style="padding-right:5px;">Projekat: <b>{{ $project->name }}</b> </h5>
         </div>
         @endif
-        <div id="navigacija" class="pb-4">
+        <div id="navigacija">
             <div class="container">
                 @php
                 $segments = [];
@@ -76,9 +76,8 @@
                 <a href="{{ route('projects.folder', ['project' => $project, 'path' => '' ]) }}" class="btn btn-sm btn-light btn-outline-dark"><small>Dokumentacija</small></a>
                 @endif
                 <a href="javascript:history.back()" class="btn btn-secondary btn-sm mr-10" style="float:right; margin-right:15px;"><small>← Nazad</small></a><br />
-
             </div>
-            <div class="container" style="margin-top:15px">
+            <div class="container">
                 @foreach($segments as $index => $seg)
                 |
                 <a href="
@@ -102,7 +101,7 @@
             $tenderId = request()->route('tender');
             $tender = \App\Models\Tender::find($tenderId);
         @endphp
-        <div class="containerbg-light px-4 py-2 border-bottom">
+        <div class="container bg-light border-bottom">
             <nav aria-label="breadcrumb">
                 <ol class="breadcrumb mb-0">
                     <li class="breadcrumb-item"><a href="{{ route('dashboard') }}">Početna</a></li>
