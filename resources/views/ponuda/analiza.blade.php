@@ -133,8 +133,8 @@
                             @else
                             <td colspan="2"></td>
                             @endif
-                            <td class="text-end">
-                                <div class="d-flex justify-content-end gap-2">
+                            <td>
+                                <div class="d-flex justify-content-between">
                                     @if($grupa)
                                     <button type="button" class="btn btn-sm btn-outline-dark" data-bs-toggle="modal" data-bs-target="#uploadAnalizaModal{{ $grupaId }}">
                                         Upload analiza
