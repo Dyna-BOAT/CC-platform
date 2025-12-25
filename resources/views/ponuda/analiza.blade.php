@@ -117,9 +117,9 @@
 
                     <div class="mt-3 d-flex justify-content-between">
                         @if($grupaAnaliza->isNotEmpty())
-                        <div>
+                        <div class="text-center">
                             <strong>Postojeći analiza fajlovi:</strong>
-                            <ul class="list-unstyled">
+                            <ul class="list-unstyled d-inline-block text-start">
                                 @foreach($grupaAnaliza as $analiza)
                                 <li>
                                     <a href="https://drive.google.com/file/d/{{ $analiza->google_file_id }}/view" target="_blank">
