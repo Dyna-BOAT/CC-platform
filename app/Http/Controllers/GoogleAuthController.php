@@ -327,20 +327,15 @@ class GoogleAuthController extends Controller
         $panelController = new ProjectController();
         $panelController->folder($project, $currentPath);
 
-        if (request()->wantsJson()) {
-            return response()->json([
-                'success' => true,
-                'message' => 'Fajl je uspešno uploadovan.',
-                'file' => [
-                    'id' => $file->id,
-                    'name' => $file->name,
-                    'link' => $file->webViewLink,
-                ]
-            ]);
-        } else {
-            
-            return redirect()->back()->with('success', 'Dokument uspešno dodat!');
-        }
+        return redirect()->back()->with([
+            'success' => 'Dokument uspešno dodat!',
+            'file' => [
+                'id'   => $file->id,
+                'name' => $file->name,
+                'link' => $file->webViewLink,
+            ],
+        ]);
+
     }
 
 
