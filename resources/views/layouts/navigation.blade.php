@@ -95,4 +95,21 @@
             </div>
         </div>
 
+    </div>
+
+    @if(request()->routeIs('analiza.ponuda'))
+        @php
+            $tenderId = request()->route('tender');
+            $tender = \App\Models\Tender::find($tenderId);
+        @endphp
+        <div class="bg-light px-4 py-2 border-bottom">
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-0">
+                    <li class="breadcrumb-item"><a href="{{ route('dashboard') }}">Početna</a></li>
+                    <li class="breadcrumb-item active" aria-current="page">Analiza ponuda - {{ $tender->naziv ?? 'Tender ' . $tender->id }}</li>
+                </ol>
+            </nav>
+        </div>
+    @endif
+
 </nav>
