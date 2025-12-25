@@ -6,7 +6,7 @@
 
     <!-- Filter Forma -->
     <div class="card mb-4">
-        <div class="card-body">
+        <div class="card-body p-2">
             <form method="GET" action="{{ route('analiza.ponuda', $tender->id) }}" class="row g-3">
                 <div class="col-md-4">
                     <label for="grupa" class="form-label">Filtriraj po grupi radova</label>
