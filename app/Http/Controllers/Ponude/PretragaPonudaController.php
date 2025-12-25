@@ -28,13 +28,24 @@ class PretragaPonudaController extends Controller
             });
         }
 
+        if ($request->filled('status')) {
+            $query->where('ponuda_odbijena', $request->status);
+        }
+
+        if ($request->filled('date_from')) {
+            $query->whereDate('created_at', '>=', $request->date_from);
+        }
+
+        if ($request->filled('date_to')) {
+            $query->whereDate('created_at', '<=', $request->date_to);
+        }
+
         $ponude = $query->orderBy('created_at', 'desc') // sortiranje od najnovijih
             ->paginate(10);
 
         $poslovniPartneri = PoslovniPartner::all();
         $tender = Tender::where('id', $tenderID)->first();
         
-        return view('lista-upita-ponuda', compact('tender', 'ponude', 'poslovniPartneri'));
-        // return view('ponuda.lista', compact('tender', 'ponude', 'poslovniPartneri'));
+        return view('ponuda.lista', compact('tender', 'ponude', 'poslovniPartneri'));
     }
 }

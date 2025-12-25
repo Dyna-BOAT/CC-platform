@@ -23,9 +23,16 @@
     </div>
 </div>
 <div class="container mt-3">
-    <form method="POST" action="{{ route('pretraga.ponuda', $tender->id) }}" class="d-flex gap-2 align-items-center mb-3">
+    <form method="GET" action="{{ route('pretraga.ponuda', $tender->id) }}" class="d-flex gap-2 align-items-center mb-3 flex-wrap">
         <input type="text" name="partner" class="form-control form-control-sm" placeholder="Pretraži po partneru" value="{{ request('partner') }}">
         <input type="text" name="grupa" class="form-control form-control-sm" placeholder="Pretraži po grupi radova" value="{{ request('grupa') }}">
+        <select name="status" class="form-control form-control-sm">
+            <option value="">Svi statusi</option>
+            <option value="ne" {{ request('status') == 'ne' ? 'selected' : '' }}>Prihvaćene</option>
+            <option value="da" {{ request('status') == 'da' ? 'selected' : '' }}>Odbijene</option>
+        </select>
+        <input type="date" name="date_from" class="form-control form-control-sm" placeholder="Datum od" value="{{ request('date_from') }}">
+        <input type="date" name="date_to" class="form-control form-control-sm" placeholder="Datum do" value="{{ request('date_to') }}">
         <button type="submit" class="btn btn-sm btn-outline-dark">Filtriraj</button>
         <a href="{{ route('lista-upita-ponuda', $tender->id) }}" class="btn btn-sm btn-outline-secondary">Reset</a>
     </form>
