@@ -34,21 +34,15 @@ class KategorijeController extends Controller
 
     public function storeVrsta(Request $request)
     {
-
-    VrstaRadova::create([
-        'grupa_radova_id' => 7,
-        'naziv' => 'Projekat Arhitektura',
-        'sifra' => '1.0.',
-        'opis' => null
-    ]);
-            // $data = $request->validate([
-        //     'grupa_radova_id' => 'required',
-        //     'naziv' => 'required',
-        //     'opis' => 'nullable',
-        //     'sifra' => 'required',
-        // ]);
+            $data = $request->validate([
+            'grupa_radova_id' => 'required',
+            'naziv' => 'required',
+            'sifra' => 'required',
+            'opis' => 'nullable',
+        ]);
  
-        // VrstaRadova::create($data);
+        VrstaRadova::create($data);
+        
         return back();
     }
 
