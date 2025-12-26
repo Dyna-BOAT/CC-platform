@@ -65,9 +65,8 @@ class KategorijeController extends Controller
 
     public function storePodpozicija(Request $request)
     {
-        dd($request);
+        // dd($request);
         $data = $request->validate([
-            'vrsta_radova_id' => 'required|exists:vrsta_radovas,id',
             'pozicija_radova_id' => 'required|exists:pozicija_radovas,id',
             'sifra' => 'nullable|string|max:10',
             'naziv' => 'required|string|max:255',

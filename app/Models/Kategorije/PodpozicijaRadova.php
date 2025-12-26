@@ -10,7 +10,6 @@ class PodpozicijaRadova extends Model
     protected $table = 'podpozicija_radovas';
 
     protected $fillable = [
-        'vrsta_radova_id',
         'pozicija_radova_id',
         'sifra',
         'naziv',
