@@ -75,7 +75,7 @@
                 @endif
                 <a href="{{ route('projects.folder', ['project' => $project, 'path' => '' ]) }}" class="btn btn-sm btn-light btn-outline-dark"><small>Dokumentacija</small></a>
                 @endif
-                <a href="javascript:history.back()" class="btn btn-secondary btn-sm mr-10" style="float:right; margin-right:15px;"><small>← Nazad</small></a><br />
+                <a href="javascript:history.back()" class="btn btn-secondary btn-sm mr-10" style="float:right; margin-right:15px; margin-top:-60px;"><small>← Nazad</small></a><br />
             </div>
             <div class="container">
                 @foreach($segments as $index => $seg)
