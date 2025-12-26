@@ -18,6 +18,7 @@ class AnexUgovorInvestitorController extends Controller
         ])->findOrFail($projectId);
 
         $ugovor = $project->ugovorInvestitora;
+        dd($ugovor);
         $anexi = AnexUgovorInvestitor::where('project_id', $projectId)->get();
 
         $grupe = GrupaRadova::all();
