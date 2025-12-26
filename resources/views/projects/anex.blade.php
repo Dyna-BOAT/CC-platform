@@ -51,7 +51,7 @@
 
                     <div class="mb-2">
                         <label>Valuta plaćanja</label>
-                        <input type="text" name="anekso_ugovor[valuta_placanja]" value="{{ $anex->valuta_placanja ?? '' }}" class="form-control">
+                        <input type="date" name="anekso_ugovor[valuta_placanja]" value="{{ $anex->valuta_placanja ?? '' }}" class="form-control">
                     </div>
 
                     <div class="mb-2">
