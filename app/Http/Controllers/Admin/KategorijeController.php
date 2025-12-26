@@ -42,7 +42,7 @@ class KategorijeController extends Controller
             'sifra' => 'required',
         ]);
 
-        dd($data);
+        // dd($data);
         VrstaRadova::create($data);
         return back();
     }
