@@ -34,6 +34,7 @@ class KategorijeController extends Controller
 
     public function storeVrsta(Request $request)
     {
+        dd($request);
         VrstaRadova::create($request->validate([
             'grupa_radova_id' => 'required',
             'naziv' => 'required',
