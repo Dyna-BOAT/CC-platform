@@ -15,26 +15,26 @@
         @endif
         @if(Auth::check())
         @if (Auth::user()->hasRole(['superadmin', 'admin', 'izvrsni', 'menadžer službe nabavke', 'menadzer tehnicke pripreme', 'tehnicki']))
-        <a href="{{ route('tenders.index') }}" class="btn btn-warning btn-outline-dark mb-2 col-md-6">
+        <a href="{{ route('tenders.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
             Lista tendera
         </a><br />
         @endif
         @if (Auth::user()->hasRole(['superadmin', 'admin', 'izvrsni', 'menadžer službe nabavke', 'menadzer tehnicke pripreme', 'tehnicki']))
-        <a href="{{ route('nabavke.index') }}" class="btn btn-warning btn-outline-dark mb-2 col-md-6">
+        <a href="{{ route('nabavke.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
             Nabavke
         </a><br />
         @endif
-        <a href="{{ route('projects.index') }}" class="btn btn-warning btn-outline-dark mb-2 col-md-6">
+        <a href="{{ route('projects.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
             Lista projekata
         </a>
         @endif
-        @if (Auth::user()->hasRole(['superadmin', 'admin', 'Rukovodilac pravne službe', 'Pravni službenik']))
+        @if (Auth::user()->hasRole(['superadmin', 'admin', 'Rukovodilac pravne službe', 'Pravni službenik', 'Referent teh']))
         <a href="{{ route('partners.create') }}" class="btn btn-outline-dark mb-2 col-md-6">
             Dodavanje Poslovnog Partnera
         </a><br />
         @endif
         @if (Auth::user()->hasRole(['superadmin', 'admin', 'izvrsni']))
-        <a href="{{ route('finances.finansije') }}" class="btn btn-warning btn-outline-dark mb-2 col-md-6">
+        <a href="{{ route('finances.finansije') }}" class="btn btn-outline-dark mb-2 col-md-6">
             Finansijski pregled
         </a><br />
         <a href="{{ route('kontos.import') }}" class="btn btn-outline-dark mb-2 col-md-6">
