@@ -14,7 +14,7 @@
 
             <div class="mb-2">
                 <label>Investitor</label>
-                <input type="text" step="0.01" name="poslovni_partner_id"
+                <input type="text" name="poslovni_partner_id"
                     value="{{ $project->ugovorInvestitora->first()?->poslovniPartner?->naziv ?? '' }}" 
                     class="form-control" readonly>
             </div>
