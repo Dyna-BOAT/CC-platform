@@ -17,13 +17,13 @@ class AnexUgovorInvestitorController extends Controller
             'ugovorInvestitora.grupeRadova'
         ])->findOrFail($projectId);
 
-        $ugovori = $project->ugovorInvestitora;
+        $ugovor = $project->ugovorInvestitora;
         $anexi = AnexUgovorInvestitor::where('project_id', $projectId)->get();
 
         $grupe = GrupaRadova::all();
         $vrste = VrstaRadova::all();
 
-        return view('projects.anex', compact('project', 'ugovori', 'anexi', 'grupe', 'vrste'));
+        return view('projects.anex', compact('project', 'ugovor', 'anexi', 'grupe', 'vrste'));
     }
 
     public function update(Request $request)
