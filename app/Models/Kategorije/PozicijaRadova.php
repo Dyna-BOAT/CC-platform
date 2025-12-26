@@ -11,6 +11,7 @@ class PozicijaRadova extends Model
 
     protected $fillable = [
         'vrsta_radova_id',
+        'naziv',
         'sifra',
         'opis',
         'jedinica_mere'

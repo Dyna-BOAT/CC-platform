@@ -49,6 +49,7 @@ class KategorijeController extends Controller
     {
         $data = $request->validate([
             'vrsta_radova_id' => 'required|exists:vrsta_radovas,id',
+            'naziv' => 'required|string|max:255',
             'sifra' => 'nullable|string|max:10',
             'opis' => 'nullable|string',
             'jedinica_mere' => 'nullable|string|max:50', // po potrebi required
