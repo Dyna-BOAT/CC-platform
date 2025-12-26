@@ -14,10 +14,11 @@ class AnexUgovorInvestitorController extends Controller
     {
         $project = Project::with([
             'ugovorInvestitora.anexi',
+            'ugovorInvestitora.poslovniPartner',
             'ugovorInvestitora.grupeRadova'
         ])->findOrFail($projectId);
 
-        $ugovor = $project->ugovorInvestitora->first();
+        $ugovor = $project->ugovorInvestitora->first() ?? null;
         
         $anexi = AnexUgovorInvestitor::where('project_id', $projectId)->get();
 
