@@ -13,14 +13,9 @@
             <h5>Osnovni podaci aneksa</h5>
 
             <div class="mb-2">
-                <label>Poslovni partner</label>
-                <select name="anekso_ugovor[poslovni_partner_id]" class="form-select">
-                    @foreach(\App\Models\PoslovniPartner::all() as $partner)
-                    <option value="{{ $partner->id }}" @selected(($anex->poslovni_partner_id ?? null) == $partner->id)>
-                        {{ $partner->naziv }}
-                    </option>
-                    @endforeach
-                </select>
+                <label>Investitor</label>
+                <input type="text" step="0.01" name="poslovni_partner_id"
+                    value="{{ $ugovor->poslovni_partner_id}}" class="form-control" readonly>
             </div>
 
             <div class="mb-2">
