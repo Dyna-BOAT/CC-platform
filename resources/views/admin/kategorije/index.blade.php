@@ -59,6 +59,7 @@
                 @csrf
                 <input type="hidden" name="vrsta_radova_id" id="pozicijaVrstaId">
                 <input type="text" name="sifra" class="form-control mb-2" placeholder="Šifra nove pozicije">
+                <input type="text" name="naziv" class="form-control mb-2" placeholder="Naziv nove pozicije">
                 <input type="text" name="opis" class="form-control mb-2" placeholder="Opis nove pozicije">
                 <button class="btn btn-warning btn-outline-dark btn-sm w-100"><small>Dodaj poziciju</small></button>
             </form>
