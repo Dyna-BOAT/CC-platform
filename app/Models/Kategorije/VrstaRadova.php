@@ -9,7 +9,7 @@ class VrstaRadova extends Model
 {
     protected $table = 'vrsta_radovas';
 
-    protected $fillable = ['grupa_radova_id', 'naziv', 'opis'];
+    protected $fillable = ['grupa_radova_id', 'naziv', 'opis', 'sifra'];
 
     public function grupa()
     {
