@@ -1,138 +1,3 @@
-@extends('layouts.app')
-@include('layouts.navigation')
-
-@section('content')
-<div class="container">
-    <h2>Aneks ugovor za projekat #{{ $project->name }}</h2>
-
-    <form method="POST" action="{{ route('anex-ugovor-investitor.update') }}" enctype="multipart/form-data">
-        @csrf
-        <input type="hidden" name="project_id" value="{{ $project->id }}">
-        <input type="hidden" name="ugovor_investitor_id" value="{{ $ugovor->id ?? '' }}">
-
-        <div class="card p-3 mb-3 border">
-            <h5>Osnovni podaci aneksa</h5>
-
-            <div class="mb-2">
-                <label>Investitor</label>
-                <input type="text" name="poslovni_partner_id"
-                       value="{{ $project->ugovorInvestitora->first()?->poslovniPartner?->naziv ?? '' }}" 
-                       class="form-control" readonly>
-            </div>
-
-            <div class="mb-2">
-                <label>Ugovorna vrednost</label>
-                <input type="number" step="0.01" name="anekso_ugovor[vrednost_ugovora]"
-                       value="{{ $anex->vrednost_ugovora ?? '' }}" class="form-control">
-            </div>
-
-            <div class="mb-2">
-                <label>Predmet ugovora</label>
-                <textarea name="anekso_ugovor[predmet_ugovora]" class="form-control">{{ $anex->predmet_ugovora ?? '' }}</textarea>
-            </div>
-
-            <div class="mb-2">
-                <label>Uslovi plaćanja / avansi</label>
-                <textarea name="anekso_ugovor[uslovi_placanja]" class="form-control">{{ $anex->uslovi_placanja ?? '' }}</textarea>
-            </div>
-
-            <div class="mb-2">
-                <label>Početak</label>
-                <input type="date" name="anekso_ugovor[pocetak]" value="{{ $anex->pocetak ?? '' }}" class="form-control">
-            </div>
-
-            <div class="mb-2">
-                <label>Kraj</label>
-                <input type="date" name="anekso_ugovor[kraj]" value="{{ $anex->kraj ?? '' }}" class="form-control">
-            </div>
-
-            <div class="mb-2">
-                <label>Valuta plaćanja</label>
-                <input type="text" name="anekso_ugovor[valuta_placanja]" value="{{ $anex->valuta_placanja ?? '' }}" class="form-control">
-            </div>
-
-            <div class="mb-2">
-                <label>Dokument (PDF)</label>
-                @if(!empty($anex->ugovor_dokument_id))
-                    <a href="{{ route('google.file', $anex->ugovor_dokument_id) }}" target="_blank">📄 Pogledaj postojeći dokument</a>
-                @endif
-                <input type="file" name="anekso_ugovor[dokument]" class="form-control" accept=".pdf">
-            </div>
-        </div>
-
-        {{-- Grupe radova --}}
-        <div id="grupe-radova-aneks">
-            <h5>Grupe radova</h5>
-            @foreach($anex->grupeRadova ?? [] as $index => $grupa)
-            <div class="card p-3 mb-3 border grupa-radova-card">
-                <div class="mb-2">
-                    <label>Naziv</label>
-                    <select name="anekso_grupe_radova[{{ $index }}][naziv]" class="form-select select2">
-                        @foreach($grupe as $g)
-                            <option value="{{ $g->naziv }}" @selected($grupa->naziv == $g->naziv)>{{ $g->naziv }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div class="mb-2">
-                    <label>Vrsta</label>
-                    <select name="anekso_grupe_radova[{{ $index }}][vrsta]" class="form-select select2">
-                        @foreach($vrste as $v)
-                            <option value="{{ $v->id }}" @selected(($grupa->pivot->vrsta_radova_id ?? '') == $v->id)>{{ $v->naziv }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div class="mb-2">
-                    <label>Napomena / Avans</label>
-                    <textarea name="anekso_grupe_radova[{{ $index }}][avans]" class="form-control">{{ $grupa->pivot->napomena ?? '' }}</textarea>
-                </div>
-                <button type="button" class="btn btn-sm btn-danger remove-grupa">Obriši</button>
-            </div>
-            @endforeach
-        </div>
-
-        <button type="button" id="add-grupa-aneks" class="btn btn-secondary mt-2">Dodaj grupu</button>
-
-        <div class="mt-4">
-            <button type="submit" class="btn btn-primary">Sačuvaj aneks</button>
-        </div>
-    </form>
-
-    {{-- Sačuvani aneksi --}}
-    @if($anexi->count())
-    <h4 class="mt-5">Sačuvani aneksi</h4>
-    @foreach($anexi as $anexItem)
-    <div class="card p-3 mb-3 border">
-        <h5>Aneks #{{ $anexItem->id }}</h5>
-        <p><strong>Poslovni partner:</strong> {{ $anexItem->poslovniPartner->naziv ?? '-' }}</p>
-        <p><strong>Vrednost ugovora:</strong> {{ $anexItem->vrednost_ugovora ?? '-' }}</p>
-        <p><strong>Predmet:</strong> {{ $anexItem->predmet_ugovora ?? '-' }}</p>
-        <p><strong>Početak:</strong> {{ $anexItem->pocetak ?? '-' }} | <strong>Kraj:</strong> {{ $anexItem->kraj ?? '-' }}</p>
-
-        @if($anexItem->ugovor_dokument_id)
-        <p><strong>Dokument:</strong>
-         <a href="https://drive.google.com/file/d/{{ $anexItem->ugovor_dokument_id }}/view" target="_blank" class="fw-semibold text-decoration-none">
-             📄 Pogledaj anex ugovora
-         </a>
-        </p>
-        @endif
-
-        @if($anexItem->grupeRadova->count())
-        <p><strong>Grupe radova:</strong></p>
-        <ul>
-            @foreach($anexItem->grupeRadova as $grupa)
-            <li>
-                {{ $grupa->naziv }} (Vrsta: {{ $grupa->pivot->vrsta_radova_id ?? '-' }}, Napomena: {{ $grupa->pivot->napomena ?? '-' }})
-            </li>
-            @endforeach
-        </ul>
-        @endif
-    </div>
-    @endforeach
-    @else
-    <p>Nema sačuvanih aneksa za ugovor investitor #{{ $ugovor->id ?? '' }}</p>
-    @endif
-</div>
-
 @push('scripts')
 <script>
 let grupaIndexAneks = {{ isset($anex) ? $anex->grupeRadova?->count() : 0 }};
@@ -141,19 +6,24 @@ document.getElementById('add-grupa-aneks').addEventListener('click', () => {
     const container = document.getElementById('grupe-radova-aneks');
     const index = grupaIndexAneks++;
 
-    const grupeOptions = `@foreach($grupe as $g)<option value="{{ $g->naziv }}">{{ $g->naziv }}</option>@endforeach`;
-    const vrsteOptions = `@foreach($vrste as $v)<option value="{{ $v->id }}">{{ $v->naziv }}</option>@endforeach`;
+    const grupeOptions = `@foreach($grupe as $g)<option value="{{ $g->id }}">{{ $g->naziv }}</option>@endforeach`;
+    const vrsteOptions = `@foreach($vrste as $v)<option value="{{ $v->id }}" data-grupa="{{ $v->grupa_radova_id ?? '' }}">{{ $v->naziv }}</option>@endforeach`;
 
     const card = document.createElement('div');
     card.className = 'card p-3 mb-3 border grupa-radova-card';
     card.innerHTML = `
         <div class="mb-2">
             <label>Naziv</label>
-            <select name="anekso_grupe_radova[new_${index}][naziv]" class="form-select select2">${grupeOptions}</select>
+            <select name="anekso_grupe_radova[new_${index}][naziv]" class="form-select select2 grupa-select">
+                <option value="">-- izaberi --</option>
+                ${grupeOptions}
+            </select>
         </div>
         <div class="mb-2">
-            <label>Vrsta</label>
-            <select name="anekso_grupe_radova[new_${index}][vrsta]" class="form-select select2">${vrsteOptions}</select>
+            <label>Vrste radova (multi-select)</label>
+            <select name="anekso_grupe_radova[new_${index}][vrste_radova][]" class="form-select select2 vrste-select" multiple>
+                ${vrsteOptions}
+            </select>
         </div>
         <div class="mb-2">
             <label>Napomena / Avans</label>
@@ -162,12 +32,50 @@ document.getElementById('add-grupa-aneks').addEventListener('click', () => {
         <button type="button" class="btn btn-sm btn-danger remove-grupa">Obriši</button>
     `;
     container.appendChild(card);
-    card.querySelector('.remove-grupa').onclick = () => card.remove();
+
+    initSelect2(card);
+    setupGrupaFilter(card);
 });
 
 document.querySelectorAll('.remove-grupa').forEach(btn => {
     btn.onclick = () => btn.closest('.grupa-radova-card').remove();
 });
+
+// Initialize select2 and filter for existing cards
+document.querySelectorAll('.grupa-radova-card').forEach(card => {
+    initSelect2(card);
+    setupGrupaFilter(card);
+});
+
+function initSelect2(card) {
+    $(card).find('.select2').select2({
+        placeholder: function() {
+            return $(this).is('[multiple]') ? 'Izaberite vrste radova' : 'Izaberite';
+        },
+        allowClear: true
+    });
+}
+
+function setupGrupaFilter(card) {
+    const grupaSelect = card.querySelector('.grupa-select');
+    const vrsteSelect = card.querySelector('.vrste-select');
+    if (grupaSelect && vrsteSelect) {
+        const filterOptions = () => {
+            const selectedGrupa = grupaSelect.value;
+            const options = vrsteSelect.querySelectorAll('option');
+            options.forEach(option => {
+                if (selectedGrupa === '' || option.getAttribute('data-grupa') === selectedGrupa) {
+                    option.style.display = '';
+                } else {
+                    option.style.display = 'none';
+                    option.selected = false;
+                }
+            });
+            $(vrsteSelect).trigger('change.select2');
+        };
+        grupaSelect.addEventListener('change', filterOptions);
+        filterOptions(); // trigger on load
+    }
+}
 </script>
 @endpush
-@endsection
