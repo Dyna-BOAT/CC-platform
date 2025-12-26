@@ -34,39 +34,42 @@ class KategorijeController extends Controller
 
     public function storeVrsta(Request $request)
     {
-            $data = $request->validate([
+        $data = $request->validate([
             'grupa_radova_id' => 'required',
             'naziv' => 'required',
             'sifra' => 'required',
             'opis' => 'nullable',
         ]);
- 
+
         VrstaRadova::create($data);
-        
+
         return back();
     }
-
     public function storePozicija(Request $request)
     {
-        PozicijaRadova::create($request->validate([
-            'vrsta_radova_id' => 'required',
-            'sifra' => 'nullable',
-            'opis' => 'required',
-            'jedinica_mere' => 'required',
-        ]));
+        $data = $request->validate([
+            'vrsta_radova_id' => 'required|exists:vrsta_radovas,id',
+            'sifra' => 'nullable|string|max:10',
+            'opis' => 'nullable|string',
+            'jedinica_mere' => 'nullable|string|max:50', // po potrebi required
+        ]);
 
-        return back();
+        PozicijaRadova::create($data);
+
+        return back()->with('success', 'Pozicija radova je uspešno sačuvana.');
     }
 
     public function storePodpozicija(Request $request)
     {
-        PodpozicijaRadova::create($request->validate([
-            'vrsta_radova_id' => 'required',
-            'pozicija_radova_id' => 'required',
-            'sifra' => 'nullable',
-            'naziv' => 'required',
-        ]));
+        $data = $request->validate([
+            'vrsta_radova_id' => 'required|exists:vrsta_radovas,id',
+            'pozicija_radova_id' => 'required|exists:pozicija_radovas,id',
+            'sifra' => 'nullable|string|max:10',
+            'naziv' => 'required|string|max:255',
+        ]);
 
-        return back();
+        PodpozicijaRadova::create($data);
+
+        return back()->with('success', 'Podpozicija radova je uspešno sačuvana.');
     }
 }
