@@ -17,7 +17,7 @@ class KategorijeController extends Controller
             'grupe' => GrupaRadova::all(),
             'vrste' => VrstaRadova::with('grupa')->get(),
             'pozicije' => PozicijaRadova::with('vrsta')->get(),
-            'podpozicije' => PodpozicijaRadova::with(['vrsta','pozicija'])->get(),
+            'podpozicije' => PodpozicijaRadova::with(['vrsta', 'pozicija'])->get(),
         ]);
     }
 
@@ -25,7 +25,7 @@ class KategorijeController extends Controller
     {
         GrupaRadova::create($request->validate([
             'naziv' => 'required',
-            'sifra'=> 'required',
+            'sifra' => 'required',
             'opis' => 'nullable',
         ]));
 
@@ -34,14 +34,16 @@ class KategorijeController extends Controller
 
     public function storeVrsta(Request $request)
     {
-        // dd($request);
-        VrstaRadova::create($request->validate([
+
+        $data = $request->validate([
             'grupa_radova_id' => 'required',
             'naziv' => 'required',
             'opis' => 'nullable',
             'sifra' => 'required',
-        ]));
+        ]);
 
+        dd($data);
+        VrstaRadova::create($data);
         return back();
     }
 
