@@ -47,6 +47,7 @@ class KategorijeController extends Controller
     }
     public function storePozicija(Request $request)
     {
+        dd($request);
         $data = $request->validate([
             'vrsta_radova_id' => 'required|exists:vrsta_radovas,id',
             'sifra' => 'nullable|string|max:10',
