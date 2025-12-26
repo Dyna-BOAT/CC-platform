@@ -47,7 +47,7 @@ class KategorijeController extends Controller
     }
     public function storePozicija(Request $request)
     {
-        dd($request);
+        // dd($request);
         $data = $request->validate([
             'vrsta_radova_id' => 'required|exists:vrsta_radovas,id',
             'sifra' => 'nullable|string|max:10',
@@ -56,7 +56,7 @@ class KategorijeController extends Controller
             'jedinica_mere' => 'nullable|string|max:50', // po potrebi required
         ]);
 
-        dd($data);
+        // dd($data);
 
         PozicijaRadova::create($data);
 
