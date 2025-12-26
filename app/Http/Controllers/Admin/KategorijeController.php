@@ -38,6 +38,7 @@ class KategorijeController extends Controller
             'grupa_radova_id' => 'required',
             'naziv' => 'required',
             'opis' => 'nullable',
+            'sifra' => 'required',
         ]));
 
         return back();
