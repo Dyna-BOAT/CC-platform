@@ -28,7 +28,7 @@
             Lista projekata
         </a>
         @endif
-        @if (Auth::user()->hasRole(['superadmin', 'admin']))
+        @if (Auth::user()->hasRole(['superadmin', 'admin', 'Rukovodilac pravne službe', 'Pravni službenik']))
         <a href="{{ route('partners.create') }}" class="btn btn-outline-dark mb-2 col-md-6">
             Dodavanje Poslovnog Partnera
         </a><br />
@@ -42,20 +42,4 @@
         </a><br />
         @endif
     </x-slot>
-
-    <div class="container py-5">
-        <div class="row justify-content-center">
-            <div class="col-md-8">
-                <div class="card shadow-sm">
-                    <div class="card-body">
-                        <h5 class="card-title">{{ __("You're logged in!") }}</h5>
-                        <p class="card-text">Ovo je tvoj board.</p>
-                        @if (Auth::user()->hasRole(['superadmin', 'admin']))
-                        <a href="{{ route('partners.create') }}" class="btn btn-primary">Dodaj Novog Poslovnog Partnera</a>
-                        @endif
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
 </x-app-layout>
