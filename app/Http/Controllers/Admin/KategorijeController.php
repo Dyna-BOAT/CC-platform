@@ -25,6 +25,7 @@ class KategorijeController extends Controller
     {
         GrupaRadova::create($request->validate([
             'naziv' => 'required',
+            'sifra'=> 'required',
             'opis' => 'nullable',
         ]));
 
