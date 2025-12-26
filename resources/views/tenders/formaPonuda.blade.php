@@ -24,7 +24,7 @@
             </div>
 
             <div class="mb-3">
-                <label class="form-label small">Početak radova</label>
+                <label class="form-label small">Početak rada na izradi ponude</label>
                 <input type="date" name="pocetak_radova" class="form-control form-control-sm">
             </div>
 
