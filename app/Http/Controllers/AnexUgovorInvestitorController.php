@@ -40,9 +40,7 @@ class AnexUgovorInvestitorController extends Controller
             [
                 'project_id' => $project->id,
                 'ugovor_investitor_id' => $ugovorId,
-                'id' => $request->input('anex_id') // Ako update-uješ postojeći aneks
-            ],
-            [
+                'id' => $request->input('anex_id'), // Ako update-uješ postojeći aneks
                 'poslovni_partner_id' => $data['poslovni_partner_id'] ?? null,
                 'vrednost_ugovora' => $data['vrednost_ugovora'] ?? null,
                 'predmet_ugovora' => $data['predmet_ugovora'] ?? null,
