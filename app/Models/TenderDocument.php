@@ -28,9 +28,13 @@ class TenderDocument extends Model
     {
         return $this->belongsTo(TenderPonuda::class);
     }
+    // public function folder()
+    // {
+    //     return $this->belongsTo(TenderFolder::class);
+    // }
     public function folder()
     {
-        return $this->belongsTo(TenderFolder::class);
+        return $this->belongsTo(StructureFolder::class, 'folder_id');
     }
 
 }
