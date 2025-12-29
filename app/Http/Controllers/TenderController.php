@@ -171,7 +171,7 @@ class TenderController extends Controller
         $folderName = trim($request->folder_name);
         // $currentPath = trim($request->current_path ?? '');
         $currentPath = $path ?? ($request ? urldecode(Str::after($request->current_path, 'folders/')) : '');
-        dd($currentPath);
+        // dd($currentPath);
         $newFolderPath = $currentPath
             ? $currentPath . '/' . $folderName
             : $folderName;
