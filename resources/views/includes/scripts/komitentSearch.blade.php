@@ -1,3 +1,4 @@
+@section('scripts')
 <script>
 document.addEventListener("DOMContentLoaded", function() {
     document.querySelectorAll("input.komitentSearch").forEach(input => {
