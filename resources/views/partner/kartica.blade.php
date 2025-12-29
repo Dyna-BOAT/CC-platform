@@ -11,7 +11,17 @@
     </p>
 
     <hr>
-
+    <h5>Kategorije radova partnera:</h5>
+    <ul>
+        @foreach($partner->kategorijeRadova as $kat)
+        <li>
+            {{ $kat->grupaRadova->naziv ?? '-' }}
+            @if($kat->vrstaRadova) &raquo; {{ $kat->vrstaRadova->naziv }} @endif
+            @if($kat->pozicijaRadova) &raquo; {{ $kat->pozicijaRadova->naziv }} @endif
+            @if($kat->podpozicijaRadova) &raquo; {{ $kat->podpozicijaRadova->naziv }} @endif
+        </li>
+        @endforeach
+    </ul>
     <h5>Ugovori kao Investitor</h5>
     @if($partner->ugovoriInvestitora->count())
     <table class="table table-sm table-bordered">
@@ -74,7 +84,7 @@
 
     <h4 class="mt-4">Statistika ponuda</h4>
     @php
-        $stats = $partner->ponudeStatistika();
+    $stats = $partner->ponudeStatistika();
     @endphp
     @if($stats['total'] > 0)
     <ul>
