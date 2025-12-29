@@ -83,36 +83,43 @@
 </style>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+
     const filterGrupa = document.getElementById('filterGrupa');
     const filterKooperant = document.getElementById('filterKooperant');
     const filterStatus = document.getElementById('filterStatus');
 
-    const containers = document.querySelectorAll('.grupaRadovaContainer');
+    function normalize(val) {
+        return (val || '').toString().toLowerCase().trim();
+    }
 
     function applyFilters() {
-        const grupaVal = filterGrupa?.value.toLowerCase().trim() || '';
-        const koopVal = filterKooperant?.value.toLowerCase().trim() || '';
-        const statusVal = filterStatus?.value.toLowerCase().trim() || '';
+        const grupaVal  = normalize(filterGrupa?.value);
+        const koopVal   = normalize(filterKooperant?.value);
+        const statusVal = normalize(filterStatus?.value);
 
-        containers.forEach(container => {
-            const firstRow = container.querySelector('[data-grupa]');
-            if (!firstRow) return;
+        document.querySelectorAll('.grupaRadovaContainer').forEach(container => {
 
-            const grupa = (firstRow.dataset.grupa || '').toLowerCase();
-            const status = (firstRow.dataset.status || '').toLowerCase();
-            const kooperant = (firstRow.dataset.kooperant || '').toLowerCase();
+            // uzmi PRVI tr koji ima data-grupa (kod tebe ih ima više, ali svi su isti)
+            const row = container.querySelector('tr[data-grupa]');
+            if (!row) return;
 
-            const matchGrupa = !grupaVal || grupa.includes(grupaVal);
-            const matchKoop = !koopVal || kooperant.includes(koopVal);
-            const matchStatus = !statusVal || status === statusVal;
+            const grupa     = normalize(row.dataset.grupa);
+            const kooperant = normalize(row.dataset.kooperant);
+            const status    = normalize(row.dataset.status);
 
-            container.style.display = (matchGrupa && matchKoop && matchStatus) ? '' : 'none';
+            const matchGrupa  = !grupaVal  || grupa.includes(grupaVal);
+            const matchKoop   = !koopVal   || kooperant.includes(koopVal);
+            const matchStatus = !statusVal || status.includes(statusVal);
+
+            container.style.display =
+                (matchGrupa && matchKoop && matchStatus) ? '' : 'none';
         });
     }
 
-    if (filterGrupa) filterGrupa.addEventListener('input', applyFilters);
-    if (filterKooperant) filterKooperant.addEventListener('input', applyFilters);
-    if (filterStatus) filterStatus.addEventListener('change', applyFilters);
+    filterGrupa?.addEventListener('input', applyFilters);
+    filterKooperant?.addEventListener('input', applyFilters);
+    filterStatus?.addEventListener('change', applyFilters);
+
 });
 </script>
 
