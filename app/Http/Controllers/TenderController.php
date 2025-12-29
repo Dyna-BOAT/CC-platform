@@ -169,9 +169,7 @@ class TenderController extends Controller
     public function createFolder(Request $request)
     {
         $folderName = trim($request->folder_name);
-        // $currentPath = trim($request->current_path ?? '');
         $currentPath = $path ?? ($request ? urldecode(Str::after($request->current_path, 'folders/')) : '');
-        // dd($currentPath);
         $newFolderPath = $currentPath
             ? $currentPath . '/' . $folderName
             : $folderName;
