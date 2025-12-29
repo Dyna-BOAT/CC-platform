@@ -64,16 +64,16 @@ class PoslovniPartner extends Model
     }
 
     // Broj ukupnih i odobrenih ponuda
-public function ponudeStatistika()
-{
-    $ponude = $this->ponudeKooperant()->get();
+    public function ponudeStatistika()
+    {
+        $ponude = $this->ponudeKooperant()->get();
 
-    return [
-        'total' => $ponude->count(),
-        'approved' => $ponude->where('approved', true)->count(),
-        'odobrene_vrednost' => $ponude->where('approved', true)->sum('vrednost'), // polje vrednost
-    ];
-}
+        return [
+            'total' => $ponude->count(),
+            'approved' => $ponude->where('approved', true)->count(),
+            'odobrene_vrednost' => $ponude->where('approved', true)->sum('vrednost'), // polje vrednost
+        ];
+    }
 
     // Period ugovorenih radova
     public function ugovoreniPeriod()
@@ -92,5 +92,9 @@ public function ponudeStatistika()
     public function updatedBy()
     {
         return $this->belongsTo(User::class, 'user_id');
+    }
+    public function radovi()
+    {
+        return $this->hasMany(PartnerKategorijeRadova::class, 'partner_id');
     }
 }
