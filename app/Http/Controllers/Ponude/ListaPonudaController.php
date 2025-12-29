@@ -192,7 +192,7 @@ class ListaPonudaController extends Controller
 
         foreach ($partnerEmails as $mailTo) {
             $mailService->sendUpit(
-                Auth::user()->name,
+                Auth::user(),
                 $mailTo,
                 'Upit za tender ' . Tender::find($tenderId)->name,
                 $emailBody,
