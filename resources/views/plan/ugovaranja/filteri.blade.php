@@ -1,6 +1,5 @@
 <div id="filtersContainer" class="col-12 ml-5 mb-3">
-    <form action="{{ route('plan-ugovaranja.index', $project->id) }}" method="GET" class="d-flex flex-wrap gap-3 align-items-end">
-        
+<form method="GET" action="{{ route('plan-ugovaranja-projekta', $project->id) }}">        
         <div class="col-md-3">
             <label for="grupa" class="form-label"><b>Grupa radova:</b></label>
             <input type="text" name="grupa" id="grupa" class="form-control" value="{{ request('grupa') }}" placeholder="Unesi naziv grupe">
