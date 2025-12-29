@@ -159,20 +159,23 @@
 <script src="https://cdn.tiny.cloud/1/no-api-key/tinymce/6/tinymce.min.js" referrerpolicy="origin"></script>
 <script>
     document.addEventListener('DOMContentLoaded', function() {
-    tinymce.init({
-        selector: '#email_body',
-        height: 300,
-        menubar: false,
-        plugins: [
-            'advlist autolink lists link charmap preview anchor',
-            'searchreplace visualblocks code fullscreen',
-            'insertdatetime table paste help wordcount'
-        ],
-        toolbar: 'undo redo | bold italic underline | \
-                  alignleft aligncenter alignright alignjustify | \
-                  bullist numlist outdent indent | removeformat | help'
+        if (document.getElementById('email_body')) {
+            tinymce.init({
+                selector: '#email_body',
+                height: 300,
+                menubar: false,
+                plugins: [
+                    'advlist autolink lists link charmap preview anchor',
+                    'searchreplace visualblocks code fullscreen',
+                    'insertdatetime table paste help wordcount'
+                ],
+                toolbar: 'undo redo | bold italic underline | \
+                        alignleft aligncenter alignright alignjustify | \
+                        bullist numlist outdent indent | removeformat | help'
+            });
+        }
     });
-});
+    
     document.addEventListener('DOMContentLoaded', function () {
 
     const folderSelect = document.getElementById('docFolderSelect');
