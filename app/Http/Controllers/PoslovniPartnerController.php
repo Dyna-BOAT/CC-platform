@@ -65,6 +65,10 @@ class PoslovniPartnerController extends Controller
     public function panel(PoslovniPartner $partner)
     {
         $partner->load([
+            'kategorijeRadova.grupaRadova', 
+            'kategorijeRadova.vrstaRadova', 
+            'kategorijeRadova.pozicijaRadova', 
+            'kategorijeRadova.podpozicijaRadova',
             'planUgovaranja',
             'ugovoriKooperant.planUgovaranja.project',
             'kontakti'
