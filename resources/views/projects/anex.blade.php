@@ -45,17 +45,17 @@
 
                     <div class="mb-2">
                         <label>Početak</label>
-                        <input type="text" name="anekso_ugovor[pocetak]" value="{{ isset($anex->pocetak) ? $anex->pocetak->format('d/m/Y') : '' }}" class="form-control">
+                        <input type="text" name="anekso_ugovor[pocetak]" value="{{ isset($anex->pocetak) ? $anex->pocetak->format('d/m/Y') : '' }}" class="form-control date-picker">
                     </div>
 
                     <div class="mb-2">
                         <label>Kraj</label>
-                        <input type="text" name="anekso_ugovor[kraj]" value="{{ isset($anex->kraj) ? $anex->kraj->format('d/m/Y') : '' }}" class="form-control">
+                        <input type="text" name="anekso_ugovor[kraj]" value="{{ isset($anex->kraj) ? $anex->kraj->format('d/m/Y') : '' }}" class="form-control date-picker">
                     </div>
 
                     <div class="mb-2">
                         <label>Valuta plaćanja</label>
-                        <input type="text" name="anekso_ugovor[valuta_placanja]" value="{{ isset($anex->valuta_placanja) ? $anex->valuta_placanja->format('d/m/Y') : '' }}" class="form-control">
+                        <input type="text" name="anekso_ugovor[valuta_placanja]" value="{{ isset($anex->valuta_placanja) ? $anex->valuta_placanja->format('d/m/Y') : '' }}" class="date-picker form-control">
                     </div>
 
                     <div class="mb-2">
@@ -188,6 +188,8 @@ document.querySelectorAll('.grupa-radova-card').forEach(card => {
     initSelect2(card);
     setupGrupaFilter(card);
 });
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 </script>
 @endpush
 
