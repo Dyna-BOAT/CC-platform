@@ -70,7 +70,7 @@
                         <label>Početak</label>
                         <input type="date"
                             name="ugovor[pocetak]"
-                            value="{{ $ugovor->pocetak?->format('Y-m-d') }}"
+                            value="{{ $ugovor->pocetak?->format('m-Y-d') }}"
                             class="form-control">
                     </div>
 
@@ -78,7 +78,7 @@
                         <label>Kraj</label>
                         <input type="date"
                             name="ugovor[kraj]"
-                            value="{{ $ugovor->kraj?->format('Y-m-d') }}"
+                            value="{{ $ugovor->kraj?->format('m-Y-d') }}"
                             class="form-control">
                     </div>
 
@@ -86,10 +86,10 @@
                         <label>Valuta plaćanja</label>
                         <input type="date"
                             name="ugovor[valuta_placanja]"
-                            value="{{ $ugovor->valuta_placanja?->format('Y-m-d') }}"
+                            value="{{ $ugovor->valuta_placanja?->format('m-Y-d') }}"
                             class="form-control">
                     </div>
-                    
+
                     <div class="mb-2">
                         <label>Valuta</label>
                         <input type="text"
