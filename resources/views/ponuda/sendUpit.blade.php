@@ -159,205 +159,200 @@
 <script src="https://cdn.ckeditor.com/ckeditor5/39.0.1/classic/ckeditor.js"></script>
 
 <script>
- document.addEventListener('DOMContentLoaded', function() {
+document.addEventListener('DOMContentLoaded', function () {
+
+    // ===== Inicijalizacija CKEditora =====
     ClassicEditor
-        .create(document.querySelector('#email_body'))
-        .catch(error => {
-            console.error(error);
+        .create(document.querySelector('#email_body'), {
+            toolbar: [
+                'bold', 'italic', 'underline', 'strikethrough', '|',
+                'link', 'bulletedList', 'numberedList', '|',
+                'undo', 'redo'
+            ],
+            removePlugins: ['Table', 'TableToolbar'], // uklanja tabele
+        })
+        .then(editor => {
+            window.emailEditor = editor; // globalno za kasnije
+        })
+        .catch(error => console.error(error));
+
+    // ===== Tenderska dokumentacija: dodavanje linka u CKEditor =====
+    document.querySelectorAll('.addDocLinkBtn').forEach(btn => {
+        btn.addEventListener('click', function () {
+            const name = this.dataset.name;
+            const link = this.dataset.link;
+
+            if(window.emailEditor){
+                const currentData = window.emailEditor.getData();
+                window.emailEditor.setData(currentData + `<p>${name}: <a href="${link}" target="_blank">${link}</a></p>`);
+            }
+
+            // zatvori modal
+            const modal = bootstrap.Modal.getInstance(document.getElementById('tenderDocsModal'));
+            modal.hide();
         });
-}); 
+    });
 
-    document.addEventListener('DOMContentLoaded', function () {
-
+    // ===== Selektovanje foldera dokumenata =====
     const folderSelect = document.getElementById('docFolderSelect');
-
-    if (folderSelect) {
-        folderSelect.addEventListener('change', function () {
+    if(folderSelect){
+        folderSelect.addEventListener('change', function(){
             document.querySelectorAll('.doc-folder').forEach(div => {
                 div.style.display = div.dataset.folder === this.value ? 'block' : 'none';
             });
         });
     }
 
-    document.querySelectorAll('.addDocLinkBtn').forEach(btn => {
-        btn.addEventListener('click', function () {
-            const emailBody = document.getElementById('email_body');
-            emailBody.value += `\n${this.dataset.name}: ${this.dataset.link}`;
+    // ===== Pretraga partnera =====
+    const partnerInput = document.getElementById('poslovniPartnerSearch');
+    const partnerResults = document.getElementById('partnerResults');
+    const partnerSelectedContainer = document.getElementById('selectedPartners');
+    const partnerHiddenWrapper = document.getElementById('partnersHiddenWrapper');
+    let selectedPartners = [];
+    let partnerTimeout = null;
 
-            const modal = bootstrap.Modal.getInstance(
-                document.getElementById('tenderDocsModal')
-            );
-            modal.hide();
-        });
+    partnerInput.addEventListener('input', function() {
+        const query = this.value.trim();
+        clearTimeout(partnerTimeout);
+        partnerResults.innerHTML = '';
+        if(query.length < 2) return;
+
+        partnerTimeout = setTimeout(() => {
+            fetch(`/partners/search?q=${encodeURIComponent(query)}`)
+                .then(res => res.json())
+                .then(data => {
+                    partnerResults.innerHTML = '';
+                    if(!data.length){
+                        partnerResults.innerHTML = '<li class="list-group-item">Nema rezultata</li>';
+                        return;
+                    }
+                    data.forEach(partner => {
+                        const li = document.createElement('li');
+                        li.className = 'list-group-item list-group-item-action';
+                        li.textContent = partner.naziv + (partner.email ? ` (${partner.email})` : '');
+                        li.addEventListener('click', () => {
+                            addPartnerTag(partner);
+                            partnerResults.innerHTML = '';
+                            partnerInput.value = '';
+                        });
+                        partnerResults.appendChild(li);
+                    });
+                });
+        }, 300);
     });
 
-});
-    document.addEventListener('DOMContentLoaded', function() {
-        const emailBody = document.getElementById('email_body');
+    function addPartnerTag(partner){
+        if(selectedPartners.find(p => p.id === partner.id)) return;
+        selectedPartners.push(partner);
 
-        // ===== Tenderska dokumentacija: ubacivanje u textarea =====
-        document.querySelectorAll('.addDocLinkBtn').forEach(btn => {
-            btn.addEventListener('click', function() {
-                const link = this.dataset.link;
-                const name = this.dataset.name;
+        const container = document.createElement('div');
+        container.className = 'border p-2 mb-2 bg-light';
 
-                emailBody.value += `\n${name}: ${link}`;
+        const header = document.createElement('div');
+        header.className = 'd-flex justify-content-between align-items-center mb-2';
 
-                // Zatvori modal
-                const modalEl = document.getElementById('tenderDocsModal');
-                const modal = bootstrap.Modal.getInstance(modalEl);
-                modal.hide();
-            });
-        });
+        const nameLink = document.createElement('a');
+        nameLink.href = `/poslovni-partner/${partner.id}`;
+        nameLink.target = '_blank';
+        nameLink.className = 'text-dark text-decoration-none';
+        nameLink.textContent = partner.naziv + (partner.drzava ? ` - ${partner.drzava}` : '');
 
-        // ===== Pretraga partnera =====
-        const partnerInput = document.getElementById('poslovniPartnerSearch');
-        const partnerResults = document.getElementById('partnerResults');
-        const partnerSelectedContainer = document.getElementById('selectedPartners');
-        const partnerHiddenWrapper = document.getElementById('partnersHiddenWrapper');
-        let selectedPartners = [];
-        let partnerTimeout = null;
-
-        partnerInput.addEventListener('input', function() {
-            const query = this.value.trim();
-            clearTimeout(partnerTimeout);
-            partnerResults.innerHTML = '';
-            if (query.length < 2) return;
-
-            partnerTimeout = setTimeout(() => {
-                fetch(`/partners/search?q=${encodeURIComponent(query)}`)
-                    .then(res => res.json())
-                    .then(data => {
-                        partnerResults.innerHTML = '';
-                        if (!data.length) {
-                            partnerResults.innerHTML = '<li class="list-group-item">Nema rezultata</li>';
-                            return;
-                        }
-                        data.forEach(partner => {
-                            const li = document.createElement('li');
-                            li.className = 'list-group-item list-group-item-action';
-                            li.textContent = partner.naziv + (partner.email ? ` (${partner.email})` : '');
-                            li.addEventListener('click', () => {
-                                addPartnerTag(partner);
-                                partnerResults.innerHTML = '';
-                                partnerInput.value = '';
-                            });
-                            partnerResults.appendChild(li);
-                        });
-                    });
-            }, 300);
-        });
-
-        function addPartnerTag(partner) {
-            if (selectedPartners.find(p => p.id === partner.id)) return;
-
-            selectedPartners.push(partner);
-
-            const container = document.createElement('div');
-            container.className = 'border p-2 mb-2 bg-light';
-
-            // Partner name and remove button
-            const header = document.createElement('div');
-            header.className = 'd-flex justify-content-between align-items-center mb-2';
-
-            const nameLink = document.createElement('a');
-            nameLink.href = `/poslovni-partner/${partner.id}`;
-            nameLink.target = '_blank';
-            nameLink.className = 'text-dark text-decoration-none';
-            nameLink.textContent = partner.naziv + (partner.drzava ? ` - ${partner.drzava}` : '');
-
-            const removeBtn = document.createElement('button');
-            removeBtn.type = 'button';
-            removeBtn.className = 'btn-close btn-sm';
-
-            removeBtn.addEventListener('click', () => {
-                selectedPartners = selectedPartners.filter(p => p.id !== partner.id);
-                updatePartnerHiddenInputs();
-                container.remove();
-            });
-
-            header.appendChild(nameLink);
-            header.appendChild(removeBtn);
-            container.appendChild(header);
-
-            // Emails
-            if (partner.emails && partner.emails.length > 0) {
-                const emailLabel = document.createElement('small');
-                emailLabel.textContent = 'Izaberite email adrese:';
-                emailLabel.className = 'text-muted d-block mb-1';
-                container.appendChild(emailLabel);
-
-                partner.emails.forEach(email => {
-                    const emailDiv = document.createElement('div');
-                    emailDiv.className = 'form-check';
-
-                    const checkbox = document.createElement('input');
-                    checkbox.type = 'checkbox';
-                    checkbox.className = 'form-check-input';
-                    checkbox.id = `email-${partner.id}-${email}`;
-                    checkbox.value = email;
-                    checkbox.checked = true; // Default checked
-
-                    const label = document.createElement('label');
-                    label.className = 'form-check-label';
-                    label.htmlFor = `email-${partner.id}-${email}`;
-                    label.textContent = email;
-
-                    emailDiv.appendChild(checkbox);
-                    emailDiv.appendChild(label);
-                    container.appendChild(emailDiv);
-                });
-            }
-
-            partnerSelectedContainer.appendChild(container);
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className = 'btn-close btn-sm';
+        removeBtn.addEventListener('click', () => {
+            selectedPartners = selectedPartners.filter(p => p.id !== partner.id);
             updatePartnerHiddenInputs();
-        }
+            container.remove();
+        });
 
-        function updatePartnerHiddenInputs() {
-            partnerHiddenWrapper.innerHTML = '';
-            selectedPartners.forEach(p => {
-                // Partner ID
-                const idInput = document.createElement('input');
-                idInput.type = 'hidden';
-                idInput.name = 'poslovni_partneri_id[]';
-                idInput.value = p.id;
-                partnerHiddenWrapper.appendChild(idInput);
+        header.appendChild(nameLink);
+        header.appendChild(removeBtn);
+        container.appendChild(header);
 
-                // Selected emails
-                const checkedEmails = Array.from(document.querySelectorAll(`input[id^="email-${p.id}-"]:checked`))
-                    .map(cb => cb.value);
-                checkedEmails.forEach(email => {
-                    const emailInput = document.createElement('input');
-                    emailInput.type = 'hidden';
-                    emailInput.name = `partner_emails[${p.id}][]`;
-                    emailInput.value = email;
-                    partnerHiddenWrapper.appendChild(emailInput);
-                });
+        if(partner.emails && partner.emails.length > 0){
+            const emailLabel = document.createElement('small');
+            emailLabel.textContent = 'Izaberite email adrese:';
+            emailLabel.className = 'text-muted d-block mb-1';
+            container.appendChild(emailLabel);
+
+            partner.emails.forEach(email => {
+                const emailDiv = document.createElement('div');
+                emailDiv.className = 'form-check';
+
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.className = 'form-check-input';
+                checkbox.id = `email-${partner.id}-${email}`;
+                checkbox.value = email;
+                checkbox.checked = true;
+
+                const label = document.createElement('label');
+                label.className = 'form-check-label';
+                label.htmlFor = checkbox.id;
+                label.textContent = email;
+
+                emailDiv.appendChild(checkbox);
+                emailDiv.appendChild(label);
+                container.appendChild(emailDiv);
             });
         }
 
-        // ===== Dodavanje fajlova (attachments) =====
-        document.querySelectorAll('.add-doc-btn').forEach(btn => {
-            btn.addEventListener('click', function() {
-                const wrapper = document.getElementById('newDocsWrapper');
-                const div = document.createElement('div');
-                div.className = 'input-group mb-2';
-                div.innerHTML = `
+        partnerSelectedContainer.appendChild(container);
+        updatePartnerHiddenInputs();
+    }
+
+    function updatePartnerHiddenInputs(){
+        partnerHiddenWrapper.innerHTML = '';
+        selectedPartners.forEach(p => {
+            const idInput = document.createElement('input');
+            idInput.type = 'hidden';
+            idInput.name = 'poslovni_partneri_id[]';
+            idInput.value = p.id;
+            partnerHiddenWrapper.appendChild(idInput);
+
+            const checkedEmails = Array.from(document.querySelectorAll(`input[id^="email-${p.id}-"]:checked`))
+                .map(cb => cb.value);
+            checkedEmails.forEach(email => {
+                const emailInput = document.createElement('input');
+                emailInput.type = 'hidden';
+                emailInput.name = `partner_emails[${p.id}][]`;
+                emailInput.value = email;
+                partnerHiddenWrapper.appendChild(emailInput);
+            });
+        });
+    }
+
+    // ===== Dodavanje fajlova (attachments) =====
+    document.querySelectorAll('.add-doc-btn').forEach(btn => {
+        btn.addEventListener('click', function(){
+            const wrapper = document.getElementById('newDocsWrapper');
+            const div = document.createElement('div');
+            div.className = 'input-group mb-2';
+            div.innerHTML = `
                 <input type="file" name="dokumenti_upit[]" class="form-control form-control-sm">
                 <button type="button" class="btn btn-danger btn-sm removeDocBtn">-</button>
             `;
-                wrapper.appendChild(div);
-            });
+            wrapper.appendChild(div);
         });
-
-        document.getElementById('newDocsWrapper').addEventListener('click', function(e) {
-            if (e.target.classList.contains('removeDocBtn')) {
-                e.target.closest('.input-group').remove();
-            }
-        });
-
     });
+
+    document.getElementById('newDocsWrapper').addEventListener('click', function(e){
+        if(e.target.classList.contains('removeDocBtn')){
+            e.target.closest('.input-group').remove();
+        }
+    });
+
+});
 </script>
+
+<style>
+/* stretchable textarea */
+.ck-editor__editable_inline {
+    min-height: 150px;
+    resize: vertical;
+}
+</style>
 @endpush
 
 @endsection
