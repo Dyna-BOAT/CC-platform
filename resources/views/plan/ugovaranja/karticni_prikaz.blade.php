@@ -68,7 +68,7 @@
     </div>
 </div>
 
-@include('includes.scrollTop')
+
 
 <style>
     .brake { margin-top: 10px; }
@@ -81,6 +81,8 @@
     #idPlanUgovaranjaTable { margin-bottom: 0px !important; }
     .fixed-controls { position: fixed; top: 70%; right: 10px; transform: translateY(-50%); z-index: 1000; width: 300px; }
 </style>
+@push('scripts')
+@include('includes.scrollTop')
 <script>
 document.addEventListener('DOMContentLoaded', function () {
 
@@ -124,3 +126,5 @@ document.addEventListener('DOMContentLoaded', function () {
 </script>
 
 @include('includes.scripts.komitentSearch')
+@endpush
+@endsection
