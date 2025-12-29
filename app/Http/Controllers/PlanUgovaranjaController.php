@@ -53,7 +53,7 @@ class PlanUgovaranjaController extends Controller
         // Query za plan ugovaranja sa relacijama
         $planQuery = PlanUgovaranja::where('project_id', $project->id)
             ->with('grupaRadova', 'vrstaRadova', 'pozicijaRadova');
-        dd($request->all());
+        // dd($request->all());
         // FILTER po grupi radova
         if ($request->filled('grupa')) {
             $grupa = $request->grupa;
