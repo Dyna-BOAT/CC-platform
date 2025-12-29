@@ -180,10 +180,10 @@ class ListaPonudaController extends Controller
         $emailBody = $request->email_body;
 
         if ($docs->isNotEmpty()) {
-            $emailBody .= "\n\nTenderska dokumentacija:\n";
+            $emailBody .= "<br><strong>Tenderska dokumentacija:</strong><br>";
             foreach ($docs as $doc) {
                 $url = $doc->link;
-                $emailBody .= "- {$doc->name}: {$url}\n";
+                $emailBody .= "{$doc->name}: <a href=\"{$url}\" target=\"_blank\">{$doc->link}</a><br>";
             }
         }
 
