@@ -41,18 +41,66 @@ class PlanUgovaranjaController extends Controller
             $logo
         ), 'plan_ugovaranja.xlsx');
     }
-
-    public function index(Project $project)
+    public function index(Project $project, Request $request)
     {
-        $project = Project::find($project->id);
+        // Dobij projekat
+        $project = Project::findOrFail($project->id);
+
+        // Najveća verzija dinamike
         $maxVerzija = PlanUgovaranja::where('project_id', $project->id)
             ->max('verzija_dinamike_br');
-        $planUgovaranja = PlanUgovaranja::where('project_id', $project->id)->with('grupaRadova', 'vrstaRadova', 'pozicijaRadova')->get();
 
-        $odobrenaPonuda = ListaPonuda::where('project_id', $project->id)->where('finalna', 'yes')->with('poslovniPartner', 'grupaRadova', 'vrstaRadova', 'pozicijaRadova')->get();
+        // Query za plan ugovaranja sa relacijama
+        $planQuery = PlanUgovaranja::where('project_id', $project->id)
+            ->with('grupaRadova', 'vrstaRadova', 'pozicijaRadova');
 
-        return view('plan.ugovaranja.karticni_prikaz', compact('planUgovaranja', 'project', 'maxVerzija', 'odobrenaPonuda'));
+        // FILTER po grupi radova
+        if ($request->filled('grupa')) {
+            $grupa = $request->grupa;
+            $planQuery->whereHas('grupaRadova', function ($q) use ($grupa) {
+                $q->where('naziv', 'like', "%$grupa%");
+            });
+        }
+
+        // FILTER po kooperantu
+        if ($request->filled('kooperant')) {
+            $kooperant = $request->kooperant;
+            $planQuery->where('kooperant', 'like', "%$kooperant%");
+        }
+
+        // FILTER po statusu
+        if ($request->filled('status')) {
+            $status = $request->status;
+            $planQuery->where('status', $status);
+        }
+
+        // Dobij filtrirane podatke
+        $planUgovaranja = $planQuery->orderBy('id')->get();
+
+        // Odobrene ponude za projekat
+        $odobrenaPonuda = ListaPonuda::where('project_id', $project->id)
+            ->where('finalna', 'yes')
+            ->with('poslovniPartner', 'grupaRadova', 'vrstaRadova', 'pozicijaRadova')
+            ->get();
+
+        return view('plan.ugovaranja.karticni_prikaz', compact(
+            'planUgovaranja',
+            'project',
+            'maxVerzija',
+            'odobrenaPonuda'
+        ));
     }
+    // public function index(Project $project, Request $request)
+    // {
+    //     $project = Project::find($project->id);
+    //     $maxVerzija = PlanUgovaranja::where('project_id', $project->id)
+    //         ->max('verzija_dinamike_br');
+    //     $planUgovaranja = PlanUgovaranja::where('project_id', $project->id)->with('grupaRadova', 'vrstaRadova', 'pozicijaRadova')->get();
+
+    //     $odobrenaPonuda = ListaPonuda::where('project_id', $project->id)->where('finalna', 'yes')->with('poslovniPartner', 'grupaRadova', 'vrstaRadova', 'pozicijaRadova')->get();
+
+    //     return view('plan.ugovaranja.karticni_prikaz', compact('planUgovaranja', 'project', 'maxVerzija', 'odobrenaPonuda'));
+    // }
 
     // public function index(Project $project)
     // {
