@@ -120,7 +120,7 @@ class MailService
         $raw .= "Content-Type: multipart/mixed; boundary=\"$boundary\"\r\n\r\n";
 
         $raw .= "--$boundary\r\n";
-        $raw .= "Content-Type: text/plain; charset=UTF-8\r\n\r\n";
+        $raw .= "Content-Type: text/html; charset=UTF-8\r\n\r\n";
         $raw .= $body . "\r\n\r\n";
         foreach ($attachments as $file) {
             $content = base64_encode(file_get_contents($file->getRealPath()));
