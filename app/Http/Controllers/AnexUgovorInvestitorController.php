@@ -34,7 +34,7 @@ class AnexUgovorInvestitorController extends Controller
         $project = Project::findOrFail($request->project_id);
         $ugovorId = $request->input('ugovor_investitor_id');
         $data = $request->input('anekso_ugovor', []);
-        dd($data);
+        
         // Kreiranje ili update aneksa
         $anex = AnexUgovorInvestitor::updateOrCreate(
             [
