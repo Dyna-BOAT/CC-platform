@@ -68,7 +68,7 @@
                     </div>
                     <div class="mb-2">
                         <label>Početak</label>
-                        <input type="date"
+                        <input type="text"
                             name="ugovor[pocetak]"
                             value="{{ $ugovor->pocetak?->format('d/m/Y') }}"
                             class="form-control">
@@ -94,7 +94,7 @@
                         <label>Valuta</label>
                         <input type="text"
                             name="ugovor[valuta]"
-                            value="{{ $ugovor->valuta?->format('d/m/Y') ?? '' }}"
+                            value="{{ $ugovor->valuta ?? '' }}"
                             class="form-control">
                     </div>
 
