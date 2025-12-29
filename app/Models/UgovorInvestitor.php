@@ -37,7 +37,11 @@ class UgovorInvestitor extends Model
         'valuta_placanja',
         'ugovor_dokument_google_file_id'
     ];
-
+    protected $casts = [
+        'pocetak' => 'datetime',
+        'kraj' => 'datetime',
+        'valuta_placanja' => 'datetime',
+    ];
     // RELACIJE
 
     public function project()
