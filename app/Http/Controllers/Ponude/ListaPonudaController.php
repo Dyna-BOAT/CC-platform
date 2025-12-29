@@ -140,61 +140,77 @@ class ListaPonudaController extends Controller
     public function sendUpite(Request $request, $tenderId)
     {
         $partnerEmails = [];
+
+        // Osiguraj da je partner_emails uvek array
         $partnerEmailsData = $request->input('partner_emails', []);
+        if (!is_array($partnerEmailsData)) {
+            $partnerEmailsData = [];
+        }
+
+        // Kreiranje relacija partnera sa kategorijama
         foreach ($partnerEmailsData as $partnerId => $emails) {
+            // Dodavanje samo cekiranih emailova
             if (is_array($emails) && count($emails) > 0) {
                 $partnerEmails = array_merge($partnerEmails, $emails);
             }
-            foreach ($request->input('grupa_radova_id') as $grupaId) {
-                foreach ($request->input('vrste_radova_id', []) as $vrstaId) {
-                    foreach ($request->input('pozicije_radova_id', []) as $pozicijaId) {
-                        foreach ($$request->input('podpozicije_radova_id', []) ?? [null] as $podpozicijaId) {
+
+            // Kategorije radova iz forme
+            $grupaIds = (array) $request->input('grupa_radova_id', []);
+            $vrstaIds = (array) $request->input('vrste_radova_id', []);
+            $pozicijaIds = (array) $request->input('pozicije_radova_id', []);
+            $podpozicijaIds = (array) $request->input('podpozicije_radova_id', [null]);
+
+            foreach ($grupaIds as $grupaId) {
+                foreach ($vrstaIds as $vrstaId) {
+                    foreach ($pozicijaIds as $pozicijaId) {
+                        foreach ($podpozicijaIds as $podpozicijaId) {
                             PartnerKategorijeRadova::firstOrCreate([
                                 'partner_id' => $partnerId,
                                 'grupa_radova_id' => $grupaId,
                                 'vrsta_radova_id' => $vrstaId,
                                 'pozicija_radova_id' => $pozicijaId,
-                                'podpozicija_radova_id' => $podpozicijaId
+                                'podpozicija_radova_id' => $podpozicijaId,
                             ]);
                         }
                     }
                 }
             }
-
-            // $partnerEmails = array_merge($partnerEmails, $emails);
         }
 
-        $vrstaIds    = $request->input('vrste_radova_id', []);
-        $pozicijaIds = $request->input('pozicije_radova_id', []);
-        $podPozicijaIds = $request->input('podpozicije_radova_id', []);
-        $grupaId     = $request->input('grupa_radova_id');
+        // Priprema liste ponuda
+        $partnerIds = (array) $request->input('poslovni_partneri_id', []);
+        $grupaIds = (array) $request->input('grupa_radova_id', []);
+        $vrstaIds = (array) $request->input('vrste_radova_id', []);
+        $pozicijaIds = (array) $request->input('pozicije_radova_id', []);
+        $podpozicijaIds = (array) $request->input('podpozicije_radova_id', [null]);
 
-        $partnerIds = $request->input('poslovni_partneri_id', []);
         $firstPartnerId = $partnerIds[0] ?? null;
         $partner = $firstPartnerId ? PoslovniPartner::find($firstPartnerId) : null;
 
         try {
             $lista = ListaPonuda::create([
-                'tender_id'       => $tenderId,
+                'tender_id' => $tenderId,
                 'poslovni_partner_id' => $partner->id ?? null,
-                'naziv_ponudjaca'    => $partner->naziv ?? null,
-                'user_id'        => $request->user_id,
-                'grupa_radova'   => GrupaRadova::find($grupaId)->naziv ?? null,
-                'grupa_radova_id' => $grupaId,
+                'naziv_ponudjaca' => $partner->naziv ?? null,
+                'user_id' => $request->user_id,
+                'grupa_radova' => isset($grupaIds[0]) ? GrupaRadova::find($grupaIds[0])->naziv : null,
+                'grupa_radova_id' => $grupaIds[0] ?? null,
             ]);
         } catch (\Exception $e) {
             return back()->with('error', 'Greška pri kreiranju ponude: ' . $e->getMessage());
         }
 
+        // Sinhronizacija relacija u ListaPonuda
         if (!empty($vrstaIds)) {
             $lista->vrstaRadova()->sync($vrstaIds);
         }
         if (!empty($pozicijaIds)) {
             $lista->pozicijaRadova()->sync($pozicijaIds);
         }
+        // Ako postoji podpozicija relacija u ListaPonuda, dodati ovde sync
 
+        // Email body sa dokumentacijom
         $docs = TenderDocument::whereIn('id', $request->existing_docs ?? [])->get();
-
         $emailBody = $request->email_body;
 
         if ($docs->isNotEmpty()) {
@@ -205,8 +221,8 @@ class ListaPonudaController extends Controller
             }
         }
 
+        // Slanje maila samo na cekirane emailove
         $mailService = new MailService();
-
         foreach ($partnerEmails as $mailTo) {
             $mailService->sendUpit(
                 Auth::user(),
@@ -219,6 +235,7 @@ class ListaPonudaController extends Controller
 
         return back()->with('success', 'Upiti uspešno poslati.');
     }
+
 
 
     // public function setFinal(Request $request)
