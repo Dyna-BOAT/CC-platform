@@ -30,7 +30,6 @@ class AnexUgovorInvestitorController extends Controller
 
     public function update(Request $request)
     {
-        dd($request->all());
         $project = Project::findOrFail($request->project_id);
         $ugovorId = $request->input('ugovor_investitor_id');
         $data = $request->input('anekso_ugovor', []);
