@@ -138,7 +138,6 @@ class ListaPonudaController extends Controller
     }
     public function sendUpite(Request $request, $tenderId)
     {
-        // dd( $request);
         $partnerEmails = [];
         $partnerEmailsData = $request->input('partner_emails', []);
         foreach ($partnerEmailsData as $partnerId => $emails) {
@@ -152,8 +151,6 @@ class ListaPonudaController extends Controller
         $pozicijaIds = $request->input('pozicije_radova_id', []);
         $grupaId     = $request->input('grupa_radova_id');
 
-        // Since multiple partners, perhaps create multiple ListaPonuda or handle differently
-        // For now, assume one partner or adjust logic
         $partnerIds = $request->input('poslovni_partneri_id', []);
         $firstPartnerId = $partnerIds[0] ?? null;
         $partner = $firstPartnerId ? PoslovniPartner::find($firstPartnerId) : null;
@@ -167,7 +164,6 @@ class ListaPonudaController extends Controller
                 'grupa_radova'   => GrupaRadova::find($grupaId)->naziv ?? null,
                 'grupa_radova_id' => $grupaId,
             ]);
-            // dd($lista);
         } catch (\Exception $e) {
             return back()->with('error', 'Greška pri kreiranju ponude: ' . $e->getMessage());
         }
@@ -186,7 +182,7 @@ class ListaPonudaController extends Controller
         if ($docs->isNotEmpty()) {
             $emailBody .= "\n\nTenderska dokumentacija:\n";
             foreach ($docs as $doc) {
-                $url = $doc->link; // URL fajla
+                $url = $doc->link;
                 $emailBody .= "- {$doc->name}: {$url}\n";
             }
         }
