@@ -4,25 +4,25 @@
 @section('content')
 <div class="container">
     <h5>Ugovor - Investitor – projekat: #{{ $projectId }}</h5>
-   
+
     <form method="POST"
-          action="{{ route('ugovor-investitor.update', $projectId) }}"
-          enctype="multipart/form-data">
+        action="{{ route('ugovor-investitor.update', $projectId) }}"
+        enctype="multipart/form-data">
         @csrf
         <div class="d-flex justify-content-between align-items-center mb-3 sticky-top bg-white py-2"
             style="z-index: 100; border-bottom: 1px solid #eee;">
             <div class="mt-4">
                 <button
                     class="btn btn-sm btn-primary">
-                💾 Sačuvaj
+                    💾 Sačuvaj
                 </button>
                 <!-- <button class="btn btn-primary">Sačuvaj ugovor</button> -->
             </div>
             <div class="d-flex gap-2">
                 @if($ugovor)
-                <a href="{{ route('anex-ugovor-investitor', $project->id) }}" 
-                class="btn btn-sm btn-outline-primary mb-3">
-                ➕ Aneks dodaj / Uredi aneks ugovora
+                <a href="{{ route('anex-ugovor-investitor', $project->id) }}"
+                    class="btn btn-sm btn-outline-primary mb-3">
+                    ➕ Aneks dodaj / Uredi aneks ugovora
                 </a>
                 @endif
             </div>
@@ -39,10 +39,10 @@
                         <label>Poslovni partner | Investitor</label>
                         <select name="ugovor[poslovni_partner_id]" class="form-select select2">
                             @foreach(\App\Models\PoslovniPartner::all() as $partner)
-                                <option value="{{ $partner->id }}"
-                                    @selected(($ugovor->poslovni_partner_id ?? null) == $partner->id)>
-                                    {{ $partner->naziv }}
-                                </option>
+                            <option value="{{ $partner->id }}"
+                                @selected(($ugovor->poslovni_partner_id ?? null) == $partner->id)>
+                                {{ $partner->naziv }}
+                            </option>
                             @endforeach
                         </select>
                     </div>
@@ -50,71 +50,71 @@
                     <div class="mb-2">
                         <label>Ugovorna vrednost</label>
                         <input type="number" step="0.01"
-                               name="ugovor[vrednost_ugovora]"
-                               value="{{ $ugovor->vrednost_ugovora ?? '' }}"
-                               class="form-control">
+                            name="ugovor[vrednost_ugovora]"
+                            value="{{ $ugovor->vrednost_ugovora ?? '' }}"
+                            class="form-control">
                     </div>
 
                     <div class="mb-2">
                         <label>Predmet ugovora</label>
                         <textarea name="ugovor[predmet_ugovora]"
-                                  class="form-control">{{ $ugovor->predmet_ugovora ?? '' }}</textarea>
+                            class="form-control">{{ $ugovor->predmet_ugovora ?? '' }}</textarea>
                     </div>
 
                     <div class="mb-2">
                         <label>Uslovi plaćanja</label>
                         <textarea name="ugovor[uslovi_placanja]"
-                                  class="form-control">{{ $ugovor->uslovi_placanja ?? '' }}</textarea>
+                            class="form-control">{{ $ugovor->uslovi_placanja ?? '' }}</textarea>
                     </div>
-
                     <div class="mb-2">
                         <label>Početak</label>
                         <input type="date"
-                               name="ugovor[pocetak]"
-                               value="{{ $ugovor->pocetak?->format('d/m/Y') ?? '' }}"
-                               class="form-control">
+                            name="ugovor[pocetak]"
+                            value="{{ $ugovor->pocetak?->format('Y-m-d') }}"
+                            class="form-control">
                     </div>
 
                     <div class="mb-2">
                         <label>Kraj</label>
                         <input type="date"
-                               name="ugovor[kraj]"
-                               value="{{ $ugovor->kraj?->format('d/m/Y') ?? '' }}"
-                               class="form-control">
+                            name="ugovor[kraj]"
+                            value="{{ $ugovor->kraj?->format('Y-m-d') }}"
+                            class="form-control">
                     </div>
 
                     <div class="mb-2">
                         <label>Valuta plaćanja</label>
                         <input type="date"
-                               name="ugovor[valuta_placanja]"
-                               value="{{ $ugovor->valuta_placanja?->format('d/m/Y') ?? '' }}"
-                               class="form-control">
+                            name="ugovor[valuta_placanja]"
+                            value="{{ $ugovor->valuta_placanja?->format('Y-m-d') }}"
+                            class="form-control">
                     </div>
+                    
                     <div class="mb-2">
                         <label>Valuta</label>
                         <input type="text"
-                               name="ugovor[valuta]"
-                               value="{{ $ugovor->valuta ?? '' }}"
-                               class="form-control">
+                            name="ugovor[valuta]"
+                            value="{{ $ugovor->valuta ?? '' }}"
+                            class="form-control">
                     </div>
 
                     <div class="mb-2">
                         <label>Ugovor (PDF)</label>
 
                         @if(!empty($ugovor->ugovor_dokument_google_file_id))
-                            <div class="mb-1">
-                                <a href="https://drive.google.com/file/d/{{ $ugovor->ugovor_dokument_google_file_id }}/view"
-                                   target="_blank"
-                                   class="fw-semibold text-decoration-none">
-                                    📄 Pogledaj postojeći ugovor
-                                </a>
-                            </div>
+                        <div class="mb-1">
+                            <a href="https://drive.google.com/file/d/{{ $ugovor->ugovor_dokument_google_file_id }}/view"
+                                target="_blank"
+                                class="fw-semibold text-decoration-none">
+                                📄 Pogledaj postojeći ugovor
+                            </a>
+                        </div>
                         @endif
 
                         <input type="file"
-                               name="ugovor[dokument]"
-                               class="form-control"
-                               accept=".pdf">
+                            name="ugovor[dokument]"
+                            class="form-control"
+                            accept=".pdf">
                     </div>
                 </div>
             </div>
@@ -125,54 +125,54 @@
 
                 <div id="grupe-radova-list">
                     @foreach($ugovor->grupeRadova ?? [] as $index => $grupa)
-                        <div class="card p-3 mb-3 border grupa-radova-card">
-                            <h6>Grupa #{{ $loop->iteration }}</h6>
+                    <div class="card p-3 mb-3 border grupa-radova-card">
+                        <h6>Grupa #{{ $loop->iteration }}</h6>
 
-                            <div class="mb-2">
-                                <label>Grupa radova</label>
-                                <select name="grupe_radova[{{ $index }}][grupa_radova_id]"
-                                        class="form-select select2">
-                                    <option value="">-- izaberi --</option>
-                                    @foreach($grupe as $g)
-                                        <option value="{{ $g->id }}"
-                                            @selected($g->id == $grupa->id)>
-                                            {{ $g->naziv }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                            </div>
-
-                            <div class="mb-2">
-                                <label>Vrsta radova (multi-select)</label>
-                                <select name="grupe_radova[{{ $index }}][vrste_radova][]"
-                                        class="form-select select2" multiple>
-                                    @foreach($vrsta as $v)
-                                        <option value="{{ $v->id }}"
-                                            data-grupa="{{ $v->grupa_radova_id ?? '' }}"
-                                            @selected($v->id == $grupa->pivot->vrsta_radova_id)>
-                                            {{ $v->naziv }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                            </div>
-
-                            <div class="mb-2">
-                                <label>Napomena</label>
-                                <textarea name="grupe_radova[{{ $index }}][napomena]"
-                                          class="form-control">{{ $grupa->pivot->napomena }}</textarea>
-                            </div>
-
-                            <button type="button"
-                                    class="btn btn-sm btn-danger remove-grupa">
-                                Obriši
-                            </button>
+                        <div class="mb-2">
+                            <label>Grupa radova</label>
+                            <select name="grupe_radova[{{ $index }}][grupa_radova_id]"
+                                class="form-select select2">
+                                <option value="">-- izaberi --</option>
+                                @foreach($grupe as $g)
+                                <option value="{{ $g->id }}"
+                                    @selected($g->id == $grupa->id)>
+                                    {{ $g->naziv }}
+                                </option>
+                                @endforeach
+                            </select>
                         </div>
+
+                        <div class="mb-2">
+                            <label>Vrsta radova (multi-select)</label>
+                            <select name="grupe_radova[{{ $index }}][vrste_radova][]"
+                                class="form-select select2" multiple>
+                                @foreach($vrsta as $v)
+                                <option value="{{ $v->id }}"
+                                    data-grupa="{{ $v->grupa_radova_id ?? '' }}"
+                                    @selected($v->id == $grupa->pivot->vrsta_radova_id)>
+                                    {{ $v->naziv }}
+                                </option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div class="mb-2">
+                            <label>Napomena</label>
+                            <textarea name="grupe_radova[{{ $index }}][napomena]"
+                                class="form-control">{{ $grupa->pivot->napomena }}</textarea>
+                        </div>
+
+                        <button type="button"
+                            class="btn btn-sm btn-danger remove-grupa">
+                            Obriši
+                        </button>
+                    </div>
                     @endforeach
                 </div>
 
                 <button type="button"
-                        id="add-grupa"
-                        class="btn btn-sm btn-secondary mt-2">
+                    id="add-grupa"
+                    class="btn btn-sm btn-secondary mt-2">
                     Dodaj grupu
                 </button>
             </div>
@@ -181,7 +181,11 @@
 </div>
 @push('scripts')
 <script>
-    let grupaIndex = {{ isset($ugovor) ? $ugovor->grupeRadova->count() : 0  }};
+    let grupaIndex = {
+        {
+            isset($ugovor) ? $ugovor - > grupeRadova - > count() : 0
+        }
+    };
 
     document.getElementById('add-grupa').addEventListener('click', () => {
         const container = document.getElementById('grupe-radova-list');
@@ -283,14 +287,14 @@
 @endpush
 
 <script>
-$(document).ready(function() {
-    $('.select2').select2({
-        placeholder: function() {
-            return $(this).is('[multiple]') ? 'Izaberite vrste radova' : 'Izaberite';
-        },
-        allowClear: true
+    $(document).ready(function() {
+        $('.select2').select2({
+            placeholder: function() {
+                return $(this).is('[multiple]') ? 'Izaberite vrste radova' : 'Izaberite';
+            },
+            allowClear: true
+        });
     });
-});
 </script>
 
 @endsection
