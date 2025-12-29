@@ -120,7 +120,7 @@ class ListaPonudaController extends Controller
         $poslovniPartneri = PoslovniPartner::all();
         $existingDocs = TenderDocument::where('tender_id', $tenderId)->get();
         $documentsByFolder = $tender->documents->groupBy(function ($doc) {
-            return $doc->folder ?? 'root';
+            return $doc->folder_id ?? 'root';
         });
 
         return view('ponuda.sendUpit', compact('tender', 
