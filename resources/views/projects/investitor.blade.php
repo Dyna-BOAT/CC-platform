@@ -183,7 +183,7 @@
 <script>
     let grupaIndex = {
         {
-            isset($ugovor) ? $ugovor - > grupeRadova - > count() : 0
+            isset($ugovor) ? $ugovor->grupeRadova->count() : 0
         }
     };
 
