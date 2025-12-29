@@ -21,6 +21,6 @@ Route::middleware(['auth'])->group(function () {
     // USER MAIL / Gmail
     Route::get('/google/redirect-user', [GoogleOAuthController::class, 'redirect'])
         ->name('google.user');
-    Route::get('/google/callback-user', [GoogleOAuthController::class, 'callback'])
-        ->name('google.user.callback');
+    Route::get('/google/callbackOut', [GoogleOAuthController::class, 'callback'])
+        ->name('google.callbackOut');
 });
