@@ -119,15 +119,23 @@ class ListaPonudaController extends Controller
         $tender = Tender::with('documents')->findOrFail($tenderId);
         $poslovniPartneri = PoslovniPartner::all();
         $existingDocs = TenderDocument::where('tender_id', $tenderId)->get();
+        // $documentsByFolder = $tender->documents->groupBy(function ($doc) {
+        //     return $doc->folder_id ?? 'root';
+        // });
         $documentsByFolder = $tender->documents->groupBy(function ($doc) {
-            return $doc->folder_id ?? 'root';
+            if (!$doc->path) return 'root';
+            $parts = explode('/', $doc->path);
+            return end($parts); // poslednji segment path-a
         });
 
-        return view('ponuda.sendUpit', compact('tender', 
-        'poslovniPartneri', 
-        'existingDocs', 
-        'osnovne_vrste_radova',
-        'documentsByFolder'));
+
+        return view('ponuda.sendUpit', compact(
+            'tender',
+            'poslovniPartneri',
+            'existingDocs',
+            'osnovne_vrste_radova',
+            'documentsByFolder'
+        ));
     }
     public function sendUpite(Request $request, $tenderId)
     {
