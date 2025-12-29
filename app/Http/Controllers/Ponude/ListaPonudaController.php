@@ -128,7 +128,6 @@ class ListaPonudaController extends Controller
             return end($parts); // poslednji segment path-a
         });
 
-
         return view('ponuda.sendUpit', compact(
             'tender',
             'poslovniPartneri',
@@ -193,7 +192,7 @@ class ListaPonudaController extends Controller
 
         foreach ($partnerEmails as $mailTo) {
             $mailService->sendUpit(
-                Auth::user(),
+                Auth::user()->name,
                 $mailTo,
                 'Upit za tender ' . Tender::find($tenderId)->name,
                 $emailBody,
