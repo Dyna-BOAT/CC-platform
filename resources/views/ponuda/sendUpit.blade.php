@@ -156,7 +156,7 @@
 
 @push('scripts')
 @include('includes.scripts.radovi-autocomplete')
-<script src="https://cdn.tiny.cloud/1/no-api-key/tinymce/6/tinymce.min.js" referrerpolicy="origin"></script>
+<script src="https://cdn.tiny.cloud/1/uxcbkkd84gkezhv955lsmofhsybpealkml61yuzubtrn6d06/tinymce/6/tinymce.min.js" referrerpolicy="origin"></script>
 <script>
     document.addEventListener('DOMContentLoaded', function() {
         if (document.getElementById('email_body')) {
@@ -175,7 +175,7 @@
             });
         }
     });
-    
+
     document.addEventListener('DOMContentLoaded', function () {
 
     const folderSelect = document.getElementById('docFolderSelect');
