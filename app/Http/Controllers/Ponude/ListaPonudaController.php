@@ -115,16 +115,24 @@ class ListaPonudaController extends Controller
     public function sendUpitPage(Request $request, $tenderId)
     {
         $osnovne_vrste_radova = OsnovneVrsteRadova::all();
-        $tender = Tender::find($tenderId);
+        // $tender = Tender::find($tenderId);
+        $tender = Tender::with('documents')->findOrFail($tenderId);
         $poslovniPartneri = PoslovniPartner::all();
         $existingDocs = TenderDocument::where('tender_id', $tenderId)->get();
+        $documentsByFolder = $tender->documents->groupBy(function ($doc) {
+            return $doc->folder ?? 'root';
+        });
 
-        return view('ponuda.sendUpit', compact('tender', 'poslovniPartneri', 'existingDocs', 'osnovne_vrste_radova'));
+        return view('ponuda.sendUpit', compact('tender', 
+        'poslovniPartneri', 
+        'existingDocs', 
+        'osnovne_vrste_radova',
+        'documentsByFolder'));
     }
     public function sendUpite(Request $request, $tenderId)
     {
         // dd( $request);
-        $partnerEmails = [];
+        $partnerEmails = ['filipovic@structuraconcept.com'];
         $partnerEmailsData = $request->input('partner_emails', []);
         foreach ($partnerEmailsData as $partnerId => $emails) {
             $partnerEmails = array_merge($partnerEmails, $emails);
@@ -188,7 +196,7 @@ class ListaPonudaController extends Controller
         return back()->with('success', 'Upiti uspešno poslati.');
     }
 
-    
+
     // public function setFinal(Request $request)
     // {
     //     $request->validate(['finalna_ponuda_id' => 'required|exists:lista_ponudas,id']);

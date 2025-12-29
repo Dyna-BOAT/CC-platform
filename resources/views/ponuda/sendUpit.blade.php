@@ -79,31 +79,63 @@
                 </button>
 
                 <!-- Modal -->
-                <div class="modal fade" id="tenderDocsModal" tabindex="-1" aria-labelledby="tenderDocsModalLabel" aria-hidden="true">
+                <div class="modal fade" id="tenderDocsModal" tabindex="-1">
                     <div class="modal-dialog modal-lg">
                         <div class="modal-content">
+
                             <div class="modal-header">
-                                <h5 class="modal-title" id="tenderDocsModalLabel">Tenderska dokumentacija</h5>
-                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
+                                <h5 class="modal-title">Tenderska dokumentacija</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                             </div>
+
                             <div class="modal-body">
-                                <ul class="list-group">
-                                    @foreach($tender->documents as $doc)
-                                    <li class="list-group-item d-flex justify-content-between align-items-center">
-                                        <span>{{ $doc->name }}</span>
-                                        <button type="button" class="btn btn-sm btn-outline-primary addDocLinkBtn" data-link="{{ $doc->link }}" data-name="{{ $doc->name }}">
-                                            Dodaj u poruku
-                                        </button>
-                                    </li>
+
+                                {{-- Ako postoje folderi (v1, v2...) --}}
+                                @if($documentsByFolder->keys()->count() > 1 || !$documentsByFolder->has('root'))
+
+                                <label class="mb-1">Izaberite verziju</label>
+                                <select id="docFolderSelect" class="form-select mb-3">
+                                    @foreach($documentsByFolder as $folder => $docs)
+                                    <option value="{{ $folder }}">
+                                        {{ $folder === 'root' ? 'Osnovni dokumenti' : strtoupper($folder) }}
+                                    </option>
                                     @endforeach
-                                </ul>
+                                </select>
+
+                                @endif
+
+                                {{-- Dokumenti --}}
+                                @foreach($documentsByFolder as $folder => $docs)
+                                <div class="doc-folder"
+                                    data-folder="{{ $folder }}"
+                                    style="display: {{ $loop->first ? 'block' : 'none' }}">
+
+                                    <ul class="list-group">
+                                        @foreach($docs as $doc)
+                                        <li class="list-group-item d-flex justify-content-between">
+                                            <span>{{ $doc->name }}</span>
+                                            <button type="button"
+                                                class="btn btn-sm btn-outline-primary addDocLinkBtn"
+                                                data-link="{{ $doc->link }}"
+                                                data-name="{{ $doc->name }}">
+                                                Dodaj
+                                            </button>
+                                        </li>
+                                        @endforeach
+                                    </ul>
+                                </div>
+                                @endforeach
+
                             </div>
+
                             <div class="modal-footer">
-                                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Zatvori</button>
+                                <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Zatvori</button>
                             </div>
+
                         </div>
                     </div>
                 </div>
+
             </div>
             @endif
 
@@ -125,6 +157,31 @@
 @push('scripts')
 @include('includes.scripts.radovi-autocomplete')
 <script>
+    document.addEventListener('DOMContentLoaded', function () {
+
+    const folderSelect = document.getElementById('docFolderSelect');
+
+    if (folderSelect) {
+        folderSelect.addEventListener('change', function () {
+            document.querySelectorAll('.doc-folder').forEach(div => {
+                div.style.display = div.dataset.folder === this.value ? 'block' : 'none';
+            });
+        });
+    }
+
+    document.querySelectorAll('.addDocLinkBtn').forEach(btn => {
+        btn.addEventListener('click', function () {
+            const emailBody = document.getElementById('email_body');
+            emailBody.value += `\n${this.dataset.name}: ${this.dataset.link}`;
+
+            const modal = bootstrap.Modal.getInstance(
+                document.getElementById('tenderDocsModal')
+            );
+            modal.hide();
+        });
+    });
+
+});
     document.addEventListener('DOMContentLoaded', function() {
         const emailBody = document.getElementById('email_body');
 
