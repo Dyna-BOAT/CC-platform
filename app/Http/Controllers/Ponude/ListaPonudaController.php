@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Kategorije\GrupaRadova;
 use App\Models\ListaPonuda;
 use App\Models\OsnovneVrsteRadova;
+use App\Models\PartnerKategorijeRadova;
 use App\Models\PonudaDokument;
 use App\Models\PoslovniPartner;
 use App\Models\Tender;
@@ -144,11 +145,28 @@ class ListaPonudaController extends Controller
             if (is_array($emails) && count($emails) > 0) {
                 $partnerEmails = array_merge($partnerEmails, $emails);
             }
+            foreach ($request->input('grupa_radova_id') as $grupaId) {
+                foreach ($request->input('vrste_radova_id', []) as $vrstaId) {
+                    foreach ($request->input('pozicije_radova_id', []) as $pozicijaId) {
+                        foreach ($$request->input('podpozicije_radova_id', []) ?? [null] as $podpozicijaId) {
+                            PartnerKategorijeRadova::firstOrCreate([
+                                'partner_id' => $partnerId,
+                                'grupa_radova_id' => $grupaId,
+                                'vrsta_radova_id' => $vrstaId,
+                                'pozicija_radova_id' => $pozicijaId,
+                                'podpozicija_radova_id' => $podpozicijaId
+                            ]);
+                        }
+                    }
+                }
+            }
+
             // $partnerEmails = array_merge($partnerEmails, $emails);
         }
 
         $vrstaIds    = $request->input('vrste_radova_id', []);
         $pozicijaIds = $request->input('pozicije_radova_id', []);
+        $podPozicijaIds = $request->input('podpozicije_radova_id', []);
         $grupaId     = $request->input('grupa_radova_id');
 
         $partnerIds = $request->input('poslovni_partneri_id', []);
