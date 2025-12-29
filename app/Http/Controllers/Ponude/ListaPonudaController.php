@@ -139,10 +139,13 @@ class ListaPonudaController extends Controller
     public function sendUpite(Request $request, $tenderId)
     {
         // dd( $request);
-        $partnerEmails = ['filipovic@structuraconcept.com'];
+        $partnerEmails = [];
         $partnerEmailsData = $request->input('partner_emails', []);
         foreach ($partnerEmailsData as $partnerId => $emails) {
-            $partnerEmails = array_merge($partnerEmails, $emails);
+            if (is_array($emails) && count($emails) > 0) {
+                $partnerEmails = array_merge($partnerEmails, $emails);
+            }
+            // $partnerEmails = array_merge($partnerEmails, $emails);
         }
 
         $vrstaIds    = $request->input('vrste_radova_id', []);
