@@ -9,6 +9,7 @@ use App\Models\TenderPonuda;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Exception;
+use Illuminate\Support\Str;
 
 class TenderController extends Controller
 {
@@ -168,9 +169,9 @@ class TenderController extends Controller
     public function createFolder(Request $request)
     {
         $folderName = trim($request->folder_name);
-        $currentPath = trim($request->current_path ?? '');
+        // $currentPath = trim($request->current_path ?? '');
+        $currentPath = $path ?? ($request ? urldecode(Str::after($request->current_path, 'folders/')) : '');
         dd($currentPath);
-        $currentPath = $path ?? ($request ? urldecode(Str::after($request->current_path, 'folder/')) : '');
         $newFolderPath = $currentPath
             ? $currentPath . '/' . $folderName
             : $folderName;
