@@ -93,7 +93,7 @@ class PoslovniPartner extends Model
     {
         return $this->belongsTo(User::class, 'user_id');
     }
-    public function radovi()
+    public function kategorijeRadova()
     {
         return $this->hasMany(PartnerKategorijeRadova::class, 'partner_id');
     }
