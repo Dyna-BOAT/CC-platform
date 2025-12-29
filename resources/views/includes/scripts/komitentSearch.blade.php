@@ -1,4 +1,3 @@
-@section('content')
 <script>
 document.addEventListener("DOMContentLoaded", function() {
     document.querySelectorAll("input.komitentSearch").forEach(input => {
@@ -103,4 +102,3 @@ document.addEventListener("DOMContentLoaded", function() {
     });
 });
 </script>
-@endsection

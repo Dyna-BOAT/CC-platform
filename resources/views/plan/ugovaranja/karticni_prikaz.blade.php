@@ -1,6 +1,6 @@
 @extends('layouts.app')
 @include('layouts.navigation')
-
+@section('content')
 
 <div style="margin-left: 50px; margin-right:30px !important;">
     <table id="planUgovaranjaTable" class="table table-bordered" style="margin-bottom: 0px !important;">
@@ -127,3 +127,4 @@ document.addEventListener('DOMContentLoaded', function () {
 
 @include('includes.scripts.komitentSearch')
 @endpush
+@endsection
