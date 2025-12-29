@@ -18,11 +18,11 @@
 
                     <div class="mb-2">
                         <label>Investitor</label>
-                        <input type="text" name="poslovni_partner_id"
+                        <input type="text" name="anekso_ugovor[poslovni_partner_id]"
                                value="{{ $project->ugovorInvestitora->first()?->poslovniPartner?->id ?? '' }}" 
                                class="form-control" hidden>
 
-                        <input type="text" name="poslovni_partner_name"
+                        <input type="text" name="anekso_ugovor[poslovni_partner_name]"
                                value="{{ $project->ugovorInvestitora->first()?->poslovniPartner?->naziv ?? '' }}" 
                                class="form-control" readonly>
                     </div>
