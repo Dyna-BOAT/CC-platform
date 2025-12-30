@@ -31,6 +31,7 @@ use App\Http\Controllers\Ponude\ListaPonudaController;
 use App\Http\Controllers\Ponude\PretragaPonudaController;
 use App\Http\Controllers\PoslovniPartnerController;
 use App\Http\Controllers\Role\UserRolesController;
+use App\Http\Controllers\SituacijaUlaznaController;
 use App\Http\Controllers\TenderController;
 use App\Http\Controllers\UgovorInvestitorController;
 use App\Http\Controllers\UserController;
@@ -308,6 +309,8 @@ Route::put('/kategorije/vrsta/{vrsta}', [KategorijeController::class, 'updateVrs
 Route::put('/kategorije/pozicija/{pozicija}', [KategorijeController::class, 'updatePozicija'])->name('kategorije.pozicija.update');
 Route::put('/kategorije/podpozicija/{podpozicija}', [KategorijeController::class, 'updatePodpozicija'])->name('kategorije.podpozicija.update');
 
+Route::get('/situacija-ulazna', [SituacijaUlaznaController::class, 'index'])->name('situacija.ulazna.index');
+Route::post('/situacija-ulazna', [SituacijaUlaznaController::class, 'store'])->name('situacija.ulazna.store');
 
 require __DIR__ . '/auth.php';
 require __DIR__.'/google.php';
