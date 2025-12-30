@@ -54,6 +54,7 @@ class SituacijaUlaznaController extends Controller
         }
 
         // $situacije = $query->orderBy('datum', 'desc')->get();
+        $situacije = $query->get();
 
         return view('situacije.ulazne.index', compact(
             'project',
