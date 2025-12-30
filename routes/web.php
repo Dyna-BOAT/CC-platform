@@ -21,7 +21,6 @@ use App\Http\Controllers\Document\FileController;
 use App\Http\Controllers\Document\PoslovniPartneriController;
 use App\Http\Controllers\Document\StructureController;
 use App\Http\Controllers\FolderController;
-use App\Http\Controllers\GoogleOAuthController;
 use App\Http\Controllers\KategorijeRadovaController;
 use App\Http\Controllers\NabavkeController;
 use App\Http\Controllers\Notification\NotificationController;
@@ -35,7 +34,6 @@ use App\Http\Controllers\Role\UserRolesController;
 use App\Http\Controllers\TenderController;
 use App\Http\Controllers\UgovorInvestitorController;
 use App\Http\Controllers\UserController;
-use App\Models\UgovorInvestitor;
 
 Route::resource('projects', ProjectController::class);
 
@@ -302,6 +300,8 @@ Route::get('/kategorije', [KategorijeController::class, 'index'])->name('kategor
 Route::post('/tender-ponuda/update-status', [TenderController::class, 'updatePonudaStatus'])
     ->name('tender-ponuda.update-status');
 
-
+Route::post('/plan-ugovaranja/{plan}/files-upload', [PlanUgovaranjaController::class, 'uploadFiles'])
+     ->name('plan.files.upload');
+     
 require __DIR__ . '/auth.php';
 require __DIR__.'/google.php';
