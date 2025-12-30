@@ -38,4 +38,8 @@ class SituacijaUlazna extends Model
     {
         return $this->belongsTo(\App\Models\Kategorije\PozicijaRadova::class);
     }
+    public function kooperant()
+    {
+        return $this->belongsTo(PoslovniPartner::class, 'kooperant_id');
+    }
 }
