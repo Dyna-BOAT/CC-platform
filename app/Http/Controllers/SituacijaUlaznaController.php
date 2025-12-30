@@ -14,14 +14,13 @@ class SituacijaUlaznaController extends Controller
     {
         $situacije = SituacijaUlazna::where('project_id', $project->id)
             ->with('project', 'grupaRadova', 'vrstaRadova', 'pozicijaRadova')->get();
-        $projects = Project::all();
 
         $planUgovaranja = PlanUgovaranja::where('project_id', $project->id)
             ->with('grupaRadova', 'vrstaRadova', 'pozicijaRadova')->get();
 
         return view('situacija.ulazna.index', compact(
             'situacije',
-            'projects',
+            'project',
             'planUgovaranja'
         ));
     }
