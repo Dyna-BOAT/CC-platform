@@ -56,7 +56,7 @@ class SituacijaUlaznaController extends Controller
         // $situacije = $query->orderBy('datum', 'desc')->get();
         $situacije = $query->get();
 
-        return view('situacije.ulazne.index', compact(
+        return view('situacija.ulazna.index', compact(
             'project',
             'situacije',
             'grupe',
