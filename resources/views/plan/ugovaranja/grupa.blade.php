@@ -159,6 +159,41 @@
         </td>
     </tr>
 </div>
+<!-- Modal za upload fajlova -->
+<div class="modal fade" id="uploadModal{{ $index }}" tabindex="-1">
+  <div class="modal-dialog">
+    <form method="POST" action="{{ route('plan.files.upload', $item->id) }}" enctype="multipart/form-data">
+      @csrf
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Upload fajlova za Plan #{{ $item->id }}</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label>Odobrena ponuda</label>
+            <input type="file" name="odobrena_ponuda" class="form-control">
+            @if($item->odobrenaPonudaFile()->exists())
+                <a href="https://drive.google.com/file/d/{{ $item->odobrenaPonudaFile()->first()->google_file_id }}/view" target="_blank">Pogledaj trenutni fajl</a>
+            @endif
+          </div>
+          <div class="mb-3">
+            <label>Analiza</label>
+            <input type="file" name="analiza" class="form-control">
+            @if($item->analizaFile()->exists())
+                <a href="https://drive.google.com/file/d/{{ $item->analizaFile()->first()->google_file_id }}/view" target="_blank">Pogledaj trenutni fajl</a>
+            @endif
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="submit" class="btn btn-primary">Upload</button>
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
 <!-- Modali za ponude -->
 <div class="modal fade" id="offerModal{{ $index }}" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-fullscreen">

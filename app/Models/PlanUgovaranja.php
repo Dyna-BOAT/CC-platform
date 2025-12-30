@@ -143,4 +143,18 @@ class PlanUgovaranja extends Model
     {
         return $this->hasOne(UgovorPodizvodjac::class, 'plan_ugovaranja_id')->latest('created_at');
     }
+    public function files()
+    {
+        return $this->hasMany(PlanUgovaranjaFile::class, 'plan_ugovaranja_id');
+    }
+
+    public function odobrenaPonudaFile()
+    {
+        return $this->files()->where('type', 'odobrena_ponuda')->latest();
+    }
+
+    public function analizaFile()
+    {
+        return $this->files()->where('type', 'analiza')->latest();
+    }
 }
