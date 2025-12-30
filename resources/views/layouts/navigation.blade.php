@@ -59,7 +59,7 @@
                 @endphp
                 @isset($project)
                 @if(auth()->user()->hasAnyRole(['admin','superadmin', 'izvrsni direktor', 'tehnicki direktor', 'direktor', 'Project Manager']))
-                <a href="{{ route('plan-ugovaranja-projekta', $project) }}" class="btn btn-outline-dark btn-sm"><small>Plan (pod)ugovaranja</small></a>
+                <a href="{{ route('plan-ugovaranja-projekta', $project->id) }}" class="btn btn-outline-dark btn-sm"><small>Plan (pod)ugovaranja</small></a>
                 @endif
                 <a href="{{ route('projects.communication-plan', $project->id) }}" class="btn btn-outline-dark btn-sm"><small>Matrica komunikacije</small></a>
                 @if(auth()->user()->hasAnyRole(['admin','superadmin', 'direktor', 'izvrsni direktor', 'tehnicki direktor']))
