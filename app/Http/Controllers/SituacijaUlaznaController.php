@@ -25,7 +25,7 @@ class SituacijaUlaznaController extends Controller
         // Kooperanti iz plana ugovaranja
         $kooperanti = PoslovniPartner::whereIn('id', function ($q) use ($project) {
             $q->select('kooperant')
-                ->from('plan_ugovaranja')
+                ->from('plan_ugovaranjas')
                 ->where('project_id', $project->id);
         })->get();
 
