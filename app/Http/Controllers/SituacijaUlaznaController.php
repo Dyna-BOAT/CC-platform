@@ -12,13 +12,12 @@ class SituacijaUlaznaController extends Controller
 {
     public function index(Project $project)
     {
-        dd($project);
+        // dd($project);
         $situacije = SituacijaUlazna::where('project_id', $project->id)
             ->with('project', 'grupaRadova', 'vrstaRadova', 'pozicijaRadova')->get();
 
         $planUgovaranja = PlanUgovaranja::where('project_id', $project->id)
             ->with('grupaRadova', 'vrstaRadova', 'pozicijaRadova')->get();
-
 
         return view('situacija.ulazna.index', compact(
             'situacije',
