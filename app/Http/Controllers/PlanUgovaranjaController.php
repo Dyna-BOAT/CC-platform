@@ -18,10 +18,10 @@ class PlanUgovaranjaController extends Controller
 {
     public function uploadFiles(Request $request, PlanUgovaranja $plan)
     {
-        $request->validate([
-            'odobrena_ponuda' => 'nullable|file',
-            'analiza' => 'nullable|file',
-        ]);
+        // $request->validate([
+        //     'odobrena_ponuda' => 'nullable|file',
+        //     'analiza' => 'nullable|file',
+        // ]);
         $googleAuthController = new GoogleAuthController();
         if ($request->hasFile('odobrena_ponuda')) {
             $file = $request->file('odobrena_ponuda');
