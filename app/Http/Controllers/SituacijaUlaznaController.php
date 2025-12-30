@@ -16,27 +16,11 @@ class SituacijaUlaznaController extends Controller
 {
     public function index(Project $project, Request $request)
     {
-        // Kategorije radova sa plana ugovaranja (SAMO relevantne za projekat)
-        $grupe = GrupaRadova::whereIn('id', function ($q) use ($project) {
-            $q->select('grupa_radova_id')
-                ->from('plan_ugovaranja')
-                ->where('project_id', $project->id)
-                ->whereNotNull('grupa_radova_id');
-        })->get();
+        $grupe = GrupaRadova::all();
 
-        $vrste = VrstaRadova::whereIn('id', function ($q) use ($project) {
-            $q->select('vrsta_radova_id')
-                ->from('plan_ugovaranja')
-                ->where('project_id', $project->id)
-                ->whereNotNull('vrsta_radova_id');
-        })->get();
+        $vrste = VrstaRadova::all();
 
-        $pozicije = PozicijaRadova::whereIn('id', function ($q) use ($project) {
-            $q->select('pozicija_radova_id')
-                ->from('plan_ugovaranja')
-                ->where('project_id', $project->id)
-                ->whereNotNull('pozicija_radova_id');
-        })->get();
+        $pozicije = PozicijaRadova::all();
 
         // Kooperanti iz plana ugovaranja
         $kooperanti = PoslovniPartner::whereIn('id', function ($q) use ($project) {
