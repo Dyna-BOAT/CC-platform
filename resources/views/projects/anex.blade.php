@@ -45,17 +45,17 @@
 
                     <div class="mb-2">
                         <label>Početak</label>
-                        <input type="text" name="anekso_ugovor[pocetak]" value="{{ $anex->pocetak?->format('Y-m-d') ?? '' }}" class="form-control date-picker">
+                        <input type="text" name="anekso_ugovor[pocetak]" value="{{ $anex?->pocetak?->format('Y-m-d') ?? '' }}" class="form-control date-picker">
                     </div>
 
                     <div class="mb-2">
                         <label>Kraj</label>
-                        <input type="text" name="anekso_ugovor[kraj]" value="{{ $anex->kraj?->format('Y-m-d') ?? '' }}" class="form-control date-picker">
+                        <input type="text" name="anekso_ugovor[kraj]" value="{{ $anex?->kraj?->format('Y-m-d') ?? '' }}" class="form-control date-picker">
                     </div>
 
                     <div class="mb-2">
                         <label>Valuta plaćanja</label>
-                        <input type="text" name="anekso_ugovor[valuta_placanja]" value="{{ $anex->valuta_placanja?->format('Y-m-d') ?? '' }}" class="date-picker form-control">
+                        <input type="text" name="anekso_ugovor[valuta_placanja]" value="{{ $anex?->valuta_placanja?->format('Y-m-d') ?? '' }}" class="date-picker form-control">
                     </div>
 
                     <div class="mb-2">
