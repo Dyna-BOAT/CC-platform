@@ -5,19 +5,23 @@
         <td rowspan="4" class="text-center align-middle">{{ $item->id }}</td>
         <td>
             <small>Grupa radova</small>
-            <input type="text" name="items[{{ $index }}][grupa_radova]" class="form-control form-control-sm" value="{{ $item->grupaRadova->naziv ?? '' }}">
+            <input type="text" name="items[{{ $index }}][grupa_radova]" class="form-control form-control-sm" 
+            value="{{ $item->grupaRadova->naziv ?? '' }}" readonly>
         </td>
         <td>
             <small>Vrsta radova</small>
-            <input type="text" name="items[{{ $index }}][vrsta_radova]" class="form-control form-control-sm" value="{{ $item->vrstaRadova->naziv ?? '' }}">
+            <input type="text" name="items[{{ $index }}][vrsta_radova]" class="form-control form-control-sm" 
+            value="{{ $item->vrstaRadova->naziv ?? '' }}" readonly>
         </td>
         <td>
             <small>Pozicija radova</small>
-            <input type="text" name="items[{{ $index }}][pozicija_radova]" class="form-control form-control-sm" value="{{ $item->pozicijaRadova->naziv ?? '' }}">
+            <input type="text" name="items[{{ $index }}][pozicija_radova]" class="form-control form-control-sm" 
+            value="{{ $item->pozicijaRadova->naziv ?? '' }}" readonly>
         </td>
         <td>
             <small>Opis radova</small>
-            <input type="text" name="items[{{ $index }}][opis_radova]" class="form-control form-control-sm" value="{{ $item->opis_radova ?? '' }}">
+            <input type="text" name="items[{{ $index }}][opis_radova]" class="form-control form-control-sm" 
+            value="{{ $item->opis_radova ?? '' }}" readonly>
         </td>
         <!-- <td>
             <small>Vrsta obračuna</small>
