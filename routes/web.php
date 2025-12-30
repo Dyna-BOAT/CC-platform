@@ -302,6 +302,12 @@ Route::post('/tender-ponuda/update-status', [TenderController::class, 'updatePon
 
 Route::post('/plan-ugovaranja/{plan}/files-upload', [PlanUgovaranjaController::class, 'uploadFiles'])
      ->name('plan.files.upload');
-     
+
+Route::put('/kategorije/grupa/{grupa}', [KategorijeController::class, 'updateGrupa'])->name('kategorije.grupa.update');
+Route::put('/kategorije/vrsta/{vrsta}', [KategorijeController::class, 'updateVrsta'])->name('kategorije.vrsta.update');
+Route::put('/kategorije/pozicija/{pozicija}', [KategorijeController::class, 'updatePozicija'])->name('kategorije.pozicija.update');
+Route::put('/kategorije/podpozicija/{podpozicija}', [KategorijeController::class, 'updatePodpozicija'])->name('kategorije.podpozicija.update');
+
+
 require __DIR__ . '/auth.php';
 require __DIR__.'/google.php';

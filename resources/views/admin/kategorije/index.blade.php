@@ -7,57 +7,107 @@
 
     <div class="row">
 
-        {{-- Grupa radova --}}
+        {{-- Grupe radova --}}
         <div class="col-md-3 mb-4">
             <h5>Grupe radova</h5>
-            <select id="grupaSelect" class="form-control mb-2">
-                <option value="">Izaberi grupu</option>
-                @foreach($grupe as $g)
-                    <option value="{{ $g->id }}">{{ $g->sifra }} - {{ $g->naziv }}</option>
-                @endforeach
-            </select>
-            <form method="POST" action="{{ route('kategorije.grupa.store') }}">
+            @foreach($grupe as $g)
+                <div class="d-flex align-items-center mb-1">
+                    <span class="me-2">{{ $g->sifra }} - {{ $g->naziv }}</span>
+                    <button class="btn btn-sm btn-outline-primary me-1" data-bs-toggle="collapse" data-bs-target="#editGrupa{{ $g->id }}">Edit</button>
+                </div>
+                <div class="collapse mb-2" id="editGrupa{{ $g->id }}">
+                    <form method="POST" action="{{ route('kategorije.grupa.update', $g->id) }}">
+                        @csrf
+                        @method('PUT')
+                        <div class="input-group input-group-sm">
+                            <input type="text" name="sifra" class="form-control" value="{{ $g->sifra }}">
+                            <input type="text" name="naziv" class="form-control" value="{{ $g->naziv }}">
+                            <button class="btn btn-warning">Sačuvaj</button>
+                        </div>
+                    </form>
+                </div>
+            @endforeach
+            <form method="POST" action="{{ route('kategorije.grupa.store') }}" class="mt-3">
                 @csrf
                 <input type="text" name="sifra" class="form-control mb-2" placeholder="Šifra nove grupe">
                 <input type="text" name="naziv" class="form-control mb-2" placeholder="Naziv nove grupe">
-                <button class="btn  btn-warning btn-outline-dark btn-sm w-100"><small>Dodaj grupu</small></button>
+                <button class="btn btn-warning btn-outline-dark btn-sm w-100"><small>Dodaj grupu</small></button>
             </form>
         </div>
 
-        {{-- Vrsta radova --}}
+        {{-- Vrste radova --}}
         <div class="col-md-3 mb-4">
             <h5>Vrste radova</h5>
-            <select id="vrstaSelect" class="form-control mb-2">
-                <option value="">Izaberi vrstu</option>
-                @foreach($vrste as $v)
-                    <option value="{{ $v->id }}" data-grupa="{{ $v->grupa_radova_id }}">
-                        {{ $v->sifra }} - {{ $v->naziv }}
-                    </option>
-                @endforeach
-            </select>
-            <form method="POST" action="{{ route('kategorije.vrsta.store') }}">
+            @foreach($vrste as $v)
+                <div class="d-flex align-items-center mb-1">
+                    <span class="me-2">{{ $v->sifra }} - {{ $v->naziv }} ({{ $v->grupaRadova->naziv ?? '' }})</span>
+                    <button class="btn btn-sm btn-outline-primary me-1" data-bs-toggle="collapse" data-bs-target="#editVrsta{{ $v->id }}">Edit</button>
+                </div>
+                <div class="collapse mb-2" id="editVrsta{{ $v->id }}">
+                    <form method="POST" action="{{ route('kategorije.vrsta.update', $v->id) }}">
+                        @csrf
+                        @method('PUT')
+                        <div class="input-group input-group-sm">
+                            <select name="grupa_radova_id" class="form-control">
+                                @foreach($grupe as $g)
+                                    <option value="{{ $g->id }}" {{ $v->grupa_radova_id == $g->id ? 'selected' : '' }}>{{ $g->sifra }} - {{ $g->naziv }}</option>
+                                @endforeach
+                            </select>
+                            <input type="text" name="sifra" class="form-control" value="{{ $v->sifra }}">
+                            <input type="text" name="naziv" class="form-control" value="{{ $v->naziv }}">
+                            <button class="btn btn-warning">Sačuvaj</button>
+                        </div>
+                    </form>
+                </div>
+            @endforeach
+            <form method="POST" action="{{ route('kategorije.vrsta.store') }}" class="mt-3">
                 @csrf
-                <input type="hidden" name="grupa_radova_id" id="vrstaGrupaId">
+                <select name="grupa_radova_id" id="vrstaGrupaId" class="form-control mb-2">
+                    <option value="">Izaberi grupu</option>
+                    @foreach($grupe as $g)
+                        <option value="{{ $g->id }}">{{ $g->sifra }} - {{ $g->naziv }}</option>
+                    @endforeach
+                </select>
                 <input type="text" name="sifra" class="form-control mb-2" placeholder="Šifra nove vrste">
                 <input type="text" name="naziv" class="form-control mb-2" placeholder="Naziv nove vrste">
-                <button class="btn  btn-warning btn-outline-dark btn-sm w-100"><small>Dodaj vrstu</small></button>
+                <button class="btn btn-warning btn-outline-dark btn-sm w-100"><small>Dodaj vrstu</small></button>
             </form>
         </div>
 
-        {{-- Pozicija radova --}}
+        {{-- Pozicije radova --}}
         <div class="col-md-3 mb-4">
             <h5>Pozicije radova</h5>
-            <select id="pozicijaSelect" class="form-control mb-2">
-                <option value="">Izaberi poziciju</option>
-                @foreach($pozicije as $p)
-                    <option value="{{ $p->id }}" data-vrsta="{{ $p->vrsta_radova_id }}">
-                        {{ $p->sifra }} - {{ $p->opis }}
-                    </option>
-                @endforeach
-            </select>
-            <form method="POST" action="{{ route('kategorije.pozicija.store') }}">
+            @foreach($pozicije as $p)
+                <div class="d-flex align-items-center mb-1">
+                    <span class="me-2">{{ $p->sifra }} - {{ $p->opis }} ({{ $p->vrstaRadova->naziv ?? '' }})</span>
+                    <button class="btn btn-sm btn-outline-primary me-1" data-bs-toggle="collapse" data-bs-target="#editPozicija{{ $p->id }}">Edit</button>
+                </div>
+                <div class="collapse mb-2" id="editPozicija{{ $p->id }}">
+                    <form method="POST" action="{{ route('kategorije.pozicija.update', $p->id) }}">
+                        @csrf
+                        @method('PUT')
+                        <div class="input-group input-group-sm">
+                            <select name="vrsta_radova_id" class="form-control">
+                                @foreach($vrste as $v)
+                                    <option value="{{ $v->id }}" {{ $p->vrsta_radova_id == $v->id ? 'selected' : '' }}>{{ $v->sifra }} - {{ $v->naziv }}</option>
+                                @endforeach
+                            </select>
+                            <input type="text" name="sifra" class="form-control" value="{{ $p->sifra }}">
+                            <input type="text" name="naziv" class="form-control" value="{{ $p->naziv }}">
+                            <input type="text" name="opis" class="form-control" value="{{ $p->opis }}">
+                            <button class="btn btn-warning">Sačuvaj</button>
+                        </div>
+                    </form>
+                </div>
+            @endforeach
+            <form method="POST" action="{{ route('kategorije.pozicija.store') }}" class="mt-3">
                 @csrf
-                <input type="hidden" name="vrsta_radova_id" id="pozicijaVrstaId">
+                <select name="vrsta_radova_id" id="pozicijaVrstaId" class="form-control mb-2">
+                    <option value="">Izaberi vrstu</option>
+                    @foreach($vrste as $v)
+                        <option value="{{ $v->id }}">{{ $v->sifra }} - {{ $v->naziv }}</option>
+                    @endforeach
+                </select>
                 <input type="text" name="sifra" class="form-control mb-2" placeholder="Šifra nove pozicije">
                 <input type="text" name="naziv" class="form-control mb-2" placeholder="Naziv nove pozicije">
                 <input type="text" name="opis" class="form-control mb-2" placeholder="Opis nove pozicije">
@@ -65,23 +115,42 @@
             </form>
         </div>
 
-        {{-- Podpozicija radova --}}
+        {{-- Podpozicije radova --}}
         <div class="col-md-3 mb-4">
             <h5>Podpozicije radova</h5>
-            <select id="podpozicijaSelect" class="form-control mb-2">
-                <option value="">Izaberi podpoziciju</option>
-                @foreach($podpozicije as $pp)
-                    <option value="{{ $pp->id }}" data-pozicija="{{ $pp->pozicija_radova_id }}">
-                        {{ $pp->sifra }} - {{ $pp->naziv }}
-                    </option>
-                @endforeach
-            </select>
-            <form method="POST" action="{{ route('kategorije.podpozicija.store') }}">
+            @foreach($podpozicije as $pp)
+                <div class="d-flex align-items-center mb-1">
+                    <span class="me-2">{{ $pp->sifra }} - {{ $pp->naziv }} ({{ $pp->pozicijaRadova->opis ?? '' }})</span>
+                    <button class="btn btn-sm btn-outline-primary me-1" data-bs-toggle="collapse" data-bs-target="#editPodpozicija{{ $pp->id }}">Edit</button>
+                </div>
+                <div class="collapse mb-2" id="editPodpozicija{{ $pp->id }}">
+                    <form method="POST" action="{{ route('kategorije.podpozicija.update', $pp->id) }}">
+                        @csrf
+                        @method('PUT')
+                        <div class="input-group input-group-sm">
+                            <select name="pozicija_radova_id" class="form-control">
+                                @foreach($pozicije as $p)
+                                    <option value="{{ $p->id }}" {{ $pp->pozicija_radova_id == $p->id ? 'selected' : '' }}>{{ $p->sifra }} - {{ $p->opis }}</option>
+                                @endforeach
+                            </select>
+                            <input type="text" name="sifra" class="form-control" value="{{ $pp->sifra }}">
+                            <input type="text" name="naziv" class="form-control" value="{{ $pp->naziv }}">
+                            <button class="btn btn-warning">Sačuvaj</button>
+                        </div>
+                    </form>
+                </div>
+            @endforeach
+            <form method="POST" action="{{ route('kategorije.podpozicija.store') }}" class="mt-3">
                 @csrf
-                <input type="hidden" name="pozicija_radova_id" id="podpozicijaPozicijaId">
+                <select name="pozicija_radova_id" id="podpozicijaPozicijaId" class="form-control mb-2">
+                    <option value="">Izaberi poziciju</option>
+                    @foreach($pozicije as $p)
+                        <option value="{{ $p->id }}">{{ $p->sifra }} - {{ $p->opis }}</option>
+                    @endforeach
+                </select>
                 <input type="text" name="sifra" class="form-control mb-2" placeholder="Šifra nove podpozicije">
                 <input type="text" name="naziv" class="form-control mb-2" placeholder="Naziv nove podpozicije">
-                <button class="btn  btn-warning btn-outline-dark btn-sm w-100"><small>Dodaj podpoziciju</small></button>
+                <button class="btn btn-warning btn-outline-dark btn-sm w-100"><small>Dodaj podpoziciju</small></button>
             </form>
         </div>
 
@@ -116,55 +185,8 @@
     </div>
 </div>
 
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    const grupaSelect = document.getElementById('grupaSelect');
-    const vrstaSelect = document.getElementById('vrstaSelect');
-    const pozicijaSelect = document.getElementById('pozicijaSelect');
-    const podpozicijaSelect = document.getElementById('podpozicijaSelect');
-
-    const vrstaGrupaId = document.getElementById('vrstaGrupaId');
-    const pozicijaVrstaId = document.getElementById('pozicijaVrstaId');
-    const podpozicijaPozicijaId = document.getElementById('podpozicijaPozicijaId');
-
-    function filterVrste() {
-        const g = grupaSelect.value;
-        vrstaGrupaId.value = g;
-        Array.from(vrstaSelect.options).forEach(opt => {
-            opt.style.display = (opt.dataset.grupa === g || opt.value === "") ? "" : "none";
-        });
-        filterPozicije();
-    }
-
-    function filterPozicije() {
-        const v = vrstaSelect.value;
-        pozicijaVrstaId.value = v;
-        Array.from(pozicijaSelect.options).forEach(opt => {
-            opt.style.display = (opt.dataset.vrsta === v || opt.value === "") ? "" : "none";
-        });
-        filterPodpozicije();
-    }
-
-    function filterPodpozicije() {
-        const p = pozicijaSelect.value;
-        podpozicijaPozicijaId.value = p;
-        Array.from(podpozicijaSelect.options).forEach(opt => {
-            opt.style.display = (opt.dataset.pozicija === p || opt.value === "") ? "" : "none";
-        });
-    }
-
-    grupaSelect.addEventListener('change', filterVrste);
-    vrstaSelect.addEventListener('change', filterPozicije);
-    pozicijaSelect.addEventListener('change', filterPodpozicije);
-
-    filterVrste(); // inicijalno filtriranje
-});
-</script>
 <style>
-.form-control {
-    font-size: 0.7rem;
-    line-height: 1;
-}
-
+.form-control { font-size: 0.8rem; }
+.input-group-sm > .form-control { font-size: 0.8rem; }
 </style>
 @endsection

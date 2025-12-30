@@ -76,4 +76,27 @@ class KategorijeController extends Controller
 
         return back()->with('success', 'Podpozicija radova je uspešno sačuvana.');
     }
+    public function updateGrupa(Request $request, GrupaRadova $grupa)
+    {
+        $grupa->update($request->only(['sifra', 'naziv']));
+        return back()->with('success', 'Grupa radova je ažurirana.');
+    }
+
+    public function updateVrsta(Request $request, VrstaRadova $vrsta)
+    {
+        $vrsta->update($request->only(['sifra', 'naziv', 'grupa_radova_id']));
+        return back()->with('success', 'Vrsta radova je ažurirana.');
+    }
+
+    public function updatePozicija(Request $request, PozicijaRadova $pozicija)
+    {
+        $pozicija->update($request->only(['sifra', 'naziv', 'opis', 'vrsta_radova_id']));
+        return back()->with('success', 'Pozicija radova je ažurirana.');
+    }
+
+    public function updatePodpozicija(Request $request, PodpozicijaRadova $podpozicija)
+    {
+        $podpozicija->update($request->only(['sifra', 'naziv', 'pozicija_radova_id']));
+        return back()->with('success', 'Podpozicija radova je ažurirana.');
+    }
 }
