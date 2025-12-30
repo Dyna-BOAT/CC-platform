@@ -10,19 +10,70 @@ use Illuminate\Support\Facades\Storage;
 
 class SituacijaUlaznaController extends Controller
 {
-    public function index(Project $project)
+    public function index(Project $project, Request $request)
     {
-        // dd($project);
-        $situacije = SituacijaUlazna::where('project_id', $project->id)
-            ->with('project', 'grupaRadova', 'vrstaRadova', 'pozicijaRadova')->get();
+        // Kategorije radova sa plana ugovaranja (SAMO relevantne za projekat)
+        $grupe = GrupaRadova::whereIn('id', function ($q) use ($project) {
+            $q->select('grupa_radova_id')
+                ->from('plan_ugovaranja')
+                ->where('project_id', $project->id)
+                ->whereNotNull('grupa_radova_id');
+        })->get();
 
-        $planUgovaranja = PlanUgovaranja::where('project_id', $project->id)
-            ->with('grupaRadova', 'vrstaRadova', 'pozicijaRadova')->get();
+        $vrste = VrstaRadova::whereIn('id', function ($q) use ($project) {
+            $q->select('vrsta_radova_id')
+                ->from('plan_ugovaranja')
+                ->where('project_id', $project->id)
+                ->whereNotNull('vrsta_radova_id');
+        })->get();
 
-        return view('situacija.ulazna.index', compact(
-            'situacije',
+        $pozicije = PozicijaRadova::whereIn('id', function ($q) use ($project) {
+            $q->select('pozicija_radova_id')
+                ->from('plan_ugovaranja')
+                ->where('project_id', $project->id)
+                ->whereNotNull('pozicija_radova_id');
+        })->get();
+
+        // Kooperanti iz plana ugovaranja
+        $kooperanti = PoslovniPartner::whereIn('id', function ($q) use ($project) {
+            $q->select('kooperant')
+                ->from('plan_ugovaranja')
+                ->where('project_id', $project->id);
+        })->get();
+
+        // Situacije (sa filterima)
+        $query = SituacijaUlazna::where('project_id', $project->id)
+            ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'kooperant']);
+
+        if ($request->filled('grupa')) {
+            $query->where('grupa_radova_id', $request->grupa);
+        }
+
+        if ($request->filled('vrsta')) {
+            $query->where('vrsta_radova_id', $request->vrsta);
+        }
+
+        if ($request->filled('pozicija')) {
+            $query->where('pozicija_radova_id', $request->pozicija);
+        }
+
+        if ($request->filled('kooperant')) {
+            $query->where('kooperant_id', $request->kooperant);
+        }
+
+        if ($request->filled('datum')) {
+            $query->whereDate('datum', $request->datum);
+        }
+
+        $situacije = $query->orderBy('datum', 'desc')->get();
+
+        return view('situacije.ulazne.index', compact(
             'project',
-            'planUgovaranja'
+            'situacije',
+            'grupe',
+            'vrste',
+            'pozicije',
+            'kooperanti'
         ));
     }
 
