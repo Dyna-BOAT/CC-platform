@@ -67,6 +67,14 @@
                     <a href="{{ route('plan-ugovaranja-projekta', $project) }}" class="btn btn-outline-dark btn-sm">
                         <small>Plan (pod)ugovaranja</small></a>
                     @endif
+                    @if(auth()->user()->hasAnyRole([
+                    'admin','superadmin', 'izvrsni direktor', 'tehnicki direktor', 'direktor', 'Project Manager',
+                    'Rukovodilac radova na gradilistu AG', 'Koordinator projekta']))
+                    <a href="{{ route('situacija.ulazna.index', $project) }}"
+                        class="btn btn-sm btn-outline-warning">
+                        📄 Ulazne Situacije
+                    </a>
+                    @endif
                     @if(auth()->user()->hasAnyRole(['admin','superadmin', 'izvrsni direktor', 'tehnicki direktor',
                     'direktor', 'Project Manager']))
                     <a href="{{ route('plan-nabavka.project.show', $project) }}" class="btn btn-outline-dark btn-sm">
