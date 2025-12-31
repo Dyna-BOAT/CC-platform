@@ -60,6 +60,7 @@
     }
     .form-control, .form-select {
         padding:0 !important;
+        padding-left: 2px;
         border-radius: 0 !important;
     }
 </style>
