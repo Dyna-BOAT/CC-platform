@@ -19,7 +19,7 @@ class CreateFolderController extends Controller
 
         $folderName = $request->input('folder_name');
         $currentPath = urldecode(Str::after(request()->current_path, 'folder/')) ?: '';
-        dd($currentPath);
+        // dd($currentPath);
         $project = Project::find($request->project_id);
         $disk = (new ProjectStorage())->getDiskForProject($project);
         $fullPath = trim($currentPath . '/' . $folderName, '/');
