@@ -132,11 +132,12 @@ class SituacijaUlaznaController extends Controller
     {
         $plan = PlanUgovaranja::where('project_id', $project->id)
             ->where('kooperant', $kooperantId)
+            ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova'])
             ->get();
 
-        $grupe = $plan->pluck('grupaRadova')->unique('id')->filter();
-        $vrste = $plan->pluck('vrstaRadova')->unique('id')->filter();
-        $pozicije = $plan->pluck('pozicijaRadova')->unique('id')->filter();
+        $grupe = $plan->map(fn($p) => $p->grupaRadova)->filter()->unique('id')->values();
+        $vrste = $plan->map(fn($p) => $p->vrstaRadova)->filter()->unique('id')->values();
+        $pozicije = $plan->map(fn($p) => $p->pozicijaRadova)->filter()->unique('id')->values();
 
         return response()->json([
             'grupe' => $grupe,
