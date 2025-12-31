@@ -192,7 +192,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
         if (!kooperantId) return;
 
-        fetch(`/projects/{{ $project->id }}/kooperant-kategorije/${kooperantId}`)
+        fetch(`/situacija-ulazna/{{ $priject->id }}/${kooperantId}/kategorije/`)
             .then(res => res.json())
             .then(data => {
                 data.grupe.forEach(g => {

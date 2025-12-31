@@ -137,11 +137,11 @@ class SituacijaUlaznaController extends Controller
             ->get();
         
         $grupe = $plan->map(fn($p) => $p->grupaRadova)->filter()->unique('id')->values();
-        dd($grupe);
+    
         $vrste = $plan->map(fn($p) => $p->vrstaRadova)->filter()->unique('id')->values();
-        dd($vrste);
+    
         $pozicije = $plan->map(fn($p) => $p->pozicijaRadova)->filter()->unique('id')->values();
-        dd($pozicije);
+  
         return response()->json([
             'grupe' => $grupe,
             'vrste' => $vrste,
