@@ -310,7 +310,7 @@ Route::put('/kategorije/pozicija/{pozicija}', [KategorijeController::class, 'upd
 Route::put('/kategorije/podpozicija/{podpozicija}', [KategorijeController::class, 'updatePodpozicija'])->name('kategorije.podpozicija.update');
 
 Route::get('/situacija-ulazna/{project}', [SituacijaUlaznaController::class, 'index'])->name('situacija.ulazna.index');
-Route::post('/situacija-ulazna/{project}', [SituacijaUlaznaController::class, 'store'])->name('situacija.ulazna.store');
+Route::post('/situacija-ulazna/{project}', [SituacijaUlaznaController::class, 'store'])->name('situacija-ulazna.store');
 
 require __DIR__ . '/auth.php';
 require __DIR__.'/google.php';
