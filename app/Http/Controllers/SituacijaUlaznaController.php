@@ -68,7 +68,7 @@ class SituacijaUlaznaController extends Controller
             ->distinct()
             ->pluck('kooperant');
             $kooperanti = PoslovniPartner::whereIn('naziv', $kooperantiPU)->get();
-            dd($kooperanti);
+            // dd($kooperanti);
         $query = SituacijaUlazna::where('project_id', $project->id)
             ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'kooperant']);
 
