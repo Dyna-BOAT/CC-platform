@@ -1,4 +1,4 @@
-<div id="filtersContainer" class="col-12 ml-5 mb-3">
+<div id="filtersContainer" class="col-6 ml-5 mb-3">
 <form method="GET" action="{{ route('plan-ugovaranja-projekta', $project->id) }}" class="row">        
         <div class="col-md-3">
             <label for="grupa" class="form-label"><b>Grupa radova:</b></label>
@@ -26,8 +26,8 @@
         </div>
     </form>
 </div>
-<div class="mb-3 col-md-3 pl-6">
-        <label class="form-label"><b>Uvezi podatke iz Dinamike Izvođenja</b></label><br />
+<div class="mb-3 col-md-6 pl-6">
+    <label class="form-label"><b>Uvezi podatke iz Dinamike Izvođenja</b></label><br />
     <form action="{{ route('dinamika.import') }}" method="POST" enctype="multipart/form-data" class="d-flex flex-wrap align-items-center gap-2">
     <form action="{{ route('dinamika.import') }}" method="POST" enctype="multipart/form-data" class="d-flex flex-wrap align-items-center gap-2">
         @csrf

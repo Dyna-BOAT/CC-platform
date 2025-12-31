@@ -2,7 +2,7 @@
 @include('layouts.navigation')
 @section('content')
 
-<div style="margin-left: 50px; margin-right:30px !important;">
+<div style="margin-left: 50px; margin-right:30px !important;" class="row">
     <table id="planUgovaranjaTable" class="table table-bordered" style="margin-bottom: 0px !important;">
         <tr>
             <td style="width: 150px; text-align:center;" rowspan="3">
@@ -31,8 +31,8 @@
 
         <form method="POST" action="{{ route('plan-ugovaranja.store') }}" enctype="multipart/form-data">
             @csrf
-            <div class="container d-flex align-items-center mb-3">
-                <div class="form-check btn ml-5" style="background-color: white; padding-left:30px;">
+            <div class="">
+                <div class="form-check btn ml-5" style="background-color: white; padding-left:20px;">
                     <input type="checkbox" class="form-check-input" id="exportCheck" name="export" value="1">
                     <label class="form-check-label" for="exportCheck">Preuzmi Excel</label>
                 </div>
@@ -67,9 +67,6 @@
         </form>
     </div>
 </div>
-
-
-
 <style>
     .brake { margin-top: 10px; }
     #templateRow { border: 2px solid #000; }
