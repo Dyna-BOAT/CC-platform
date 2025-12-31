@@ -311,6 +311,8 @@ Route::put('/kategorije/podpozicija/{podpozicija}', [KategorijeController::class
 
 Route::get('/situacija-ulazna/{project}', [SituacijaUlaznaController::class, 'index'])->name('lista-situacija-ulazna');
 Route::post('/situacija-ulazna/{project}', [SituacijaUlaznaController::class, 'store'])->name('situacija-ulazna.store');
+Route::get('/projekti/{project}/kooperant/{kooperant}/kategorije', [SituacijaUlaznaController::class, 'getKategorijeByKooperant']);
+
 
 require __DIR__ . '/auth.php';
 require __DIR__.'/google.php';

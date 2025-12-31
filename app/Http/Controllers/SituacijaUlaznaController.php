@@ -67,8 +67,8 @@ class SituacijaUlaznaController extends Controller
             ->whereNotNull('kooperant')
             ->distinct()
             ->pluck('kooperant');
-            $kooperanti = PoslovniPartner::whereIn('naziv', $kooperantiPU)->get();
-            // dd($kooperanti);
+        $kooperanti = PoslovniPartner::whereIn('naziv', $kooperantiPU)->get();
+        // dd($kooperanti);
         $query = SituacijaUlazna::where('project_id', $project->id)
             ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'kooperant']);
 
@@ -127,5 +127,21 @@ class SituacijaUlaznaController extends Controller
         SituacijaUlazna::create($data);
 
         return back()->with('success', 'Situacija uspešno dodata.');
+    }
+    public function getKategorijeByKooperant(Project $project, $kooperantId)
+    {
+        $plan = PlanUgovaranja::where('project_id', $project->id)
+            ->where('kooperant', $kooperantId)
+            ->get();
+
+        $grupe = $plan->pluck('grupaRadova')->unique('id')->filter();
+        $vrste = $plan->pluck('vrstaRadova')->unique('id')->filter();
+        $pozicije = $plan->pluck('pozicijaRadova')->unique('id')->filter();
+
+        return response()->json([
+            'grupe' => $grupe,
+            'vrste' => $vrste,
+            'pozicije' => $pozicije
+        ]);
     }
 }
