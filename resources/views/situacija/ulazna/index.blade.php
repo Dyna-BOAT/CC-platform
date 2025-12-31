@@ -184,7 +184,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     kooperantSelect.addEventListener('change', function() {
         const kooperantId = this.value;
-
+        console.log('Izabrani kooperant ID:', kooperantId);
         // Clear previous options
         [grupaSelect, vrstaSelect, pozicijaSelect].forEach(sel => {
             sel.innerHTML = `<option value="">-- Izaberi --</option>`;
