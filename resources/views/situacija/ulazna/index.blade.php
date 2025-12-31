@@ -4,116 +4,22 @@
 @section('content')
 <div class="container">
 
-    <h3 class="mb-4">
-        Lista Situacije – Ulazne za projekat {{ $project->name }}
-    </h3>
+    <h3 class="mb-4">Nova ulazna situacija – projekat {{ $project->name }}</h3>
 
-    {{-- FLASH --}}
     @if(session('success'))
         <div class="alert alert-success">{{ session('success') }}</div>
     @endif
 
-    {{-- ================= FILTERI ================= --}}
-    <form method="GET" class="card card-body mb-4">
-        <h6 class="mb-3">Filter situacija</h6>
-
-        <div class="row g-2">
-            <div class="col-md-2">
-                <select name="grupa" id="filterGrupa" class="form-control">
-                    <option value="">Grupa radova</option>
-                    @foreach($grupe as $g)
-                        <option value="{{ $g->id }}" @selected(request('grupa')==$g->id)>
-                            {{ $g->sifra }} - {{ $g->naziv }}
-                        </option>
-                    @endforeach
-                </select>
-            </div>
-
-            <div class="col-md-2">
-                <select name="vrsta" id="filterVrsta" class="form-control">
-                    <option value="">Vrsta radova</option>
-                    @foreach($vrste as $v)
-                        <option value="{{ $v->id }}"
-                            data-grupa="{{ $v->grupa_radova_id }}"
-                            @selected(request('vrsta')==$v->id)>
-                            {{ $v->sifra }} - {{ $v->naziv }}
-                        </option>
-                    @endforeach
-                </select>
-            </div>
-
-            <div class="col-md-2">
-                <select name="pozicija" id="filterPozicija" class="form-control">
-                    <option value="">Pozicija</option>
-                    @foreach($pozicije as $p)
-                        <option value="{{ $p->id }}"
-                            data-vrsta="{{ $p->vrsta_radova_id }}"
-                            @selected(request('pozicija')==$p->id)>
-                            {{ $p->sifra }} - {{ $p->opis }}
-                        </option>
-                    @endforeach
-                </select>
-            </div>
-
-            <div class="col-md-2">
-                <select name="kooperant" class="form-control">
-                    <option value="">Kooperant</option>
-                    @foreach($kooperanti as $k)
-                        <option value="{{ $k->id }}" @selected(request('kooperant')==$k->id)>
-                            {{ $k->naziv }}
-                        </option>
-                    @endforeach
-                </select>
-            </div>
-
-            <div class="col-md-2">
-                <input type="date" name="datum" value="{{ request('datum') }}" class="form-control">
-            </div>
-
-            <div class="col-md-2 d-flex gap-2">
-                <button class="btn btn-primary btn-sm w-100">Filtriraj</button>
-                <a href="{{ route('lista-situacija-ulazna', $project) }}"
-                   class="btn btn-outline-secondary btn-sm w-100">
-                    Reset
-                </a>
-            </div>
-        </div>
-    </form>
-
-    {{-- ================= UNOS SITUACIJE ================= --}}
-    <div class="card card-body mb-5">
-        <h5 class="mb-3">Nova ulazna situacija</h5>
-
-        @if($kooperanti->isEmpty())
-            <div class="alert alert-warning">
-                Nema nominovanih kooperanata u planu ugovaranja za ovaj projekat.
-            </div>
-        @else
-        <form method="POST"
-              action="{{ route('situacija-ulazna.store', $project) }}"
-              enctype="multipart/form-data">
-
+    {{-- Kooperant --}}
+    <div class="card card-body mb-4">
+        <form method="POST" action="{{ route('situacija-ulazna.store', $project) }}" enctype="multipart/form-data">
             @csrf
 
             <div class="row g-3">
-
                 <div class="col-md-4">
-                    <input type="text" name="naziv" class="form-control"
-                           placeholder="Naziv situacije" required>
-                </div>
-
-                <div class="col-md-2">
-                    <input type="text" name="bar" class="form-control"
-                           placeholder="BAR / broj">
-                </div>
-
-                <div class="col-md-2">
-                    <input type="date" name="datum" class="form-control">
-                </div>
-
-                <div class="col-md-4">
-                    <select name="kooperant_id" class="form-control" required>
-                        <option value="">Kooperant (iz plana ugovaranja)</option>
+                    <label>Kooperant</label>
+                    <select name="kooperant_id" id="kooperantSelect" class="form-control" required>
+                        <option value="">Izaberi kooperanta</option>
                         @foreach($kooperanti as $k)
                             <option value="{{ $k->id }}">{{ $k->naziv }}</option>
                         @endforeach
@@ -121,124 +27,107 @@
                 </div>
 
                 <div class="col-md-4">
-                    <select name="grupa_radova_id" id="unosGrupa" class="form-control">
-                        <option value="">Grupa radova</option>
-                        @foreach($grupe as $g)
-                            <option value="{{ $g->id }}">
-                                {{ $g->sifra }} - {{ $g->naziv }}
-                            </option>
-                        @endforeach
-                    </select>
+                    <label>Naziv situacije</label>
+                    <input type="text" name="naziv" class="form-control" placeholder="Naziv" required>
                 </div>
 
                 <div class="col-md-4">
-                    <select name="vrsta_radova_id" id="unosVrsta" class="form-control">
-                        <option value="">Vrsta radova</option>
-                        @foreach($vrste as $v)
-                            <option value="{{ $v->id }}" data-grupa="{{ $v->grupa_radova_id }}">
-                                {{ $v->sifra }} - {{ $v->naziv }}
-                            </option>
-                        @endforeach
-                    </select>
+                    <label>Datum</label>
+                    <input type="date" name="datum" class="form-control">
                 </div>
 
                 <div class="col-md-4">
-                    <select name="pozicija_radova_id" id="unosPozicija" class="form-control">
-                        <option value="">Pozicija</option>
-                        @foreach($pozicije as $p)
-                            <option value="{{ $p->id }}" data-vrsta="{{ $p->vrsta_radova_id }}">
-                                {{ $p->sifra }} - {{ $p->opis }}
-                            </option>
-                        @endforeach
-                    </select>
+                    <label>BAR / broj</label>
+                    <input type="text" name="bar" class="form-control">
                 </div>
 
-                <div class="col-md-8">
-                    <textarea name="opis" rows="2" class="form-control"
-                              placeholder="Opis situacije"></textarea>
+                <div class="col-md-12">
+                    <label>Opis situacije</label>
+                    <textarea name="opis" rows="2" class="form-control"></textarea>
                 </div>
 
                 <div class="col-md-4">
+                    <label>Dokument</label>
                     <input type="file" name="file" class="form-control">
                 </div>
 
-                <div class="col-md-12 text-end">
-                    <button class="btn btn-success">
-                        Sačuvaj situaciju
-                    </button>
+                {{-- Multi-select kategorija (sakriven dok se ne izabere kooperant) --}}
+                <div class="row g-3 mt-3" id="kategorijeContainer" style="display:none;">
+                    <div class="col-md-4">
+                        <label>Grupa radova</label>
+                        <select id="multiGrupa" name="grupa_radova_id[]" class="form-control" multiple></select>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label>Vrsta radova</label>
+                        <select id="multiVrsta" name="vrsta_radova_id[]" class="form-control" multiple></select>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label>Pozicija radova</label>
+                        <select id="multiPozicija" name="pozicija_radova_id[]" class="form-control" multiple></select>
+                    </div>
                 </div>
 
+                <div class="col-md-12 text-end mt-3">
+                    <button class="btn btn-success">Sačuvaj situaciju</button>
+                </div>
             </div>
         </form>
-        @endif
     </div>
-
-    {{-- ================= LISTA ================= --}}
-    <h5 class="mb-3">Postojeće situacije</h5>
-
-    <table class="table table-sm table-bordered">
-        <thead class="table-light">
-            <tr>
-                <th>Datum</th>
-                <th>Naziv</th>
-                <th>Kooperant</th>
-                <th>Kategorija</th>
-                <th>Dokument</th>
-            </tr>
-        </thead>
-        <tbody>
-        @forelse($situacije as $s)
-            <tr>
-                <td>{{ $s->datum }}</td>
-                <td>{{ $s->naziv }}</td>
-                <td>{{ $s->kooperant?->naziv }}</td>
-                <td>
-                    {{ $s->grupaRadova?->naziv }}
-                    / {{ $s->vrstaRadova?->naziv }}
-                    / {{ $s->pozicijaRadova?->opis }}
-                </td>
-                <td>
-                    @if($s->file_path)
-                        <a href="{{ asset('storage/'.$s->file_path) }}" target="_blank">
-                            Dokument
-                        </a>
-                    @endif
-                </td>
-            </tr>
-        @empty
-            <tr>
-                <td colspan="5" class="text-center text-muted">
-                    Nema situacija
-                </td>
-            </tr>
-        @endforelse
-        </tbody>
-    </table>
 
 </div>
 
-{{-- ================= JS FILTER ================= --}}
 <script>
-function chainSelect(parent, child, attr) {
-    const p = document.getElementById(parent);
-    const c = document.getElementById(child);
+document.addEventListener('DOMContentLoaded', function() {
+    const kooperantSelect = document.getElementById('kooperantSelect');
+    const kategorijeContainer = document.getElementById('kategorijeContainer');
+    const multiGrupa = document.getElementById('multiGrupa');
+    const multiVrsta = document.getElementById('multiVrsta');
+    const multiPozicija = document.getElementById('multiPozicija');
+    const projectId = {{ $project->id }};
 
-    function filter() {
-        const val = p.value;
-        Array.from(c.options).forEach(o => {
-            if (!o.value) return;
-            o.style.display = (!val || o.dataset[attr] == val) ? '' : 'none';
-        });
-    }
+    kooperantSelect.addEventListener('change', function() {
+        const kooperantId = this.value;
 
-    p.addEventListener('change', filter);
-    filter();
-}
+        if (!kooperantId) {
+            kategorijeContainer.style.display = 'none';
+            multiGrupa.innerHTML = '';
+            multiVrsta.innerHTML = '';
+            multiPozicija.innerHTML = '';
+            return;
+        }
 
-chainSelect('filterGrupa','filterVrsta','grupa');
-chainSelect('filterVrsta','filterPozicija','vrsta');
-chainSelect('unosGrupa','unosVrsta','grupa');
-chainSelect('unosVrsta','unosPozicija','vrsta');
+        fetch(`/projekti/${projectId}/kooperant/${kooperantId}/kategorije`)
+            .then(res => res.json())
+            .then(data => {
+                kategorijeContainer.style.display = 'flex';
+
+                multiGrupa.innerHTML = '';
+                data.grupe.forEach(g => {
+                    const opt = document.createElement('option');
+                    opt.value = g.id;
+                    opt.textContent = g.sifra + ' - ' + g.naziv;
+                    multiGrupa.appendChild(opt);
+                });
+
+                multiVrsta.innerHTML = '';
+                data.vrste.forEach(v => {
+                    const opt = document.createElement('option');
+                    opt.value = v.id;
+                    opt.textContent = v.sifra + ' - ' + v.naziv;
+                    multiVrsta.appendChild(opt);
+                });
+
+                multiPozicija.innerHTML = '';
+                data.pozicije.forEach(p => {
+                    const opt = document.createElement('option');
+                    opt.value = p.id;
+                    opt.textContent = p.sifra + ' - ' + p.opis;
+                    multiPozicija.appendChild(opt);
+                });
+            });
+    });
+});
 </script>
-
 @endsection
