@@ -68,6 +68,7 @@ class SituacijaUlaznaController extends Controller
                 ->from('plan_ugovaranjas')
                 ->where('project_id', $project->id);
         })->get();
+        dd($kooperanti);
 
         $query = SituacijaUlazna::where('project_id', $project->id)
             ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'kooperant']);
