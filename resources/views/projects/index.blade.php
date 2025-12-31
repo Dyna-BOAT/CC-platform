@@ -70,7 +70,7 @@
                     @if(auth()->user()->hasAnyRole([
                     'admin','superadmin', 'izvrsni direktor', 'tehnicki direktor', 'direktor', 'Project Manager',
                     'Rukovodilac radova na gradilistu AG', 'Koordinator projekta']))
-                    <a href="{{ route('situacija.ulazna.index', $project) }}"
+                    <a href="{{ route('lista-situacija-ulazna', $project) }}"
                         class="btn btn-sm btn-outline-warning">
                         📄 Ulazne Situacije
                     </a>

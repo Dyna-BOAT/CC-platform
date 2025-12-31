@@ -309,7 +309,7 @@ Route::put('/kategorije/vrsta/{vrsta}', [KategorijeController::class, 'updateVrs
 Route::put('/kategorije/pozicija/{pozicija}', [KategorijeController::class, 'updatePozicija'])->name('kategorije.pozicija.update');
 Route::put('/kategorije/podpozicija/{podpozicija}', [KategorijeController::class, 'updatePodpozicija'])->name('kategorije.podpozicija.update');
 
-Route::get('/situacija-ulazna/{project}', [SituacijaUlaznaController::class, 'index'])->name('situacija.ulazna.index');
+Route::get('/situacija-ulazna/{project}', [SituacijaUlaznaController::class, 'index'])->name('lista-situacija-ulazna');
 Route::post('/situacija-ulazna/{project}', [SituacijaUlaznaController::class, 'store'])->name('situacija-ulazna.store');
 
 require __DIR__ . '/auth.php';
