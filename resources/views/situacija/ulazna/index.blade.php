@@ -119,12 +119,16 @@
                     </select>
                 </div>
 
-                <div class="col-md-8">
-                    <textarea name="opis" rows="2" class="form-control" placeholder="Opis situacije"></textarea>
+                <div class="col-md-4">
+                    <textarea name="opis" rows="2" class="form-control" placeholder="Napomena"></textarea>
                 </div>
 
                 <div class="col-md-4">
                     <input type="file" name="file" class="form-control">
+                </div>
+
+                <div class="col-md-4">
+                    <input type="number" name="vrednost" class="form-control">
                 </div>
 
                 <div class="col-md-12 text-end">
