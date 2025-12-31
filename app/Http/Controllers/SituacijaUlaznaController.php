@@ -17,30 +17,7 @@ class SituacijaUlaznaController extends Controller
     public function index(Project $project, Request $request)
     {
         if ($request->all() !== []) {
-            $data = $request->validate([
-                'naziv' => 'required|string|max:255',
-                'opis' => 'nullable|string',
-                'bar' => 'nullable|string|max:255',
-                'datum' => 'nullable|date',
-
-                'kooperant_id' => [
-                    'required',
-                    function ($attr, $value, $fail) use ($project) {
-                        $exists = PlanUgovaranja::where('project_id', $project->id)
-                            ->where('kooperant', $value)
-                            ->exists();
-
-                        if (! $exists) {
-                            $fail('Izabrani kooperant nije nominovan u planu ugovaranja.');
-                        }
-                    }
-                ],
-
-                'grupa_radova_id' => 'nullable|exists:grupe_radova,id',
-                'vrsta_radova_id' => 'nullable|exists:vrste_radova,id',
-                'pozicija_radova_id' => 'nullable|exists:pozicije_radova,id',
-                'file' => 'nullable|file|max:10240',
-            ]);
+            $data = $request;
         }
         $grupe = GrupaRadova::whereIn('id', function ($q) use ($project) {
             $q->select('grupa_radova_id')
