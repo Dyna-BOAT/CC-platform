@@ -84,7 +84,7 @@ class SituacijaUlaznaController extends Controller
 
     public function store(Project $project, Request $request)
     {
-        $data = $request;
+        $data = $request->all();
 
         $data['project_id'] = $project->id;
 
