@@ -58,6 +58,10 @@
     #searchGrupaRadova {
         width: 75%;
     }
+    .form-control, .form-select {
+        padding:0 !important;
+        border-radius: 0 !important;
+    }
 </style>
 <!-- <div id="filtersContainer" class="col-12 mb-3">
     <div class="d-flex gap-3 flex-wrap">
