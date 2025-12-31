@@ -5,8 +5,7 @@
 <div class="container">
 
     <h3 class="mb-4">
-        Lista Situacije – Ulazne  
-        <small class="text-muted">({{ $project->naziv }})</small>
+        Lista Situacije – Ulazne za projekat {{ $project->name }}
     </h3>
 
     {{-- FLASH --}}
