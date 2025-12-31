@@ -66,7 +66,8 @@ class SituacijaUlaznaController extends Controller
         $query->whereDate('datum', $request->datum);
     }
 
-    $situacije = $query->orderBy('datum', 'desc')->get();
+    // $situacije = $query->orderBy('datum', 'desc')->get();
+    $situacije = $query->get();
 
     return view('situacija.ulazna.index', compact(
         'project',
