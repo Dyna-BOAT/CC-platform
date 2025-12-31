@@ -24,10 +24,10 @@
             <button type="submit" class="btn btn-warning me-2">Filtriraj</button>
             <a href="{{ route('plan-ugovaranja-projekta', $project->id) }}" class="btn btn-secondary">Resetuj</a>
         </div>
+        
 
     </form>
-</div>
-<div class="mb-3 col-md-6 pl-6">
+    <div class="mb-3 col-md-3 pl-6">
             <label class="form-label"><b>Uvezi podatke iz Dinamike Izvođenja</b></label><br />
         <form action="{{ route('dinamika.import') }}" method="POST" enctype="multipart/form-data" class="d-flex flex-wrap align-items-center gap-2">
         <form action="{{ route('dinamika.import') }}" method="POST" enctype="multipart/form-data" class="d-flex flex-wrap align-items-center gap-2">
@@ -55,6 +55,7 @@
             @enderror
         </form>
     </div>
+</div>
 <style>
     #searchGrupaRadova {
         width: 75%;
