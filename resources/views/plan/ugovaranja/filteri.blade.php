@@ -24,37 +24,35 @@
             <button type="submit" class="btn btn-warning me-2">Filtriraj</button>
             <a href="{{ route('plan-ugovaranja-projekta', $project->id) }}" class="btn btn-secondary">Resetuj</a>
         </div>
-        
-
     </form>
-    <div class="mb-3 col-md-3 pl-6">
-            <label class="form-label"><b>Uvezi podatke iz Dinamike Izvođenja</b></label><br />
-        <form action="{{ route('dinamika.import') }}" method="POST" enctype="multipart/form-data" class="d-flex flex-wrap align-items-center gap-2">
-        <form action="{{ route('dinamika.import') }}" method="POST" enctype="multipart/form-data" class="d-flex flex-wrap align-items-center gap-2">
-            @csrf
-            <input type="hidden" name="project_id" value="{{ $project->id ?? '' }}">
-            <input type="hidden" name="tender_id" value="{{ $project->tender?->id ?? '' }}">
-            <input type="hidden" name="user_id" value="{{ auth()->user()->id }}">
-            <input type="hidden" name="verzija_br" value="{{ $maxVerzija ?? '' }}">
-            <input type="hidden" name="current_path" value="{{ url()->current() }}">
-            <!-- File Input -->
-            <label for="file" class="btn btn-light btn-outline-secondary btn-sm mb-0">
-                Izaberi fajl 📄 (.xlsx, .xls, .csv)
-            </label>
-            <input type="file" name="file" id="file" style="display:none;">
-            <span id="fileName" class="ms-2 text-muted">Nije izabrano</span>
+</div>
+<div class="mb-3 col-md-3 pl-6">
+        <label class="form-label"><b>Uvezi podatke iz Dinamike Izvođenja</b></label><br />
+    <form action="{{ route('dinamika.import') }}" method="POST" enctype="multipart/form-data" class="d-flex flex-wrap align-items-center gap-2">
+    <form action="{{ route('dinamika.import') }}" method="POST" enctype="multipart/form-data" class="d-flex flex-wrap align-items-center gap-2">
+        @csrf
+        <input type="hidden" name="project_id" value="{{ $project->id ?? '' }}">
+        <input type="hidden" name="tender_id" value="{{ $project->tender?->id ?? '' }}">
+        <input type="hidden" name="user_id" value="{{ auth()->user()->id }}">
+        <input type="hidden" name="verzija_br" value="{{ $maxVerzija ?? '' }}">
+        <input type="hidden" name="current_path" value="{{ url()->current() }}">
+        <!-- File Input -->
+        <label for="file" class="btn btn-light btn-outline-secondary btn-sm mb-0">
+            Izaberi fajl 📄 (.xlsx, .xls, .csv)
+        </label>
+        <input type="file" name="file" id="file" style="display:none;">
+        <span id="fileName" class="ms-2 text-muted">Nije izabrano</span>
 
-            <!-- Submit Button -->
-            <button type="submit" class="btn btn-sm btn-warning">Uvezi podatke</button>
+        <!-- Submit Button -->
+        <button type="submit" class="btn btn-sm btn-warning">Uvezi podatke</button>
 
-            <!-- Error Message -->
-            @error('file')
-            <div class="w-100 mt-1">
-                <p class="text-danger small">{{ $message }}</p>
-            </div>
-            @enderror
-        </form>
-    </div>
+        <!-- Error Message -->
+        @error('file')
+        <div class="w-100 mt-1">
+            <p class="text-danger small">{{ $message }}</p>
+        </div>
+        @enderror
+    </form>
 </div>
 <style>
     #searchGrupaRadova {
