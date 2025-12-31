@@ -130,8 +130,9 @@ class SituacijaUlaznaController extends Controller
     }
     public function getKategorijeByKooperant(Project $project, $kooperantId)
     {
+        $kooperant = PoslovniPartner::where('id', $kooperantId)->first();
         $plan = PlanUgovaranja::where('project_id', $project->id)
-            ->where('kooperant', $kooperantId)
+            ->where('kooperant', $kooperant->naziv)
             ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova'])
             ->get();
 
