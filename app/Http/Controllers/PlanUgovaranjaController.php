@@ -37,11 +37,8 @@ class PlanUgovaranjaController extends Controller
                     null,
                     'Ugovorne Ponude/Podizvođači'
                 );
-            
-             
             }
             $googleFileId = $ugovor;
-            dd($googleFileId);
             $plan->files()->updateOrCreate(
                 ['type' => 'odobrena_ponuda'],
                 ['filename' => $file->getClientOriginalName(), 'google_file_id' => $googleFileId]
@@ -87,10 +84,7 @@ class PlanUgovaranjaController extends Controller
     }
     public function index(Project $project, Request $request)
     {
-        // Dobij projekat
         $project = Project::findOrFail($project->id);
-
-        // Najveća verzija dinamike
         $maxVerzija = PlanUgovaranja::where('project_id', $project->id)
             ->max('verzija_dinamike_br');
 
