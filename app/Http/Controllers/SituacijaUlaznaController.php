@@ -16,54 +16,66 @@ class SituacijaUlaznaController extends Controller
 {
     public function index(Project $project, Request $request)
     {
-        $grupe = GrupaRadova::all();
+       $grupe = GrupaRadova::whereIn('id', function ($q) use ($project) {
+        $q->select('grupa_radova_id')
+          ->from('plan_ugovaranjas')
+          ->where('project_id', $project->id)
+          ->whereNotNull('grupa_radova_id');
+    })->get();
 
-        $vrste = VrstaRadova::all();
+    $vrste = VrstaRadova::whereIn('id', function ($q) use ($project) {
+        $q->select('vrsta_radova_id')
+          ->from('plan_ugovaranjas')
+          ->where('project_id', $project->id)
+          ->whereNotNull('vrsta_radova_id');
+    })->get();
 
-        $pozicije = PozicijaRadova::all();
+    $pozicije = PozicijaRadova::whereIn('id', function ($q) use ($project) {
+        $q->select('pozicija_radova_id')
+          ->from('plan_ugovaranjas')
+          ->where('project_id', $project->id)
+          ->whereNotNull('pozicija_radova_id');
+    })->get();
 
-        // Kooperanti iz plana ugovaranja
-        $kooperanti = PoslovniPartner::whereIn('id', function ($q) use ($project) {
-            $q->select('kooperant')
-                ->from('plan_ugovaranjas')
-                ->where('project_id', $project->id);
-        })->get();
+    $kooperanti = PoslovniPartner::whereIn('id', function ($q) use ($project) {
+        $q->select('kooperant')
+          ->from('plan_ugovaranjas')
+          ->where('project_id', $project->id);
+    })->get();
 
-        // Situacije (sa filterima)
-        $query = SituacijaUlazna::where('project_id', $project->id)
-            ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'kooperant']);
+    $query = SituacijaUlazna::where('project_id', $project->id)
+        ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'kooperant']);
 
-        if ($request->filled('grupa')) {
-            $query->where('grupa_radova_id', $request->grupa);
-        }
+    if ($request->filled('grupa')) {
+        $query->where('grupa_radova_id', $request->grupa);
+    }
 
-        if ($request->filled('vrsta')) {
-            $query->where('vrsta_radova_id', $request->vrsta);
-        }
+    if ($request->filled('vrsta')) {
+        $query->where('vrsta_radova_id', $request->vrsta);
+    }
 
-        if ($request->filled('pozicija')) {
-            $query->where('pozicija_radova_id', $request->pozicija);
-        }
+    if ($request->filled('pozicija')) {
+        $query->where('pozicija_radova_id', $request->pozicija);
+    }
 
-        if ($request->filled('kooperant')) {
-            $query->where('kooperant_id', $request->kooperant);
-        }
+    if ($request->filled('kooperant')) {
+        $query->where('kooperant_id', $request->kooperant);
+    }
 
-        if ($request->filled('datum')) {
-            $query->whereDate('datum', $request->datum);
-        }
+    if ($request->filled('datum')) {
+        $query->whereDate('datum', $request->datum);
+    }
 
-        // $situacije = $query->orderBy('datum', 'desc')->get();
-        $situacije = $query->get();
+    $situacije = $query->orderBy('datum', 'desc')->get();
 
-        return view('situacija.ulazna.index', compact(
-            'project',
-            'situacije',
-            'grupe',
-            'vrste',
-            'pozicije',
-            'kooperanti'
-        ));
+    return view('situacija.ulazna.index', compact(
+        'project',
+        'situacije',
+        'grupe',
+        'vrste',
+        'pozicije',
+        'kooperanti'
+    ));
     }
 
     public function store(Project $project, Request $request)
