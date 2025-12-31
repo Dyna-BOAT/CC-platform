@@ -64,6 +64,12 @@
         border-radius: 0 !important;
     }
 </style>
+@push('scripts')
+
+@include('includes.scripts.fileInput')
+
+@endpush
+
 <!-- <div id="filtersContainer" class="col-12 mb-3">
     <div class="d-flex gap-3 flex-wrap">
         <div class="col-md-4">
