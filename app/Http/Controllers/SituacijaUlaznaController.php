@@ -84,15 +84,7 @@ class SituacijaUlaznaController extends Controller
 
     public function store(Project $project, Request $request)
     {
-        $data = $request->validate([
-            'naziv' => 'required|string|max:255',
-            'opis' => 'nullable|string',
-            'bar' => 'nullable|string|max:255',
-            'grupa_radova_id' => 'nullable|exists:grupe_radova,id',
-            'vrsta_radova_id' => 'nullable|exists:vrste_radova,id',
-            'pozicija_radova_id' => 'nullable|exists:pozicije_radova,id',
-            'file' => 'nullable|file|max:10240',
-        ]);
+        $data = $request;
 
         $data['project_id'] = $project->id;
 
