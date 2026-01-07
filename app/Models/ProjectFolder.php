@@ -41,3 +41,4 @@ class ProjectFolder extends Model
         return $this->hasMany(Alarm::class);
     }
 }
+// Proveriti da li je potrebno dodati metode za subfoldere i fileStatuses kao u StructureFolder modelu.
