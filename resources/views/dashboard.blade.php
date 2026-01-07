@@ -42,5 +42,4 @@
         </a><br />
         @endif
     </x-slot>
-    TEST DASHBOARD
 </x-app-layout>
