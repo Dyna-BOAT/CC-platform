@@ -15,7 +15,7 @@
     </div>
 </div>
 
-@if(auth()->user()->hasRole(['superadmin, admin']))
+@if(auth()->user()->hasRole(['superadmin', 'admin']))
 <form action="{{ route('structure.create', $project->id) }}" method="POST" enctype="multipart/form-data" class="space-y-4">
     @csrf
     <button type="submit" class="btn btn-sm btn-outline-dark ms-2 col-md-3">
