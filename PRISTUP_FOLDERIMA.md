@@ -92,8 +92,25 @@ Uloga **"Koordinator projekta"** (egzaktno poklapanje)
 ### Superadmin / Admin
 ✅ **Pristup:** SVI folderi (bez ograničenja)
 
+**Napomena:** Superadmin i Admin korisnici **ne podliježu** folder permission-ima. Oni mogu da vide i pristupe SVIM folderima bez obzira na dodijeljene dozvole. Ovo je intencionalno dizajnirano kako bi administratori uvijek imali pun pristup sistemu.
+
+**Kod:**
+```php
+// U ProjectController@canAccessFolder():
+if ($user->hasRole(['superadmin', 'admin'])) {
+    return true; // Admin vidi sve
+}
+```
+
+**Ako trebate testirati folder permissions:**
+- Kreirajte test korisnika sa običnom ulogom (npr. "investitor", "Rukovodilac")
+- Prijavite se sa tim korisnikom
+- Testirajte pristup folderima
+
 ### Ostali korisnici
-Pristup samo folderima definisanim u `config/access-rules.php` koji se podudaraju sa njihovim ulogama
+Pristup samo folderima definisanim u:
+1. **Baza podataka** (`folder_roles` tabela) - Prioritet
+2. **Config fajl** (`config/access-rules.php`) - Fallback
 
 ## Primjeri
 
@@ -246,14 +263,29 @@ private function canAccessFolder($user, $folderName)
 - **Korišćenje:** U `show()` metodi (root folderi) i `folder()` metodi (podfolderi)
 
 ### Admin Panel
-**Fajl:** `resources/views/panel/documents/index.blade.php`
-**Ruta:** `/panel/{project}/folders`
+**Fajl:** `resources/views/panel/documents/folders.blade.php`
+**Ruta:** `/panel/folders` (globalni - isti za sve projekte)
 **Kontroler:** `app/Http/Controllers/PanelDocumentController.php`
 
 Omogućava administratorima da:
-- 📋 Vide sve foldere projekta
-- 🔐 Dodjele uloge po folderu
-- ✅ Dodijeljene uloge se čuvaju u `folder_roles` tabeli
+- 📋 Vide sve foldere (202 foldera iz strukture)
+- 🔐 Dodjele **grupe rola** ili **pojedinačne uloge**
+- 👥 **Grupe rola** (preporučeno): "Rukovodioci", "Koordinatori", itd.
+- 👤 **Pojedinačne uloge**: Specifična uloga po folderu
+- ✅ Dodijeljene dozvole se čuvaju u `folder_roles` tabeli
+- 🌍 **Globalne dozvole** - Iste za sve projekte
+
+#### Dodjeljivanje Grupe Rola:
+1. Kliknite "Dodeli rolu"
+2. Izaberite "Grupa rola"
+3. Odaberite grupu (npr. "Rukovodioci")
+4. Sve uloge u toj grupi automatski dobijaju pristup
+
+#### Dodjeljivanje Pojedinačne Uloge:
+1. Kliknite "Dodeli rolu"
+2. Izaberite "Pojedinačna uloga"
+3. Odaberite specifičnu ulogu
+4. Samo ta uloga dobija pristup
 
 ## Cache
 
@@ -293,29 +325,54 @@ Tender
 
 ## FAQ
 
+### P: Zašto admin vidi SVE foldere?
+**O:** 
+Admin i superadmin korisnici **namjerno imaju pristup svim folderima** bez ograničenja. Ovo je sigurnosna mjera da administratori uvijek mogu pristupiti sistemu. 
+
+**Za testiranje folder permissions-a:**
+- Kreirajte običnog korisnika (ne admin)
+- Dodijelite mu ulogu (npr. "investitor")
+- Prijavite se sa tim korisnikom
+- Testirajte pristup
+
 ### P: Zašto korisnik ne vidi folder?
 **O:** 
-1. Provjerite je li korisnik ima ulogu
-2. Provjerite `folder_roles` tabelu
-3. Provjerite `config/access-rules.php`
+1. Provjerite da li korisnik ima odgovarajuću ulogu
+2. Provjerite `folder_roles` tabelu - da li je uloga ili grupa rola dodeljena folderu
+3. Provjerite `config/access-rules.php` - fallback pravila
 4. Očistite cache: `php artisan cache:clear`
+5. Provjerite da li korisnik NIJE admin (admin vidi sve)
 
-### P: Kako dodati novi folder sa pristupom?
+### P: Kako dodati grupu rola folderu?
 **O:** 
-- Idite na `/panel/{project_id}/folders`
+- Idite na **Dashboard** → **Dozvole pristupa folderama**
 - Pronađite folder
-- Klikni "Dodeli rolu"
-- Izaberi ulogu
+- Kliknite "Dodeli rolu"
+- Izaberite **"Grupa rola"**
+- Odaberite grupu (npr. "Rukovodioci")
 
-### P: Šta ako trebam pristup za sve korisnike?
-**O:** Ne postoji opcija za "svi korisnici". Trebate da dodate čitavom segmentu (npr. sve Rukovodioca).
+### P: Razlika između grupe rola i pojedinačne uloge?
+**O:** 
+- **Grupa rola:** Dodjeljuje pristup svim ulogama definisanim u grupi (npr. "Rukovodioci" = sve uloge sa "Rukovodilac*")
+- **Pojedinačna uloga:** Dodjeljuje pristup samo toj jednoj ulozi
+
+### P: Da li su folder dozvole per-project ili globalne?
+**O:** 
+Folder dozvole su **GLOBALNE** - jednake za sve projekte. Struktura foldera je ista za sve projekte.
 
 ## Zaključak
 
 Sistem omogućava:
 - ✅ **Fleksibilnost** - Može se konfigurirati na dva nivoa (baza + config)
+- ✅ **Grupe rola** - Brzo dodjeljivanje pristupa grupama uloga
+- ✅ **Globalne dozvole** - Jedna struktura za sve projekte
 - ✅ **Bezbjedinost** - Sve provjere na backend-u
 - ✅ **Skalabilnost** - Podržava 200+ foldera sa hijerarhijom
 - ✅ **Admin kontrola** - Panel za upravljanje pristupom
 - ✅ **Performance** - Cache za brže učitavanje
+
+**Novi update (Januar 2026):**
+- 🆕 Dodato dodjeljivanje **grupa rola** umjesto samo pojedinačnih uloga
+- 🆕 Globalne dozvole - iste za sve projekte (umjesto per-project)
+- 🆕 Admin panel direktno dostupan sa dashboard-a
 
