@@ -8,6 +8,7 @@ use App\Models\CommunicationPlan;
 use App\Models\Konto;
 use App\Models\Project;
 use App\Models\ProjectFolder;
+use App\Models\FolderRole;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
@@ -424,7 +425,12 @@ class ProjectController extends Controller
                         'last_modified' => $lastModified,
                         'documents' => $documentsForFolder,
                     ];
-                })->values()->toArray();
+                })
+                ->filter(function ($folder) use ($project) {
+                    // Filtriraj foldere prema dozvolama korisnika
+                    return $this->canAccessFolder(Auth::user(), $folder['name'], $project);
+                })
+                ->values()->toArray();
 
                 return [
                     'folders' => $folders,
@@ -557,7 +563,12 @@ class ProjectController extends Controller
                         // <-- obavezno documents ključ (može biti prazan niz)
                         'documents' => $documentsForFolder,
                     ];
-                })->values()->toArray();
+                })
+                ->filter(function ($folder) use ($project) {
+                    // Filtriraj foldere prema dozvolama korisnika
+                    return $this->canAccessFolder(Auth::user(), $folder['name'], $project);
+                })
+                ->values()->toArray();
                 return [
                     'folders' => $folders,
                     'documents' => $documents,
@@ -665,6 +676,80 @@ class ProjectController extends Controller
         //
     }
 
+    /**
+     * Provjeri da li korisnik može pristupiti folderu na osnovu uloga i pravila pristupa
+     * 
+     * Prvo provjerava folder_roles tabelu (bazu) - specifične dodijele po projektu
+     * Ako ne nađe u bazi, koristi access_rules iz config-a kao backup
+     * Superadmin i admin imaju pristup svemu
+     */
+    private function canAccessFolder($user, $folderName, Project $project = null)
+    {
+        // Ako korisnik nema ulogu, nema pristupa
+        if (!$user) {
+            return false;
+        }
+
+        // Superadmin i admin imaju pristup svemu
+        if ($user->hasRole(['superadmin', 'admin'])) {
+            return true;
+        }
+
+        // 1. PRVO - Provjeri folder_roles tabelu (bazu podataka)
+        if ($project) {
+            $userRoleIds = $user->roles()->pluck('roles.id')->toArray();
+            
+            // Provjeri da li je neki od korisnikovih uloga dodijeljen ovom folderu u bazi
+            $folderRoleInDb = FolderRole::where('project_id', $project->id)
+                ->where('path', $folderName)
+                ->whereIn('role_id', $userRoleIds)
+                ->exists();
+
+            if ($folderRoleInDb) {
+                return true;
+            }
+        }
+
+        // 2. DRUGO - Ako nije u bazi, koristi config/access-rules.php kao backup
+        $accessRules = config('access-rules.access_rules', []);
+
+        foreach ($accessRules as $ruleName => $rule) {
+            $userHasRequiredRole = false;
+
+            // Provjeri da li korisnik ima jednu od traženih uloga
+            foreach ($rule['roles'] as $requiredRole) {
+                // Ako uloga završava sa *, to je prefix match
+                if (substr($requiredRole, -1) === '*') {
+                    $rolePrefix = substr($requiredRole, 0, -1);
+                    foreach ($user->roles as $userRole) {
+                        if (strpos($userRole->name, $rolePrefix) === 0) {
+                            $userHasRequiredRole = true;
+                            break;
+                        }
+                    }
+                } else {
+                    // Egzaktno poklapanje
+                    if ($user->hasRole($requiredRole)) {
+                        $userHasRequiredRole = true;
+                        break;
+                    }
+                }
+
+                if ($userHasRequiredRole) {
+                    break;
+                }
+            }
+
+            // Ako korisnik ima potrebnu ulogu, provjeri da li je folder u dozvoljenim folderima
+            if ($userHasRequiredRole) {
+                if (in_array($folderName, $rule['folders'])) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
 
     public function getFileIdByName(Project $project, $fileName, $parentFolderName = null)
     {
