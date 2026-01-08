@@ -50,21 +50,39 @@
                                             @if($assignedRoles->count() > 0)
                                                 <div class="mt-2 flex flex-wrap gap-2">
                                                     @foreach($assignedRoles as $folderRole)
-                                                        <span class="inline-flex items-center px-2 py-1 rounded text-xs font-medium bg-green-100 text-green-800">
-                                                            {{ $folderRole->role->name }}
-                                                            <form action="{{ route('folders.removeRoleGlobal') }}" 
-                                                                  method="POST" 
-                                                                  class="inline ml-1"
-                                                                  onsubmit="return confirm('Ukloniti ulogu?');">
-                                                                @csrf
-                                                                @method('DELETE')
-                                                                <input type="hidden" name="path" value="{{ $path }}">
-                                                                <input type="hidden" name="role_id" value="{{ $folderRole->role_id }}">
-                                                                <button type="submit" class="text-green-600 hover:text-green-900">
-                                                                    <i class="bi bi-x"></i>
-                                                                </button>
-                                                            </form>
-                                                        </span>
+                                                        @if($folderRole->role_group)
+                                                            <span class="inline-flex items-center px-2 py-1 rounded text-xs font-medium bg-blue-100 text-blue-800">
+                                                                <i class="bi bi-people-fill me-1"></i> {{ $folderRole->role_group }}
+                                                                <form action="{{ route('folders.removeRoleGlobal') }}" 
+                                                                      method="POST" 
+                                                                      class="inline ml-1"
+                                                                      onsubmit="return confirm('Ukloniti grupu rola?');">
+                                                                    @csrf
+                                                                    @method('DELETE')
+                                                                    <input type="hidden" name="path" value="{{ $path }}">
+                                                                    <input type="hidden" name="role_group" value="{{ $folderRole->role_group }}">
+                                                                    <button type="submit" class="text-blue-600 hover:text-blue-900">
+                                                                        <i class="bi bi-x"></i>
+                                                                    </button>
+                                                                </form>
+                                                            </span>
+                                                        @elseif($folderRole->role)
+                                                            <span class="inline-flex items-center px-2 py-1 rounded text-xs font-medium bg-green-100 text-green-800">
+                                                                {{ $folderRole->role->name }}
+                                                                <form action="{{ route('folders.removeRoleGlobal') }}" 
+                                                                      method="POST" 
+                                                                      class="inline ml-1"
+                                                                      onsubmit="return confirm('Ukloniti ulogu?');">
+                                                                    @csrf
+                                                                    @method('DELETE')
+                                                                    <input type="hidden" name="path" value="{{ $path }}">
+                                                                    <input type="hidden" name="role_id" value="{{ $folderRole->role_id }}">
+                                                                    <button type="submit" class="text-green-600 hover:text-green-900">
+                                                                        <i class="bi bi-x"></i>
+                                                                    </button>
+                                                                </form>
+                                                            </span>
+                                                        @endif
                                                     @endforeach
                                                 </div>
                                             @endif
@@ -100,8 +118,37 @@
                                                     </div>
                                                     
                                                     <div class="mb-3">
-                                                        <label for="role_id" class="form-label">Izaberi rolu</label>
-                                                        <select name="role_id" id="role_id" class="form-select" required>
+                                                        <label class="form-label font-semibold">Tip dodjele:</label>
+                                                        <div class="form-check">
+                                                            <input class="form-check-input" type="radio" name="assign_type" id="assign_group_{{ md5($path) }}" value="group" checked onchange="toggleAssignType(this, '{{ md5($path) }}')">
+                                                            <label class="form-check-label" for="assign_group_{{ md5($path) }}">
+                                                                <i class="bi bi-people-fill"></i> Grupa rola
+                                                            </label>
+                                                        </div>
+                                                        <div class="form-check">
+                                                            <input class="form-check-input" type="radio" name="assign_type" id="assign_single_{{ md5($path) }}" value="single" onchange="toggleAssignType(this, '{{ md5($path) }}')">
+                                                            <label class="form-check-label" for="assign_single_{{ md5($path) }}">
+                                                                <i class="bi bi-person-fill"></i> Pojedinačna uloga
+                                                            </label>
+                                                        </div>
+                                                    </div>
+
+                                                    <div class="mb-3" id="role_group_select_{{ md5($path) }}">
+                                                        <label for="role_group_{{ md5($path) }}" class="form-label">Izaberi grupu rola</label>
+                                                        <select name="role_group" id="role_group_{{ md5($path) }}" class="form-select">
+                                                            <option value="">-- Izaberi grupu --</option>
+                                                            @php
+                                                                $roleGroups = config('access-rules.access_rules', []);
+                                                            @endphp
+                                                            @foreach($roleGroups as $groupName => $groupData)
+                                                                <option value="{{ $groupName }}">{{ $groupName }} ({{ implode(', ', $groupData['roles']) }})</option>
+                                                            @endforeach
+                                                        </select>
+                                                    </div>
+                                                    
+                                                    <div class="mb-3" id="role_select_{{ md5($path) }}" style="display: none;">
+                                                        <label for="role_id_{{ md5($path) }}" class="form-label">Izaberi rolu</label>
+                                                        <select name="role_id" id="role_id_{{ md5($path) }}" class="form-select">
                                                             <option value="">-- Izaberi --</option>
                                                             @foreach($roles as $role)
                                                                 <option value="{{ $role->id }}">{{ $role->name }}</option>
@@ -134,4 +181,27 @@
             </div>
         </div>
     </div>
+
+    <script>
+        function toggleAssignType(radio, pathHash) {
+            const groupSelect = document.getElementById('role_group_select_' + pathHash);
+            const singleSelect = document.getElementById('role_select_' + pathHash);
+            const groupInput = document.getElementById('role_group_' + pathHash);
+            const singleInput = document.getElementById('role_id_' + pathHash);
+            
+            if (radio.value === 'group') {
+                groupSelect.style.display = 'block';
+                singleSelect.style.display = 'none';
+                groupInput.required = true;
+                singleInput.required = false;
+                singleInput.value = '';
+            } else {
+                groupSelect.style.display = 'none';
+                singleSelect.style.display = 'block';
+                groupInput.required = false;
+                singleInput.required = true;
+                groupInput.value = '';
+            }
+        }
+    </script>
 </x-app-layout>

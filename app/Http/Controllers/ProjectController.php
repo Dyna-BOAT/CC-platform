@@ -698,6 +698,7 @@ class ProjectController extends Controller
         // 1. PRVO - Provjeri folder_roles tabelu (bazu podataka)
         // Folder dozvole su globalne (iste za sve projekte)
         $userRoleIds = $user->roles()->pluck('roles.id')->toArray();
+        $userRoleNames = $user->roles()->pluck('name')->toArray();
         
         // Provjeri da li je neki od korisnikovih uloga dodijeljen ovom folderu u bazi
         $folderRoleInDb = FolderRole::where('path', $folderName)
@@ -706,6 +707,37 @@ class ProjectController extends Controller
 
         if ($folderRoleInDb) {
             return true;
+        }
+
+        // Provjeri da li je grupa rola dodeljena ovom folderu
+        $folderRoleGroups = FolderRole::where('path', $folderName)
+            ->whereNotNull('role_group')
+            ->pluck('role_group');
+
+        foreach ($folderRoleGroups as $roleGroup) {
+            // Get role group definition from config
+            $accessRules = config('access-rules.access_rules', []);
+            
+            if (isset($accessRules[$roleGroup])) {
+                $ruleRoles = $accessRules[$roleGroup]['roles'];
+                
+                foreach ($ruleRoles as $requiredRole) {
+                    // Ako uloga završava sa *, to je prefix match
+                    if (substr($requiredRole, -1) === '*') {
+                        $rolePrefix = substr($requiredRole, 0, -1);
+                        foreach ($userRoleNames as $userRole) {
+                            if (strpos($userRole, $rolePrefix) === 0) {
+                                return true;
+                            }
+                        }
+                    } else {
+                        // Egzaktno poklapanje
+                        if (in_array($requiredRole, $userRoleNames)) {
+                            return true;
+                        }
+                    }
+                }
+            }
         }
 
         // 2. DRUGO - Ako nije u bazi, koristi config/access-rules.php kao backup

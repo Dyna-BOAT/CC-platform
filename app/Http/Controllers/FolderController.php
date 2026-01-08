@@ -12,38 +12,58 @@ class FolderController extends Controller
     public function assignRoleStoreGlobal(Request $request)
     {
         $request->validate([
-            'role_id' => 'required|exists:roles,id',
+            'role_id' => 'nullable|exists:roles,id',
+            'role_group' => 'nullable|string',
             'path' => 'required|string',
         ]);
 
-        // Check if this path-role combination already exists
-        $exists = FolderRole::where('path', $request->path)
-            ->where('role_id', $request->role_id)
-            ->exists();
+        // Must have either role_id or role_group
+        if (!$request->role_id && !$request->role_group) {
+            return back()->with('error', 'Morate izabrati rolu ili grupu rola.');
+        }
+
+        // Check if this path-role/group combination already exists
+        $query = FolderRole::where('path', $request->path);
+        
+        if ($request->role_group) {
+            $query->where('role_group', $request->role_group);
+        } else {
+            $query->where('role_id', $request->role_id);
+        }
+        
+        $exists = $query->exists();
 
         if (!$exists) {
             FolderRole::create([
                 'path' => $request->path,
                 'role_id' => $request->role_id,
+                'role_group' => $request->role_group,
                 'project_id' => 0, // Global (0 means all projects)
                 'folder_id' => 0, // Not needed for global rules
             ]);
         }
 
-        return back()->with('success', 'Rola je dodeljena folderu.');
+        return back()->with('success', $request->role_group ? 'Grupa rola je dodeljena folderu.' : 'Rola je dodeljena folderu.');
     }
 
     // Remove role from folder
     public function removeRoleGlobal(Request $request)
     {
         $request->validate([
-            'role_id' => 'required|exists:roles,id',
+            'role_id' => 'nullable|exists:roles,id',
+            'role_group' => 'nullable|string',
             'path' => 'required|string',
         ]);
 
-        FolderRole::where('path', $request->path)
-            ->where('role_id', $request->role_id)
-            ->delete();
+        $query = FolderRole::where('path', $request->path);
+        
+        if ($request->role_group) {
+            $query->where('role_group', $request->role_group);
+        } else {
+            $query->where('role_id', $request->role_id);
+        }
+        
+        $query->delete();
 
         return back()->with('success', 'Rola je uklonjena.');
     }
