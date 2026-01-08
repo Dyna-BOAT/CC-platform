@@ -26,7 +26,7 @@ class FolderController extends Controller
                 'path' => $request->path,
                 'role_id' => $request->role_id,
                 'project_id' => 0, // Global (0 means all projects)
-                'folder_id' => '', // Not needed for global rules
+                'folder_id' => 0, // Not needed for global rules
             ]);
         }
 
