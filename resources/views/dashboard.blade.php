@@ -32,6 +32,7 @@
             <i class="bi bi-folder-gear"></i> Kategorije radova
         </a><br />
         @endif
+        @endif
         @if (Auth::user()->hasRole(['Rukovodilac radova na gradilištu AG','superadmin', 'admin', 'izvrsni', 'Koordinator projekta', 'menadžer službe nabavke', 'menadzer tehnicke pripreme', 'tehnicki']))
         <a href="{{ route('nabavke.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
             Nabavke
