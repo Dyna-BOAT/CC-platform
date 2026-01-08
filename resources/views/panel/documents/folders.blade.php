@@ -1,0 +1,137 @@
+@include('layouts.navigation')
+<x-app-layout>
+    <x-slot name="header">
+        <h2 class="font-semibold text-xl text-gray-800 leading-tight">
+            {{ __('Dozvole pristupa folderama') }}
+        </h2>
+        <p class="text-sm text-gray-600 mt-1">
+            Globalne dozvole - primjenjuju se na sve projekte
+        </p>
+    </x-slot>
+
+    <div class="py-12">
+        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
+            @if(session('success'))
+                <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded relative mb-4" role="alert">
+                    <span class="block sm:inline">{{ session('success') }}</span>
+                </div>
+            @endif
+
+            <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
+                <div class="p-6 text-gray-900">
+                    <div class="mb-4 flex justify-between items-center">
+                        <h3 class="text-lg font-bold">
+                            <i class="bi bi-folder-fill"></i> Struktura foldera ({{ count($folderPaths) }})
+                        </h3>
+                        <div class="text-sm text-gray-600">
+                            <i class="bi bi-info-circle"></i> Jedna struktura za sve projekte
+                        </div>
+                    </div>
+
+                    @if(count($folderPaths) > 0)
+                        <div class="space-y-3">
+                            @foreach($folderPaths as $path)
+                                @php
+                                    $level = substr_count($path, '/');
+                                    $paddingLeft = $level * 20;
+                                    $assignedRoles = $folderRoles->get($path, collect());
+                                @endphp
+                                
+                                <div class="border border-gray-200 rounded-lg p-4 hover:border-blue-300 transition"
+                                     style="margin-left: {{ $paddingLeft }}px;">
+                                    <div class="flex items-center justify-between">
+                                        <div class="flex-1">
+                                            <h4 class="font-semibold text-gray-800">
+                                                <i class="bi bi-folder{{ $level > 0 ? '2' : '' }}"></i>
+                                                {{ basename($path) }}
+                                            </h4>
+                                            <p class="text-xs text-gray-500 mt-1">{{ $path }}</p>
+                                            
+                                            @if($assignedRoles->count() > 0)
+                                                <div class="mt-2 flex flex-wrap gap-2">
+                                                    @foreach($assignedRoles as $folderRole)
+                                                        <span class="inline-flex items-center px-2 py-1 rounded text-xs font-medium bg-green-100 text-green-800">
+                                                            {{ $folderRole->role->name }}
+                                                            <form action="{{ route('folders.removeRoleGlobal') }}" 
+                                                                  method="POST" 
+                                                                  class="inline ml-1"
+                                                                  onsubmit="return confirm('Ukloniti ulogu?');">
+                                                                @csrf
+                                                                @method('DELETE')
+                                                                <input type="hidden" name="path" value="{{ $path }}">
+                                                                <input type="hidden" name="role_id" value="{{ $folderRole->role_id }}">
+                                                                <button type="submit" class="text-green-600 hover:text-green-900">
+                                                                    <i class="bi bi-x"></i>
+                                                                </button>
+                                                            </form>
+                                                        </span>
+                                                    @endforeach
+                                                </div>
+                                            @endif
+                                        </div>
+                                        
+                                        <div>
+                                            <button type="button" 
+                                                    class="btn btn-sm btn-outline-primary"
+                                                    data-bs-toggle="modal" 
+                                                    data-bs-target="#assignRoleModal{{ md5($path) }}">
+                                                <i class="bi bi-plus-circle"></i> Dodeli rolu
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Modal for assigning role -->
+                                <div class="modal fade" id="assignRoleModal{{ md5($path) }}" tabindex="-1">
+                                    <div class="modal-dialog">
+                                        <div class="modal-content">
+                                            <div class="modal-header">
+                                                <h5 class="modal-title">Dodeli rolu</h5>
+                                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                            </div>
+                                            <form action="{{ route('folders.assignRoleGlobal') }}" method="POST">
+                                                @csrf
+                                                <div class="modal-body">
+                                                    <input type="hidden" name="path" value="{{ $path }}">
+                                                    
+                                                    <div class="mb-3">
+                                                        <label class="form-label font-semibold">Folder:</label>
+                                                        <p class="text-sm text-gray-600">{{ $path }}</p>
+                                                    </div>
+                                                    
+                                                    <div class="mb-3">
+                                                        <label for="role_id" class="form-label">Izaberi rolu</label>
+                                                        <select name="role_id" id="role_id" class="form-select" required>
+                                                            <option value="">-- Izaberi --</option>
+                                                            @foreach($roles as $role)
+                                                                <option value="{{ $role->id }}">{{ $role->name }}</option>
+                                                            @endforeach
+                                                        </select>
+                                                    </div>
+                                                </div>
+                                                <div class="modal-footer">
+                                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                                                        Otkaži
+                                                    </button>
+                                                    <button type="submit" class="btn btn-primary">
+                                                        Dodeli
+                                                    </button>
+                                                </div>
+                                            </form>
+                                        </div>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    @else
+                        <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+                            <p class="text-yellow-800">
+                                <i class="bi bi-info-circle"></i> Nema dostupnih foldera u strukturi
+                            </p>
+                        </div>
+                    @endif
+                </div>
+            </div>
+        </div>
+    </div>
+</x-app-layout>

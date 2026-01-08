@@ -696,18 +696,16 @@ class ProjectController extends Controller
         }
 
         // 1. PRVO - Provjeri folder_roles tabelu (bazu podataka)
-        if ($project) {
-            $userRoleIds = $user->roles()->pluck('roles.id')->toArray();
-            
-            // Provjeri da li je neki od korisnikovih uloga dodijeljen ovom folderu u bazi
-            $folderRoleInDb = FolderRole::where('project_id', $project->id)
-                ->where('path', $folderName)
-                ->whereIn('role_id', $userRoleIds)
-                ->exists();
+        // Folder dozvole su globalne (iste za sve projekte)
+        $userRoleIds = $user->roles()->pluck('roles.id')->toArray();
+        
+        // Provjeri da li je neki od korisnikovih uloga dodijeljen ovom folderu u bazi
+        $folderRoleInDb = FolderRole::where('path', $folderName)
+            ->whereIn('role_id', $userRoleIds)
+            ->exists();
 
-            if ($folderRoleInDb) {
-                return true;
-            }
+        if ($folderRoleInDb) {
+            return true;
         }
 
         // 2. DRUGO - Ako nije u bazi, koristi config/access-rules.php kao backup

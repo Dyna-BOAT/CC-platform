@@ -7,7 +7,7 @@ use Spatie\Permission\Models\Role;
 
 class FolderRole extends Model
 {
-    protected $fillable = ['folder_project_id', 'role_id'];
+    protected $fillable = ['path', 'role_id', 'project_id', 'folder_id'];
 
     public function role()
     {
