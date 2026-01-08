@@ -78,7 +78,7 @@
                         <label>Kraj</label>
                         <input type="date"
                             name="ugovor[kraj]"
-                            value="{{ $ugovor->kraj?->format('Y-m-d') ?? '' }}"
+                            value="{{ $ugovor?->kraj?->format('Y-m-d') ?? '' }}"
                             class="form-control">
                     </div>
 
@@ -86,7 +86,7 @@
                         <label>Valuta plaćanja</label>
                         <input type="date"
                             name="ugovor[valuta_placanja]"
-                            value="{{ $ugovor->valuta_placanja?->format('Y-m-d') ?? '' }}"
+                            value="{{ $ugovor?->valuta_placanja?->format('Y-m-d') ?? '' }}"
                             class="form-control">
                     </div>
 
@@ -94,7 +94,7 @@
                         <label>Valuta</label>
                         <input type="text"
                             name="ugovor[valuta]"
-                            value="{{ $ugovor->valuta ?? '' }}"
+                            value="{{ $ugovor?->valuta ?? '' }}"
                             class="form-control">
                     </div>
 
@@ -103,7 +103,7 @@
 
                         @if(!empty($ugovor->ugovor_dokument_google_file_id))
                         <div class="mb-1">
-                            <a href="https://drive.google.com/file/d/{{ $ugovor->ugovor_dokument_google_file_id }}/view"
+                            <a href="https://drive.google.com/file/d/{{ $ugovor?->ugovor_dokument_google_file_id }}/view"
                                 target="_blank"
                                 class="fw-semibold text-decoration-none">
                                 📄 Pogledaj postojeći ugovor
