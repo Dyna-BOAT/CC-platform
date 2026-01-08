@@ -70,7 +70,7 @@
                         <label>Početak</label>
                         <input type="date"
                             name="ugovor[pocetak]"
-                            value="{{ $ugovor->pocetak?->format('Y-m-d') ?? '' }}"
+                            value="{{ $ugovor?->pocetak?->format('Y-m-d') ?? '' }}"
                             class="form-control">
                     </div>
 
