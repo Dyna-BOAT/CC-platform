@@ -53,7 +53,11 @@
 
         <div class="card-body p-0">
             <!-- Forma za submit odobrenih fajlova -->
-            <form method="POST" action="{{ route('link.analiza.ponuda', [$tender->id, $grupaId ?? 0]) }}">
+            @if($grupaId)
+            <form method="POST" action="{{ route('link.analiza.ponuda', [$tender->id, $grupaId]) }}">
+            @else
+            <form method="POST" action="#">
+            @endif
                 @csrf
                 <table class="table table-bordered m-0">
                     <thead class="table-secondary">
@@ -116,9 +120,13 @@
                 <table class="table table-borderless mt-3">
                     <tr>
                         <td>
-                            <button type="button" class="btn btn-sm btn-outline-dark" data-bs-toggle="modal" data-bs-target="#uploadAnalizaModal{{ $grupaId ?? 'null' }}">
+                            @if($grupaId)
+                            <button type="button" class="btn btn-sm btn-outline-dark" data-bs-toggle="modal" data-bs-target="#uploadAnalizaModal{{ $grupaId }}">
                                 Upload analiza
                             </button>
+                            @else
+                            <span class="text-muted">Upload analiza nedostupan (nema kategorije)</span>
+                            @endif
                         </td>
                         @if($grupaAnaliza->isNotEmpty())
                         <td class="text-center">
@@ -148,12 +156,13 @@
     </div>
 
     <!-- Modal za upload analiza za ovu grupu -->
-    <div class="modal fade" id="uploadAnalizaModal{{ $grupaId ?? 'null' }}" tabindex="-1" aria-labelledby="uploadAnalizaLabel{{ $grupaId ?? 'null' }}" aria-hidden="true">
+    @if($grupaId)
+    <div class="modal fade" id="uploadAnalizaModal{{ $grupaId }}" tabindex="-1" aria-labelledby="uploadAnalizaLabel{{ $grupaId }}" aria-hidden="true">
         <div class="modal-dialog">
-            <form action="{{ route('analiza.upload', [$tender->id, $grupaId ?? 0]) }}" method="POST" enctype="multipart/form-data" class="modal-content">
+            <form action="{{ route('analiza.upload', [$tender->id, $grupaId]) }}" method="POST" enctype="multipart/form-data" class="modal-content">
                 @csrf
                 <div class="modal-header">
-                    <h5 class="modal-title" id="uploadAnalizaLabel{{ $grupaId ?? 'null' }}">Upload analiza fajlova</h5>
+                    <h5 class="modal-title" id="uploadAnalizaLabel{{ $grupaId }}">Upload analiza fajlova</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
@@ -169,6 +178,7 @@
             </form>
         </div>
     </div>
+    @endif
     @endforeach
     @endif
 
