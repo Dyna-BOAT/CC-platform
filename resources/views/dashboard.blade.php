@@ -39,6 +39,9 @@
         <a href="{{ route('partners.create') }}" class="btn btn-outline-dark mb-2 col-md-6">
             Dodavanje Poslovnog Partnera
         </a><br />
+        <a href="{{ route('partners.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
+            Pretraga Poslovnog Partnera
+        </a><br />
         @endif
         @if (Auth::user()->hasRole(['superadmin', 'admin', 'izvrsni']))
         <a href="{{ route('finances.finansije') }}" class="btn btn-outline-dark mb-2 col-md-6">
