@@ -15,7 +15,7 @@
         </a>
         @endif
         @if(Auth::check())
-        @if (Auth::user()->hasRole(['superadmin', 'admin', 'Rukovodilac službe tehnicke pripreme', 'izvrsni', 'Koordinator projekta', 'Referent tehnicke pripreme', 'tehnicki']))
+        @if (Auth::user()->hasRole(['superadmin', 'admin', 'Rukovodilac službe tehnicke pripreme', 'Rukovodilac službe nabavke', 'izvrsni', 'Koordinator projekta', 'Referent tehnicke pripreme', 'tehnicki']))
         <a href="{{ route('tenders.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
             Lista tendera
         </a><br />
