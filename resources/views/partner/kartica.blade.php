@@ -11,17 +11,146 @@
     </p>
 
     <hr>
-    <h5>Kategorije radova partnera:</h5>
-    <ul>
-        @foreach($partner->kategorijeRadova as $kat)
-        <li>
-            {{ $kat->grupaRadova->naziv ?? '-' }}
-            @if($kat->vrstaRadova) &raquo; {{ $kat->vrstaRadova->naziv }} @endif
-            @if($kat->pozicijaRadova) &raquo; {{ $kat->pozicijaRadova->naziv }} @endif
-            @if($kat->podpozicijaRadova) &raquo; {{ $kat->podpozicijaRadova->naziv }} @endif
-        </li>
-        @endforeach
-    </ul>
+    <h5>Kategorije radova partnera</h5>
+    
+    <button type="button" class="btn btn-sm btn-outline-dark mb-3" data-bs-toggle="modal" data-bs-target="#kategorijeModal">
+        Dodaj kategoriju radova
+    </button>
+
+    @if($partner->kategorijeRadova->count())
+    <table class="table table-sm table-bordered">
+        <thead>
+            <tr>
+                <th>Grupa radova</th>
+                <th>Vrsta radova</th>
+                <th>Pozicija radova</th>
+                <th>Podpozicija radova</th>
+                <th style="width: 80px;">Akcije</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach($partner->kategorijeRadova as $kat)
+            <tr>
+                <td>{{ $kat->grupaRadova->naziv ?? '-' }}</td>
+                <td>{{ $kat->vrstaRadova->naziv ?? '-' }}</td>
+                <td>{{ $kat->pozicijaRadova->naziv ?? '-' }}</td>
+                <td>{{ $kat->podpozicijaRadova->naziv ?? '-' }}</td>
+                <td>
+                    <form method="POST" action="{{ route('partner.kategorije.destroy', [$partner->id, $kat->id]) }}" style="display:inline;" onsubmit="return confirm('Da li ste sigurni da želite da uklonite ovu kategoriju?');">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="btn btn-sm btn-danger">Ukloni</button>
+                    </form>
+                </td>
+            </tr>
+            @endforeach
+        </tbody>
+    </table>
+    @else
+    <p>Nema dodeljenih kategorija radova.</p>
+    @endif
+
+    <!-- Modal za dodavanje kategorija radova -->
+    <div class="modal fade" id="kategorijeModal" tabindex="-1" aria-labelledby="kategorijeModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <form method="POST" action="{{ route('partner.kategorije.store', $partner->id) }}">
+                @csrf
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="kategorijeModalLabel">Dodaj kategoriju radova</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-2">
+                            <label>Grupa radova *</label>
+                            <select name="grupa_radova_id" class="form-control" id="grupaSelect" required>
+                                <option value="">Izaberi grupu</option>
+                            </select>
+                        </div>
+                        <div class="mb-2">
+                            <label>Vrsta radova</label>
+                            <select name="vrsta_radova_id" class="form-control" id="vrstaSelect">
+                                <option value="">Izaberi vrstu</option>
+                            </select>
+                        </div>
+                        <div class="mb-2">
+                            <label>Pozicija radova</label>
+                            <select name="pozicija_radova_id" class="form-control" id="pozicijaSelect">
+                                <option value="">Izaberi poziciju</option>
+                            </select>
+                        </div>
+                        <div class="mb-2">
+                            <label>Podpozicija radova</label>
+                            <select name="podpozicija_radova_id" class="form-control" id="podpozicijaSelect">
+                                <option value="">Izaberi podpoziciju</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="submit" class="btn btn-success btn-sm">Sačuvaj</button>
+                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Zatvori</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // Load grupa radova on modal open
+        $('#kategorijeModal').on('show.bs.modal', function() {
+            $.get('/ajax/search-grupa', { q: '' }, function(data) {
+                $('#grupaSelect').empty().append('<option value="">Izaberi grupu</option>');
+                data.forEach(function(item) {
+                    $('#grupaSelect').append('<option value="' + item.id + '">' + item.naziv + '</option>');
+                });
+            });
+        });
+
+        // Load vrste when grupa selected
+        $('#grupaSelect').change(function() {
+            const grupaId = $(this).val();
+            $('#vrstaSelect, #pozicijaSelect, #podpozicijaSelect').empty().append('<option value="">Izaberi</option>');
+            
+            if (grupaId) {
+                $.get('/ajax/vrste-radova/' + grupaId, { q: '' }, function(data) {
+                    data.forEach(function(item) {
+                        $('#vrstaSelect').append('<option value="' + item.id + '">' + item.naziv + '</option>');
+                    });
+                });
+            }
+        });
+
+        // Load pozicije when vrsta selected
+        $('#vrstaSelect').change(function() {
+            const vrstaId = $(this).val();
+            $('#pozicijaSelect, #podpozicijaSelect').empty().append('<option value="">Izaberi</option>');
+            
+            if (vrstaId) {
+                $.get('/ajax/pozicije-radova', { q: '', vrste: vrstaId }, function(data) {
+                    data.forEach(function(item) {
+                        $('#pozicijaSelect').append('<option value="' + item.id + '">' + (item.naziv || item.opis || item.sifra) + '</option>');
+                    });
+                });
+            }
+        });
+
+        // Load podpozicije when pozicija selected
+        $('#pozicijaSelect').change(function() {
+            const pozicijaId = $(this).val();
+            $('#podpozicijaSelect').empty().append('<option value="">Izaberi</option>');
+            
+            if (pozicijaId) {
+                $.get('/ajax/podpozicije-radova', { pozicija_id: pozicijaId }, function(data) {
+                    data.forEach(function(item) {
+                        $('#podpozicijaSelect').append('<option value="' + item.id + '">' + (item.naziv || item.opis) + '</option>');
+                    });
+                });
+            }
+        });
+    </script>
+
+    <hr>
+    
     <h5>Ugovori kao Investitor</h5>
     @if($partner->ugovoriInvestitora->count())
     <table class="table table-sm table-bordered">

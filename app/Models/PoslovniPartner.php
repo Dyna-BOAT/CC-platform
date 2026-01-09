@@ -15,8 +15,11 @@ class PoslovniPartner extends Model
         'drzava',
         'tip',
         'user_id',
+        'kadrovski_potencijal_id',
         'kadrovski_potencijal',
+        'inostranstvo_opcija_id',
         'inostranstvo',
+        'fleksibilnost_placanja_opcija_id',
         'fleksibilnost_placanja',
         'subcategory_id'
     ];
@@ -105,5 +108,20 @@ class PoslovniPartner extends Model
     public function subcategory()
     {
         return $this->belongsTo(PoslovniPartnerSubcategory::class);
+    }
+
+    public function kadrovskiPotencijal()
+    {
+        return $this->belongsTo(KadrovskiPotencijal::class, 'kadrovski_potencijal_id');
+    }
+
+    public function inostranstvoOpcija()
+    {
+        return $this->belongsTo(InostranstvoOpcija::class, 'inostranstvo_opcija_id');
+    }
+
+    public function fleksibilnostPlacanjaOpcija()
+    {
+        return $this->belongsTo(FleksibilnostPlacanjaOpcija::class, 'fleksibilnost_placanja_opcija_id');
     }
 }

@@ -29,7 +29,11 @@ class PoslovniPartnerController extends Controller
     public function create()
     {
         $subcategories = \App\Models\PoslovniPartnerSubcategory::orderBy('naziv')->get();
-        return view('partners.create', compact('subcategories'));
+        $grupe = \App\Models\GrupaRadova::orderBy('sifra')->get();
+        $vrste = \App\Models\VrstaRadova::orderBy('naziv')->get();
+        $pozicije = \App\Models\PozicijaRadova::orderBy('naziv')->get();
+        $podpozicije = \App\Models\PodpozicijaRadova::orderBy('naziv')->get();
+        return view('partners.create', compact('subcategories', 'grupe', 'vrste', 'pozicije', 'podpozicije'));
     }
 
     public function store(Request $request)
@@ -46,6 +50,11 @@ class PoslovniPartnerController extends Controller
             'inostranstvo' => 'nullable|string|max:255',
             'fleksibilnost_placanja' => 'nullable|string|max:255',
             'subcategory_id' => 'nullable|exists:poslovni_partner_subcategories,id',
+            'kategorije_radova' => 'nullable|array',
+            'kategorije_radova.*.grupa_id' => 'nullable|exists:grupa_radovas,id',
+            'kategorije_radova.*.vrsta_id' => 'nullable|exists:vrsta_radovas,id',
+            'kategorije_radova.*.pozicija_id' => 'nullable|exists:pozicija_radovas,id',
+            'kategorije_radova.*.podpozicija_id' => 'nullable|exists:podpozicija_radovas,id',
         ]);
 
         $data = $request->all();
@@ -58,15 +67,36 @@ class PoslovniPartnerController extends Controller
             $data['fleksibilnost_placanja'] = null;
         }
 
-        PoslovniPartner::create($data);
+        $partner = PoslovniPartner::create($data);
+
+        // Save kategorije radova
+        if ($request->has('kategorije_radova')) {
+            foreach ($request->kategorije_radova as $kategorija) {
+                if (!empty($kategorija['grupa_id']) || !empty($kategorija['vrsta_id']) || 
+                    !empty($kategorija['pozicija_id']) || !empty($kategorija['podpozicija_id'])) {
+                    \App\Models\PartnerKategorijeRadova::create([
+                        'partner_id' => $partner->id,
+                        'grupa_id' => $kategorija['grupa_id'] ?? null,
+                        'vrsta_id' => $kategorija['vrsta_id'] ?? null,
+                        'pozicija_id' => $kategorija['pozicija_id'] ?? null,
+                        'podpozicija_id' => $kategorija['podpozicija_id'] ?? null,
+                    ]);
+                }
+            }
+        }
 
         return redirect()->route('partners.index')->with('success', 'Poslovni partner uspešno dodat!');
     }
 
     public function edit(PoslovniPartner $partner)
     {
+        $partner->load('kategorijeRadova');
         $subcategories = \App\Models\PoslovniPartnerSubcategory::orderBy('naziv')->get();
-        return view('partners.edit', compact('partner','subcategories'));
+        $grupe = \App\Models\GrupaRadova::orderBy('sifra')->get();
+        $vrste = \App\Models\VrstaRadova::orderBy('naziv')->get();
+        $pozicije = \App\Models\PozicijaRadova::orderBy('naziv')->get();
+        $podpozicije = \App\Models\PodpozicijaRadova::orderBy('naziv')->get();
+        return view('partners.edit', compact('partner', 'subcategories', 'grupe', 'vrste', 'pozicije', 'podpozicije'));
     }
 
     public function update(Request $request, PoslovniPartner $partner)
@@ -83,6 +113,11 @@ class PoslovniPartnerController extends Controller
             'inostranstvo' => 'nullable|string|max:255',
             'fleksibilnost_placanja' => 'nullable|string|max:255',
             'subcategory_id' => 'nullable|exists:poslovni_partner_subcategories,id',
+            'kategorije_radova' => 'nullable|array',
+            'kategorije_radova.*.grupa_id' => 'nullable|exists:grupa_radovas,id',
+            'kategorije_radova.*.vrsta_id' => 'nullable|exists:vrsta_radovas,id',
+            'kategorije_radova.*.pozicija_id' => 'nullable|exists:pozicija_radovas,id',
+            'kategorije_radova.*.podpozicija_id' => 'nullable|exists:podpozicija_radovas,id',
         ]);
 
         $data = $request->all();
@@ -95,6 +130,23 @@ class PoslovniPartnerController extends Controller
         }
 
         $partner->update($data);
+
+        // Update kategorije radova - delete old and add new
+        if ($request->has('kategorije_radova')) {
+            $partner->kategorijeRadova()->delete();
+            foreach ($request->kategorije_radova as $kategorija) {
+                if (!empty($kategorija['grupa_id']) || !empty($kategorija['vrsta_id']) || 
+                    !empty($kategorija['pozicija_id']) || !empty($kategorija['podpozicija_id'])) {
+                    \App\Models\PartnerKategorijeRadova::create([
+                        'partner_id' => $partner->id,
+                        'grupa_id' => $kategorija['grupa_id'] ?? null,
+                        'vrsta_id' => $kategorija['vrsta_id'] ?? null,
+                        'pozicija_id' => $kategorija['pozicija_id'] ?? null,
+                        'podpozicija_id' => $kategorija['podpozicija_id'] ?? null,
+                    ]);
+                }
+            }
+        }
 
         return redirect()->route('partners.index')->with('success', 'Poslovni partner uspešno ažuriran!');
     }
@@ -131,5 +183,35 @@ class PoslovniPartnerController extends Controller
         $partner->kontakti()->create($request->all());
 
         return redirect()->back()->with('success', 'Kontakt osoba uspešno dodata!');
+    }
+
+    public function dodajKategoriju(Request $request, PoslovniPartner $partner)
+    {
+        $request->validate([
+            'grupa_radova_id' => 'required|exists:grupa_radovas,id',
+            'vrsta_radova_id' => 'nullable|exists:vrsta_radovas,id',
+            'pozicija_radova_id' => 'nullable|exists:pozicija_radovas,id',
+            'podpozicija_radova_id' => 'nullable|exists:podpozicija_radovas,id',
+        ]);
+
+        $partner->kategorijeRadova()->create([
+            'grupa_radova_id' => $request->grupa_radova_id,
+            'vrsta_radova_id' => $request->vrsta_radova_id,
+            'pozicija_radova_id' => $request->pozicija_radova_id,
+            'podpozicija_radova_id' => $request->podpozicija_radova_id,
+        ]);
+
+        return redirect()->back()->with('success', 'Kategorija radova uspešno dodata!');
+    }
+
+    public function ukloniKategoriju(PoslovniPartner $partner, $kategorijaId)
+    {
+        $kategorija = \App\Models\PartnerKategorijeRadova::where('id', $kategorijaId)
+            ->where('partner_id', $partner->id)
+            ->firstOrFail();
+        
+        $kategorija->delete();
+
+        return redirect()->back()->with('success', 'Kategorija radova uspešno uklonjena!');
     }
 }

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Kategorije\GrupaRadova;
 use App\Models\Kategorije\PozicijaRadova;
+use App\Models\Kategorije\PodpozicijaRadova;
 use App\Models\Kategorije\VrstaRadova;
 use Illuminate\Http\Request;
 
@@ -38,5 +39,14 @@ class KategorijeRadovaController extends Controller
             })->get();
 
         return response()->json($pozicije);
+    }
+
+    public function searchPodpozicije(Request $request)
+    {
+        $pozicijaId = $request->query('pozicija_id');
+        
+        $podpozicije = PodpozicijaRadova::where('pozicija_radova_id', $pozicijaId)->get();
+
+        return response()->json($podpozicije);
     }
 }
