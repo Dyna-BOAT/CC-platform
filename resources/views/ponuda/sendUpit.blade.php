@@ -252,7 +252,7 @@ document.addEventListener('DOMContentLoaded', function () {
         header.className = 'd-flex justify-content-between align-items-center mb-2';
 
         const nameLink = document.createElement('a');
-        nameLink.href = `/ /${partner.id}`;
+        nameLink.href = `{{ url('/poslovni-partner') }}/${partner.id}`;
         nameLink.target = '_blank';
         nameLink.className = 'text-dark text-decoration-none';
         nameLink.textContent = partner.naziv + (partner.drzava ? ` - ${partner.drzava}` : '');
