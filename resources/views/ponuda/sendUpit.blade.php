@@ -59,7 +59,7 @@
             <div class="col-md-12 position-relative">
                 <label for="poslovniPartnerSearch">Pretrazi poslovnog partnera</label>
                 <input type="text" name="poslovni_partner_search" id="poslovniPartnerSearch" class="form-control" autocomplete="off">
-                <ul id="partnerResults" class="list-group position-absolute mt-1"></ul>
+                <ul id="partnerResults" class="list-group position-absolute mt-1 w-100"></ul>
                 <div id="selectedPartners" class="mt-2"></div>
                 <div id="partnersHiddenWrapper"></div>
             </div>
@@ -252,7 +252,7 @@ document.addEventListener('DOMContentLoaded', function () {
         header.className = 'd-flex justify-content-between align-items-center mb-2';
 
         const nameLink = document.createElement('a');
-        nameLink.href = `/poslovni-partner/${partner.id}`;
+        nameLink.href = `/ /${partner.id}`;
         nameLink.target = '_blank';
         nameLink.className = 'text-dark text-decoration-none';
         nameLink.textContent = partner.naziv + (partner.drzava ? ` - ${partner.drzava}` : '');
@@ -351,6 +351,17 @@ document.addEventListener('DOMContentLoaded', function () {
 .ck-editor__editable_inline {
     min-height: 150px;
     resize: vertical;
+}
+
+/* keep autocomplete lists above form controls */
+#partnerResults,
+#grupaRadovaResults,
+#vrstaRadovaResults,
+#pozicijaRadovaResults {
+    z-index: 2000;
+    max-height: 260px;
+    overflow-y: auto;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.12);
 }
 </style>
 @endpush
