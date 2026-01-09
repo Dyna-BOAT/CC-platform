@@ -7,9 +7,22 @@ use Illuminate\Http\Request;
 
 class PoslovniPartnerController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $partners = PoslovniPartner::with('updatedBy')->get();
+        $query = PoslovniPartner::with('updatedBy');
+
+        // Search by name
+        if ($request->filled('search')) {
+            $query->where('naziv', 'like', '%' . $request->search . '%');
+        }
+
+        // Filter by type
+        if ($request->filled('tip')) {
+            $query->where('tip', $request->tip);
+        }
+
+        $partners = $query->orderBy('naziv', 'asc')->get();
+        
         return view('partners.index', compact('partners'));
     }
 

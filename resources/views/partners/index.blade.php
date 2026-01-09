@@ -3,8 +3,46 @@
 
 @section('content')
 <div class="container">
-    <h1>Poslovni Partneri</h1>
-    <a href="{{ route('partners.create') }}" class="btn btn-primary">Dodaj Novog Partnera</a>
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1>Poslovni Partneri</h1>
+        <a href="{{ route('partners.create') }}" class="btn btn-primary">Dodaj Novog Partnera</a>
+    </div>
+
+    <!-- Search and Filter Form -->
+    <form method="GET" action="{{ route('partners.index') }}" class="card p-3 mb-4">
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label for="search" class="form-label">Pretraga po nazivu</label>
+                <input type="text" 
+                       name="search" 
+                       id="search" 
+                       class="form-control" 
+                       placeholder="Unesite naziv partnera..."
+                       value="{{ request('search') }}">
+            </div>
+            <div class="col-md-4">
+                <label for="tip" class="form-label">Tip partnera</label>
+                <select name="tip" id="tip" class="form-select">
+                    <option value="">Svi tipovi</option>
+                    <option value="investitor" {{ request('tip') == 'investitor' ? 'selected' : '' }}>Investitor</option>
+                    <option value="podizvodjac" {{ request('tip') == 'podizvodjac' ? 'selected' : '' }}>Podizvođač</option>
+                    <option value="dobavljac" {{ request('tip') == 'dobavljac' ? 'selected' : '' }}>Dobavljač</option>
+                </select>
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+                <button type="submit" class="btn btn-outline-dark w-100">Pretraži</button>
+            </div>
+        </div>
+        @if(request('search') || request('tip'))
+        <div class="mt-2">
+            <a href="{{ route('partners.index') }}" class="btn btn-sm btn-secondary">Resetuj filtere</a>
+        </div>
+        @endif
+    </form>
+
+    @if($partners->isEmpty())
+    <div class="alert alert-info">Nema rezultata za zadatu pretragu.</div>
+    @else
     <table class="table table-striped">
         <thead>
             <tr>
@@ -32,5 +70,6 @@
             @endforeach
         </tbody>
     </table>
+    @endif
 </div>
 @endsection
