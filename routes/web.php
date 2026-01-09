@@ -285,6 +285,17 @@ Route::middleware(['auth'])->group(function () {
         '/poslovni-partner/{partner}',
         [PoslovniPartnerController::class, 'panel']
     )->name('poslovni-partner.panel');
+
+    // Admin partners meta management
+    Route::get('/admin/partners/meta', [\App\Http\Controllers\Admin\PartnerMetaController::class, 'index'])
+        ->middleware(['role:admin'])
+        ->name('admin.partners.meta.index');
+    Route::post('/admin/partners/meta', [\App\Http\Controllers\Admin\PartnerMetaController::class, 'store'])
+        ->middleware(['role:admin'])
+        ->name('admin.partners.meta.store');
+    Route::delete('/admin/partners/meta', [\App\Http\Controllers\Admin\PartnerMetaController::class, 'destroy'])
+        ->middleware(['role:admin'])
+        ->name('admin.partners.meta.destroy');
 });
 
 Route::post('partner/{partner}/kontakt', [PoslovniPartnerController::class, 'dodajKontakt'])

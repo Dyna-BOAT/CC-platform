@@ -43,6 +43,11 @@
             Pretraga Poslovnog Partnera
         </a><br />
         @endif
+        @if (Auth::user()->hasRole(['admin', 'Rukovodilac službe nabavke']))
+        <a href="{{ route('admin.partners.meta.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
+            Meta opcije partnera
+        </a><br />
+        @endif
         @if (Auth::user()->hasRole(['superadmin', 'admin', 'izvrsni']))
         <a href="{{ route('finances.finansije') }}" class="btn btn-outline-dark mb-2 col-md-6">
             Finansijski pregled

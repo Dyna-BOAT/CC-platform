@@ -40,6 +40,55 @@
                 <option value="dobavljac" {{ old('tip', $partner->tip) == 'dobavljac' ? 'selected' : '' }}>Dobavljač</option>
             </select>
         </div>
+        <div id="podizvodjac-meta" style="display:none;">
+            <div class="form-group">
+                <label for="kadrovski_potencijal_id">Kadrovski potencijal</label>
+                <select class="form-control" id="kadrovski_potencijal_id" name="kadrovski_potencijal_id">
+                    <option value="">Izaberi opciju</option>
+                    @foreach($kadrovski as $opt)
+                        <option value="{{ $opt->id }}" {{ (string) old('kadrovski_potencijal_id', (string) $partner->kadrovski_potencijal_id) === (string) $opt->id ? 'selected' : '' }}>{{ $opt->naziv }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="inostranstvo_opcija_id">Inostranstvo</label>
+                <select class="form-control" id="inostranstvo_opcija_id" name="inostranstvo_opcija_id">
+                    <option value="">Izaberi opciju</option>
+                    @foreach($inostranstvo as $opt)
+                        <option value="{{ $opt->id }}" {{ (string) old('inostranstvo_opcija_id', (string) $partner->inostranstvo_opcija_id) === (string) $opt->id ? 'selected' : '' }}>{{ $opt->naziv }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="fleksibilnost_placanja_opcija_id">Fleksibilnost u plaćanju</label>
+                <select class="form-control" id="fleksibilnost_placanja_opcija_id" name="fleksibilnost_placanja_opcija_id">
+                    <option value="">Izaberi opciju</option>
+                    @foreach($fleksibilnost as $opt)
+                        <option value="{{ $opt->id }}" {{ (string) old('fleksibilnost_placanja_opcija_id', (string) $partner->fleksibilnost_placanja_opcija_id) === (string) $opt->id ? 'selected' : '' }}>{{ $opt->naziv }}</option>
+                    @endforeach
+                </select>
+            </div>
+        </div>
+        <script>
+            document.addEventListener('DOMContentLoaded', function() {
+                const tipEl = document.getElementById('tip');
+                const metaEl = document.getElementById('podizvodjac-meta');
+                function toggleMeta() {
+                    if (tipEl.value === 'podizvodjac') {
+                        metaEl.style.display = '';
+                    } else {
+                        metaEl.style.display = 'none';
+                        // reset values when hidden
+                        ['kadrovski_potencijal_id','inostranstvo_opcija_id','fleksibilnost_placanja_opcija_id'].forEach(id => {
+                            const el = document.getElementById(id);
+                            if (el) el.value = '';
+                        });
+                    }
+                }
+                tipEl.addEventListener('change', toggleMeta);
+                toggleMeta();
+            });
+        </script>
         <button type="submit" class="btn btn-primary">Ažuriraj</button>
     </form>
 </div>
