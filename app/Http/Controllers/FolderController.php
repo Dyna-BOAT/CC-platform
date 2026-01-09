@@ -11,6 +11,14 @@ class FolderController extends Controller
     // Store role assignment for a specific folder path (global for all projects)
     public function assignRoleStoreGlobal(Request $request)
     {
+        // Debug: Log what we received
+        \Log::info('Assign Role Global Request:', [
+            'role_id' => $request->role_id,
+            'role_group' => $request->role_group,
+            'path' => $request->path,
+            'all_data' => $request->all()
+        ]);
+
         $request->validate([
             'role_id' => 'nullable|exists:roles,id',
             'role_group' => 'nullable|string',
@@ -36,10 +44,10 @@ class FolderController extends Controller
         if (!$exists) {
             FolderRole::create([
                 'path' => $request->path,
-                'role_id' => $request->role_id,
-                'role_group' => $request->role_group,
+                'role_id' => $request->role_id ?? null,
+                'role_group' => $request->role_group ?? null,
                 'project_id' => 0, // Global (0 means all projects)
-                'folder_id' => 0, // Not needed for global rules
+                'folder_id' => '0', // String '0' for global rules
             ]);
         }
 

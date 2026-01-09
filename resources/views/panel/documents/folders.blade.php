@@ -194,14 +194,32 @@
                 singleSelect.style.display = 'none';
                 groupInput.required = true;
                 singleInput.required = false;
-                singleInput.value = '';
+                singleInput.value = ''; // Clear role_id when using group
+                singleInput.disabled = true; // Disable so it's not sent
             } else {
                 groupSelect.style.display = 'none';
                 singleSelect.style.display = 'block';
                 groupInput.required = false;
                 singleInput.required = true;
-                groupInput.value = '';
+                groupInput.value = ''; // Clear role_group when using single role
+                groupInput.disabled = true; // Disable so it's not sent
+                singleInput.disabled = false;
             }
         }
+        
+        // Initialize on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            // Set initial state for all modals
+            const groupRadios = document.querySelectorAll('[id^="assign_group_"]');
+            groupRadios.forEach(radio => {
+                if (radio.checked) {
+                    const pathHash = radio.id.replace('assign_group_', '');
+                    const singleInput = document.getElementById('role_id_' + pathHash);
+                    if (singleInput) {
+                        singleInput.disabled = true;
+                    }
+                }
+            });
+        });
     </script>
 </x-app-layout>

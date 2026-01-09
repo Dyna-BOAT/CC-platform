@@ -65,13 +65,18 @@
 100 Komunikacija/171 TRANSMITTAL
 100 Komunikacija/171 TRANSMITTAL/NBC-SC100 Komunikacija/171 TRANSMITTAL/SC-NBC
 200 Projektovanje
-200 Projektovanje/210 Koncept
-200 Projektovanje/220 IDR
-200 Projektovanje/230 PGD
-200 Projektovanje/230 PGD/IDP
+200 Projektovanje/210 PGD
+200 Projektovanje/220 Tender
+200 Projektovanje/230 Tehnička dok
 200 Projektovanje/240 PZI
-200 Projektovanje/250 PIO
+200 Projektovanje/250 Izvođenje
+200 Projektovanje/260 Ispitivanja
+200 Projektovanje/270 PIO
+200 Projektovanje/270 PIOTEhnicka dok. PDF
 Izvođenje
+Izvođenje/Situacije
+Izvođenje/Situacije/IZ
+Izvođenje/Situacije/UL
 Izvođenje/300 Izvođenje
 Izvođenje/300 Izvođenje/310 Otpad
 Izvođenje/300 Izvođenje/310 Otpad/DKO
@@ -90,9 +95,9 @@ Izvođenje/300 Izvođenje/350 Kvalitet/3503 Nalozi NO
 Izvođenje/300 Izvođenje/350 Kvalitet/3504 GDS
 Izvođenje/300 Izvođenje/350 Kvalitet/3505 Ispitivanja
 Izvođenje/300 Izvođenje/350 Kvalitet/3506 Kontrola kvaliteta
-Izvođenje/300 Izvođenje/350 Kvalitet/Obrasci na projektu template NBC
-Izvođenje/300 Izvođenje/350 Kvalitet/Obrasci na projektu template NBC/Podnesak materijala
-Izvođenje/300 Izvođenje/350 Kvalitet/Obrasci na projektu template NBC/staro
+Izvođenje/300 Izvođenje/350 Kvalitet/Obrasci na projektu template
+Izvođenje/300 Izvođenje/350 Kvalitet/Obrasci na projektu template/Podnesak materijala
+Izvođenje/300 Izvođenje/350 Kvalitet/Obrasci na projektu template/staro
 Izvođenje/300 Izvođenje/360 Izvođenje - Crteži 
 Izvođenje/300 Izvođenje/370 Fotografije
 Izvođenje/300 Izvođenje/380 Magacin
@@ -111,6 +116,12 @@ Izvođenje/500 Planiranje/510 Dinamika
 Izvođenje/500 Planiranje/510 Dinamika/Odobrena dinamika
 Izvođenje/500 Planiranje/520 Mesecno
 Izvođenje/500 Planiranje/530 Nedeljno
+Izvođenje/700 Izveštavanje
+Izvođenje/700 Izveštavanje/710 Dnevno
+Izvođenje/700 Izveštavanje/720 Nedeljno
+Izvođenje/700 Izveštavanje/730 Mesečno
+Izvođenje/700 Izveštavanje/740 Status komunikacije
+Izvođenje/700 Izveštavanje/750 Izveštaj sa obilaska gradilišta
 600 BZnR
 600 BZnR/610 PPM
 600 BZnR/620 Elaborat 
@@ -123,12 +134,6 @@ Izvođenje/500 Planiranje/530 Nedeljno
 600 BZnR/690 Podizvođači
 600 BZnR/691 Nedeljni izveštaj
 600 BZnR/Broj i spisak radnika na gradilištu
-Izvođenje/700 Izveštavanje
-Izvođenje/700 Izveštavanje/710 Dnevno
-Izvođenje/700 Izveštavanje/720 Nedeljno
-Izvođenje/700 Izveštavanje/730 Mesečno
-Izvođenje/700 Izveštavanje/740 Status komunikacije
-Izvođenje/700 Izveštavanje/750 Izveštaj sa obilaska gradilišta
 900 Tehnički prijem
 900 Tehnički prijem/01_Atestno-tehnička dokumentacija
 900 Tehnički prijem/010_Gradjevinski dnevnik
@@ -148,11 +153,6 @@ Izvođenje/700 Izveštavanje/750 Izveštaj sa obilaska gradilišta
 900 Tehnički prijem/11_Ugovori Kooperanata
 900 Tehnički prijem/12_Odgovori o rezultatima inspekcijskog nadzora 
 Foto dokumentacija
-Nabavka
-Nabavka/Lista dobavljača
-Nabavka/Lista podizvođača
-Ponude/Nabavka
-Ponude/Tehnička Priprema
 Snag liste
 Tehnicka Priprema/Dokumentacija
 Tehnicka Priprema/Podizvodjaci/Nabavka

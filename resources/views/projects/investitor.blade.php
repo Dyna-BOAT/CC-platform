@@ -124,7 +124,7 @@
                 <h5>Grupe radova</h5>
 
                 <div id="grupe-radova-list">
-                    @foreach($ugovor->grupeRadova ?? [] as $index => $grupa)
+                    @foreach($ugovor?->grupeRadova ?? [] as $index => $grupa)
                     <div class="card p-3 mb-3 border grupa-radova-card">
                         <h6>Grupa #{{ $loop->iteration }}</h6>
 
@@ -181,11 +181,7 @@
 </div>
 @push('scripts')
 <script>
-    let grupaIndex = {
-        {
-            isset($ugovor) ? $ugovor->grupeRadova->count() : 0
-        }
-    };
+    let grupaIndex = {{ isset($ugovor) ? $ugovor->grupeRadova->count() : 0 }};
 
     document.getElementById('add-grupa').addEventListener('click', () => {
         const container = document.getElementById('grupe-radova-list');
