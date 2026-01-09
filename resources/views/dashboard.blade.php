@@ -15,13 +15,13 @@
         </a>
         @endif
         @if(Auth::check())
-        @if (Auth::user()->hasRole(['superadmin', 'admin', 'Rukovodilac službe tehnicke pripreme', 'izvrsni', 'Rukovodilac slu', 'Referent službe nabavke', 'Koordinator projekta', 'Referent tehnicke pripreme', 'tehnicki']))
+        @if (Auth::user()->hasRole(['superadmin', 'admin', 'Rukovodilac službe tehnicke pripreme', 'izvrsni', 'Koordinator projekta', 'Referent tehnicke pripreme', 'tehnicki']))
         <a href="{{ route('tenders.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
             Lista tendera
         </a><br />
         @endif
         @if(Auth::check())
-        @if (Auth::user()->hasRole(['superadmin', 'admin', 'izvrsni', 'Rukovodilac službe tehnicke pripreme', 'Referent službe nabavke', 'Koordinator projekta', 'Referent tehnicke pripreme', 'tehnicki', 'Rukovodilac radova na gradilištu AG']))
+        @if (Auth::user()->hasRole(['superadmin', 'admin', 'izvrsni', 'Rukovodilac službe tehnicke pripreme','Rukovodilac službe nabavke', 'Referent službe nabavke', 'Koordinator projekta', 'Referent tehnicke pripreme', 'tehnicki', 'Rukovodilac radova na gradilištu AG']))
         <a href="{{ route('kategorije.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
             <i class="bi bi-folder-gear"></i> Kategorije radova
         </a><br />
