@@ -33,9 +33,9 @@
     <!-- GRUPISANE PONUDE PO GRUPAMA RADOVA -->
     @foreach($ponude->groupBy('grupa_radova_id') as $grupaId => $grupaPonude)
     @php
-    $grupa = $grupeRadova->firstWhere('id', $grupaId);
-    $grupaAnaliza = $analizaFiles[$grupaId] ?? collect();
-    $planItem = $planItems->firstWhere('grupa_radova_id', $grupaId);
+    $grupa = $grupaId ? $grupeRadova->firstWhere('id', $grupaId) : null;
+    $grupaAnaliza = isset($analizaFiles[$grupaId]) ? $analizaFiles[$grupaId] : collect();
+    $planItem = $grupaId ? $planItems->firstWhere('grupa_radova_id', $grupaId) : null;
     $currentOdobrena = $planItem ? $planItem->odobrena_document_id : null;
     @endphp
 
@@ -53,7 +53,7 @@
 
         <div class="card-body p-0">
             <!-- Forma za submit odobrenih fajlova -->
-            <form method="POST" action="{{ route('link.analiza.ponuda', [$tender->id, $grupaId ?? null]) }}">
+            <form method="POST" action="{{ route('link.analiza.ponuda', [$tender->id, $grupaId ?? 'null']) }}">
                 @csrf
                 <table class="table table-bordered m-0">
                     <thead class="table-secondary">
@@ -116,7 +116,7 @@
                 <table class="table table-borderless mt-3">
                     <tr>
                         <td>
-                            <button type="button" class="btn btn-sm btn-outline-dark" data-bs-toggle="modal" data-bs-target="#uploadAnalizaModal{{ $grupaId }}">
+                            <button type="button" class="btn btn-sm btn-outline-dark" data-bs-toggle="modal" data-bs-target="#uploadAnalizaModal{{ $grupaId ?? 'null' }}">
                                 Upload analiza
                             </button>
                         </td>
@@ -148,12 +148,12 @@
     </div>
 
     <!-- Modal za upload analiza za ovu grupu -->
-    <div class="modal fade" id="uploadAnalizaModal{{ $grupaId }}" tabindex="-1" aria-labelledby="uploadAnalizaLabel{{ $grupaId }}" aria-hidden="true">
+    <div class="modal fade" id="uploadAnalizaModal{{ $grupaId ?? 'null' }}" tabindex="-1" aria-labelledby="uploadAnalizaLabel{{ $grupaId ?? 'null' }}" aria-hidden="true">
         <div class="modal-dialog">
-            <form action="{{ route('analiza.upload', [$tender->id, $grupaId ?? 0]) }}" method="POST" enctype="multipart/form-data" class="modal-content">
+            <form action="{{ route('analiza.upload', [$tender->id, $grupaId ?? 'null']) }}" method="POST" enctype="multipart/form-data" class="modal-content">
                 @csrf
                 <div class="modal-header">
-                    <h5 class="modal-title" id="uploadAnalizaLabel{{ $grupaId }}">Upload analiza fajlova</h5>
+                    <h5 class="modal-title" id="uploadAnalizaLabel{{ $grupaId ?? 'null' }}">Upload analiza fajlova</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
