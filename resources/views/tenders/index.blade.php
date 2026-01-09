@@ -93,7 +93,9 @@
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Otkaži</button>
+                    @if(auth()->user()->hasAnyRole(['admin','superadmin', 'direktor', 'izvršni', 'Rukovodilac sluzbe tehnicke pripreme']))
                     <button type="submit" class="btn btn-warning btn-outline-dark">Sačuvaj projekat</button>
+                    @endif
                 </div>
             </form>
         </div>
@@ -200,7 +202,7 @@
                             <a href="{{ route('projects.index') }}" class="btn btn-secondary btn-sm">Pogledaj na listi aktivnih projekata</a>
                             @endif
                             @endif
-                            @if(auth()->user()->hasAnyRole(['admin', 'direktor', 'Rukovodilac službe tehnicke pripreme', 'Referent tehnicke pripreme']))
+                            @if(auth()->user()->hasAnyRole(['admin', 'direktor', 'Rukovodilac službe tehnicke pripreme', 'Referent tehnicke pripreme', 'Koordinator projekta', 'Rukovodilac nabavke', 'Menadžer službe nabavke']))
                             <a href="{{ route('sendUpitPage', $tender) }}" class="btn btn-light btn-outline-dark btn-sm">Pošalji upite</a>
                             <a href="{{ route('lista-upita-ponuda', $tender) }}" class="btn btn-light btn-outline-dark btn-sm">Lista upita i ponuda</a>
                             @endif
