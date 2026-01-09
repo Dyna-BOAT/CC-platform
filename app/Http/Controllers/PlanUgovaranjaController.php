@@ -88,9 +88,9 @@ class PlanUgovaranjaController extends Controller
         $maxVerzija = PlanUgovaranja::where('project_id', $project->id)
             ->max('verzija_dinamike_br');
 
-        // Query za plan ugovaranja sa relacijama
+        // Query za plan ugovaranja sa relacijama i fajlovima
         $planQuery = PlanUgovaranja::where('project_id', $project->id)
-            ->with('grupaRadova', 'vrstaRadova', 'pozicijaRadova');
+            ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'files']);
         // dd($request->all());
         // FILTER po grupi radova
         if ($request->filled('grupa')) {
@@ -398,5 +398,62 @@ class PlanUgovaranjaController extends Controller
         $stavka->save();
 
         return response()->json(['success' => true]);
+    }
+
+    public function uploadDocument(Request $request, $planId)
+    {
+        $request->validate([
+            'document' => 'required|file|max:51200', // 50MB max
+            'type' => 'required|in:ponuda,odobrena_ponuda,analiza'
+        ]);
+
+        $plan = PlanUgovaranja::findOrFail($planId);
+        $file = $request->file('document');
+        
+        // Generate unique filename
+        $timestamp = now()->format('Ymd_His');
+        $originalName = $file->getClientOriginalName();
+        $filename = $timestamp . '_' . $originalName;
+        
+        // Store file locally
+        $path = $file->storeAs('plan_ugovaranja_documents/' . $planId, $filename, 'public');
+        
+        // Create database record
+        \App\Models\PlanUgovaranjaFile::create([
+            'plan_ugovaranja_id' => $planId,
+            'type' => $request->type,
+            'filename' => $originalName,
+            'google_file_id' => $path, // We'll use this field to store local path
+        ]);
+
+        return redirect()->back()->with('success', 'Dokument je uspešno uploadovan!');
+    }
+
+    public function downloadDocument($fileId)
+    {
+        $file = \App\Models\PlanUgovaranjaFile::findOrFail($fileId);
+        $path = storage_path('app/public/' . $file->google_file_id);
+        
+        if (!file_exists($path)) {
+            return redirect()->back()->with('error', 'Fajl nije pronađen!');
+        }
+
+        return response()->download($path, $file->filename);
+    }
+
+    public function deleteDocument($fileId)
+    {
+        $file = \App\Models\PlanUgovaranjaFile::findOrFail($fileId);
+        
+        // Delete physical file
+        $path = storage_path('app/public/' . $file->google_file_id);
+        if (file_exists($path)) {
+            unlink($path);
+        }
+        
+        // Delete database record
+        $file->delete();
+
+        return redirect()->back()->with('success', 'Dokument je uspešno obrisan!');
     }
 }
