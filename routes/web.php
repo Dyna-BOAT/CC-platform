@@ -288,13 +288,10 @@ Route::middleware(['auth'])->group(function () {
 
     // Admin partners meta management
     Route::get('/admin/partners/meta', [\App\Http\Controllers\Admin\PartnerMetaController::class, 'index'])
-        ->middleware('role:admin')
         ->name('admin.partners.meta.index');
     Route::post('/admin/partners/meta', [\App\Http\Controllers\Admin\PartnerMetaController::class, 'store'])
-        ->middleware('role:admin')
         ->name('admin.partners.meta.store');
     Route::delete('/admin/partners/meta', [\App\Http\Controllers\Admin\PartnerMetaController::class, 'destroy'])
-        ->middleware('role:admin')
         ->name('admin.partners.meta.destroy');
 });
 
