@@ -4,7 +4,7 @@
 @section('content')
 <div class="container">
     <div class="d-flex justify-content-between align-items-center mb-4">
-        <h1>Poslovni Partneri</h1>
+        <h5>Poslovni Partneri</h5>
         <a href="{{ route('partners.create') }}" class="btn btn-primary">Dodaj Novog Partnera</a>
     </div>
 
