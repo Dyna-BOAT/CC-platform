@@ -9,8 +9,7 @@
         <a href="{{ route('structure') }}" class="btn btn-outline-dark mb-2 col-md-6">
             Sistemska obavestenja
         </a><br />
-
-        <a href="{{ route('panel.folders') }}" class="btn btn-outline-primary mb-2 col-md-6">
+        <a href="{{ route('panel.folders') }}" class="btn btn-outline-dark mb-2 col-md-6">
             <i class="bi bi-shield-lock"></i> Dozvole pristupa folderama
         </a>
         @endif
