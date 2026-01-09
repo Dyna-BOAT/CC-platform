@@ -8,11 +8,9 @@
     <a href="{{ route('lista-upita-ponuda', $tender->id) }}" class="btn btn-light btn-outline-dark btn-sm">
         <small>Lista upita i ponuda</small>
     </a>
-
     <form method="POST" action="{{ route('upit.sendMail', $tender) }}" enctype="multipart/form-data">
         @csrf
         <input type="hidden" name="user_id" value="{{ auth()->user()->id }}">
-
         <div class="row mb-3">
             <div class="col-3" style="background-color: lightgrey; padding: 3px; border-radius: 5px; margin: 3px; text-align:center;">
                 <label>Materijal</label>
@@ -27,7 +25,6 @@
                 <input type="checkbox" name="rad" class="btn btn-sm btn-success" />
             </div>
         </div>
-
         <div class="row g-3">
             <!-- Grupa radova -->
             <div class="col-md-12 position-relative">
@@ -36,7 +33,6 @@
                 <ul id="grupaRadovaResults" class="list-group position-absolute mt-1 w-50"></ul>
                 <div id="selectedGrupe" class="mt-2"></div>
             </div>
-
             <!-- Vrsta radova -->
             <div class="col-md-12 position-relative">
                 <label>Vrsta radova</label>
@@ -69,7 +65,6 @@
                 <label for="email_body">Tekst email poruke</label>
                 <textarea id="email_body" name="email_body" class="form-control"></textarea>
             </div>
-
             <!-- Tenderska dokumentacija -->
             @if(count($tender->documents) > 0)
             <div class="col-12 mt-3">
@@ -77,7 +72,6 @@
                 <button type="button" class="btn btn-light btn-outline-dark btn-sm" data-bs-toggle="modal" data-bs-target="#tenderDocsModal">
                     Dodaj tendersku dokumentaciju
                 </button>
-
                 <!-- Modal -->
                 <div class="modal fade" id="tenderDocsModal" tabindex="-1">
                     <div class="modal-dialog modal-lg">
@@ -87,7 +81,6 @@
                                 <h5 class="modal-title">Tenderska dokumentacija</h5>
                                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                             </div>
-
                             <div class="modal-body">
 
                                 {{-- Ako postoje folderi (v1, v2...) --}}
@@ -286,6 +279,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 checkbox.id = `email-${partner.id}-${email}`;
                 checkbox.value = email;
                 checkbox.checked = true;
+                
+                // Add event listener to update hidden inputs when checkbox changes
+                checkbox.addEventListener('change', () => {
+                    updatePartnerHiddenInputs();
+                });
 
                 const label = document.createElement('label');
                 label.className = 'form-check-label';
