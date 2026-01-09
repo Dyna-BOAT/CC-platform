@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use App\Models\KadrovskiPotencijal;
 use App\Models\InostranstvoOpcija;
 use App\Models\FleksibilnostPlacanjaOpcija;
+use App\Models\PoslovniPartnerSubcategory;
 
 class PartnerMetaController extends Controller
 {
@@ -15,13 +16,14 @@ class PartnerMetaController extends Controller
         $kadrovski = KadrovskiPotencijal::orderBy('naziv')->get();
         $inostranstvo = InostranstvoOpcija::orderBy('naziv')->get();
         $fleksibilnost = FleksibilnostPlacanjaOpcija::orderBy('naziv')->get();
-        return view('admin.partners.meta', compact('kadrovski','inostranstvo','fleksibilnost'));
+        $subcategories = PoslovniPartnerSubcategory::orderBy('naziv')->get();
+        return view('admin.partners.meta', compact('kadrovski','inostranstvo','fleksibilnost','subcategories'));
     }
 
     public function store(Request $request)
     {
         $data = $request->validate([
-            'type' => 'required|in:kadrovski,inostranstvo,fleksibilnost',
+            'type' => 'required|in:kadrovski,inostranstvo,fleksibilnost,subcategory',
             'naziv' => 'required|string|max:255',
             'opis' => 'nullable|string|max:1000',
         ]);
@@ -36,6 +38,9 @@ class PartnerMetaController extends Controller
             case 'fleksibilnost':
                 FleksibilnostPlacanjaOpcija::create(['naziv' => $data['naziv'], 'opis' => $data['opis'] ?? null]);
                 break;
+            case 'subcategory':
+                PoslovniPartnerSubcategory::create(['naziv' => $data['naziv'], 'opis' => $data['opis'] ?? null]);
+                break;
         }
 
         return redirect()->route('admin.partners.meta.index')->with('status', 'Opcija dodata.');
@@ -44,7 +49,7 @@ class PartnerMetaController extends Controller
     public function destroy(Request $request)
     {
         $data = $request->validate([
-            'type' => 'required|in:kadrovski,inostranstvo,fleksibilnost',
+            'type' => 'required|in:kadrovski,inostranstvo,fleksibilnost,subcategory',
             'id' => 'required|integer',
         ]);
 
@@ -58,6 +63,9 @@ class PartnerMetaController extends Controller
                 break;
             case 'fleksibilnost':
                 $deleted = (bool) FleksibilnostPlacanjaOpcija::where('id', $data['id'])->delete();
+                break;
+            case 'subcategory':
+                $deleted = (bool) PoslovniPartnerSubcategory::where('id', $data['id'])->delete();
                 break;
         }
 

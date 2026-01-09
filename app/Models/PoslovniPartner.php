@@ -17,7 +17,8 @@ class PoslovniPartner extends Model
         'user_id',
         'kadrovski_potencijal_id',
         'inostranstvo_opcija_id',
-        'fleksibilnost_placanja_opcija_id'
+        'fleksibilnost_placanja_opcija_id',
+        'subcategory_id'
     ];
 
     public function ugovoriInvestitora()
@@ -114,5 +115,10 @@ class PoslovniPartner extends Model
     public function fleksibilnostPlacanjaOpcija()
     {
         return $this->belongsTo(FleksibilnostPlacanjaOpcija::class);
+    }
+
+    public function subcategory()
+    {
+        return $this->belongsTo(PoslovniPartnerSubcategory::class);
     }
 }

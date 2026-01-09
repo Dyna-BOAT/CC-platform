@@ -31,7 +31,8 @@ class PoslovniPartnerController extends Controller
         $kadrovski = \App\Models\KadrovskiPotencijal::orderBy('naziv')->get();
         $inostranstvo = \App\Models\InostranstvoOpcija::orderBy('naziv')->get();
         $fleksibilnost = \App\Models\FleksibilnostPlacanjaOpcija::orderBy('naziv')->get();
-        return view('partners.create', compact('kadrovski','inostranstvo','fleksibilnost'));
+        $subcategories = \App\Models\PoslovniPartnerSubcategory::orderBy('naziv')->get();
+        return view('partners.create', compact('kadrovski','inostranstvo','fleksibilnost','subcategories'));
     }
 
     public function store(Request $request)
@@ -47,6 +48,7 @@ class PoslovniPartnerController extends Controller
             'kadrovski_potencijal_id' => 'nullable|exists:kadrovski_potencijali,id',
             'inostranstvo_opcija_id' => 'nullable|exists:inostranstvo_opcije,id',
             'fleksibilnost_placanja_opcija_id' => 'nullable|exists:fleksibilnost_placanja_opcije,id',
+            'subcategory_id' => 'nullable|exists:poslovni_partner_subcategories,id',
         ]);
 
         $data = $request->all();
@@ -69,7 +71,8 @@ class PoslovniPartnerController extends Controller
         $kadrovski = \App\Models\KadrovskiPotencijal::orderBy('naziv')->get();
         $inostranstvo = \App\Models\InostranstvoOpcija::orderBy('naziv')->get();
         $fleksibilnost = \App\Models\FleksibilnostPlacanjaOpcija::orderBy('naziv')->get();
-        return view('partners.edit', compact('partner','kadrovski','inostranstvo','fleksibilnost'));
+        $subcategories = \App\Models\PoslovniPartnerSubcategory::orderBy('naziv')->get();
+        return view('partners.edit', compact('partner','kadrovski','inostranstvo','fleksibilnost','subcategories'));
     }
 
     public function update(Request $request, PoslovniPartner $partner)
@@ -85,6 +88,7 @@ class PoslovniPartnerController extends Controller
             'kadrovski_potencijal_id' => 'nullable|exists:kadrovski_potencijali,id',
             'inostranstvo_opcija_id' => 'nullable|exists:inostranstvo_opcije,id',
             'fleksibilnost_placanja_opcija_id' => 'nullable|exists:fleksibilnost_placanja_opcije,id',
+            'subcategory_id' => 'nullable|exists:poslovni_partner_subcategories,id',
         ]);
 
         $data = $request->all();
