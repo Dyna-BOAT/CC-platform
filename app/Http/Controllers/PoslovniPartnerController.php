@@ -2,6 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Kategorije\GrupaRadova;
+use App\Models\Kategorije\PodpozicijaRadova;
+use App\Models\Kategorije\PozicijaRadova;
+use App\Models\Kategorije\VrstaRadova;
 use App\Models\PoslovniPartner;
 use Illuminate\Http\Request;
 
@@ -29,10 +33,10 @@ class PoslovniPartnerController extends Controller
     public function create()
     {
         $subcategories = \App\Models\PoslovniPartnerSubcategory::orderBy('naziv')->get();
-        $grupe = \App\Models\GrupaRadova::orderBy('sifra')->get();
-        $vrste = \App\Models\VrstaRadova::orderBy('naziv')->get();
-        $pozicije = \App\Models\PozicijaRadova::orderBy('naziv')->get();
-        $podpozicije = \App\Models\PodpozicijaRadova::orderBy('naziv')->get();
+        $grupe = GrupaRadova::orderBy('sifra')->get();
+        $vrste = VrstaRadova::orderBy('naziv')->get();
+        $pozicije = PozicijaRadova::orderBy('naziv')->get();
+        $podpozicije = PodpozicijaRadova::orderBy('naziv')->get();
         return view('partners.create', compact('subcategories', 'grupe', 'vrste', 'pozicije', 'podpozicije'));
     }
 
