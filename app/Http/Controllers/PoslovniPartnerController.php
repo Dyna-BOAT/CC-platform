@@ -28,11 +28,8 @@ class PoslovniPartnerController extends Controller
 
     public function create()
     {
-        $kadrovski = \App\Models\KadrovskiPotencijal::orderBy('naziv')->get();
-        $inostranstvo = \App\Models\InostranstvoOpcija::orderBy('naziv')->get();
-        $fleksibilnost = \App\Models\FleksibilnostPlacanjaOpcija::orderBy('naziv')->get();
         $subcategories = \App\Models\PoslovniPartnerSubcategory::orderBy('naziv')->get();
-        return view('partners.create', compact('kadrovski','inostranstvo','fleksibilnost','subcategories'));
+        return view('partners.create', compact('subcategories'));
     }
 
     public function store(Request $request)
@@ -45,9 +42,9 @@ class PoslovniPartnerController extends Controller
             'mesto' => 'nullable|string|max:255',
             'drzava' => 'nullable|string|max:255',
             'tip' => 'required|in:investitor,podizvodjac,dobavljac',
-            'kadrovski_potencijal_id' => 'nullable|exists:kadrovski_potencijali,id',
-            'inostranstvo_opcija_id' => 'nullable|exists:inostranstvo_opcije,id',
-            'fleksibilnost_placanja_opcija_id' => 'nullable|exists:fleksibilnost_placanja_opcije,id',
+            'kadrovski_potencijal' => 'nullable|string|max:255',
+            'inostranstvo' => 'nullable|string|max:255',
+            'fleksibilnost_placanja' => 'nullable|string|max:255',
             'subcategory_id' => 'nullable|exists:poslovni_partner_subcategories,id',
         ]);
 
@@ -56,9 +53,9 @@ class PoslovniPartnerController extends Controller
 
         // Only persist dropdowns when type is podizvodjac
         if ($data['tip'] !== 'podizvodjac') {
-            $data['kadrovski_potencijal_id'] = null;
-            $data['inostranstvo_opcija_id'] = null;
-            $data['fleksibilnost_placanja_opcija_id'] = null;
+            $data['kadrovski_potencijal'] = null;
+            $data['inostranstvo'] = null;
+            $data['fleksibilnost_placanja'] = null;
         }
 
         PoslovniPartner::create($data);
@@ -68,11 +65,8 @@ class PoslovniPartnerController extends Controller
 
     public function edit(PoslovniPartner $partner)
     {
-        $kadrovski = \App\Models\KadrovskiPotencijal::orderBy('naziv')->get();
-        $inostranstvo = \App\Models\InostranstvoOpcija::orderBy('naziv')->get();
-        $fleksibilnost = \App\Models\FleksibilnostPlacanjaOpcija::orderBy('naziv')->get();
         $subcategories = \App\Models\PoslovniPartnerSubcategory::orderBy('naziv')->get();
-        return view('partners.edit', compact('partner','kadrovski','inostranstvo','fleksibilnost','subcategories'));
+        return view('partners.edit', compact('partner','subcategories'));
     }
 
     public function update(Request $request, PoslovniPartner $partner)
@@ -85,9 +79,9 @@ class PoslovniPartnerController extends Controller
             'mesto' => 'nullable|string|max:255',
             'drzava' => 'nullable|string|max:255',
             'tip' => 'required|in:investitor,podizvodjac,dobavljac',
-            'kadrovski_potencijal_id' => 'nullable|exists:kadrovski_potencijali,id',
-            'inostranstvo_opcija_id' => 'nullable|exists:inostranstvo_opcije,id',
-            'fleksibilnost_placanja_opcija_id' => 'nullable|exists:fleksibilnost_placanja_opcije,id',
+            'kadrovski_potencijal' => 'nullable|string|max:255',
+            'inostranstvo' => 'nullable|string|max:255',
+            'fleksibilnost_placanja' => 'nullable|string|max:255',
             'subcategory_id' => 'nullable|exists:poslovni_partner_subcategories,id',
         ]);
 
@@ -95,9 +89,9 @@ class PoslovniPartnerController extends Controller
         $data['user_id'] = auth()->id();
 
         if ($data['tip'] !== 'podizvodjac') {
-            $data['kadrovski_potencijal_id'] = null;
-            $data['inostranstvo_opcija_id'] = null;
-            $data['fleksibilnost_placanja_opcija_id'] = null;
+            $data['kadrovski_potencijal'] = null;
+            $data['inostranstvo'] = null;
+            $data['fleksibilnost_placanja'] = null;
         }
 
         $partner->update($data);

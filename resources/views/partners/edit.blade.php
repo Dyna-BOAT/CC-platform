@@ -51,30 +51,29 @@
         </div>
         <div id="podizvodjac-meta" style="display:none;">
             <div class="form-group">
-                <label for="kadrovski_potencijal_id">Kadrovski potencijal</label>
-                <select class="form-control" id="kadrovski_potencijal_id" name="kadrovski_potencijal_id">
+                <label for="kadrovski_potencijal">Kadrovski potencijal</label>
+                <select class="form-control" id="kadrovski_potencijal" name="kadrovski_potencijal">
                     <option value="">Izaberi opciju</option>
-                    @foreach($kadrovski as $opt)
-                        <option value="{{ $opt->id }}" {{ (string) old('kadrovski_potencijal_id', (string) $partner->kadrovski_potencijal_id) === (string) $opt->id ? 'selected' : '' }}>{{ $opt->naziv }}</option>
-                    @endforeach
+                    <option value="Visok" {{ old('kadrovski_potencijal', $partner->kadrovski_potencijal) == 'Visok' ? 'selected' : '' }}>Visok</option>
+                    <option value="Srednji" {{ old('kadrovski_potencijal', $partner->kadrovski_potencijal) == 'Srednji' ? 'selected' : '' }}>Srednji</option>
+                    <option value="Nizak" {{ old('kadrovski_potencijal', $partner->kadrovski_potencijal) == 'Nizak' ? 'selected' : '' }}>Nizak</option>
                 </select>
             </div>
             <div class="form-group">
-                <label for="inostranstvo_opcija_id">Inostranstvo</label>
-                <select class="form-control" id="inostranstvo_opcija_id" name="inostranstvo_opcija_id">
+                <label for="inostranstvo">Inostranstvo</label>
+                <select class="form-control" id="inostranstvo" name="inostranstvo">
                     <option value="">Izaberi opciju</option>
-                    @foreach($inostranstvo as $opt)
-                        <option value="{{ $opt->id }}" {{ (string) old('inostranstvo_opcija_id', (string) $partner->inostranstvo_opcija_id) === (string) $opt->id ? 'selected' : '' }}>{{ $opt->naziv }}</option>
-                    @endforeach
+                    <option value="Da" {{ old('inostranstvo', $partner->inostranstvo) == 'Da' ? 'selected' : '' }}>Da</option>
+                    <option value="Ne" {{ old('inostranstvo', $partner->inostranstvo) == 'Ne' ? 'selected' : '' }}>Ne</option>
                 </select>
             </div>
             <div class="form-group">
-                <label for="fleksibilnost_placanja_opcija_id">Fleksibilnost u plaćanju</label>
-                <select class="form-control" id="fleksibilnost_placanja_opcija_id" name="fleksibilnost_placanja_opcija_id">
+                <label for="fleksibilnost_placanja">Fleksibilnost u plaćanju</label>
+                <select class="form-control" id="fleksibilnost_placanja" name="fleksibilnost_placanja">
                     <option value="">Izaberi opciju</option>
-                    @foreach($fleksibilnost as $opt)
-                        <option value="{{ $opt->id }}" {{ (string) old('fleksibilnost_placanja_opcija_id', (string) $partner->fleksibilnost_placanja_opcija_id) === (string) $opt->id ? 'selected' : '' }}>{{ $opt->naziv }}</option>
-                    @endforeach
+                    <option value="Visoka" {{ old('fleksibilnost_placanja', $partner->fleksibilnost_placanja) == 'Visoka' ? 'selected' : '' }}>Visoka</option>
+                    <option value="Srednja" {{ old('fleksibilnost_placanja', $partner->fleksibilnost_placanja) == 'Srednja' ? 'selected' : '' }}>Srednja</option>
+                    <option value="Niska" {{ old('fleksibilnost_placanja', $partner->fleksibilnost_placanja) == 'Niska' ? 'selected' : '' }}>Niska</option>
                 </select>
             </div>
         </div>
@@ -88,7 +87,7 @@
                     } else {
                         metaEl.style.display = 'none';
                         // reset values when hidden
-                        ['kadrovski_potencijal_id','inostranstvo_opcija_id','fleksibilnost_placanja_opcija_id'].forEach(id => {
+                        ['kadrovski_potencijal','inostranstvo','fleksibilnost_placanja'].forEach(id => {
                             const el = document.getElementById(id);
                             if (el) el.value = '';
                         });

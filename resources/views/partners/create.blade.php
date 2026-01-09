@@ -50,30 +50,29 @@
         </div>
         <div id="podizvodjac-meta" style="display:none;">
             <div class="form-group">
-                <label for="kadrovski_potencijal_id">Kadrovski potencijal</label>
-                <select class="form-control" id="kadrovski_potencijal_id" name="kadrovski_potencijal_id">
+                <label for="kadrovski_potencijal">Kadrovski potencijal</label>
+                <select class="form-control" id="kadrovski_potencijal" name="kadrovski_potencijal">
                     <option value="">Izaberi opciju</option>
-                    @foreach($kadrovski as $opt)
-                        <option value="{{ $opt->id }}">{{ $opt->naziv }}</option>
-                    @endforeach
+                    <option value="Visok">Visok</option>
+                    <option value="Srednji">Srednji</option>
+                    <option value="Nizak">Nizak</option>
                 </select>
             </div>
             <div class="form-group">
-                <label for="inostranstvo_opcija_id">Inostranstvo</label>
-                <select class="form-control" id="inostranstvo_opcija_id" name="inostranstvo_opcija_id">
+                <label for="inostranstvo">Inostranstvo</label>
+                <select class="form-control" id="inostranstvo" name="inostranstvo">
                     <option value="">Izaberi opciju</option>
-                    @foreach($inostranstvo as $opt)
-                        <option value="{{ $opt->id }}">{{ $opt->naziv }}</option>
-                    @endforeach
+                    <option value="Da">Da</option>
+                    <option value="Ne">Ne</option>
                 </select>
             </div>
             <div class="form-group">
-                <label for="fleksibilnost_placanja_opcija_id">Fleksibilnost u plaćanju</label>
-                <select class="form-control" id="fleksibilnost_placanja_opcija_id" name="fleksibilnost_placanja_opcija_id">
+                <label for="fleksibilnost_placanja">Fleksibilnost u plaćanju</label>
+                <select class="form-control" id="fleksibilnost_placanja" name="fleksibilnost_placanja">
                     <option value="">Izaberi opciju</option>
-                    @foreach($fleksibilnost as $opt)
-                        <option value="{{ $opt->id }}">{{ $opt->naziv }}</option>
-                    @endforeach
+                    <option value="Visoka">Visoka</option>
+                    <option value="Srednja">Srednja</option>
+                    <option value="Niska">Niska</option>
                 </select>
             </div>
         </div>
@@ -87,7 +86,7 @@
                     } else {
                         metaEl.style.display = 'none';
                         // reset values when hidden
-                        ['kadrovski_potencijal_id','inostranstvo_opcija_id','fleksibilnost_placanja_opcija_id'].forEach(id => {
+                        ['kadrovski_potencijal','inostranstvo','fleksibilnost_placanja'].forEach(id => {
                             const el = document.getElementById(id);
                             if (el) el.value = '';
                         });
