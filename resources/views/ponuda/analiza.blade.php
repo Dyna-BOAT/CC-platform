@@ -53,7 +53,7 @@
 
         <div class="card-body p-0">
             <!-- Forma za submit odobrenih fajlova -->
-            <form method="POST" action="{{ route('link.analiza.ponuda', [$tender->id, $grupaId ?? 'null']) }}">
+            <form method="POST" action="{{ route('link.analiza.ponuda', [$tender->id, $grupaId ?? 0]) }}">
                 @csrf
                 <table class="table table-bordered m-0">
                     <thead class="table-secondary">
@@ -150,7 +150,7 @@
     <!-- Modal za upload analiza za ovu grupu -->
     <div class="modal fade" id="uploadAnalizaModal{{ $grupaId ?? 'null' }}" tabindex="-1" aria-labelledby="uploadAnalizaLabel{{ $grupaId ?? 'null' }}" aria-hidden="true">
         <div class="modal-dialog">
-            <form action="{{ route('analiza.upload', [$tender->id, $grupaId ?? 'null']) }}" method="POST" enctype="multipart/form-data" class="modal-content">
+            <form action="{{ route('analiza.upload', [$tender->id, $grupaId ?? 0]) }}" method="POST" enctype="multipart/form-data" class="modal-content">
                 @csrf
                 <div class="modal-header">
                     <h5 class="modal-title" id="uploadAnalizaLabel{{ $grupaId ?? 'null' }}">Upload analiza fajlova</h5>
