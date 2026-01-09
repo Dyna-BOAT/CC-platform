@@ -19,9 +19,6 @@
         <a href="{{ route('tenders.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
             Lista tendera
         </a><br />
-                <a href="{{ route('kategorije.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
-            <i class="bi bi-folder-gear"></i> Kategorije radova
-        </a><br />
         @endif
         @if(Auth::check())
         @if (Auth::user()->hasRole(['superadmin', 'admin', 'izvrsni', 'Rukovodilac službe tehnicke pripreme', 'Referent službe nabavke', 'Koordinator projekta', 'Referent tehnicke pripreme', 'tehnicki', 'Rukovodilac radova na gradilištu AG']))
