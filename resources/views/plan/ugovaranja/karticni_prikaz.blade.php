@@ -63,10 +63,320 @@
                         @endif
                     </tbody>
                 </table>
+
+                {{-- Modals (rendered after table, outside @foreach) --}}
+                @if(!$planUgovaranja->isEmpty())
+                    @foreach ($planUgovaranja as $index => $item)
+                        <!-- Modal za upravljanje dokumentima -->
+                        <div class="modal fade" id="documentsModal{{ $item->id }}" tabindex="-1" aria-labelledby="documentsModalLabel{{ $item->id }}" aria-hidden="true">
+                            <div class="modal-dialog modal-lg">
+                                <div class="modal-content">
+                                    <div class="modal-header">
+                                        <h5 class="modal-title" id="documentsModalLabel{{ $item->id }}">Dokumenta za: {{ $item->grupaRadova->naziv ?? 'N/A' }}</h5>
+                                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                    </div>
+                                    <div class="modal-body">
+                                        <!-- Tabs for different document types -->
+                                        <ul class="nav nav-tabs mb-3" id="docTabs{{ $item->id }}" role="tablist">
+                                            <li class="nav-item" role="presentation">
+                                                <button class="nav-link active" id="ponuda-tab{{ $item->id }}" data-bs-toggle="tab" data-bs-target="#ponuda{{ $item->id }}" type="button" role="tab">
+                                                    Ponuda
+                                                </button>
+                                            </li>
+                                            <li class="nav-item" role="presentation">
+                                                <button class="nav-link" id="odobrena-tab{{ $item->id }}" data-bs-toggle="tab" data-bs-target="#odobrena{{ $item->id }}" type="button" role="tab">
+                                                    Odobrena Ponuda
+                                                </button>
+                                            </li>
+                                            <li class="nav-item" role="presentation">
+                                                <button class="nav-link" id="analiza-tab{{ $item->id }}" data-bs-toggle="tab" data-bs-target="#analiza{{ $item->id }}" type="button" role="tab">
+                                                    Analiza
+                                                </button>
+                                            </li>
+                                        </ul>
+
+                                        <div class="tab-content" id="docTabsContent{{ $item->id }}">
+                                            <!-- Ponuda Tab -->
+                                            <div class="tab-pane fade show active" id="ponuda{{ $item->id }}" role="tabpanel">
+                                                <h6>Ponuda Dokumenta</h6>
+                                                <form action="{{ route('plan-ugovaranja.upload-document', $item->id) }}" method="POST" enctype="multipart/form-data" class="mb-3">
+                                                    @csrf
+                                                    <input type="hidden" name="type" value="ponuda">
+                                                    <div class="input-group">
+                                                        <input type="file" name="document" class="form-control" required>
+                                                        <button type="submit" class="btn btn-primary">Upload</button>
+                                                    </div>
+                                                </form>
+                                                <table class="table table-sm table-bordered">
+                                                    <thead>
+                                                        <tr>
+                                                            <th>Naziv fajla</th>
+                                                            <th>Datum</th>
+                                                            <th style="width:100px;">Akcije</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        @forelse($item->files->where('type', 'ponuda') as $file)
+                                                        <tr>
+                                                            <td>{{ $file->filename }}</td>
+                                                            <td>{{ $file->created_at->format('d.m.Y H:i') }}</td>
+                                                            <td>
+                                                                <a href="{{ route('plan-ugovaranja.download-document', $file->id) }}" class="btn btn-sm btn-success" title="Preuzmi">
+                                                                    ⬇️
+                                                                </a>
+                                                                <form action="{{ route('plan-ugovaranja.delete-document', $file->id) }}" method="POST" style="display:inline;" onsubmit="return confirm('Obrisati fajl?')">
+                                                                    @csrf
+                                                                    @method('DELETE')
+                                                                    <button type="submit" class="btn btn-sm btn-danger" title="Obriši">
+                                                                        🗑️
+                                                                    </button>
+                                                                </form>
+                                                            </td>
+                                                        </tr>
+                                                        @empty
+                                                        <tr>
+                                                            <td colspan="3" class="text-center text-muted">Nema uploadovanih dokumenata</td>
+                                                        </tr>
+                                                        @endforelse
+                                                    </tbody>
+                                                </table>
+                                            </div>
+
+                                            <!-- Odobrena Ponuda Tab -->
+                                            <div class="tab-pane fade" id="odobrena{{ $item->id }}" role="tabpanel">
+                                                <h6>Odobrena Ponuda Dokumenta</h6>
+                                                <form action="{{ route('plan-ugovaranja.upload-document', $item->id) }}" method="POST" enctype="multipart/form-data" class="mb-3">
+                                                    @csrf
+                                                    <input type="hidden" name="type" value="odobrena_ponuda">
+                                                    <div class="input-group">
+                                                        <input type="file" name="document" class="form-control" required>
+                                                        <button type="submit" class="btn btn-primary">Upload</button>
+                                                    </div>
+                                                </form>
+                                                <table class="table table-sm table-bordered">
+                                                    <thead>
+                                                        <tr>
+                                                            <th>Naziv fajla</th>
+                                                            <th>Datum</th>
+                                                            <th style="width:100px;">Akcije</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        @forelse($item->files->where('type', 'odobrena_ponuda') as $file)
+                                                        <tr>
+                                                            <td>{{ $file->filename }}</td>
+                                                            <td>{{ $file->created_at->format('d.m.Y H:i') }}</td>
+                                                            <td>
+                                                                <a href="{{ route('plan-ugovaranja.download-document', $file->id) }}" class="btn btn-sm btn-success" title="Preuzmi">
+                                                                    ⬇️
+                                                                </a>
+                                                                <form action="{{ route('plan-ugovaranja.delete-document', $file->id) }}" method="POST" style="display:inline;" onsubmit="return confirm('Obrisati fajl?')">
+                                                                    @csrf
+                                                                    @method('DELETE')
+                                                                    <button type="submit" class="btn btn-sm btn-danger" title="Obriši">
+                                                                        🗑️
+                                                                    </button>
+                                                                </form>
+                                                            </td>
+                                                        </tr>
+                                                        @empty
+                                                        <tr>
+                                                            <td colspan="3" class="text-center text-muted">Nema uploadovanih dokumenata</td>
+                                                        </tr>
+                                                        @endforelse
+                                                    </tbody>
+                                                </table>
+                                            </div>
+
+                                            <!-- Analiza Tab -->
+                                            <div class="tab-pane fade" id="analiza{{ $item->id }}" role="tabpanel">
+                                                <h6>Analiza Dokumenta</h6>
+                                                <form action="{{ route('plan-ugovaranja.upload-document', $item->id) }}" method="POST" enctype="multipart/form-data" class="mb-3">
+                                                    @csrf
+                                                    <input type="hidden" name="type" value="analiza">
+                                                    <div class="input-group">
+                                                        <input type="file" name="document" class="form-control" required>
+                                                        <button type="submit" class="btn btn-primary">Upload</button>
+                                                    </div>
+                                                </form>
+                                                <table class="table table-sm table-bordered">
+                                                    <thead>
+                                                        <tr>
+                                                            <th>Naziv fajla</th>
+                                                            <th>Datum</th>
+                                                            <th style="width:100px;">Akcije</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        @forelse($item->files->where('type', 'analiza') as $file)
+                                                        <tr>
+                                                            <td>{{ $file->filename }}</td>
+                                                            <td>{{ $file->created_at->format('d.m.Y H:i') }}</td>
+                                                            <td>
+                                                                <a href="{{ route('plan-ugovaranja.download-document', $file->id) }}" class="btn btn-sm btn-success" title="Preuzmi">
+                                                                    ⬇️
+                                                                </a>
+                                                                <form action="{{ route('plan-ugovaranja.delete-document', $file->id) }}" method="POST" style="display:inline;" onsubmit="return confirm('Obrisati fajl?')">
+                                                                    @csrf
+                                                                    @method('DELETE')
+                                                                    <button type="submit" class="btn btn-sm btn-danger" title="Obriši">
+                                                                        🗑️
+                                                                    </button>
+                                                                </form>
+                                                            </td>
+                                                        </tr>
+                                                        @empty
+                                                        <tr>
+                                                            <td colspan="3" class="text-center text-muted">Nema uploadovanih dokumenata</td>
+                                                        </tr>
+                                                        @endforelse
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="modal-footer">
+                                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Modal za upload fajlova -->
+                        <div class="modal fade" id="uploadModal{{ $index }}" tabindex="-1">
+                            <div class="modal-dialog">
+                                <form method="POST" action="{{ route('plan.files.upload', $item->id) }}" enctype="multipart/form-data">
+                                    @csrf
+                                    <div class="modal-content">
+                                        <div class="modal-header">
+                                            <h5 class="modal-title">Upload fajlova za {{ $project->name }}</h5>
+                                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                        </div>
+                                        <div class="modal-body">
+                                            <div class="mb-3">
+                                                <label>Odobrena ponuda</label>
+                                                <input type="file" name="odobrena_ponuda" class="form-control">
+                                                @if($item->odobrenaPonudaFile()->exists())
+                                                    <a href="https://drive.google.com/file/d/{{ $item->odobrenaPonudaFile()->first()->google_file_id }}/view" target="_blank">Pogledaj trenutni fajl</a>
+                                                @endif
+                                            </div>
+                                            <div class="mb-3">
+                                                <label>Analiza</label>
+                                                <input type="file" name="analiza" class="form-control">
+                                                @if($item->analizaFile()->exists())
+                                                    <a href="https://drive.google.com/file/d/{{ $item->analizaFile()->first()->google_file_id }}/view" target="_blank">Pogledaj trenutni fajl</a>
+                                                @endif
+                                            </div>
+                                        </div>
+                                        <div class="modal-footer">
+                                            <button type="submit" class="btn btn-primary">Upload</button>
+                                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
+                                        </div>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+
+                        <!-- Modali za ponude -->
+                        <div class="modal fade" id="offerModal{{ $index }}" tabindex="-1" aria-hidden="true">
+                            <div class="modal-dialog modal-fullscreen">
+                                <div class="modal-content">
+                                    <div class="modal-header bg-warning">
+                                        <h5 class="modal-title">Ponude - Redni broj {{ $index + 1 }} - {{ $item->grupa_radova }}</h5>
+                                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                    </div>
+                                    <div class="modal-body">
+                                        @php
+                                        $matchingPonude = $planPonudeMap[$item->id] ?? collect();
+                                        @endphp
+
+                                        @if($matchingPonude->isEmpty())
+                                        <p>Nema odobrenih ponuda za ovaj plan.</p>
+                                        @else
+                                        <table class="table">
+                                            <thead>
+                                                <tr>
+                                                    <th>Partner</th>
+                                                    <th>Vrednost radova</th>
+                                                    <th>Datum kreiranja</th>
+                                                    <th>Dokumenta</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @foreach($matchingPonude as $ponuda)
+                                                <tr>
+                                                    <td>{{ $ponuda->poslovniPartner?->naziv ?? $ponuda->naziv_ponudjaca }}</td>
+                                                    <td>{{ $ponuda->vrednost_radova }}</td>
+                                                    <td>{{ $ponuda->created_at->format('d.m.Y') }}</td>
+                                                    <td>
+                                                        @foreach($ponuda->documents as $doc)
+                                                        <a href="{{ asset($doc->path ?? '#') }}" target="_blank">{{ $doc->filename }}</a><br>
+                                                        @endforeach
+                                                    </td>
+                                                </tr>
+                                                @endforeach
+                                            </tbody>
+                                        </table>
+                                        @endif
+                                    </div>
+                                    <div class="modal-footer">
+                                        <button type="button" class="btn btn-secondary closeModal" data-bs-dismiss="modal">Zatvori</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    @endforeach
+                @endif
             </div>
         </form>
     </div>
 </div>
+
+<script>
+    $(document).ready(function() {
+        $('.nominovaniKooperantSearch').each(function() {
+            let $input = $(this);
+
+            $input.on('input', function() {
+                let term = $(this).val();
+                if (term.length < 1) return;
+
+                let planId = $input.data('plan-id');
+
+                $.get("{{ route('partners.search') }}", {
+                    q: term,
+                    plan_id: planId,
+                    onlyApproved: 1
+                }, function(data) {
+                    let dropdown = $('<div class="autocomplete-dropdown"></div>').css({
+                        position: 'absolute',
+                        zIndex: 9999,
+                        background: '#fff',
+                        border: '1px solid #ccc'
+                    });
+                    dropdown.empty();
+                    data.forEach(item => {
+                        let option = $('<div class="autocomplete-item"></div>').text(item.naziv);
+                        option.on('click', function() {
+                            $input.val(item.naziv);
+                            dropdown.remove();
+                        });
+                        dropdown.append(option);
+                    });
+                    $('.autocomplete-dropdown').remove();
+                    $input.after(dropdown);
+                });
+            });
+
+            $(document).on('click', function(e) {
+                if (!$(e.target).closest('.nominovaniKooperantSearch').length) {
+                    $('.autocomplete-dropdown').remove();
+                }
+            });
+        });
+    });
+</script>
+
 <style>
     .brake { margin-top: 10px; }
     #templateRow { border: 2px solid #000; }

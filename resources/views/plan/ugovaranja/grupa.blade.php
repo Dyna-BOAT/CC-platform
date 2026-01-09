@@ -1,13 +1,12 @@
-<div class="grupaRadovaContainer">
+<tr class="card-row grupaRadovaContainer" data-grupa="{{ strtolower($item->grupaRadova->naziv ?? '') }}" data-kooperant="{{ strtolower($item->kooperant ?? '') }}" data-status="{{ strtolower($item->status ?? 'nije_ugovoreno') }}">
     <input type="text" name="project_id" value="{{ $project->id }}" hidden />
-    <tr class="card-row" data-grupa="{{ strtolower($item->grupaRadova->naziv ?? '') }}" data-kooperant="{{ strtolower($item->kooperant ?? '') }}" data-status="{{ strtolower($item->status ?? 'nije_ugovoreno') }}">
-        <input type="text" name="items[{{ $index }}][plan_id]" value="{{ $item->id }}" hidden />
-        <td rowspan="4" class="text-center align-middle">{{ $item->id }}</td>
-        <td>
-            <small>Grupa radova</small>
-            <input type="text" name="items[{{ $index }}][grupa_radova]" class="form-control form-control-sm" 
-            value="{{ $item->grupaRadova->naziv ?? '' }}" readonly>
-        </td>
+    <input type="text" name="items[{{ $index }}][plan_id]" value="{{ $item->id }}" hidden />
+    <td rowspan="4" class="text-center align-middle">{{ $item->id }}</td>
+    <td>
+        <small>Grupa radova</small>
+        <input type="text" name="items[{{ $index }}][grupa_radova]" class="form-control form-control-sm" 
+        value="{{ $item->grupaRadova->naziv ?? '' }}" readonly>
+    </td>
         <td>
             <small>Vrsta radova</small>
             <input type="text" name="items[{{ $index }}][vrsta_radova]" class="form-control form-control-sm" 
@@ -153,6 +152,7 @@
     <tr class="card-row" data-grupa="{{ strtolower($item->grupaRadova->naziv ?? '') }}" data-kooperant="{{ strtolower($item->kooperant ?? '') }}" data-status="{{ strtolower($item->status ?? 'nije_ugovoreno') }}">
         <td colspan="6" class="text-center">
             <!-- <button type="button" class="btn btn-secondary btn-outline-light btn-sm">Posalji upite</button> -->
+            <button type="button" class="btn btn-secondary btn-outline-light btn-sm" data-bs-toggle="modal" data-bs-target="#offerModal{{ $index }}">Odobrena Ponuda</button>
             <button type="button" class="btn btn-info btn-sm" data-bs-toggle="modal" data-bs-target="#documentsModal{{ $item->id }}">
                 📄 Dokumenta
             </button>
@@ -162,11 +162,7 @@
             <small>Verzija dinamike: {{ $item->verzija_dinamike_br ?? 'N/A' }}</small>
         </td>
     </tr>
-</div>
 
-<!-- Modal za upravljanje dokumentima -->
-<div class="modal fade" id="documentsModal{{ $item->id }}" tabindex="-1" aria-labelledby="documentsModalLabel{{ $item->id }}" aria-hidden="true">
-    <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title" id="documentsModalLabel{{ $item->id }}">Dokumenta za: {{ $item->grupaRadova->naziv ?? 'N/A' }}</h5>
