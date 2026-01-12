@@ -451,7 +451,8 @@ class PlanUgovaranjaController extends Controller
                 ],
                 [
                     'filename' => $originalName,
-                    'google_file_id' => $googleFileId
+                    'google_file_id' => $googleFileId,
+                    'value' => $request->value
                 ]
             );
         } else {
@@ -461,6 +462,7 @@ class PlanUgovaranjaController extends Controller
                 'type' => $request->type,
                 'filename' => $originalName,
                 'google_file_id' => $googleFileId,
+                'value' => $request->value
             ]);
         }
 

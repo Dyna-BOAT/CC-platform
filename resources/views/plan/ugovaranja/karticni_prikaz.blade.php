@@ -105,6 +105,10 @@
                                                 <form action="{{ route('plan-ugovaranja.upload-document', $item->id) }}" method="POST" enctype="multipart/form-data" class="mb-3">
                                                     @csrf
                                                     <input type="hidden" name="type" value="ponuda">
+                                                    <div class="mb-2">
+                                                        <label class="form-label mb-1"><small>Vrednost ponude (RSD)</small></label>
+                                                        <input type="number" step="0.01" name="value" class="form-control form-control-sm" placeholder="npr. 1500000.00" value="{{ $item->vrednost_radova }}">
+                                                    </div>
                                                     <div class="input-group">
                                                         <input type="file" name="document" class="form-control" required>
                                                         <button type="submit" class="btn btn-primary">Upload</button>
@@ -114,6 +118,7 @@
                                                     <thead>
                                                         <tr>
                                                             <th>Naziv fajla</th>
+                                                            <th>Vrednost (RSD)</th>
                                                             <th>Datum</th>
                                                             <th style="width:100px;">Akcije</th>
                                                         </tr>
@@ -122,6 +127,7 @@
                                                         @forelse($item->files->where('type', 'ponuda') as $file)
                                                         <tr>
                                                             <td>{{ $file->filename }}</td>
+                                                            <td>{{ $file->value ? number_format($file->value, 2, ',', '.') : 'N/A' }}</td>
                                                             <td>{{ $file->created_at->format('d.m.Y H:i') }}</td>
                                                             <td>
                                                                 <a href="{{ route('plan-ugovaranja.download-document', $file->id) }}" class="btn btn-sm btn-success" title="Preuzmi">
@@ -156,6 +162,9 @@
                                                     <!-- Prikaži link ka Google Drive fajlu -->
                                                     <div class="alert alert-info">
                                                         <strong>Odobrena ponuda na Google Drive:</strong><br>
+                                                        @if($odobrenaPonuda->value)
+                                                            <p class="mb-2"><strong>Vrednost:</strong> {{ number_format($odobrenaPonuda->value, 2, ',', '.') }} RSD</p>
+                                                        @endif
                                                         <a href="https://drive.google.com/file/d/{{ $odobrenaPonuda->google_file_id }}/view" target="_blank" class="btn btn-primary btn-sm mt-2">
                                                             📄 Otvori dokument na Drive
                                                         </a>
@@ -173,6 +182,10 @@
                                                     <form action="{{ route('plan-ugovaranja.upload-document', $item->id) }}" method="POST" enctype="multipart/form-data" class="mb-3">
                                                         @csrf
                                                         <input type="hidden" name="type" value="odobrena_ponuda">
+                                                        <div class="mb-2">
+                                                            <label class="form-label mb-1"><small>Vrednost odobrene ponude (RSD)</small></label>
+                                                            <input type="number" step="0.01" name="value" class="form-control form-control-sm" placeholder="npr. 1500000.00" value="{{ $item->vrednost_radova }}">
+                                                        </div>
                                                         <div class="input-group">
                                                             <input type="file" name="document" class="form-control" required>
                                                             <button type="submit" class="btn btn-primary">Upload</button>
