@@ -122,10 +122,10 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/plan-ugovaranja-projekta/{project}', [PlanUgovaranjaController::class, 'index'])->name('plan-ugovaranja-projekta');
 
-    // Plan Ugovaranja Document Management
-    Route::post('/plan-ugovaranja/{plan}/upload-document', [PlanUgovaranjaController::class, 'uploadDocument'])->name('plan-ugovaranja.upload-document');
-    Route::get('/plan-ugovaranja/document/{file}/download', [PlanUgovaranjaController::class, 'downloadDocument'])->name('plan-ugovaranja.download-document');
-    Route::delete('/plan-ugovaranja/document/{file}', [PlanUgovaranjaController::class, 'deleteDocument'])->name('plan-ugovaranja.delete-document');
+    // Plan Ugovaranja Document Management - DEPRECATED: Koristi plan.files.upload za Google Drive upload
+    // Route::post('/plan-ugovaranja/{plan}/upload-document', [PlanUgovaranjaController::class, 'uploadDocument'])->name('plan-ugovaranja.upload-document');
+    // Route::get('/plan-ugovaranja/document/{file}/download', [PlanUgovaranjaController::class, 'downloadDocument'])->name('plan-ugovaranja.download-document');
+    // Route::delete('/plan-ugovaranja/document/{file}', [PlanUgovaranjaController::class, 'deleteDocument'])->name('plan-ugovaranja.delete-document');
 
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
 
