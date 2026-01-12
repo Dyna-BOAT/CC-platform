@@ -125,15 +125,15 @@
                                                             <td>{{ $file->created_at->format('d.m.Y H:i') }}</td>
                                                             <td>
                                                                 <a href="{{ route('plan-ugovaranja.download-document', $file->id) }}" class="btn btn-sm btn-success" title="Preuzmi">
-                                                                    ⬇️
+                                                                    Preuzmi
                                                                 </a>
-                                                                <form action="{{ route('plan-ugovaranja.delete-document', $file->id) }}" method="POST" style="display:inline;" onsubmit="return confirm('Obrisati fajl?')">
+                                                                <!-- <form action="{{ route('plan-ugovaranja.delete-document', $file->id) }}" method="POST" style="display:inline;" onsubmit="return confirm('Obrisati fajl?')">
                                                                     @csrf
                                                                     @method('DELETE')
                                                                     <button type="submit" class="btn btn-sm btn-danger" title="Obriši">
                                                                         🗑️
                                                                     </button>
-                                                                </form>
+                                                                </form> -->
                                                             </td>
                                                         </tr>
                                                         @empty
