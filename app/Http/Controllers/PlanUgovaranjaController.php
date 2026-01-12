@@ -319,9 +319,14 @@ class PlanUgovaranjaController extends Controller
                 $plan->update(['predlog_ugovaranja' => $fileName]);
             }
 
-            // Upload ugovora podizvodjaca
+            // Upload ugovora podizvodjaca - SAMO ZA RUKOVODIOCA PRAVNE SLUŽBE
             $ugovorFile = $request->file("items.$index.ugovor");
             if ($ugovorFile instanceof \Illuminate\Http\UploadedFile) {
+                // Provera autorizacije
+                if (!auth()->user()->hasAnyRole(['Rukovodilac pravne službe', 'admin'])) {
+                    return redirect()->back()->with('error', 'Nemate dozvolu za upload ovog dokumenta!');
+                }
+                
                 $timestamp = now()->format('Ymd_His');
                 $fileName = $timestamp . '_' . $ugovorFile->getClientOriginalName();
 
