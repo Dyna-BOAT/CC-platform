@@ -428,40 +428,71 @@ class PlanUgovaranjaController extends Controller
         $originalName = $file->getClientOriginalName();
         $filename = $timestamp . '_' . $originalName;
         
-        // Store file locally
-        $path = $file->storeAs('plan_ugovaranja_documents/' . $planId, $filename, 'public');
+        // Upload to Google Drive
+        $googleAuthController = new GoogleAuthController();
+        $driveFile = $googleAuthController->upload(
+            Project::find($plan->project_id),
+            new Request(),
+            $file,
+            $filename,
+            null,
+            'Ugovorne Ponude/Podizvođači'
+        );
         
-        // Create database record
-        \App\Models\PlanUgovaranjaFile::create([
-            'plan_ugovaranja_id' => $planId,
-            'type' => $request->type,
-            'filename' => $originalName,
-            'google_file_id' => $path, // We'll use this field to store local path
-        ]);
+        // Extract Google Drive ID from object
+        $googleFileId = is_object($driveFile) ? $driveFile->id : $driveFile;
+        
+        // Create or update database record (samo jedan fajl za odobrena_ponuda)
+        if ($request->type === 'odobrena_ponuda') {
+            \App\Models\PlanUgovaranjaFile::updateOrCreate(
+                [
+                    'plan_ugovaranja_id' => $planId,
+                    'type' => $request->type
+                ],
+                [
+                    'filename' => $originalName,
+                    'google_file_id' => $googleFileId
+                ]
+            );
+        } else {
+            // Za ponuda i analiza može biti više fajlova
+            \App\Models\PlanUgovaranjaFile::create([
+                'plan_ugovaranja_id' => $planId,
+                'type' => $request->type,
+                'filename' => $originalName,
+                'google_file_id' => $googleFileId,
+            ]);
+        }
 
-        return redirect()->back()->with('success', 'Dokument je uspešno uploadovan!');
+        return redirect()->back()->with('success', 'Dokument je uspešno uploadovan na Google Drive!');
     }
 
     public function downloadDocument($fileId)
     {
         $file = \App\Models\PlanUgovaranjaFile::findOrFail($fileId);
-        $path = storage_path('app/public/' . $file->google_file_id);
         
-        if (!file_exists($path)) {
-            return redirect()->back()->with('error', 'Fajl nije pronađen!');
+        // Redirect to Google Drive view link
+        if ($file->google_file_id) {
+            return redirect()->away('https://drive.google.com/file/d/' . $file->google_file_id . '/view');
         }
-
-        return response()->download($path, $file->filename);
+        
+        return redirect()->back()->with('error', 'Fajl nije pronađen na Google Drive!');
     }
 
     public function deleteDocument($fileId)
     {
         $file = \App\Models\PlanUgovaranjaFile::findOrFail($fileId);
         
-        // Delete physical file
-        $path = storage_path('app/public/' . $file->google_file_id);
-        if (file_exists($path)) {
-            unlink($path);
+        // Delete from Google Drive
+        if ($file->google_file_id) {
+            try {
+                $googleAuthController = new GoogleAuthController();
+                $plan = PlanUgovaranja::find($file->plan_ugovaranja_id);
+                $googleAuthController->deleteFile(Project::find($plan->project_id), $file->google_file_id);
+            } catch (\Exception $e) {
+                // Log error ali nastavi sa brisanjem iz baze
+                \Log::error('Google Drive delete failed: ' . $e->getMessage());
+            }
         }
         
         // Delete database record
