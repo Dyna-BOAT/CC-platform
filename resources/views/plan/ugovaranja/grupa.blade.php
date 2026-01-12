@@ -155,9 +155,9 @@
             <button type="button" class="btn btn-info btn-sm" data-bs-toggle="modal" data-bs-target="#documentsModal{{ $item->id }}">
                 📄 Dokumenta
             </button>
-            <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#uploadModal{{ $index }}">
+            <!-- <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#uploadModal{{ $index }}">
                 Upload fajlova
-            </button>
+            </button> -->
             <small>Verzija dinamike: {{ $item->verzija_dinamike_br ?? 'N/A' }}</small>
         </td>
     </tr>
