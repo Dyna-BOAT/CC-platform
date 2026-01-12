@@ -301,6 +301,17 @@ class GoogleAuthController extends Controller
             ]
         );
 
+        // Dodaj permisiju da fajl bude dostupan svima sa linkom
+        try {
+            $permission = new \Google\Service\Drive\Permission([
+                'type' => 'anyone',
+                'role' => 'reader',
+            ]);
+            $service->permissions->create($file->id, $permission);
+        } catch (\Exception $e) {
+            \Log::warning('Failed to set public permission on Google Drive file: ' . $e->getMessage());
+        }
+
         $structureFolder = StructureFolder::firstOrCreate(
             ['name' => basename($currentPath)],
             ['path' => $currentPath]
