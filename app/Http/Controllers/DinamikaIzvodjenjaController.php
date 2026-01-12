@@ -165,14 +165,28 @@ class DinamikaIzvodjenjaController extends Controller
                     ]);
                     
                     // Update samo polja iz Excel-a, čuva relacije i podatke iz forme
-                    $plan->update([
-                        'pocetak_ir' => $item->pocetak_ir,
-                        'kraj_ir' => $item->kraj_ir,
-                        'opis_radova' => $item->opis_radova,
-                        'vrednost_radova' => $item->vrednost_radova,
-                        'napomene' => $item->napomene,
-                        'verzija_dinamike_br' => $item->verzija_br + 1,
-                        // NE AŽURIRAJ - čuvaj relacije i podatke iz forme:
+                    $updateData = [];
+                    
+                    // Samo ažuriraj ako ima vrednost u Excel-u, inače čuva postojeću
+                    if ($item->pocetak_ir) {
+                        $updateData['pocetak_ir'] = $item->pocetak_ir;
+                    }
+                    if ($item->kraj_ir) {
+                        $updateData['kraj_ir'] = $item->kraj_ir;
+                    }
+                    if ($item->opis_radova) {
+                        $updateData['opis_radova'] = $item->opis_radova;
+                    }
+                    if ($item->vrednost_radova) {
+                        $updateData['vrednost_radova'] = $item->vrednost_radova;
+                    }
+                    if ($item->napomene) {
+                        $updateData['napomene'] = $item->napomene;
+                    }
+                    
+                    $updateData['verzija_dinamike_br'] = $item->verzija_br + 1;
+                    
+                    $plan->update($updateData);
                         // - kooperant (unešen kroz formu)
                         // - status (unešen kroz formu)
                         // - potpisivanje_ugovora (unešen kroz formu)
