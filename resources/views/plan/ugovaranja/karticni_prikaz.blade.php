@@ -31,13 +31,6 @@
 
         <form method="POST" action="{{ route('plan-ugovaranja.store') }}" enctype="multipart/form-data">
             @csrf
-            <div class="">
-                <div class="form-check btn ml-5" style="background-color: white; padding-left:20px;">
-                    <input type="checkbox" class="form-check-input" id="exportCheck" name="export" value="1">
-                    <label class="form-check-label" for="exportCheck">Preuzmi Excel</label>
-                </div>
-                <button type="submit" class="btn btn-warning ml-3">Sačuvaj</button>
-            </div>
 
             <div class="col-12" style="float:left; padding-left:10px; padding-right:10px;">
                 <table class="table table-bordered align-middle mt-3">
@@ -64,10 +57,20 @@
                     </tbody>
                 </table>
 
-                {{-- Modals (rendered after table, outside @foreach) --}}
-                @if(!$planUgovaranja->isEmpty())
-                    @foreach ($planUgovaranja as $index => $item)
-                        <!-- Modal za upravljanje dokumentima -->
+                <div class="mt-3 mb-3">
+                    <div class="form-check d-inline-block" style="background-color: white; padding:10px 20px; border:1px solid #ddd; border-radius:5px;">
+                        <input type="checkbox" class="form-check-input" id="exportCheck" name="export" value="1">
+                        <label class="form-check-label" for="exportCheck">Preuzmi Excel</label>
+                    </div>
+                    <button type="submit" class="btn btn-warning ml-3">Sačuvaj izmene</button>
+                </div>
+            </div>
+        </form>
+
+        {{-- Modals (rendered after form to avoid nested forms) --}}
+        @if(!$planUgovaranja->isEmpty())
+            @foreach ($planUgovaranja as $index => $item)
+                <!-- Modal za upravljanje dokumentima -->
                         <div class="modal fade" id="documentsModal{{ $item->id }}" tabindex="-1" aria-labelledby="documentsModalLabel{{ $item->id }}" aria-hidden="true">
                             <div class="modal-dialog modal-lg">
                                 <div class="modal-content">
@@ -327,8 +330,6 @@
                         </div>
                     @endforeach
                 @endif
-            </div>
-        </form>
     </div>
 </div>
 
