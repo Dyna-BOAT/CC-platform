@@ -148,47 +148,38 @@
                                             <!-- Odobrena Ponuda Tab -->
                                             <div class="tab-pane fade" id="odobrena{{ $item->id }}" role="tabpanel">
                                                 <h6>Odobrena Ponuda Dokumenta</h6>
-                                                <form action="{{ route('plan-ugovaranja.upload-document', $item->id) }}" method="POST" enctype="multipart/form-data" class="mb-3">
-                                                    @csrf
-                                                    <input type="hidden" name="type" value="odobrena_ponuda">
-                                                    <div class="input-group">
-                                                        <input type="file" name="document" class="form-control" required>
-                                                        <button type="submit" class="btn btn-primary">Upload</button>
+                                                @php
+                                                    $odobrenaPonuda = $item->files->where('type', 'odobrena_ponuda')->first();
+                                                @endphp
+                                                
+                                                @if($odobrenaPonuda && $odobrenaPonuda->google_file_id)
+                                                    <!-- Prikaži link ka Google Drive fajlu -->
+                                                    <div class="alert alert-info">
+                                                        <strong>Odobrena ponuda na Google Drive:</strong><br>
+                                                        <a href="https://drive.google.com/file/d/{{ $odobrenaPonuda->google_file_id }}/view" target="_blank" class="btn btn-primary btn-sm mt-2">
+                                                            📄 Otvori dokument na Drive
+                                                        </a>
+                                                        <p class="mb-0 mt-2"><small>Fajl: {{ $odobrenaPonuda->filename }} | Uploadovan: {{ $odobrenaPonuda->created_at->format('d.m.Y H:i') }}</small></p>
                                                     </div>
-                                                </form>
-                                                <table class="table table-sm table-bordered">
-                                                    <thead>
-                                                        <tr>
-                                                            <th>Naziv fajla</th>
-                                                            <th>Datum</th>
-                                                            <th style="width:100px;">Akcije</th>
-                                                        </tr>
-                                                    </thead>
-                                                    <tbody>
-                                                        @forelse($item->files->where('type', 'odobrena_ponuda') as $file)
-                                                        <tr>
-                                                            <td>{{ $file->filename }}</td>
-                                                            <td>{{ $file->created_at->format('d.m.Y H:i') }}</td>
-                                                            <td>
-                                                                <a href="{{ route('plan-ugovaranja.download-document', $file->id) }}" class="btn btn-sm btn-success" title="Preuzmi">
-                                                                    ⬇️
-                                                                </a>
-                                                                <form action="{{ route('plan-ugovaranja.delete-document', $file->id) }}" method="POST" style="display:inline;" onsubmit="return confirm('Obrisati fajl?')">
-                                                                    @csrf
-                                                                    @method('DELETE')
-                                                                    <button type="submit" class="btn btn-sm btn-danger" title="Obriši">
-                                                                        🗑️
-                                                                    </button>
-                                                                </form>
-                                                            </td>
-                                                        </tr>
-                                                        @empty
-                                                        <tr>
-                                                            <td colspan="3" class="text-center text-muted">Nema uploadovanih dokumenata</td>
-                                                        </tr>
-                                                        @endforelse
-                                                    </tbody>
-                                                </table>
+                                                    <form action="{{ route('plan-ugovaranja.delete-document', $odobrenaPonuda->id) }}" method="POST" onsubmit="return confirm('Obrisati fajl?')">
+                                                        @csrf
+                                                        @method('DELETE')
+                                                        <button type="submit" class="btn btn-danger btn-sm">
+                                                            🗑️ Obriši dokument
+                                                        </button>
+                                                    </form>
+                                                @else
+                                                    <!-- Upload forma -->
+                                                    <form action="{{ route('plan-ugovaranja.upload-document', $item->id) }}" method="POST" enctype="multipart/form-data" class="mb-3">
+                                                        @csrf
+                                                        <input type="hidden" name="type" value="odobrena_ponuda">
+                                                        <div class="input-group">
+                                                            <input type="file" name="document" class="form-control" required>
+                                                            <button type="submit" class="btn btn-primary">Upload</button>
+                                                        </div>
+                                                    </form>
+                                                    <p class="text-muted"><small>Nema uploadovane odobrene ponude.</small></p>
+                                                @endif
                                             </div>
 
                                             <!-- Analiza Tab -->
