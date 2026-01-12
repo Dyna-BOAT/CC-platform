@@ -259,16 +259,10 @@
                                             <div class="mb-3">
                                                 <label>Odobrena ponuda</label>
                                                 <input type="file" name="odobrena_ponuda" class="form-control">
-                                                @if($item->odobrenaPonudaFile()->exists())
-                                                    <a href="https://drive.google.com/file/d/{{ $item->odobrenaPonudaFile()->first()->google_file_id }}/view" target="_blank">Pogledaj trenutni fajl</a>
-                                                @endif
                                             </div>
                                             <div class="mb-3">
                                                 <label>Analiza</label>
                                                 <input type="file" name="analiza" class="form-control">
-                                                @if($item->analizaFile()->exists())
-                                                    <a href="https://drive.google.com/file/d/{{ $item->analizaFile()->first()->google_file_id }}/view" target="_blank">Pogledaj trenutni fajl</a>
-                                                @endif
                                             </div>
                                         </div>
                                         <div class="modal-footer">

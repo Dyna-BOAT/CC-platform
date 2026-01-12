@@ -18,11 +18,8 @@ class PlanUgovaranjaController extends Controller
 {
     public function uploadFiles(Request $request, PlanUgovaranja $plan)
     {
-        // $request->validate([
-        //     'odobrena_ponuda' => 'nullable|file',
-        //     'analiza' => 'nullable|file',
-        // ]);
         $googleAuthController = new GoogleAuthController();
+        
         if ($request->hasFile('odobrena_ponuda')) {
             $file = $request->file('odobrena_ponuda');
             if ($file instanceof \Illuminate\Http\UploadedFile) {
@@ -37,24 +34,39 @@ class PlanUgovaranjaController extends Controller
                     null,
                     'Ugovorne Ponude/Podizvođači'
                 );
+                
+                // Izvlači ID iz Google Drive objekta ako je objekat
+                $googleFileId = is_object($ugovor) ? $ugovor->id : $ugovor;
+                $plan->files()->updateOrCreate(
+                    ['type' => 'odobrena_ponuda'],
+                    ['filename' => $file->getClientOriginalName(), 'google_file_id' => $googleFileId]
+                );
             }
-            // Izvlači ID iz Google Drive objekta ako je objekat, inače koristi direktnu vrednost
-            $googleFileId = is_object($ugovor) ? $ugovor->id : $ugovor;
-            $plan->files()->updateOrCreate(
-                ['type' => 'odobrena_ponuda'],
-                ['filename' => $file->getClientOriginalName(), 'google_file_id' => $googleFileId]
-            );
         }
 
-        // if ($request->hasFile('analiza')) {
-        //     $file = $request->file('analiza');
-        //     $googleFileId = $this->uploadToGoogleDrive($file);
+        if ($request->hasFile('analiza')) {
+            $file = $request->file('analiza');
+            if ($file instanceof \Illuminate\Http\UploadedFile) {
+                $timestamp = now()->format('Ymd_His');
+                $fileName = $timestamp . '_' . $file->getClientOriginalName();
 
-        //     $plan->files()->updateOrCreate(
-        //         ['type' => 'analiza'],
-        //         ['filename' => $file->getClientOriginalName(), 'google_file_id' => $googleFileId]
-        //     );
-        // }
+                $analiza = $googleAuthController->upload(
+                    Project::find($plan->project_id),
+                    new Request(),
+                    $file,
+                    $fileName,
+                    null,
+                    'Ugovorne Ponude/Podizvođači'
+                );
+                
+                // Izvlači ID iz Google Drive objekta ako je objekat
+                $googleFileId = is_object($analiza) ? $analiza->id : $analiza;
+                $plan->files()->updateOrCreate(
+                    ['type' => 'analiza'],
+                    ['filename' => $file->getClientOriginalName(), 'google_file_id' => $googleFileId]
+                );
+            }
+        }
 
         return redirect()->back()->with('success', 'Fajlovi uspešno uploadovani.');
     }
