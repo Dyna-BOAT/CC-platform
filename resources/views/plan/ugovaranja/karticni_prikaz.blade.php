@@ -111,7 +111,7 @@
                                                     </div>
                                                     <div class="input-group">
                                                         <input type="file" name="document" class="form-control" required>
-                                                        <button type="submit" class="btn btn-primary">Upload</button>
+                                                        <button type="submit" class="btn btn-sm btn-warning btn-outline-dark">Sačuvaj</button>
                                                     </div>
                                                 </form>
                                                 <table class="table table-sm table-bordered">
@@ -203,7 +203,7 @@
                                                     <input type="hidden" name="type" value="analiza">
                                                     <div class="input-group">
                                                         <input type="file" name="document" class="form-control" required>
-                                                        <button type="submit" class="btn btn-primary">Upload</button>
+                                                        <button type="submit" class="btn btn-sm btn-primary">Sačuvaj</button>
                                                     </div>
                                                 </form>
                                                 <table class="table table-sm table-bordered">
@@ -270,7 +270,7 @@
                                             </div>
                                         </div>
                                         <div class="modal-footer">
-                                            <button type="submit" class="btn btn-primary">Upload</button>
+                                            <button type="submit" class="btn btn-sm btn-warning btn-outline-dark">Sačuvaj</button>
                                             <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
                                         </div>
                                     </div>
