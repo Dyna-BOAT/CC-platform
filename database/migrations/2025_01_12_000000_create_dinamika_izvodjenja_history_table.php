@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::create('dinamika_izvodjenja_history', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('plan_ugovaranja_id')->constrained('plan_ugovaranja')->onDelete('cascade');
+            $table->foreignId('plan_ugovaranja_id')->constrained('plan_ugovaranjas')->onDelete('cascade');
             $table->integer('verzija_br')->default(1);
             
             // Stare vrednosti (pre izmene)
