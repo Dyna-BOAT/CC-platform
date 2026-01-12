@@ -157,4 +157,9 @@ class PlanUgovaranja extends Model
     {
         return $this->files()->where('type', 'analiza')->latest();
     }
+
+    public function history()
+    {
+        return $this->hasMany(DinamikaIzvodjenjaHistory::class, 'plan_ugovaranja_id')->orderBy('created_at', 'desc');
+    }
 }

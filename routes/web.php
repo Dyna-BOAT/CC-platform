@@ -122,6 +122,9 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/plan-ugovaranja-projekta/{project}', [PlanUgovaranjaController::class, 'index'])->name('plan-ugovaranja-projekta');
 
+    // Plan Ugovaranja Timeline History
+    Route::get('/plan-ugovaranja/{plan}/timeline-history', [PlanUgovaranjaController::class, 'timelineHistory'])->name('plan-ugovaranja.timeline-history');
+
     // Plan Ugovaranja Document Management
     Route::post('/plan-ugovaranja/{plan}/upload-document', [PlanUgovaranjaController::class, 'uploadDocument'])->name('plan-ugovaranja.upload-document');
     Route::get('/plan-ugovaranja/document/{file}/download', [PlanUgovaranjaController::class, 'downloadDocument'])->name('plan-ugovaranja.download-document');

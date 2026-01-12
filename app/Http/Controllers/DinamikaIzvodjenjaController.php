@@ -146,7 +146,25 @@ class DinamikaIzvodjenjaController extends Controller
                     ->where('pozicija_radova_id', $item->pozicija_radova_id)
                     ->first();
                 if ($plan) {
-                    // Update postojećeg plana
+                    // Sačuvaj stare vrednosti za istoriju pre nego što ažuriraš
+                    \App\Models\DinamikaIzvodjenjaHistory::create([
+                        'plan_ugovaranja_id' => $plan->id,
+                        'verzija_br' => $verzija,
+                        'pocetak_ir_old' => $plan->pocetak_ir,
+                        'kraj_ir_old' => $plan->kraj_ir,
+                        'opis_radova_old' => $plan->opis_radova,
+                        'vrednost_radova_old' => $plan->vrednost_radova,
+                        'napomene_old' => $plan->napomene,
+                        'pocetak_ir_new' => $item->pocetak_ir,
+                        'kraj_ir_new' => $item->kraj_ir,
+                        'opis_radova_new' => $item->opis_radova,
+                        'vrednost_radova_new' => $item->vrednost_radova,
+                        'napomene_new' => $item->napomene,
+                        'change_type' => 'import',
+                        'user_id' => Auth::id(),
+                    ]);
+                    
+                    // Update samo polja iz Excel-a, čuva relacije i podatke iz forme
                     $plan->update([
                         'pocetak_ir' => $item->pocetak_ir,
                         'kraj_ir' => $item->kraj_ir,
@@ -154,6 +172,14 @@ class DinamikaIzvodjenjaController extends Controller
                         'vrednost_radova' => $item->vrednost_radova,
                         'napomene' => $item->napomene,
                         'verzija_dinamike_br' => $item->verzija_br + 1,
+                        // NE AŽURIRAJ - čuvaj relacije i podatke iz forme:
+                        // - kooperant (unešen kroz formu)
+                        // - status (unešen kroz formu)
+                        // - potpisivanje_ugovora (unešen kroz formu)
+                        // - krajnji_datum_odobrenje_podizvodjaca (unešen kroz formu)
+                        // - angazovanje (unešen kroz formu)
+                        // - odobrena_ponuda_id (sačuvana relacija)
+                        // - files (dokumenta - sačuvana relacija)
                     ]);
                 } else {
                     PlanUgovaranja::create([
@@ -170,6 +196,7 @@ class DinamikaIzvodjenjaController extends Controller
                         'user_id' => Auth::id(),
                         'tender_id' => $request->tender_id ?? null,
                     ]);
+                    // Za nove stavke nema istorije (nema "starih" vrednosti)
                 }
             } catch (Throwable $e) {
                 dd($e);

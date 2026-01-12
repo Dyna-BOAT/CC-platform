@@ -500,4 +500,17 @@ class PlanUgovaranjaController extends Controller
 
         return redirect()->back()->with('success', 'Dokument je uspešno obrisan!');
     }
+
+    /**
+     * Prikaži timeline izmena za plan ugovaranja
+     */
+    public function timelineHistory($planId)
+    {
+        $plan = PlanUgovaranja::with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova'])->findOrFail($planId);
+        
+        // Dobij sve izmene sortirane po vremenu kreiranja (od najstarije do najnovije)
+        $history = $plan->history()->orderBy('created_at', 'asc')->get();
+
+        return view('plan.ugovaranja.timeline-history', compact('plan', 'history'));
+    }
 }
