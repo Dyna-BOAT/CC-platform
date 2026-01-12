@@ -26,7 +26,7 @@
         </div>
     </form>
 </div>
-<div class="mb-3 col-md-6 pl-6" style="background-color: #eece77ff;">
+<div class="mb-3 col-md-6 pl-6" style="background-color: whitesmoke;">
     <label class="form-label"><b>Uvezi podatke iz Dinamike Izvođenja</b></label><br />
     <form action="{{ route('dinamika.import') }}" method="POST" enctype="multipart/form-data" class="d-flex flex-wrap align-items-center gap-2">
     <form action="{{ route('dinamika.import') }}" method="POST" enctype="multipart/form-data" class="d-flex flex-wrap align-items-center gap-2">

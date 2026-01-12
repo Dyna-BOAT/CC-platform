@@ -34,11 +34,11 @@
 
             <div class="col-12" style="float:left; padding-left:10px; padding-right:10px;">
                 <div class="mb-3">
-                    <div class="form-check d-inline-block" style="background-color: white; padding:10px 20px; border:1px solid #ddd; border-radius:5px;">
+                    <div class="form-check d-inline-block" style="background-color: white; padding:5px 35px; border:1px solid #ddd; border-radius:5px;">
                         <input type="checkbox" class="form-check-input" id="exportCheck" name="export" value="1">
                         <label class="form-check-label" for="exportCheck">Preuzmi Excel</label>
                     </div>
-                    <button type="submit" class="btn btn-warning ml-3">Sačuvaj izmene</button>
+                    <button type="submit" class="btn btn-sm btn-warning ml-3">Sačuvaj izmene</button>
                 </div>
 
                 <table class="table table-bordered align-middle mt-3">
@@ -161,13 +161,13 @@
                                                         </a>
                                                         <p class="mb-0 mt-2"><small>Fajl: {{ $odobrenaPonuda->filename }} | Uploadovan: {{ $odobrenaPonuda->created_at->format('d.m.Y H:i') }}</small></p>
                                                     </div>
-                                                    <form action="{{ route('plan-ugovaranja.delete-document', $odobrenaPonuda->id) }}" method="POST" onsubmit="return confirm('Obrisati fajl?')">
+                                                    <!-- <form action="{{ route('plan-ugovaranja.delete-document', $odobrenaPonuda->id) }}" method="POST" onsubmit="return confirm('Obrisati fajl?')">
                                                         @csrf
                                                         @method('DELETE')
                                                         <button type="submit" class="btn btn-danger btn-sm">
                                                             🗑️ Obriši dokument
                                                         </button>
-                                                    </form>
+                                                    </form> -->
                                                 @else
                                                     <!-- Upload forma -->
                                                     <form action="{{ route('plan-ugovaranja.upload-document', $item->id) }}" method="POST" enctype="multipart/form-data" class="mb-3">
