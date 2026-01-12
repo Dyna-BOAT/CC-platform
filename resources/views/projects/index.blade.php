@@ -58,7 +58,7 @@
                     @if(auth()->user()->hasAnyRole(['admin','superadmin', 'izvrsni direktor', 'tehnicki direktor',
                     'direktor', 'Project Manager', 'Rukovodilac pravne službe']))
                     <a href="{{ route('ugovor-investitor', $project) }}" class="btn btn-outline-dark btn-sm">
-                        <small>Ugovor (inventitor)</small></a>
+                        <small>Ugovor (investitor)</small></a>
                     @endif
                     <!-- Plan ugovaranja -->
                     @if(auth()->user()->hasAnyRole([
