@@ -53,7 +53,7 @@ class DinamikaIzvodjenjaHistory extends Model
     /**
      * Provera da li se polje promenilo
      */
-    public function hasChanges()
+    public function hasFieldChanges()
     {
         return $this->pocetak_ir_old !== $this->pocetak_ir_new ||
                $this->kraj_ir_old !== $this->kraj_ir_new ||
