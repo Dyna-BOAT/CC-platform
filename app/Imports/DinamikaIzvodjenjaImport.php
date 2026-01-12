@@ -19,8 +19,6 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
         $this->extra = $extra;
     }
 
-
-
     public function model(array $row)
     {
         //  if (!preg_match('/^\d+\.\d+\.\d+\.(?:[a-zA-Z])?$/', $row['sifra'])) return null;
@@ -62,12 +60,34 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
             return null;
         }
         // Format datuma iz Excela
-        $planirani_pocetak = isset($row['start'])
-            ? Carbon::createFromTimestamp(strtotime('1900-01-01') + ($row['start'] - 2) * 86400)->format('Y-m-d')
-            : null;
-        $planirani_kraj = isset($row['finish'])
-            ? Carbon::createFromTimestamp(strtotime('1900-01-01') + ($row['finish'] - 2) * 86400)->format('Y-m-d')
-            : null;
+        $planirani_pocetak = null;
+        $planirani_kraj = null;
+        
+        if (isset($row['start']) && !empty($row['start'])) {
+            try {
+                $startValue = is_numeric($row['start']) ? (int)$row['start'] : strtotime($row['start']);
+                if ($startValue) {
+                    $planirani_pocetak = is_numeric($row['start']) 
+                        ? Carbon::createFromTimestamp(strtotime('1900-01-01') + ($startValue - 2) * 86400)->format('Y-m-d')
+                        : Carbon::parse($row['start'])->format('Y-m-d');
+                }
+            } catch (\Exception $e) {
+                $planirani_pocetak = null;
+            }
+        }
+        
+        if (isset($row['finish']) && !empty($row['finish'])) {
+            try {
+                $finishValue = is_numeric($row['finish']) ? (int)$row['finish'] : strtotime($row['finish']);
+                if ($finishValue) {
+                    $planirani_kraj = is_numeric($row['finish'])
+                        ? Carbon::createFromTimestamp(strtotime('1900-01-01') + ($finishValue - 2) * 86400)->format('Y-m-d')
+                        : Carbon::parse($row['finish'])->format('Y-m-d');
+                }
+            } catch (\Exception $e) {
+                $planirani_kraj = null;
+            }
+        }
 
         return DinamikaIzvodjenja::create([
             'project_id' => $this->extra['project_id'] ?? null,
