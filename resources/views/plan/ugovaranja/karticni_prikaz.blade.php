@@ -64,14 +64,6 @@
                         @endif
                     </tbody>
                 </table>
-
-                <div class="mt-3 mb-3">
-                    <div class="form-check d-inline-block" style="background-color: white; padding:10px 20px; border:1px solid #ddd; border-radius:5px;">
-                        <input type="checkbox" class="form-check-input" id="exportCheck" name="export" value="1">
-                        <label class="form-check-label" for="exportCheck">Preuzmi Excel</label>
-                    </div>
-                    <button type="submit" class="btn btn-warning ml-3">Sačuvaj izmene</button>
-                </div>
             </div>
         </form>
 
