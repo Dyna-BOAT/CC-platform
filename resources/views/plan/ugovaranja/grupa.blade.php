@@ -158,7 +158,7 @@
             <!-- <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#uploadModal{{ $index }}">
                 Upload fajlova
             </button> -->
-            <a href="{{ route('plan-ugovaranja.timeline-history', $item->id) }}" class="btn btn-info btn-sm btn-outline-dark">
+            <a href="{{ route('plan-ugovaranja.timeline-history', $item->id) }}" class="btn btn-secondery btn-sm btn-outline-dark">
                 📜 Istorija izmena
             </a>
             <small>Verzija dinamike: {{ $item->verzija_dinamike_br ?? 'N/A' }}</small>
