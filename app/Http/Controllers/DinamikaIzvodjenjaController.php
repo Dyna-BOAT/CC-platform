@@ -187,14 +187,14 @@ class DinamikaIzvodjenjaController extends Controller
                     $updateData['verzija_dinamike_br'] = $item->verzija_br + 1;
                     
                     $plan->update($updateData);
-                        // - kooperant (unešen kroz formu)
-                        // - status (unešen kroz formu)
-                        // - potpisivanje_ugovora (unešen kroz formu)
-                        // - krajnji_datum_odobrenje_podizvodjaca (unešen kroz formu)
-                        // - angazovanje (unešen kroz formu)
-                        // - odobrena_ponuda_id (sačuvana relacija)
-                        // - files (dokumenta - sačuvana relacija)
-                    ]);
+                    // NE AŽURIRAJ - čuvaj relacije i podatke iz forme:
+                    // - kooperant (unešen kroz formu)
+                    // - status (unešen kroz formu)
+                    // - potpisivanje_ugovora (unešen kroz formu)
+                    // - krajnji_datum_odobrenje_podizvodjaca (unešen kroz formu)
+                    // - angazovanje (unešen kroz formu)
+                    // - odobrena_ponuda_id (sačuvana relacija)
+                    // - files (dokumenta - sačuvana relacija)
                 } else {
                     PlanUgovaranja::create([
                         'project_id' => $item->project_id,

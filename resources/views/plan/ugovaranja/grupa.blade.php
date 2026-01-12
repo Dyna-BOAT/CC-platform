@@ -5,22 +5,22 @@
     <td>
         <small>Grupa radova</small>
         <input type="text" name="items[{{ $index }}][grupa_radova]" class="form-control form-control-sm" 
-        value="{{ $item->grupaRadova->naziv ?? '' }}" readonly>
+        value="{{ $item->grupaRadova->naziv ?? '' }}" disabled>
     </td>
         <td>
             <small>Vrsta radova</small>
             <input type="text" name="items[{{ $index }}][vrsta_radova]" class="form-control form-control-sm" 
-            value="{{ $item->vrstaRadova->naziv ?? '' }}" readonly>
+            value="{{ $item->vrstaRadova->naziv ?? '' }}" disabled>
         </td>
         <td>
             <small>Pozicija radova</small>
             <input type="text" name="items[{{ $index }}][pozicija_radova]" class="form-control form-control-sm" 
-            value="{{ $item->pozicijaRadova->naziv ?? '' }}" readonly>
+            value="{{ $item->pozicijaRadova->naziv ?? '' }}" disabled>
         </td>
         <td>
             <small>Opis radova</small>
             <input type="text" name="items[{{ $index }}][opis_radova]" class="form-control form-control-sm" 
-            value="{{ $item->opis_radova ?? '' }}" readonly>
+            value="{{ $item->opis_radova ?? '' }}" disabled>
         </td>
         <!-- <td>
             <small>Vrsta obračuna</small>
