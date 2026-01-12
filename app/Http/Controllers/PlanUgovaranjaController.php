@@ -38,7 +38,8 @@ class PlanUgovaranjaController extends Controller
                     'Ugovorne Ponude/Podizvođači'
                 );
             }
-            $googleFileId = $ugovor;
+            // Izvlači ID iz Google Drive objekta ako je objekat, inače koristi direktnu vrednost
+            $googleFileId = is_object($ugovor) ? $ugovor->id : $ugovor;
             $plan->files()->updateOrCreate(
                 ['type' => 'odobrena_ponuda'],
                 ['filename' => $file->getClientOriginalName(), 'google_file_id' => $googleFileId]
