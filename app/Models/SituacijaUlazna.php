@@ -18,6 +18,7 @@ class SituacijaUlazna extends Model
         'valuta',
         'procenat_izvedenih_radova',
         'project_id',
+        'kooperant_id',
         'grupa_radova_id',
         'vrsta_radova_id',
         'pozicija_radova_id',

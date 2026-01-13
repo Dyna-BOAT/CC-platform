@@ -12,10 +12,10 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('situacija_ulazna', function (Blueprint $table) {
-            $table->date('datum_izdavanja')->nullable()->after('datum');
-            $table->date('datum_naplate')->nullable()->after('datum_izdavanja');
-            $table->string('valuta')->default('RSD')->after('datum_naplate');
-            $table->decimal('procenat_izvedenih_radova', 5, 2)->nullable()->after('valuta');
+            $table->date('datum_izdavanja')->nullable();
+            $table->date('datum_naplate')->nullable();
+            $table->string('valuta')->default('RSD');
+            $table->decimal('procenat_izvedenih_radova', 5, 2)->nullable();
         });
     }
 

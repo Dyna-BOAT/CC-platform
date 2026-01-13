@@ -181,6 +181,9 @@
                 <th>Datum</th>
                 <th>Naziv</th>
                 <th>Kooperant</th>
+                <th>% Radova</th>
+                <th>Datum naplate</th>
+                <th>Valuta</th>
                 <th>Kategorija</th>
                 <th>Dokument</th>
             </tr>
@@ -188,9 +191,12 @@
         <tbody>
             @forelse($situacije as $s)
             <tr>
-                <td>{{ $s->datum }}</td>
+                <td>{{ $s->datum?->format('d.m.Y') ?? 'N/A' }}</td>
                 <td>{{ $s->naziv }}</td>
-                <td>{{ $s->kooperant?->naziv }}</td>
+                <td>{{ $s->kooperant?->naziv ?? 'N/A' }}</td>
+                <td>{{ $s->procenat_izvedenih_radova ? $s->procenat_izvedenih_radova . '%' : 'N/A' }}</td>
+                <td>{{ $s->datum_naplate?->format('d.m.Y') ?? 'N/A' }}</td>
+                <td>{{ $s->valuta ?? 'RSD' }}</td>
                 <td>
                     {{ $s->grupaRadova?->naziv ?? '' }}
                     / {{ $s->vrstaRadova?->naziv ?? '' }}

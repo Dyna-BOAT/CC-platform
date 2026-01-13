@@ -9,6 +9,8 @@ use App\Models\SituacijaUlazna;
 use App\Models\Project;
 use App\Models\PlanUgovaranja;
 use App\Models\PoslovniPartner;
+use Illuminate\Support\Facades\Schema;
+use App\Models\PoslovniPartner;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
@@ -62,7 +64,13 @@ class SituacijaUlaznaController extends Controller
         }
 
         if ($request->filled('kooperant')) {
-            $query->where('kooperant_id', $request->kooperant);
+            // Privremeno: ako kooperant_id kolona ne postoji, pokušaj sa kooperant tekstom
+            $kooperant = \App\Models\PoslovniPartner::find($request->kooperant);
+            if ($kooperant && Schema::hasColumn('situacija_ulazna', 'kooperant_id')) {
+                $query->where('kooperant_id', $request->kooperant);
+            } elseif ($kooperant) {
+                $query->where('kooperant', $kooperant->naziv);
+            }
         }
 
         if ($request->filled('datum')) {
