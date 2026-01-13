@@ -26,26 +26,20 @@ class KategorijeRadovaController extends Controller
         return response()->json($vrste);
     }
 
-    public function searchPozicije(Request $request)
+    public function searchPozicije($vrstaId, Request $request)
     {
-        $q = $request->query('q');
-        $vrste = $request->query('vrste'); // ids, npr. "3,4"
-        $vrsteIds = explode(',', $vrste);
-
-        $pozicije = PozicijaRadova::whereIn('vrsta_radova_id', $vrsteIds)
-            ->where(function ($query) use ($q) {
-                $query->where('opis', 'like', "%$q%")
-                    ->orWhere('sifra', 'like', "%$q%");
-            })->get();
+        $pozicije = PozicijaRadova::where('vrsta_radova_id', $vrstaId)
+            ->orderBy('naziv')
+            ->get();
 
         return response()->json($pozicije);
     }
 
-    public function searchPodpozicije(Request $request)
+    public function searchPodpozicije($pozicijaId, Request $request)
     {
-        $pozicijaId = $request->query('pozicija_id');
-        
-        $podpozicije = PodpozicijaRadova::where('pozicija_radova_id', $pozicijaId)->get();
+        $podpozicije = PodpozicijaRadova::where('pozicija_radova_id', $pozicijaId)
+            ->orderBy('naziv')
+            ->get();
 
         return response()->json($podpozicije);
     }

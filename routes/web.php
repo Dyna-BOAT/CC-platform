@@ -287,8 +287,8 @@ Route::post('/plan/set-odobrena', [PlanUgovaranjaController::class, 'setOdobrena
 
 Route::get('/ajax/search-grupa', [KategorijeRadovaController::class, 'searchGrupa']);
 Route::get('/ajax/vrste-radova/{grupaId}', [KategorijeRadovaController::class, 'searchVrsteByGrupa']);
-Route::get('/ajax/pozicije-radova', [KategorijeRadovaController::class, 'searchPozicije']);
-Route::get('/ajax/podpozicije-radova', [KategorijeRadovaController::class, 'searchPodpozicije']);
+Route::get('/ajax/pozicije-radova/{vrstaId}', [KategorijeRadovaController::class, 'searchPozicije']);
+Route::get('/ajax/podpozicije-radova/{pozicijaId}', [KategorijeRadovaController::class, 'searchPodpozicije']);
 
 Route::get('/anex-ugovor-investitor/{projectId}', [AnexUgovorInvestitorController::class, 'edit'])->name('anex-ugovor-investitor');
 Route::post('/anex-ugovor-investitor-post', [AnexUgovorInvestitorController::class, 'update'])->name('anex-ugovor-investitor.update');
