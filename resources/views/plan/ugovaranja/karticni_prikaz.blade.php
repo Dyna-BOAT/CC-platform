@@ -38,11 +38,11 @@
                         <input type="checkbox" class="form-check-input" id="exportCheck" name="export" value="1">
                         <label class="form-check-label" for="exportCheck">Preuzmi Excel</label>
                     </div>
-                    <button type="submit" class="btn btn-sm btn-warning btn-outline-dark ml-3">Sačuvaj izmene</button>
+                    <button type="submit" class="btn btn-sm btn-outline-dark ml-3">Sačuvaj izmene</button>
                     <a href="{{ route('plan-ugovaranja.gantt-view', $project) }}" class="btn btn-sm btn-info ml-2">
                         📊 Gantt prikaz
                     </a>
-                    <a href="{{ route('plan-ugovaranja.analiza-pokrivanja', $project) }}" class="btn btn-sm btn-warning btn-outline-dark ml-2">
+                    <a href="{{ route('plan-ugovaranja.analiza-pokrivanja', $project) }}" class="btn btn-sm btn-outline-dark ml-2">
                         📈 Analiza pokrivanja
                     </a>
                 </div>
