@@ -7,7 +7,7 @@
         <div class="col-12">
             <div class="d-flex justify-content-between align-items-center">
                 <h2>📋 Analiza pokrivanja ugovorenih grupa radova</h2>
-                <a href="{{ route('plan.ugovaranja.karticni_prikaz', $project) }}" class="btn btn-secondary">
+                <a href="{{ route('plan-ugovaranja-projekta', $project) }}" class="btn btn-secondary">
                     ← Nazad na kartični prikaz
                 </a>
             </div>
