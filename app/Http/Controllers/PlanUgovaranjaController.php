@@ -576,4 +576,78 @@ class PlanUgovaranjaController extends Controller
         }
 
         return view('plan.ugovaranja.gantt-view', compact('project', 'ugovor', 'planItems', 'minDate', 'maxDate'));
-    }}
+    }
+
+    /**
+     * Analiza pokrivanja ugovora - uporedi ugovorene grupe sa planom i dinamikom
+     */
+    public function analizaPokrivanja(Project $project)
+    {
+        $ugovor = $project->ugovorInvestitora()->with(['grupeRadova'])->first();
+        
+        if (!$ugovor) {
+            return redirect()->back()->with('error', 'Projekat nema ugovor sa investitorom.');
+        }
+
+        // Dobavi ugovorene grupe sa pivot podacima
+        $ugovoreneGrupe = $ugovor->grupeRadova()
+            ->withPivot(['vrsta_radova_id', 'napomena'])
+            ->get();
+
+        // Dobavi plan ugovaranja sa grupama
+        $planUgovaranja = PlanUgovaranja::with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova'])
+            ->where('project_id', $project->id)
+            ->get();
+
+        // Grupiši po grupi radova
+        $planPoGrupi = $planUgovaranja->groupBy('grupa_radova_id');
+
+        // Dobavi dinamiku izvođenja
+        $dinamika = \App\Models\DinamikaIzvodjenja::with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova'])
+            ->where('project_id', $project->id)
+            ->get();
+
+        $dinamikaPoGrupi = $dinamika->groupBy('grupa_radova_id');
+
+        // Kreiraj strukturu za analizu
+        $analiza = [];
+
+        foreach ($ugovoreneGrupe as $grupa) {
+            $grupaId = $grupa->id;
+            $vrstaId = $grupa->pivot->vrsta_radova_id;
+
+            $planStavke = $planPoGrupi->get($grupaId, collect());
+            $dinamikaStavke = $dinamikaPoGrupi->get($grupaId, collect());
+
+            // Izračunaj vrednosti
+            $ugovorenaVrednost = $ugovor->vrednost_ugovora; // Ukupna vrednost
+            $planiranaVrednost = $planStavke->sum('vrednost_radova');
+            $dinamikaVrednost = $dinamikaStavke->sum('vrednost_radova');
+
+            $analiza[] = [
+                'grupa' => $grupa,
+                'ugovorena_vrsta_id' => $vrstaId,
+                'plan_stavke' => $planStavke,
+                'dinamika_stavke' => $dinamikaStavke,
+                'vrednost_ugovoreno' => $ugovorenaVrednost,
+                'vrednost_plan' => $planiranaVrednost,
+                'vrednost_dinamika' => $dinamikaVrednost,
+                'broj_plan' => $planStavke->count(),
+                'broj_dinamika' => $dinamikaStavke->count(),
+            ];
+        }
+
+        // Pronađi stavke koje nisu u ugovoru
+        $grupeUUgovoru = $ugovoreneGrupe->pluck('id')->toArray();
+        $planBezUgovora = $planUgovaranja->whereNotIn('grupa_radova_id', $grupeUUgovoru);
+        $dinamikaBezUgovora = $dinamika->whereNotIn('grupa_radova_id', $grupeUUgovoru);
+
+        return view('plan.ugovaranja.analiza-pokrivanja', compact(
+            'project',
+            'ugovor',
+            'analiza',
+            'planBezUgovora',
+            'dinamikaBezUgovora'
+        ));
+    }
+}

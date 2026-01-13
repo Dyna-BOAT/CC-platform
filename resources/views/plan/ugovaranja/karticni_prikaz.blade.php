@@ -42,6 +42,9 @@
                     <a href="{{ route('plan-ugovaranja.gantt-view', $project) }}" class="btn btn-sm btn-info ml-2">
                         📊 Gantt prikaz
                     </a>
+                    <a href="{{ route('plan-ugovaranja.analiza-pokrivanja', $project) }}" class="btn btn-sm btn-success ml-2">
+                        📈 Analiza pokrivanja
+                    </a>
                 </div>
 
                 <table class="table table-bordered align-middle mt-3">
