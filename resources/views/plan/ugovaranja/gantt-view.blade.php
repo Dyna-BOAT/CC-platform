@@ -310,16 +310,20 @@
                                         $diffKraj = 0;
                                         
                                         if ($historyCount > 0) {
+                                            // Uzmi prvu verziju iz historije
                                             $firstHistory = $item->history->sortBy('verzija_br')->first();
-                                            $firstData = json_decode($firstHistory->data_after, true);
-                                            if (isset($firstData['pocetak_ir'])) {
-                                                $firstPocetak = \Carbon\Carbon::parse($firstData['pocetak_ir']);
-                                                $diffPocetak = $pocetakDate->diffInDays($firstPocetak, false);
+                                            
+                                            // Ako postoji pocetak_ir_new u prvoj verziji, to je prvi unos
+                                            if ($firstHistory->pocetak_ir_new) {
+                                                $firstPocetak = \Carbon\Carbon::parse($firstHistory->pocetak_ir_new);
                                             }
-                                            if (isset($firstData['kraj_ir'])) {
-                                                $firstKraj = \Carbon\Carbon::parse($firstData['kraj_ir']);
-                                                $diffKraj = $krajDate->diffInDays($firstKraj, false);
+                                            if ($firstHistory->kraj_ir_new) {
+                                                $firstKraj = \Carbon\Carbon::parse($firstHistory->kraj_ir_new);
                                             }
+                                            
+                                            // Izračunaj razliku između trenutne i prve verzije
+                                            $diffPocetak = $pocetakDate->diffInDays($firstPocetak, false);
+                                            $diffKraj = $krajDate->diffInDays($firstKraj, false);
                                         }
                                         
                                         // Odstupanje od ugovora
