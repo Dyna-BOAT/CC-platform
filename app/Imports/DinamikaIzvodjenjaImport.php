@@ -59,20 +59,20 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
         if (!$pozicija_id && !$vrsta_id && !$grupa_id) {
             return null;
         }
-        // Format datuma iz Excela
-        $planirani_pocetak = null;
-        $planirani_kraj = null;
+        // Format datuma iz Excela - čuvamo u pocetak_ir i kraj_ir
+        $pocetak_ir = null;
+        $kraj_ir = null;
         
         if (isset($row['start']) && !empty($row['start'])) {
             try {
                 $startValue = is_numeric($row['start']) ? (int)$row['start'] : strtotime($row['start']);
                 if ($startValue) {
-                    $planirani_pocetak = is_numeric($row['start']) 
+                    $pocetak_ir = is_numeric($row['start']) 
                         ? Carbon::createFromTimestamp(strtotime('1900-01-01') + ($startValue - 2) * 86400)->format('Y-m-d')
                         : Carbon::parse($row['start'])->format('Y-m-d');
                 }
             } catch (\Exception $e) {
-                $planirani_pocetak = null;
+                $pocetak_ir = null;
             }
         }
         
@@ -80,12 +80,12 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
             try {
                 $finishValue = is_numeric($row['finish']) ? (int)$row['finish'] : strtotime($row['finish']);
                 if ($finishValue) {
-                    $planirani_kraj = is_numeric($row['finish'])
+                    $kraj_ir = is_numeric($row['finish'])
                         ? Carbon::createFromTimestamp(strtotime('1900-01-01') + ($finishValue - 2) * 86400)->format('Y-m-d')
                         : Carbon::parse($row['finish'])->format('Y-m-d');
                 }
             } catch (\Exception $e) {
-                $planirani_kraj = null;
+                $kraj_ir = null;
             }
         }
 
@@ -97,11 +97,11 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
             'grupa_radova_id' => $grupa_id,
             'vrsta_radova_id' => $vrsta_id,
             'pozicija_radova_id' => $pozicija_id,
-            'opis' => $row['activity'] ?? null,
-            'planirani_pocetak' => $planirani_pocetak,
-            'planirani_kraj' => $planirani_kraj,
+            'opis_radova' => $row['activity'] ?? null,
+            'pocetak_ir' => $pocetak_ir,
+            'kraj_ir' => $kraj_ir,
             'napomene' => $row['duration'] ?? null,
-            'vrednost_radova' => null,
+            'planirana_vrednost_radova' => null,
             'verzija_br' => ($this->extra['verzija_br'] ?? 0) + 1,
         ]);
 
