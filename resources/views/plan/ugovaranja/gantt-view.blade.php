@@ -25,21 +25,39 @@
             <div class="card mb-4">
                 <div class="card-body">
                     <div class="row">
-                        <div class="col-md-4">
+                        <div class="col-md-3">
                             <strong>Početak projekta:</strong> {{ $minDate ? $minDate->format('d.m.Y') : 'N/A' }}
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-3">
                             <strong>Kraj projekta:</strong> {{ $maxDate ? $maxDate->format('d.m.Y') : 'N/A' }}
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-3">
                             <strong>Ukupno trajanje:</strong> {{ $totalDays }} dana
                         </div>
-                    </div>
-                    <div class="row mt-2">
-                        <div class="col-md-12">
+                        <div class="col-md-3">
                             <strong>Broj aktivnosti:</strong> {{ $planItems->count() }}
                         </div>
                     </div>
+                    @if($ugovor && $ugovor->pocetak && $ugovor->kraj)
+                        <div class="row mt-3 pt-3 border-top">
+                            <div class="col-md-12">
+                                <h6 class="mb-2">📋 Ugovoreni datumi (bazna linija):</h6>
+                            </div>
+                            <div class="col-md-4">
+                                <strong>Ugovoreni početak:</strong> <span class="text-primary">{{ \Carbon\Carbon::parse($ugovor->pocetak)->format('d.m.Y') }}</span>
+                            </div>
+                            <div class="col-md-4">
+                                <strong>Ugovoreni kraj:</strong> <span class="text-primary">{{ \Carbon\Carbon::parse($ugovor->kraj)->format('d.m.Y') }}</span>
+                            </div>
+                            <div class="col-md-4">
+                                <strong>Ugovoreno trajanje:</strong> {{ \Carbon\Carbon::parse($ugovor->pocetak)->diffInDays(\Carbon\Carbon::parse($ugovor->kraj)) }} dana
+                            </div>
+                        </div>
+                    @else
+                        <div class="alert alert-warning mt-3 mb-0">
+                            <small>⚠️ Projekat nema definisan ugovor sa investitorom ili ugovoreni datumi nisu postavljeni</small>
+                        </div>
+                    @endif
                 </div>
             </div>
 
@@ -62,6 +80,36 @@
                                 </tr>
                             </thead>
                             <tbody>
+                                @if($ugovor && $ugovor->pocetak && $ugovor->kraj)
+                                    @php
+                                        $ugovorPocetak = \Carbon\Carbon::parse($ugovor->pocetak);
+                                        $ugovorKraj = \Carbon\Carbon::parse($ugovor->kraj);
+                                        $ugovorTrajanje = $ugovorKraj->diffInDays($ugovorPocetak);
+                                        $ugovorLeftPercent = ($ugovorPocetak->diffInDays($minDate) / $totalDays) * 100;
+                                        $ugovorWidthPercent = ($ugovorTrajanje / $totalDays) * 100;
+                                    @endphp
+                                    <tr style="background-color: #e3f2fd;">
+                                        <td colspan="5" style="position: sticky; left: 0; background: #e3f2fd; z-index: 5;">
+                                            <strong class="text-primary">📋 UGOVORENA BAZNA LINIJA</strong><br>
+                                            <small class="text-muted">Planirani datumi iz ugovora sa investitorom</small>
+                                        </td>
+                                        <td>
+                                            <div style="position: relative; height: 40px; background: #f8f9fa; border-radius: 3px;">
+                                                <div style="position: absolute; left: {{ $ugovorLeftPercent }}%; width: {{ $ugovorWidthPercent }}%; height: 30px; background: linear-gradient(135deg, #2196F3 25%, transparent 25%, transparent 50%, #2196F3 50%, #2196F3 75%, transparent 75%, transparent); background-size: 20px 20px; border: 3px solid #2196F3; border-radius: 5px; top: 5px; box-shadow: 0 2px 4px rgba(33, 150, 243, 0.3);"
+                                                     title="Ugovoreno: {{ $ugovorPocetak->format('d.m.Y') }} - {{ $ugovorKraj->format('d.m.Y') }} ({{ $ugovorTrajanje }} dana)"
+                                                     data-bs-toggle="tooltip">
+                                                    <small style="position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: #1976D2; font-weight: bold; font-size: 10px; white-space: nowrap;">
+                                                        {{ $ugovorPocetak->format('d.m') }} - {{ $ugovorKraj->format('d.m') }}
+                                                    </small>
+                                                </div>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    <tr style="height: 10px; background: #f0f0f0;">
+                                        <td colspan="6" style="padding: 0;"></td>
+                                    </tr>
+                                @endif
+                                
                                 @foreach($planItems as $index => $item)
                                     @php
                                         $pocetakDate = \Carbon\Carbon::parse($item->pocetak_ir);
@@ -180,16 +228,22 @@
                 <div class="card-body">
                     <h6>Legenda:</h6>
                     <div class="row">
-                        <div class="col-md-6">
+                        <div class="col-md-4">
                             <div class="d-flex align-items-center mb-2">
-                                <div style="width: 30px; height: 20px; background: #007bff; border-radius: 3px; margin-right: 10px;"></div>
-                                <span>Trenutna verzija (puna boja)</span>
+                                <div style="width: 40px; height: 20px; background: linear-gradient(135deg, #2196F3 25%, transparent 25%, transparent 50%, #2196F3 50%, #2196F3 75%, transparent 75%, transparent); background-size: 10px 10px; border: 2px solid #2196F3; border-radius: 3px; margin-right: 10px;"></div>
+                                <span><strong>Ugovorena bazna linija</strong> (dijagonalni pattern)</span>
                             </div>
                         </div>
-                        <div class="col-md-6">
+                        <div class="col-md-4">
+                            <div class="d-flex align-items-center mb-2">
+                                <div style="width: 30px; height: 20px; background: #007bff; border-radius: 3px; margin-right: 10px;"></div>
+                                <span>Trenutna verzija plana (puna boja)</span>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
                             <div class="d-flex align-items-center mb-2">
                                 <div style="width: 30px; height: 20px; background: #007bff; opacity: 0.3; border: 1px dashed #007bff; border-radius: 3px; margin-right: 10px;"></div>
-                                <span>Prethodne verzije (providna sa isprekidanom linijom)</span>
+                                <span>Prethodne verzije (providna)</span>
                             </div>
                         </div>
                     </div>

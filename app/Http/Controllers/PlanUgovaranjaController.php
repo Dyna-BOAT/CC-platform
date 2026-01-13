@@ -532,6 +532,9 @@ class PlanUgovaranjaController extends Controller
      */
     public function ganttView(Project $project)
     {
+        // Dobavi ugovor investitora za bazne datume
+        $ugovor = $project->ugovorInvestitora()->first();
+        
         $planItems = PlanUgovaranja::with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'history'])
             ->where('project_id', $project->id)
             ->whereNotNull('pocetak_ir')
@@ -542,6 +545,14 @@ class PlanUgovaranjaController extends Controller
         // Pronađi min i max datume za ceo projekat
         $minDate = null;
         $maxDate = null;
+
+        // Uključi ugovorene datume u raspon
+        if ($ugovor && $ugovor->pocetak) {
+            $minDate = \Carbon\Carbon::parse($ugovor->pocetak);
+        }
+        if ($ugovor && $ugovor->kraj) {
+            $maxDate = \Carbon\Carbon::parse($ugovor->kraj);
+        }
 
         foreach ($planItems as $item) {
             $pocetak = \Carbon\Carbon::parse($item->pocetak_ir);
@@ -564,5 +575,5 @@ class PlanUgovaranjaController extends Controller
             }
         }
 
-        return view('plan.ugovaranja.gantt-view', compact('project', 'planItems', 'minDate', 'maxDate'));
+        return view('plan.ugovaranja.gantt-view', compact('project', 'ugovor', 'planItems', 'minDate', 'maxDate'));
     }}
