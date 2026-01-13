@@ -565,4 +565,4 @@ class PlanUgovaranjaController extends Controller
         }
 
         return view('plan.ugovaranja.gantt-view', compact('project', 'planItems', 'minDate', 'maxDate'));
-    }
+    }}
