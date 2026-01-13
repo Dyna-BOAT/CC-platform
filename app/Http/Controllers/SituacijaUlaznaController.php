@@ -10,7 +10,6 @@ use App\Models\Project;
 use App\Models\PlanUgovaranja;
 use App\Models\PoslovniPartner;
 use Illuminate\Support\Facades\Schema;
-use App\Models\PoslovniPartner;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
