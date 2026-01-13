@@ -38,6 +38,7 @@
                 <option value="investitor" {{ old('tip', $partner->tip) == 'investitor' ? 'selected' : '' }}>Investitor</option>
                 <option value="podizvodjac" {{ old('tip', $partner->tip) == 'podizvodjac' ? 'selected' : '' }}>Podizvođač</option>
                 <option value="dobavljac" {{ old('tip', $partner->tip) == 'dobavljac' ? 'selected' : '' }}>Dobavljač</option>
+                <option value="projektant" {{ old('tip', $partner->tip) == 'projektant' ? 'selected' : '' }}>Projektant</option>
             </select>
         </div>
         <div class="form-group">

@@ -37,6 +37,7 @@
                 <option value="investitor">Investitor</option>
                 <option value="podizvodjac">Podizvođač</option>
                 <option value="dobavljac">Dobavljač</option>
+                <option value="projektant">Projektant</option>
             </select>
         </div>
         <div class="form-group">

@@ -27,6 +27,7 @@
                     <option value="investitor" {{ request('tip') == 'investitor' ? 'selected' : '' }}>Investitor</option>
                     <option value="podizvodjac" {{ request('tip') == 'podizvodjac' ? 'selected' : '' }}>Podizvođač</option>
                     <option value="dobavljac" {{ request('tip') == 'dobavljac' ? 'selected' : '' }}>Dobavljač</option>
+                    <option value="projektant" {{ request('tip') == 'projektant' ? 'selected' : '' }}>Projektant</option>
                 </select>
             </div>
             <div class="col-md-2 d-flex align-items-end">
