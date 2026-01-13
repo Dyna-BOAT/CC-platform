@@ -156,6 +156,12 @@
                                                     - {{ $item->pozicijaRadova->naziv }}
                                                 @endif
                                             </small>
+                                            @if(isset($item->procenat_izvedeno) && $item->procenat_izvedeno > 0)
+                                                <br>
+                                                <span class="badge badge-success mt-1" style="font-size: 11px;">
+                                                    <i class="fas fa-check-circle"></i> {{ number_format($item->procenat_izvedeno, 1) }}% izvedeno
+                                                </span>
+                                            @endif
                                         </td>
                                         <td>
                                             <small>{{ $item->kooperant ?? '-' }}</small>
@@ -167,6 +173,16 @@
                                         </td>
                                         <td>
                                             <div style="position: relative; height: {{ $hasHistory ? 60 : 40 }}px; background: #f8f9fa; border-radius: 3px;">
+                                                <!-- Progress bar za izvedene radove (ako postoji) -->
+                                                @if(isset($item->procenat_izvedeno) && $item->procenat_izvedeno > 0)
+                                                    <div style="position: absolute; left: {{ $leftPercent }}%; width: {{ $widthPercent }}%; height: 8px; background: #e0e0e0; border-radius: 3px; top: {{ $hasHistory ? 22 : 2 }}px;">
+                                                        <div style="width: {{ $item->procenat_izvedeno }}%; height: 100%; background: linear-gradient(90deg, #28a745, #20c997); border-radius: 3px; transition: width 0.3s ease;"
+                                                             title="Procenat izvedenih radova: {{ number_format($item->procenat_izvedeno, 1) }}%"
+                                                             data-bs-toggle="tooltip">
+                                                        </div>
+                                                    </div>
+                                                @endif
+                                                
                                                 <!-- Trenutna verzija -->
                                                 <div style="position: absolute; left: {{ $leftPercent }}%; width: {{ $widthPercent }}%; height: 30px; background: {{ $color }}; border-radius: 3px; border: 2px solid {{ $color }}; top: {{ $hasHistory ? 30 : 5 }}px; cursor: pointer;"
                                                      title="Trenutno: {{ $pocetakDate->format('d.m.Y') }} - {{ $krajDate->format('d.m.Y') }} ({{ $trajanje }} dana)"
@@ -174,6 +190,11 @@
                                                     <small style="position: absolute; left: 5px; top: 5px; color: white; font-weight: bold; font-size: 10px;">
                                                         Trenutno
                                                     </small>
+                                                    @if(isset($item->procenat_izvedeno) && $item->procenat_izvedeno > 0)
+                                                        <small style="position: absolute; right: 5px; top: 5px; color: white; font-weight: bold; font-size: 10px;">
+                                                            {{ number_format($item->procenat_izvedeno, 0) }}%
+                                                        </small>
+                                                    @endif
                                                 </div>
                                                 
                                                 <!-- Prethodne verzije (ako postoje) -->
@@ -228,22 +249,28 @@
                 <div class="card-body">
                     <h6>Legenda:</h6>
                     <div class="row">
-                        <div class="col-md-4">
+                        <div class="col-md-3">
                             <div class="d-flex align-items-center mb-2">
                                 <div style="width: 40px; height: 20px; background: linear-gradient(135deg, #2196F3 25%, transparent 25%, transparent 50%, #2196F3 50%, #2196F3 75%, transparent 75%, transparent); background-size: 10px 10px; border: 2px solid #2196F3; border-radius: 3px; margin-right: 10px;"></div>
-                                <span><strong>Ugovorena bazna linija</strong> (dijagonalni pattern)</span>
+                                <span><strong>Ugovorena bazna linija</strong></span>
                             </div>
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-3">
                             <div class="d-flex align-items-center mb-2">
                                 <div style="width: 30px; height: 20px; background: #007bff; border-radius: 3px; margin-right: 10px;"></div>
-                                <span>Trenutna verzija plana (puna boja)</span>
+                                <span>Trenutna verzija plana</span>
                             </div>
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-3">
                             <div class="d-flex align-items-center mb-2">
                                 <div style="width: 30px; height: 20px; background: #007bff; opacity: 0.3; border: 1px dashed #007bff; border-radius: 3px; margin-right: 10px;"></div>
-                                <span>Prethodne verzije (providna)</span>
+                                <span>Prethodne verzije</span>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="d-flex align-items-center mb-2">
+                                <div style="width: 30px; height: 8px; background: linear-gradient(90deg, #28a745, #20c997); border-radius: 3px; margin-right: 10px;"></div>
+                                <span><strong>% izvedenih radova</strong></span>
                             </div>
                         </div>
                     </div>

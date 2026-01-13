@@ -542,6 +542,20 @@ class PlanUgovaranjaController extends Controller
             ->orderBy('pocetak_ir')
             ->get();
 
+        // Dodaj procenat izvedenih radova iz situacija za svaki plan item
+        foreach ($planItems as $item) {
+            // Pronađi situacije za ovu grupu radova
+            $situacije = \App\Models\SituacijaUlazna::where('project_id', $project->id)
+                ->where('grupa_radova_id', $item->grupa_radova_id)
+                ->get();
+            
+            // Izračunaj ukupan procenat (zbir svih procenata iz situacija)
+            $ukupanProcenat = $situacije->sum('procenat_izvedenih_radova');
+            
+            // Ograniči na 100%
+            $item->procenat_izvedeno = min($ukupanProcenat, 100);
+        }
+
         // Pronađi min i max datume za ceo projekat
         $minDate = null;
         $maxDate = null;
