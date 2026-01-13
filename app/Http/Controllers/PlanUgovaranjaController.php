@@ -283,9 +283,15 @@ class PlanUgovaranjaController extends Controller
         $projectId = $request->project_id;
 
         foreach ($items as $index => $itemData) {
-            if (empty($itemData['grupa_radova'])) continue;
-
+            // Ako postoji plan_id, update postojećeg plana; inače preskačemo jer nema dovoljno podataka
             $planId = $itemData['plan_id'] ?? null;
+            
+            // Za update postojećeg plana, plan_id mora postojati
+            if (is_null($planId)) {
+                // Za novi plan, mora postojati grupa_radova
+                if (empty($itemData['grupa_radova'])) continue;
+            }
+
             $itemData['project_id'] = $projectId;
             $itemData['user_id'] = $itemData['user_id'] ?? auth()->id();
 

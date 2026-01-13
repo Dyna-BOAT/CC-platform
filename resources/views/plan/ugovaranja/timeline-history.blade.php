@@ -21,6 +21,196 @@
             </div>
         </div>
 
+        @php
+            // Prikupljamo sve verzije sa datumima
+            $dateTimeline = [];
+            $allVersions = $history->sortBy('verzija_br');
+            
+            foreach ($allVersions as $change) {
+                $fields = $change->getChangedFields();
+                $pocetakIR = null;
+                $krajIR = null;
+                
+                // Uzmi datume iz novih vrednosti
+                if (isset($fields['pocetak_ir'])) {
+                    $pocetakIR = $fields['pocetak_ir']['new'];
+                } elseif ($change->data_after && isset(json_decode($change->data_after, true)['pocetak_ir'])) {
+                    $pocetakIR = json_decode($change->data_after, true)['pocetak_ir'];
+                }
+                
+                if (isset($fields['kraj_ir'])) {
+                    $krajIR = $fields['kraj_ir']['new'];
+                } elseif ($change->data_after && isset(json_decode($change->data_after, true)['kraj_ir'])) {
+                    $krajIR = json_decode($change->data_after, true)['kraj_ir'];
+                }
+                
+                if ($pocetakIR || $krajIR) {
+                    $dateTimeline[] = [
+                        'verzija' => $change->verzija_br,
+                        'created_at' => $change->created_at,
+                        'pocetak_ir' => $pocetakIR,
+                        'kraj_ir' => $krajIR,
+                        'user' => $change->user->name ?? 'N/A'
+                    ];
+                }
+            }
+        @endphp
+
+        @if(count($dateTimeline) > 0)
+            <!-- Timeline datuma po verzijama -->
+            <div class="card mb-4">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">📊 Timeline promena datuma po verzijama dinamike</h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-bordered">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Verzija</th>
+                                    <th>Datum izmene</th>
+                                    <th>Korisnik</th>
+                                    <th>Početak IR</th>
+                                    <th>Kraj IR</th>
+                                    <th>Trajanje (dana)</th>
+                                    <th>Razlika sa prethodnom</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach($dateTimeline as $index => $item)
+                                    @php
+                                        $pocetakDate = $item['pocetak_ir'] ? \Carbon\Carbon::parse($item['pocetak_ir']) : null;
+                                        $krajDate = $item['kraj_ir'] ? \Carbon\Carbon::parse($item['kraj_ir']) : null;
+                                        $trajanje = ($pocetakDate && $krajDate) ? $krajDate->diffInDays($pocetakDate) : null;
+                                        
+                                        // Razlika sa prethodnom verzijom
+                                        $diffPocetak = null;
+                                        $diffKraj = null;
+                                        $diffTrajanje = null;
+                                        
+                                        if ($index > 0) {
+                                            $prevItem = $dateTimeline[$index - 1];
+                                            $prevPocetakDate = $prevItem['pocetak_ir'] ? \Carbon\Carbon::parse($prevItem['pocetak_ir']) : null;
+                                            $prevKrajDate = $prevItem['kraj_ir'] ? \Carbon\Carbon::parse($prevItem['kraj_ir']) : null;
+                                            $prevTrajanje = ($prevPocetakDate && $prevKrajDate) ? $prevKrajDate->diffInDays($prevPocetakDate) : null;
+                                            
+                                            if ($pocetakDate && $prevPocetakDate) {
+                                                $diffPocetak = $pocetakDate->diffInDays($prevPocetakDate, false);
+                                            }
+                                            if ($krajDate && $prevKrajDate) {
+                                                $diffKraj = $krajDate->diffInDays($prevKrajDate, false);
+                                            }
+                                            if ($trajanje !== null && $prevTrajanje !== null) {
+                                                $diffTrajanje = $trajanje - $prevTrajanje;
+                                            }
+                                        }
+                                    @endphp
+                                    <tr>
+                                        <td class="text-center">
+                                            <span class="badge badge-primary">V{{ $item['verzija'] }}</span>
+                                        </td>
+                                        <td>{{ $item['created_at']->format('d.m.Y H:i') }}</td>
+                                        <td>{{ $item['user'] }}</td>
+                                        <td>
+                                            @if($item['pocetak_ir'])
+                                                <strong>{{ $pocetakDate->format('d.m.Y') }}</strong>
+                                                @if($diffPocetak !== null)
+                                                    <br><small class="text-{{ $diffPocetak > 0 ? 'danger' : ($diffPocetak < 0 ? 'success' : 'muted') }}">
+                                                        {{ $diffPocetak > 0 ? '+' : '' }}{{ $diffPocetak }} dana
+                                                    </small>
+                                                @endif
+                                            @else
+                                                <span class="text-muted">-</span>
+                                            @endif
+                                        </td>
+                                        <td>
+                                            @if($item['kraj_ir'])
+                                                <strong>{{ $krajDate->format('d.m.Y') }}</strong>
+                                                @if($diffKraj !== null)
+                                                    <br><small class="text-{{ $diffKraj > 0 ? 'danger' : ($diffKraj < 0 ? 'success' : 'muted') }}">
+                                                        {{ $diffKraj > 0 ? '+' : '' }}{{ $diffKraj }} dana
+                                                    </small>
+                                                @endif
+                                            @else
+                                                <span class="text-muted">-</span>
+                                            @endif
+                                        </td>
+                                        <td class="text-center">
+                                            @if($trajanje !== null)
+                                                <span class="badge badge-info">{{ $trajanje }} dana</span>
+                                            @else
+                                                <span class="text-muted">-</span>
+                                            @endif
+                                        </td>
+                                        <td>
+                                            @if($diffTrajanje !== null)
+                                                <span class="badge badge-{{ $diffTrajanje > 0 ? 'danger' : ($diffTrajanje < 0 ? 'success' : 'secondary') }}">
+                                                    {{ $diffTrajanje > 0 ? '+' : '' }}{{ $diffTrajanje }} dana
+                                                </span>
+                                            @else
+                                                <span class="text-muted">-</span>
+                                            @endif
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <!-- Grafički prikaz timeline-a -->
+                    <div class="mt-4">
+                        <h6>Vizualni timeline</h6>
+                        <div class="timeline-visual" style="position: relative; height: 60px; background: #f0f0f0; border-radius: 5px; overflow: hidden;">
+                            @php
+                                $minDate = null;
+                                $maxDate = null;
+                                
+                                foreach ($dateTimeline as $item) {
+                                    if ($item['pocetak_ir']) {
+                                        $d = \Carbon\Carbon::parse($item['pocetak_ir']);
+                                        if (!$minDate || $d < $minDate) $minDate = $d;
+                                    }
+                                    if ($item['kraj_ir']) {
+                                        $d = \Carbon\Carbon::parse($item['kraj_ir']);
+                                        if (!$maxDate || $d > $maxDate) $maxDate = $d;
+                                    }
+                                }
+                                
+                                $totalDays = $minDate && $maxDate ? $maxDate->diffInDays($minDate) + 1 : 1;
+                            @endphp
+                            
+                            @foreach($dateTimeline as $index => $item)
+                                @php
+                                    $pocetakDate = $item['pocetak_ir'] ? \Carbon\Carbon::parse($item['pocetak_ir']) : null;
+                                    $krajDate = $item['kraj_ir'] ? \Carbon\Carbon::parse($item['kraj_ir']) : null;
+                                    
+                                    if ($pocetakDate && $krajDate && $minDate) {
+                                        $leftPercent = ($pocetakDate->diffInDays($minDate) / $totalDays) * 100;
+                                        $widthPercent = ($krajDate->diffInDays($pocetakDate) / $totalDays) * 100;
+                                        $colors = ['#007bff', '#28a745', '#ffc107', '#dc3545', '#6f42c1', '#20c997'];
+                                        $color = $colors[$index % count($colors)];
+                                    }
+                                @endphp
+                                
+                                @if(isset($leftPercent) && isset($widthPercent))
+                                    <div style="position: absolute; left: {{ $leftPercent }}%; width: {{ $widthPercent }}%; height: 100%; background: {{ $color }}; opacity: 0.7; border: 2px solid {{ $color }};"
+                                         title="V{{ $item['verzija'] }}: {{ $pocetakDate->format('d.m.Y') }} - {{ $krajDate->format('d.m.Y') }}">
+                                        <small style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: white; font-weight: bold; font-size: 10px;">
+                                            V{{ $item['verzija'] }}
+                                        </small>
+                                    </div>
+                                @endif
+                            @endforeach
+                        </div>
+                        <div class="d-flex justify-content-between mt-2">
+                            <small class="text-muted">{{ $minDate ? $minDate->format('d.m.Y') : '' }}</small>
+                            <small class="text-muted">{{ $maxDate ? $maxDate->format('d.m.Y') : '' }}</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        @endif
+
         @if($history->isEmpty())
             <div class="alert alert-warning">
                 Nema zapisane istorije izmena za ovaj plan ugovaranja.

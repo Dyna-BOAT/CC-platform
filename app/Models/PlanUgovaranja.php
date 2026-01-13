@@ -17,12 +17,14 @@ class PlanUgovaranja extends Model
         'grupa_radova_id',
         'vrsta_radova_id',
         'pozicija_radova_id',
+        'opis_radova',
 
         'status',
         'kooperant',
         'predlog_ugovaranja',
 
         'vrsta_obracuna',
+        'vrsta_angazovanja',
         'ponuda_poslata',
         'ponuda_odbijena',
         'razlog_odbijanja_ponude',
@@ -37,6 +39,7 @@ class PlanUgovaranja extends Model
         'vrednost_radova',
         'dinamika_placanja',
         'napomene',
+        'nominovani_kooperanti',
         'odobreni_kooperanti',
 
         'verzija_dinamike_br',
