@@ -45,24 +45,18 @@ class SituacijaIzlaznaController extends Controller
             }
         }
 
-        // Filter
-        if ($request->filled('grupa')) {
-            $query->where('grupa_radova_id', $request->grupa);
+        // Filter - samo po datumima od-do
+        if ($request->filled('datum_od')) {
+            $query->whereDate('datum', '>=', $request->datum_od);
         }
 
-        if ($request->filled('vrsta')) {
-            $query->where('vrsta_radova_id', $request->vrsta);
+        if ($request->filled('datum_do')) {
+            $query->whereDate('datum', '<=', $request->datum_do);
         }
 
-        if ($request->filled('pozicija')) {
-            $query->where('pozicija_radova_id', $request->pozicija);
-        }
-
-        if ($request->filled('datum')) {
-            $query->whereDate('datum', $request->datum);
-        }
-
-        $situacije = $query->with(['investitor', 'grupaRadova', 'vrstaRadova', 'pozicijaRadova'])->get();
+        $situacije = $query->with(['investitor', 'grupaRadova', 'vrstaRadova', 'pozicijaRadova'])
+            ->orderBy('datum', 'desc')
+            ->get();
 
         return view('situacija.izlazna.index', compact(
             'project',

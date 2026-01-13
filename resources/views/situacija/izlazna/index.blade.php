@@ -15,47 +15,20 @@
         <form method="GET">
             <div class="row g-3">
                 <div class="col-md-3">
-                    <select name="grupa" class="form-control">
-                        <option value="">Grupa radova</option>
-                        @foreach($grupe as $g)
-                        <option value="{{ $g->id }}" {{ request('grupa') == $g->id ? 'selected' : '' }}>
-                            {{ $g->naziv }}
-                        </option>
-                        @endforeach
-                    </select>
+                    <label class="form-label mb-1"><small>Od datuma</small></label>
+                    <input type="date" name="datum_od" value="{{ request('datum_od') }}" class="form-control">
                 </div>
 
-                <div class="col-md-2">
-                    <select name="vrsta" class="form-control">
-                        <option value="">Vrsta radova</option>
-                        @foreach($vrste as $v)
-                        <option value="{{ $v->id }}" {{ request('vrsta') == $v->id ? 'selected' : '' }}>
-                            {{ $v->naziv }}
-                        </option>
-                        @endforeach
-                    </select>
+                <div class="col-md-3">
+                    <label class="form-label mb-1"><small>Do datuma</small></label>
+                    <input type="date" name="datum_do" value="{{ request('datum_do') }}" class="form-control">
                 </div>
 
-                <div class="col-md-2">
-                    <select name="pozicija" class="form-control">
-                        <option value="">Pozicija radova</option>
-                        @foreach($pozicije as $p)
-                        <option value="{{ $p->id }}" {{ request('pozicija') == $p->id ? 'selected' : '' }}>
-                            {{ $p->naziv }}
-                        </option>
-                        @endforeach
-                    </select>
+                <div class="col-md-3">
+                    <button type="submit" class="btn btn-primary btn-sm w-100" style="margin-top: 24px;">Filtriraj</button>
                 </div>
-
-                <div class="col-md-2">
-                    <input type="date" name="datum" value="{{ request('datum') }}" class="form-control">
-                </div>
-
-                <div class="col-md-6">
-                    <button type="submit" class="btn btn-primary btn-sm w-100">Filtriraj</button>
-                </div>
-                <div class="col-md-6">
-                <a href="{{ route('lista-situacija-izlazna', $project) }}" class="btn btn-outline-secondary btn-sm w-100">Reset</a>
+                <div class="col-md-3">
+                <a href="{{ route('lista-situacija-izlazna', $project) }}" class="btn btn-outline-secondary btn-sm w-100" style="margin-top: 24px;">Reset</a>
                 </div>
             </div>
         </form>
