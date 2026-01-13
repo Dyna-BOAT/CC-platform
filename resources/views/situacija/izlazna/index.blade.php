@@ -2,7 +2,7 @@
 @include('layouts.navigation')
 @section('content')
 
-<div class="container-fluid" style="margin-left: 50px; margin-right: 30px;">
+<div class="container" style="margin-left: 10px !important; margin-right: 10px !important;">
     <div class="row">
         <h4 class="mb-4">
         Lista i unos izlaznih situacija – projekat {{ $project->name }}
