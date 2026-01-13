@@ -205,12 +205,14 @@
             row.find('.podpozicija-select').prop('disabled', true).html('<option value="">Prvo izaberi poziciju</option>');
 
             if (grupaId) {
-                $.get(`/ajax/vrste-radova?grupa_id=${grupaId}`, function(data) {
+                $.get(`/ajax/vrste-radova/${grupaId}`, function(data) {
                     let options = '<option value="">Izaberi vrstu</option>';
                     data.forEach(function(vrsta) {
                         options += `<option value="${vrsta.id}">${vrsta.naziv}</option>`;
                     });
                     vrstaSelect.html(options).prop('disabled', false);
+                }).fail(function() {
+                    vrstaSelect.html('<option value="">Greška pri učitavanju</option>');
                 });
             } else {
                 vrstaSelect.html('<option value="">Prvo izaberi grupu</option>');
@@ -226,12 +228,14 @@
             row.find('.podpozicija-select').prop('disabled', true).html('<option value="">Prvo izaberi poziciju</option>');
 
             if (vrstaId) {
-                $.get(`/ajax/pozicije-radova?vrsta_id=${vrstaId}`, function(data) {
+                $.get(`/ajax/pozicije-radova/${vrstaId}`, function(data) {
                     let options = '<option value="">Izaberi poziciju</option>';
                     data.forEach(function(pozicija) {
                         options += `<option value="${pozicija.id}">${pozicija.naziv}</option>`;
                     });
                     pozicijaSelect.html(options).prop('disabled', false);
+                }).fail(function() {
+                    pozicijaSelect.html('<option value="">Greška pri učitavanju</option>');
                 });
             } else {
                 pozicijaSelect.html('<option value="">Prvo izaberi vrstu</option>');
@@ -246,12 +250,14 @@
             podpozicijaSelect.prop('disabled', true).html('<option value="">Učitavanje...</option>');
 
             if (pozicijaId) {
-                $.get(`/ajax/podpozicije-radova?pozicija_id=${pozicijaId}`, function(data) {
+                $.get(`/ajax/podpozicije-radova/${pozicijaId}`, function(data) {
                     let options = '<option value="">Izaberi podpoziciju</option>';
                     data.forEach(function(podpozicija) {
                         options += `<option value="${podpozicija.id}">${podpozicija.naziv}</option>`;
                     });
                     podpozicijaSelect.html(options).prop('disabled', false);
+                }).fail(function() {
+                    podpozicijaSelect.html('<option value="">Greška pri učitavanju</option>');
                 });
             } else {
                 podpozicijaSelect.html('<option value="">Prvo izaberi poziciju</option>');

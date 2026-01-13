@@ -96,10 +96,10 @@ class PoslovniPartnerController extends Controller
     {
         $partner->load('kategorijeRadova');
         $subcategories = \App\Models\PoslovniPartnerSubcategory::orderBy('naziv')->get();
-        $grupe = \App\Models\GrupaRadova::orderBy('sifra')->get();
-        $vrste = \App\Models\VrstaRadova::orderBy('naziv')->get();
-        $pozicije = \App\Models\PozicijaRadova::orderBy('naziv')->get();
-        $podpozicije = \App\Models\PodpozicijaRadova::orderBy('naziv')->get();
+        $grupe = \App\Models\Kategorije\GrupaRadova::orderBy('sifra')->get();
+        $vrste = \App\Models\Kategorije\VrstaRadova::orderBy('naziv')->get();
+        $pozicije = \App\Models\Kategorije\PozicijaRadova::orderBy('naziv')->get();
+        $podpozicije = \App\Models\Kategorije\PodpozicijaRadova::orderBy('naziv')->get();
         return view('partners.edit', compact('partner', 'subcategories', 'grupe', 'vrste', 'pozicije', 'podpozicije'));
     }
 
