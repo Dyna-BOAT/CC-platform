@@ -79,19 +79,47 @@
             <div class="row g-3">
 
                 <div class="col-md-4">
+                    <label class="form-label mb-1"><small>Naziv situacije</small></label>
                     <input type="text" name="naziv" class="form-control" placeholder="Naziv situacije" required>
                 </div>
 
                 <div class="col-md-2">
+                    <label class="form-label mb-1"><small>BAR</small></label>
                     <input type="text" name="bar" class="form-control" placeholder="BAR / broj">
                 </div>
 
                 <div class="col-md-2">
-                    <input type="date" name="datum" class="form-control">
+                    <label class="form-label mb-1"><small>Datum situacije</small></label>
+                    <input type="date" name="datum" class="form-control" title="Datum situacije">
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label mb-1"><small>Datum izdavanja</small></label>
+                    <input type="date" name="datum_izdavanja" class="form-control" title="Datum izdavanja">
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label mb-1"><small>Datum naplate</small></label>
+                    <input type="date" name="datum_naplate" class="form-control" title="Datum naplate">
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label mb-1"><small>Valuta plaćanja</small></label>
+                    <select name="valuta" class="form-control">
+                        <option value="RSD">RSD</option>
+                        <option value="EUR">EUR</option>
+                        <option value="USD">USD</option>
+                    </select>
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label mb-1"><small>% izvedenih radova</small></label>
+                    <input type="number" step="0.01" name="procenat_izvedenih_radova" class="form-control" placeholder="0.00" title="Procenat izvedenih radova" min="0" max="100">
                 </div>
 
                 {{-- Kooperant --}}
                 <div class="col-md-4">
+                    <label class="form-label mb-1"><small>Kooperant</small></label>
                     <select name="kooperant_id" id="kooperantSelect" class="form-control" required>
                         <option value="">Kooperant (iz plana ugovaranja)</option>
                         @foreach($kooperanti as $k)
@@ -102,33 +130,39 @@
 
                 {{-- Dinamički dropdown za Grupa/Vrsta/Pozicija --}}
                 <div class="col-md-4">
+                    <label class="form-label mb-1"><small>Grupa radova</small></label>
                     <select name="grupa_radova_id" id="grupaRadovaSelect" class="form-control">
                         <option value="">Grupa radova</option>
                     </select>
                 </div>
 
                 <div class="col-md-4">
+                    <label class="form-label mb-1"><small>Vrsta radova</small></label>
                     <select name="vrsta_radova_id" id="vrstaRadovaSelect" class="form-control">
                         <option value="">Vrsta radova</option>
                     </select>
                 </div>
 
                 <div class="col-md-4">
+                    <label class="form-label mb-1"><small>Pozicija radova</small></label>
                     <select name="pozicija_radova_id" id="pozicijaRadovaSelect" class="form-control">
                         <option value="">Pozicija radova</option>
                     </select>
                 </div>
 
                 <div class="col-md-4">
+                    <label class="form-label mb-1"><small>Napomena/Opis</small></label>
                     <textarea name="opis" rows="2" class="form-control" placeholder="Napomena"></textarea>
                 </div>
 
                 <div class="col-md-4">
+                    <label class="form-label mb-1"><small>Datoteka</small></label>
                     <input type="file" name="file" class="form-control">
                 </div>
 
                 <div class="col-md-4">
-                    <input type="number" name="vrednost" class="form-control">
+                    <label class="form-label mb-1"><small>Vrednost (RSD)</small></label>
+                    <input type="number" step="0.01" name="vrednost" class="form-control" placeholder="0.00">
                 </div>
 
                 <div class="col-md-12 text-end">

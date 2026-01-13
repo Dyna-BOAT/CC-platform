@@ -12,11 +12,23 @@ class SituacijaUlazna extends Model
         'naziv',
         'opis',
         'bar',
+        'datum',
+        'datum_izdavanja',
+        'datum_naplate',
+        'valuta',
+        'procenat_izvedenih_radova',
         'project_id',
         'grupa_radova_id',
         'vrsta_radova_id',
         'pozicija_radova_id',
         'file_path',
+    ];
+
+    protected $casts = [
+        'datum' => 'date',
+        'datum_izdavanja' => 'date',
+        'datum_naplate' => 'date',
+        'procenat_izvedenih_radova' => 'decimal:2',
     ];
 
     public function project()
