@@ -10,19 +10,40 @@ use App\Models\Project;
 use App\Models\PoslovniPartner;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\DB;
 
 class SituacijaIzlaznaController extends Controller
 {
     public function index(Project $project, Request $request)
     {
+        // Get investitor from project's ugovor investitora
+        $ugovor = $project->ugovorInvestitora()->first();
+        $investitor = $ugovor ? $ugovor->poslovniPartner : null;
+
         $query = SituacijaIzlazna::where('project_id', $project->id);
 
-        $grupe = GrupaRadova::all();
-        $vrste = VrstaRadova::all();
-        $pozicije = PozicijaRadova::all();
+        // Get kategorije samo iz ugovora
+        $grupe = $ugovor ? $ugovor->grupeRadova()->get() : collect();
         
-        // Investitori iz poslovnih partnera
-        $investitori = PoslovniPartner::all();
+        // Izvuci unique vrste iz pivot table-a
+        $vrste = [];
+        $pozicije = [];
+        if ($ugovor) {
+            $pivot_data = DB::table('ugovor_investitor_grupa_radova')
+                ->where('ugovor_investitor_id', $ugovor->id)
+                ->distinct()
+                ->pluck('vrsta_radova_id');
+            
+            if ($pivot_data->count() > 0) {
+                $vrste = VrstaRadova::whereIn('id', $pivot_data)->get();
+            }
+            
+            // Pozicije iz svih grupa u ugovoru
+            $grupa_ids = $grupe->pluck('id')->toArray();
+            if (count($grupa_ids) > 0) {
+                $pozicije = PozicijaRadova::whereIn('grupa_radova_id', $grupa_ids)->distinct()->get();
+            }
+        }
 
         // Filter
         if ($request->filled('grupa')) {
@@ -37,10 +58,6 @@ class SituacijaIzlaznaController extends Controller
             $query->where('pozicija_radova_id', $request->pozicija);
         }
 
-        if ($request->filled('investitor')) {
-            $query->where('investitor_id', $request->investitor);
-        }
-
         if ($request->filled('datum')) {
             $query->whereDate('datum', $request->datum);
         }
@@ -53,15 +70,19 @@ class SituacijaIzlaznaController extends Controller
             'grupe',
             'vrste',
             'pozicije',
-            'investitori'
+            'investitor'
         ));
     }
 
     public function store(Project $project, Request $request)
     {
-        $data = $request->all();
+        // Get investitor from project's ugovor investitora
+        $ugovor = $project->ugovorInvestitora()->first();
+        $investitorId = $ugovor ? $ugovor->poslovni_partner_id : null;
 
+        $data = $request->all();
         $data['project_id'] = $project->id;
+        $data['investitor_id'] = $investitorId;
 
         if ($request->hasFile('file')) {
             $data['file_path'] = $request->file('file')

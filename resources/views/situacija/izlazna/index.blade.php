@@ -15,17 +15,6 @@
         <form method="GET">
             <div class="row g-3">
                 <div class="col-md-3">
-                    <select name="investitor" class="form-control">
-                        <option value="">Investitor</option>
-                        @foreach($investitori as $inv)
-                        <option value="{{ $inv->id }}" {{ request('investitor') == $inv->id ? 'selected' : '' }}>
-                            {{ $inv->naziv }}
-                        </option>
-                        @endforeach
-                    </select>
-                </div>
-
-                <div class="col-md-3">
                     <select name="grupa" class="form-control">
                         <option value="">Grupa radova</option>
                         @foreach($grupe as $g)
@@ -122,13 +111,11 @@
                 </div>
 
                 <div class="col-md-4">
-                    <label class="form-label mb-1"><small>Investitor</small></label>
-                    <select name="investitor_id" class="form-control" required>
-                        <option value="">Izaberite investitora</option>
-                        @foreach($investitori as $inv)
-                        <option value="{{ $inv->id }}">{{ $inv->naziv }}</option>
-                        @endforeach
-                    </select>
+                    <label class="form-label mb-1"><small>Investitor (sa ugovora)</small></label>
+                    <input type="text" class="form-control" value="{{ $investitor ? $investitor->naziv : 'Nije određen investitor' }}" readonly style="background-color: #e9ecef;">
+                    @if(!$investitor)
+                        <small class="text-danger">Projekat nema povezan ugovor investitora</small>
+                    @endif
                 </div>
 
                 <div class="col-md-4">
