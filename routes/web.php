@@ -32,6 +32,7 @@ use App\Http\Controllers\Ponude\PretragaPonudaController;
 use App\Http\Controllers\PoslovniPartnerController;
 use App\Http\Controllers\Role\UserRolesController;
 use App\Http\Controllers\SituacijaUlaznaController;
+use App\Http\Controllers\SituacijaIzlaznaController;
 use App\Http\Controllers\TenderController;
 use App\Http\Controllers\UgovorInvestitorController;
 use App\Http\Controllers\UserController;
@@ -344,6 +345,9 @@ Route::put('/kategorije/podpozicija/{podpozicija}', [KategorijeController::class
 Route::get('/situacija-ulazna/{project}', [SituacijaUlaznaController::class, 'index'])->name('lista-situacija-ulazna');
 Route::post('/situacija-ulazna/{project}', [SituacijaUlaznaController::class, 'store'])->name('situacija-ulazna.store');
 Route::get('/situacija-ulazna/{project}/{kooperant}/kategorije', [SituacijaUlaznaController::class, 'getKategorijeByKooperant'])->name('situacija-ulazna.kooperant.kategorije');
+
+Route::get('/situacija-izlazna/{project}', [SituacijaIzlaznaController::class, 'index'])->name('lista-situacija-izlazna');
+Route::post('/situacija-izlazna/{project}', [SituacijaIzlaznaController::class, 'store'])->name('situacija-izlazna.store');
 
 
 require __DIR__ . '/auth.php';

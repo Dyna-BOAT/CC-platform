@@ -75,6 +75,10 @@
                         class="btn btn-outline-dark btn-sm">
                         📄 Ulazne Situacije
                     </a>
+                    <a href="{{ route('lista-situacija-izlazna', $project) }}"
+                        class="btn btn-outline-primary btn-sm">
+                        📤 Izlazne Situacije
+                    </a>
                     @endif
                     @if(auth()->user()->hasAnyRole(['admin','superadmin', 'izvrsni direktor', 'tehnicki direktor',
                     'direktor', 'Project Manager']))
