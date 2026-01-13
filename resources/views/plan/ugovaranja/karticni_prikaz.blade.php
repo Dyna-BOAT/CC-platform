@@ -39,6 +39,9 @@
                         <label class="form-check-label" for="exportCheck">Preuzmi Excel</label>
                     </div>
                     <button type="submit" class="btn btn-sm btn-warning ml-3">Sačuvaj izmene</button>
+                    <a href="{{ route('plan-ugovaranja.gantt-view', $project) }}" class="btn btn-sm btn-info ml-2">
+                        📊 Gantt prikaz
+                    </a>
                 </div>
 
                 <table class="table table-bordered align-middle mt-3">

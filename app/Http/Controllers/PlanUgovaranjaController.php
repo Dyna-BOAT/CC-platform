@@ -526,4 +526,43 @@ class PlanUgovaranjaController extends Controller
 
         return view('plan.ugovaranja.timeline-history', compact('plan', 'history'));
     }
-}
+
+    /**
+     * Prikaži linearni gantt prikaz za ceo projekat
+     */
+    public function ganttView(Project $project)
+    {
+        $planItems = PlanUgovaranja::with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'history'])
+            ->where('project_id', $project->id)
+            ->whereNotNull('pocetak_ir')
+            ->whereNotNull('kraj_ir')
+            ->orderBy('pocetak_ir')
+            ->get();
+
+        // Pronađi min i max datume za ceo projekat
+        $minDate = null;
+        $maxDate = null;
+
+        foreach ($planItems as $item) {
+            $pocetak = \Carbon\Carbon::parse($item->pocetak_ir);
+            $kraj = \Carbon\Carbon::parse($item->kraj_ir);
+
+            if (!$minDate || $pocetak < $minDate) $minDate = $pocetak;
+            if (!$maxDate || $kraj > $maxDate) $maxDate = $kraj;
+
+            // Proveri i istoriju
+            foreach ($item->history as $history) {
+                $data = json_decode($history->data_after, true);
+                if (isset($data['pocetak_ir'])) {
+                    $histPocetak = \Carbon\Carbon::parse($data['pocetak_ir']);
+                    if (!$minDate || $histPocetak < $minDate) $minDate = $histPocetak;
+                }
+                if (isset($data['kraj_ir'])) {
+                    $histKraj = \Carbon\Carbon::parse($data['kraj_ir']);
+                    if (!$maxDate || $histKraj > $maxDate) $maxDate = $histKraj;
+                }
+            }
+        }
+
+        return view('plan.ugovaranja.gantt-view', compact('project', 'planItems', 'minDate', 'maxDate'));
+    }

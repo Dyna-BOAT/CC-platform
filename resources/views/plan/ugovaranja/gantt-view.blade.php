@@ -1,0 +1,304 @@
+@extends('layouts.app')
+@include('layouts.navigation')
+@section('content')
+
+<div style="margin-left: 50px; margin-right:30px !important;" class="row">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2>📊 Linearni prikaz plana ugovaranja - {{ $project->name }}</h2>
+            <a href="{{ route('plan-ugovaranja-projekta', $project) }}" class="btn btn-secondary">
+                ← Nazad na plan
+            </a>
+        </div>
+
+        @if($planItems->isEmpty())
+            <div class="alert alert-warning">
+                Nema podataka za prikaz. Plan ugovaranja nema definisane datume početka i kraja izvođenja radova.
+            </div>
+        @else
+            @php
+                $totalDays = $minDate && $maxDate ? $maxDate->diffInDays($minDate) + 1 : 1;
+                $colors = ['#007bff', '#28a745', '#ffc107', '#dc3545', '#6f42c1', '#20c997', '#fd7e14', '#e83e8c'];
+            @endphp
+
+            <!-- Informacije o projektu -->
+            <div class="card mb-4">
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-4">
+                            <strong>Početak projekta:</strong> {{ $minDate ? $minDate->format('d.m.Y') : 'N/A' }}
+                        </div>
+                        <div class="col-md-4">
+                            <strong>Kraj projekta:</strong> {{ $maxDate ? $maxDate->format('d.m.Y') : 'N/A' }}
+                        </div>
+                        <div class="col-md-4">
+                            <strong>Ukupno trajanje:</strong> {{ $totalDays }} dana
+                        </div>
+                    </div>
+                    <div class="row mt-2">
+                        <div class="col-md-12">
+                            <strong>Broj aktivnosti:</strong> {{ $planItems->count() }}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Gantt chart -->
+            <div class="card">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">Gantt dijagram - Vremenska linija radova</h5>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-bordered mb-0">
+                            <thead class="table-light sticky-top" style="top: 0; z-index: 10;">
+                                <tr>
+                                    <th style="width: 250px; position: sticky; left: 0; background: #f8f9fa; z-index: 11;">Aktivnost</th>
+                                    <th style="width: 150px;">Kooperant</th>
+                                    <th style="width: 100px;">Početak</th>
+                                    <th style="width: 100px;">Kraj</th>
+                                    <th style="width: 80px;">Trajanje</th>
+                                    <th style="min-width: 800px;">Timeline</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach($planItems as $index => $item)
+                                    @php
+                                        $pocetakDate = \Carbon\Carbon::parse($item->pocetak_ir);
+                                        $krajDate = \Carbon\Carbon::parse($item->kraj_ir);
+                                        $trajanje = $krajDate->diffInDays($pocetakDate);
+                                        
+                                        $leftPercent = ($pocetakDate->diffInDays($minDate) / $totalDays) * 100;
+                                        $widthPercent = ($trajanje / $totalDays) * 100;
+                                        $color = $colors[$index % count($colors)];
+                                        
+                                        // Proveri da li ima istoriju promena
+                                        $hasHistory = $item->history->isNotEmpty();
+                                        $historyVersions = [];
+                                        
+                                        if ($hasHistory) {
+                                            foreach ($item->history as $history) {
+                                                $data = json_decode($history->data_after, true);
+                                                if (isset($data['pocetak_ir']) && isset($data['kraj_ir'])) {
+                                                    $histPocetak = \Carbon\Carbon::parse($data['pocetak_ir']);
+                                                    $histKraj = \Carbon\Carbon::parse($data['kraj_ir']);
+                                                    $histTrajanje = $histKraj->diffInDays($histPocetak);
+                                                    
+                                                    $histLeftPercent = ($histPocetak->diffInDays($minDate) / $totalDays) * 100;
+                                                    $histWidthPercent = ($histTrajanje / $totalDays) * 100;
+                                                    
+                                                    $historyVersions[] = [
+                                                        'verzija' => $history->verzija_br,
+                                                        'pocetak' => $histPocetak,
+                                                        'kraj' => $histKraj,
+                                                        'leftPercent' => $histLeftPercent,
+                                                        'widthPercent' => $histWidthPercent,
+                                                        'created_at' => $history->created_at
+                                                    ];
+                                                }
+                                            }
+                                        }
+                                    @endphp
+                                    <tr>
+                                        <td style="position: sticky; left: 0; background: white; z-index: 5;">
+                                            <strong>{{ $item->grupaRadova->naziv ?? 'N/A' }}</strong><br>
+                                            <small class="text-muted">
+                                                {{ $item->vrstaRadova->naziv ?? '' }}
+                                                @if($item->pozicijaRadova)
+                                                    - {{ $item->pozicijaRadova->naziv }}
+                                                @endif
+                                            </small>
+                                        </td>
+                                        <td>
+                                            <small>{{ $item->kooperant ?? '-' }}</small>
+                                        </td>
+                                        <td>{{ $pocetakDate->format('d.m.Y') }}</td>
+                                        <td>{{ $krajDate->format('d.m.Y') }}</td>
+                                        <td class="text-center">
+                                            <span class="badge badge-info">{{ $trajanje }}d</span>
+                                        </td>
+                                        <td>
+                                            <div style="position: relative; height: {{ $hasHistory ? 60 : 40 }}px; background: #f8f9fa; border-radius: 3px;">
+                                                <!-- Trenutna verzija -->
+                                                <div style="position: absolute; left: {{ $leftPercent }}%; width: {{ $widthPercent }}%; height: 30px; background: {{ $color }}; border-radius: 3px; border: 2px solid {{ $color }}; top: {{ $hasHistory ? 30 : 5 }}px; cursor: pointer;"
+                                                     title="Trenutno: {{ $pocetakDate->format('d.m.Y') }} - {{ $krajDate->format('d.m.Y') }} ({{ $trajanje }} dana)"
+                                                     data-bs-toggle="tooltip">
+                                                    <small style="position: absolute; left: 5px; top: 5px; color: white; font-weight: bold; font-size: 10px;">
+                                                        Trenutno
+                                                    </small>
+                                                </div>
+                                                
+                                                <!-- Prethodne verzije (ako postoje) -->
+                                                @if($hasHistory && count($historyVersions) > 0)
+                                                    @foreach($historyVersions as $hv)
+                                                        <div style="position: absolute; left: {{ $hv['leftPercent'] }}%; width: {{ $hv['widthPercent'] }}%; height: 20px; background: {{ $color }}; opacity: 0.3; border-radius: 2px; border: 1px dashed {{ $color }}; top: 5px; cursor: help;"
+                                                             title="V{{ $hv['verzija'] }}: {{ $hv['pocetak']->format('d.m.Y') }} - {{ $hv['kraj']->format('d.m.Y') }} ({{ $hv['created_at']->format('d.m.Y H:i') }})"
+                                                             data-bs-toggle="tooltip">
+                                                            <small style="position: absolute; left: 2px; top: 2px; color: #333; font-size: 8px;">V{{ $hv['verzija'] }}</small>
+                                                        </div>
+                                                    @endforeach
+                                                @endif
+                                            </div>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <!-- Vremenska skala -->
+                    <div class="p-3 border-top bg-light">
+                        <div class="d-flex justify-content-between" style="font-size: 12px;">
+                            @php
+                                $months = [];
+                                $current = $minDate->copy()->startOfMonth();
+                                while ($current <= $maxDate) {
+                                    $months[] = $current->copy();
+                                    $current->addMonth();
+                                }
+                            @endphp
+                            
+                            @foreach($months as $month)
+                                @php
+                                    $monthStart = $month > $minDate ? $month : $minDate;
+                                    $monthEnd = $month->copy()->endOfMonth() < $maxDate ? $month->copy()->endOfMonth() : $maxDate;
+                                    $monthDays = $monthEnd->diffInDays($monthStart) + 1;
+                                    $monthLeftPercent = ($monthStart->diffInDays($minDate) / $totalDays) * 100;
+                                    $monthWidthPercent = ($monthDays / $totalDays) * 100;
+                                @endphp
+                                <div style="width: {{ $monthWidthPercent }}%; text-align: center; border-right: 1px solid #ddd;">
+                                    <strong>{{ $month->format('M Y') }}</strong>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Legenda -->
+            <div class="card mt-4">
+                <div class="card-body">
+                    <h6>Legenda:</h6>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="d-flex align-items-center mb-2">
+                                <div style="width: 30px; height: 20px; background: #007bff; border-radius: 3px; margin-right: 10px;"></div>
+                                <span>Trenutna verzija (puna boja)</span>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="d-flex align-items-center mb-2">
+                                <div style="width: 30px; height: 20px; background: #007bff; opacity: 0.3; border: 1px dashed #007bff; border-radius: 3px; margin-right: 10px;"></div>
+                                <span>Prethodne verzije (providna sa isprekidanom linijom)</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Statistika promena -->
+            <div class="card mt-4">
+                <div class="card-header bg-info text-white">
+                    <h5 class="mb-0">Statistika promena datuma</h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>Aktivnost</th>
+                                    <th>Broj verzija</th>
+                                    <th>Prva verzija</th>
+                                    <th>Trenutna verzija</th>
+                                    <th>Ukupno pomeranje</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach($planItems as $item)
+                                    @php
+                                        $historyCount = $item->history->count();
+                                        $pocetakDate = \Carbon\Carbon::parse($item->pocetak_ir);
+                                        $krajDate = \Carbon\Carbon::parse($item->kraj_ir);
+                                        
+                                        $firstPocetak = $pocetakDate;
+                                        $firstKraj = $krajDate;
+                                        $diffPocetak = 0;
+                                        $diffKraj = 0;
+                                        
+                                        if ($historyCount > 0) {
+                                            $firstHistory = $item->history->sortBy('verzija_br')->first();
+                                            $firstData = json_decode($firstHistory->data_after, true);
+                                            if (isset($firstData['pocetak_ir'])) {
+                                                $firstPocetak = \Carbon\Carbon::parse($firstData['pocetak_ir']);
+                                                $diffPocetak = $pocetakDate->diffInDays($firstPocetak, false);
+                                            }
+                                            if (isset($firstData['kraj_ir'])) {
+                                                $firstKraj = \Carbon\Carbon::parse($firstData['kraj_ir']);
+                                                $diffKraj = $krajDate->diffInDays($firstKraj, false);
+                                            }
+                                        }
+                                    @endphp
+                                    <tr>
+                                        <td>
+                                            <strong>{{ $item->grupaRadova->naziv ?? 'N/A' }}</strong>
+                                        </td>
+                                        <td>
+                                            <span class="badge badge-primary">{{ $historyCount + 1 }}</span>
+                                        </td>
+                                        <td>
+                                            <small>{{ $firstPocetak->format('d.m.Y') }} - {{ $firstKraj->format('d.m.Y') }}</small>
+                                        </td>
+                                        <td>
+                                            <small>{{ $pocetakDate->format('d.m.Y') }} - {{ $krajDate->format('d.m.Y') }}</small>
+                                        </td>
+                                        <td>
+                                            @if($diffPocetak != 0 || $diffKraj != 0)
+                                                <span class="badge badge-{{ $diffPocetak > 0 || $diffKraj > 0 ? 'danger' : 'success' }}">
+                                                    Početak: {{ $diffPocetak > 0 ? '+' : '' }}{{ $diffPocetak }}d, 
+                                                    Kraj: {{ $diffKraj > 0 ? '+' : '' }}{{ $diffKraj }}d
+                                                </span>
+                                            @else
+                                                <span class="text-muted">Bez promena</span>
+                                            @endif
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        @endif
+    </div>
+</div>
+
+<script>
+    // Inicijalizuj tooltips
+    document.addEventListener('DOMContentLoaded', function() {
+        var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+        var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+            return new bootstrap.Tooltip(tooltipTriggerEl);
+        });
+    });
+</script>
+
+<style>
+    .table thead th {
+        font-size: 12px;
+        padding: 8px;
+    }
+    
+    .table tbody td {
+        font-size: 11px;
+        padding: 8px;
+        vertical-align: middle;
+    }
+    
+    .sticky-top {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+    }
+</style>
+
+@endsection
