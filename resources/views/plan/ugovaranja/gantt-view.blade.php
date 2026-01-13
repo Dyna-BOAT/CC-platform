@@ -158,7 +158,7 @@
                                             </small>
                                             @if(isset($item->procenat_izvedeno) && $item->procenat_izvedeno > 0)
                                                 <br>
-                                                <span class="badge badge-success mt-1" style="font-size: 11px;">
+                                                <span class="mt-1" style="font-size: 11px;">
                                                     <i class="fas fa-check-circle"></i> {{ number_format($item->procenat_izvedeno, 1) }}% izvedeno
                                                 </span>
                                             @endif
@@ -169,7 +169,7 @@
                                         <td>{{ $pocetakDate->format('d.m.Y') }}</td>
                                         <td>{{ $krajDate->format('d.m.Y') }}</td>
                                         <td class="text-center">
-                                            <span class="badge badge-info">{{ $trajanje }}d</span>
+                                            <span class="">{{ $trajanje }}d</span>
                                         </td>
                                         <td>
                                             <div style="position: relative; height: {{ $hasHistory ? 60 : 40 }}px; background: #f8f9fa; border-radius: 3px;">
@@ -337,7 +337,7 @@
                                             <strong style="color: #333;">{{ $item->grupaRadova->naziv ?? 'N/A' }}</strong>
                                         </td>
                                         <td>
-                                            <span class="badge badge-primary">{{ $historyCount + 1 }}</span>
+                                            <span class="">{{ $historyCount + 1 }}</span>
                                         </td>
                                         <td>
                                             <small style="color: #555;">{{ $firstPocetak->format('d.m.Y') }} - {{ $firstKraj->format('d.m.Y') }}</small>
@@ -348,8 +348,8 @@
                                         <td>
                                             @if($diffPocetak != 0 || $diffKraj != 0)
                                                 <small>
-                                                    P: <span class="badge badge-{{ $diffPocetak > 0 ? 'danger' : ($diffPocetak < 0 ? 'success' : 'secondary') }}">{{ $diffPocetak > 0 ? '+' : '' }}{{ $diffPocetak }}d</span>
-                                                    K: <span class="badge badge-{{ $diffKraj > 0 ? 'danger' : ($diffKraj < 0 ? 'success' : 'secondary') }}">{{ $diffKraj > 0 ? '+' : '' }}{{ $diffKraj }}d</span>
+                                                    P: <span >{{ $diffPocetak > 0 ? '+' : '' }}{{ $diffPocetak }}d</span>
+                                                    K: <span >{{ $diffKraj > 0 ? '+' : '' }}{{ $diffKraj }}d</span>
                                                 </small>
                                             @else
                                                 <span style="color: #999;">-</span>
@@ -359,8 +359,8 @@
                                             <td>
                                                 @if($odstupanjePocetka !== null && $odstupanjeKraja !== null)
                                                     <small>
-                                                        P: <span class="badge badge-{{ abs($odstupanjePocetka) > 7 ? 'danger' : (abs($odstupanjePocetka) > 3 ? 'warning' : 'success') }}">{{ $odstupanjePocetka > 0 ? '+' : '' }}{{ $odstupanjePocetka }}d</span>
-                                                        K: <span class="badge badge-{{ abs($odstupanjeKraja) > 7 ? 'danger' : (abs($odstupanjeKraja) > 3 ? 'warning' : 'success') }}">{{ $odstupanjeKraja > 0 ? '+' : '' }}{{ $odstupanjeKraja }}d</span>
+                                                        P: <span >{{ $odstupanjePocetka > 0 ? '+' : '' }}{{ $odstupanjePocetka }}d</span>
+                                                        K: <span >{{ $odstupanjeKraja > 0 ? '+' : '' }}{{ $odstupanjeKraja }}d</span>
                                                     </small>
                                                 @else
                                                     <span style="color: #999;">-</span>
@@ -376,9 +376,9 @@
                         <div class="mt-3">
                             <small style="color: #555;">
                                 <strong style="color: #333;">Napomena:</strong> 
-                                <span class="badge badge-success">✓ Do 3 dana</span>
-                                <span class="badge badge-warning">⚠ 4-7 dana</span>
-                                <span class="badge badge-danger">✗ Preko 7 dana</span>
+                                <span class="">✓ Do 3 dana</span>
+                                <span class="">⚠ 4-7 dana</span>
+                                <span class="">✗ Preko 7 dana</span>
                                 odstupanja od ugovorenih datuma
                             </small>
                         </div>
@@ -416,6 +416,7 @@
         top: 0;
         z-index: 10;
     }
+    tex
 </style>
 
 @endsection
