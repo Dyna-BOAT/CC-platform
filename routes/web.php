@@ -129,8 +129,10 @@ Route::middleware('auth')->group(function () {
     // Plan Ugovaranja Gantt View
     Route::get('/plan-ugovaranja-gantt/{project}', [PlanUgovaranjaController::class, 'ganttView'])->name('plan-ugovaranja.gantt-view');
 
-    // Plan Ugovaranja Analiza Pokrivanja
-    Route::get('/plan-ugovaranja-analiza/{project}', [PlanUgovaranjaController::class, 'analizaPokrivanja'])->name('plan-ugovaranja.analiza-pokrivanja');
+    // Plan Ugovaranja Analiza Pokrivanja - samo za određene role
+    Route::get('/plan-ugovaranja-analiza/{project}', [PlanUgovaranjaController::class, 'analizaPokrivanja'])
+        ->name('plan-ugovaranja.analiza-pokrivanja')
+        ->middleware('role:Koordinator projekta|Direktor|Izvršni direktor|admin');
 
     // Plan Ugovaranja Document Management
     Route::post('/plan-ugovaranja/{plan}/upload-document', [PlanUgovaranjaController::class, 'uploadDocument'])->name('plan-ugovaranja.upload-document');

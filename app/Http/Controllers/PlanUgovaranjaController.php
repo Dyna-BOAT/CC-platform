@@ -579,11 +579,11 @@ class PlanUgovaranjaController extends Controller
     }
 
     /**
-     * Analiza pokrivanja ugovora - uporedi ugovorene grupe sa planom i dinamikom
+     * Analiza pokrivanja ugovora - uporedi ugovorene grupe sa dinamikom izvođenja
      */
     public function analizaPokrivanja(Project $project)
     {
-        $ugovor = $project->ugovorInvestitora()->with(['grupeRadova'])->first();
+        $ugovor = $project->ugovorInvestitora()->with(['grupeRadova', 'poslovniPartner'])->first();
         
         if (!$ugovor) {
             return redirect()->back()->with('error', 'Projekat nema ugovor sa investitorom.');
@@ -594,17 +594,12 @@ class PlanUgovaranjaController extends Controller
             ->withPivot(['vrsta_radova_id', 'napomena'])
             ->get();
 
-        // Dobavi plan ugovaranja sa grupama
-        $planUgovaranja = PlanUgovaranja::with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova'])
-            ->where('project_id', $project->id)
-            ->get();
-
-        // Grupiši po grupi radova
-        $planPoGrupi = $planUgovaranja->groupBy('grupa_radova_id');
-
-        // Dobavi dinamiku izvođenja
+        // Dobavi dinamiku izvođenja sa svim relacijama
         $dinamika = \App\Models\DinamikaIzvodjenja::with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova'])
             ->where('project_id', $project->id)
+            ->orderBy('grupa_radova_id')
+            ->orderBy('vrsta_radova_id')
+            ->orderBy('pozicija_radova_id')
             ->get();
 
         $dinamikaPoGrupi = $dinamika->groupBy('grupa_radova_id');
@@ -616,37 +611,29 @@ class PlanUgovaranjaController extends Controller
             $grupaId = $grupa->id;
             $vrstaId = $grupa->pivot->vrsta_radova_id;
 
-            $planStavke = $planPoGrupi->get($grupaId, collect());
             $dinamikaStavke = $dinamikaPoGrupi->get($grupaId, collect());
 
             // Izračunaj vrednosti
-            $ugovorenaVrednost = $ugovor->vrednost_ugovora; // Ukupna vrednost
-            $planiranaVrednost = $planStavke->sum('vrednost_radova');
             $dinamikaVrednost = $dinamikaStavke->sum('vrednost_radova');
 
             $analiza[] = [
                 'grupa' => $grupa,
                 'ugovorena_vrsta_id' => $vrstaId,
-                'plan_stavke' => $planStavke,
+                'napomena' => $grupa->pivot->napomena,
                 'dinamika_stavke' => $dinamikaStavke,
-                'vrednost_ugovoreno' => $ugovorenaVrednost,
-                'vrednost_plan' => $planiranaVrednost,
                 'vrednost_dinamika' => $dinamikaVrednost,
-                'broj_plan' => $planStavke->count(),
                 'broj_dinamika' => $dinamikaStavke->count(),
             ];
         }
 
-        // Pronađi stavke koje nisu u ugovoru
+        // Pronađi dinamika stavke koje nisu u ugovoru
         $grupeUUgovoru = $ugovoreneGrupe->pluck('id')->toArray();
-        $planBezUgovora = $planUgovaranja->whereNotIn('grupa_radova_id', $grupeUUgovoru);
         $dinamikaBezUgovora = $dinamika->whereNotIn('grupa_radova_id', $grupeUUgovoru);
 
         return view('plan.ugovaranja.analiza-pokrivanja', compact(
             'project',
             'ugovor',
             'analiza',
-            'planBezUgovora',
             'dinamikaBezUgovora'
         ));
     }
