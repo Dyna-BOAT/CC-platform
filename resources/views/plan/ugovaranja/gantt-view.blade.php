@@ -5,7 +5,7 @@
 <div style="margin-left: 50px; margin-right:30px !important;" class="row">
     <div class="col-12">
         <div class="d-flex justify-content-between align-items-center mb-4">
-            <h2>📊 Linearni prikaz plana ugovaranja - {{ $project->name }}</h2>
+            <h2 style="color: #333;">📊 Linearni prikaz plana ugovaranja - {{ $project->name }}</h2>
             <a href="{{ route('plan-ugovaranja-projekta', $project) }}" class="btn btn-secondary">
                 ← Nazad na plan
             </a>
@@ -24,7 +24,7 @@
             <!-- Informacije o projektu -->
             <div class="card mb-4">
                 <div class="card-body">
-                    <div class="row">
+                    <div class="row" style="color: #333;">
                         <div class="col-md-3">
                             <strong>Početak projekta:</strong> {{ $minDate ? $minDate->format('d.m.Y') : 'N/A' }}
                         </div>
@@ -39,15 +39,15 @@
                         </div>
                     </div>
                     @if($ugovor && $ugovor->pocetak && $ugovor->kraj)
-                        <div class="row mt-3 pt-3 border-top">
+                        <div class="row mt-3 pt-3 border-top" style="color: #333;">
                             <div class="col-md-12">
-                                <h6 class="mb-2">📋 Ugovoreni datumi (bazna linija):</h6>
+                                <h6 class="mb-2" style="color: #333;">📋 Ugovoreni datumi (bazna linija):</h6>
                             </div>
                             <div class="col-md-4">
-                                <strong>Ugovoreni početak:</strong> <span class="text-primary">{{ \Carbon\Carbon::parse($ugovor->pocetak)->format('d.m.Y') }}</span>
+                                <strong>Ugovoreni početak:</strong> <span style="color: #333;">{{ \Carbon\Carbon::parse($ugovor->pocetak)->format('d.m.Y') }}</span>
                             </div>
                             <div class="col-md-4">
-                                <strong>Ugovoreni kraj:</strong> <span class="text-primary">{{ \Carbon\Carbon::parse($ugovor->kraj)->format('d.m.Y') }}</span>
+                                <strong>Ugovoreni kraj:</strong> <span style="color: #333;">{{ \Carbon\Carbon::parse($ugovor->kraj)->format('d.m.Y') }}</span>
                             </div>
                             <div class="col-md-4">
                                 <strong>Ugovoreno trajanje:</strong> {{ \Carbon\Carbon::parse($ugovor->pocetak)->diffInDays(\Carbon\Carbon::parse($ugovor->kraj)) }} dana
@@ -89,9 +89,9 @@
                                         $ugovorWidthPercent = ($ugovorTrajanje / $totalDays) * 100;
                                     @endphp
                                     <tr style="background-color: #e3f2fd;">
-                                        <td colspan="5" style="position: sticky; left: 0; background: #e3f2fd; z-index: 5;">
-                                            <strong class="text-primary">📋 UGOVORENA BAZNA LINIJA</strong><br>
-                                            <small class="text-muted">Planirani datumi iz ugovora sa investitorom</small>
+                                        <td colspan="5" style="position: sticky; left: 0; background: #e3f2fd; z-index: 5; color: #333;">
+                                            <strong style="color: #333;">📋 UGOVORENA BAZNA LINIJA</strong><br>
+                                            <small style="color: #555;">Planirani datumi iz ugovora sa investitorom</small>
                                         </td>
                                         <td>
                                             <div style="position: relative; height: 40px; background: #f8f9fa; border-radius: 3px;">
@@ -148,9 +148,9 @@
                                         }
                                     @endphp
                                     <tr>
-                                        <td style="position: sticky; left: 0; background: white; z-index: 5;">
-                                            <strong>{{ $item->grupaRadova->naziv ?? 'N/A' }}</strong><br>
-                                            <small class="text-muted">
+                                        <td style="position: sticky; left: 0; background: white; z-index: 5; color: #333;">
+                                            <strong style="color: #333;">{{ $item->grupaRadova->naziv ?? 'N/A' }}</strong><br>
+                                            <small style="color: #555;">
                                                 {{ $item->vrstaRadova->naziv ?? '' }}
                                                 @if($item->pozicijaRadova)
                                                     - {{ $item->pozicijaRadova->naziv }}
@@ -163,8 +163,8 @@
                                                 </span>
                                             @endif
                                         </td>
-                                        <td>
-                                            <small>{{ $item->kooperant ?? '-' }}</small>
+                                        <td style="color: #333;">
+                                            <small style="color: #555;">{{ $item->kooperant ?? '-' }}</small>
                                         </td>
                                         <td>{{ $pocetakDate->format('d.m.Y') }}</td>
                                         <td>{{ $krajDate->format('d.m.Y') }}</td>
@@ -332,18 +332,18 @@
                                             $odstupanjeKraja = $krajDate->diffInDays($ugovorKraj, false);
                                         }
                                     @endphp
-                                    <tr>
+                                    <tr style="color: #333;">
                                         <td>
-                                            <strong>{{ $item->grupaRadova->naziv ?? 'N/A' }}</strong>
+                                            <strong style="color: #333;">{{ $item->grupaRadova->naziv ?? 'N/A' }}</strong>
                                         </td>
                                         <td>
                                             <span class="badge badge-primary">{{ $historyCount + 1 }}</span>
                                         </td>
                                         <td>
-                                            <small>{{ $firstPocetak->format('d.m.Y') }} - {{ $firstKraj->format('d.m.Y') }}</small>
+                                            <small style="color: #555;">{{ $firstPocetak->format('d.m.Y') }} - {{ $firstKraj->format('d.m.Y') }}</small>
                                         </td>
                                         <td>
-                                            <small>{{ $pocetakDate->format('d.m.Y') }} - {{ $krajDate->format('d.m.Y') }}</small>
+                                            <small style="color: #555;">{{ $pocetakDate->format('d.m.Y') }} - {{ $krajDate->format('d.m.Y') }}</small>
                                         </td>
                                         <td>
                                             @if($diffPocetak != 0 || $diffKraj != 0)
@@ -352,7 +352,7 @@
                                                     K: <span class="badge badge-{{ $diffKraj > 0 ? 'danger' : ($diffKraj < 0 ? 'success' : 'secondary') }}">{{ $diffKraj > 0 ? '+' : '' }}{{ $diffKraj }}d</span>
                                                 </small>
                                             @else
-                                                <span class="text-muted">-</span>
+                                                <span style="color: #999;">-</span>
                                             @endif
                                         </td>
                                         @if($ugovor && $ugovor->pocetak && $ugovor->kraj)
@@ -363,7 +363,7 @@
                                                         K: <span class="badge badge-{{ abs($odstupanjeKraja) > 7 ? 'danger' : (abs($odstupanjeKraja) > 3 ? 'warning' : 'success') }}">{{ $odstupanjeKraja > 0 ? '+' : '' }}{{ $odstupanjeKraja }}d</span>
                                                     </small>
                                                 @else
-                                                    <span class="text-muted">-</span>
+                                                    <span style="color: #999;">-</span>
                                                 @endif
                                             </td>
                                         @endif
@@ -374,8 +374,8 @@
                     </div>
                     @if($ugovor && $ugovor->pocetak && $ugovor->kraj)
                         <div class="mt-3">
-                            <small class="text-muted">
-                                <strong>Napomena:</strong> 
+                            <small style="color: #555;">
+                                <strong style="color: #333;">Napomena:</strong> 
                                 <span class="badge badge-success">✓ Do 3 dana</span>
                                 <span class="badge badge-warning">⚠ 4-7 dana</span>
                                 <span class="badge badge-danger">✗ Preko 7 dana</span>
