@@ -253,7 +253,7 @@
             <!-- Statistika promena -->
             <div class="card mt-4">
                 <div class="card-header bg-info text-white">
-                    <h5 class="mb-0">Statistika promena datuma</h5>
+                    <h5 class="mb-0">Statistika promena datuma i odstupanja od ugovora</h5>
                 </div>
                 <div class="card-body">
                     <div class="table-responsive">
@@ -264,7 +264,10 @@
                                     <th>Broj verzija</th>
                                     <th>Prva verzija</th>
                                     <th>Trenutna verzija</th>
-                                    <th>Ukupno pomeranje</th>
+                                    <th>Pomeranje</th>
+                                    @if($ugovor && $ugovor->pocetak && $ugovor->kraj)
+                                        <th>Odstupanje od ugovora</th>
+                                    @endif
                                 </tr>
                             </thead>
                             <tbody>
@@ -291,6 +294,16 @@
                                                 $diffKraj = $krajDate->diffInDays($firstKraj, false);
                                             }
                                         }
+                                        
+                                        // Odstupanje od ugovora
+                                        $odstupanjePocetka = null;
+                                        $odstupanjeKraja = null;
+                                        if ($ugovor && $ugovor->pocetak && $ugovor->kraj) {
+                                            $ugovorPocetak = \Carbon\Carbon::parse($ugovor->pocetak);
+                                            $ugovorKraj = \Carbon\Carbon::parse($ugovor->kraj);
+                                            $odstupanjePocetka = $pocetakDate->diffInDays($ugovorPocetak, false);
+                                            $odstupanjeKraja = $krajDate->diffInDays($ugovorKraj, false);
+                                        }
                                     @endphp
                                     <tr>
                                         <td>
@@ -307,19 +320,42 @@
                                         </td>
                                         <td>
                                             @if($diffPocetak != 0 || $diffKraj != 0)
-                                                <span class="badge badge-{{ $diffPocetak > 0 || $diffKraj > 0 ? 'danger' : 'success' }}">
-                                                    Početak: {{ $diffPocetak > 0 ? '+' : '' }}{{ $diffPocetak }}d, 
-                                                    Kraj: {{ $diffKraj > 0 ? '+' : '' }}{{ $diffKraj }}d
-                                                </span>
+                                                <small>
+                                                    P: <span class="badge badge-{{ $diffPocetak > 0 ? 'danger' : ($diffPocetak < 0 ? 'success' : 'secondary') }}">{{ $diffPocetak > 0 ? '+' : '' }}{{ $diffPocetak }}d</span>
+                                                    K: <span class="badge badge-{{ $diffKraj > 0 ? 'danger' : ($diffKraj < 0 ? 'success' : 'secondary') }}">{{ $diffKraj > 0 ? '+' : '' }}{{ $diffKraj }}d</span>
+                                                </small>
                                             @else
-                                                <span class="text-muted">Bez promena</span>
+                                                <span class="text-muted">-</span>
                                             @endif
                                         </td>
+                                        @if($ugovor && $ugovor->pocetak && $ugovor->kraj)
+                                            <td>
+                                                @if($odstupanjePocetka !== null && $odstupanjeKraja !== null)
+                                                    <small>
+                                                        P: <span class="badge badge-{{ abs($odstupanjePocetka) > 7 ? 'danger' : (abs($odstupanjePocetka) > 3 ? 'warning' : 'success') }}">{{ $odstupanjePocetka > 0 ? '+' : '' }}{{ $odstupanjePocetka }}d</span>
+                                                        K: <span class="badge badge-{{ abs($odstupanjeKraja) > 7 ? 'danger' : (abs($odstupanjeKraja) > 3 ? 'warning' : 'success') }}">{{ $odstupanjeKraja > 0 ? '+' : '' }}{{ $odstupanjeKraja }}d</span>
+                                                    </small>
+                                                @else
+                                                    <span class="text-muted">-</span>
+                                                @endif
+                                            </td>
+                                        @endif
                                     </tr>
                                 @endforeach
                             </tbody>
                         </table>
                     </div>
+                    @if($ugovor && $ugovor->pocetak && $ugovor->kraj)
+                        <div class="mt-3">
+                            <small class="text-muted">
+                                <strong>Napomena:</strong> 
+                                <span class="badge badge-success">✓ Do 3 dana</span>
+                                <span class="badge badge-warning">⚠ 4-7 dana</span>
+                                <span class="badge badge-danger">✗ Preko 7 dana</span>
+                                odstupanja od ugovorenih datuma
+                            </small>
+                        </div>
+                    @endif
                 </div>
             </div>
         @endif
