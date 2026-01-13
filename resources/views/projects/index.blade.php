@@ -73,11 +73,11 @@
                     'Rukovodilac radova na gradilistu AG', 'Koordinator projekta']))
                     <a href="{{ route('lista-situacija-ulazna', $project) }}"
                         class="btn btn-outline-dark btn-sm">
-                        📄 Ulazne Situacije
+                        <small>📄 Ulazne Situacije</small>
                     </a>
                     <a href="{{ route('lista-situacija-izlazna', $project) }}"
-                        class="btn btn-outline-primary btn-sm">
-                        📤 Izlazne Situacije
+                        class="btn btn-outline-dark btn-sm">
+                        <small>📤 Izlazne Situacije</small>
                     </a>
                     @endif
                     @if(auth()->user()->hasAnyRole(['admin','superadmin', 'izvrsni direktor', 'tehnicki direktor',
