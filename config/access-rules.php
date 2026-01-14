@@ -28,8 +28,15 @@ return [
         'Koordinatori' => [
             'roles' => ['Koordinator projekta'],
             'folders' => [
+                '000 Administracija',
+                '100 Komunikacija',
+                '200 Projektovanje',
+                '300 Izvođenje',
+                '400 Izmene',
                 '500 Planiranje',
+                '600 BZnR',
                 '700 Izveštavanje',
+                '900 Tehnički prijem',
             ]
         ],
         // Dodajte nova pravila ovdje:

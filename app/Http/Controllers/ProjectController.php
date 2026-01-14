@@ -690,8 +690,8 @@ class ProjectController extends Controller
             return false;
         }
 
-        // Superadmin i admin imaju pristup svemu
-        if ($user->hasRole(['superadmin', 'admin'])) {
+        // Superadmin, admin i rukovodioci imaju pristup svemu
+        if ($user->hasRole(['superadmin', 'admin', 'Koordinator projekta', 'Direktor', 'Izvršni direktor', 'Operativni direktor'])) {
             return true;
         }
 

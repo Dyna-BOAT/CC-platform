@@ -89,21 +89,29 @@ Uloga **"Koordinator projekta"** (egzaktno poklapanje)
 
 ## Dozvoljene Uloge za Svakoga
 
-### Superadmin / Admin
+### Superadmin / Admin / Rukovodioci
 ✅ **Pristup:** SVI folderi (bez ograničenja)
 
-**Napomena:** Superadmin i Admin korisnici **ne podliježu** folder permission-ima. Oni mogu da vide i pristupe SVIM folderima bez obzira na dodijeljene dozvole. Ovo je intencionalno dizajnirano kako bi administratori uvijek imali pun pristup sistemu.
+**Privilegovane uloge sa punim pristupom:**
+- `superadmin`
+- `admin`
+- `Koordinator projekta`
+- `Direktor`
+- `Izvršni direktor`
+- `Operativni direktor`
+
+**Napomena:** Korisnici sa ovim ulogama **ne podliježu** folder permission-ima. Oni mogu da vide i pristupe SVIM folderima bez obzira na dodijeljene dozvole i mogu da dodaju/menjaju fajlove. Ovo je intencionalno dizajnirano kako bi rukovodioci i administratori uvijek imali pun pristup sistemu.
 
 **Kod:**
 ```php
 // U ProjectController@canAccessFolder():
-if ($user->hasRole(['superadmin', 'admin'])) {
-    return true; // Admin vidi sve
+if ($user->hasRole(['superadmin', 'admin', 'Koordinator projekta', 'Direktor', 'Izvršni direktor', 'Operativni direktor'])) {
+    return true; // Admin i rukovodioci vide sve
 }
 ```
 
 **Ako trebate testirati folder permissions:**
-- Kreirajte test korisnika sa običnom ulogom (npr. "investitor", "Rukovodilac")
+- Kreirajte test korisnika sa običnom ulogom (npr. "investitor", "Referent")
 - Prijavite se sa tim korisnikom
 - Testirajte pristup folderima
 

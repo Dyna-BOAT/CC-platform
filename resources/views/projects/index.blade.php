@@ -103,6 +103,9 @@
                     <button class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#googleSettingsModal{{ $project->id }}">
                         Google Disk
                     </button>
+                    <a href="{{ route('projects.access', $project) }}" class="btn btn-info btn-sm">
+                        🔐 Pristup
+                    </a>
                     @endif
                 </td>
             </tr>

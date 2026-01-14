@@ -57,7 +57,8 @@
                     <td>
                         @if(!empty($folder['documents']))
                             @foreach($folder['documents'] as $file)
-                                <a href="{{ $file['link'] }}" target="_blank"
+                                <a href="{{ route('projects.file.view', ['project' => $project->id, 'fileId' => $file['id']]) }}"
+                                    target="_blank"
                                     class="d-block text-truncate text-decoration-none"
                                     data-bs-toggle="tooltip"
                                     title="{{ $file['name'] }}">
@@ -107,11 +108,18 @@
                         data-bs-toggle="tooltip" title="{{ $document['name'] }}">
                         <div class="fs-4 me-2">📄</div>
                         <div class="flex-grow-1">
-                            <a href="{{ $document['link'] }}" target="_blank"
+                            <a href="{{ route('projects.file.view', ['project' => $project->id, 'fileId' => $document['id']]) }}"
+                                target="_blank"
                                 class="text-decoration-none text-truncate d-block">
                                 {{ $document['name'] }}
                             </a>
                         </div>
+                        <a href="{{ route('projects.file.download', ['project' => $project->id, 'fileId' => $document['id']]) }}"
+                            class="btn btn-sm btn-outline-primary me-2"
+                            data-bs-toggle="tooltip"
+                            title="Preuzmi fajl">
+                            ⬇️
+                        </a>
                         @if(auth()->user()->hasRole(['superadmin', 'admin']))
                         <form method="POST" action="{{ route('delete.file') }}" class="ms-2">
                             @csrf

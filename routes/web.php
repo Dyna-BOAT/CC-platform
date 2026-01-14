@@ -30,6 +30,8 @@ use App\Http\Controllers\PlanUgovaranjaController;
 use App\Http\Controllers\Ponude\ListaPonudaController;
 use App\Http\Controllers\Ponude\PretragaPonudaController;
 use App\Http\Controllers\PoslovniPartnerController;
+use App\Http\Controllers\ProjectAccessController;
+use App\Http\Controllers\FileProxyController;
 use App\Http\Controllers\Role\UserRolesController;
 use App\Http\Controllers\SituacijaUlaznaController;
 use App\Http\Controllers\SituacijaIzlaznaController;
@@ -160,6 +162,16 @@ Route::middleware('auth')->group(function () {
     Route::get('/nabavke', [NabavkeController::class, 'index'])->name('nabavke.index');
 
     Route::get('/projects/{project}/plan-komunikacije', [ProjectController::class, 'communicationPlan'])->name('projects.communication-plan');
+
+    // Project Access Management (Google Drive Permissions)
+    Route::get('/projects/{project}/access', [ProjectAccessController::class, 'listProjectUsers'])->name('projects.access');
+    Route::post('/projects/{project}/access/add', [ProjectAccessController::class, 'addUserToProject'])->name('projects.access.add');
+    Route::delete('/projects/{project}/access/remove', [ProjectAccessController::class, 'removeUserFromProject'])->name('projects.access.remove');
+    Route::post('/projects/{project}/access/add-all', [ProjectAccessController::class, 'addAllProjectUsers'])->name('projects.access.addAll');
+
+    // File Proxy Routes - servira fajlove kroz aplikacione kredencijale umesto direktnih Google Drive linkova
+    Route::get('/projects/{project}/file/{fileId}', [FileProxyController::class, 'viewFile'])->name('projects.file.view');
+    Route::get('/projects/{project}/file/{fileId}/download', [FileProxyController::class, 'downloadFile'])->name('projects.file.download');
 
     Route::get('/projects/{project}', [ProjectController::class, 'show'])->name('projects.show');
 
