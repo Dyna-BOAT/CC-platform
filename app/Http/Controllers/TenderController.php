@@ -84,7 +84,16 @@ class TenderController extends Controller
     // }
     public function index(Request $request)
     {
+        $user = auth()->user();
         $query = Tender::query();
+
+        // Filtriraj da korisnik vidi samo tenders gde je u communication team-u
+        // osim ako je admin ili superadmin
+        if (!$user->hasRole(['superadmin', 'admin'])) {
+            $query->whereHas('teamMembers', function ($q) use ($user) {
+                $q->where('user_id', $user->id);
+            });
+        }
 
         if ($request->filled('statusFilter')) {
             $query->where('status', $request->statusFilter);
@@ -146,7 +155,7 @@ class TenderController extends Controller
 
         // Upload više fajlova ponude
         if ($request->hasFile('files')) {
-            $folderPath = 'Tenderi/' . $tender->name . '/TenderskePonude/Ponuda_' . $nextVersion;
+            $folderPath = 'Tenderi/' . $tender->name . '/Tenderske Ponude/Ponuda_' . $nextVersion;
 
             foreach ($request->file('files') as $file) {
                 $uploaded = $tenderStorage->uploadFile($folderPath, $file);
