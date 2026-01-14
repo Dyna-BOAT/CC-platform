@@ -52,7 +52,7 @@
                     <h6 class="border-bottom pb-2">Nova Vrsta</h6>
                     <form method="POST" action="{{ route('kategorije.vrsta.store') }}">
                         @csrf
-                        <select name="grupa_radova_id" class="form-select form-select-sm mb-2" required>
+                        <select name="grupa_radova_id" id="grupaSelectVrsta" class="form-select form-select-sm mb-2" required>
                             <option value="">Izaberi grupu</option>
                             @foreach($grupe as $g)
                                 <option value="{{ $g->id }}">{{ $g->sifra }} - {{ $g->naziv }}</option>
@@ -69,11 +69,14 @@
                     <h6 class="border-bottom pb-2">Nova Pozicija</h6>
                     <form method="POST" action="{{ route('kategorije.pozicija.store') }}">
                         @csrf
-                        <select name="vrsta_radova_id" class="form-select form-select-sm mb-2" required>
-                            <option value="">Izaberi vrstu</option>
-                            @foreach($vrste as $v)
-                                <option value="{{ $v->id }}">{{ $v->sifra }} - {{ $v->naziv }}</option>
+                        <select id="grupaSelectPozicija" class="form-select form-select-sm mb-2">
+                            <option value="">Izaberi grupu</option>
+                            @foreach($grupe as $g)
+                                <option value="{{ $g->id }}">{{ $g->sifra }} - {{ $g->naziv }}</option>
                             @endforeach
+                        </select>
+                        <select name="vrsta_radova_id" id="vrstaSelectPozicija" class="form-select form-select-sm mb-2" required>
+                            <option value="">Izaberi vrstu</option>
                         </select>
                         <input type="text" name="sifra" class="form-control form-control-sm mb-2" placeholder="Šifra" required>
                         <input type="text" name="naziv" class="form-control form-control-sm mb-2" placeholder="Naziv" required>
@@ -87,11 +90,17 @@
                     <h6 class="border-bottom pb-2">Nova Podpozicija</h6>
                     <form method="POST" action="{{ route('kategorije.podpozicija.store') }}">
                         @csrf
-                        <select name="pozicija_radova_id" class="form-select form-select-sm mb-2" required>
-                            <option value="">Izaberi poziciju</option>
-                            @foreach($pozicije as $p)
-                                <option value="{{ $p->id }}">{{ $p->sifra }} - {{ $p->opis }}</option>
+                        <select id="grupaSelectPodpozicija" class="form-select form-select-sm mb-2">
+                            <option value="">Izaberi grupu</option>
+                            @foreach($grupe as $g)
+                                <option value="{{ $g->id }}">{{ $g->sifra }} - {{ $g->naziv }}</option>
                             @endforeach
+                        </select>
+                        <select id="vrstaSelectPodpozicija" class="form-select form-select-sm mb-2">
+                            <option value="">Izaberi vrstu</option>
+                        </select>
+                        <select name="pozicija_radova_id" id="pozicijaSelectPodpozicija" class="form-select form-select-sm mb-2" required>
+                            <option value="">Izaberi poziciju</option>
                         </select>
                         <input type="text" name="sifra" class="form-control form-control-sm mb-2" placeholder="Šifra" required>
                         <input type="text" name="naziv" class="form-control form-control-sm mb-2" placeholder="Naziv" required>
@@ -437,6 +446,70 @@
 @endforeach
 
 <script>
+// Cascading dropdowns for Pozicija form
+document.getElementById('grupaSelectPozicija').addEventListener('change', function() {
+    const grupaId = this.value;
+    const vrstaSelect = document.getElementById('vrstaSelectPozicija');
+    
+    vrstaSelect.innerHTML = '<option value="">Izaberi vrstu</option>';
+    
+    if (grupaId) {
+        fetch(`/ajax/vrste-radova/${grupaId}`)
+            .then(response => response.json())
+            .then(data => {
+                data.forEach(vrsta => {
+                    const option = document.createElement('option');
+                    option.value = vrsta.id;
+                    option.textContent = `${vrsta.sifra} - ${vrsta.naziv}`;
+                    vrstaSelect.appendChild(option);
+                });
+            });
+    }
+});
+
+// Cascading dropdowns for Podpozicija form
+document.getElementById('grupaSelectPodpozicija').addEventListener('change', function() {
+    const grupaId = this.value;
+    const vrstaSelect = document.getElementById('vrstaSelectPodpozicija');
+    const pozicijaSelect = document.getElementById('pozicijaSelectPodpozicija');
+    
+    vrstaSelect.innerHTML = '<option value="">Izaberi vrstu</option>';
+    pozicijaSelect.innerHTML = '<option value="">Izaberi poziciju</option>';
+    
+    if (grupaId) {
+        fetch(`/ajax/vrste-radova/${grupaId}`)
+            .then(response => response.json())
+            .then(data => {
+                data.forEach(vrsta => {
+                    const option = document.createElement('option');
+                    option.value = vrsta.id;
+                    option.textContent = `${vrsta.sifra} - ${vrsta.naziv}`;
+                    vrstaSelect.appendChild(option);
+                });
+            });
+    }
+});
+
+document.getElementById('vrstaSelectPodpozicija').addEventListener('change', function() {
+    const vrstaId = this.value;
+    const pozicijaSelect = document.getElementById('pozicijaSelectPodpozicija');
+    
+    pozicijaSelect.innerHTML = '<option value="">Izaberi poziciju</option>';
+    
+    if (vrstaId) {
+        fetch(`/ajax/pozicije-radova/${vrstaId}`)
+            .then(response => response.json())
+            .then(data => {
+                data.forEach(pozicija => {
+                    const option = document.createElement('option');
+                    option.value = pozicija.id;
+                    option.textContent = `${pozicija.sifra} - ${pozicija.opis}`;
+                    pozicijaSelect.appendChild(option);
+                });
+            });
+    }
+});
+
 // Search functionality
 document.getElementById('searchGrupa').addEventListener('keyup', function() {
     const filter = this.value.toLowerCase();
