@@ -23,6 +23,9 @@
 
             <!-- <div class="font-medium text-base text-gray-800 btn">{{ Auth::user()->name }}</div> -->
             <div class="font-medium text-sm text-gray-500 btn">{{ Auth::user()->email }}</div>
+            <button id="themeToggle" onclick="toggleTheme()" class="btn btn-sm btn-outline-secondary" title="Toggle Dark Mode">
+                🌙
+            </button>
             <div class="font-medium text-sm text-gray-500 btn mt-3">
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
