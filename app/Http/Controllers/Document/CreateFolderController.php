@@ -18,8 +18,15 @@ class CreateFolderController extends Controller
     {
 
         $folderName = $request->input('folder_name');
-        $currentPath = urldecode(Str::after(request()->current_path, 'folder/')) ?: '';
-        // dd($currentPath);
+        $currentPath = $request->input('current_path', '');
+        
+        // Ako je current_path URL, izvuci samo folder deo
+        if (strpos($currentPath, 'folder/') !== false) {
+            $currentPath = urldecode(Str::after($currentPath, 'folder/'));
+        }
+        
+        $currentPath = trim($currentPath, '/');
+        
         $project = Project::find($request->project_id);
         $disk = (new ProjectStorage())->getDiskForProject($project);
         $fullPath = trim($currentPath . '/' . $folderName, '/');
@@ -41,16 +48,21 @@ class CreateFolderController extends Controller
     {
         $folderName = $request->input('folder_name');
 
-        $currentPath = urldecode(Str::after($request->current_path, 'folder/')) ?: '';
-        // npr. "000 Administracija/040 Ugovori"
-        // dd($currentPath);
+        $currentPath = $request->input('current_path', '');
+        
+        // Ako je current_path URL, izvuci samo folder deo
+        if (strpos($currentPath, 'folder/') !== false) {
+            $currentPath = urldecode(Str::after($currentPath, 'folder/'));
+        }
+        
+        $currentPath = trim($currentPath, '/');
+        
         // Dobavi projekat i disk
         $project = Project::find($request->project_id);
         $disk = (new ProjectStorage())->getDiskForProject($project);
 
         // Kreiraj punu putanju do foldera koji se briše
         $fullPath = $currentPath ? $currentPath . '/' . $folderName : $folderName;
-        // dd($fullPath);
 
         // Proveri da li postoji i obriši
         if ($disk->exists($fullPath)) {
