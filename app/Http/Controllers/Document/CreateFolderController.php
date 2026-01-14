@@ -16,9 +16,13 @@ class CreateFolderController extends Controller
 
     public function createFolder(Request $request)
     {
-
         $folderName = $request->input('folder_name');
         $currentPath = $request->input('current_path', '');
+        
+        // Validacija
+        if (empty($folderName)) {
+            return back()->with('error', 'Ime foldera ne može biti prazno.');
+        }
         
         // Ako je current_path URL, izvuci samo folder deo
         if (strpos($currentPath, 'folder/') !== false) {
@@ -28,20 +32,32 @@ class CreateFolderController extends Controller
         $currentPath = trim($currentPath, '/');
         
         $project = Project::find($request->project_id);
-        $disk = (new ProjectStorage())->getDiskForProject($project);
-        $fullPath = trim($currentPath . '/' . $folderName, '/');
-
-        if (!$disk->exists($fullPath)) {
-            $disk->makeDirectory($fullPath ?? '');
+        
+        if (!$project) {
+            return back()->with('error', 'Projekat nije pronađen.');
         }
+        
+        try {
+            $disk = (new ProjectStorage())->getDiskForProject($project);
+            $fullPath = trim($currentPath . '/' . $folderName, '/');
 
-        $cacheKey = "project:{$project->id}:folder:" . ($currentPath ?: 'root');
-        Cache::forget($cacheKey);
+            // Ne koristimo exists() jer može baciti grešku, samo kreiramo folder
+            $disk->makeDirectory($fullPath);
 
-        $panelController = new ProjectController();
-        $panelController->folder($project, $currentPath);
+            $cacheKey = "project:{$project->id}:folder:" . ($currentPath ?: 'root');
+            Cache::forget($cacheKey);
 
-        return back()->with('success', 'Folder "' . $folderName . '" je kreiran.');
+            return back()->with('success', 'Folder "' . $folderName . '" je kreiran.');
+            
+        } catch (\Exception $e) {
+            \Log::error("Greška pri kreiranju foldera: " . $e->getMessage(), [
+                'folder_name' => $folderName,
+                'current_path' => $currentPath,
+                'project_id' => $project->id,
+            ]);
+            
+            return back()->with('error', 'Greška pri kreiranju foldera: ' . $e->getMessage());
+        }
     }
 
     public function deleteFolder(Request $request)
