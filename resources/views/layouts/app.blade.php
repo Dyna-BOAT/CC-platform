@@ -112,4 +112,68 @@
     .tox.tox-tinymce {
         z-index: 2000 !important;
     }
+
+    /* Dark Theme - Force all backgrounds to black and text to white */
+    [data-bs-theme="dark"] body,
+    [data-bs-theme="dark"] div,
+    [data-bs-theme="dark"] .container,
+    [data-bs-theme="dark"] .card,
+    [data-bs-theme="dark"] .table,
+    [data-bs-theme="dark"] .modal-content,
+    [data-bs-theme="dark"] .bg-light,
+    [data-bs-theme="dark"] .bg-white,
+    [data-bs-theme="dark"] .bg-washlight,
+    [data-bs-theme="dark"] nav,
+    [data-bs-theme="dark"] header,
+    [data-bs-theme="dark"] footer,
+    [data-bs-theme="dark"] section,
+    [data-bs-theme="dark"] aside {
+        background-color: #000000 !important;
+    }
+
+    [data-bs-theme="dark"] *:not(.btn):not(.badge):not(.alert) {
+        color: #ffffff !important;
+    }
+
+    [data-bs-theme="dark"] .btn {
+        background-color: #333333 !important;
+        color: #ffffff !important;
+        border-color: #555555 !important;
+    }
+
+    [data-bs-theme="dark"] .btn:hover {
+        background-color: #444444 !important;
+    }
+
+    [data-bs-theme="dark"] input,
+    [data-bs-theme="dark"] textarea,
+    [data-bs-theme="dark"] select {
+        background-color: #1a1a1a !important;
+        color: #ffffff !important;
+        border-color: #555555 !important;
+    }
+
+    [data-bs-theme="dark"] .form-control,
+    [data-bs-theme="dark"] .form-select {
+        background-color: #1a1a1a !important;
+        color: #ffffff !important;
+    }
+
+    [data-bs-theme="dark"] .table {
+        background-color: #000000 !important;
+    }
+
+    [data-bs-theme="dark"] .table td,
+    [data-bs-theme="dark"] .table th {
+        background-color: #000000 !important;
+        border-color: #333333 !important;
+    }
+
+    [data-bs-theme="dark"] a {
+        color: #66b3ff !important;
+    }
+
+    [data-bs-theme="dark"] a:hover {
+        color: #99ccff !important;
+    }
 </style>
