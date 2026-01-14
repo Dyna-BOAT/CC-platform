@@ -113,15 +113,19 @@ class MailService
         $fromName = $user->name ?? 'Structura Concept';
         $boundary = uniqid(rand(), true);
 
-        $raw = "From: $user-<name>\r\n";
+        // Encode subject for UTF-8 characters (RFC 2047)
+        $encodedSubject = '=?UTF-8?B?' . base64_encode($subject) . '?=';
+
+        $raw = "From: $fromName <{$user->email}>\r\n";
         $raw .= "To: $to\r\n";
-        $raw .= "Subject: $subject\r\n";
+        $raw .= "Subject: $encodedSubject\r\n";
         $raw .= "MIME-Version: 1.0\r\n";
         $raw .= "Content-Type: multipart/mixed; boundary=\"$boundary\"\r\n\r\n";
 
         $raw .= "--$boundary\r\n";
-        $raw .= "Content-Type: text/html; charset=UTF-8\r\n\r\n";
-        $raw .= $body . "\r\n\r\n";
+        $raw .= "Content-Type: text/html; charset=UTF-8\r\n";
+        $raw .= "Content-Transfer-Encoding: quoted-printable\r\n\r\n";
+        $raw .= quoted_printable_encode($body) . "\r\n\r\n";
         foreach ($attachments as $file) {
             $content = base64_encode(file_get_contents($file->getRealPath()));
             $name = $file->getClientOriginalName();

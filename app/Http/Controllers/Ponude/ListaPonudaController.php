@@ -223,11 +223,13 @@ class ListaPonudaController extends Controller
 
         // Slanje maila samo na cekirane emailove
         $mailService = new MailService();
+        $emailSubject = $request->input('email_subject', 'Upit za tender ' . Tender::find($tenderId)->name);
+        
         foreach ($partnerEmails as $mailTo) {
             $mailService->sendUpit(
                 Auth::user(),
                 $mailTo,
-                'Upit za tender ' . Tender::find($tenderId)->name,
+                $emailSubject,
                 $emailBody,
                 $request->file('dokumenti_upit', [])
             );

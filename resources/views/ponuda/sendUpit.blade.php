@@ -62,6 +62,10 @@
 
             <!-- Tekst email upita -->
             <div class="col-12 mt-3">
+                <label for="email_subject">Predmet email poruke</label>
+                <input type="text" id="email_subject" name="email_subject" class="form-control" value="Upit za tender {{ $tender->name }}" required>
+            </div>
+            <div class="col-12 mt-3">
                 <label for="email_body">Tekst email poruke</label>
                 <textarea id="email_body" name="email_body" class="form-control"></textarea>
             </div>
@@ -166,6 +170,11 @@ document.addEventListener('DOMContentLoaded', function () {
         })
         .then(editor => {
             window.emailEditor = editor; // globalno za kasnije
+            // Add user signature
+            @if(auth()->user()->email_signature)
+            const signature = `<br><br>{!! addslashes(auth()->user()->email_signature) !!}`;
+            editor.setData(signature);
+            @endif
         })
         .catch(error => console.error(error));
 
