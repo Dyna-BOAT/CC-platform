@@ -14,10 +14,10 @@ class KategorijeController extends Controller
     public function index()
     {
         return view('admin.kategorije.index_new', [
-            'grupe' => GrupaRadova::all(),
-            'vrste' => VrstaRadova::with('grupa')->get(),
-            'pozicije' => PozicijaRadova::with('vrsta')->get(),
-            'podpozicije' => PodpozicijaRadova::with(['vrsta', 'pozicija'])->get(),
+            'grupe' => GrupaRadova::orderBy('sifra')->get(),
+            'vrste' => VrstaRadova::with('grupa')->orderBy('sifra')->get(),
+            'pozicije' => PozicijaRadova::with('vrsta')->orderBy('sifra')->get(),
+            'podpozicije' => PodpozicijaRadova::with(['vrsta', 'pozicija'])->orderBy('sifra')->get(),
         ]);
     }
 
@@ -98,5 +98,29 @@ class KategorijeController extends Controller
     {
         $podpozicija->update($request->only(['sifra', 'naziv', 'pozicija_radova_id']));
         return back()->with('success', 'Podpozicija radova je ažurirana.');
+    }
+
+    public function deleteGrupa(GrupaRadova $grupa)
+    {
+        $grupa->delete();
+        return back()->with('success', 'Grupa radova je obrisana.');
+    }
+
+    public function deleteVrsta(VrstaRadova $vrsta)
+    {
+        $vrsta->delete();
+        return back()->with('success', 'Vrsta radova je obrisana.');
+    }
+
+    public function deletePozicija(PozicijaRadova $pozicija)
+    {
+        $pozicija->delete();
+        return back()->with('success', 'Pozicija radova je obrisana.');
+    }
+
+    public function deletePodpozicija(PodpozicijaRadova $podpozicija)
+    {
+        $podpozicija->delete();
+        return back()->with('success', 'Podpozicija radova je obrisana.');
     }
 }

@@ -362,6 +362,11 @@ Route::put('/kategorije/vrsta/{vrsta}', [KategorijeController::class, 'updateVrs
 Route::put('/kategorije/pozicija/{pozicija}', [KategorijeController::class, 'updatePozicija'])->name('kategorije.pozicija.update');
 Route::put('/kategorije/podpozicija/{podpozicija}', [KategorijeController::class, 'updatePodpozicija'])->name('kategorije.podpozicija.update');
 
+Route::delete('/kategorije/grupa/{grupa}', [KategorijeController::class, 'deleteGrupa'])->name('kategorije.grupa.delete');
+Route::delete('/kategorije/vrsta/{vrsta}', [KategorijeController::class, 'deleteVrsta'])->name('kategorije.vrsta.delete');
+Route::delete('/kategorije/pozicija/{pozicija}', [KategorijeController::class, 'deletePozicija'])->name('kategorije.pozicija.delete');
+Route::delete('/kategorije/podpozicija/{podpozicija}', [KategorijeController::class, 'deletePodpozicija'])->name('kategorije.podpozicija.delete');
+
 Route::get('/situacija-ulazna/{project}', [SituacijaUlaznaController::class, 'index'])->name('lista-situacija-ulazna');
 Route::post('/situacija-ulazna/{project}', [SituacijaUlaznaController::class, 'store'])->name('situacija-ulazna.store');
 Route::get('/situacija-ulazna/{project}/{kooperant}/kategorije', [SituacijaUlaznaController::class, 'getKategorijeByKooperant'])->name('situacija-ulazna.kooperant.kategorije');

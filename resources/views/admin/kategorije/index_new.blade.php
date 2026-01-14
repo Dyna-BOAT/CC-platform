@@ -166,6 +166,15 @@
                                         <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editVrsta{{ $v->id }}">
                                             ✏️
                                         </button>
+                                        @if(auth()->user()->hasRole(['admin', 'superadmin']))
+                                        <form method="POST" action="{{ route('kategorije.vrsta.delete', $v->id) }}" style="display:inline;" onsubmit="return confirm('Da li ste sigurni da želite da obrišete ovu vrstu?');">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Obriši">
+                                                🗑️
+                                            </button>
+                                        </form>
+                                        @endif
                                     </td>
                                 </tr>
                                 @endforeach
@@ -203,6 +212,15 @@
                                         <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editPozicija{{ $p->id }}">
                                             ✏️
                                         </button>
+                                        @if(auth()->user()->hasRole(['admin', 'superadmin']))
+                                        <form method="POST" action="{{ route('kategorije.pozicija.delete', $p->id) }}" style="display:inline;" onsubmit="return confirm('Da li ste sigurni da želite da obrišete ovu poziciju?');">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Obriši">
+                                                🗑️
+                                            </button>
+                                        </form>
+                                        @endif
                                     </td>
                                 </tr>
                                 @endforeach
@@ -240,6 +258,15 @@
                                         <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editPodpozicija{{ $pp->id }}">
                                             ✏️
                                         </button>
+                                        @if(auth()->user()->hasRole(['admin', 'superadmin']))
+                                        <form method="POST" action="{{ route('kategorije.podpozicija.delete', $pp->id) }}" style="display:inline;" onsubmit="return confirm('Da li ste sigurni da želite da obrišete ovu podpoziciju?');">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Obriši">
+                                                🗑️
+                                            </button>
+                                        </form>
+                                        @endif
                                     </td>
                                 </tr>
                                 @endforeach
