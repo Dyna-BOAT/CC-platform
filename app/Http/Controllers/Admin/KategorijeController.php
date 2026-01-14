@@ -13,7 +13,7 @@ class KategorijeController extends Controller
 {
     public function index()
     {
-        return view('admin.kategorije.index', [
+        return view('admin.kategorije.index_new', [
             'grupe' => GrupaRadova::all(),
             'vrste' => VrstaRadova::with('grupa')->get(),
             'pozicije' => PozicijaRadova::with('vrsta')->get(),
