@@ -43,7 +43,8 @@
                     <span class="text-danger">Nije autorizovan ❌</span>
                     @endif
                     </p>
-                    <!-- Dugme za autorizaciju -->
+                    <!-- Dugme za autorizaciju - samo za admin -->
+                    @if(auth()->user()->hasRole(['superadmin', 'admin']))
                     <a href="{{ route('google.project.authorize', $project) }}" class="btn btn-primary btn-sm">
                         @if($project->google_refresh_token)
                         Ponovo autorizuj
@@ -51,6 +52,7 @@
                         Autorizuj Google Drive
                         @endif
                     </a>
+                    @endif
                 </td>
                 <td>{{ $project->investitor }}</td>
                 <td>{{ ucfirst($project->status) ?? 'Nepoznat' }}</td>
@@ -60,17 +62,20 @@
                     <a href="{{ route('ugovor-investitor', $project) }}" class="btn btn-outline-dark btn-sm">
                         <small>Ugovor (investitor)</small></a>
                     @endif
-                    <!-- Plan ugovaranja -->
+                    <!-- Plan ugovaranja - za Admin, Direktor, Izvršni, Operativni, Rukovodioci i Koordinatori -->
                     @if(auth()->user()->hasAnyRole([
-                    'admin','superadmin', 'izvrsni direktor', 'tehnicki direktor', 'direktor', 'Project Manager',
-                    'Rukovodilac radova na gradilistu AG', 'Koordinator projekta']))
+                    'admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor',
+                    'Koordinator projekta', 'Rukovodilac radova na gradilistu AG', 'Rukovodilac pravne službe', 
+                    'Rukovodilac službe tehničke pripreme']))
                     <a href="{{ route('plan-ugovaranja-projekta', $project) }}" 
                     class="btn btn-outline-dark btn-sm">
                         <small>Plan (pod)ugovaranja</small></a>
                     @endif
+                    <!-- Ulazne i Izlazne Situacije - za Admin, Direktor, Izvršni, Operativni, Rukovodioci i Koordinatori -->
                     @if(auth()->user()->hasAnyRole([
-                    'admin','superadmin', 'izvrsni direktor', 'tehnicki direktor', 'direktor', 'Project Manager',
-                    'Rukovodilac radova na gradilistu AG', 'Koordinator projekta']))
+                    'admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor',
+                    'Koordinator projekta', 'Rukovodilac radova na gradilistu AG', 'Rukovodilac pravne službe', 
+                    'Rukovodilac službe tehničke pripreme']))
                     <a href="{{ route('lista-situacija-ulazna', $project) }}"
                         class="btn btn-outline-dark btn-sm">
                         <small>📄 Ulazne Situacije</small>

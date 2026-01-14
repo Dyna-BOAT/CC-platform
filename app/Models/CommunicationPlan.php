@@ -24,6 +24,10 @@ class CommunicationPlan extends Model
     }
     public function tender()
     {
-        return $this->belognsTo(Tender::class);
+        return $this->belongsTo(Tender::class);
+    }
+    public function user()
+    {
+        return $this->belongsTo(User::class);
     }
 }

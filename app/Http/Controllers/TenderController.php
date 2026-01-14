@@ -89,9 +89,9 @@ class TenderController extends Controller
 
         // Filtriraj da korisnik vidi samo tenders gde je u communication team-u
         // osim ako je admin ili superadmin
-        if (!$user->hasRole(['superadmin', 'admin'])) {
+        if (!$user->hasRole(['superadmin', 'admin', 'Direktor', 'Izvrsni', 'Operativni', 'Rukovodilac službe tehničke pripreme'])) {
             $query->whereHas('teamMembers', function ($q) use ($user) {
-                $q->where('user_id', $user->id);
+                $q->where('user_id', $user->id)->whereNotNull('user_id');
             });
         }
 
