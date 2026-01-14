@@ -89,7 +89,7 @@
                                         </td>
                                         <td>
                                             @php
-                                                $vrsta = \App\Models\VrstaRadova::find($item['ugovorena_vrsta_id']);
+                                                $vrsta = \App\Models\Kategorije\VrstaRadova::find($item['ugovorena_vrsta_id']);
                                             @endphp
                                             <strong>{{ $vrsta ? $vrsta->naziv : 'N/A' }}</strong>
                                         </td>
