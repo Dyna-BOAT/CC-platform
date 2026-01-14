@@ -1,4 +1,4 @@
-<?
+<?php
 
 namespace App\Http\Controllers\Document;
 
@@ -26,7 +26,11 @@ class CreateFolderController extends Controller
         
         // Ako je current_path URL, izvuci samo folder deo
         if (strpos($currentPath, 'folder/') !== false) {
+            // Ima "folder/" u putanji - izvuci deo posle toga
             $currentPath = urldecode(Str::after($currentPath, 'folder/'));
+        } else {
+            // Nema "folder/" - znači je na root nivou, postavi na prazan string
+            $currentPath = '';
         }
         
         $currentPath = trim($currentPath, '/');
@@ -39,9 +43,9 @@ class CreateFolderController extends Controller
         
         try {
             $disk = (new ProjectStorage())->getDiskForProject($project);
-            $fullPath = trim($currentPath . '/' . $folderName, '/');
+            $fullPath = $currentPath ? trim($currentPath . '/' . $folderName, '/') : $folderName;
 
-            // Ne koristimo exists() jer može baciti grešku, samo kreiramo folder
+            // Direktno kreiraj folder
             $disk->makeDirectory($fullPath);
 
             $cacheKey = "project:{$project->id}:folder:" . ($currentPath ?: 'root');
@@ -54,6 +58,7 @@ class CreateFolderController extends Controller
                 'folder_name' => $folderName,
                 'current_path' => $currentPath,
                 'project_id' => $project->id,
+                'original_path' => $request->input('current_path', ''),
             ]);
             
             return back()->with('error', 'Greška pri kreiranju foldera: ' . $e->getMessage());
@@ -63,36 +68,47 @@ class CreateFolderController extends Controller
     public function deleteFolder(Request $request)
     {
         $folderName = $request->input('folder_name');
-
         $currentPath = $request->input('current_path', '');
         
         // Ako je current_path URL, izvuci samo folder deo
         if (strpos($currentPath, 'folder/') !== false) {
             $currentPath = urldecode(Str::after($currentPath, 'folder/'));
+        } else {
+            // Nema "folder/" - znači je na root nivou
+            $currentPath = '';
         }
         
         $currentPath = trim($currentPath, '/');
         
         // Dobavi projekat i disk
         $project = Project::find($request->project_id);
-        $disk = (new ProjectStorage())->getDiskForProject($project);
+        
+        if (!$project) {
+            return back()->with('error', 'Projekat nije pronađen.');
+        }
+        
+        try {
+            $disk = (new ProjectStorage())->getDiskForProject($project);
 
-        // Kreiraj punu putanju do foldera koji se briše
-        $fullPath = $currentPath ? $currentPath . '/' . $folderName : $folderName;
+            // Kreiraj punu putanju do foldera koji se briše
+            $fullPath = $currentPath ? $currentPath . '/' . $folderName : $folderName;
 
-        // Proveri da li postoji i obriši
-        if ($disk->exists($fullPath)) {
+            // Obriši folder
             $disk->deleteDirectory($fullPath);
 
             $cacheKey = "project:{$project->id}:folder:" . ($currentPath ?: 'root');
             Cache::forget($cacheKey);
 
-            $panelController = new ProjectController();
-            $panelController->folder($project, $currentPath);
-
             return back()->with('success', 'Folder "' . $folderName . '" je obrisan.');
-        } else {
-            return back()->withErrors('Folder "' . $folderName . '" nije pronađen.');
+            
+        } catch (\Exception $e) {
+            \Log::error("Greška pri brisanju foldera: " . $e->getMessage(), [
+                'folder_name' => $folderName,
+                'current_path' => $currentPath,
+                'project_id' => $project->id,
+            ]);
+            
+            return back()->with('error', 'Greška pri brisanju foldera: ' . $e->getMessage());
         }
     }
 }
