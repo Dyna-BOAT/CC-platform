@@ -66,43 +66,58 @@ class MailService
         //  dd($attachments);
         // Ako korisnik ima Google refresh token, koristi Gmail API
         if ($user->google_refresh_token) {
-            $client = new GoogleClient();
-            $client->setClientId(config('services.google.client_id'));
-            $client->setClientSecret(config('services.google.client_secret'));
-            $client->setAccessType('offline');
-            $client->setRedirectUri(config('services.google.redirect'));
-            $client->refreshToken($user->google_refresh_token);
-
-            $gmail = new Gmail($client);
-            // dd($gmail);
-            // dd($user->email_siganature);
             try {
-                $signature = $user->email_siganature ?? '';
+                $client = new GoogleClient();
+                $client->setClientId(config('services.google.client_id'));
+                $client->setClientSecret(config('services.google.client_secret'));
+                $client->setAccessType('offline');
+                $client->setRedirectUri(config('services.google.redirect'));
+                $client->refreshToken($user->google_refresh_token);
+
+                $gmail = new Gmail($client);
+                
+                // Note: email_signature not email_siganature
+                $signature = $user->email_signature ?? '';
+
+                $bodyWithSignature = $body;
+                if (!empty($signature)) {
+                    $bodyWithSignature .= "\n\n--\n" . $signature;
+                }
+
+                // 3️⃣ Kreiraj raw mejl
+                $rawMessage = $this->createRawMessage(
+                    $to,
+                    $subject,
+                    $bodyWithSignature,
+                    $attachments
+                );
+                $message = new Message();
+                $message->setRaw($rawMessage);
+                
+                // 4️⃣ Pošalji mejl
+                $result = $gmail->users_messages->send('me', $message);
+                
+                \Log::info('Email sent successfully', [
+                    'to' => $to,
+                    'subject' => $subject,
+                    'message_id' => $result->getId()
+                ]);
+                
+                return $result;
             } catch (\Exception $e) {
-                $signature = '';
+                \Log::error('Failed to send email via Gmail API', [
+                    'error' => $e->getMessage(),
+                    'to' => $to,
+                    'subject' => $subject
+                ]);
+                throw $e;
             }
-
-            $bodyWithSignature = $body;
-            if (!empty($signature)) {
-                $bodyWithSignature .= "\n\n--\n" . $signature;
-            }
-
-            // 3️⃣ Kreiraj raw mejl
-            $rawMessage = $this->createRawMessage(
-                $to ?? 'filipovic@structuraconcept.com',
-                $subject,
-                $bodyWithSignature,
-                $attachments
-            );
-            $message = new Message();
-            $message->setRaw($rawMessage);
-            // $message->setRaw($this->createMail($to, $subject, $bodyWithSignature, $attachments));
-            // dd($message);
-            // 4️⃣ Pošalji mejl
-            return $gmail->users_messages->send('me', $message);
         } else {
-            // fallback na standardni SMTP
-            // Mail::to('marijana.beograd@gmail.com')->send(new \App\Mail\UpitPonudaMail($subject, $body, $attachments));
+            \Log::warning('User does not have google_refresh_token', [
+                'user_id' => $user->id,
+                'user_email' => $user->email
+            ]);
+            throw new \Exception('Korisnik nema povezan Gmail nalog. Molimo povežite Gmail nalog u profilu.');
         }
     }
 

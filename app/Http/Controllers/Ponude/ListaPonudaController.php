@@ -225,17 +225,35 @@ class ListaPonudaController extends Controller
         $mailService = new MailService();
         $emailSubject = $request->input('email_subject', 'Upit za tender ' . Tender::find($tenderId)->name);
         
+        $sentCount = 0;
+        $errors = [];
+        
         foreach ($partnerEmails as $mailTo) {
-            $mailService->sendUpit(
-                Auth::user(),
-                $mailTo,
-                $emailSubject,
-                $emailBody,
-                $request->file('dokumenti_upit', [])
-            );
+            try {
+                $mailService->sendUpit(
+                    Auth::user(),
+                    $mailTo,
+                    $emailSubject,
+                    $emailBody,
+                    $request->file('dokumenti_upit', [])
+                );
+                $sentCount++;
+            } catch (\Exception $e) {
+                $errors[] = "Email ka {$mailTo}: " . $e->getMessage();
+                \Log::error('Email sending failed', [
+                    'to' => $mailTo,
+                    'error' => $e->getMessage()
+                ]);
+            }
         }
 
-        return back()->with('success', 'Upiti uspešno poslati.');
+        if ($sentCount > 0 && count($errors) === 0) {
+            return back()->with('success', "Uspešno poslato {$sentCount} email(ova).");
+        } elseif ($sentCount > 0) {
+            return back()->with('warning', "Poslato {$sentCount} email(ova). Greške: " . implode(', ', $errors));
+        } else {
+            return back()->with('error', 'Nijedan email nije poslat. Greške: ' . implode(', ', $errors));
+        }
     }
 
 
