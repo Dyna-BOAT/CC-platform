@@ -32,12 +32,12 @@
                 </div>
             </div>
         </div>
-        <div class="py-6">
+        <div class="shadow-lg bg-warning mt-6 rounded">
             <h1>Procesi poslovanja</h1>
 
             <div class="mermaid">
                 graph TD
-                D --> D[Lista potencijalnih klijenata - Tenderisanja]:::p80
+                D[Lista potencijalnih klijenata - Tenderisanja]:::p80
                 D --> D1[Analiza tenderske dokumentacije]:::p10
                 D --> D2[Slanje upita za ponude i prikupljanje]:::70
                 D --> D3[Priprema opšte i tehničke dokumentacije]:::p10
@@ -45,8 +45,8 @@
                 D --> E[Ugovaranje sa Investitorom]:::p70
                 E --> E1[Plan Nabavke i Plan Ugovaranja]:::p70
                 E --> E2[Upiti za podugovaranje i nabavke]:::p90
-                E --> F[Odobrenje ponuda]:::p70
-                E --> F[Kartice poslovnih partnera]:::p70
+                E --> E3[Odobrenje ponuda]:::p70
+                E --> F1[Kartice poslovnih partnera]:::p70
                 F --> G[Lista Situacija IZ]:::p10
                 G --> G1[Lista situacija ulaznih]:::p10
                 G1 --> H[Praćenje dokumentacije preko panela u toku izvođenja]
