@@ -18,11 +18,17 @@
         <a href="{{ route('tenders.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
             Lista tendera
         </a><br />
+        <a href="{{ route('projects.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
+            Lista projekata
+        </a>
         @endif
         @if(Auth::check())
         @if (Auth::user()->hasRole(['superadmin', 'admin', 'izvrsni', 'Rukovodilac službe tehnicke pripreme','Rukovodilac službe nabavke', 'Referent službe nabavke', 'Koordinator projekta', 'Referent tehnicke pripreme', 'tehnicki', 'Rukovodilac radova na gradilištu AG']))
         <a href="{{ route('kategorije.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
             <i class="bi bi-folder-gear"></i> Kategorije radova
+        </a><br />
+        <a href="{{ route('dinamika.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
+            <i class="bi bi-calendar-check"></i> Dinamika izvođenja
         </a><br />
         @endif
         @endif
@@ -31,9 +37,7 @@
             Nabavke
         </a><br />
         @endif
-        <a href="{{ route('projects.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
-            Lista projekata
-        </a>
+
         @endif
         @if (Auth::user()->hasRole(['superadmin', 'admin', 'Rukovodilac službe tehnicke pripreme', 'Rukovodilac službe nabavke', 'Rukovodilac pravne službe', 'Pravni službenik', 'Referent tehnicke pripreme']))
         <a href="{{ route('partners.create') }}" class="btn btn-outline-dark mb-2 col-md-6">

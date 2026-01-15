@@ -1,0 +1,271 @@
+@extends('layouts.app')
+@include('layouts.navigation')
+
+@section('content')
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h3><i class="bi bi-calendar-check"></i> Dinamika izvođenja</h3>
+            <p class="text-muted mb-0">
+                Projekat: <strong>{{ $project->name }}</strong> 
+                @if($project->zavodni_broj)
+                    | Zavodni broj: {{ $project->zavodni_broj }}
+                @endif
+            </p>
+        </div>
+        <a href="{{ route('dinamika.index') }}" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left"></i> Nazad na projekte
+        </a>
+    </div>
+
+    @if(session('success'))
+        <div class="alert alert-success alert-dismissible fade show">
+            {{ session('success') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    @endif
+
+    @if(session('error'))
+        <div class="alert alert-danger alert-dismissible fade show">
+            {{ session('error') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    @endif
+
+    <!-- Version Management -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-light">
+            <div class="row align-items-center">
+                <div class="col-md-4">
+                    <label class="mb-0"><strong>Verzija dinamike:</strong></label>
+                    <select class="form-select form-select-sm mt-1" id="verzijaSelect">
+                        @forelse($versions as $v)
+                            <option value="{{ $v }}" {{ $v == $verzija ? 'selected' : '' }}>
+                                Verzija {{ $v }} {{ $v == $latestVersion ? '(Poslednja)' : '' }}
+                            </option>
+                        @empty
+                            <option value="1">Verzija 1 (Nova)</option>
+                        @endforelse
+                    </select>
+                </div>
+                <div class="col-md-8 text-end">
+                    @if($dinamikaStavke->count() > 0)
+                        <button type="button" class="btn btn-sm btn-info" data-bs-toggle="modal" data-bs-target="#newVersionModal">
+                            <i class="bi bi-files"></i> Kreiraj novu verziju
+                        </button>
+                        <a href="{{ route('dinamika.export', [$project->id, $verzija]) }}" 
+                           class="btn btn-sm btn-success">
+                            <i class="bi bi-file-earmark-excel"></i> Export u Excel
+                        </a>
+                    @endif
+                    <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#addStavkaModal">
+                        <i class="bi bi-plus-circle"></i> Dodaj stavku
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Dinamika Table -->
+    <div class="card shadow-sm">
+        <div class="card-body">
+            @if($dinamikaStavke->count() > 0)
+                <div class="table-responsive">
+                    <table class="table table-sm table-bordered table-hover">
+                        <thead class="table-light">
+                            <tr>
+                                <th style="width: 100px;">Šifra ugov.</th>
+                                <th>Grupa radova</th>
+                                <th>Vrsta radova</th>
+                                <th>Pozicija radova</th>
+                                <th>Podpozicija</th>
+                                <th>Opis radova</th>
+                                <th>Početak IR</th>
+                                <th>Kraj IR</th>
+                                <th>Status</th>
+                                <th>Vrednost</th>
+                                <th style="width: 100px;">Akcije</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($dinamikaStavke as $stavka)
+                                <tr>
+                                    <td><strong>{{ $stavka->sifra_ugovaranja }}</strong></td>
+                                    <td>
+                                        @if($stavka->grupaRadova)
+                                            <small class="text-muted">{{ $stavka->grupaRadova->sifra }}</small><br>
+                                            {{ $stavka->grupaRadova->naziv }}
+                                        @else
+                                            <span class="text-muted">-</span>
+                                        @endif
+                                    </td>
+                                    <td>
+                                        @if($stavka->vrstaRadova)
+                                            <small class="text-muted">{{ $stavka->vrstaRadova->sifra }}</small><br>
+                                            {{ $stavka->vrstaRadova->naziv }}
+                                        @else
+                                            <span class="text-muted">-</span>
+                                        @endif
+                                    </td>
+                                    <td>
+                                        @if($stavka->pozicijaRadova)
+                                            <small class="text-muted">{{ $stavka->pozicijaRadova->sifra }}</small><br>
+                                            {{ Str::limit($stavka->pozicijaRadova->naziv, 50) }}
+                                        @else
+                                            <span class="text-muted">-</span>
+                                        @endif
+                                    </td>
+                                    <td>{{ $stavka->podpozicijaRadova->naziv ?? '-' }}</td>
+                                    <td>{{ Str::limit($stavka->opis_radova, 60) }}</td>
+                                    <td>{{ $stavka->pocetak_ir ? \Carbon\Carbon::parse($stavka->pocetak_ir)->format('d.m.Y') : '-' }}</td>
+                                    <td>{{ $stavka->kraj_ir ? \Carbon\Carbon::parse($stavka->kraj_ir)->format('d.m.Y') : '-' }}</td>
+                                    <td>
+                                        <span class="badge bg-{{ $stavka->status_aktivnosti === 'zavrseno' ? 'success' : ($stavka->status_aktivnosti === 'u_toku' ? 'warning' : 'secondary') }}">
+                                            {{ $stavka->status_aktivnosti ?? 'planirano' }}
+                                        </span>
+                                    </td>
+                                    <td class="text-end">
+                                        @if($stavka->planirana_vrednost_radova)
+                                            {{ number_format($stavka->planirana_vrednost_radova, 2, ',', '.') }}
+                                        @else
+                                            -
+                                        @endif
+                                    </td>
+                                    <td class="text-center">
+                                        <button type="button" class="btn btn-sm btn-warning" 
+                                                onclick="editStavka({{ $stavka->id }}, {{ json_encode($stavka) }})">
+                                            <i class="bi bi-pencil"></i>
+                                        </button>
+                                        <form method="POST" action="{{ route('dinamika.destroy', [$project->id, $stavka->id]) }}" 
+                                              style="display:inline;" 
+                                              onsubmit="return confirm('Da li ste sigurni da želite da obrišete ovu stavku?');">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="btn btn-sm btn-danger">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                        <tfoot class="table-light">
+                            <tr>
+                                <td colspan="9" class="text-end"><strong>Ukupno:</strong></td>
+                                <td class="text-end"><strong>{{ number_format($dinamikaStavke->sum('planirana_vrednost_radova'), 2, ',', '.') }}</strong></td>
+                                <td></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            @else
+                <div class="alert alert-info">
+                    <i class="bi bi-info-circle"></i> Nema stavki dinamike za verziju {{ $verzija }}. Kliknite "Dodaj stavku" da započnete.
+                </div>
+            @endif
+        </div>
+    </div>
+</div>
+
+<!-- Add Stavka Modal -->
+<div class="modal fade" id="addStavkaModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <form method="POST" action="{{ route('dinamika.store', $project->id) }}">
+            @csrf
+            <input type="hidden" name="verzija_br" value="{{ $verzija }}">
+            <div class="modal-content">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title">Dodaj stavku dinamike</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    @include('dinamika.panel.form')
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
+                    <button type="submit" class="btn btn-primary">Sačuvaj</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Edit Stavka Modal -->
+<div class="modal fade" id="editStavkaModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <form method="POST" id="editForm">
+            @csrf
+            @method('PUT')
+            <div class="modal-content">
+                <div class="modal-header bg-warning">
+                    <h5 class="modal-title">Izmeni stavku dinamike</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    @include('dinamika.panel.form', ['edit' => true])
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
+                    <button type="submit" class="btn btn-warning">Ažuriraj</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- New Version Modal -->
+<div class="modal fade" id="newVersionModal" tabindex="-1">
+    <div class="modal-dialog">
+        <form method="POST" action="{{ route('dinamika.createVersion', $project->id) }}">
+            @csrf
+            <input type="hidden" name="current_version" value="{{ $verzija }}">
+            <div class="modal-content">
+                <div class="modal-header bg-info text-white">
+                    <h5 class="modal-title">Kreiraj novu verziju</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p>Da li želite da kreirate novu verziju dinamike na osnovu trenutne verzije <strong>{{ $verzija }}</strong>?</p>
+                    <p class="text-muted">Nova verzija će sadržati sve stavke iz trenutne verzije koje možete dalje uređivati.</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Odustani</button>
+                    <button type="submit" class="btn btn-info">Kreiraj verziju</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+@push('scripts')
+<script>
+document.getElementById('verzijaSelect').addEventListener('change', function() {
+    window.location.href = '{{ route("dinamika.manage", $project->id) }}?verzija=' + this.value;
+});
+
+function editStavka(id, data) {
+    const form = document.getElementById('editForm');
+    form.action = '{{ route("dinamika.update", [$project->id, "ID"]) }}'.replace('ID', id);
+    
+    // Populate form fields
+    document.getElementById('edit_sifra_ugovaranja').value = data.sifra_ugovaranja || '';
+    document.getElementById('edit_grupa_radova_id').value = data.grupa_radova_id || '';
+    document.getElementById('edit_vrsta_radova_id').value = data.vrsta_radova_id || '';
+    document.getElementById('edit_pozicija_radova_id').value = data.pozicija_radova_id || '';
+    document.getElementById('edit_podpozicija_radova_id').value = data.podpozicija_radova_id || '';
+    document.getElementById('edit_opis_radova').value = data.opis_radova || '';
+    document.getElementById('edit_napomene').value = data.napomene || '';
+    document.getElementById('edit_pocetak_ir').value = data.pocetak_ir || '';
+    document.getElementById('edit_kraj_ir').value = data.kraj_ir || '';
+    document.getElementById('edit_realni_pocetak').value = data.realni_pocetak || '';
+    document.getElementById('edit_realni_kraj').value = data.realni_kraj || '';
+    document.getElementById('edit_status_aktivnosti').value = data.status_aktivnosti || '';
+    document.getElementById('edit_planirana_vrednost_radova').value = data.planirana_vrednost_radova || '';
+    
+    // Show modal
+    new bootstrap.Modal(document.getElementById('editStavkaModal')).show();
+}
+</script>
+@endpush
+
+@endsection

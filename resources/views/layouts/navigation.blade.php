@@ -64,6 +64,7 @@
                 @if(auth()->user()->hasAnyRole(['admin','superadmin', 'izvrsni direktor', 'tehnicki direktor', 'direktor', 'Project Manager']))
                     @if($project)
                     <a href="{{ route('plan-ugovaranja-projekta', $project->id) }}" class="btn btn-outline-dark btn-sm"><small>Plan (pod)ugovaranja</small></a>
+                    <a href="{{ route('dinamika.manage', $project->id) }}" class="btn btn-outline-dark btn-sm"><small>Dinamika izvođenja</small></a>
                     @endif
                 @endif
                 <a href="{{ route('projects.communication-plan', $project->id) }}" class="btn btn-outline-dark btn-sm"><small>Matrica komunikacije</small></a>

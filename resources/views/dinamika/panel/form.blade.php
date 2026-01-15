@@ -1,0 +1,122 @@
+@php
+    $prefix = isset($edit) && $edit ? 'edit_' : '';
+@endphp
+
+<div class="row g-3">
+    <div class="col-md-6">
+        <label for="{{ $prefix }}sifra_ugovaranja" class="form-label">Šifra ugovaranja <span class="text-danger">*</span></label>
+        <input type="text" 
+               class="form-control" 
+               id="{{ $prefix }}sifra_ugovaranja" 
+               name="sifra_ugovaranja" 
+               required>
+    </div>
+
+    <div class="col-md-6">
+        <label for="{{ $prefix }}status_aktivnosti" class="form-label">Status aktivnosti</label>
+        <select class="form-select" id="{{ $prefix }}status_aktivnosti" name="status_aktivnosti">
+            <option value="">Izaberi...</option>
+            <option value="planirano">Planirano</option>
+            <option value="u_toku">U toku</option>
+            <option value="zavrseno">Završeno</option>
+            <option value="odlozeno">Odloženo</option>
+        </select>
+    </div>
+
+    <div class="col-md-6">
+        <label for="{{ $prefix }}grupa_radova_id" class="form-label">Grupa radova <span class="text-danger">*</span></label>
+        <select class="form-select" id="{{ $prefix }}grupa_radova_id" name="grupa_radova_id" required>
+            <option value="">Izaberi grupu...</option>
+            @foreach($grupe as $grupa)
+                <option value="{{ $grupa->id }}">{{ $grupa->sifra }} - {{ $grupa->naziv }}</option>
+            @endforeach
+        </select>
+    </div>
+
+    <div class="col-md-6">
+        <label for="{{ $prefix }}vrsta_radova_id" class="form-label">Vrsta radova</label>
+        <select class="form-select" id="{{ $prefix }}vrsta_radova_id" name="vrsta_radova_id">
+            <option value="">Izaberi vrstu...</option>
+            @foreach($vrste as $vrsta)
+                <option value="{{ $vrsta->id }}">{{ $vrsta->sifra }} - {{ $vrsta->naziv }}</option>
+            @endforeach
+        </select>
+    </div>
+
+    <div class="col-md-6">
+        <label for="{{ $prefix }}pozicija_radova_id" class="form-label">Pozicija radova</label>
+        <select class="form-select" id="{{ $prefix }}pozicija_radova_id" name="pozicija_radova_id">
+            <option value="">Izaberi poziciju...</option>
+            @foreach($pozicije as $pozicija)
+                <option value="{{ $pozicija->id }}">{{ $pozicija->sifra }} - {{ $pozicija->naziv }}</option>
+            @endforeach
+        </select>
+    </div>
+
+    <div class="col-md-6">
+        <label for="{{ $prefix }}podpozicija_radova_id" class="form-label">Podpozicija radova</label>
+        <select class="form-select" id="{{ $prefix }}podpozicija_radova_id" name="podpozicija_radova_id">
+            <option value="">Izaberi podpoziciju...</option>
+            @foreach($podpozicije as $podpozicija)
+                <option value="{{ $podpozicija->id }}">{{ $podpozicija->naziv }}</option>
+            @endforeach
+        </select>
+    </div>
+
+    <div class="col-12">
+        <label for="{{ $prefix }}opis_radova" class="form-label">Opis radova</label>
+        <textarea class="form-control" 
+                  id="{{ $prefix }}opis_radova" 
+                  name="opis_radova" 
+                  rows="3"></textarea>
+    </div>
+
+    <div class="col-12">
+        <label for="{{ $prefix }}napomene" class="form-label">Napomene</label>
+        <textarea class="form-control" 
+                  id="{{ $prefix }}napomene" 
+                  name="napomene" 
+                  rows="2"></textarea>
+    </div>
+
+    <div class="col-md-6">
+        <label for="{{ $prefix }}pocetak_ir" class="form-label">Početak IR</label>
+        <input type="date" 
+               class="form-control" 
+               id="{{ $prefix }}pocetak_ir" 
+               name="pocetak_ir">
+    </div>
+
+    <div class="col-md-6">
+        <label for="{{ $prefix }}kraj_ir" class="form-label">Kraj IR</label>
+        <input type="date" 
+               class="form-control" 
+               id="{{ $prefix }}kraj_ir" 
+               name="kraj_ir">
+    </div>
+
+    <div class="col-md-6">
+        <label for="{{ $prefix }}realni_pocetak" class="form-label">Realni početak</label>
+        <input type="date" 
+               class="form-control" 
+               id="{{ $prefix }}realni_pocetak" 
+               name="realni_pocetak">
+    </div>
+
+    <div class="col-md-6">
+        <label for="{{ $prefix }}realni_kraj" class="form-label">Realni kraj</label>
+        <input type="date" 
+               class="form-control" 
+               id="{{ $prefix }}realni_kraj" 
+               name="realni_kraj">
+    </div>
+
+    <div class="col-md-12">
+        <label for="{{ $prefix }}planirana_vrednost_radova" class="form-label">Planirana vrednost radova</label>
+        <input type="number" 
+               step="0.01" 
+               class="form-control" 
+               id="{{ $prefix }}planirana_vrednost_radova" 
+               name="planirana_vrednost_radova">
+    </div>
+</div>

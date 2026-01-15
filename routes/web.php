@@ -242,6 +242,17 @@ Route::middleware(['auth'])->group(function () {
 
 Route::get('/model/{project}/ifc-preview', [ProjectController::class, 'ifcPreview'])->name('model.ifc-preview');
 
+// Dinamika Izvodjenja Routes
+Route::prefix('dinamika')->group(function () {
+    Route::get('/', [\App\Http\Controllers\Dinamika\DinamikaIzvodjenjaController::class, 'index'])->name('dinamika.index');
+    Route::get('/project/{project}', [\App\Http\Controllers\Dinamika\DinamikaIzvodjenjaController::class, 'manage'])->name('dinamika.manage');
+    Route::post('/project/{project}', [\App\Http\Controllers\Dinamika\DinamikaIzvodjenjaController::class, 'store'])->name('dinamika.store');
+    Route::put('/project/{project}/stavka/{dinamika}', [\App\Http\Controllers\Dinamika\DinamikaIzvodjenjaController::class, 'update'])->name('dinamika.update');
+    Route::delete('/project/{project}/stavka/{dinamika}', [\App\Http\Controllers\Dinamika\DinamikaIzvodjenjaController::class, 'destroy'])->name('dinamika.destroy');
+    Route::post('/project/{project}/new-version', [\App\Http\Controllers\Dinamika\DinamikaIzvodjenjaController::class, 'createNewVersion'])->name('dinamika.createVersion');
+    Route::get('/project/{project}/export/{verzija}', [\App\Http\Controllers\Dinamika\DinamikaIzvodjenjaController::class, 'export'])->name('dinamika.export');
+});
+
 Route::get('/dinamika-import', [DinamikaIzvodjenjaController::class, 'showImportForm'])->name('dinamika.import.form');
 Route::post('/dinamika-import', [DinamikaIzvodjenjaController::class, 'import'])->name('dinamika.import');
 

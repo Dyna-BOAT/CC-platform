@@ -13,10 +13,12 @@ class DinamikaIzvodjenja extends Model
         'project_id',
         'tender_id',
         'user_id',
+        'sifra_ugovaranja',
         'plan_ugovaranja_id',
         'grupa_radova_id',
         'vrsta_radova_id',
         'pozicija_radova_id',
+        'podpozicija_radova_id',
         'opis_radova',
         'napomene',
         'pocetak_ir',
@@ -61,6 +63,11 @@ class DinamikaIzvodjenja extends Model
     public function pozicijaRadova()
     {
         return $this->belongsTo(PozicijaRadova::class);
+    }
+
+    public function podpozicijaRadova()
+    {
+        return $this->belongsTo(\App\Models\Kategorije\PodpozicijaRadova::class);
     }
     
 }

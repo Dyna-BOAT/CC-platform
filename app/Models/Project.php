@@ -52,5 +52,10 @@ class Project extends Model
     {
         return $this->hasMany(UgovorInvestitor::class);
     }
+
+    public function dinamikaIzvodjenja()
+    {
+        return $this->hasMany(DinamikaIzvodjenja::class);
+    }
     
 }

@@ -2,10 +2,262 @@
 
 namespace App\Http\Controllers\Dinamika;
 
+use App\Exports\DinamikaIzvodjenjaExport;
 use App\Http\Controllers\Controller;
+use App\Models\DinamikaIzvodjenja;
+use App\Models\Kategorije\GrupaRadova;
+use App\Models\Kategorije\PodpozicijaRadova;
+use App\Models\Kategorije\PozicijaRadova;
+use App\Models\Kategorije\VrstaRadova;
+use App\Models\Project;
+use App\Models\Tender;
 use Illuminate\Http\Request;
+use Maatwebsite\Excel\Facades\Excel;
 
 class DinamikaIzvodjenjaController extends Controller
 {
-    //
+    /**
+     * Display the management panel with projects list
+     */
+    public function index()
+    {
+        $projects = Project::with(['tender'])->orderBy('name')->get();
+        
+        return view('dinamika.panel.index', compact('projects'));
+    }
+
+    /**
+     * Show form for creating/editing dinamika for a specific project
+     */
+    public function manage(Request $request, $projectId)
+    {
+        $project = Project::with(['tender'])->findOrFail($projectId);
+        
+        // Get the latest version for this project
+        $latestVersion = DinamikaIzvodjenja::where('project_id', $projectId)
+            ->orderBy('verzija_br', 'desc')
+            ->value('verzija_br') ?? 0;
+        
+        // Get version to display (from request or latest)
+        $verzija = $request->input('verzija', $latestVersion ?: 1);
+        
+        // Get all versions for this project
+        $versions = DinamikaIzvodjenja::where('project_id', $projectId)
+            ->distinct('verzija_br')
+            ->orderBy('verzija_br', 'desc')
+            ->pluck('verzija_br');
+        
+        // Get dinamika items for selected version
+        $dinamikaStavke = DinamikaIzvodjenja::with([
+                'grupaRadova',
+                'vrstaRadova',
+                'pozicijaRadova',
+                'podpozicijaRadova',
+                'user'
+            ])
+            ->where('project_id', $projectId)
+            ->where('verzija_br', $verzija)
+            ->orderBy('grupa_radova_id')
+            ->orderBy('vrsta_radova_id')
+            ->orderBy('pozicija_radova_id')
+            ->get();
+        
+        // Get kategorije for dropdowns
+        $grupe = GrupaRadova::orderBy('sifra')->get();
+        $vrste = VrstaRadova::orderBy('sifra')->get();
+        $pozicije = PozicijaRadova::orderBy('sifra')->get();
+        $podpozicije = PodpozicijaRadova::orderBy('naziv')->get();
+        
+        return view('dinamika.panel.manage', compact(
+            'project',
+            'dinamikaStavke',
+            'verzija',
+            'versions',
+            'latestVersion',
+            'grupe',
+            'vrste',
+            'pozicije',
+            'podpozicije'
+        ));
+    }
+
+    /**
+     * Store a new dinamika item
+     */
+    public function store(Request $request, $projectId)
+    {
+        $request->validate([
+            'sifra_ugovaranja' => 'required|string|max:255',
+            'grupa_radova_id' => 'required|exists:grupa_radovas,id',
+            'vrsta_radova_id' => 'nullable|exists:vrsta_radovas,id',
+            'pozicija_radova_id' => 'nullable|exists:pozicija_radovas,id',
+            'podpozicija_radova_id' => 'nullable|exists:podpozicija_radovas,id',
+            'opis_radova' => 'nullable|string',
+            'napomene' => 'nullable|string',
+            'pocetak_ir' => 'nullable|date',
+            'kraj_ir' => 'nullable|date',
+            'realni_pocetak' => 'nullable|date',
+            'realni_kraj' => 'nullable|date',
+            'status_aktivnosti' => 'nullable|string|max:255',
+            'planirana_vrednost_radova' => 'nullable|numeric',
+        ]);
+
+        $project = Project::findOrFail($projectId);
+        
+        // Get latest version or create new one
+        $verzija = $request->input('verzija_br');
+        if (!$verzija) {
+            $latestVersion = DinamikaIzvodjenja::where('project_id', $projectId)
+                ->orderBy('verzija_br', 'desc')
+                ->value('verzija_br') ?? 0;
+            $verzija = $latestVersion > 0 ? $latestVersion : 1;
+        }
+
+        DinamikaIzvodjenja::create([
+            'project_id' => $projectId,
+            'tender_id' => $project->tender_id,
+            'user_id' => auth()->id(),
+            'sifra_ugovaranja' => $request->sifra_ugovaranja,
+            'grupa_radova_id' => $request->grupa_radova_id,
+            'vrsta_radova_id' => $request->vrsta_radova_id,
+            'pozicija_radova_id' => $request->pozicija_radova_id,
+            'podpozicija_radova_id' => $request->podpozicija_radova_id,
+            'opis_radova' => $request->opis_radova,
+            'napomene' => $request->napomene,
+            'pocetak_ir' => $request->pocetak_ir,
+            'kraj_ir' => $request->kraj_ir,
+            'realni_pocetak' => $request->realni_pocetak,
+            'realni_kraj' => $request->realni_kraj,
+            'status_aktivnosti' => $request->status_aktivnosti,
+            'planirana_vrednost_radova' => $request->planirana_vrednost_radova,
+            'verzija_br' => $verzija,
+        ]);
+
+        return redirect()
+            ->route('dinamika.manage', ['project' => $projectId, 'verzija' => $verzija])
+            ->with('success', 'Stavka dinamike uspešno dodata!');
+    }
+
+    /**
+     * Update an existing dinamika item
+     */
+    public function update(Request $request, $projectId, $dinamikaId)
+    {
+        $request->validate([
+            'sifra_ugovaranja' => 'required|string|max:255',
+            'grupa_radova_id' => 'required|exists:grupa_radovas,id',
+            'vrsta_radova_id' => 'nullable|exists:vrsta_radovas,id',
+            'pozicija_radova_id' => 'nullable|exists:pozicija_radovas,id',
+            'podpozicija_radova_id' => 'nullable|exists:podpozicija_radovas,id',
+            'opis_radova' => 'nullable|string',
+            'napomene' => 'nullable|string',
+            'pocetak_ir' => 'nullable|date',
+            'kraj_ir' => 'nullable|date',
+            'realni_pocetak' => 'nullable|date',
+            'realni_kraj' => 'nullable|date',
+            'status_aktivnosti' => 'nullable|string|max:255',
+            'planirana_vrednost_radova' => 'nullable|numeric',
+        ]);
+
+        $dinamika = DinamikaIzvodjenja::where('project_id', $projectId)
+            ->where('id', $dinamikaId)
+            ->firstOrFail();
+
+        $dinamika->update([
+            'sifra_ugovaranja' => $request->sifra_ugovaranja,
+            'grupa_radova_id' => $request->grupa_radova_id,
+            'vrsta_radova_id' => $request->vrsta_radova_id,
+            'pozicija_radova_id' => $request->pozicija_radova_id,
+            'podpozicija_radova_id' => $request->podpozicija_radova_id,
+            'opis_radova' => $request->opis_radova,
+            'napomene' => $request->napomene,
+            'pocetak_ir' => $request->pocetak_ir,
+            'kraj_ir' => $request->kraj_ir,
+            'realni_pocetak' => $request->realni_pocetak,
+            'realni_kraj' => $request->realni_kraj,
+            'status_aktivnosti' => $request->status_aktivnosti,
+            'planirana_vrednost_radova' => $request->planirana_vrednost_radova,
+        ]);
+
+        return redirect()
+            ->route('dinamika.manage', ['project' => $projectId, 'verzija' => $dinamika->verzija_br])
+            ->with('success', 'Stavka dinamike uspešno ažurirana!');
+    }
+
+    /**
+     * Delete a dinamika item
+     */
+    public function destroy($projectId, $dinamikaId)
+    {
+        $dinamika = DinamikaIzvodjenja::where('project_id', $projectId)
+            ->where('id', $dinamikaId)
+            ->firstOrFail();
+        
+        $verzija = $dinamika->verzija_br;
+        $dinamika->delete();
+
+        return redirect()
+            ->route('dinamika.manage', ['project' => $projectId, 'verzija' => $verzija])
+            ->with('success', 'Stavka dinamike uspešno obrisana!');
+    }
+
+    /**
+     * Create a new version based on existing one
+     */
+    public function createNewVersion(Request $request, $projectId)
+    {
+        $currentVersion = $request->input('current_version');
+        
+        // Get latest version number
+        $latestVersion = DinamikaIzvodjenja::where('project_id', $projectId)
+            ->orderBy('verzija_br', 'desc')
+            ->value('verzija_br') ?? 0;
+        
+        $newVersion = $latestVersion + 1;
+        
+        // Copy all items from current version to new version
+        $stavke = DinamikaIzvodjenja::where('project_id', $projectId)
+            ->where('verzija_br', $currentVersion)
+            ->get();
+        
+        foreach ($stavke as $stavka) {
+            DinamikaIzvodjenja::create([
+                'project_id' => $stavka->project_id,
+                'tender_id' => $stavka->tender_id,
+                'user_id' => auth()->id(),
+                'sifra_ugovaranja' => $stavka->sifra_ugovaranja,
+                'grupa_radova_id' => $stavka->grupa_radova_id,
+                'vrsta_radova_id' => $stavka->vrsta_radova_id,
+                'pozicija_radova_id' => $stavka->pozicija_radova_id,
+                'podpozicija_radova_id' => $stavka->podpozicija_radova_id,
+                'opis_radova' => $stavka->opis_radova,
+                'napomene' => $stavka->napomene,
+                'pocetak_ir' => $stavka->pocetak_ir,
+                'kraj_ir' => $stavka->kraj_ir,
+                'realni_pocetak' => $stavka->realni_pocetak,
+                'realni_kraj' => $stavka->realni_kraj,
+                'status_aktivnosti' => $stavka->status_aktivnosti,
+                'planirana_vrednost_radova' => $stavka->planirana_vrednost_radova,
+                'verzija_br' => $newVersion,
+            ]);
+        }
+
+        return redirect()
+            ->route('dinamika.manage', ['project' => $projectId, 'verzija' => $newVersion])
+            ->with('success', "Nova verzija {$newVersion} kreirana na osnovu verzije {$currentVersion}!");
+    }
+
+    /**
+     * Export dinamika to Excel
+     */
+    public function export($projectId, $verzija)
+    {
+        $project = Project::findOrFail($projectId);
+        $fileName = "Dinamika_Izvodjenja_{$project->name}_v{$verzija}_" . date('Y-m-d') . ".xlsx";
+        
+        return Excel::download(
+            new DinamikaIzvodjenjaExport($projectId, $verzija),
+            $fileName
+        );
+    }
 }
