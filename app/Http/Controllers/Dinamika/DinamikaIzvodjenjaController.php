@@ -368,6 +368,7 @@ class DinamikaIzvodjenjaController extends Controller
         $stavke = DinamikaIzvodjenja::where('project_id', $projectId)
             ->where('verzija_br', $verzija)
             ->whereNotNull('plan_ugovaranja_id')
+            ->whereNotNull('sifra_ugovaranja')
             ->get();
 
         $updatedCount = 0;
@@ -379,6 +380,7 @@ class DinamikaIzvodjenjaController extends Controller
                     $allStavke = DinamikaIzvodjenja::where('project_id', $projectId)
                         ->where('verzija_br', $verzija)
                         ->where('plan_ugovaranja_id', $stavka->plan_ugovaranja_id)
+                        ->whereNotNull('sifra_ugovaranja')
                         ->get();
 
                     $earliestStart = $allStavke->whereNotNull('pocetak_ir')->min('pocetak_ir');
