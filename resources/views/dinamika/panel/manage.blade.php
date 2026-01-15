@@ -299,13 +299,13 @@
 <script>
 document.getElementById('verzijaSelect').addEventListener('change', function() {
     window.location.href = '{{ route("dinamika.manage", $project->id) }}?verzija=' + this.value;
-});createFirstVersion() {
+});
+
+function createFirstVersion() {
     if(confirm('Da li želite da kreirate verziju 1 dinamike izvođenja?')) {
         window.location.href = '{{ route("dinamika.manage", $project->id) }}?verzija=1&create=true';
     }
 }
-
-function 
 
 function editStavka(id, data) {
     const form = document.getElementById('editForm');
