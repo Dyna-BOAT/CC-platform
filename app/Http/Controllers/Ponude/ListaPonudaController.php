@@ -147,42 +147,63 @@ class ListaPonudaController extends Controller
             $partnerEmailsData = [];
         }
 
-        // Kreiranje relacija partnera sa kategorijama
+        // Collect all checked emails
         foreach ($partnerEmailsData as $partnerId => $emails) {
-            // Dodavanje samo cekiranih emailova
             if (is_array($emails) && count($emails) > 0) {
                 $partnerEmails = array_merge($partnerEmails, $emails);
             }
+        }
 
-            // Kategorije radova iz forme
-            $grupaIds = (array) $request->input('grupa_radova_id', []);
-            $vrstaIds = (array) $request->input('vrste_radova_id', []);
-            $pozicijaIds = (array) $request->input('pozicije_radova_id', []);
-            $podpozicijaIds = (array) $request->input('podpozicije_radova_id', [null]);
+        // Get selected partners and categories
+        $partnerIds = (array) $request->input('poslovni_partneri_id', []);
+        $grupaId = $request->input('grupa_radova_id'); // Single value, not array
+        $vrstaIds = (array) $request->input('vrste_radova_id', []);
+        $pozicijaIds = (array) $request->input('pozicije_radova_id', []);
+        $podpozicijaIds = (array) $request->input('podpozicije_radova_id', [null]);
 
-            foreach ($grupaIds as $grupaId) {
-                foreach ($vrstaIds as $vrstaId) {
-                    foreach ($pozicijaIds as $pozicijaId) {
-                        foreach ($podpozicijaIds as $podpozicijaId) {
+        // Attach categories to ALL selected partners
+        if ($grupaId && count($partnerIds) > 0) {
+            foreach ($partnerIds as $partnerId) {
+                if (!empty($vrstaIds)) {
+                    foreach ($vrstaIds as $vrstaId) {
+                        if (!empty($pozicijaIds)) {
+                            foreach ($pozicijaIds as $pozicijaId) {
+                                foreach ($podpozicijaIds as $podpozicijaId) {
+                                    PartnerKategorijeRadova::firstOrCreate([
+                                        'partner_id' => $partnerId,
+                                        'grupa_radova_id' => $grupaId,
+                                        'vrsta_radova_id' => $vrstaId,
+                                        'pozicija_radova_id' => $pozicijaId,
+                                        'podpozicija_radova_id' => $podpozicijaId,
+                                    ]);
+                                }
+                            }
+                        } else {
+                            // No pozicija selected - just grupa and vrsta
                             PartnerKategorijeRadova::firstOrCreate([
                                 'partner_id' => $partnerId,
                                 'grupa_radova_id' => $grupaId,
                                 'vrsta_radova_id' => $vrstaId,
-                                'pozicija_radova_id' => $pozicijaId,
-                                'podpozicija_radova_id' => $podpozicijaId,
+                                'pozicija_radova_id' => null,
+                                'podpozicija_radova_id' => null,
                             ]);
                         }
                     }
+                } else {
+                    // No vrsta selected - just grupa
+                    PartnerKategorijeRadova::firstOrCreate([
+                        'partner_id' => $partnerId,
+                        'grupa_radova_id' => $grupaId,
+                        'vrsta_radova_id' => null,
+                        'pozicija_radova_id' => null,
+                        'podpozicija_radova_id' => null,
+                    ]);
                 }
             }
         }
 
-        // Priprema liste ponuda
-        $partnerIds = (array) $request->input('poslovni_partneri_id', []);
-        $grupaIds = (array) $request->input('grupa_radova_id', []);
-        $vrstaIds = (array) $request->input('vrste_radova_id', []);
-        $pozicijaIds = (array) $request->input('pozicije_radova_id', []);
-        $podpozicijaIds = (array) $request->input('podpozicije_radova_id', [null]);
+        // Priprema liste ponuda - reuse variables
+        $grupaIds = $grupaId ? [$grupaId] : []; // Convert to array for lista ponuda
 
         $firstPartnerId = $partnerIds[0] ?? null;
         $partner = $firstPartnerId ? PoslovniPartner::find($firstPartnerId) : null;
