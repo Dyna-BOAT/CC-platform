@@ -11,15 +11,19 @@
     </p>
 
     <hr>
-    <h5>Kategorije radova partnera</h5>
-    
-    <button type="button" class="btn btn-sm btn-outline-dark mb-3" data-bs-toggle="modal" data-bs-target="#kategorijeModal">
-        Dodaj kategoriju radova
-    </button>
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="mb-0">Kategorije radova partnera</h5>
+        <button type="button" class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#kategorijeModal">
+            <i class="bi bi-plus-circle"></i> Dodaj kategoriju radova
+        </button>
+    </div>
 
     @if($partner->kategorijeRadova->count())
-    <table class="table table-sm table-bordered">
-        <thead>
+    <div class="alert alert-info">
+        <small><strong>Ukupno kategorija:</strong> {{ $partner->kategorijeRadova->count() }}</small>
+    </div>
+    <table class="table table-sm table-bordered table-hover">
+        <thead class="table-light">
             <tr>
                 <th>Grupa radova</th>
                 <th>Vrsta radova</th>
@@ -31,15 +35,41 @@
         <tbody>
             @foreach($partner->kategorijeRadova as $kat)
             <tr>
-                <td>{{ $kat->grupaRadova->naziv ?? '-' }}</td>
-                <td>{{ $kat->vrstaRadova->naziv ?? '-' }}</td>
-                <td>{{ $kat->pozicijaRadova->naziv ?? '-' }}</td>
-                <td>{{ $kat->podpozicijaRadova->naziv ?? '-' }}</td>
+                <td>
+                    @if($kat->grupaRadova)
+                        <strong>{{ $kat->grupaRadova->sifra }}</strong> - {{ $kat->grupaRadova->naziv }}
+                    @else
+                        <span class="text-muted">-</span>
+                    @endif
+                </td>
+                <td>
+                    @if($kat->vrstaRadova)
+                        <strong>{{ $kat->vrstaRadova->sifra }}</strong> - {{ $kat->vrstaRadova->naziv }}
+                    @else
+                        <span class="text-muted">-</span>
+                    @endif
+                </td>
+                <td>
+                    @if($kat->pozicijaRadova)
+                        <strong>{{ $kat->pozicijaRadova->sifra }}</strong> - {{ $kat->pozicijaRadova->naziv }}
+                    @else
+                        <span class="text-muted">-</span>
+                    @endif
+                </td>
+                <td>
+                    @if($kat->podpozicijaRadova)
+                        {{ $kat->podpozicijaRadova->naziv }}
+                    @else
+                        <span class="text-muted">-</span>
+                    @endif
+                </td>
                 <td>
                     <form method="POST" action="{{ route('partner.kategorije.destroy', [$partner->id, $kat->id]) }}" style="display:inline;" onsubmit="return confirm('Da li ste sigurni da želite da uklonite ovu kategoriju?');">
                         @csrf
                         @method('DELETE')
-                        <button type="submit" class="btn btn-sm btn-danger">Ukloni</button>
+                        <button type="submit" class="btn btn-sm btn-danger" title="Ukloni kategoriju">
+                            <i class="bi bi-trash"></i>
+                        </button>
                     </form>
                 </td>
             </tr>
@@ -47,7 +77,9 @@
         </tbody>
     </table>
     @else
-    <p>Nema dodeljenih kategorija radova.</p>
+    <div class="alert alert-warning">
+        <i class="bi bi-exclamation-triangle"></i> Nema dodeljenih kategorija radova. Kategorije se automatski dodaju kada pošaljete upit za ponudu.
+    </div>
     @endif
 
     <!-- Modal za dodavanje kategorija radova -->
