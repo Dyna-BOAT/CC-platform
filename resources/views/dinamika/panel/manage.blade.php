@@ -55,7 +55,7 @@
                     </select>
                 </div>
                 <div class="col-md-8 text-end">
-                    @if($canEdit)
+                    @if($canEdit && $verzija > 0)
                         @if($dinamikaStavke->count() > 0)
                             <button type="button" class="btn btn-sm btn-info" data-bs-toggle="modal" data-bs-target="#newVersionModal">
                                 <i class="bi bi-files"></i> Kreiraj novu verziju
@@ -68,9 +68,13 @@
                             <i class="bi bi-file-earmark-excel"></i> Export u Excel
                         </a>
                     @endif
-                    @if($canEdit)
+                    @if($canEdit && $verzija > 0)
                         <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#addStavkaModal">
                             <i class="bi bi-plus-circle"></i> Dodaj stavku
+                        </button>
+                    @elseif($canEdit && $verzija == 0)
+                        <button type="button" class="btn btn-sm btn-primary" onclick="createFirstVersion()">
+                            <i class="bi bi-plus-circle"></i> Kreiraj prvu verziju
                         </button>
                     @endif
                 </div>
@@ -177,8 +181,10 @@
             @else
                 <div class="alert alert-info">
                     <i class="bi bi-info-circle"></i> Nema stavki dinamike za verziju {{ $verzija }}. 
-                    @if($canEdit)
+                    @if($canEdit && $verzija > 0)
                         Kliknite "Dodaj stavku" da započnete.
+                    @elseif($canEdit && $verzija == 0)
+                        Kliknite "Kreiraj prvu verziju" da započnete.
                     @endif
                 </div>
             @endif
@@ -260,7 +266,13 @@
 <script>
 document.getElementById('verzijaSelect').addEventListener('change', function() {
     window.location.href = '{{ route("dinamika.manage", $project->id) }}?verzija=' + this.value;
-});
+});createFirstVersion() {
+    if(confirm('Da li želite da kreirate verziju 1 dinamike izvođenja?')) {
+        window.location.href = '{{ route("dinamika.manage", $project->id) }}?verzija=1&create=true';
+    }
+}
+
+function 
 
 function editStavka(id, data) {
     const form = document.getElementById('editForm');

@@ -123,11 +123,11 @@ class DinamikaIzvodjenjaController extends Controller
      * Store a new dinamika item
      */
     public function store(Request $request, $projectId)
-    {if (!$this->canEdit()) {
+    {
+        if (!$this->canEdit()) {
             abort(403, 'Nemate dozvolu za dodavanje stavki dinamike.');
         }
 
-        
         $request->validate([
             'sifra_ugovaranja' => 'required|string|max:255',
             'grupa_radova_id' => 'required|exists:grupa_radovas,id',
@@ -157,7 +157,7 @@ class DinamikaIzvodjenjaController extends Controller
 
         DinamikaIzvodjenja::create([
             'project_id' => $projectId,
-            'tender_id' => $project->tender_id,
+            'tender_id' => $project->tender_id ?: null,
             'user_id' => auth()->id(),
             'sifra_ugovaranja' => $request->sifra_ugovaranja,
             'grupa_radova_id' => $request->grupa_radova_id,
@@ -274,7 +274,7 @@ class DinamikaIzvodjenjaController extends Controller
         foreach ($stavke as $stavka) {
             DinamikaIzvodjenja::create([
                 'project_id' => $stavka->project_id,
-                'tender_id' => $stavka->tender_id,
+                'tender_id' => $stavka->tender_id ?: null,
                 'user_id' => auth()->id(),
                 'sifra_ugovaranja' => $stavka->sifra_ugovaranja,
                 'grupa_radova_id' => $stavka->grupa_radova_id,

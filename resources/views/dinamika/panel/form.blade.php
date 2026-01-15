@@ -4,12 +4,11 @@
 
 <div class="row g-3">
     <div class="col-md-6">
-        <label for="{{ $prefix }}sifra_ugovaranja" class="form-label">Šifra ugovaranja <span class="text-danger">*</span></label>
+        <label for="{{ $prefix }}sifra_ugovaranja" class="form-label">Šifra ugovaranja</label>
         <input type="text" 
                class="form-control" 
                id="{{ $prefix }}sifra_ugovaranja" 
-               name="sifra_ugovaranja" 
-               required>
+               name="sifra_ugovaranja">
     </div>
 
     <div class="col-md-6">
