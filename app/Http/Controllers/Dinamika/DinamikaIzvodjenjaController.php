@@ -182,12 +182,17 @@ class DinamikaIzvodjenjaController extends Controller
 
     /**
      * Uif (!$this->canEdit()) {
-    
+    /**
+     * Update an existing dinamika item
      */
     public function update(Request $request, $projectId, $dinamikaId)
     {
+        if (!$this->canEdit()) {
+            abort(403, 'Nemate dozvolu za izmenu stavki dinamike.');
+        }
+
         $request->validate([
-            'sifra_ugovaranja' => 'required|string|max:255',
+            'sifra_ugovaranja' => 'nullable|string|max:255',
             'grupa_radova_id' => 'required|exists:grupa_radovas,id',
             'vrsta_radova_id' => 'nullable|exists:vrsta_radovas,id',
             'pozicija_radova_id' => 'nullable|exists:pozicija_radovas,id',
