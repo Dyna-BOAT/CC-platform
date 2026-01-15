@@ -47,12 +47,12 @@
                 E --> E2[Upiti za podugovaranje i nabavke]:::p90
                 E --> E3[Odobrenje ponuda]:::p70
                 E --> F1[Kartice poslovnih partnera]:::p70
-                F --> G[Lista Situacija IZ]:::p10
-                G --> G1[Lista situacija ulaznih]:::p10
-                G1 --> H[Praćenje dokumentacije preko panela u toku izvođenja]
-                H --> I[Analitika u realnom vremenu i praćenje finansija po projektu]
-                I --> J[Analitika ba globalnom nivou]
-                J --> K[Dalje planiranje]
+                F --> F1[Lista Situacija IZ]:::p10
+                F --> F2[Lista situacija ulaznih]:::p10
+                F1 --> G[Praćenje dokumentacije preko panela u toku izvođenja]
+                H --> G[Analitika u realnom vremenu i praćenje finansija po projektu]
+                I --> H[Analitika ba globalnom nivou]
+                J --> I[Dalje planiranje]
             </div>
 
             <style>
