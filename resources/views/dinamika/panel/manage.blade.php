@@ -96,7 +96,7 @@
                             <i class="bi bi-file-earmark-excel"></i> Export u Excel
                         </a>
                     @endif
-                    @if($canEdit && $verzija > 0)
+                    @if($canEdit && $isDraft && $verzija > 0)
                         <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#addStavkaModal">
                             <i class="bi bi-plus-circle"></i> Dodaj stavku
                         </button>
@@ -176,7 +176,7 @@
                                         @endif
                                     </td>
                                     <td class="text-center">
-                                        @if($canEdit)
+                                        @if($canEdit && $isDraft)
                                             <button type="button" class="btn btn-sm btn-warning" 
                                                     onclick="editStavka({{ $stavka->id }}, {{ json_encode($stavka) }})">
                                                 <i class="bi bi-pencil"></i>
@@ -190,6 +190,8 @@
                                                     <i class="bi bi-trash"></i>
                                                 </button>
                                             </form>
+                                        @elseif(!$isDraft)
+                                            <span class="badge bg-success">Potvrđeno</span>
                                         @else
                                             <span class="text-muted small">Samo pregled</span>
                                         @endif

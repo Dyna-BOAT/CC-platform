@@ -199,6 +199,14 @@ class DinamikaIzvodjenjaController extends Controller
             abort(403, 'Nemate dozvolu za izmenu stavki dinamike.');
         }
 
+        $dinamika = DinamikaIzvodjenja::where('project_id', $projectId)
+            ->where('id', $dinamikaId)
+            ->firstOrFail();
+
+        if ($dinamika->isConfirmed()) {
+            return back()->with('error', 'Ne možete menjati stavke potvrđene verzije. Kreirajte novu verziju za izmene.');
+        }
+
         $request->validate([
             'sifra_ugovaranja' => 'nullable|string|max:255',
             'grupa_radova_id' => 'required|exists:grupa_radovas,id',
@@ -214,10 +222,6 @@ class DinamikaIzvodjenjaController extends Controller
             'status_aktivnosti' => 'nullable|string|max:255',
             'planirana_vrednost_radova' => 'nullable|numeric',
         ]);
-
-        $dinamika = DinamikaIzvodjenja::where('project_id', $projectId)
-            ->where('id', $dinamikaId)
-            ->firstOrFail();
 
         $dinamika->update([
             'sifra_ugovaranja' => $request->sifra_ugovaranja,
@@ -252,6 +256,10 @@ class DinamikaIzvodjenjaController extends Controller
         $dinamika = DinamikaIzvodjenja::where('project_id', $projectId)
             ->where('id', $dinamikaId)
             ->firstOrFail();
+
+        if ($dinamika->isConfirmed()) {
+            return back()->with('error', 'Ne možete brisati stavke potvrđene verzije. Kreirajte novu verziju za izmene.');
+        }
         
         $verzija = $dinamika->verzija_br;
         $dinamika->delete();
