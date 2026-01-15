@@ -49,10 +49,10 @@
                 E1 --> F[Kartice poslovnih partnera]:::p70
                 E1 --> F1[Lista Situacija IZ]:::p10
                 E1 --> F2[Lista situacija ulaznih]:::p10
-                F2 --> G[Praćenje dokumentacije preko panela u toku izvođenja]
+                F1 --> G[Praćenje dokumentacije preko panela u toku izvođenja]
                 G --> H[Analitika u realnom vremenu i praćenje finansija po projektu]
                 H --> I[Analitika ba globalnom nivou]
-                I --> I1[Dalje planiranje]
+                I --> J[Dalje planiranje]
             </div>
 
             <style>
