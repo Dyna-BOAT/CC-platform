@@ -37,7 +37,7 @@
 
             <div class="mermaid">
                 graph TD
-                C --> D[Proces Tenderisanja]:::p80
+                D[Proces Tenderisanja]:::p80
                 D --> D1[Analiza tenderske dokumentacije]:::p10
                 D --> D2[Slanje upita za ponude i prikupljanje]:::70
                 D --> D3[Priprema opšte i tehničke dokumentacije]:::p10
@@ -49,8 +49,9 @@
                 F --> G[Lista Situacija IZ]:::p10
                 G --> G1[Lista situacija ulaznih]:::p10
                 G1 --> H[Praćenje dokumentacije preko panela u toku izvođenja]
-                H --> I[Analitika u realnom vremenu i praćenje finansija]
-                I --> J[Ugovaranje sa Investitorom]
+                H --> I[Analitika u realnom vremenu i praćenje finansija po projektu]
+                I --> J[Analitika ba globalnom nivou]
+                J --> K[Dalje planiranje]
             </div>
 
             <style>
