@@ -224,10 +224,6 @@ class DinamikaIzvodjenjaController extends Controller
 
         return redirect()
             ->route('dinamika.manage', ['project' => $projectId, 'verzija' => $dinamika->verzija_br])
-        if (!$this->canEdit()) {
-            abort(403, 'Nemate dozvolu za brisanje stavki dinamike.');
-        }
-
             ->with('success', 'Stavka dinamike uspešno ažurirana!');
     }
 
@@ -236,6 +232,10 @@ class DinamikaIzvodjenjaController extends Controller
      */
     public function destroy($projectId, $dinamikaId)
     {
+        if (!$this->canEdit()) {
+            abort(403, 'Nemate dozvolu za brisanje stavki dinamike.');
+        }
+
         $dinamika = DinamikaIzvodjenja::where('project_id', $projectId)
             ->where('id', $dinamikaId)
             ->firstOrFail();
@@ -245,10 +245,6 @@ class DinamikaIzvodjenjaController extends Controller
 
         return redirect()
             ->route('dinamika.manage', ['project' => $projectId, 'verzija' => $verzija])
-        if (!$this->canEdit()) {
-            abort(403, 'Nemate dozvolu za kreiranje novih verzija dinamike.');
-        }
-
             ->with('success', 'Stavka dinamike uspešno obrisana!');
     }
 
@@ -257,6 +253,10 @@ class DinamikaIzvodjenjaController extends Controller
      */
     public function createNewVersion(Request $request, $projectId)
     {
+        if (!$this->canEdit()) {
+            abort(403, 'Nemate dozvolu za kreiranje novih verzija dinamike.');
+        }
+
         $currentVersion = $request->input('current_version');
         
         // Get latest version number
