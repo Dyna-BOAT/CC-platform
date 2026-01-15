@@ -279,6 +279,7 @@ class DinamikaIzvodjenjaController extends Controller
         }
 
         $currentVersion = $request->input('current_version');
+        $updatePlanUgovaranja = $request->input('update_plan_ugovaranja', false);
         
         // Get latest version number
         $latestVersion = DinamikaIzvodjenja::where('project_id', $projectId)
@@ -292,12 +293,13 @@ class DinamikaIzvodjenjaController extends Controller
             ->where('verzija_br', $currentVersion)
             ->get();
         
-        foreach ($stavke as $stavka) {
+        foreach ($stavka as $stavka) {
             DinamikaIzvodjenja::create([
                 'project_id' => $stavka->project_id,
                 'tender_id' => $stavka->tender_id ?: null,
                 'user_id' => auth()->id(),
                 'sifra_ugovaranja' => $stavka->sifra_ugovaranja,
+                'plan_ugovaranja_id' => $stavka->plan_ugovaranja_id,
                 'grupa_radova_id' => $stavka->grupa_radova_id,
                 'vrsta_radova_id' => $stavka->vrsta_radova_id,
                 'pozicija_radova_id' => $stavka->pozicija_radova_id,
@@ -310,8 +312,14 @@ class DinamikaIzvodjenjaController extends Controller
                 'realni_kraj' => $stavka->realni_kraj,
                 'status_aktivnosti' => $stavka->status_aktivnosti,
                 'planirana_vrednost_radova' => $stavka->planirana_vrednost_radova,
+                'verzija_br' => $newVersion,
                 'status_verzije' => 'draft',
             ]);
+        }
+
+        // Update plan ugovaranja if requested
+        if ($updatePlanUgovaranja) {
+            $this->syncToPlanUgovaranja($projectId, $newVersion);
         }
 
         return redirect()
@@ -328,6 +336,8 @@ class DinamikaIzvodjenjaController extends Controller
             abort(403, 'Nemate dozvolu za potvrđivanje verzija dinamike.');
         }
 
+        $updatePlanUgovaranja = $request->input('update_plan_ugovaranja', false);
+
         $updated = DinamikaIzvodjenja::where('project_id', $projectId)
             ->where('verzija_br', $verzija)
             ->update([
@@ -337,12 +347,55 @@ class DinamikaIzvodjenjaController extends Controller
             ]);
 
         if ($updated > 0) {
+            // Update plan ugovaranja if requested
+            if ($updatePlanUgovaranja) {
+                $this->syncToPlanUgovaranja($projectId, $verzija);
+            }
+
             return redirect()
                 ->route('dinamika.manage', ['project' => $projectId, 'verzija' => $verzija])
-                ->with('success', "Verzija {$verzija} je uspešno potvrđena i finalizovana!");
+                ->with('success', "Verzija {$verzija} je uspešno potvrđena i finalizovana!" . ($updatePlanUgovaranja ? ' Plan ugovaranja je ažuriran.' : ''));
         }
 
         return back()->with('error', 'Greška pri potvrđivanju verzije.');
+    }
+
+    /**
+     * Sync dinamika data to plan ugovaranja
+     */
+    private function syncToPlanUgovaranja($projectId, $verzija)
+    {
+        $stavke = DinamikaIzvodjenja::where('project_id', $projectId)
+            ->where('verzija_br', $verzija)
+            ->whereNotNull('plan_ugovaranja_id')
+            ->get();
+
+        $updatedCount = 0;
+        foreach ($stavke as $stavka) {
+            if ($stavka->plan_ugovaranja_id) {
+                $plan = \App\Models\PlanUgovaranja::find($stavka->plan_ugovaranja_id);
+                if ($plan) {
+                    // Aggregate dates from all activities for this plan item
+                    $allStavke = DinamikaIzvodjenja::where('project_id', $projectId)
+                        ->where('verzija_br', $verzija)
+                        ->where('plan_ugovaranja_id', $stavka->plan_ugovaranja_id)
+                        ->get();
+
+                    $earliestStart = $allStavke->whereNotNull('pocetak_ir')->min('pocetak_ir');
+                    $latestEnd = $allStavke->whereNotNull('kraj_ir')->max('kraj_ir');
+                    $napomene = $allStavke->whereNotNull('napomene')->pluck('napomene')->implode(' | ');
+
+                    $plan->update([
+                        'pocetak_ir' => $earliestStart ?: $plan->pocetak_ir,
+                        'kraj_ir' => $latestEnd ?: $plan->kraj_ir,
+                        'napomene' => $napomene ?: $plan->napomene,
+                    ]);
+                    $updatedCount++;
+                }
+            }
+        }
+
+        return $updatedCount;
     }
 
     /**

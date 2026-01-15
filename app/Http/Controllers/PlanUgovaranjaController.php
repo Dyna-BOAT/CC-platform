@@ -32,7 +32,7 @@ class PlanUgovaranjaController extends Controller
                     $file,
                     $fileName,
                     null,
-                    'Ugovorne Ponude/Podizvođači'
+                    '1.0_Administracija/1.10_Ponude/1.10.2_Ulazne_ponude_(_od_kooperanata_)'
                 );
                 
                 // Izvlači ID iz Google Drive objekta ako je objekat
@@ -447,7 +447,7 @@ class PlanUgovaranjaController extends Controller
             $file,
             $filename,
             null,
-            'Ugovorne Ponude/Podizvođači'
+            '1.0_Administracija/1.10_Ponude/1.10.2_Ulazne_ponude_(_od_kooperanata_)'
         );
         
         // Extract Google Drive ID from object

@@ -40,17 +40,43 @@
 
     @if($isDraft && $canEdit && $verzija > 0)
         <div class="alert alert-info border-primary">
-            <div class="d-flex justify-content-between align-items-center">
-                <div>
+            <div class="d-flex justify-content-between align-items-start">
+                <div class="flex-grow-1">
                     <i class="bi bi-pencil-square"></i> <strong>DRAFT Režim - Verzija {{ $verzija }}</strong>
                     <p class="mb-0 mt-1">Ova verzija je u draft režimu. Možete dodavati i menjati stavke. Kliknite "Potvrdi verziju" kada završite izmene.</p>
                 </div>
-                <form method="POST" action="{{ route('dinamika.confirmVersion', [$project->id, $verzija]) }}" 
-                      onsubmit="return confirm('Da li ste sigurni da želite da potvrdite verziju {{ $verzija }}? Nakon potvrde, verzija postaje finalna.');">
+                <button type="button" class="btn btn-success ms-3" data-bs-toggle="modal" data-bs-target="#confirmVersionModal">
+                    <i class="bi bi-check-circle"></i> Potvrdi verziju
+                </button>
+            </div>
+        </div>
+
+        <!-- Confirm Version Modal -->
+        <div class="modal fade" id="confirmVersionModal" tabindex="-1">
+            <div class="modal-dialog">
+                <form method="POST" action="{{ route('dinamika.confirmVersion', [$project->id, $verzija]) }}">
                     @csrf
-                    <button type="submit" class="btn btn-success">
-                        <i class="bi bi-check-circle"></i> Potvrdi verziju
-                    </button>
+                    <div class="modal-content">
+                        <div class="modal-header bg-success text-white">
+                            <h5 class="modal-title">Potvrdi verziju {{ $verzija }}</h5>
+                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body">
+                            <p>Da li ste sigurni da želite da potvrdite verziju <strong>{{ $verzija }}</strong>?</p>
+                            <p class="text-muted">Nakon potvrde, verzija postaje finalna i ne može se više menjati.</p>
+                            <div class="form-check mt-3">
+                                <input class="form-check-input" type="checkbox" name="update_plan_ugovaranja" id="confirmUpdatePlanCheck" value="1" checked>
+                                <label class="form-check-label" for="confirmUpdatePlanCheck">
+                                    <strong>Ažuriraj Plan Ugovaranja</strong> sa datumima i napomenama iz dinamike
+                                </label>
+                                <small class="d-block text-muted mt-1">Automatski će sinhronizovati pocetak_ir, kraj_ir i napomene u povezanim stavkama plana ugovaranja.</small>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Odustani</button>
+                            <button type="submit" class="btn btn-success">Potvrdi verziju</button>
+                        </div>
+                    </div>
                 </form>
             </div>
         </div>
@@ -284,6 +310,13 @@
                     <p class="text-muted">Nova verzija će sadržati sve stavke iz trenutne verzije koje možete dalje uređivati.</p>
                     <div class="alert alert-info">
                         <i class="bi bi-info-circle"></i> Nova verzija će biti kreirana kao <strong>DRAFT</strong>. Moći ćete da vršite izmene i dodajete nove stavke. Kada završite, kliknite "Potvrdi verziju" da finalizujete izmene.
+                    </div>
+                    <div class="form-check mt-3">
+                        <input class="form-check-input" type="checkbox" name="update_plan_ugovaranja" id="updatePlanCheck" value="1">
+                        <label class="form-check-label" for="updatePlanCheck">
+                            <strong>Ažuriraj Plan Ugovaranja</strong> sa datumima i napomenama iz dinamike
+                        </label>
+                        <small class="d-block text-muted mt-1">Automatski će ažurirati pocetak_ir, kraj_ir i napomene u povezanim stavkama plana ugovaranja.</small>
                     </div>
                 </div>
                 <div class="modal-footer">
