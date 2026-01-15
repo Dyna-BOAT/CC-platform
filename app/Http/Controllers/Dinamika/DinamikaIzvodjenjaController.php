@@ -334,8 +334,7 @@ class DinamikaIzvodjenjaController extends Controller
                 ->with('success', "Verzija {$verzija} je uspešno potvrđena i finalizovana!");
         }
 
-        return back()->with('error', 'Greška pri potvrđivanju verzije.'
-            ->with('success', "Nova verzija {$newVersion} kreirana na osnovu verzije {$currentVersion}!");
+        return back()->with('error', 'Greška pri potvrđivanju verzije.');
     }
 
     /**
