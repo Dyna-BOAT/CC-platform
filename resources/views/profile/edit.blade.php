@@ -52,7 +52,7 @@
                 F2 --> G[Praćenje dokumentacije preko panela u toku izvođenja]
                 G --> H[Analitika u realnom vremenu i praćenje finansija po projektu]
                 H --> I[Analitika ba globalnom nivou]
-                I --> J[Dalje planiranje]
+                I --> I1[Dalje planiranje]
             </div>
 
             <style>
