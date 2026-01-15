@@ -26,7 +26,7 @@
         </a><br />
         @endif
         @endif
-        @if (Auth::user()->hasRole(['Rukovodilac službe tehnicke pripreme', 'Rukovodilac radova na gradilištu AG','superadmin', 'admin', 'izvrsni', 'Koordinator projekta', 'Referent službe nabavke', 'Referent tehnicke pripreme', 'tehnicki']))
+        @if (Auth::user()->hasRole(['Rukovodilac službe tehnicke pripreme', 'Rukovodilac radova na gradilištu AG','superadmin', 'admin', 'izvrsni', 'Koordinator projekta', 'Referent službe nabavke', 'Referent tehnicke pripreme']))
         <a href="{{ route('nabavke.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
             Nabavke
         </a><br />

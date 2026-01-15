@@ -5,20 +5,13 @@ namespace App\Http\Controllers;
 use App\Models\ProjectFolder;
 use App\Models\FolderRole;
 use Illuminate\Http\Request;
+Controlle
 
 class FolderController extends Controller
 {
     // Store role assignment for a specific folder path (global for all projects)
     public function assignRoleStoreGlobal(Request $request)
     {
-        // Debug: Log what we received
-        \Log::info('Assign Role Global Request:', [
-            'role_id' => $request->role_id,
-            'role_group' => $request->role_group,
-            'path' => $request->path,
-            'all_data' => $request->all()
-        ]);
-
         $request->validate([
             'role_id' => 'nullable|exists:roles,id',
             'role_group' => 'nullable|string',

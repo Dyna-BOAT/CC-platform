@@ -15,16 +15,16 @@ class TenderFolder extends Model
 
     public function roles()
     {
-        return $this->hasMany(FolderRole::class); // ako koristiš role
+        return $this->hasMany(FolderRole::class);
     }
 
     public function alarms()
     {
-        return $this->hasMany(FolderAlarm::class); // ako koristiš alarms
+        return $this->hasMany(FolderAlarm::class);
     }
 
     public function structureFolder()
     {
-        return $this->belongsTo(StructureFolder::class, 'structure_folder_id'); // ako postoji
+        return $this->belongsTo(StructureFolder::class, 'structure_folder_id');
     }
 }
