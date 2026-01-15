@@ -38,6 +38,34 @@
         </div>
     @endif
 
+    @if($isDraft && $canEdit && $verzija > 0)
+        <div class="alert alert-info border-primary">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <i class="bi bi-pencil-square"></i> <strong>DRAFT Režim - Verzija {{ $verzija }}</strong>
+                    <p class="mb-0 mt-1">Ova verzija je u draft režimu. Možete dodavati i menjati stavke. Kliknite "Potvrdi verziju" kada završite izmene.</p>
+                </div>
+                <form method="POST" action="{{ route('dinamika.confirmVersion', [$project->id, $verzija]) }}" 
+                      onsubmit="return confirm('Da li ste sigurni da želite da potvrdite verziju {{ $verzija }}? Nakon potvrde, verzija postaje finalna.');">
+                    @csrf
+                    <button type="submit" class="btn btn-success">
+                        <i class="bi bi-check-circle"></i> Potvrdi verziju
+                    </button>
+                </form>
+            </div>
+        </div>
+    @elseif(!$isDraft && $verzija > 0)
+        <div class="alert alert-success">
+            <i class="bi bi-check-circle-fill"></i> <strong>Potvrđena verzija {{ $verzija }}</strong>
+            @if($dinamikaStavke->first() && $dinamikaStavke->first()->potvrdjena_verzija_at)
+                - Potvrđena {{ $dinamikaStavke->first()->potvrdjena_verzija_at->format('d.m.Y H:i') }}
+                @if($dinamikaStavke->first()->potvrdioUser)
+                    od strane {{ $dinamikaStavke->first()->potvrdioUser->name }}
+                @endif
+            @endif
+        </div>
+    @endif
+
     <!-- Version Management -->
     <div class="card shadow-sm mb-4">
         <div class="card-header bg-light">
@@ -55,7 +83,7 @@
                     </select>
                 </div>
                 <div class="col-md-8 text-end">
-                    @if($canEdit && $verzija > 0)
+                    @if($canEdit && $verzija > 0 && !$isDraft)
                         @if($dinamikaStavke->count() > 0)
                             <button type="button" class="btn btn-sm btn-info" data-bs-toggle="modal" data-bs-target="#newVersionModal">
                                 <i class="bi bi-files"></i> Kreiraj novu verziju
@@ -252,10 +280,13 @@
                 <div class="modal-body">
                     <p>Da li želite da kreirate novu verziju dinamike na osnovu trenutne verzije <strong>{{ $verzija }}</strong>?</p>
                     <p class="text-muted">Nova verzija će sadržati sve stavke iz trenutne verzije koje možete dalje uređivati.</p>
+                    <div class="alert alert-info">
+                        <i class="bi bi-info-circle"></i> Nova verzija će biti kreirana kao <strong>DRAFT</strong>. Moći ćete da vršite izmene i dodajete nove stavke. Kada završite, kliknite "Potvrdi verziju" da finalizujete izmene.
+                    </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Odustani</button>
-                    <button type="submit" class="btn btn-info">Kreiraj verziju</button>
+                    <button type="submit" class="btn btn-info">Kreiraj novu verziju</button>
                 </div>
             </div>
         </form>

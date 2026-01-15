@@ -28,6 +28,9 @@ class DinamikaIzvodjenja extends Model
         'status_aktivnosti',
         'planirana_vrednost_radova',
         'verzija_br',
+        'status_verzije',
+        'potvrdjena_verzija_at',
+        'potvrdio_user_id',
     ];
 
     public function project()
@@ -68,6 +71,21 @@ class DinamikaIzvodjenja extends Model
     public function podpozicijaRadova()
     {
         return $this->belongsTo(\App\Models\Kategorije\PodpozicijaRadova::class);
+    }
+
+    public function potvrdioUser()
+    {
+        return $this->belongsTo(User::class, 'potvrdio_user_id');
+    }
+
+    public function isDraft()
+    {
+        return $this->status_verzije === 'draft';
+    }
+
+    public function isConfirmed()
+    {
+        return $this->status_verzije === 'confirmed';
     }
     
 }

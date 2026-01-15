@@ -90,7 +90,8 @@ class DinamikaIzvodjenjaController extends Controller
                 'vrstaRadova',
                 'pozicijaRadova',
                 'podpozicijaRadova',
-                'user'
+                'user',
+                'potvrdioUser'
             ])
             ->where('project_id', $projectId)
             ->where('verzija_br', $verzija)
@@ -98,6 +99,10 @@ class DinamikaIzvodjenjaController extends Controller
             ->orderBy('vrsta_radova_id')
             ->orderBy('pozicija_radova_id')
             ->get();
+        
+        // Check if version is draft or confirmed
+        $versionStatus = $dinamikaStavke->first()->status_verzije ?? 'draft';
+        $isDraft = $versionStatus === 'draft';
         
         // Get kategorije for dropdowns
         $grupe = GrupaRadova::orderBy('sifra')->get();
@@ -115,7 +120,9 @@ class DinamikaIzvodjenjaController extends Controller
             'grupe',
             'vrste',
             'pozicije',
-            'podpozicije'
+            'podpozicije',
+            'isDraft',
+            'versionStatus'
         ));
     }
 
@@ -171,6 +178,7 @@ class DinamikaIzvodjenjaController extends Controller
             'realni_pocetak' => $request->realni_pocetak,
             'realni_kraj' => $request->realni_kraj,
             'status_aktivnosti' => $request->status_aktivnosti,
+            'status_verzije' => 'draft',
             'planirana_vrednost_radova' => $request->planirana_vrednost_radova,
             'verzija_br' => $verzija,
         ]);
@@ -294,12 +302,39 @@ class DinamikaIzvodjenjaController extends Controller
                 'realni_kraj' => $stavka->realni_kraj,
                 'status_aktivnosti' => $stavka->status_aktivnosti,
                 'planirana_vrednost_radova' => $stavka->planirana_vrednost_radova,
-                'verzija_br' => $newVersion,
+                'status_verzije' => 'draft',
             ]);
         }
 
         return redirect()
             ->route('dinamika.manage', ['project' => $projectId, 'verzija' => $newVersion])
+            ->with('success', "Nova verzija {$newVersion} kreirana kao DRAFT. Možete vršiti izmene i dodavati stavke. Kliknite 'Potvrdi verziju' kada završite.");
+    }
+
+    /**
+     * Confirm a version (change status from draft to confirmed)
+     */
+    public function confirmVersion(Request $request, $projectId, $verzija)
+    {
+        if (!$this->canEdit()) {
+            abort(403, 'Nemate dozvolu za potvrđivanje verzija dinamike.');
+        }
+
+        $updated = DinamikaIzvodjenja::where('project_id', $projectId)
+            ->where('verzija_br', $verzija)
+            ->update([
+                'status_verzije' => 'confirmed',
+                'potvrdjena_verzija_at' => now(),
+                'potvrdio_user_id' => auth()->id(),
+            ]);
+
+        if ($updated > 0) {
+            return redirect()
+                ->route('dinamika.manage', ['project' => $projectId, 'verzija' => $verzija])
+                ->with('success', "Verzija {$verzija} je uspešno potvrđena i finalizovana!");
+        }
+
+        return back()->with('error', 'Greška pri potvrđivanju verzije.'
             ->with('success', "Nova verzija {$newVersion} kreirana na osnovu verzije {$currentVersion}!");
     }
 
