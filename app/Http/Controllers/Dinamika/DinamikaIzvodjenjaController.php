@@ -107,8 +107,8 @@ class DinamikaIzvodjenjaController extends Controller
         
         return view('dinamika.panel.manage', compact(
             'project',
-            'dinamikaStav,
-            'canEdit'ke',
+            'dinamikaStavke',
+            'canEdit',
             'verzija',
             'versions',
             'latestVersion',
@@ -182,10 +182,7 @@ class DinamikaIzvodjenjaController extends Controller
 
     /**
      * Uif (!$this->canEdit()) {
-            abort(403, 'Nemate dozvolu za izmenu stavki dinamike.');
-        }
-
-        pdate an existing dinamika item
+    
      */
     public function update(Request $request, $projectId, $dinamikaId)
     {
