@@ -17,10 +17,40 @@ use Maatwebsite\Excel\Facades\Excel;
 class DinamikaIzvodjenjaController extends Controller
 {
     /**
+     * Check if user can edit dinamika (admin or koordinator projekta)
+     */
+    private function canEdit()
+    {
+        return auth()->user()->hasAnyRole(['admin', 'superadmin', 'Koordinator projekta']);
+    }
+
+    /**
+     * Check if user can view dinamika (rukovodioci and above)
+     */
+    private function canView()
+    {
+        return auth()->user()->hasAnyRole([
+            'admin', 'superadmin',
+            'Koordinator projekta',
+            'Project Manager',
+            'direktor', 'Direktor',
+            'izvrsni direktor', 'Izvršni direktor',
+            'tehnicki direktor', 'Tehnički direktor',
+            'Rukovodilac službe tehnicke pripreme',
+            'Rukovodilac službe nabavke',
+            'Rukovodilac radova na gradilištu AG'
+        ]);
+    }
+
+    /**
      * Display the management panel with projects list
      */
     public function index()
     {
+        if (!$this->canView()) {
+            abort(403, 'Nemate pristup dinamici izvođenja.');
+        }
+
         $projects = Project::with(['tender'])->orderBy('name')->get();
         
         return view('dinamika.panel.index', compact('projects'));
@@ -31,7 +61,14 @@ class DinamikaIzvodjenjaController extends Controller
      */
     public function manage(Request $request, $projectId)
     {
+        if (!$this->canView()) {
+            abort(403, 'Nemate pristup dinamici izvođenja.');
+        }
+
         $project = Project::with(['tender'])->findOrFail($projectId);
+        
+        // Pass edit permission to view
+        $canEdit = $this->canEdit();
         
         // Get the latest version for this project
         $latestVersion = DinamikaIzvodjenja::where('project_id', $projectId)
@@ -70,7 +107,8 @@ class DinamikaIzvodjenjaController extends Controller
         
         return view('dinamika.panel.manage', compact(
             'project',
-            'dinamikaStavke',
+            'dinamikaStav,
+            'canEdit'ke',
             'verzija',
             'versions',
             'latestVersion',
@@ -85,7 +123,11 @@ class DinamikaIzvodjenjaController extends Controller
      * Store a new dinamika item
      */
     public function store(Request $request, $projectId)
-    {
+    {if (!$this->canEdit()) {
+            abort(403, 'Nemate dozvolu za dodavanje stavki dinamike.');
+        }
+
+        
         $request->validate([
             'sifra_ugovaranja' => 'required|string|max:255',
             'grupa_radova_id' => 'required|exists:grupa_radovas,id',
@@ -139,7 +181,11 @@ class DinamikaIzvodjenjaController extends Controller
     }
 
     /**
-     * Update an existing dinamika item
+     * Uif (!$this->canEdit()) {
+            abort(403, 'Nemate dozvolu za izmenu stavki dinamike.');
+        }
+
+        pdate an existing dinamika item
      */
     public function update(Request $request, $projectId, $dinamikaId)
     {
@@ -181,6 +227,10 @@ class DinamikaIzvodjenjaController extends Controller
 
         return redirect()
             ->route('dinamika.manage', ['project' => $projectId, 'verzija' => $dinamika->verzija_br])
+        if (!$this->canEdit()) {
+            abort(403, 'Nemate dozvolu za brisanje stavki dinamike.');
+        }
+
             ->with('success', 'Stavka dinamike uspešno ažurirana!');
     }
 
@@ -198,6 +248,10 @@ class DinamikaIzvodjenjaController extends Controller
 
         return redirect()
             ->route('dinamika.manage', ['project' => $projectId, 'verzija' => $verzija])
+        if (!$this->canEdit()) {
+            abort(403, 'Nemate dozvolu za kreiranje novih verzija dinamike.');
+        }
+
             ->with('success', 'Stavka dinamike uspešno obrisana!');
     }
 

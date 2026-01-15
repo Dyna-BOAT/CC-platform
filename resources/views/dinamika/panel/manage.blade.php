@@ -32,6 +32,12 @@
         </div>
     @endif
 
+    @if(!$canEdit)
+        <div class="alert alert-warning">
+            <i class="bi bi-eye"></i> <strong>Režim pregleda:</strong> Imate dozvolu samo za pregled dinamike. Izmene mogu vršiti samo Admin i Koordinator projekta.
+        </div>
+    @endif
+
     <!-- Version Management -->
     <div class="card shadow-sm mb-4">
         <div class="card-header bg-light">
@@ -49,18 +55,24 @@
                     </select>
                 </div>
                 <div class="col-md-8 text-end">
+                    @if($canEdit)
+                        @if($dinamikaStavke->count() > 0)
+                            <button type="button" class="btn btn-sm btn-info" data-bs-toggle="modal" data-bs-target="#newVersionModal">
+                                <i class="bi bi-files"></i> Kreiraj novu verziju
+                            </button>
+                        @endif
+                    @endif
                     @if($dinamikaStavke->count() > 0)
-                        <button type="button" class="btn btn-sm btn-info" data-bs-toggle="modal" data-bs-target="#newVersionModal">
-                            <i class="bi bi-files"></i> Kreiraj novu verziju
-                        </button>
                         <a href="{{ route('dinamika.export', [$project->id, $verzija]) }}" 
                            class="btn btn-sm btn-success">
                             <i class="bi bi-file-earmark-excel"></i> Export u Excel
                         </a>
                     @endif
-                    <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#addStavkaModal">
-                        <i class="bi bi-plus-circle"></i> Dodaj stavku
-                    </button>
+                    @if($canEdit)
+                        <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#addStavkaModal">
+                            <i class="bi bi-plus-circle"></i> Dodaj stavku
+                        </button>
+                    @endif
                 </div>
             </div>
         </div>
@@ -132,19 +144,23 @@
                                         @endif
                                     </td>
                                     <td class="text-center">
-                                        <button type="button" class="btn btn-sm btn-warning" 
-                                                onclick="editStavka({{ $stavka->id }}, {{ json_encode($stavka) }})">
-                                            <i class="bi bi-pencil"></i>
-                                        </button>
-                                        <form method="POST" action="{{ route('dinamika.destroy', [$project->id, $stavka->id]) }}" 
-                                              style="display:inline;" 
-                                              onsubmit="return confirm('Da li ste sigurni da želite da obrišete ovu stavku?');">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="btn btn-sm btn-danger">
-                                                <i class="bi bi-trash"></i>
+                                        @if($canEdit)
+                                            <button type="button" class="btn btn-sm btn-warning" 
+                                                    onclick="editStavka({{ $stavka->id }}, {{ json_encode($stavka) }})">
+                                                <i class="bi bi-pencil"></i>
                                             </button>
-                                        </form>
+                                            <form method="POST" action="{{ route('dinamika.destroy', [$project->id, $stavka->id]) }}" 
+                                                  style="display:inline;" 
+                                                  onsubmit="return confirm('Da li ste sigurni da želite da obrišete ovu stavku?');">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="btn btn-sm btn-danger">
+                                                    <i class="bi bi-trash"></i>
+                                                </button>
+                                            </form>
+                                        @else
+                                            <span class="text-muted small">Samo pregled</span>
+                                        @endif
                                     </td>
                                 </tr>
                             @endforeach
@@ -160,7 +176,10 @@
                 </div>
             @else
                 <div class="alert alert-info">
-                    <i class="bi bi-info-circle"></i> Nema stavki dinamike za verziju {{ $verzija }}. Kliknite "Dodaj stavku" da započnete.
+                    <i class="bi bi-info-circle"></i> Nema stavki dinamike za verziju {{ $verzija }}. 
+                    @if($canEdit)
+                        Kliknite "Dodaj stavku" da započnete.
+                    @endif
                 </div>
             @endif
         </div>

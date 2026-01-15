@@ -23,7 +23,7 @@
         </a>
         @endif
         @if(Auth::check())
-        @if (Auth::user()->hasRole(['superadmin', 'admin', 'izvrsni', 'Rukovodilac službe tehnicke pripreme','Rukovodilac službe nabavke', 'Referent službe nabavke', 'Koordinator projekta', 'Referent tehnicke pripreme', 'tehnicki', 'Rukovodilac radova na gradilištu AG']))
+        @if (Auth::user()->hasRole(['superadmin', 'admin', 'izvrsni', 'Rukovodilac službe tehnicke pripreme','Rukovodilac službe nabavke', 'Referent službe nabavke', 'Koordinator projekta', 'Referent tehnicke pripreme', 'tehnicki', 'Rukovodilac radova na gradilištu AG', 'direktor', 'Direktor', 'izvrsni direktor', 'Izvršni direktor', 'tehnicki direktor', 'Tehnički direktor', 'Project Manager']))
         <a href="{{ route('kategorije.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
             <i class="bi bi-folder-gear"></i> Kategorije radova
         </a><br />
