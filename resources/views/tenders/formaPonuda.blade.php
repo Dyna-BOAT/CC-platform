@@ -18,9 +18,19 @@
                 <input type="file" name="files[]" multiple class="form-control form-control-sm">
             </div>
 
-            <div class="mb-3">
-                <label class="form-label small">Vrednost ponude (RSD)</label>
-                <input type="number" name="vrednost" class="form-control form-control-sm" placeholder="Unesi iznos">
+            <div class="row mb-3">
+                <div class="col-md-8">
+                    <label class="form-label small">Vrednost ponude</label>
+                    <input type="text" name="vrednost" id="vrednost" class="form-control form-control-sm" placeholder="Npr: 1234567,89">
+                    <small class="text-muted">Koristite zarez za decimale (npr. 1234,56)</small>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small">Valuta</label>
+                    <select name="valuta" class="form-control form-control-sm">
+                        <option value="RSD" selected>RSD</option>
+                        <option value="EUR">EUR</option>
+                    </select>
+                </div>
             </div>
 
             <div class="mb-3">
@@ -54,13 +64,14 @@
                     <th>Zapisnik</th>
                     <th>Fajlovi ponude</th>
                     <th>Odobrena</th>
+                    <th>Akcije</th>
                 </tr>
             </thead>
             <tbody>
                 @forelse($tender->ponuda as $p)
                 <tr>
                     <td>{{ $p->verzija_br }}</td>
-                    <td>{{ number_format($p->vrednost, 2, ',', '.') }} RSD</td>
+                    <td>{{ number_format($p->vrednost, 2, ',', '.') }} {{ $p->valuta ?? 'RSD' }}</td>
                     <td>{{ $p->pocetak_radova ? \Carbon\Carbon::parse($p->pocetak_radova)->format('d.m.Y') : '-' }}</td>
                     <td>{{ $p->datum_predavanja ? \Carbon\Carbon::parse($p->datum_predavanja)->format('d.m.Y') : '-' }}</td>
 
@@ -100,7 +111,58 @@
                             </button>
                         @endif
                     </td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editPonudaModal{{ $p->id }}">
+                            <i class="bi bi-pencil"></i> Izmeni
+                        </button>
+                    </td>
                 </tr>
+
+                <!-- Modal za izmenu ponude -->
+                <div class="modal fade" id="editPonudaModal{{ $p->id }}" tabindex="-1">
+                    <div class="modal-dialog">
+                        <div class="modal-content">
+                            <div class="modal-header">
+                                <h5 class="modal-title">Izmeni ponudu - Verzija {{ $p->verzija_br }}</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                            </div>
+                            <form action="{{ route('tender-ponuda.update', $p->id) }}" method="POST">
+                                @csrf
+                                @method('PUT')
+                                <div class="modal-body">
+                                    <div class="row mb-3">
+                                        <div class="col-md-8">
+                                            <label class="form-label small">Vrednost ponude</label>
+                                            <input type="text" name="vrednost" class="form-control form-control-sm vrednost-input" 
+                                                   value="{{ number_format($p->vrednost, 2, ',', '.') }}">
+                                        </div>
+                                        <div class="col-md-4">
+                                            <label class="form-label small">Valuta</label>
+                                            <select name="valuta" class="form-control form-control-sm">
+                                                <option value="RSD" {{ ($p->valuta ?? 'RSD') === 'RSD' ? 'selected' : '' }}>RSD</option>
+                                                <option value="EUR" {{ ($p->valuta ?? 'RSD') === 'EUR' ? 'selected' : '' }}>EUR</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label small">Početak rada na izradi ponude</label>
+                                        <input type="date" name="pocetak_radova" class="form-control form-control-sm" 
+                                               value="{{ $p->pocetak_radova }}">
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label small">Datum predavanja</label>
+                                        <input type="date" name="datum_predavanja" class="form-control form-control-sm" 
+                                               value="{{ $p->datum_predavanja }}">
+                                    </div>
+                                </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Otkaži</button>
+                                    <button type="submit" class="btn btn-primary">Sačuvaj izmene</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
                 @empty
                 <tr>
                     <td colspan="7" class="text-center text-muted py-3">
@@ -114,6 +176,21 @@
 </div>
 <script>
 $(document).ready(function() {
+    // Konverzija zareza u tačku pre slanja forme (za novu ponudu)
+    $('form').on('submit', function(e) {
+        const form = $(this);
+        form.find('input[name="vrednost"], .vrednost-input').each(function() {
+            const input = $(this);
+            if (input.val()) {
+                // Ukloni sve tačke (hiljade separator) i zameni zarez sa tačkom
+                const vrednost = input.val()
+                    .replace(/\./g, '')  // Ukloni sve tačke
+                    .replace(',', '.');  // Zameni zarez sa tačkom
+                input.val(vrednost);
+            }
+        });
+    });
+
     $('.approve-btn').click(function() {
         const btn = $(this);
         const ponudaId = btn.data('id');

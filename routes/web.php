@@ -277,6 +277,7 @@ Route::prefix('tenders')->group(function () {
 
 Route::get('/tender/ponuda/{tenderId}', [TenderController::class, 'uploadTenderskaPonuda'])->name('tender-ponuda');
 Route::post('/tender/ponuda', [TenderController::class, 'uploadPonuda'])->name('tender-ponuda.upload'); //
+Route::put('/tender/ponuda/{ponuda}', [TenderController::class, 'updatePonuda'])->name('tender-ponuda.update');
 Route::post('/ponude/upload', [ListaPonudaController::class, 'upload'])->name('ponude.upload');
 
 Route::get('/lista-upita-ponuda/{tender}', [ListaPonudaController::class, 'show'])->name('lista-upita-ponuda');

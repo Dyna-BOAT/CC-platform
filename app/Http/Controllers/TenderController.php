@@ -175,6 +175,25 @@ class TenderController extends Controller
         return back()->with('success', 'Ponuda uspešno uploadovana.');
     }
 
+    public function updatePonuda(Request $request, TenderPonuda $ponuda)
+    {
+        $request->validate([
+            'vrednost' => 'nullable|numeric',
+            'valuta' => 'nullable|in:RSD,EUR',
+            'pocetak_radova' => 'nullable|date',
+            'datum_predavanja' => 'nullable|date',
+        ]);
+
+        $ponuda->update([
+            'vrednost' => $request->vrednost,
+            'valuta' => $request->valuta ?? 'RSD',
+            'pocetak_radova' => $request->pocetak_radova,
+            'datum_predavanja' => $request->datum_predavanja,
+        ]);
+
+        return back()->with('success', 'Ponuda uspešno ažurirana.');
+    }
+
     public function createFolder(Request $request)
     {
         $folderName = trim($request->folder_name);

@@ -15,6 +15,7 @@ class TenderPonuda extends Model
         'user_id',
         'prihvacena',
         'vrednost',
+        'valuta',
         'verzija_br',
         'pocetak_radova',
         'datum_sastanka',
