@@ -5,7 +5,7 @@
 <div class="container">
 
     <h3 class="mb-4">
-        Lista i unos ulaznih situacija – projekat {{ $project->name }}
+        Lista i unos ulaznih faktura – projekat {{ $project->name }}
     </h3>
 
     {{-- FLASH poruke --}}
@@ -15,7 +15,7 @@
 
     {{-- ================== FILTERI ================== --}}
     <form method="GET" class="card card-body mb-4">
-        <h6 class="mb-3">Filter situacija</h6>
+        <h6 class="mb-3">Filter faktura</h6>
         <div class="row g-2">
             <div class="col-md-2">
                 <select name="grupa" id="filterGrupa" class="form-control">
@@ -60,7 +60,7 @@
             </div>
             <div class="col-md-2 d-flex gap-2">
                 <button class="btn btn-primary btn-sm w-100">Filtriraj</button>
-                <a href="{{ route('lista-situacija-ulazna', $project) }}" class="btn btn-outline-secondary btn-sm w-100">Reset</a>
+                <a href="{{ route('lista-faktura-ulazna', $project) }}" class="btn btn-outline-secondary btn-sm w-100">Reset</a>
             </div>
         </div>
     </form>

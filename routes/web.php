@@ -379,9 +379,9 @@ Route::delete('/kategorije/vrsta/{vrsta}', [KategorijeController::class, 'delete
 Route::delete('/kategorije/pozicija/{pozicija}', [KategorijeController::class, 'deletePozicija'])->name('kategorije.pozicija.delete');
 Route::delete('/kategorije/podpozicija/{podpozicija}', [KategorijeController::class, 'deletePodpozicija'])->name('kategorije.podpozicija.delete');
 
-Route::get('/situacija-ulazna/{project}', [SituacijaUlaznaController::class, 'index'])->name('lista-situacija-ulazna');
-Route::post('/situacija-ulazna/{project}', [SituacijaUlaznaController::class, 'store'])->name('situacija-ulazna.store');
-Route::get('/situacija-ulazna/{project}/{kooperant}/kategorije', [SituacijaUlaznaController::class, 'getKategorijeByKooperant'])->name('situacija-ulazna.kooperant.kategorije');
+Route::get('/faktura-ulazna/{project}', [SituacijaUlaznaController::class, 'index'])->name('lista-faktura-ulazna');
+Route::post('/faktura-ulazna/{project}', [SituacijaUlaznaController::class, 'store'])->name('faktura-ulazna.store');
+Route::get('/faktura-ulazna/{project}/{kooperant}/kategorije', [SituacijaUlaznaController::class, 'getKategorijeByKooperant'])->name('faktura-ulazna.kooperant.kategorije');
 
 Route::get('/situacija-izlazna/{project}', [SituacijaIzlaznaController::class, 'index'])->name('lista-situacija-izlazna');
 Route::post('/situacija-izlazna/{project}', [SituacijaIzlaznaController::class, 'store'])->name('situacija-izlazna.store');

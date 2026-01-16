@@ -76,9 +76,9 @@
                     'admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor',
                     'Koordinator projekta', 'Rukovodilac radova na gradilistu AG', 'Rukovodilac pravne službe', 
                     'Rukovodilac službe tehničke pripreme']))
-                    <a href="{{ route('lista-situacija-ulazna', $project) }}"
+                    <a href="{{ route('lista-faktura-ulazna', $project) }}"
                         class="btn btn-outline-dark btn-sm">
-                        <small>📄 Ulazne Situacije</small>
+                        <small>📄 Ulazne Fakture</small>
                     </a>
                     <a href="{{ route('lista-situacija-izlazna', $project) }}"
                         class="btn btn-outline-dark btn-sm">
