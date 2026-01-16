@@ -189,7 +189,7 @@
                         </div>
 
                         <div class="col-md-3 d-flex flex-column gap-1">
-                            @if(auth()->user()->hasAnyRole(['admin', 'direktor', 'Rukovodilac sluzbe tehnicke pripreme']))
+                            @if(auth()->user()->hasAnyRole(['admin', 'direktor', 'Rukovodilac sluzbe tehnicke pripreme',]))
                             <button class="btn btn-light btn-outline-dark btn-sm" data-bs-toggle="modal" data-bs-target="#addOnPlanCommunicationModal{{ $tender->id }}">Tim za pripremu dokumentacije</button>
                             <button class="btn btn-light btn-outline-dark btn-sm" data-bs-toggle="modal" data-bs-target="#editTenderModal{{ $tender->id }}">Izmeni tender</button>
                             <a href="{{ route('tender-ponuda', $tender) }}" class="btn btn-light btn-outline-dark btn-sm">
@@ -203,6 +203,7 @@
                             @endif
                             @endif
                             @if(auth()->user()->hasAnyRole(['admin', 'direktor', 'Rukovodilac službe tehnicke pripreme', 'Referent tehnicke pripreme','Rukovodilac službe nabavke', 'Koordinator projekta', 'Rukovodilac nabavke', 'Menadžer službe nabavke']))
+                            <a href="{{ route('tender.folder', ['tender' => $tender, 'path' => 'Tenderi/'.$tender->name]) }}" class="btn btn-light btn-outline-dark btn-sm">Tenderska dokumentacija</a>
                             <a href="{{ route('sendUpitPage', $tender) }}" class="btn btn-light btn-outline-dark btn-sm">Pošalji upite</a>
                             <a href="{{ route('lista-upita-ponuda', $tender) }}" class="btn btn-light btn-outline-dark btn-sm">Lista upita i ponuda</a>
                             @endif
