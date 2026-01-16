@@ -88,10 +88,11 @@
             <small>Ugovor</small><br />
             @if($item->poslednjiUgovorPodizvodjac)
             <a href="https://drive.google.com/file/d/{{ $item->poslednjiUgovorPodizvodjac->google_file_id }}/view" target="_blank" class="text-decoration-none fw-semibold">
-                {{ $item->poslednjiUgovorPodizvodjac->google_file_id }}
+                <i class="bi bi-file-earmark-pdf"></i> Pogledaj ugovor
             </a>
+            <br><small class="text-muted">Uploadovan: {{ $item->poslednjiUgovorPodizvodjac->created_at->format('d.m.Y') }}</small>
             @else
-            Nema ugovora
+            <span class="text-muted">Nema ugovora</span>
             @endif
             <!-- ako je Pravna sluzba -->
             @if(auth()->user()->hasAnyRole(['Rukovodilac pravne službe', 'admin']))

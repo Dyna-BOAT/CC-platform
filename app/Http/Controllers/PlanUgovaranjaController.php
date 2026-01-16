@@ -103,7 +103,7 @@ class PlanUgovaranjaController extends Controller
 
         // Query za plan ugovaranja sa relacijama i fajlovima
         $planQuery = PlanUgovaranja::where('project_id', $project->id)
-            ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'files']);
+            ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'files', 'poslednjiUgovorPodizvodjac']);
         // dd($request->all());
         // FILTER po grupi radova
         if ($request->filled('grupa')) {
@@ -342,7 +342,7 @@ class PlanUgovaranjaController extends Controller
                     $ugovorFile,
                     $fileName,
                     null,
-                    '000 Administracija/040 Ugovori/Podizvođači'
+                    '1.0 Administracija/1.04 Ugovori/Podizvođači'
                 );
 
                 // Sačuvaj u UgovorPodizvodjac tabelu
