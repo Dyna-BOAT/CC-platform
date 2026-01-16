@@ -7,7 +7,7 @@ class GrupaRadova extends Model
 {
     protected $table = 'grupa_radovas';
 
-    protected $fillable = ['naziv', 'opis'];
+    protected $fillable = ['sifra', 'naziv', 'opis'];
 
     public function vrsteRadova()
     {

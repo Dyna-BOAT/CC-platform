@@ -117,10 +117,14 @@ class ProjectController extends Controller
         $query = Project::with('communicationPlan');
         // dd($query);
 
-        // Ako korisnik NIJE admin/superadmin/izvrsni direktor -> filter po communicationPlan
-        if (!$user->hasAnyRole(['admin', 'superadmin', 'izvrsni direktor', 'tehnicki direktor'])) {
+        // Ako korisnik NIJE admin/superadmin/izvrsni direktor/tehnički direktor -> filter po communicationPlan
+        // Lista uloga koje vide SVE projekte:
+        $rolesWithFullAccess = ['admin', 'superadmin', 'izvrsni direktor', 'tehnicki direktor', 'direktor', 'Direktor'];
+        
+        if (!$user->hasAnyRole($rolesWithFullAccess)) {
+            // Ostali korisnici vide samo projekte gde su u matrici komunikacije
             $query->whereHas('communicationPlan', function ($q) use ($user) {
-                $q->where('email', $user->email);
+                $q->where('user_id', $user->id);
             });
         }
 

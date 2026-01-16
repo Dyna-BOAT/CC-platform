@@ -18,9 +18,12 @@
         <a href="{{ route('tenders.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
             Lista tendera
         </a><br />
+        @endif
+        @if (Auth::user()->hasRole(['superadmin', 'admin', 'Rukovodilac službe tehnicke pripreme', 'Rukovodilac službe nabavke', 'izvrsni', 'Koordinator projekta', 'Referent tehnicke pripreme', 'tehnicki', 'Koordinator radova na gradilištu opremanje']))
         <a href="{{ route('projects.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
             Lista projekata
         </a>
+        @endif
         @endif
         @if(Auth::check())
         @if (Auth::user()->hasRole(['superadmin', 'admin', 'izvrsni', 'Rukovodilac službe tehnicke pripreme','Rukovodilac službe nabavke', 'Referent službe nabavke', 'Koordinator projekta', 'Referent tehnicke pripreme', 'tehnicki', 'Rukovodilac radova na gradilištu AG', 'direktor', 'Direktor', 'izvrsni direktor', 'Izvršni direktor', 'tehnicki direktor', 'Tehnički direktor', 'Project Manager']))
