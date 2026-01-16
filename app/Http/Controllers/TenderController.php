@@ -114,9 +114,16 @@ class TenderController extends Controller
 
     public function uploadPonuda(Request $request)
     {
+        // Konvertuj vrednost - ukloni tačke i zameni zarez sa tačkom
+        if ($request->filled('vrednost')) {
+            $vrednost = str_replace(['.', ','], ['', '.'], $request->vrednost);
+            $request->merge(['vrednost' => $vrednost]);
+        }
+        
         $request->validate([
             'tender_id' => 'required|exists:tenders,id',
             'vrednost' => 'nullable|numeric',
+            'valuta' => 'nullable|in:RSD,EUR',
             'pocetak_radova' => 'nullable|date',
             'datum_predavanja' => 'nullable|date',
             'zapisnik_sastanka' => 'nullable|file|max:512000', // ~500MB
@@ -135,6 +142,7 @@ class TenderController extends Controller
             'user_id' => Auth::id(),
             'prihvacena' => $request->prihvacena ?? 'ne',
             'vrednost' => $request->vrednost,
+            'valuta' => $request->valuta ?? 'RSD',
             'pocetak_radova' => $request->pocetak_radova,
             'datum_predavanja' => $request->datum_predavanja,
             'verzija_br' => $nextVersion,
@@ -177,6 +185,12 @@ class TenderController extends Controller
 
     public function updatePonuda(Request $request, TenderPonuda $ponuda)
     {
+        // Konvertuj vrednost - ukloni tačke i zameni zarez sa tačkom
+        if ($request->filled('vrednost')) {
+            $vrednost = str_replace(['.', ','], ['', '.'], $request->vrednost);
+            $request->merge(['vrednost' => $vrednost]);
+        }
+        
         $request->validate([
             'vrednost' => 'nullable|numeric',
             'valuta' => 'nullable|in:RSD,EUR',
