@@ -123,8 +123,10 @@ class ProjectController extends Controller
         
         if (!$user->hasAnyRole($rolesWithFullAccess)) {
             // Ostali korisnici vide samo projekte gde su u matrici komunikacije
+            // Proveravamo i user_id (za interne korisnike) i email (za eksterne)
             $query->whereHas('communicationPlan', function ($q) use ($user) {
-                $q->where('user_id', $user->id);
+                $q->where('user_id', $user->id)
+                  ->orWhere('email', $user->email);
             });
         }
 
