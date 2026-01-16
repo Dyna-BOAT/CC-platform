@@ -11,6 +11,7 @@ use App\Models\Project;
 use App\Models\Tender;
 use App\Models\UgovorPodizvodjac;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Maatwebsite\Excel\Facades\Excel;
 
@@ -103,7 +104,7 @@ class PlanUgovaranjaController extends Controller
 
         // Query za plan ugovaranja sa relacijama i fajlovima
         $planQuery = PlanUgovaranja::where('project_id', $project->id)
-            ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'files', 'poslednjiUgovorPodizvodjac']);
+            ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'files', 'poslednjiUgovorPodizvodjac.partner']);
         // dd($request->all());
         // FILTER po grupi radova
         if ($request->filled('grupa')) {
@@ -283,6 +284,15 @@ class PlanUgovaranjaController extends Controller
         $projectId = $request->project_id;
 
         foreach ($items as $index => $itemData) {
+            // Debug: Log itemData za svaki upload fajla
+            if ($request->hasFile("items.$index.ugovor")) {
+                Log::info("Upload ugovora za index $index", [
+                    'plan_id' => $itemData['plan_id'] ?? 'NULL',
+                    'kooperant' => $itemData['kooperant'] ?? 'NULL',
+                    'has_file' => 'YES'
+                ]);
+            }
+            
             // Ako postoji plan_id, update postojećeg plana; inače preskačemo jer nema dovoljno podataka
             $planId = $itemData['plan_id'] ?? null;
             
@@ -353,7 +363,7 @@ class PlanUgovaranjaController extends Controller
                     if ($kooperantName) {
                         $partner = PoslovniPartner::where('naziv', $kooperantName)->first();
                         if ($partner) {
-                            UgovorPodizvodjac::updateOrCreate(
+                            $ugovorRecord = UgovorPodizvodjac::updateOrCreate(
                                 [
                                     'plan_ugovaranja_id' => $plan->id,
                                     'poslovni_partner_id' => $partner->id,
@@ -363,15 +373,24 @@ class PlanUgovaranjaController extends Controller
                                     'vrednost' => $itemData['vrednost_radova'] ?? 0,
                                 ]
                             );
-                            Log::info("Ugovor uspešno sačuvan za plan {$plan->id}, kooperant: {$kooperantName}");
+                            Log::info("Ugovor uspešno sačuvan", [
+                                'plan_id' => $plan->id,
+                                'kooperant' => $kooperantName,
+                                'partner_id' => $partner->id,
+                                'google_file_id' => $ugovor->id,
+                                'ugovor_record_id' => $ugovorRecord->id
+                            ]);
                         } else {
-                            Log::warning("Kooperant {$kooperantName} ne postoji u bazi poslovnih partnera.");
+                            Log::warning("Kooperant '{$kooperantName}' ne postoji u bazi poslovnih partnera za plan {$plan->id}");
+                            return redirect()->back()->with('error', "Kooperant '{$kooperantName}' ne postoji u bazi!");
                         }
                     } else {
-                        Log::warning("Upload ugovora za plan {$plan->id} - kooperant nije definisan u itemData.");
+                        Log::warning("Upload ugovora za plan {$plan->id} - kooperant nije definisan u itemData");
+                        return redirect()->back()->with('error', 'Morate uneti kooperanta pre upload-a ugovora!');
                     }
                 } catch (\Exception $e) {
                     Log::error("Greška pri uploadu ugovora za plan {$plan->id}: " . $e->getMessage());
+                    return redirect()->back()->with('error', 'Greška pri upload-u ugovora: ' . $e->getMessage());
                 }
             }
         }
