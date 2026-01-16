@@ -27,6 +27,23 @@
         <a href="{{ route('kategorije.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
             <i class="bi bi-folder-gear"></i> Kategorije radova
         </a><br />
+        @endif
+        
+        @php
+            // Provera za pristup dinamici izvođenja
+            $canAccessDinamika = false;
+            
+            // Uvek mogu: direktor, admin, planer
+            if (Auth::user()->hasRole(['superadmin', 'admin', 'direktor', 'Direktor', 'izvrsni direktor', 'Izvršni direktor', 'tehnicki direktor', 'Tehnički direktor', 'planer', 'Planer'])) {
+                $canAccessDinamika = true;
+            }
+            // Koordinator projekta samo ako je u matrici komunikacije nekog projekta
+            elseif (Auth::user()->hasRole('Koordinator projekta')) {
+                $canAccessDinamika = \App\Models\CommunicationPlan::where('user_id', Auth::id())->exists();
+            }
+        @endphp
+        
+        @if($canAccessDinamika)
         <a href="{{ route('dinamika.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
             <i class="bi bi-calendar-check"></i> Dinamika izvođenja
         </a><br />
