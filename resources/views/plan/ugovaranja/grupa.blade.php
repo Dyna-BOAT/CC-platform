@@ -38,13 +38,13 @@
         <td>
             <small>Predlog ugovaranja</small><br />
             @if($item->predlog_ugovaranja)
-            <a href="#"
-                class="google-file-link text-decoration-none fw-semibold mt-2"
-                data-file-name="{{ $item->predlog_ugovaranja }}"
-                data-bs-toggle="tooltip"
-                title="{{ $item->predlog_ugovaranja }}">
-                Pogledaj fajl
-            </a><br />
+            <a href="https://drive.google.com/file/d/{{ $item->predlog_ugovaranja }}/view" 
+                target="_blank"
+                class="text-decoration-none fw-semibold">
+                <i class="bi bi-file-earmark-text"></i> Pogledaj predlog
+            </a>
+            @else
+            <span class="text-muted">Nema predloga</span>
             @endif
             <input type="file" name="items[{{ $index }}][predlog_ugovaranja]"
                 data-bs-toggle="tooltip"

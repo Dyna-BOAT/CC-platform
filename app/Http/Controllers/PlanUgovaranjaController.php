@@ -313,16 +313,17 @@ class PlanUgovaranjaController extends Controller
                 $timestamp = now()->format('Ymd_His');
                 $fileName = $timestamp . '_' . $predlogFile->getClientOriginalName();
 
-                $googleAuthController->upload(
+                $predlog = $googleAuthController->upload(
                     Project::find($projectId),
                     new Request(),
                     $predlogFile,
                     $fileName,
                     null,
-                    'Ponude/PredlogUgovaranja'
+                    '1.0 Administracija/1.10 Ponude/1.10.2 Ulazne ponude ( od kooperanata )'
                 );
 
-                $plan->update(['predlog_ugovaranja' => $fileName]);
+                // Čuvaj Google Drive file ID umesto imena fajla
+                $plan->update(['predlog_ugovaranja' => $predlog->id]);
             }
 
             // Upload ugovora podizvodjaca - SAMO ZA RUKOVODIOCA PRAVNE SLUŽBE
@@ -336,34 +337,41 @@ class PlanUgovaranjaController extends Controller
                 $timestamp = now()->format('Ymd_His');
                 $fileName = $timestamp . '_' . $ugovorFile->getClientOriginalName();
 
-                $ugovor = $googleAuthController->upload(
-                    Project::find($projectId),
-                    new Request(),
-                    $ugovorFile,
-                    $fileName,
-                    null,
-                    '1.0 Administracija/1.04 Ugovori/Podizvođači'
-                );
+                try {
+                    $ugovor = $googleAuthController->upload(
+                        Project::find($projectId),
+                        new Request(),
+                        $ugovorFile,
+                        $fileName,
+                        null,
+                        '1.0 Administracija/1.04 Ugovori/Podizvođači'
+                    );
 
-                // Sačuvaj u UgovorPodizvodjac tabelu
-                $kooperantName = $itemData['kooperant'] ?? null;
+                    // Sačuvaj u UgovorPodizvodjac tabelu
+                    $kooperantName = $itemData['kooperant'] ?? null;
 
-                if ($kooperantName) {
-                    $partner = PoslovniPartner::where('naziv', $kooperantName)->first();
-                    if ($partner) {
-                        UgovorPodizvodjac::updateOrCreate(
-                            [
-                                'plan_ugovaranja_id' => $plan->id,
-                                'poslovni_partner_id' => $partner->id,
-                            ],
-                            [
-                                'google_file_id' => $ugovor->id,
-                                'vrednost' => $itemData['vrednost_radova'] ?? 0,
-                            ]
-                        );
+                    if ($kooperantName) {
+                        $partner = PoslovniPartner::where('naziv', $kooperantName)->first();
+                        if ($partner) {
+                            UgovorPodizvodjac::updateOrCreate(
+                                [
+                                    'plan_ugovaranja_id' => $plan->id,
+                                    'poslovni_partner_id' => $partner->id,
+                                ],
+                                [
+                                    'google_file_id' => $ugovor->id,
+                                    'vrednost' => $itemData['vrednost_radova'] ?? 0,
+                                ]
+                            );
+                            Log::info("Ugovor uspešno sačuvan za plan {$plan->id}, kooperant: {$kooperantName}");
+                        } else {
+                            Log::warning("Kooperant {$kooperantName} ne postoji u bazi poslovnih partnera.");
+                        }
                     } else {
-                        Log::warning("Kooperant {$kooperantName} ne postoji u bazi.");
+                        Log::warning("Upload ugovora za plan {$plan->id} - kooperant nije definisan u itemData.");
                     }
+                } catch (\Exception $e) {
+                    Log::error("Greška pri uploadu ugovora za plan {$plan->id}: " . $e->getMessage());
                 }
             }
         }
