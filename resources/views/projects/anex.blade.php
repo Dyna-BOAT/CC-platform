@@ -188,9 +188,25 @@ document.querySelectorAll('.grupa-radova-card').forEach(card => {
     initSelect2(card);
     setupGrupaFilter(card);
 });
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
-<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+
+// Initialize Flatpickr datepickers with Serbian locale
+flatpickr("input[type='text'][name*='pocetak'], input[type='text'][name*='kraj'], input[type='text'][name*='valuta_placanja']", {
+    locale: "sr",
+    dateFormat: "d.m.Y",
+    altInput: true,
+    altFormat: "d.m.Y",
+    allowInput: true
+});
 </script>
+@endpush
+
+@push('styles')
+<link rel="stylesheet" href="{{ asset('css/flatpickr.min.css') }}">
+@endpush
+
+@push('scripts')
+<script src="{{ asset('js/flatpickr.min.js') }}"></script>
+<script src="{{ asset('js/flatpickr-sr.js') }}"></script>
 @endpush
 
 @endsection
