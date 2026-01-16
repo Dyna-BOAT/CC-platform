@@ -24,8 +24,7 @@
             Lista projekata
         </a>
         @endif
-        @endif
-        @if(Auth::check())
+        
         @if (Auth::user()->hasRole(['superadmin', 'admin', 'izvrsni', 'Rukovodilac službe tehnicke pripreme','Rukovodilac službe nabavke', 'Referent službe nabavke', 'Koordinator projekta', 'Referent tehnicke pripreme', 'tehnicki', 'Rukovodilac radova na gradilištu AG', 'direktor', 'Direktor', 'izvrsni direktor', 'Izvršni direktor', 'tehnicki direktor', 'Tehnički direktor', 'Project Manager']))
         <a href="{{ route('kategorije.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
             <i class="bi bi-folder-gear"></i> Kategorije radova
@@ -51,13 +50,12 @@
             <i class="bi bi-calendar-check"></i> Dinamika izvođenja
         </a><br />
         @endif
-        @endif
+        
         @if (Auth::user()->hasRole(['Rukovodilac službe tehnicke pripreme', 'Rukovodilac radova na gradilištu AG','superadmin', 'admin', 'izvrsni', 'Koordinator projekta', 'Referent službe nabavke', 'Referent tehnicke pripreme']))
         <a href="{{ route('nabavke.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
             Nabavke
         </a><br />
         @endif
-
         @endif
         @if (Auth::user()->hasRole(['superadmin', 'admin', 'Rukovodilac službe tehnicke pripreme', 'Rukovodilac službe nabavke', 'Rukovodilac pravne službe', 'Pravni službenik', 'Referent tehnicke pripreme']))
         <a href="{{ route('partners.create') }}" class="btn btn-outline-dark mb-2 col-md-6">
