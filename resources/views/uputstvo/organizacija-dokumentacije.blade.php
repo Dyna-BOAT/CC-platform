@@ -17,24 +17,24 @@
 
             <!-- 1.0 Objašnjenje procedure -->
             <div class="card mb-4 shadow-sm">
-                <div class="card-header bg-warning text-white">
+                <div class="card-header bg-warning text-dark">
                     <h4 class="mb-0"><i class="bi bi-folder2-open"></i> 1. Objašnjenje procedure – struktura foldera</h4>
                 </div>
                 <div class="card-body">
                     <!-- 1.1 Svrha strukture -->
-                    <h5 class="text-warning mt-3"><i class="bi bi-diagram-3"></i> 1.1 Svrha strukture</h5>
+                    <h5 class="text-dark mt-3"><i class="bi bi-diagram-3"></i> 1.1 Svrha strukture</h5>
                     <p>Struktura foldera služi za:</p>
                     <ul class="list-group list-group-flush mb-3">
-                        <li class="list-group-item"><i class="bi bi-check-circle text-success"></i> Jasno razdvajanje dokumentacije po fazama projekta</li>
-                        <li class="list-group-item"><i class="bi bi-check-circle text-success"></i> Lakše upravljanje, kontrolu i pronalaženje dokumenata</li>
-                        <li class="list-group-item"><i class="bi bi-check-circle text-success"></i> Obezbeđivanje sledljivosti tokom celog životnog ciklusa projekta</li>
+                        <li class="list-group-item"><i class="bi bi-check-circle text-dark"></i> Jasno razdvajanje dokumentacije po fazama projekta</li>
+                        <li class="list-group-item"><i class="bi bi-check-circle text-dark"></i> Lakše upravljanje, kontrolu i pronalaženje dokumenata</li>
+                        <li class="list-group-item"><i class="bi bi-check-circle text-dark"></i> Obezbeđivanje sledljivosti tokom celog životnog ciklusa projekta</li>
                     </ul>
                     <div class="alert alert-warning">
                         <i class="bi bi-exclamation-triangle"></i> <strong>Napomena:</strong> Struktura je obavezna za sve projekte i učesnike.
                     </div>
 
                     <!-- 1.2 Opšta pravila -->
-                    <h5 class="text-warning mt-4"><i class="bi bi-list-check"></i> 1.2 Opšta pravila korišćenja strukture</h5>
+                    <h5 class="text-dark mt-4"><i class="bi bi-list-check"></i> 1.2 Opšta pravila korišćenja strukture</h5>
                     <div class="alert alert-info">
                         <ul class="mb-0">
                             <li>Dokument se smešta <strong>isključivo</strong> u folder koji odgovara njegovoj nameni i fazi</li>
@@ -45,14 +45,14 @@
                     </div>
 
                     <!-- 1.3 Objašnjenje po glavnim celinama -->
-                    <h5 class="text-warning mt-4"><i class="bi bi-folder-fill"></i> 1.3 Objašnjenje po glavnim celinama</h5>
+                    <h5 class="text-dark mt-4"><i class="bi bi-folder-fill"></i> 1.3 Objašnjenje po glavnim celinama</h5>
                     
                     <div class="accordion" id="folderStructure">
                         <!-- 1.0 Administracija -->
                         <div class="accordion-item">
                             <h2 class="accordion-header">
                                 <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#admin">
-                                    <i class="bi bi-folder text-warning me-2"></i> <strong>1.0 Administracija</strong>
+                                    <i class="bi bi-folder text-dark me-2"></i> <strong>1.0 Administracija</strong>
                                 </button>
                             </h2>
                             <div id="admin" class="accordion-collapse collapse show" data-bs-parent="#folderStructure">
@@ -67,7 +67,7 @@
                         <div class="accordion-item">
                             <h2 class="accordion-header">
                                 <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#komunikacija">
-                                    <i class="bi bi-folder text-warning me-2"></i> <strong>2.0 Komunikacija</strong>
+                                    <i class="bi bi-folder text-dark me-2"></i> <strong>2.0 Komunikacija</strong>
                                 </button>
                             </h2>
                             <div id="komunikacija" class="accordion-collapse collapse" data-bs-parent="#folderStructure">
@@ -86,7 +86,7 @@
                         <div class="accordion-item">
                             <h2 class="accordion-header">
                                 <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#projektovanje">
-                                    <i class="bi bi-folder text-warning me-2"></i> <strong>3.0 Projektovanje</strong>
+                                    <i class="bi bi-folder text-dark me-2"></i> <strong>3.0 Projektovanje</strong>
                                 </button>
                             </h2>
                             <div id="projektovanje" class="accordion-collapse collapse" data-bs-parent="#folderStructure">
@@ -102,7 +102,7 @@
                         <div class="accordion-item">
                             <h2 class="accordion-header">
                                 <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#izvodjenje">
-                                    <i class="bi bi-folder text-warning me-2"></i> <strong>4.0 Izvođenje</strong>
+                                    <i class="bi bi-folder text-dark me-2"></i> <strong>4.0 Izvođenje</strong>
                                 </button>
                             </h2>
                             <div id="izvodjenje" class="accordion-collapse collapse" data-bs-parent="#folderStructure">
@@ -117,7 +117,7 @@
                         <div class="accordion-item">
                             <h2 class="accordion-header">
                                 <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#bznr">
-                                    <i class="bi bi-folder text-warning me-2"></i> <strong>5.0 BZnR</strong>
+                                    <i class="bi bi-folder text-dark me-2"></i> <strong>5.0 BZnR</strong>
                                 </button>
                             </h2>
                             <div id="bznr" class="accordion-collapse collapse" data-bs-parent="#folderStructure">
@@ -132,7 +132,7 @@
                         <div class="accordion-item">
                             <h2 class="accordion-header">
                                 <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#prijem">
-                                    <i class="bi bi-folder text-warning me-2"></i> <strong>6.0 Tehnički prijem</strong>
+                                    <i class="bi bi-folder text-dark me-2"></i> <strong>6.0 Tehnički prijem</strong>
                                 </button>
                             </h2>
                             <div id="prijem" class="accordion-collapse collapse" data-bs-parent="#folderStructure">
@@ -180,12 +180,12 @@
 
             <!-- 2.0 Nomenklatura dokumenata -->
             <div class="card mb-4 shadow-sm">
-                <div class="card-header bg-warning text-white">
+                <div class="card-header bg-warning text-dark">
                     <h4 class="mb-0"><i class="bi bi-file-text"></i> 2. Nomenklatura dokumenata</h4>
                 </div>
                 <div class="card-body">
                     <!-- 2.1 Format naziva -->
-                    <h5 class="text-warning mt-3"><i class="bi bi-tag"></i> 2.1 Format naziva dokumenta</h5>
+                    <h5 class="text-dark mt-3"><i class="bi bi-tag"></i> 2.1 Format naziva dokumenta</h5>
                     <p>Svi dokumenti se čuvaju pod standardizovanim nazivom:</p>
                     <div class="alert alert-dark">
                         <code style="font-size: 1.1em;">[Oznaka projekta]_[Oznaka dokumenta]_[Kratak opis]_[Datum]_v[Verzija]</code>
@@ -193,13 +193,13 @@
                     
                     <div class="card bg-light">
                         <div class="card-body">
-                            <h6 class="text-warning"><i class="bi bi-example"></i> Primer:</h6>
-                            <code class="text-warning" style="font-size: 1.2em;">PRJ-01_RFI_Temelji_2026-01-18_v01.pdf</code>
+                            <h6 class="text-dark"><i class="bi bi-example"></i> Primer:</h6>
+                            <code class="text-dark" style="font-size: 1.2em;">PRJ-01_RFI_Temelji_2026-01-18_v01.pdf</code>
                         </div>
                     </div>
 
                     <!-- 2.2 Pravila imenovanja -->
-                    <h5 class="text-warning mt-4"><i class="bi bi-pencil-square"></i> 2.2 Pravila imenovanja</h5>
+                    <h5 class="text-dark mt-4"><i class="bi bi-pencil-square"></i> 2.2 Pravila imenovanja</h5>
                     <table class="table table-bordered">
                         <thead class="table-light">
                             <tr>
@@ -240,7 +240,7 @@
                 </div>
                 <div class="card-body">
                     <!-- 3.1 Pravilo verziranja -->
-                    <h5 class="text-warning mt-3"><i class="bi bi-list-ol"></i> 3.1 Pravilo verziranja</h5>
+                    <h5 class="text-dark mt-3"><i class="bi bi-list-ol"></i> 3.1 Pravilo verziranja</h5>
                     <ul class="list-group mb-3">
                         <li class="list-group-item">
                             <i class="bi bi-arrow-right-circle text-warning"></i> Svaka izmena dokumenta <strong>zahteva novu verziju</strong>
@@ -251,7 +251,7 @@
                     </ul>
 
                     <!-- 3.2 Datum u nazivu -->
-                    <h5 class="text-warning mt-4"><i class="bi bi-calendar-check"></i> 3.2 Datum u nazivu</h5>
+                    <h5 class="text-dark mt-4"><i class="bi bi-calendar-check"></i> 3.2 Datum u nazivu</h5>
                     <div class="alert alert-light border">
                         <p class="mb-2"><strong>Datum označava dan izrade ili izmene dokumenta</strong></p>
                         <p class="mb-0">Izmena dokumenta podrazumeva promenu:</p>
@@ -262,7 +262,7 @@
                     </div>
 
                     <!-- 3.3 Arhiviranje -->
-                    <h5 class="text-warning mt-4"><i class="bi bi-archive"></i> 3.3 Arhiviranje</h5>
+                    <h5 class="text-dark mt-4"><i class="bi bi-archive"></i> 3.3 Arhiviranje</h5>
                     <div class="alert alert-danger">
                         <i class="bi bi-x-circle"></i> <strong>Prethodne verzije se NE brišu!</strong>
                     </div>
@@ -289,7 +289,7 @@
             <!-- Download section -->
             <div class="card border-primary shadow-sm">
                 <div class="card-body text-center">
-                    <h5 class="text-primary"><i class="bi bi-info-circle"></i> Dodatne informacije</h5>
+                    <h5 class="text-dark"><i class="bi bi-info-circle"></i> Dodatne informacije</h5>
                     <p class="text-muted mb-0">Za detaljnija pitanja o organizaciji dokumentacije, obratite se rukovodiocu projekta ili administratoru portala.</p>
                 </div>
             </div>
