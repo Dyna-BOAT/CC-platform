@@ -35,6 +35,15 @@ class DinamikaIzvodjenja extends Model
         'potvrdio_user_id',
     ];
 
+    protected $casts = [
+        'pocetak_ir' => 'date',
+        'kraj_ir' => 'date',
+        'potpisivanje_ugovora' => 'date',
+        'realni_pocetak' => 'date',
+        'realni_kraj' => 'date',
+        'potvrdjena_verzija_at' => 'datetime',
+    ];
+
     public function project()
     {
         return $this->belongsTo(Project::class);
