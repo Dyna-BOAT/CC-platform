@@ -94,6 +94,10 @@ Route::get('/uputstvo/organizacija-dokumentacije', function () {
     return view('uputstvo.organizacija-dokumentacije');
 })->middleware(['auth'])->name('uputstvo.organizacija-dokumentacije');
 
+Route::get('/uputstvo/import-dinamike', function () {
+    return view('uputstvo.import-dinamike');
+})->middleware(['auth'])->name('uputstvo.import-dinamike');
+
 Route::get('/', function () {
     return view('welcome');
 });

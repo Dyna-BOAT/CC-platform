@@ -13,9 +13,18 @@
                 @endif
             </p>
         </div>
-        <a href="{{ route('dinamika.index') }}" class="btn btn-outline-secondary">
-            <i class="bi bi-arrow-left"></i> Nazad na projekte
-        </a>
+        <div class="d-flex gap-2">
+            <a href="{{ route('uputstvo.import-dinamike') }}" 
+                class="btn btn-sm btn-warning btn-outline-dark" 
+                target="_blank"
+                data-bs-toggle="tooltip" 
+                title="Uputstvo za importovanje dinamike kroz Excel">
+                <span style="font-size: 1.5em; text-shadow: 0 0 2px rgba(0,0,0,0.8);">📖</span> Uputstvo<span style="font-size: 1em;"> ↗</span>
+            </a>
+            <a href="{{ route('dinamika.index') }}" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left"></i> Nazad na projekte
+            </a>
+        </div>
     </div>
 
     @if(session('success'))

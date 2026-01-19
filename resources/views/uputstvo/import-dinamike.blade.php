@@ -1,0 +1,471 @@
+@extends('layouts.app')
+@include('layouts.navigation')
+
+@section('content')
+<div class="container-fluid px-4 py-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-10">
+            <!-- Header -->
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h1 class="h3 text-dark">
+                    <i class="bi bi-file-earmark-excel"></i> Uputstvo - Importovanje dinamike izvođenja iz Excel-a
+                </h1>
+                <a href="{{ route('dashboard') }}" class="btn btn-secondary">
+                    <i class="bi bi-arrow-left"></i> Nazad
+                </a>
+            </div>
+
+            <!-- 1.0 Uvod -->
+            <div class="card mb-4 shadow-sm">
+                <div class="card-header bg-primary text-white">
+                    <h4 class="mb-0"><i class="bi bi-info-circle"></i> 1. Uvod</h4>
+                </div>
+                <div class="card-body">
+                    <p class="lead">Dinamika izvođenja se može brzo i efikasno kreirati importovanjem Excel tabele sa aktivnostima projekta.</p>
+                    <div class="alert alert-info">
+                        <i class="bi bi-lightbulb"></i> <strong>Prednosti:</strong>
+                        <ul class="mb-0 mt-2">
+                            <li>Brzo kreiranje kompleksnih planova sa mnogo aktivnosti</li>
+                            <li>Mogućnost prilagođavanja u Excel-u pre importa</li>
+                            <li>Automatsko povezivanje sa kategorizacijom radova (šifre)</li>
+                            <li>Import datuma, cena i napomena u jednom koraku</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2.0 Struktura Excel tabele -->
+            <div class="card mb-4 shadow-sm">
+                <div class="card-header bg-success text-white">
+                    <h4 class="mb-0"><i class="bi bi-table"></i> 2. Struktura Excel tabele</h4>
+                </div>
+                <div class="card-body">
+                    <h5 class="text-success mt-3"><i class="bi bi-columns-gap"></i> 2.1 Obavezne kolone</h5>
+                    <p>Excel tabela <strong>mora</strong> da sadrži sledeće kolone <strong>tačno ovim redosledom</strong>:</p>
+                    
+                    <div class="table-responsive">
+                        <table class="table table-bordered">
+                            <thead class="table-success">
+                                <tr>
+                                    <th>#</th>
+                                    <th>Naziv kolone</th>
+                                    <th>Obavezna</th>
+                                    <th>Opis</th>
+                                    <th>Primer</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>1</td>
+                                    <td><code>sifra_ugovaranja</code></td>
+                                    <td><span class="badge bg-warning">Opciono</span></td>
+                                    <td>Šifra za grupisanje aktivnosti u plan ugovaranja</td>
+                                    <td><code>1.1.0.</code></td>
+                                </tr>
+                                <tr>
+                                    <td>2</td>
+                                    <td><code>sifra</code></td>
+                                    <td><span class="badge bg-danger">Obavezna</span></td>
+                                    <td>Šifra pozicije radova iz kategorizacije</td>
+                                    <td><code>1.1.1.</code></td>
+                                </tr>
+                                <tr>
+                                    <td>3</td>
+                                    <td><code>activity</code></td>
+                                    <td><span class="badge bg-warning">Opciono</span></td>
+                                    <td>Opis aktivnosti/radova</td>
+                                    <td><code>Snimanje građevinskih osa</code></td>
+                                </tr>
+                                <tr>
+                                    <td>4</td>
+                                    <td><code>start</code></td>
+                                    <td><span class="badge bg-warning">Opciono</span></td>
+                                    <td>Datum početka izvođenja radova</td>
+                                    <td><code>1.5.2026</code> ili <code>45047</code></td>
+                                </tr>
+                                <tr>
+                                    <td>5</td>
+                                    <td><code>finish</code></td>
+                                    <td><span class="badge bg-warning">Opciono</span></td>
+                                    <td>Datum završetka izvođenja radova</td>
+                                    <td><code>7.5.2026</code> ili <code>45053</code></td>
+                                </tr>
+                                <tr>
+                                    <td>6</td>
+                                    <td><code>contract</code></td>
+                                    <td><span class="badge bg-warning">Opciono</span></td>
+                                    <td>Datum potpisivanja ugovora</td>
+                                    <td><code>15.4.2026</code> ili <code>45031</code></td>
+                                </tr>
+                                <tr>
+                                    <td>7</td>
+                                    <td><code>duration</code></td>
+                                    <td><span class="badge bg-warning">Opciono</span></td>
+                                    <td>Trajanje aktivnosti (može se upisati u napomene)</td>
+                                    <td><code>7 dana</code></td>
+                                </tr>
+                                <tr>
+                                    <td>8</td>
+                                    <td><code>cost</code></td>
+                                    <td><span class="badge bg-warning">Opciono</span></td>
+                                    <td>Planirana cena radova</td>
+                                    <td><code>150000</code></td>
+                                </tr>
+                                <tr>
+                                    <td>9</td>
+                                    <td><code>napomene</code></td>
+                                    <td><span class="badge bg-warning">Opciono</span></td>
+                                    <td>Dodatne napomene o aktivnosti</td>
+                                    <td><code>Zavisi od vremena</code></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="alert alert-danger mt-3">
+                        <i class="bi bi-exclamation-triangle"></i> <strong>Važno:</strong>
+                        <ul class="mb-0">
+                            <li>Prvi red <strong>MORA</strong> biti zaglavlje sa tačnim nazivima kolona</li>
+                            <li>Kolona <code>sifra</code> je <strong>obavezna</strong> - bez nje red se ne importuje</li>
+                            <li>Šifre moraju postojati u sistemu (kategorije radova)</li>
+                            <li>Redosled kolona mora biti isti kao u tabeli iznad</li>
+                        </ul>
+                    </div>
+
+                    <!-- Primer tabele -->
+                    <h5 class="text-success mt-4"><i class="bi bi-example"></i> 2.2 Primer Excel tabele</h5>
+                    <div class="card bg-light">
+                        <div class="card-body">
+                            <p class="mb-2"><strong>Primer pravilno formatirana tabela:</strong></p>
+                            <div class="table-responsive">
+                                <table class="table table-sm table-bordered" style="font-size: 0.85em;">
+                                    <thead class="table-secondary">
+                                        <tr>
+                                            <th>sifra_ugovaranja</th>
+                                            <th>sifra</th>
+                                            <th>activity</th>
+                                            <th>start</th>
+                                            <th>finish</th>
+                                            <th>contract</th>
+                                            <th>duration</th>
+                                            <th>cost</th>
+                                            <th>napomene</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td>1.1.0.</td>
+                                            <td>1.1.0.</td>
+                                            <td>Geodetski radovi</td>
+                                            <td>1.5.2026</td>
+                                            <td>7.5.2026</td>
+                                            <td></td>
+                                            <td></td>
+                                            <td></td>
+                                            <td></td>
+                                        </tr>
+                                        <tr>
+                                            <td></td>
+                                            <td>1.1.1.</td>
+                                            <td>Snimanje građevinskih osa</td>
+                                            <td>2.5.2026</td>
+                                            <td>4.5.2026</td>
+                                            <td></td>
+                                            <td>3d</td>
+                                            <td>50000</td>
+                                            <td>Rano ujutro</td>
+                                        </tr>
+                                        <tr>
+                                            <td></td>
+                                            <td>1.1.2.</td>
+                                            <td>Elaborat</td>
+                                            <td>3.5.2026</td>
+                                            <td>6.5.2026</td>
+                                            <td></td>
+                                            <td>4d</td>
+                                            <td>30000</td>
+                                            <td></td>
+                                        </tr>
+                                        <tr>
+                                            <td>1.2.0.</td>
+                                            <td>1.2.0.</td>
+                                            <td>Formiranje gradilišta</td>
+                                            <td>5.5.2026</td>
+                                            <td>10.5.2026</td>
+                                            <td>1.5.2026</td>
+                                            <td></td>
+                                            <td></td>
+                                            <td></td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3.0 Pravila i ograničenja -->
+            <div class="card mb-4 shadow-sm">
+                <div class="card-header bg-warning text-dark">
+                    <h4 class="mb-0"><i class="bi bi-exclamation-triangle"></i> 3. Pravila i ograničenja</h4>
+                </div>
+                <div class="card-body">
+                    <h5 class="text-warning mt-3"><i class="bi bi-hash"></i> 3.1 Šifre</h5>
+                    <div class="alert alert-light border">
+                        <ul class="mb-0">
+                            <li><strong>sifra_ugovaranja</strong> - opciona, koristi se za grupisanje aktivnosti u plan ugovaranja
+                                <ul>
+                                    <li>Ako je prazna, aktivnosti neće biti grupisane</li>
+                                    <li>Primer: <code>1.1.0.</code>, <code>3.4.1.</code></li>
+                                </ul>
+                            </li>
+                            <li><strong>sifra</strong> - obavezna, mora postojati u sistemu
+                                <ul>
+                                    <li>Mora odgovarati šifri iz kategorije radova (Grupa → Vrsta → Pozicija)</li>
+                                    <li>Ako šifra ne postoji, red se preskače</li>
+                                    <li>Primer: <code>1.1.1.</code>, <code>1.2.4.</code></li>
+                                </ul>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <h5 class="text-warning mt-4"><i class="bi bi-calendar"></i> 3.2 Datumi</h5>
+                    <div class="alert alert-light border">
+                        <p><strong>Podržana dva formata:</strong></p>
+                        <ol>
+                            <li><strong>Tekstualni format:</strong> <code>D.M.YYYY</code>
+                                <ul>
+                                    <li>Primer: <code>1.5.2026</code>, <code>15.12.2026</code></li>
+                                </ul>
+                            </li>
+                            <li><strong>Excel numerički format:</strong> broj dana od 1900-01-01
+                                <ul>
+                                    <li>Excel automatski pretvara datume u brojeve</li>
+                                    <li>Primer: <code>45047</code> = 1.5.2026</li>
+                                    <li>Sistem automatski prepoznaje i konvertuje</li>
+                                </ul>
+                            </li>
+                        </ol>
+                        <div class="alert alert-info mb-0">
+                            <i class="bi bi-lightbulb"></i> Ako je ćelija prazna, datum se ne uvozi
+                        </div>
+                    </div>
+
+                    <h5 class="text-warning mt-4"><i class="bi bi-currency-exchange"></i> 3.3 Cene i brojevi</h5>
+                    <div class="alert alert-light border">
+                        <ul class="mb-0">
+                            <li>Kolona <code>cost</code> prima samo brojeve (bez valute)</li>
+                            <li>Decimale nisu obavezne</li>
+                            <li>Primer: <code>150000</code>, <code>50000.50</code></li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4.0 Proces importa -->
+            <div class="card mb-4 shadow-sm">
+                <div class="card-header bg-info text-white">
+                    <h4 class="mb-0"><i class="bi bi-upload"></i> 4. Proces importa</h4>
+                </div>
+                <div class="card-body">
+                    <h5 class="text-info mt-3"><i class="bi bi-list-ol"></i> 4.1 Koraci za import</h5>
+                    
+                    <div class="row">
+                        <div class="col-md-12">
+                            <ol class="list-group list-group-numbered">
+                                <li class="list-group-item">
+                                    <strong>Pripremi Excel fajl</strong>
+                                    <ul class="mt-2">
+                                        <li>Otvori Excel</li>
+                                        <li>Kreiraj tabelu sa kolonama iz odeljka 2.1</li>
+                                        <li>Popuni podatke</li>
+                                        <li>Sačuvaj kao <code>.xlsx</code> ili <code>.xls</code></li>
+                                    </ul>
+                                </li>
+                                <li class="list-group-item">
+                                    <strong>Otvori projekat u portalu</strong>
+                                    <ul class="mt-2">
+                                        <li>Prijavi se na portal</li>
+                                        <li>Idi na željeni projekat</li>
+                                        <li>Klikni na <span class="badge bg-primary">Dinamika izvođenja</span></li>
+                                    </ul>
+                                </li>
+                                <li class="list-group-item">
+                                    <strong>Pokreni import</strong>
+                                    <ul class="mt-2">
+                                        <li>Klikni na dugme <span class="badge bg-success">📥 Importuj Excel</span></li>
+                                        <li>Izaberi pripravljeni Excel fajl</li>
+                                        <li>Klikni <span class="badge bg-primary">Upload</span></li>
+                                    </ul>
+                                </li>
+                                <li class="list-group-item">
+                                    <strong>Proveri rezultat</strong>
+                                    <ul class="mt-2">
+                                        <li>Sistem će prikazati poruku o uspehu/grešci</li>
+                                        <li>Proveri uvezene aktivnosti u tabeli</li>
+                                        <li>Proveri datume i cene</li>
+                                    </ul>
+                                </li>
+                            </ol>
+                        </div>
+                    </div>
+
+                    <h5 class="text-info mt-4"><i class="bi bi-check2-circle"></i> 4.2 Provera posle importa</h5>
+                    <div class="alert alert-success">
+                        <p class="mb-2"><strong>Uvek proveri:</strong></p>
+                        <ul class="mb-0">
+                            <li>Da li su sve aktivnosti uvežene</li>
+                            <li>Da li su datumi ispravno interpretirani</li>
+                            <li>Da li su šifre tačno povezane sa kategorijama</li>
+                            <li>Da li je kolona <code>sifra_ugovaranja</code> ispravno povezala stavke</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 5.0 Česte greške -->
+            <div class="card mb-4 shadow-sm">
+                <div class="card-header bg-danger text-white">
+                    <h4 class="mb-0"><i class="bi bi-bug"></i> 5. Česte greške i rešenja</h4>
+                </div>
+                <div class="card-body">
+                    <div class="accordion" id="errorsAccordion">
+                        <!-- Greška 1 -->
+                        <div class="accordion-item">
+                            <h2 class="accordion-header">
+                                <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#error1">
+                                    <i class="bi bi-x-circle text-danger me-2"></i> <strong>Red se preskače tokom importa</strong>
+                                </button>
+                            </h2>
+                            <div id="error1" class="accordion-collapse collapse show" data-bs-parent="#errorsAccordion">
+                                <div class="accordion-body">
+                                    <p><strong>Uzrok:</strong> Kolona <code>sifra</code> je prazna ili šifra ne postoji u sistemu</p>
+                                    <p><strong>Rešenje:</strong></p>
+                                    <ul>
+                                        <li>Proveri da li je polje <code>sifra</code> popunjeno</li>
+                                        <li>Proveri da li šifra postoji u kategorijama radova</li>
+                                        <li>Proveri da li je format šifre ispravan (npr. <code>1.1.1.</code>)</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Greška 2 -->
+                        <div class="accordion-item">
+                            <h2 class="accordion-header">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#error2">
+                                    <i class="bi bi-x-circle text-danger me-2"></i> <strong>Datumi se ne uvažavaju ispravno</strong>
+                                </button>
+                            </h2>
+                            <div id="error2" class="accordion-collapse collapse" data-bs-parent="#errorsAccordion">
+                                <div class="accordion-body">
+                                    <p><strong>Uzrok:</strong> Neispravan format datuma</p>
+                                    <p><strong>Rešenje:</strong></p>
+                                    <ul>
+                                        <li>Koristi format <code>D.M.YYYY</code> (npr. <code>1.5.2026</code>)</li>
+                                        <li>Ili dozvoli Excel-u da automatski formatira kao broj</li>
+                                        <li>Nemoj mešati formate u istoj koloni</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Greška 3 -->
+                        <div class="accordion-item">
+                            <h2 class="accordion-header">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#error3">
+                                    <i class="bi bi-x-circle text-danger me-2"></i> <strong>Nijedna aktivnost nije uvežena</strong>
+                                </button>
+                            </h2>
+                            <div id="error3" class="accordion-collapse collapse" data-bs-parent="#errorsAccordion">
+                                <div class="accordion-body">
+                                    <p><strong>Uzrok:</strong> Neispravno zaglavlje ili redosled kolona</p>
+                                    <p><strong>Rešenje:</strong></p>
+                                    <ul>
+                                        <li>Proveri da je prvi red zaglavlje sa tačnim nazivima</li>
+                                        <li>Nazivi moraju biti tačno: <code>sifra_ugovaranja, sifra, activity, start, finish, contract, duration, cost, napomene</code></li>
+                                        <li>Redosled mora biti isti kao u uputstvu</li>
+                                        <li>Proveri da nema dodatnih razmaka u nazivima kolona</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Greška 4 -->
+                        <div class="accordion-item">
+                            <h2 class="accordion-header">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#error4">
+                                    <i class="bi bi-x-circle text-danger me-2"></i> <strong>Greška pri upload-u fajla</strong>
+                                </button>
+                            </h2>
+                            <div id="error4" class="accordion-collapse collapse" data-bs-parent="#errorsAccordion">
+                                <div class="accordion-body">
+                                    <p><strong>Uzrok:</strong> Format fajla nije podržan ili je fajl oštećen</p>
+                                    <p><strong>Rešenje:</strong></p>
+                                    <ul>
+                                        <li>Koristi samo <code>.xlsx</code> ili <code>.xls</code> format</li>
+                                        <li>Proveri da fajl nije otvoren u drugom programu</li>
+                                        <li>Sačuvaj ponovo fajl i pokušaj opet</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 6.0 Saveti -->
+            <div class="card mb-4 shadow-sm border-success">
+                <div class="card-header bg-light">
+                    <h4 class="mb-0 text-success"><i class="bi bi-lightbulb"></i> 6. Saveti za efikasan rad</h4>
+                </div>
+                <div class="card-body">
+                    <ul class="list-group list-group-flush">
+                        <li class="list-group-item">
+                            <i class="bi bi-check-circle text-success"></i> <strong>Pripremi šifre unapred</strong> - pre izrade Excel tabele, proveri koje šifre postoje u sistemu
+                        </li>
+                        <li class="list-group-item">
+                            <i class="bi bi-check-circle text-success"></i> <strong>Koristi template</strong> - napravi template Excel fajl sa zaglavljem i koristi ga za sve projekte
+                        </li>
+                        <li class="list-group-item">
+                            <i class="bi bi-check-circle text-success"></i> <strong>Testiraj sa malim fajlom</strong> - pre importa velikog plana, testiraj sa nekoliko redova
+                        </li>
+                        <li class="list-group-item">
+                            <i class="bi bi-check-circle text-success"></i> <strong>Sačuvaj backup</strong> - uvek čuvaj originalnu Excel tabelu kao backup
+                        </li>
+                        <li class="list-group-item">
+                            <i class="bi bi-check-circle text-success"></i> <strong>Dodaj verziju</strong> - nakon uspešnog importa, sistem kreira verziju 1. Kasnije izmene prave nove verzije
+                        </li>
+                        <li class="list-group-item">
+                            <i class="bi bi-check-circle text-success"></i> <strong>Poveži sa planom ugovaranja</strong> - koristi <code>sifra_ugovaranja</code> za automatsko kreiranje plana nakon potvrde verzije
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Download template -->
+            <div class="card border-primary shadow-sm">
+                <div class="card-body text-center">
+                    <h5 class="text-primary"><i class="bi bi-download"></i> Preuzmi Excel template</h5>
+                    <p class="text-muted">Za lakši početak, preuzmite pripremljeni Excel template sa ispravnom strukturom kolona.</p>
+                    <a href="{{ route('dinamika.export-template') }}" class="btn btn-primary" target="_blank">
+                        <i class="bi bi-file-earmark-excel"></i> Preuzmi Template
+                    </a>
+                    <p class="text-muted mt-3 mb-0 small">Za dodatna pitanja, obratite se rukovodiocu projekta ili administratoru portala.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@push('scripts')
+<script>
+    // Enable tooltips
+    var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'))
+    var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+        return new bootstrap.Tooltip(tooltipTriggerEl)
+    })
+</script>
+@endpush
+@endsection
