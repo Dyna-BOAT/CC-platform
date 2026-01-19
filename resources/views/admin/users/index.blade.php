@@ -65,6 +65,10 @@
                             <td>{{ $role->users->count() }} korisnika</td>
                             <td class="text-end">
                                 @if($role->name !== 'superadmin')
+                                <button type="button" class="btn btn-sm btn-outline-primary" 
+                                        data-bs-toggle="modal" data-bs-target="#editRoleModal{{ $role->id }}">
+                                    <i class="bi bi-pencil"></i> Izmeni
+                                </button>
                                 <form method="POST" action="{{ route('admin.roles.delete', $role) }}" 
                                       style="display:inline;" 
                                       onsubmit="return confirm('Da li ste sigurni da želite da obrišete rolu {{ $role->name }}?');">
@@ -79,6 +83,40 @@
                                 @endif
                             </td>
                         </tr>
+
+                        <!-- Edit Role Modal -->
+                        @if($role->name !== 'superadmin')
+                        <div class="modal fade" id="editRoleModal{{ $role->id }}" tabindex="-1">
+                            <div class="modal-dialog">
+                                <div class="modal-content">
+                                    <form method="POST" action="{{ route('admin.roles.update', $role) }}">
+                                        @csrf
+                                        @method('PUT')
+                                        <div class="modal-header bg-primary text-white">
+                                            <h5 class="modal-title">Izmeni rolu: {{ $role->name }}</h5>
+                                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                                        </div>
+                                        <div class="modal-body">
+                                            <div class="mb-3">
+                                                <label for="role_name_{{ $role->id }}" class="form-label">Novi naziv role</label>
+                                                <input type="text" name="role_name" id="role_name_{{ $role->id }}" 
+                                                       class="form-control" value="{{ $role->name }}" required>
+                                            </div>
+                                            <div class="alert alert-info">
+                                                <i class="bi bi-info-circle"></i> Trenutno {{ $role->users->count() }} korisnika ima ovu rolu.
+                                            </div>
+                                        </div>
+                                        <div class="modal-footer">
+                                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Odustani</button>
+                                            <button type="submit" class="btn btn-primary">
+                                                <i class="bi bi-save"></i> Sačuvaj izmene
+                                            </button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                        @endif
                         @endforeach
                     </tbody>
                 </table>

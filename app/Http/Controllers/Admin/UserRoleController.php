@@ -36,6 +36,21 @@ class UserRoleController extends Controller
         return redirect()->route('admin.users.index')->with('success', 'Nova rola je kreirana: ' . $request->role_name);
     }
 
+    public function updateRole(Request $request, Role $role)
+    {
+        $request->validate([
+            'role_name' => 'required|string|max:255|unique:roles,name,' . $role->id,
+        ]);
+
+        if ($role->name === 'superadmin') {
+            return redirect()->route('admin.users.index')->with('error', 'Ne možete izmeniti superadmin rolu!');
+        }
+
+        $role->update(['name' => $request->role_name]);
+
+        return redirect()->route('admin.users.index')->with('success', 'Rola je izmenjena.');
+    }
+
     public function deleteRole(Role $role)
     {
         if ($role->name === 'superadmin') {

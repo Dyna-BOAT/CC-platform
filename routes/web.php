@@ -90,6 +90,10 @@ Route::post('/admin/roles/create', [UserRoleController::class, 'createRole'])
     ->middleware(['auth', 'verified'])
     ->name('admin.roles.create');
 
+Route::put('/admin/roles/{role}', [UserRoleController::class, 'updateRole'])
+    ->middleware(['auth', 'verified'])
+    ->name('admin.roles.update');
+
 Route::delete('/admin/roles/{role}', [UserRoleController::class, 'deleteRole'])
     ->middleware(['auth', 'verified'])
     ->name('admin.roles.delete');
