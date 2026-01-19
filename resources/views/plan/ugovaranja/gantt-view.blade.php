@@ -74,6 +74,7 @@
                                     <th style="width: 250px; position: sticky; left: 0; background: #f8f9fa; z-index: 11;">Aktivnost</th>
                                     <th style="width: 150px;">Kooperant</th>
                                     <th style="width: 120px;">Status</th>
+                                    <th style="width: 120px;">Cena (RSD)</th>
                                     <th style="width: 100px;">Početak</th>
                                     <th style="width: 100px;">Kraj</th>
                                     <th style="width: 80px;">Trajanje</th>
@@ -90,9 +91,13 @@
                                         $ugovorWidthPercent = ($ugovorTrajanje / $totalDays) * 100;
                                     @endphp
                                     <tr style="background-color: #e3f2fd;">
-                                        <td colspan="6" style="position: sticky; left: 0; background: #e3f2fd; z-index: 5; color: #333;">
+                                        <td colspan="7" style="position: sticky; left: 0; background: #e3f2fd; z-index: 5; color: #333;">
                                             <strong style="color: #333;">📋 UGOVORENA BAZNA LINIJA</strong><br>
-                                            <small style="color: #555;">Planirani datumi iz ugovora sa investitorom</small>
+                                            <small style="color: #555;">Planirani datumi iz ugovora sa investitorom
+                                                @if($ugovor && $ugovor->vrednost_ugovora)
+                                                    | <strong>Ukupna vrednost: {{ number_format($ugovor->vrednost_ugovora, 2, ',', '.') }} {{ $ugovor->valuta ?? 'RSD' }}</strong>
+                                                @endif
+                                            </small>
                                         </td>
                                         <td>
                                             <div style="position: relative; height: 40px; background: #f8f9fa; border-radius: 3px;">
@@ -107,7 +112,7 @@
                                         </td>
                                     </tr>
                                     <tr style="height: 10px; background: #f0f0f0;">
-                                        <td colspan="7" style="padding: 0;"></td>
+                                        <td colspan="8" style="padding: 0;"></td>
                                     </tr>
                                 @endif
                                 
@@ -183,6 +188,13 @@
                                             <span class="badge bg-{{ $status['color'] }}" style="font-size: 10px;">
                                                 <i class="fas fa-{{ $status['icon'] }}"></i> {{ $status['label'] }}
                                             </span>
+                                        </td>
+                                        <td>
+                                            @if($item->vrednost_radova)
+                                                <strong style="color: #333;">{{ number_format($item->vrednost_radova, 2, ',', '.') }}</strong>
+                                            @else
+                                                <span class="text-muted">-</span>
+                                            @endif
                                         </td>
                                         <td>{{ $pocetakDate->format('d.m.Y') }}</td>
                                         <td>{{ $krajDate->format('d.m.Y') }}</td>
