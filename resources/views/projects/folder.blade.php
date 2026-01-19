@@ -34,7 +34,7 @@
         target="_blank"
         data-bs-toggle="tooltip" 
         title="Uputstvo za organizaciju dokumentacije">
-        <i class="bi bi-book"></i> Uputstvo
+        <span>📖</span> Uputstvo
     </a>
 <p class="mt-4">
 
