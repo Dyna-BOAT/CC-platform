@@ -136,7 +136,7 @@ class DinamikaIzvodjenjaController extends Controller
         }
 
         $request->validate([
-            'sifra_ugovaranja' => 'required|string|max:255',
+            'sifra_ugovaranja' => 'nullable|string|max:255',
             'grupa_radova_id' => 'required|exists:grupa_radovas,id',
             'vrsta_radova_id' => 'nullable|exists:vrsta_radovas,id',
             'pozicija_radova_id' => 'nullable|exists:pozicija_radovas,id',
