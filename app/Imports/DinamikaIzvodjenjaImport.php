@@ -21,10 +21,15 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
 
     public function model(array $row)
     {
-        //  if (!preg_match('/^\d+\.\d+\.\d+\.(?:[a-zA-Z])?$/', $row['sifra'])) return null;
-        if ($row['sifra'] == null) return null;
+        // First column: sifra_ugovaranja (stored only in dinamika_izvodjenja)
+        // Second column: sifra (used to find kategorije for both dinamika and plan)
+        
+        if (empty($row['sifra'])) return null;
 
-        // Pokušaj prvo da nađeš poziciju
+        // Get sifra_ugovaranja from first column (if exists)
+        $sifra_ugovaranja = $row['sifra_ugovaranja'] ?? null;
+
+        // Use 'sifra' (second column) to find kategorije
         $pozicija = PozicijaRadova::with('vrsta.grupa')
             ->where('sifra', $row['sifra'])
             ->first();
@@ -59,9 +64,10 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
         if (!$pozicija_id && !$vrsta_id && !$grupa_id) {
             return null;
         }
-        // Format datuma iz Excela - čuvamo u pocetak_ir i kraj_ir
+        // Format datuma iz Excela - čuvamo u pocetak_ir, kraj_ir i potpisivanje_ugovora
         $pocetak_ir = null;
         $kraj_ir = null;
+        $potpisivanje_ugovora = null;
         
         if (isset($row['start']) && !empty($row['start'])) {
             try {
@@ -88,18 +94,33 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
                 $kraj_ir = null;
             }
         }
+        
+        if (isset($row['contract']) && !empty($row['contract'])) {
+            try {
+                $contractValue = is_numeric($row['contract']) ? (int)$row['contract'] : strtotime($row['contract']);
+                if ($contractValue) {
+                    $potpisivanje_ugovora = is_numeric($row['contract'])
+                        ? Carbon::createFromTimestamp(strtotime('1900-01-01') + ($contractValue - 2) * 86400)->format('Y-m-d')
+                        : Carbon::parse($row['contract'])->format('Y-m-d');
+                }
+            } catch (\Exception $e) {
+                $potpisivanje_ugovora = null;
+            }
+        }
 
         return DinamikaIzvodjenja::create([
             'project_id' => $this->extra['project_id'] ?? null,
             'tender_id' => $this->extra['tender_id'] ?? null,
             'user_id' => $this->extra['user_id'] ?? null,
             'plan_ugovaranja_id' => $this->extra['plan_ugovaranja_id'] ?? null,
+            'sifra_ugovaranja' => $sifra_ugovaranja,  // First column from Excel
             'grupa_radova_id' => $grupa_id,
             'vrsta_radova_id' => $vrsta_id,
             'pozicija_radova_id' => $pozicija_id,
             'opis_radova' => $row['activity'] ?? null,
             'pocetak_ir' => $pocetak_ir,
             'kraj_ir' => $kraj_ir,
+            'potpisivanje_ugovora' => $potpisivanje_ugovora,  // Contract date from Excel
             'napomene' => $row['duration'] ?? null,
             'planirana_vrednost_radova' => null,
             'verzija_br' => ($this->extra['verzija_br'] ?? 0) + 1,

@@ -23,6 +23,7 @@ class DinamikaIzvodjenja extends Model
         'napomene',
         'pocetak_ir',
         'kraj_ir',
+        'potpisivanje_ugovora',
         'realni_pocetak',
         'realni_kraj',
         'status_aktivnosti',
