@@ -29,11 +29,6 @@
 @if(session('error'))
     <div class="alert alert-danger">{{ session('error') }}</div>
 @endif
-<p class="mt-4">
-    <span class="me-3">Dokumentacija | {{ request()->segment(4) }}
-    @if(request()->segment(5)) | {{ request()->segment(5) }} @endif
-    @if(request()->segment(6)) | {{ request()->segment(6) }} @endif
-    </span>
     <a href="{{ route('uputstvo.organizacija-dokumentacije') }}" 
         class="btn btn-sm btn-info" 
         target="_blank"
@@ -41,6 +36,13 @@
         title="Uputstvo za organizaciju dokumentacije">
         <i class="bi bi-book"></i> Uputstvo
     </a>
+<p class="mt-4">
+
+<span class="me-3">Dokumentacija | {{ request()->segment(4) }}
+    @if(request()->segment(5)) | {{ request()->segment(5) }} @endif
+    @if(request()->segment(6)) | {{ request()->segment(6) }} @endif
+    </span>
+
 </p>
 <div class="container" style="overflow:hidden">
     <!-- Folderi -->
