@@ -35,6 +35,7 @@
         class="btn btn-sm btn-warning btn-outline-dark mt-3 mb-3" 
         target="_blank"
         data-bs-toggle="tooltip" 
+        style="float:right";
         title="Uputstvo za organizaciju dokumentacije">
         <span style="font-size: 1.5em; text-shadow: 0 0 2px rgba(0,0,0,0.8);">📖</span> Uputstvo
 </div>
