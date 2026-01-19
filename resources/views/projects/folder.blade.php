@@ -38,13 +38,13 @@
         style="float:right";
         title="Uputstvo za organizaciju dokumentacije">
         <span style="font-size: 1.5em; text-shadow: 0 0 2px rgba(0,0,0,0.8);">📖</span> Uputstvo
-</div>
+</a>
 <!-- <span class="me-3">Dokumentacija | {{ request()->segment(4) }}
     @if(request()->segment(5)) | {{ request()->segment(5) }} @endif
     @if(request()->segment(6)) | {{ request()->segment(6) }} @endif
     </span> -->
 
-</p>
+</div>
 <div class="container" style="overflow:hidden">
     <!-- Folderi -->
     <div id="foldersContainer" class="col-md-12" style="float:left">
