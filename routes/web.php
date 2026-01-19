@@ -90,6 +90,10 @@ Route::get('/dashboard', function () {
     return view('dashboard');
 })->middleware(['auth', 'verified'])->name('dashboard');
 
+Route::get('/uputstvo/organizacija-dokumentacije', function () {
+    return view('uputstvo.organizacija-dokumentacije');
+})->middleware(['auth'])->name('uputstvo.organizacija-dokumentacije');
+
 Route::get('/', function () {
     return view('welcome');
 });

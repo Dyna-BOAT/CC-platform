@@ -1,0 +1,309 @@
+@extends('layouts.app')
+@include('layouts.navigation')
+
+@section('content')
+<div class="container-fluid px-4 py-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-10">
+            <!-- Header -->
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h1 class="h3 text-dark">
+                    <i class="bi bi-book"></i> Uputstvo - Organizacija projektne dokumentacije
+                </h1>
+                <a href="{{ route('dashboard') }}" class="btn btn-secondary">
+                    <i class="bi bi-arrow-left"></i> Nazad
+                </a>
+            </div>
+
+            <!-- 1.0 Objašnjenje procedure -->
+            <div class="card mb-4 shadow-sm">
+                <div class="card-header bg-primary text-white">
+                    <h4 class="mb-0"><i class="bi bi-folder2-open"></i> 1. Objašnjenje procedure – struktura foldera</h4>
+                </div>
+                <div class="card-body">
+                    <!-- 1.1 Svrha strukture -->
+                    <h5 class="text-primary mt-3"><i class="bi bi-diagram-3"></i> 1.1 Svrha strukture</h5>
+                    <p>Struktura foldera služi za:</p>
+                    <ul class="list-group list-group-flush mb-3">
+                        <li class="list-group-item"><i class="bi bi-check-circle text-success"></i> Jasno razdvajanje dokumentacije po fazama projekta</li>
+                        <li class="list-group-item"><i class="bi bi-check-circle text-success"></i> Lakše upravljanje, kontrolu i pronalaženje dokumenata</li>
+                        <li class="list-group-item"><i class="bi bi-check-circle text-success"></i> Obezbeđivanje sledljivosti tokom celog životnog ciklusa projekta</li>
+                    </ul>
+                    <div class="alert alert-warning">
+                        <i class="bi bi-exclamation-triangle"></i> <strong>Napomena:</strong> Struktura je obavezna za sve projekte i učesnike.
+                    </div>
+
+                    <!-- 1.2 Opšta pravila -->
+                    <h5 class="text-primary mt-4"><i class="bi bi-list-check"></i> 1.2 Opšta pravila korišćenja strukture</h5>
+                    <div class="alert alert-info">
+                        <ul class="mb-0">
+                            <li>Dokument se smešta <strong>isključivo</strong> u folder koji odgovara njegovoj nameni i fazi</li>
+                            <li>Jedan dokument pripada <strong>jednom folderu</strong></li>
+                            <li><strong>Nije dozvoljeno</strong> menjanje naziva, redosleda i numeracije foldera</li>
+                            <li>Podfolderi se koriste samo ako su definisani ovom strukturom</li>
+                        </ul>
+                    </div>
+
+                    <!-- 1.3 Objašnjenje po glavnim celinama -->
+                    <h5 class="text-primary mt-4"><i class="bi bi-folder-fill"></i> 1.3 Objašnjenje po glavnim celinama</h5>
+                    
+                    <div class="accordion" id="folderStructure">
+                        <!-- 1.0 Administracija -->
+                        <div class="accordion-item">
+                            <h2 class="accordion-header">
+                                <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#admin">
+                                    <i class="bi bi-folder text-warning me-2"></i> <strong>1.0 Administracija</strong>
+                                </button>
+                            </h2>
+                            <div id="admin" class="accordion-collapse collapse show" data-bs-parent="#folderStructure">
+                                <div class="accordion-body">
+                                    <p><strong>Folder za svu opštu, ugovornu, pravnu i finansijsku dokumentaciju projekta.</strong></p>
+                                    <p class="text-muted">Obuhvata dokumenta koja važe tokom celog projekta, nezavisno od faze izvođenja.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 2.0 Komunikacija -->
+                        <div class="accordion-item">
+                            <h2 class="accordion-header">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#komunikacija">
+                                    <i class="bi bi-folder text-info me-2"></i> <strong>2.0 Komunikacija</strong>
+                                </button>
+                            </h2>
+                            <div id="komunikacija" class="accordion-collapse collapse" data-bs-parent="#folderStructure">
+                                <div class="accordion-body">
+                                    <p><strong>Folder za kompletnu zvaničnu komunikaciju vezanu za projekat.</strong></p>
+                                    <ul>
+                                        <li><strong>2.01 IZLAZ</strong> – sva dokumenta poslata sa projekta ka trećim stranama</li>
+                                        <li><strong>2.02 ULAZ</strong> – sva dokumenta primljena na projekat</li>
+                                    </ul>
+                                    <p class="text-muted">Služi za dokazivanje toka komunikacije i sledljivosti odluka.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 3.0 Projektovanje -->
+                        <div class="accordion-item">
+                            <h2 class="accordion-header">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#projektovanje">
+                                    <i class="bi bi-folder text-primary me-2"></i> <strong>3.0 Projektovanje</strong>
+                                </button>
+                            </h2>
+                            <div id="projektovanje" class="accordion-collapse collapse" data-bs-parent="#folderStructure">
+                                <div class="accordion-body">
+                                    <p><strong>Folder za projektnu dokumentaciju po fazama razvoja projekta.</strong></p>
+                                    <p>Od idejnog rešenja do izvedenog stanja.</p>
+                                    <p class="text-muted">Svaka faza ima jasno definisan podfolder radi kontrole verzija i izmena.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 4.0 Izvođenje -->
+                        <div class="accordion-item">
+                            <h2 class="accordion-header">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#izvodjenje">
+                                    <i class="bi bi-folder text-success me-2"></i> <strong>4.0 Izvođenje</strong>
+                                </button>
+                            </h2>
+                            <div id="izvodjenje" class="accordion-collapse collapse" data-bs-parent="#folderStructure">
+                                <div class="accordion-body">
+                                    <p><strong>Folder za dokumentaciju nastalu tokom realizacije radova na gradilištu.</strong></p>
+                                    <p class="text-muted">Obuhvata tehničku, organizacionu, finansijsku i izveštajnu dokumentaciju izvođenja.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 5.0 BZnR -->
+                        <div class="accordion-item">
+                            <h2 class="accordion-header">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#bznr">
+                                    <i class="bi bi-folder text-danger me-2"></i> <strong>5.0 BZnR</strong>
+                                </button>
+                            </h2>
+                            <div id="bznr" class="accordion-collapse collapse" data-bs-parent="#folderStructure">
+                                <div class="accordion-body">
+                                    <p><strong>Folder za dokumentaciju iz oblasti bezbednosti i zdravlja na radu.</strong></p>
+                                    <p class="text-muted">Sadrži planove, prijave, izveštaje, nalaze i zapisnike inspekcija.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 6.0 Tehnički prijem -->
+                        <div class="accordion-item">
+                            <h2 class="accordion-header">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#prijem">
+                                    <i class="bi bi-folder text-secondary me-2"></i> <strong>6.0 Tehnički prijem</strong>
+                                </button>
+                            </h2>
+                            <div id="prijem" class="accordion-collapse collapse" data-bs-parent="#folderStructure">
+                                <div class="accordion-body">
+                                    <p><strong>Folder za dokumentaciju potrebnu za tehnički pregled.</strong></p>
+                                    <p class="text-muted">Uključuje upotrebnu dozvolu i zvanični završetak projekta.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 7.0 Primopredaja -->
+                        <div class="accordion-item">
+                            <h2 class="accordion-header">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#primopredaja">
+                                    <i class="bi bi-folder text-dark me-2"></i> <strong>7.0 Primopredaja radova</strong>
+                                </button>
+                            </h2>
+                            <div id="primopredaja" class="accordion-collapse collapse" data-bs-parent="#folderStructure">
+                                <div class="accordion-body">
+                                    <p><strong>Folder za dokumentaciju vezanu za kontrolu izvedenih radova.</strong></p>
+                                    <p class="text-muted">Sadrži dokumenta za zvaničnu primopredaju objekta.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 8.0 Razno -->
+                        <div class="accordion-item">
+                            <h2 class="accordion-header">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#razno">
+                                    <i class="bi bi-folder text-muted me-2"></i> <strong>8.0 Razno</strong>
+                                </button>
+                            </h2>
+                            <div id="razno" class="accordion-collapse collapse" data-bs-parent="#folderStructure">
+                                <div class="accordion-body">
+                                    <p><strong>Privremeni folder za dokumenta koja nisu trenutno klasifikovana.</strong></p>
+                                    <div class="alert alert-warning mb-0">
+                                        <i class="bi bi-exclamation-triangle"></i> Dokumenti se iz ovog foldera <strong>moraju naknadno razvrstati</strong> u odgovarajuće celine.
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2.0 Nomenklatura dokumenata -->
+            <div class="card mb-4 shadow-sm">
+                <div class="card-header bg-success text-white">
+                    <h4 class="mb-0"><i class="bi bi-file-text"></i> 2. Nomenklatura dokumenata</h4>
+                </div>
+                <div class="card-body">
+                    <!-- 2.1 Format naziva -->
+                    <h5 class="text-success mt-3"><i class="bi bi-tag"></i> 2.1 Format naziva dokumenta</h5>
+                    <p>Svi dokumenti se čuvaju pod standardizovanim nazivom:</p>
+                    <div class="alert alert-dark">
+                        <code style="font-size: 1.1em;">[Oznaka projekta]_[Oznaka dokumenta]_[Kratak opis]_[Datum]_v[Verzija]</code>
+                    </div>
+                    
+                    <div class="card bg-light">
+                        <div class="card-body">
+                            <h6 class="text-success"><i class="bi bi-example"></i> Primer:</h6>
+                            <code class="text-primary" style="font-size: 1.2em;">PRJ-01_RFI_Temelji_2026-01-18_v01.pdf</code>
+                        </div>
+                    </div>
+
+                    <!-- 2.2 Pravila imenovanja -->
+                    <h5 class="text-success mt-4"><i class="bi bi-pencil-square"></i> 2.2 Pravila imenovanja</h5>
+                    <table class="table table-bordered">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Pravilo</th>
+                                <th>Opis</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><strong>Format datuma</strong></td>
+                                <td><code>YYYY-MM-DD</code> (npr. 2026-01-18)</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Verzije</strong></td>
+                                <td>Počinju od <code>v01</code></td>
+                            </tr>
+                            <tr>
+                                <td><strong>Dozvoljeni karakteri</strong></td>
+                                <td>Slova, brojevi, <code>-</code> i <code>_</code></td>
+                            </tr>
+                            <tr>
+                                <td><strong>Zabranjeno</strong></td>
+                                <td>Razmaci i specijalni karakteri (!, @, #, $, %, itd.)</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Jezik</strong></td>
+                                <td>Srpski (latinica)</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 3.0 Verzije dokumenata -->
+            <div class="card mb-4 shadow-sm">
+                <div class="card-header bg-warning text-dark">
+                    <h4 class="mb-0"><i class="bi bi-arrow-repeat"></i> 3. Verzije dokumenata</h4>
+                </div>
+                <div class="card-body">
+                    <!-- 3.1 Pravilo verziranja -->
+                    <h5 class="text-warning mt-3"><i class="bi bi-list-ol"></i> 3.1 Pravilo verziranja</h5>
+                    <ul class="list-group mb-3">
+                        <li class="list-group-item">
+                            <i class="bi bi-arrow-right-circle text-warning"></i> Svaka izmena dokumenta <strong>zahteva novu verziju</strong>
+                        </li>
+                        <li class="list-group-item">
+                            <i class="bi bi-arrow-right-circle text-warning"></i> Verzije se numerišu uzastopno: <code>v01</code>, <code>v02</code>, <code>v03</code>…
+                        </li>
+                    </ul>
+
+                    <!-- 3.2 Datum u nazivu -->
+                    <h5 class="text-warning mt-4"><i class="bi bi-calendar-check"></i> 3.2 Datum u nazivu</h5>
+                    <div class="alert alert-light border">
+                        <p class="mb-2"><strong>Datum označava dan izrade ili izmene dokumenta</strong></p>
+                        <p class="mb-0">Izmena dokumenta podrazumeva promenu:</p>
+                        <ul class="mb-0">
+                            <li>Datuma</li>
+                            <li>Verzije</li>
+                        </ul>
+                    </div>
+
+                    <!-- 3.3 Arhiviranje -->
+                    <h5 class="text-warning mt-4"><i class="bi bi-archive"></i> 3.3 Arhiviranje</h5>
+                    <div class="alert alert-danger">
+                        <i class="bi bi-x-circle"></i> <strong>Prethodne verzije se NE brišu!</strong>
+                    </div>
+                    <div class="alert alert-success">
+                        <i class="bi bi-check-circle"></i> Sve verzije ostaju u <strong>istom folderu</strong> radi sledljivosti.
+                    </div>
+
+                    <!-- Primer verziranja -->
+                    <div class="card bg-light mt-4">
+                        <div class="card-header">
+                            <h6 class="mb-0"><i class="bi bi-example"></i> Primer verziranja:</h6>
+                        </div>
+                        <div class="card-body">
+                            <ul class="list-unstyled mb-0">
+                                <li class="mb-2"><i class="bi bi-file-earmark-pdf text-danger"></i> <code>PRJ-01_Plan_Radova_2026-01-10_v01.pdf</code> <span class="badge bg-secondary">Originalna verzija</span></li>
+                                <li class="mb-2"><i class="bi bi-file-earmark-pdf text-danger"></i> <code>PRJ-01_Plan_Radova_2026-01-15_v02.pdf</code> <span class="badge bg-info">Prva izmena</span></li>
+                                <li class="mb-2"><i class="bi bi-file-earmark-pdf text-danger"></i> <code>PRJ-01_Plan_Radova_2026-01-18_v03.pdf</code> <span class="badge bg-success">Trenutna verzija</span></li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Download section -->
+            <div class="card border-primary shadow-sm">
+                <div class="card-body text-center">
+                    <h5 class="text-primary"><i class="bi bi-info-circle"></i> Dodatne informacije</h5>
+                    <p class="text-muted mb-0">Za detaljnija pitanja o organizaciji dokumentacije, obratite se rukovodiocu projekta ili administratoru portala.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@push('scripts')
+<script>
+    // Enable tooltips
+    var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'))
+    var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+        return new bootstrap.Tooltip(tooltipTriggerEl)
+    })
+</script>
+@endpush
+@endsection
