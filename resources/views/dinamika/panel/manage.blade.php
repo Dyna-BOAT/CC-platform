@@ -160,7 +160,16 @@
                         <tbody>
                             @foreach($dinamikaStavke as $stavka)
                                 <tr>
-                                    <td><strong>{{ $stavka->sifra_ugovaranja }}</strong></td>
+                                    <td>
+                                        @if($stavka->sifra_ugovaranja)
+                                            <a href="{{ route('plan-ugovaranja-projekta', $project->id) }}?sifra={{ $stavka->sifra_ugovaranja }}" 
+                                               class="text-decoration-none fw-bold">
+                                                {{ $stavka->sifra_ugovaranja }}
+                                            </a>
+                                        @else
+                                            <span class="text-muted">-</span>
+                                        @endif
+                                    </td>
                                     <td>
                                         @if($stavka->grupaRadova)
                                             <small class="text-muted">{{ $stavka->grupaRadova->sifra }}</small><br>
