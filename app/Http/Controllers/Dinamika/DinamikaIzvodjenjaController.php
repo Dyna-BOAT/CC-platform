@@ -293,7 +293,7 @@ class DinamikaIzvodjenjaController extends Controller
             ->where('verzija_br', $currentVersion)
             ->get();
         
-        foreach ($stavka as $stavka) {
+        foreach ($stavke as $stavka) {
             DinamikaIzvodjenja::create([
                 'project_id' => $stavka->project_id,
                 'tender_id' => $stavka->tender_id ?: null,
@@ -365,39 +365,86 @@ class DinamikaIzvodjenjaController extends Controller
      */
     private function syncToPlanUgovaranja($projectId, $verzija)
     {
-        $stavke = DinamikaIzvodjenja::where('project_id', $projectId)
-            ->where('verzija_br', $verzija)
-            ->whereNotNull('plan_ugovaranja_id')
-            ->whereNotNull('sifra_ugovaranja')
-            ->get();
-
+        $project = Project::findOrFail($projectId);
         $updatedCount = 0;
-        foreach ($stavke as $stavka) {
-            if ($stavka->plan_ugovaranja_id) {
-                $plan = \App\Models\PlanUgovaranja::find($stavka->plan_ugovaranja_id);
-                if ($plan) {
-                    // Aggregate dates from all activities for this plan item
-                    $allStavke = DinamikaIzvodjenja::where('project_id', $projectId)
-                        ->where('verzija_br', $verzija)
-                        ->where('plan_ugovaranja_id', $stavka->plan_ugovaranja_id)
-                        ->whereNotNull('sifra_ugovaranja')
-                        ->get();
+        $createdCount = 0;
 
-                    $earliestStart = $allStavke->whereNotNull('pocetak_ir')->min('pocetak_ir');
-                    $latestEnd = $allStavke->whereNotNull('kraj_ir')->max('kraj_ir');
-                    $napomene = $allStavke->whereNotNull('napomene')->pluck('napomene')->implode(' | ');
+        // Get all dinamika items grouped by sifra_ugovaranja
+        $allStavke = DinamikaIzvodjenja::where('project_id', $projectId)
+            ->where('verzija_br', $verzija)
+            ->whereNotNull('sifra_ugovaranja')
+            ->get()
+            ->groupBy('sifra_ugovaranja');
 
-                    $plan->update([
-                        'pocetak_ir' => $earliestStart ?: $plan->pocetak_ir,
-                        'kraj_ir' => $latestEnd ?: $plan->kraj_ir,
-                        'napomene' => $napomene ?: $plan->napomene,
-                    ]);
-                    $updatedCount++;
-                }
+        foreach ($allStavke as $sifraUgovaranja => $stavkeGroup) {
+            $firstStavka = $stavkeGroup->first();
+            
+            // Find or create PlanUgovaranja
+            $plan = null;
+            
+            // Try to find by plan_ugovaranja_id if exists
+            if ($firstStavka->plan_ugovaranja_id) {
+                $plan = \App\Models\PlanUgovaranja::find($firstStavka->plan_ugovaranja_id);
+            }
+            
+            // If not found, try to find by sifra_ugovaranja and project
+            if (!$plan) {
+                $plan = \App\Models\PlanUgovaranja::where('project_id', $projectId)
+                    ->where('grupa_radova_id', $firstStavka->grupa_radova_id)
+                    ->where('vrsta_radova_id', $firstStavka->vrsta_radova_id)
+                    ->where('pozicija_radova_id', $firstStavka->pozicija_radova_id)
+                    ->first();
+            }
+
+            // Aggregate data from all stavke with this sifra_ugovaranja
+            $earliestStart = $stavkeGroup->whereNotNull('pocetak_ir')->min('pocetak_ir');
+            $latestEnd = $stavkeGroup->whereNotNull('kraj_ir')->max('kraj_ir');
+            $napomene = $stavkeGroup->whereNotNull('napomene')->pluck('napomene')->implode(' | ');
+
+            if ($plan) {
+                // Update existing plan
+                $plan->update([
+                    'pocetak_ir' => $earliestStart ?: $plan->pocetak_ir,
+                    'kraj_ir' => $latestEnd ?: $plan->kraj_ir,
+                    'napomene' => $napomene ?: $plan->napomene,
+                    'verzija_dinamike_br' => $verzija,
+                ]);
+                
+                // Update plan_ugovaranja_id in all related dinamika items
+                DinamikaIzvodjenja::where('project_id', $projectId)
+                    ->where('verzija_br', $verzija)
+                    ->where('sifra_ugovaranja', $sifraUgovaranja)
+                    ->update(['plan_ugovaranja_id' => $plan->id]);
+                
+                $updatedCount++;
+            } else {
+                // Create new plan
+                $newPlan = \App\Models\PlanUgovaranja::create([
+                    'project_id' => $projectId,
+                    'user_id' => auth()->id(),
+                    'grupa_radova_id' => $firstStavka->grupa_radova_id,
+                    'vrsta_radova_id' => $firstStavka->vrsta_radova_id,
+                    'pozicija_radova_id' => $firstStavka->pozicija_radova_id,
+                    'opis' => $firstStavka->opis_radova,
+                    'pocetak_ir' => $earliestStart,
+                    'kraj_ir' => $latestEnd,
+                    'napomene' => $napomene,
+                    'status' => 'nije_ugovoreno',
+                    'verzija_dinamike_br' => $verzija,
+                ]);
+                
+                // Link all dinamika items to this new plan
+                DinamikaIzvodjenja::where('project_id', $projectId)
+                    ->where('verzija_br', $verzija)
+                    ->where('sifra_ugovaranja', $sifraUgovaranja)
+                    ->update(['plan_ugovaranja_id' => $newPlan->id]);
+                
+                $createdCount++;
             }
         }
 
-        return $updatedCount;
+        \Log::info("Plan Ugovaranja sync: Updated {$updatedCount}, Created {$createdCount}");
+        return ['updated' => $updatedCount, 'created' => $createdCount];
     }
 
     /**
