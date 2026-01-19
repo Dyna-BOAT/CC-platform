@@ -571,7 +571,7 @@ class PlanUgovaranjaController extends Controller
             ->orderBy('pocetak_ir')
             ->get();
 
-        // Dodaj procenat izvedenih radova iz situacija za svaki plan item
+        // Dodaj procenat izvedenih radova i dinamika verzije za svaki plan item
         foreach ($planItems as $item) {
             // Pronađi situacije za ovu grupu radova
             $situacije = \App\Models\SituacijaUlazna::where('project_id', $project->id)
@@ -583,6 +583,25 @@ class PlanUgovaranjaController extends Controller
             
             // Ograniči na 100%
             $item->procenat_izvedeno = min($ukupanProcenat, 100);
+            
+            // Dodaj verzije iz DinamikaIzvodjenja
+            $dinamikaVerzije = \App\Models\DinamikaIzvodjenja::where('plan_ugovaranja_id', $item->id)
+                ->whereNotNull('pocetak_ir')
+                ->whereNotNull('kraj_ir')
+                ->orderBy('verzija_br')
+                ->get()
+                ->groupBy('verzija_br')
+                ->map(function($group) {
+                    // Za svaku verziju, uzmi najraniji pocetak i najkasniji kraj
+                    return [
+                        'verzija_br' => $group->first()->verzija_br,
+                        'pocetak_ir' => $group->min('pocetak_ir'),
+                        'kraj_ir' => $group->max('kraj_ir'),
+                        'created_at' => $group->first()->created_at,
+                    ];
+                });
+            
+            $item->dinamika_verzije = $dinamikaVerzije;
         }
 
         // Pronađi min i max datume za ceo projekat
@@ -604,15 +623,12 @@ class PlanUgovaranjaController extends Controller
             if (!$minDate || $pocetak < $minDate) $minDate = $pocetak;
             if (!$maxDate || $kraj > $maxDate) $maxDate = $kraj;
 
-            // Proveri i istoriju
-            foreach ($item->history as $history) {
-                $data = json_decode($history->data_after, true);
-                if (isset($data['pocetak_ir'])) {
-                    $histPocetak = \Carbon\Carbon::parse($data['pocetak_ir']);
+            // Proveri dinamika verzije
+            if ($item->dinamika_verzije) {
+                foreach ($item->dinamika_verzije as $verzija) {
+                    $histPocetak = \Carbon\Carbon::parse($verzija['pocetak_ir']);
+                    $histKraj = \Carbon\Carbon::parse($verzija['kraj_ir']);
                     if (!$minDate || $histPocetak < $minDate) $minDate = $histPocetak;
-                }
-                if (isset($data['kraj_ir'])) {
-                    $histKraj = \Carbon\Carbon::parse($data['kraj_ir']);
                     if (!$maxDate || $histKraj > $maxDate) $maxDate = $histKraj;
                 }
             }

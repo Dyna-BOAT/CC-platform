@@ -121,30 +121,31 @@
                                         $widthPercent = ($trajanje / $totalDays) * 100;
                                         $color = $colors[$index % count($colors)];
                                         
-                                        // Proveri da li ima istoriju promena
-                                        $hasHistory = $item->history->isNotEmpty();
+                                        // Koristi dinamika verzije umesto plan history
+                                        $hasHistory = $item->dinamika_verzije && $item->dinamika_verzije->count() > 1;
                                         $historyVersions = [];
                                         
-                                        if ($hasHistory) {
-                                            foreach ($item->history as $history) {
-                                                $data = json_decode($history->data_after, true);
-                                                if (isset($data['pocetak_ir']) && isset($data['kraj_ir'])) {
-                                                    $histPocetak = \Carbon\Carbon::parse($data['pocetak_ir']);
-                                                    $histKraj = \Carbon\Carbon::parse($data['kraj_ir']);
-                                                    $histTrajanje = $histKraj->diffInDays($histPocetak);
-                                                    
-                                                    $histLeftPercent = ($histPocetak->diffInDays($minDate) / $totalDays) * 100;
-                                                    $histWidthPercent = ($histTrajanje / $totalDays) * 100;
-                                                    
-                                                    $historyVersions[] = [
-                                                        'verzija' => $history->verzija_br,
-                                                        'pocetak' => $histPocetak,
-                                                        'kraj' => $histKraj,
-                                                        'leftPercent' => $histLeftPercent,
-                                                        'widthPercent' => $histWidthPercent,
-                                                        'created_at' => $history->created_at
-                                                    ];
-                                                }
+                                        if ($hasHistory && $item->dinamika_verzije) {
+                                            // Preskoci poslednju verziju (trenutna)
+                                            $verzijeCollection = collect($item->dinamika_verzije->values());
+                                            $prethodneVerzije = $verzijeCollection->slice(0, -1);
+                                            
+                                            foreach ($prethodneVerzije as $verzija) {
+                                                $histPocetak = \Carbon\Carbon::parse($verzija['pocetak_ir']);
+                                                $histKraj = \Carbon\Carbon::parse($verzija['kraj_ir']);
+                                                $histTrajanje = $histKraj->diffInDays($histPocetak);
+                                                
+                                                $histLeftPercent = ($histPocetak->diffInDays($minDate) / $totalDays) * 100;
+                                                $histWidthPercent = ($histTrajanje / $totalDays) * 100;
+                                                
+                                                $historyVersions[] = [
+                                                    'verzija' => $verzija['verzija_br'],
+                                                    'pocetak' => $histPocetak,
+                                                    'kraj' => $histKraj,
+                                                    'leftPercent' => $histLeftPercent,
+                                                    'widthPercent' => $histWidthPercent,
+                                                    'created_at' => $verzija['created_at']
+                                                ];
                                             }
                                         }
                                     @endphp
@@ -317,7 +318,8 @@
                             <tbody>
                                 @foreach($planItems as $item)
                                     @php
-                                        $historyCount = $item->history->count();
+                                        // Koristi dinamika verzije
+                                        $historyCount = $item->dinamika_verzije ? $item->dinamika_verzije->count() : 1;
                                         $pocetakDate = \Carbon\Carbon::parse($item->pocetak_ir);
                                         $krajDate = \Carbon\Carbon::parse($item->kraj_ir);
                                         
@@ -326,17 +328,11 @@
                                         $diffPocetak = 0;
                                         $diffKraj = 0;
                                         
-                                        if ($historyCount > 0) {
-                                            // Uzmi prvu verziju iz historije
-                                            $firstHistory = $item->history->sortBy('verzija_br')->first();
-                                            
-                                            // Ako postoji pocetak_ir_new u prvoj verziji, to je prvi unos
-                                            if ($firstHistory->pocetak_ir_new) {
-                                                $firstPocetak = \Carbon\Carbon::parse($firstHistory->pocetak_ir_new);
-                                            }
-                                            if ($firstHistory->kraj_ir_new) {
-                                                $firstKraj = \Carbon\Carbon::parse($firstHistory->kraj_ir_new);
-                                            }
+                                        if ($item->dinamika_verzije && $item->dinamika_verzije->count() > 0) {
+                                            // Uzmi prvu verziju iz dinamike
+                                            $firstVersion = $item->dinamika_verzije->first();
+                                            $firstPocetak = \Carbon\Carbon::parse($firstVersion['pocetak_ir']);
+                                            $firstKraj = \Carbon\Carbon::parse($firstVersion['kraj_ir']);
                                             
                                             // Izračunaj razliku između trenutne i prve verzije
                                             $diffPocetak = $pocetakDate->diffInDays($firstPocetak, false);
@@ -358,7 +354,7 @@
                                             <strong style="color: #333;">{{ $item->grupaRadova->naziv ?? 'N/A' }}</strong>
                                         </td>
                                         <td>
-                                            <span class="">{{ $historyCount + 1 }}</span>
+                                            <span class="">{{ $historyCount }}</span>
                                         </td>
                                         <td>
                                             <small style="color: #555;">{{ $firstPocetak->format('d.m.Y') }} - {{ $firstKraj->format('d.m.Y') }}</small>
