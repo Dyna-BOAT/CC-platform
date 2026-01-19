@@ -8,15 +8,19 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('tender_ponudas', function (Blueprint $table) {
-            $table->enum('valuta', ['RSD', 'EUR'])->default('RSD')->after('vrednost');
-        });
+        if (!Schema::hasColumn('tender_ponudas', 'valuta')) {
+            Schema::table('tender_ponudas', function (Blueprint $table) {
+                $table->enum('valuta', ['RSD', 'EUR'])->default('RSD')->after('vrednost');
+            });
+        }
     }
 
     public function down(): void
     {
-        Schema::table('tender_ponudas', function (Blueprint $table) {
-            $table->dropColumn('valuta');
-        });
+        if (Schema::hasColumn('tender_ponudas', 'valuta')) {
+            Schema::table('tender_ponudas', function (Blueprint $table) {
+                $table->dropColumn('valuta');
+            });
+        }
     }
 };
