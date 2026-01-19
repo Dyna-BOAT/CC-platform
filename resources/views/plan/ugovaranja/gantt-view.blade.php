@@ -73,6 +73,7 @@
                                 <tr>
                                     <th style="width: 250px; position: sticky; left: 0; background: #f8f9fa; z-index: 11;">Aktivnost</th>
                                     <th style="width: 150px;">Kooperant</th>
+                                    <th style="width: 120px;">Status</th>
                                     <th style="width: 100px;">Početak</th>
                                     <th style="width: 100px;">Kraj</th>
                                     <th style="width: 80px;">Trajanje</th>
@@ -89,7 +90,7 @@
                                         $ugovorWidthPercent = ($ugovorTrajanje / $totalDays) * 100;
                                     @endphp
                                     <tr style="background-color: #e3f2fd;">
-                                        <td colspan="5" style="position: sticky; left: 0; background: #e3f2fd; z-index: 5; color: #333;">
+                                        <td colspan="6" style="position: sticky; left: 0; background: #e3f2fd; z-index: 5; color: #333;">
                                             <strong style="color: #333;">📋 UGOVORENA BAZNA LINIJA</strong><br>
                                             <small style="color: #555;">Planirani datumi iz ugovora sa investitorom</small>
                                         </td>
@@ -106,7 +107,7 @@
                                         </td>
                                     </tr>
                                     <tr style="height: 10px; background: #f0f0f0;">
-                                        <td colspan="6" style="padding: 0;"></td>
+                                        <td colspan="7" style="padding: 0;"></td>
                                     </tr>
                                 @endif
                                 
@@ -165,6 +166,22 @@
                                         </td>
                                         <td style="color: #333;">
                                             <small style="color: #555;">{{ $item->kooperant ?? '-' }}</small>
+                                        </td>
+                                        <td>
+                                            @php
+                                                $statusConfig = [
+                                                    'nije_ugovoreno' => ['label' => 'Nije ugovoreno', 'color' => 'secondary', 'icon' => 'clock'],
+                                                    'u_postupku' => ['label' => 'U postupku', 'color' => 'info', 'icon' => 'hourglass-half'],
+                                                    'ugovoreno' => ['label' => 'Ugovoreno', 'color' => 'success', 'icon' => 'check-circle'],
+                                                    'u_izvrsenju' => ['label' => 'U izvršenju', 'color' => 'primary', 'icon' => 'cog'],
+                                                    'zavrseno' => ['label' => 'Završeno', 'color' => 'success', 'icon' => 'check-double'],
+                                                    'stornirano' => ['label' => 'Stornirano', 'color' => 'danger', 'icon' => 'times-circle'],
+                                                ];
+                                                $status = $statusConfig[$item->status] ?? ['label' => $item->status ?? 'N/A', 'color' => 'secondary', 'icon' => 'question'];
+                                            @endphp
+                                            <span class="badge bg-{{ $status['color'] }}" style="font-size: 10px;">
+                                                <i class="fas fa-{{ $status['icon'] }}"></i> {{ $status['label'] }}
+                                            </span>
                                         </td>
                                         <td>{{ $pocetakDate->format('d.m.Y') }}</td>
                                         <td>{{ $krajDate->format('d.m.Y') }}</td>
