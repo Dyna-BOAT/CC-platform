@@ -34,7 +34,7 @@
         target="_blank"
         data-bs-toggle="tooltip" 
         title="Uputstvo za organizaciju dokumentacije">
-        <span>📖</span> Uputstvo
+        <span style="font-size: 1.5em; text-shadow: 0 0 2px rgba(0,0,0,0.8);">📖</span> Uputstvo
     </a>
 <p class="mt-4">
 
