@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Dinamika;
 
 use App\Exports\DinamikaIzvodjenjaExport;
+use App\Exports\DinamikaTemplateExport;
 use App\Http\Controllers\Controller;
 use App\Models\DinamikaIzvodjenja;
 use App\Models\Kategorije\GrupaRadova;
@@ -457,6 +458,19 @@ class DinamikaIzvodjenjaController extends Controller
         
         return Excel::download(
             new DinamikaIzvodjenjaExport($projectId, $verzija),
+            $fileName
+        );
+    }
+
+    /**
+     * Download Excel template for importing dinamika
+     */
+    public function exportTemplate()
+    {
+        $fileName = "Dinamika_Template_" . date('Y-m-d') . ".xlsx";
+        
+        return Excel::download(
+            new DinamikaTemplateExport(),
             $fileName
         );
     }

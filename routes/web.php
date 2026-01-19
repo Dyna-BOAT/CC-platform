@@ -260,6 +260,7 @@ Route::prefix('dinamika')->group(function () {
     Route::post('/project/{project}/new-version', [\App\Http\Controllers\Dinamika\DinamikaIzvodjenjaController::class, 'createNewVersion'])->name('dinamika.createVersion');
     Route::post('/project/{project}/confirm-version/{verzija}', [\App\Http\Controllers\Dinamika\DinamikaIzvodjenjaController::class, 'confirmVersion'])->name('dinamika.confirmVersion');
     Route::get('/project/{project}/export/{verzija}', [\App\Http\Controllers\Dinamika\DinamikaIzvodjenjaController::class, 'export'])->name('dinamika.export');
+    Route::get('/export-template', [\App\Http\Controllers\Dinamika\DinamikaIzvodjenjaController::class, 'exportTemplate'])->name('dinamika.export-template');
 });
 
 Route::get('/dinamika-import', [DinamikaIzvodjenjaController::class, 'showImportForm'])->name('dinamika.import.form');
