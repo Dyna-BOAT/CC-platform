@@ -5,44 +5,137 @@
     <h1>Korisnici i role</h1>
 @if(auth()->user()->hasRole('superadmin'))
     @if(session('success'))
-    <div class="alert alert-success">{{ session('success') }}</div>
+    <div class="alert alert-success alert-dismissible fade show">
+        {{ session('success') }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
     @endif
 
-    <table class="table">
-        <thead>
-            <tr>
-                <th>Ime</th>
-                <th>Email</th>
-                <th>Role</th>
-                <th>Akcija</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach($users as $user)
-            <tr>
-                <form method="POST" action="{{ route('admin.users.updateRoles', $user) }}">
-                    @csrf
-                    <td>{{ $user->name }}</td>
-                    <td>{{ $user->email }}</td>
-                    <td>
-                        <select name="roles[]" multiple class="form-control">
-                            @foreach($roles as $role)
-                            <option value="{{ $role->name }}" @if($user->hasRole($role->name)) selected @endif>
-                                {{ $role->name }}
-                            </option>
-                            @endforeach
-                        </select>
-                    </td>
-                    <td>
-                        <button type="submit" class="btn btn-primary btn-sm">Sačuvaj</button>
-                    </td>
-                </form>
-            </tr>
-            @endforeach
-        </tbody>
-    </table>
+    @if(session('error'))
+    <div class="alert alert-danger alert-dismissible fade show">
+        {{ session('error') }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    @endif
+
+    <!-- Section for creating new role -->
+    <div class="card mb-4 shadow-sm">
+        <div class="card-header bg-primary text-white">
+            <h5 class="mb-0"><i class="bi bi-plus-circle"></i> Kreiraj novu rolu</h5>
+        </div>
+        <div class="card-body">
+            <form method="POST" action="{{ route('admin.roles.create') }}" class="row g-3">
+                @csrf
+                <div class="col-md-8">
+                    <label for="role_name" class="form-label">Naziv nove role</label>
+                    <input type="text" name="role_name" id="role_name" class="form-control" 
+                           placeholder="npr. Rukovodilac projekta" required>
+                    @error('role_name')
+                        <div class="text-danger small mt-1">{{ $message }}</div>
+                    @enderror
+                </div>
+                <div class="col-md-4 d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="bi bi-plus-lg"></i> Kreiraj rolu
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Existing roles list -->
+    <div class="card mb-4 shadow-sm">
+        <div class="card-header bg-info text-white">
+            <h5 class="mb-0"><i class="bi bi-shield-check"></i> Postojeće role</h5>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-bordered">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Naziv role</th>
+                            <th>Broj korisnika</th>
+                            <th class="text-end">Akcija</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach($roles as $role)
+                        <tr>
+                            <td><strong>{{ $role->name }}</strong></td>
+                            <td>{{ $role->users->count() }} korisnika</td>
+                            <td class="text-end">
+                                @if($role->name !== 'superadmin')
+                                <form method="POST" action="{{ route('admin.roles.delete', $role) }}" 
+                                      style="display:inline;" 
+                                      onsubmit="return confirm('Da li ste sigurni da želite da obrišete rolu {{ $role->name }}?');">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">
+                                        <i class="bi bi-trash"></i> Obriši
+                                    </button>
+                                </form>
+                                @else
+                                <span class="badge bg-warning text-dark">Zaštićena rola</span>
+                                @endif
+                            </td>
+                        </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Users and their roles -->
+    <div class="card shadow-sm">
+        <div class="card-header bg-success text-white">
+            <h5 class="mb-0"><i class="bi bi-people"></i> Dodela rola korisnicima</h5>
+        </div>
+        <div class="card-body">
+            <table class="table table-hover">
+                <thead class="table-light">
+                    <tr>
+                        <th>Ime</th>
+                        <th>Email</th>
+                        <th>Role</th>
+                        <th>Akcija</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach($users as $user)
+                    <tr>
+                        <form method="POST" action="{{ route('admin.users.updateRoles', $user) }}">
+                            @csrf
+                            <td>{{ $user->name }}</td>
+                            <td>{{ $user->email }}</td>
+                            <td>
+                                <select name="roles[]" multiple class="form-control" size="3">
+                                    @foreach($roles as $role)
+                                    <option value="{{ $role->name }}" @if($user->hasRole($role->name)) selected @endif>
+                                        {{ $role->name }}
+                                    </option>
+                                    @endforeach
+                                </select>
+                                <small class="text-muted">Držite Ctrl za višestruki izbor</small>
+                            </td>
+                            <td>
+                                <button type="submit" class="btn btn-primary btn-sm">
+                                    <i class="bi bi-save"></i> Sačuvaj
+                                </button>
+                            </td>
+                        </form>
+                    </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    </div>
 </div>
 @else
-<p>Nemate pristup ovoj stranici.</p>
+<div class="container">
+    <div class="alert alert-warning">
+        <i class="bi bi-exclamation-triangle"></i> Nemate pristup ovoj stranici.
+    </div>
+</div>
 @endif
 @endsection

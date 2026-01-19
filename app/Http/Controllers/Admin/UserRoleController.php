@@ -24,4 +24,25 @@ class UserRoleController extends Controller
         $user->syncRoles($request->roles ?? []);
         return redirect()->route('admin.users.index')->with('success', 'Role su ažurirane.');
     }
+
+    public function createRole(Request $request)
+    {
+        $request->validate([
+            'role_name' => 'required|string|max:255|unique:roles,name',
+        ]);
+
+        Role::create(['name' => $request->role_name]);
+
+        return redirect()->route('admin.users.index')->with('success', 'Nova rola je kreirana: ' . $request->role_name);
+    }
+
+    public function deleteRole(Role $role)
+    {
+        if ($role->name === 'superadmin') {
+            return redirect()->route('admin.users.index')->with('error', 'Ne možete obrisati superadmin rolu!');
+        }
+
+        $role->delete();
+        return redirect()->route('admin.users.index')->with('success', 'Rola je obrisana.');
+    }
 }

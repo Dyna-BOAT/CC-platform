@@ -86,6 +86,14 @@ Route::get('/admin/users/', [UserRoleController::class, 'index'])
 Route::post('/admin/users/{user}/roles', [UserRoleController::class, 'updateRoles'])
     ->name('admin.users.updateRoles');
 
+Route::post('/admin/roles/create', [UserRoleController::class, 'createRole'])
+    ->middleware(['auth', 'verified'])
+    ->name('admin.roles.create');
+
+Route::delete('/admin/roles/{role}', [UserRoleController::class, 'deleteRole'])
+    ->middleware(['auth', 'verified'])
+    ->name('admin.roles.delete');
+
 Route::get('/dashboard', function () {
     return view('dashboard');
 })->middleware(['auth', 'verified'])->name('dashboard');
