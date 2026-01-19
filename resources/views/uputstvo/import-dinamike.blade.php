@@ -17,7 +17,7 @@
 
             <!-- 1.0 Uvod -->
             <div class="card mb-4 shadow-sm">
-                <div class="card-header bg-primary text-white">
+                <div class="card-header bg-warning text-dark">
                     <h4 class="mb-0"><i class="bi bi-info-circle"></i> 1. Uvod</h4>
                 </div>
                 <div class="card-body">
@@ -211,7 +211,7 @@
                     <h4 class="mb-0"><i class="bi bi-exclamation-triangle"></i> 3. Pravila i ograničenja</h4>
                 </div>
                 <div class="card-body">
-                    <h5 class="text-warning mt-3"><i class="bi bi-hash"></i> 3.1 Šifre</h5>
+                    <h5 class="text-dark mt-3"><i class="bi bi-hash"></i> 3.1 Šifre</h5>
                     <div class="alert alert-light border">
                         <ul class="mb-0">
                             <li><strong>sifra_ugovaranja</strong> - opciona, koristi se za grupisanje aktivnosti u plan ugovaranja
@@ -230,7 +230,19 @@
                         </ul>
                     </div>
 
-                    <h5 class="text-warning mt-4"><i class="bi bi-calendar"></i> 3.2 Datumi</h5>
+                    <div class="alert alert-primary mt-3">
+                        <div class="d-flex align-items-center justify-content-between">
+                            <div>
+                                <i class="bi bi-info-circle-fill"></i> <strong>Pre importa, kategorije radova moraju biti kreirane u sistemu!</strong>
+                                <p class="mb-0 mt-2 small">Šifre koje koristite u Excel tabeli moraju odgovarati postojećim kategorijama.</p>
+                            </div>
+                            <a href="{{ route('kategorije.index') }}" class="btn btn-light btn-sm ms-3" target="_blank">
+                                <i class="bi bi-folder-plus"></i> Idi na kategorije radova <span style="font-size: 1em;"> ↗</span>
+                            </a>
+                        </div>
+                    </div>
+
+                    <h5 class="text-dark mt-4"><i class="bi bi-calendar"></i> 3.2 Datumi</h5>
                     <div class="alert alert-light border">
                         <p><strong>Podržana dva formata:</strong></p>
                         <ol>
@@ -252,7 +264,7 @@
                         </div>
                     </div>
 
-                    <h5 class="text-warning mt-4"><i class="bi bi-currency-exchange"></i> 3.3 Cene i brojevi</h5>
+                    <h5 class="text-dark mt-4"><i class="bi bi-currency-exchange"></i> 3.3 Cene i brojevi</h5>
                     <div class="alert alert-light border">
                         <ul class="mb-0">
                             <li>Kolona <code>cost</code> prima samo brojeve (bez valute)</li>
@@ -265,11 +277,11 @@
 
             <!-- 4.0 Proces importa -->
             <div class="card mb-4 shadow-sm">
-                <div class="card-header bg-info text-white">
+                <div class="card-header bg-warning text-dark">
                     <h4 class="mb-0"><i class="bi bi-upload"></i> 4. Proces importa</h4>
                 </div>
                 <div class="card-body">
-                    <h5 class="text-info mt-3"><i class="bi bi-list-ol"></i> 4.1 Koraci za import</h5>
+                    <h5 class="text-dark mt-3"><i class="bi bi-list-ol"></i> 4.1 Koraci za import</h5>
                     
                     <div class="row">
                         <div class="col-md-12">
@@ -311,7 +323,7 @@
                         </div>
                     </div>
 
-                    <h5 class="text-info mt-4"><i class="bi bi-check2-circle"></i> 4.2 Provera posle importa</h5>
+                    <h5 class="text-dark mt-4"><i class="bi bi-check2-circle"></i> 4.2 Provera posle importa</h5>
                     <div class="alert alert-success">
                         <p class="mb-2"><strong>Uvek proveri:</strong></p>
                         <ul class="mb-0">
@@ -326,7 +338,7 @@
 
             <!-- 5.0 Česte greške -->
             <div class="card mb-4 shadow-sm">
-                <div class="card-header bg-danger text-white">
+                <div class="card-header bg-warning text-dark">
                     <h4 class="mb-0"><i class="bi bi-bug"></i> 5. Česte greške i rešenja</h4>
                 </div>
                 <div class="card-body">
