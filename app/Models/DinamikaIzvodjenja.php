@@ -15,6 +15,7 @@ class DinamikaIzvodjenja extends Model
         'user_id',
         'sifra_ugovaranja',
         'plan_ugovaranja_id',
+        'nadlezni_dinamika_id',
         'grupa_radova_id',
         'vrsta_radova_id',
         'pozicija_radova_id',
@@ -72,6 +73,16 @@ class DinamikaIzvodjenja extends Model
     public function podpozicijaRadova()
     {
         return $this->belongsTo(\App\Models\Kategorije\PodpozicijaRadova::class);
+    }
+
+    public function nadleznaDinamika()
+    {
+        return $this->belongsTo(DinamikaIzvodjenja::class, 'nadlezni_dinamika_id');
+    }
+
+    public function podredjene()
+    {
+        return $this->hasMany(DinamikaIzvodjenja::class, 'nadlezni_dinamika_id');
     }
 
     public function potvrdioUser()

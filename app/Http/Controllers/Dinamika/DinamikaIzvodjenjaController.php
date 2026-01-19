@@ -190,7 +190,7 @@ class DinamikaIzvodjenjaController extends Controller
 
     /**
      * Uif (!$this->canEdit()) {
-    /**
+
      * Update an existing dinamika item
      */
     public function update(Request $request, $projectId, $dinamikaId)

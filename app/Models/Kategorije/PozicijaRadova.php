@@ -32,4 +32,9 @@ class PozicijaRadova extends Model
         );
     }
 
+    public function dinamikeIzvodjenja()
+    {
+        return $this->hasMany(\App\Models\DinamikaIzvodjenja::class, 'pozicija_radova_id');
+    }
+
 }
