@@ -29,6 +29,19 @@
 @if(session('error'))
     <div class="alert alert-danger">{{ session('error') }}</div>
 @endif
+<p class="mt-4">
+    <span class="me-3">Dokumentacija | {{ request()->segment(4) }}
+    @if(request()->segment(5)) | {{ request()->segment(5) }} @endif
+    @if(request()->segment(6)) | {{ request()->segment(6) }} @endif
+    </span>
+    <a href="{{ route('uputstvo.organizacija-dokumentacije') }}" 
+        class="btn btn-sm btn-info" 
+        target="_blank"
+        data-bs-toggle="tooltip" 
+        title="Uputstvo za organizaciju dokumentacije">
+        <i class="bi bi-book"></i> Uputstvo
+    </a>
+</p>
 <div class="container" style="overflow:hidden">
     <!-- Folderi -->
     <div id="foldersContainer" class="col-md-12" style="float:left">
@@ -205,20 +218,6 @@
                     {{ session('error') }}
                 </div>
             @endif
-
-            <p class="mt-4">
-                <span class="me-3">Dokumentacija | {{ request()->segment(4) }}
-                @if(request()->segment(5)) | {{ request()->segment(5) }} @endif
-                @if(request()->segment(6)) | {{ request()->segment(6) }} @endif
-                </span>
-                <a href="{{ route('uputstvo.organizacija-dokumentacije') }}" 
-                   class="btn btn-sm btn-info" 
-                   target="_blank"
-                   data-bs-toggle="tooltip" 
-                   title="Uputstvo za organizaciju dokumentacije">
-                    <i class="bi bi-book"></i> Uputstvo
-                </a>
-            </p>
 
             <form action="{{ route('create.folder', $project->id) }}" method="POST" class="space-y-4">
                 @csrf
