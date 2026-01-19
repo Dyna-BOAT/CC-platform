@@ -436,6 +436,11 @@
                     <ul class="list-group list-group-flush">
                         <li class="list-group-item">
                             <i class="bi bi-check-circle text-success"></i> <strong>Pripremi šifre unapred</strong> - pre izrade Excel tabele, proveri koje šifre postoje u sistemu
+                            <div class="mt-2">
+                                <a href="{{ route('uputstvo.kreiranje-kategorija') }}" class="btn btn-sm btn-outline-primary" target="_blank">
+                                    <i class="bi bi-book"></i> Pogledaj uputstvo za kreiranje kategorija <span style="font-size: 0.9em;"> ↗</span>
+                                </a>
+                            </div>
                         </li>
                         <li class="list-group-item">
                             <i class="bi bi-check-circle text-success"></i> <strong>Koristi template</strong> - napravi template Excel fajl sa zaglavljem i koristi ga za sve projekte
