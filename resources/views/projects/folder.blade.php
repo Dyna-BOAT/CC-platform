@@ -30,7 +30,7 @@
     <div class="alert alert-danger">{{ session('error') }}</div>
 @endif
     <a href="{{ route('uputstvo.organizacija-dokumentacije') }}" 
-        class="btn btn-sm btn-info" 
+        class="btn btn-sm btn-warning btn-outline-dark mt-3 mb-3" 
         target="_blank"
         data-bs-toggle="tooltip" 
         title="Uputstvo za organizaciju dokumentacije">
