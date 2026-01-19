@@ -10,7 +10,7 @@
                 <h1 class="h3 text-dark">
                     <i class="bi bi-book"></i> Uputstvo - Organizacija projektne dokumentacije
                 </h1>
-                <a href="{{ route('dashboard') }}" class="btn btn-secondary">
+                <a href="{{ route('dashboard') }}" class="btn btn-warning btn-outline-dark">
                     <i class="bi bi-arrow-left"></i> Nazad
                 </a>
             </div>
