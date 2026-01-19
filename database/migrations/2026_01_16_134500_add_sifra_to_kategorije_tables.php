@@ -8,10 +8,12 @@ return new class extends Migration
 {
     public function up(): void
     {
-        // Dodaj sifra kolonu u grupa_radovas
-        Schema::table('grupa_radovas', function (Blueprint $table) {
-            $table->string('sifra')->nullable()->after('id');
-        });
+        // Dodaj sifra kolonu u grupa_radovas ako već ne postoji
+        if (!Schema::hasColumn('grupa_radovas', 'sifra')) {
+            Schema::table('grupa_radovas', function (Blueprint $table) {
+                $table->string('sifra')->nullable()->after('id');
+            });
+        }
 
         // Dodaj sifra kolonu u vrsta_radovas ako već ne postoji
         if (!Schema::hasColumn('vrsta_radovas', 'sifra')) {
@@ -37,9 +39,11 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('grupa_radovas', function (Blueprint $table) {
-            $table->dropColumn('sifra');
-        });
+        if (Schema::hasColumn('grupa_radovas', 'sifra')) {
+            Schema::table('grupa_radovas', function (Blueprint $table) {
+                $table->dropColumn('sifra');
+            });
+        }
 
         if (Schema::hasColumn('vrsta_radovas', 'sifra')) {
             Schema::table('vrsta_radovas', function (Blueprint $table) {
