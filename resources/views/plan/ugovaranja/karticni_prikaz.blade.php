@@ -45,7 +45,7 @@
                     <a href="{{ route('plan-ugovaranja.analiza-pokrivanja', $project) }}" class="btn btn-sm btn-outline-dark ml-2">
                         📈 Analiza pokrivanja
                     </a>
-                    <a href="{{ route('uputstvo.plan-ugovaranja') }}" class="btn btn-sm btn-outline-info ml-2" target="_blank" 
+                    <a href="{{ route('uputstvo.plan-ugovaranja') }}" class="btn btn-sm btn-warning btn-outline-dark ml-2" target="_blank" 
                        data-bs-toggle="tooltip" title="Uputstvo za Plan Ugovaranja">
                         📖 Uputstvo
                     </a>
@@ -175,7 +175,7 @@
                                                         @if($odobrenaPonuda->value)
                                                             <p class="mb-2"><strong>Vrednost:</strong> {{ number_format($odobrenaPonuda->value, 2, ',', '.') }} RSD</p>
                                                         @endif
-                                                        <a href="https://drive.google.com/file/d/{{ $odobrenaPonuda->google_file_id }}/view" target="_blank" class="btn btn-primary btn-sm mt-2">
+                                                        <a href="https://drive.google.com/file/d/{{ $odobrenaPonuda->google_file_id }}/view" target="_blank" class="btn btn-warning btn-sm mt-2">
                                                             📄 Otvori dokument na Drive
                                                         </a>
                                                         <p class="mb-0 mt-2"><small>Fajl: {{ $odobrenaPonuda->filename }} | Uploadovan: {{ $odobrenaPonuda->created_at->format('d.m.Y H:i') }}</small></p>
