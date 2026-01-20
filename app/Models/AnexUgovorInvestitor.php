@@ -25,7 +25,6 @@ class AnexUgovorInvestitor extends Model
     protected $casts = [
         'pocetak' => 'datetime',
         'kraj' => 'datetime',
-        'valuta_placanja' => 'datetime',
     ];
 
     public function grupeRadova()

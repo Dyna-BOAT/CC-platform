@@ -40,7 +40,6 @@ class UgovorInvestitor extends Model
     protected $casts = [
         'pocetak' => 'datetime',
         'kraj' => 'datetime',
-        'valuta_placanja' => 'datetime',
     ];
     // RELACIJE
 
