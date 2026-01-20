@@ -3,7 +3,13 @@
 
 @section('content')
 <div style="margin-left: 50px; margin-right:30px !important;">
-    <p class="mb-4">Plan ugovaranja</p>
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h4>Plan ugovaranja</h4>
+        <a href="{{ route('uputstvo.plan-ugovaranja') }}" class="btn btn-sm btn-outline-info" target="_blank"
+           data-bs-toggle="tooltip" title="Uputstvo za Plan Ugovaranja">
+            📖 Uputstvo
+        </a>
+    </div>
 
     <form method="POST" action="{{ route('plan-ugovaranja.store') }}">
         @csrf

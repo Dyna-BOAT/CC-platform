@@ -45,6 +45,10 @@
                     <a href="{{ route('plan-ugovaranja.analiza-pokrivanja', $project) }}" class="btn btn-sm btn-outline-dark ml-2">
                         📈 Analiza pokrivanja
                     </a>
+                    <a href="{{ route('uputstvo.plan-ugovaranja') }}" class="btn btn-sm btn-outline-info ml-2" target="_blank" 
+                       data-bs-toggle="tooltip" title="Uputstvo za Plan Ugovaranja">
+                        📖 Uputstvo
+                    </a>
                 </div>
 
                 <table class="table table-bordered align-middle mt-3">
