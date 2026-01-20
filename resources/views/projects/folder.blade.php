@@ -38,13 +38,11 @@
         style="float:right";
         title="Uputstvo za organizaciju dokumentacije">
         <span style="font-size: 1.5em; text-shadow: 0 0 2px rgba(0,0,0,0.8);">📖</span> Uputstvo<span style="font-size: 1em;"> ↗</span>
-
 </a>
 <!-- <span class="me-3">Dokumentacija | {{ request()->segment(4) }}
     @if(request()->segment(5)) | {{ request()->segment(5) }} @endif
     @if(request()->segment(6)) | {{ request()->segment(6) }} @endif
     </span> -->
-
 </div>
 <div class="container" style="overflow:hidden">
     <!-- Folderi -->
@@ -287,7 +285,10 @@
     <script>
         document.addEventListener('DOMContentLoaded', function() {
             const tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
-            tooltipTriggerList.map(el => new bootstrap.Tooltip(el));
+            tooltipTriggerList.map(el => new bootstrap.Tooltip(el, {
+                offset: [0, 5],
+                placement: 'top'
+            }));
         });
         const fileInput = document.getElementById('file');
         const fileNameSpan = document.getElementById('fileName');
