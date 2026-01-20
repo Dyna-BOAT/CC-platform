@@ -9,7 +9,7 @@
  *     'folders' => ['folder1', 'folder2', ...]
  * ]
  * 
- * Primjeri:
+ * Primeri:
  * - 'Rukovodilac*' → sve uloge koje počinju sa 'Rukovodilac'
  * - 'Koordinator projekta' → egzaktno poklapanje
  */
@@ -21,15 +21,14 @@ return [
             'folders' => [
                 '1.0 Administracija',
                 '1.01 Prijave',
-                '1.0 Administracija/1.01 Prijave',
-                '1.0 Administracija/1.02 Rešenja',
+                '1.02 Rešenja',
                 // '1.0 Administracija/1.03 Ugovori/Podizvođači',
                 // '1.0 Administracija/1.03 Ugovori/Dobavljači',
-                '1.0 Administracija/1.05 Primopredaja',
-                '1.0 Administracija/1.06 Dozvole',
-                '1.0 Administracija/1.06 QMS',
-                '1.0 Administracija/1.11 Otpremnice materijala',
-                '1.0 Administracija/1.12 Računi',
+                '1.05 Primopredaja',
+                '1.06 Dozvole',
+                '1.06 QMS',
+                '1.11 Otpremnice materijala',
+                '1.12 Računi',
                 '2.0 Komunikacija',
                 '3.0 Projektovanje',
                 '4.0 Izvođenje/4.01 OLGK kooperanata',
