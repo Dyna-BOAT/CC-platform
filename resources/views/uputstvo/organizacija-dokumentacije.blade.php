@@ -72,7 +72,21 @@
                                     <p><strong>Folder za kompletnu zvaničnu komunikaciju vezanu za projekat.</strong></p>
                                     <ul>
                                         <li><strong>2.01 IZLAZ</strong> – sva dokumenta poslata sa projekta ka trećim stranama</li>
-                                        <li><strong>2.02 ULAZ</strong> – sva dokumenta primljena na projekat</li>
+                                            Obaveštenja – zvanična obaveštenja<br />
+
+                                            Podnesci materijala (MS) – dostava materijala na odobrenje<br />
+
+                                            Metodologija radova (MTS) – tehnologije i postupci<br />
+
+                                            RFI – upiti za informaciju<br />
+
+                                            RFC – zahtevi za izmenu<br />
+
+                                            TRM – transmitali<br />
+
+                                            Dopisi – ostala korespondencija<br />
+                                            <li><strong>2.02 ULAZ</strong> – sva dokumenta primljena na projekat</li>
+                                            Obaveštenja, Odgovori, Dopisi, Nalozi – sve pristiglo od investitora, nadzora, organa<br />
                                     </ul>
                                     <p class="text-muted">Služi za dokazivanje toka komunikacije i sledljivosti odluka.</p>
                                 </div>
