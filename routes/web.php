@@ -114,6 +114,10 @@ Route::get('/uputstvo/kreiranje-kategorija', function () {
     return view('uputstvo.kreiranje-kategorija');
 })->middleware(['auth'])->name('uputstvo.kreiranje-kategorija');
 
+Route::get('/uputstvo/plan-ugovaranja', function () {
+    return view('uputstvo.plan-ugovaranja');
+})->middleware(['auth'])->name('uputstvo.plan-ugovaranja');
+
 Route::get('/', function () {
     return view('welcome');
 });
