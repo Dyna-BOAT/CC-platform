@@ -17,27 +17,139 @@
 return [
     'access_rules' => [
         'Rukovodioci' => [
-            'roles' => ['Rukovodilac*'], // * znači prefix match
+            'roles' => ['Rukovodilac*','Koordinator*'], // * znači prefix match
             'folders' => [
-                '000 Administracija',
-                '300 Izvođenje',
-                '600 BZnR',
-                '400 Izmene',
+                '1.0 Administracija/1.01 Prijave',
+                '1.0 Administracija/1.02 Rešenja',
+                // '1.0 Administracija/1.03 Ugovori/Podizvođači',
+                // '1.0 Administracija/1.03 Ugovori/Dobavljači',
+                '1.0 Administracija/1.05 Primopredaja',
+                '1.0 Administracija/1.06 Dozvole',
+                '1.0 Administracija/1.06 QMS',
+                '1.0 Administracija/1.11 Otpremnice materijala',
+                '1.0 Administracija/1.12 Računi',
+                '2.0 Komunikacija',
+                '3.0 Projektovanje',
+                '4.0 Izvođenje/4.01 OLGK kooperanata',
+                '4.0 Izvođenje/4.02 Računi kooperanata',
+                '4.0 Izvođenje/4.03 Situacije kooperanata',
+                '4.0 Izvođenje/4.04 Upravljanje otpadom',
+                '4.0 Izvođenje/4.05 Upravljanje kvalitetom',
+                '4.0 Izvođenje/4.05 Upravljanje kvalitetom/4.05.01 Ček liste',
+                '4.0 Izvođenje/4.05 Upravljanje kvalitetom/4.05.01 NCR',
+                '4.0 Izvođenje/4.06 Nabavka',
+                '4.0 Izvođenje/4.07 Dinamički planovi',
+                '4.0 Izvođenje/4.08 Izveštavanje',
+                '4.0 Izvođenje/4.08 Izveštavanje/4.08.01 Dnevni izveštaji',
+                '4.0 Izvođenje/4.08 Izveštavanje/4.08.02 Nedeljni izveštaji',
+                '4.0 Izvođenje/4.09 Fotodokumentacija',
+                '5.0 BZnR',
+                '6.0 Tehnički prijem',
+                '7.0 Primopredaja radova/7.01 Zapisnici o kontroli izvedenih radova',
+                '7.0 Primopredaja radova/7.02 Liste primedbi (Snag)',
+                '7.0 Primopredaja radova/7.03 Zapisnici o otklanjanju nedostataka',
+            ]
+        ],
+        'Pravna služba' => [
+            'roles' => ['Pravna služba*',], // * znači prefix match
+            'folders' => [
+                '1.0 Administracija/1.01 Prijave',
+                '1.0 Administracija/1.02 Rešenja',
+                '1.0 Administracija/1.03 Ugovori/Podizvođači',
+                '1.0 Administracija/1.03 Ugovori/Dobavljači',
+                '1.0 Administracija/1.05 Primopredaja',
+                '1.0 Administracija/1.06 Dozvole',
+                '1.0 Administracija/1.06 QMS',
+                '1.0 Administracija/1.11 Otpremnice materijala',
+                '1.0 Administracija/1.12 Računi',
+                '2.0 Komunikacija',
+                '3.0 Projektovanje',
+                '4.0 Izvođenje/4.01 OLGK kooperanata',
+                '4.0 Izvođenje/4.02 Računi kooperanata',
+                '4.0 Izvođenje/4.03 Situacije kooperanata',
+                '7.0 Primopredaja radova/7.01 Zapisnici o kontroli izvedenih radova',
+                '7.0 Primopredaja radova/7.02 Liste primedbi (Snag)',
+                '7.0 Primopredaja radova/7.03 Zapisnici o otklanjanju nedostataka',
             ]
         ],
         'Koordinatori' => [
-            'roles' => ['Koordinator projekta'],
+            'roles' => ['Koordinator projekta', 'admin'],
             'folders' => [
-                '000 Administracija',
-                '100 Komunikacija',
-                '200 Projektovanje',
-                '300 Izvođenje',
-                '400 Izmene',
-                '500 Planiranje',
-                '600 BZnR',
-                '700 Izveštavanje',
-                '900 Tehnički prijem',
+                '1.0 Administracija',
+                '2.0 Komunikacija',
+                '3.0 Projektovanje',
+                '4.0 Izvođenje',
+                '5.0 BZnR',
+                '6.0 Tehnički prijem',
+                '7.0 Primopredaja radova',
+                '8.0 Razno'
             ]
+        ],
+        'Direktori' => [
+            'roles' => ['direktor', 'Direktor', 'izvrsni direktor', 'Izvršni direktor', 'tehnicki direktor', 'Tehnički direktor'],
+            'folders' => [
+                '1.0 Administracija',
+                '2.0 Komunikacija',
+                '3.0 Projektovanje',
+                '4.0 Izvođenje',
+                '5.0 BZnR',
+                '6.0 Tehnički prijem',
+                '7.0 Primopredaja radova'
+            ]
+        ],
+        'Tehnička priprema' => [
+            'roles' => ['projektant', 'Projektant', 'inženjer', 'Inženjer', 'tehnicki*', 'Tehnički*'],
+            'folders' => [
+                '1.0 Administracija/1.01 Prijave',
+                '1.0 Administracija/1.02 Rešenja',
+                '1.0 Administracija/1.03 Ugovori/Podizvođači',
+                '1.0 Administracija/1.03 Ugovori/Dobavljači',
+                '1.0 Administracija/1.10 Ponude',
+                '2.0 Komunikacija/2.01 IZLAZ/2.01.02 Podnesci materijala ( MS )',
+                '2.0 Komunikacija/2.01 IZLAZ/2.01.03 Metodologija radova( MTS )',
+                '2.0 Komunikacija/2.01 IZLAZ/2.01.04 Upit za informaciju( RFI )',
+                '2.0 Komunikacija/2.01 IZLAZ/2.01.05 Zahtev za izmenu( RFC )',
+                '2.0 Komunikacija/2.02 ULAZ',
+                '2.0 Komunikacija/2.02 ULAZ/2.02.04 Nalozi',
+                '3.0 Projektovanje',
+            ]
+        ],
+        'Dokument menadžeri' => [
+            'roles' => ['Menadžer gradilišne dokumentacije'],
+            'folders' => [
+                '1.0 Administracija',
+                '2.0 Komunikacija',
+                '3.0 Projektovanje',
+                '4.0 Izvođenje',
+                '5.0 BZnR',
+                '6.0 Tehnički prijem',
+                '7.0 Primopredaja radova',
+                '8.0 Razno'
+            ]
+        ],
+        'Ostali' => [
+            'roles' => ['Projektant*', 'Inženjer'],
+            'folders' => [
+                '1.0 Administracija/1.01 Prijave',
+                '1.0 Administracija/1.02 Rešenja',
+                '1.0 Administracija/1.03 Imenovanja',
+                '1.0 Administracija/1.06 Dozvole',
+                '1.0 Administracija/1.07 QMS',
+                '2.0 Komunikacija/2.01 IZLAZ/2.01.01 Obaveštenja',
+                '2.0 Komunikacija/2.01 IZLAZ/2.01.02 Podnesci materijala ( MS )',
+                '2.0 Komunikacija/2.01 IZLAZ/2.01.03 Metodologija radova ( MTS )',
+                '2.0 Komunikacija/2.01 IZLAZ/2.01.04 Upit za informaciju ( RFI )',
+                '2.0 Komunikacija/2.01 IZLAZ/2.01.06 Transmitali ( TRM )',
+                '2.0 Komunikacija/2.02 ULAZ',
+                '2.0 Komunikacija/2.02 ULAZ/2.02.01 Obaveštenja',
+                '3.0 Projektovanje',
+                '4.0 Izvođenje/4.05 Upravljanje kvalitetom',
+                '4.0 Izvođenje/4.06 Nabavka',
+                '4.0 Izvođenje/4.07 Dinamički planovi',
+                '4.0 Izvođenje/4.08 Izveštavanje/4.08.01 Dnevni izveštaji',
+                '4.0 Izvođenje/4.08 Izveštavanje/4.08.02 Nedeljni izveštaji',
+                '4.0 Izvođenje/4.09 FOtodokumentacija'
+                 ]
         ],
         // Dodajte nova pravila ovdje:
         // 'NovoNazivPravila' => [
