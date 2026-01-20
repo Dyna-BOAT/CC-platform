@@ -19,6 +19,7 @@ return [
         'Rukovodioci' => [
             'roles' => ['Rukovodilac*','Koordinator*'], // * znači prefix match
             'folders' => [
+                '1.0 Administracija',
                 '1.0 Administracija/1.01 Prijave',
                 '1.0 Administracija/1.02 Rešenja',
                 // '1.0 Administracija/1.03 Ugovori/Podizvođači',
