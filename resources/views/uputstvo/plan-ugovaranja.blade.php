@@ -21,14 +21,14 @@
                     <h4 class="mb-0"><i class="bi bi-info-circle"></i> 1. Šta je Plan Ugovaranja?</h4>
                 </div>
                 <div class="card-body">
-                    <p class="lead">Plan Ugovaranja je centralni alat za planiranje, praćenje i upravljanje svim ugovorima sa kooperantima i podizvodjačima na projektu.</p>
+                    <p class="lead">Plan Ugovaranja je centralni dokument za planiranje, praćenje i upravljanje svim ugovorima sa kooperantima na projektu.</p>
                     
                     <div class="alert alert-info">
                         <i class="bi bi-diagram-3"></i> <strong>Osnovna svrha:</strong>
                         <ul class="mb-0 mt-2">
-                            <li>Planiranje potrebnih radova i ugovora sa kooperantima</li>
-                            <li>Praćenje rokova izvođenja radova (planirani vs. realni)</li>
-                            <li>Evidencija ponuda, analiza i ugovorenih vrednosti</li>
+                            <li>Planiranje potrebnih radova i ugovora (troškova) sa kooperantima</li>
+                            <li>Ažuriranja i praćenje rokova izvođenja radova (planirani vs. realni). Importovanjem verzije dinamike.</li>  
+                            <li>Evidencija ponuda, prihvaćene ponude, analize i ugovorenih vrednosti</li>
                             <li>Vizualizacija dinamike kroz Gantt dijagram</li>
                             <li>Analiza pokrivenosti plana radova ugovorima</li>
                         </ul>
@@ -36,12 +36,13 @@
 
                     <div class="alert alert-warning mt-3">
                         <i class="bi bi-link-45deg"></i> <strong>Povezanost:</strong> Plan Ugovaranja je povezan sa Dinamikom izvođenja, Tenderima, Ponudama i Dokumentacijom projekta.
+                        <i class="bi bi-link-45deg"></i> <strong>Povezanost preko kategorija radova:</strong> Plan Ugovaranja je povezan sa Dinamikom izvođenja, Poslovnim Partnerima, Ulznim računima, Izlaznim računima.
                     </div>
                 </div>
             </div>
 
             <!-- 2.0 Pristup i navigacija -->
-            <div class="card mb-4 shadow-sm">
+            <!-- <div class="card mb-4 shadow-sm">
                 <div class="card-header bg-success text-white">
                     <h4 class="mb-0"><i class="bi bi-box-arrow-in-right"></i> 2. Pristup Planu Ugovaranja</h4>
                 </div>
@@ -71,7 +72,7 @@
                         </ul>
                     </div>
                 </div>
-            </div>
+            </div> -->
 
             <!-- 3.0 Kreiranje stavke plana -->
             <div class="card mb-4 shadow-sm border-primary">
