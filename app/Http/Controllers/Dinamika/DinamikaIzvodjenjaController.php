@@ -319,9 +319,10 @@ class DinamikaIzvodjenjaController extends Controller
         }
 
         // Update plan ugovaranja if requested
-        if ($updatePlanUgovaranja) {
-            $this->syncToPlanUgovaranja($projectId, $newVersion);
-        }
+        // ZAKOMENTARISANO: Automatsko ažuriranje plana ugovaranja pri kreiranju nove verzije
+        // if ($updatePlanUgovaranja) {
+        //     $this->syncToPlanUgovaranja($projectId, $newVersion);
+        // }
 
         return redirect()
             ->route('dinamika.manage', ['project' => $projectId, 'verzija' => $newVersion])
