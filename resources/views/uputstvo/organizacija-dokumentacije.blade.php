@@ -105,6 +105,15 @@
                                     <p><strong>Folder za projektnu dokumentaciju po fazama razvoja projekta.</strong></p>
                                     <p>Od idejnog rešenja do izvedenog stanja.</p>
                                     <p class="text-muted">Svaka faza ima jasno definisan podfolder radi kontrole verzija i izmena.</p>
+                                    PGD, Tender, Tehnička dok, PZI – projekti po nivoima<br />
+
+                                    Izvođenje – radionička i izvedbena dokumentacija<br />
+
+                                    Izmene – revizije i izmene projekata<br />
+
+                                    PIO – projekat izvedenog objekta<br />
+
+                                    Elaborati – posebni tehnički elaborati<br />
                                 </div>
                             </div>
                         </div>
