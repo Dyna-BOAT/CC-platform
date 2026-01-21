@@ -365,7 +365,7 @@
                         <div class="col-md-6 mb-3">
                             <div class="card h-100 border-warning">
                                 <div class="card-body">
-                                    <h5 class="card-title"><i class="bi bi-bell-fill text-warning"></i> Obaveštenja</h5>
+                                    <h5 class="card-title"><i class="bi bi-bell-fill text-dark"></i> Obaveštenja</h5>
                                     <p class="card-text small">Pregledajte sva primljena obaveštenja i upravljajte njihovim statusom.</p>
                                     <a href="{{ route('notifications.index') }}" class="btn btn-sm btn-warning">
                                         <i class="bi bi-arrow-right-circle"></i> Idi na obaveštenja
@@ -376,7 +376,7 @@
                         <div class="col-md-6 mb-3">
                             <div class="card h-100 border-primary">
                                 <div class="card-body">
-                                    <h5 class="card-title"><i class="bi bi-file-earmark-check text-primary"></i> Plan Ugovaranja</h5>
+                                    <h5 class="card-title"><i class="bi bi-file-earmark-check text-dark"></i> Plan Ugovaranja</h5>
                                     <p class="card-text small">Pristupite glavnom modulu za upravljanje planom ugovaranja.</p>
                                     <a href="{{ route('uputstvo.plan-ugovaranja') }}" class="btn btn-sm btn-primary">
                                         <i class="bi bi-arrow-right-circle"></i> Uputstvo za Plan
@@ -387,7 +387,7 @@
                         <div class="col-md-6 mb-3">
                             <div class="card h-100 border-success">
                                 <div class="card-body">
-                                    <h5 class="card-title"><i class="bi bi-calendar-event text-success"></i> Dinamika izvođenja</h5>
+                                    <h5 class="card-title"><i class="bi bi-calendar-event text-dark"></i> Dinamika izvođenja</h5>
                                     <p class="card-text small">Upravljajte dinamikom izvođenja radova i verzijama.</p>
                                     <a href="{{ route('dashboard') }}" class="btn btn-sm btn-success">
                                         <i class="bi bi-arrow-right-circle"></i> Projekti
@@ -398,7 +398,7 @@
                         <div class="col-md-6 mb-3">
                             <div class="card h-100 border-info">
                                 <div class="card-body">
-                                    <h5 class="card-title"><i class="bi bi-people-fill text-info"></i> Matrica komunikacije</h5>
+                                    <h5 class="card-title"><i class="bi bi-people-fill text-dark"></i> Matrica komunikacije</h5>
                                     <p class="card-text small">Podešavanje ko prima obaveštenja za svaki projekat.</p>
                                     <a href="{{ route('dashboard') }}" class="btn btn-sm btn-info">
                                         <i class="bi bi-arrow-right-circle"></i> Dashboard
