@@ -17,7 +17,7 @@
 
             <!-- 1.0 Uvod -->
             <div class="card mb-4 shadow-sm">
-                <div class="card-header bg-primary text-white">
+                <div class="card-header bg-warning text-white">
                     <h4 class="mb-0"><i class="bi bi-info-circle"></i> 1. Šta su obaveštenja?</h4>
                 </div>
                 <div class="card-body">
@@ -38,7 +38,7 @@
 
             <!-- 2.0 Vrste obaveštenja -->
             <div class="card mb-4 shadow-sm border-primary">
-                <div class="card-header bg-primary text-white">
+                <div class="card-header bg-warning text-white">
                     <h4 class="mb-0"><i class="bi bi-list-check"></i> 2. Vrste obaveštenja</h4>
                 </div>
                 <div class="card-body">
