@@ -33,7 +33,7 @@ class PlanUgovaranjaController extends Controller
                     $file,
                     $fileName,
                     null,
-                    '1.0 Administracija/1.10 Ponude/1.10.2 Ulazne ponude ( od kooperanata )'
+                    '1.0 Administracija/1.10 Ponude/1.10.1 Odobrene ponude/Podizvođači'
                 );
                 
                 // Izvlači ID iz Google Drive objekta ako je objekat
@@ -57,7 +57,7 @@ class PlanUgovaranjaController extends Controller
                     $file,
                     $fileName,
                     null,
-                    'Ugovorne Ponude/Podizvođači'
+                    '1.0 Administracija/1.10 Ponude/1.10.3 Analiza ponuda/Podizvođači'
                 );
                 
                 // Izvlači ID iz Google Drive objekta ako je objekat
@@ -329,7 +329,7 @@ class PlanUgovaranjaController extends Controller
                     $predlogFile,
                     $fileName,
                     null,
-                    '1.0 Administracija/1.10 Ponude/1.10.2 Ulazne ponude ( od kooperanata )'
+                    '1.0 Administracija/1.04 Ugovori/Podizvođači/Predlog ugovora'
                 );
 
                 // Čuvaj Google Drive file ID umesto imena fajla
@@ -468,15 +468,24 @@ class PlanUgovaranjaController extends Controller
         $originalName = $file->getClientOriginalName();
         $filename = $timestamp . '_' . $originalName;
         
-        // Upload to Google Drive
+        // Upload to Google Drive - različite putanje za različite tipove dokumenata
         $googleAuthController = new GoogleAuthController();
+        
+        // Odredi putanju upload-a na osnovu tipa dokumenta
+        $uploadPath = match($request->type) {
+            'ponuda' => '1.0 Administracija/1.10 Ponude/1.10.2 Ulazne ponude/Podizvođači',
+            'odobrena_ponuda' => '1.0 Administracija/1.10 Ponude/1.10.1 Odobrene ponude/Podizvođači',
+            'analiza' => '1.0 Administracija/1.10 Ponude/1.10.3 Analiza ponuda/Podizvođači',
+            default => '1.0 Administracija/1.04 Ugovori/Podizvođači'
+        };
+        
         $driveFile = $googleAuthController->upload(
             Project::find($plan->project_id),
             new Request(),
             $file,
             $filename,
             null,
-            '1.0 Administracija/1.10 Ponude/1.10.2 Ulazne ponude ( od kooperanata )'
+            $uploadPath
         );
         
         // Extract Google Drive ID from object
