@@ -59,7 +59,7 @@
                 <td class="d-flex flex-wrap gap-2">
                     @if(auth()->user()->hasAnyRole(['admin','superadmin', 'izvrsni direktor', 'tehnicki direktor',
                     'direktor', 'Project Manager', 'Rukovodilac pravne službe']))
-                    <a href="{{ route('ugovor-investitor', $project) }}" class="btn btn-outline-dark btn-sm">
+                    <a href="{{ route('ugovor-investitor.lista', $project->id) }}" class="btn btn-outline-dark btn-sm">
                         <small>Ugovor (investitor)</small></a>
                     @endif
                     <!-- Plan ugovaranja - za Admin, Direktor, Izvršni, Operativni, Rukovodioci i Koordinatori -->
