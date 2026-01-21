@@ -16,7 +16,7 @@ class UgovorInvestitorController extends Controller
     public function lista($projectId)
     {
         $project = Project::findOrFail($projectId);
-        $ugovori = UgovorInvestitor::with(['poslovniPartner', 'aneksi'])
+        $ugovori = UgovorInvestitor::with(['poslovniPartner', 'anexi'])
             ->where('project_id', $projectId)
             ->orderBy('created_at', 'desc')
             ->get();
