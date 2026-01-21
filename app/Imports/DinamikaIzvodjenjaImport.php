@@ -64,47 +64,88 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
         if (!$pozicija_id && !$vrsta_id && !$grupa_id) {
             return null;
         }
-        // Format datuma iz Excela - čuvamo u pocetak_ir, kraj_ir i potpisivanje_ugovora
-        $pocetak_ir = null;
-        $kraj_ir = null;
-        $potpisivanje_ugovora = null;
         
-        if (isset($row['start']) && !empty($row['start'])) {
+        // Format datuma iz Excela
+        // Nova struktura kolona (SRPSKI NAZIVI):
+        // 4. planirani_pocetak (Planirani početak) -> pocetak_ir za Plan i Dinamiku
+        // 5. planirani_kraj (Planirani kraj) -> kraj_ir za Plan i Dinamiku  
+        // 6. datum_ugovaranja (Datum potpisivanja ugovora) -> potpisivanje_ugovora za Plan i Dinamiku
+        // 7. datum_pocetka_radova (Datum početka radova) -> realni_pocetak za Dinamiku
+        // 8. datum_kraja_radova (Datum kraja radova) -> realni_kraj za Dinamiku
+        
+        $pocetak_ir = null;  // Planirani početak
+        $kraj_ir = null;  // Planirani kraj
+        $potpisivanje_ugovora = null;  // Datum potpisivanja ugovora
+        $realni_pocetak = null;  // Datum početka radova
+        $realni_kraj = null;  // Datum kraja radova
+        
+        // Planirani početak (planirani_pocetak)
+        if (isset($row['planirani_pocetak']) && !empty($row['planirani_pocetak'])) {
             try {
-                $startValue = is_numeric($row['start']) ? (int)$row['start'] : strtotime($row['start']);
+                $startValue = is_numeric($row['planirani_pocetak']) ? (int)$row['planirani_pocetak'] : strtotime($row['planirani_pocetak']);
                 if ($startValue) {
-                    $pocetak_ir = is_numeric($row['start']) 
+                    $pocetak_ir = is_numeric($row['planirani_pocetak']) 
                         ? Carbon::createFromTimestamp(strtotime('1900-01-01') + ($startValue - 2) * 86400)->format('Y-m-d')
-                        : Carbon::parse($row['start'])->format('Y-m-d');
+                        : Carbon::parse($row['planirani_pocetak'])->format('Y-m-d');
                 }
             } catch (\Exception $e) {
                 $pocetak_ir = null;
             }
         }
         
-        if (isset($row['finish']) && !empty($row['finish'])) {
+        // Planirani kraj (planirani_kraj)
+        if (isset($row['planirani_kraj']) && !empty($row['planirani_kraj'])) {
             try {
-                $finishValue = is_numeric($row['finish']) ? (int)$row['finish'] : strtotime($row['finish']);
+                $finishValue = is_numeric($row['planirani_kraj']) ? (int)$row['planirani_kraj'] : strtotime($row['planirani_kraj']);
                 if ($finishValue) {
-                    $kraj_ir = is_numeric($row['finish'])
+                    $kraj_ir = is_numeric($row['planirani_kraj'])
                         ? Carbon::createFromTimestamp(strtotime('1900-01-01') + ($finishValue - 2) * 86400)->format('Y-m-d')
-                        : Carbon::parse($row['finish'])->format('Y-m-d');
+                        : Carbon::parse($row['planirani_kraj'])->format('Y-m-d');
                 }
             } catch (\Exception $e) {
                 $kraj_ir = null;
             }
         }
         
-        if (isset($row['contract']) && !empty($row['contract'])) {
+        // Datum potpisivanja ugovora (datum_ugovaranja)
+        if (isset($row['datum_ugovaranja']) && !empty($row['datum_ugovaranja'])) {
             try {
-                $contractValue = is_numeric($row['contract']) ? (int)$row['contract'] : strtotime($row['contract']);
+                $contractValue = is_numeric($row['datum_ugovaranja']) ? (int)$row['datum_ugovaranja'] : strtotime($row['datum_ugovaranja']);
                 if ($contractValue) {
-                    $potpisivanje_ugovora = is_numeric($row['contract'])
+                    $potpisivanje_ugovora = is_numeric($row['datum_ugovaranja'])
                         ? Carbon::createFromTimestamp(strtotime('1900-01-01') + ($contractValue - 2) * 86400)->format('Y-m-d')
-                        : Carbon::parse($row['contract'])->format('Y-m-d');
+                        : Carbon::parse($row['datum_ugovaranja'])->format('Y-m-d');
                 }
             } catch (\Exception $e) {
                 $potpisivanje_ugovora = null;
+            }
+        }
+        
+        // Realni početak radova (datum_pocetka_radova)
+        if (isset($row['datum_pocetka_radova']) && !empty($row['datum_pocetka_radova'])) {
+            try {
+                $realStartValue = is_numeric($row['datum_pocetka_radova']) ? (int)$row['datum_pocetka_radova'] : strtotime($row['datum_pocetka_radova']);
+                if ($realStartValue) {
+                    $realni_pocetak = is_numeric($row['datum_pocetka_radova'])
+                        ? Carbon::createFromTimestamp(strtotime('1900-01-01') + ($realStartValue - 2) * 86400)->format('Y-m-d')
+                        : Carbon::parse($row['datum_pocetka_radova'])->format('Y-m-d');
+                }
+            } catch (\Exception $e) {
+                $realni_pocetak = null;
+            }
+        }
+        
+        // Realni kraj radova (datum_kraja_radova)
+        if (isset($row['datum_kraja_radova']) && !empty($row['datum_kraja_radova'])) {
+            try {
+                $realFinishValue = is_numeric($row['datum_kraja_radova']) ? (int)$row['datum_kraja_radova'] : strtotime($row['datum_kraja_radova']);
+                if ($realFinishValue) {
+                    $realni_kraj = is_numeric($row['datum_kraja_radova'])
+                        ? Carbon::createFromTimestamp(strtotime('1900-01-01') + ($realFinishValue - 2) * 86400)->format('Y-m-d')
+                        : Carbon::parse($row['datum_kraja_radova'])->format('Y-m-d');
+                }
+            } catch (\Exception $e) {
+                $realni_kraj = null;
             }
         }
 
@@ -113,17 +154,19 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
             'tender_id' => $this->extra['tender_id'] ?? null,
             'user_id' => $this->extra['user_id'] ?? null,
             'plan_ugovaranja_id' => $this->extra['plan_ugovaranja_id'] ?? null,
-            'sifra_ugovaranja' => $sifra_ugovaranja,  // First column from Excel
+            'sifra_ugovaranja' => $sifra_ugovaranja,
             'grupa_radova_id' => $grupa_id,
             'vrsta_radova_id' => $vrsta_id,
             'pozicija_radova_id' => $pozicija_id,
-            'opis_radova' => $row['activity'] ?? null,
-            'pocetak_ir' => $pocetak_ir,
-            'kraj_ir' => $kraj_ir,
-            'potpisivanje_ugovora' => $potpisivanje_ugovora,  // Contract date from Excel
-            'napomene' => $row['duration'] ?? null,
-            'planirana_vrednost_radova' => null,
-            'verzija_br' => $this->extra['verzija_br'] ?? 1,  // Koristi verziju direktno iz kontrolera
+            'opis_radova' => $row['opis_aktivnosti'] ?? null,
+            'pocetak_ir' => $pocetak_ir,  // Planirani početak
+            'kraj_ir' => $kraj_ir,  // Planirani kraj
+            'potpisivanje_ugovora' => $potpisivanje_ugovora,  // Datum potpisivanja ugovora
+            'realni_pocetak' => $realni_pocetak,  // Datum početka radova
+            'realni_kraj' => $realni_kraj,  // Datum kraja radova
+            'napomene' => $row['napomene'] ?? null,
+            'planirana_vrednost_radova' => $row['cena'] ?? null,  // Cena
+            'verzija_br' => $this->extra['verzija_br'] ?? 1,
             'import_file_name' => $this->extra['import_file_name'] ?? null,
             'import_file_google_id' => $this->extra['import_file_google_id'] ?? null,
             'import_date' => $this->extra['import_date'] ?? null,

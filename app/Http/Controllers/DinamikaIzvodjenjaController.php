@@ -204,11 +204,14 @@ class DinamikaIzvodjenjaController extends Controller
                     if ($item->opis_radova) {
                         $updateData['opis_radova'] = $item->opis_radova;
                     }
-                    if ($item->vrednost_radova) {
-                        $updateData['vrednost_radova'] = $item->vrednost_radova;
+                    if ($item->planirana_vrednost_radova) {
+                        $updateData['vrednost_radova'] = $item->planirana_vrednost_radova;
                     }
                     if ($item->napomene) {
                         $updateData['napomene'] = $item->napomene;
+                    }
+                    if ($item->potpisivanje_ugovora) {
+                        $updateData['potpisivanje_ugovora'] = $item->potpisivanje_ugovora;
                     }
                     
                     // Plan dobija istu verziju kao dinamika
@@ -232,7 +235,8 @@ class DinamikaIzvodjenjaController extends Controller
                         'opis_radova' => $item->opis_radova,
                         'pocetak_ir' => $item->pocetak_ir,
                         'kraj_ir' => $item->kraj_ir,
-                        'vrednost_radova' => $item->vrednost_radova,
+                        'potpisivanje_ugovora' => $item->potpisivanje_ugovora,
+                        'vrednost_radova' => $item->planirana_vrednost_radova,
                         'napomene' => $item->napomene,
                         // Plan dobija istu verziju kao dinamika
                         'verzija_dinamike_br' => $novaVerzija,
