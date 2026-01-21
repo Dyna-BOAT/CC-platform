@@ -122,6 +122,10 @@ Route::get('/uputstvo/plan-ugovaranja', function () {
     return view('uputstvo.plan-ugovaranja');
 })->middleware(['auth'])->name('uputstvo.plan-ugovaranja');
 
+Route::get('/uputstvo/obavestenja', function () {
+    return view('uputstvo.obavestenja');
+})->middleware(['auth'])->name('uputstvo.obavestenja');
+
 Route::get('/', function () {
     return view('welcome');
 });
