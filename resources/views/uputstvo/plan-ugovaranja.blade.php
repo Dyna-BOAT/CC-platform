@@ -114,7 +114,12 @@
                                         <tr>
                                             <td><strong>Pozicija radova</strong></td>
                                             <td><span class="badge bg-warning">Opciono</span></td>
-                                            <td>Najdetaljniji nivo</td>
+                                            <td>Detaljniji nivo klasifikacije</td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>Podpozicija radova</strong></td>
+                                            <td><span class="badge bg-warning">Opciono</span></td>
+                                            <td>Najdetaljniji nivo klasifikacije</td>
                                         </tr>
                                         <tr>
                                             <td><strong>Vrednost radova</strong></td>

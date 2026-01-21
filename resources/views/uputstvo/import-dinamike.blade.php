@@ -318,7 +318,7 @@
                                     <strong>Pokreni import</strong>
                                     <ul class="mt-2">
                                         <li>Klikni na dugme <span class="badge bg-success">📥 Importuj Excel</span></li>
-                                        <li>Izaberi pripravljeni Excel fajl</li>
+                                        <li>Izaberi pripremljeni Excel fajl</li>
                                         <li>Klikni <span class="badge bg-primary">Upload</span></li>
                                     </ul>
                                 </li>
