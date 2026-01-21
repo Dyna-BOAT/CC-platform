@@ -362,6 +362,7 @@ class DinamikaIzvodjenjaController extends Controller
             }
 
             // Send notifications
+            \Log::info("Starting to send version confirmed notifications", ['project_id' => $projectId, 'verzija' => $verzija]);
             $this->sendVersionConfirmedNotifications($projectId, $verzija);
 
             return redirect()
@@ -394,6 +395,9 @@ class DinamikaIzvodjenjaController extends Controller
 
         if ($koordinator && $koordinator->user) {
             $recipients->push($koordinator->user);
+            \Log::info("Notification: Adding Koordinator", ['user' => $koordinator->user->name]);
+        } else {
+            \Log::warning("Notification: Koordinator not found for project {$projectId}");
         }
 
         // 2. Nađi planera iz matrice komunikacije
@@ -410,19 +414,30 @@ class DinamikaIzvodjenjaController extends Controller
 
         if ($planer && $planer->user) {
             $recipients->push($planer->user);
+            \Log::info("Notification: Adding Planer", ['user' => $planer->user->name]);
+        } else {
+            \Log::warning("Notification: Planer not found for project {$projectId}");
         }
 
         // Remove duplicates
         $recipients = $recipients->unique('id');
 
+        \Log::info("Notification: Total recipients", ['count' => $recipients->count()]);
+
         // Send notification to each recipient
         foreach ($recipients as $user) {
-            $user->notify(new \App\Notifications\DinamikaVersionConfirmed(
-                $project, 
-                $verzija, 
-                $dinamikaCount, 
-                $potvrdioUser
-            ));
+            try {
+                $user->notify(new \App\Notifications\DinamikaVersionConfirmed(
+                    $project, 
+                    $verzija, 
+                    $dinamikaCount, 
+                    $potvrdioUser
+                ));
+                \Log::info("Notification sent successfully", ['user' => $user->name]);
+            } catch (\Exception $e) {
+                \Log::error("Notification failed", ['user' => $user->name, 'error' => $e->getMessage()]);
+            }
+        }
         }
     }
 
