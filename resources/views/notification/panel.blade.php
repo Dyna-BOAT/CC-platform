@@ -4,7 +4,12 @@
 @section('content')
 <div class="container mt-5" style="background-color:whitesmoke; padding:20px; border-radius:10px;">
     <div class="d-flex justify-content-between align-items-center mb-4">
-        <h2 class="fw-bold text-blue">📬 Obaveštenja {{ $notifications->count() ?? '' }} </h2>
+        <div class="d-flex align-items-center gap-3">
+            <h2 class="fw-bold text-blue mb-0">📬 Obaveštenja {{ $notifications->count() ?? '' }} </h2>
+            <a href="{{ route('uputstvo.obavestenja') }}" class="btn btn-outline-primary btn-sm" title="Uputstvo za obaveštenja">
+                <i class="bi bi-question-circle"></i> Uputstvo
+            </a>
+        </div>
         <form method="POST" action="{{ route('notifications.markAllRead') }}">
             @csrf
             <button type="submit" class="btn btn-white btn-outline-dark btn-sm">
