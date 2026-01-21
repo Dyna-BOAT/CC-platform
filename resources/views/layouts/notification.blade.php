@@ -84,7 +84,7 @@
                     <span class="badge bg-danger rounded-pill">Novo</span>
                     <form method="POST" action="{{ route('notifications.markAsRead', $notification->id) }}" class="m-0">
                         @csrf
-                        <button type="submit" class="btn btn-sm btn-outline-warning" title="Označi kao pročitano" data-bs-toggle="tooltip">
+                        <button type="submit" class="btn btn-sm btn-warning" title="Označi kao pročitano" data-bs-toggle="tooltip">
                             <i class="bi bi-check2"></i>
                         </button>
                     </form>
