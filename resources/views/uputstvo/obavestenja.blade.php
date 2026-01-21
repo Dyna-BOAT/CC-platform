@@ -17,7 +17,7 @@
 
             <!-- 1.0 Uvod -->
             <div class="card mb-4 shadow-sm">
-                <div class="card-header bg-warning text-white">
+                <div class="card-header bg-warning">
                     <h4 class="mb-0"><i class="bi bi-info-circle"></i> 1. Šta su obaveštenja?</h4>
                 </div>
                 <div class="card-body">
@@ -38,7 +38,7 @@
 
             <!-- 2.0 Vrste obaveštenja -->
             <div class="card mb-4 shadow-sm border-primary">
-                <div class="card-header bg-warning text-white">
+                <div class="card-header bg-warning">
                     <h4 class="mb-0"><i class="bi bi-list-check"></i> 2. Vrste obaveštenja</h4>
                 </div>
                 <div class="card-body">
@@ -117,7 +117,7 @@
 
             <!-- 4.0 Kako pregledati obaveštenja -->
             <div class="card mb-4 shadow-sm">
-                <div class="card-header bg-info text-white">
+                <div class="card-header bg-warning">
                     <h4 class="mb-0"><i class="bi bi-eye"></i> 4. Pregled obaveštenja</h4>
                 </div>
                 <div class="card-body">
@@ -152,7 +152,7 @@
 
             <!-- 5.0 Email obaveštenja -->
             <div class="card mb-4 shadow-sm border-warning">
-                <div class="card-header bg-warning text-dark">
+                <div class="card-header bg-warning">
                     <h4 class="mb-0"><i class="bi bi-envelope"></i> 5. Email obaveštenja</h4>
                 </div>
                 <div class="card-body">
@@ -236,7 +236,7 @@
 
             <!-- 8.0 Česta pitanja -->
             <div class="card mb-4 shadow-sm">
-                <div class="card-header bg-info text-white">
+                <div class="card-header bg-warning">
                     <h4 class="mb-0"><i class="bi bi-question-circle"></i> 8. Česta pitanja (FAQ)</h4>
                 </div>
                 <div class="card-body">
