@@ -84,12 +84,11 @@
 
                     <div class="mb-2">
                         <label>Valuta plaćanja</label>
-                        <select name="ugovor[valuta_placanja]" class="form-control">
-                            <option value="">-- Izaberi --</option>
-                            <option value="RSD" {{ ($ugovor?->valuta_placanja ?? '') == 'RSD' ? 'selected' : '' }}>RSD</option>
-                            <option value="EUR" {{ ($ugovor?->valuta_placanja ?? '') == 'EUR' ? 'selected' : '' }}>EUR</option>
-                            <option value="USD" {{ ($ugovor?->valuta_placanja ?? '') == 'USD' ? 'selected' : '' }}>USD</option>
-                        </select>
+                        <input type="text"
+                            name="ugovor[valuta_placanja]"
+                            value="{{ $ugovor?->valuta_placanja ?? '' }}"
+                            class="form-control"
+                            placeholder="npr. Avansno, 30 dana, itd.">
                     </div>
 
                     <div class="mb-2">

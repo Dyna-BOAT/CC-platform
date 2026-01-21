@@ -361,7 +361,14 @@ class PlanUgovaranjaController extends Controller
                     $kooperantName = $itemData['kooperant'] ?? null;
 
                     if ($kooperantName) {
+                        // Pokušaj pronaći partnera - prvo tačno poklapanje, zatim LIKE
                         $partner = PoslovniPartner::where('naziv', $kooperantName)->first();
+                        
+                        if (!$partner) {
+                            // Ako nema tačnog poklapanja, pokušaj LIKE pretragu
+                            $partner = PoslovniPartner::where('naziv', 'like', "%{$kooperantName}%")->first();
+                        }
+                        
                         if ($partner) {
                             $ugovorRecord = UgovorPodizvodjac::updateOrCreate(
                                 [
@@ -382,10 +389,12 @@ class PlanUgovaranjaController extends Controller
                             ]);
                         } else {
                             Log::warning("Kooperant '{$kooperantName}' ne postoji u bazi poslovnih partnera za plan {$plan->id}");
-                            return redirect()->back()->with('error', "Kooperant '{$kooperantName}' ne postoji u bazi!");
+                            // Ne prekidaj proces, uploaduj fajl ali obavesti korisnika
+                            return redirect()->back()->with('warning', "Ugovor je uploadovan na Google Drive, ali kooperant '{$kooperantName}' ne postoji u bazi poslovnih partnera! Molimo dodajte partnera ili ispravite naziv.");
                         }
                     } else {
-                        Log::warning("Upload ugovora za plan {$plan->id} - kooperant nije definisan u itemData");
+                        Log::warning("Upload ugovora za plan {$plan->id} - kooperant nije definisan");
+                        return redirect()->back()->with('warning', 'Ugovor je uploadovan, ali morate definisati kooperanta u polju "Kooperant" da bi se ugovor prikazao!');
                         return redirect()->back()->with('error', 'Morate uneti kooperanta pre upload-a ugovora!');
                     }
                 } catch (\Exception $e) {
