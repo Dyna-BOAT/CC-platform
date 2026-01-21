@@ -17,37 +17,40 @@ class DinamikaTemplateExport implements FromArray, WithHeadings, WithStyles, Wit
         // Primer podataka - korisnik može obrisati ove redove ili dodati svoje
         return [
             [
-                'PU-001',           // sifra_ugovaranja
-                'D-001',            // sifra
-                'Priprema terena',  // activity
-                '1.2.2026',         // start
-                '15.2.2026',        // finish
-                '10.1.2026',        // contract
-                14,                 // duration
-                150000.00,          // cost
-                'Primer aktivnosti' // napomene
+                '1.1.0.',                      // sifra_ugovaranja
+                '1.1.0.',                      // sifra
+                'Geodetski radovi',            // opis_aktivnosti
+                '1.5.2026',                    // planirani_pocetak
+                '7.5.2026',                    // planirani_kraj
+                '15.4.2026',                   // datum_ugovaranja
+                '2.5.2026',                    // datum_pocetka_radova
+                '6.5.2026',                    // datum_kraja_radova
+                50000.00,                      // cena
+                ''                             // napomene
             ],
             [
-                'PU-001',
-                'D-002',
-                'Iskop temelja',
-                '16.2.2026',
-                '28.2.2026',
-                '10.1.2026',
-                12,
-                250000.00,
+                '',
+                '1.1.1.',
+                'Snimanje građevinskih osa',
+                '2.5.2026',
+                '4.5.2026',
+                '',
+                '2.5.2026',
+                '4.5.2026',
+                25000.00,
+                'Rano ujutro'
+            ],
+            [
+                '',
+                '1.1.2.',
+                'Elaborat',
+                '3.5.2026',
+                '6.5.2026',
+                '',
+                '3.5.2026',
+                '6.5.2026',
+                25000.00,
                 ''
-            ],
-            [
-                'PU-002',
-                'D-003',
-                'Betonski radovi',
-                '1.3.2026',
-                '20.3.2026',
-                '15.1.2026',
-                19,
-                500000.00,
-                'Potreban kvalitetan beton'
             ],
         ];
     }
@@ -57,12 +60,13 @@ class DinamikaTemplateExport implements FromArray, WithHeadings, WithStyles, Wit
         return [
             'sifra_ugovaranja',
             'sifra',
-            'activity',
-            'start',
-            'finish',
-            'contract',
-            'duration',
-            'cost',
+            'opis_aktivnosti',
+            'planirani_pocetak',
+            'planirani_kraj',
+            'datum_ugovaranja',
+            'datum_pocetka_radova',
+            'datum_kraja_radova',
+            'cena',
             'napomene'
         ];
     }
