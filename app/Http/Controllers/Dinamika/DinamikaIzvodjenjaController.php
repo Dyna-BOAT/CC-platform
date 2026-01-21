@@ -384,6 +384,81 @@ class DinamikaIzvodjenjaController extends Controller
             ->count();
         $potvrdioUser = auth()->user();
 
+        // Detektuj izmene između prethodne i trenutne verzije
+        $izmene = [];
+        $prethodnaVerzija = $verzija - 1;
+        
+        if ($prethodnaVerzija > 0) {
+            $trenutneStavke = DinamikaIzvodjenja::where('project_id', $projectId)
+                ->where('verzija_br', $verzija)
+                ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova'])
+                ->get()
+                ->keyBy('id');
+
+            $prethodneStavke = DinamikaIzvodjenja::where('project_id', $projectId)
+                ->where('verzija_br', $prethodnaVerzija)
+                ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova'])
+                ->get()
+                ->keyBy(function($stavka) {
+                    return $stavka->opis_radova . '_' . ($stavka->grupa_radova_id ?? '') . '_' . ($stavka->vrsta_radova_id ?? '') . '_' . ($stavka->pozicija_radova_id ?? '');
+                });
+
+            foreach ($trenutneStavke as $stavka) {
+                $key = $stavka->opis_radova . '_' . ($stavka->grupa_radova_id ?? '') . '_' . ($stavka->vrsta_radova_id ?? '') . '_' . ($stavka->pozicija_radova_id ?? '');
+                $prethodna = $prethodneStavke->get($key);
+
+                if (!$prethodna) {
+                    // Nova stavka
+                    $izmene[] = [
+                        'tip' => 'nova',
+                        'opis' => $stavka->opis_radova,
+                        'izmena' => 'Nova stavka dodata u dinamiku'
+                    ];
+                } else {
+                    // Proveri izmene
+                    $promene = [];
+                    
+                    if ($stavka->pocetak_ir != $prethodna->pocetak_ir) {
+                        $promene[] = 'Planirani početak: ' . ($prethodna->pocetak_ir ? $prethodna->pocetak_ir->format('d.m.Y') : '-') . ' → ' . ($stavka->pocetak_ir ? $stavka->pocetak_ir->format('d.m.Y') : '-');
+                    }
+                    
+                    if ($stavka->kraj_ir != $prethodna->kraj_ir) {
+                        $promene[] = 'Planirani kraj: ' . ($prethodna->kraj_ir ? $prethodna->kraj_ir->format('d.m.Y') : '-') . ' → ' . ($stavka->kraj_ir ? $stavka->kraj_ir->format('d.m.Y') : '-');
+                    }
+                    
+                    if ($stavka->realni_pocetak != $prethodna->realni_pocetak) {
+                        $promene[] = 'Realni početak: ' . ($prethodna->realni_pocetak ? $prethodna->realni_pocetak->format('d.m.Y') : '-') . ' → ' . ($stavka->realni_pocetak ? $stavka->realni_pocetak->format('d.m.Y') : '-');
+                    }
+                    
+                    if ($stavka->realni_kraj != $prethodna->realni_kraj) {
+                        $promene[] = 'Realni kraj: ' . ($prethodna->realni_kraj ? $prethodna->realni_kraj->format('d.m.Y') : '-') . ' → ' . ($stavka->realni_kraj ? $stavka->realni_kraj->format('d.m.Y') : '-');
+                    }
+
+                    if (!empty($promene)) {
+                        $izmene[] = [
+                            'tip' => 'izmenjena',
+                            'opis' => $stavka->opis_radova,
+                            'izmena' => implode(', ', $promene)
+                        ];
+                    }
+                }
+            }
+        } else {
+            // Prva verzija - sve su nove stavke
+            $stavke = DinamikaIzvodjenja::where('project_id', $projectId)
+                ->where('verzija_br', $verzija)
+                ->limit(10)
+                ->get();
+            
+            foreach ($stavke as $stavka) {
+                $izmene[] = [
+                    'tip' => 'nova',
+                    'opis' => $stavka->opis_radova,
+                    'izmena' => 'Nova stavka u prvoj verziji dinamike'
+                ];
+            }
+        }
+
         $recipients = collect();
 
         // 1. Nađi koordinatora projekta iz matrice komunikacije
@@ -432,7 +507,7 @@ class DinamikaIzvodjenjaController extends Controller
         // Remove duplicates
         $recipients = $recipients->unique('id');
 
-        \Log::info("Notification: Total recipients", ['count' => $recipients->count()]);
+        \Log::info("Notification: Total recipients", ['count' => $recipients->count(), 'izmene_count' => count($izmene)]);
 
         // Send notification to each recipient
         foreach ($recipients as $user) {
@@ -441,7 +516,8 @@ class DinamikaIzvodjenjaController extends Controller
                     $project, 
                     $verzija, 
                     $dinamikaCount, 
-                    $potvrdioUser
+                    $potvrdioUser,
+                    $izmene
                 ));
                 \Log::info("Notification sent successfully", ['user' => $user->name]);
             } catch (\Exception $e) {

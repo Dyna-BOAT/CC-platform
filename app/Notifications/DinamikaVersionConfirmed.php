@@ -16,13 +16,15 @@ class DinamikaVersionConfirmed extends Notification
     protected $verzija;
     protected $dinamikaCount;
     protected $potvrdioUser;
+    protected $izmene;
 
-    public function __construct(Project $project, int $verzija, int $dinamikaCount, $potvrdioUser)
+    public function __construct(Project $project, int $verzija, int $dinamikaCount, $potvrdioUser, $izmene = [])
     {
         $this->project = $project;
         $this->verzija = $verzija;
         $this->dinamikaCount = $dinamikaCount;
         $this->potvrdioUser = $potvrdioUser;
+        $this->izmene = $izmene;
     }
 
     public function via($notifiable)
@@ -32,8 +34,10 @@ class DinamikaVersionConfirmed extends Notification
 
     public function toArray($notifiable)
     {
-        return [
+        $data = [
             'type' => 'dinamika_version_confirmed',
+            'title' => 'Potvrđena verzija ' . $this->verzija . ' dinamike izvođenja',
+            'message' => 'Projekat: ' . $this->project->name,
             'project_id' => $this->project->id,
             'project_name' => $this->project->name,
             'verzija' => $this->verzija,
@@ -43,19 +47,41 @@ class DinamikaVersionConfirmed extends Notification
             'confirmed_at' => now()->toDateTimeString(),
             'url' => route('dinamika.manage', ['project' => $this->project->id, 'verzija' => $this->verzija]),
         ];
+
+        // Dodaj informacije o izmenama ako postoje
+        if (!empty($this->izmene)) {
+            $data['izmene'] = $this->izmene;
+            $data['izmene_count'] = count($this->izmene);
+        }
+
+        return $data;
     }
 
     public function toMail($notifiable)
     {
-        return (new MailMessage)
+        $mail = (new MailMessage)
             ->subject("Potvrđena verzija {$this->verzija} dinamike izvođenja - {$this->project->name}")
             ->greeting("Zdravo {$notifiable->name}!")
             ->line("Potvrđena je nova verzija dinamike izvođenja za projekat **{$this->project->name}**.")
             ->line("**Verzija:** {$this->verzija}")
             ->line("**Broj stavki:** {$this->dinamikaCount}")
             ->line("**Potvrdio:** {$this->potvrdioUser->name}")
-            ->line("**Datum potvrde:** " . now()->format('d.m.Y H:i'))
-            ->action('Pogledaj dinamiku', route('dinamika.manage', ['project' => $this->project->id, 'verzija' => $this->verzija]))
+            ->line("**Datum potvrde:** " . now()->format('d.m.Y H:i'));
+
+        // Dodaj informacije o izmenama
+        if (!empty($this->izmene)) {
+            $mail->line("**Izmenjeno stavki:** " . count($this->izmene));
+            foreach (array_slice($this->izmene, 0, 5) as $izmena) {
+                $mail->line("• {$izmena['opis']} - {$izmena['izmena']}");
+            }
+            if (count($this->izmene) > 5) {
+                $mail->line("... i još " . (count($this->izmene) - 5) . " stavki");
+            }
+        }
+
+        $mail->action('Pogledaj dinamiku', route('dinamika.manage', ['project' => $this->project->id, 'verzija' => $this->verzija]))
             ->line('Molimo vas da pregledate izmene i ažurirate plan ugovaranja ako je potrebno.');
+
+        return $mail;
     }
 }

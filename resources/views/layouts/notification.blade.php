@@ -21,17 +21,33 @@
         </h6>
 
         @forelse($notifications as $notification)
-        <a href="#"
+        <a href="{{ $notification->data['url'] ?? '#' }}"
             class="list-group-item list-group-item-action {{ $notification->read_at ? 'bg-light' : 'bg-white' }}">
             <div class="d-flex justify-content-between align-items-center">
-                <div>
+                <div class="flex-grow-1">
                     <h6 class="mb-1 text-dark fw-semibold">
-                        {{ $notification->data['project'] ?? 'Nepoznati projekat' }}
+                        {{ $notification->data['title'] ?? 'Nova notifikacija' }}
                     </h6>
-                    <p class="mb-1 text-muted">
-                        {{ $notification->data['grupa_radova'] ?? 'Nova notifikacija' }}
+                    <p class="mb-1 text-muted small">
+                        {{ $notification->data['message'] ?? '' }}
                     </p>
-                    <small class="text-secondary">
+                    @if(!empty($notification->data['izmene']) && count($notification->data['izmene']) > 0)
+                    <div class="mt-2">
+                        <small class="text-info d-block mb-1"><strong>Izmene ({{ $notification->data['izmene_count'] ?? count($notification->data['izmene']) }}):</strong></small>
+                        <ul class="mb-0 ps-3 small text-secondary" style="max-height: 100px; overflow-y: auto;">
+                            @foreach(array_slice($notification->data['izmene'], 0, 3) as $izmena)
+                            <li>
+                                <strong>{{ $izmena['opis'] ?? '' }}</strong><br>
+                                <span class="text-muted">{{ $izmena['izmena'] ?? '' }}</span>
+                            </li>
+                            @endforeach
+                            @if(count($notification->data['izmene']) > 3)
+                            <li class="text-muted fst-italic">... i još {{ count($notification->data['izmene']) - 3 }} izmena</li>
+                            @endif
+                        </ul>
+                    </div>
+                    @endif
+                    <small class="text-secondary mt-2 d-block">
                         📅 {{ $notification->created_at->diffForHumans() }}
                     </small>
                 </div>

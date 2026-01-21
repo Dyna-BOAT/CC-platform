@@ -73,12 +73,13 @@
                         <div class="modal-body">
                             <p>Da li ste sigurni da želite da potvrdite verziju <strong>{{ $verzija }}</strong>?</p>
                             <p class="text-muted">Nakon potvrde, verzija postaje finalna i ne može se više menjati.</p>
-                            <div class="form-check mt-3">
-                                <input class="form-check-input" type="checkbox" name="update_plan_ugovaranja" id="confirmUpdatePlanCheck" value="1" checked>
-                                <label class="form-check-label" for="confirmUpdatePlanCheck">
-                                    <strong>Ažuriraj Plan Ugovaranja</strong> sa datumima i napomenama iz dinamike
-                                </label>
-                                <small class="d-block text-muted mt-1">Automatski će sinhronizovati pocetak_ir, kraj_ir i napomene u povezanim stavkama plana ugovaranja.</small>
+                            <div class="alert alert-info mt-3">
+                                <i class="bi bi-info-circle"></i> <strong>Obaveštenja će biti poslata:</strong>
+                                <ul class="mb-0 mt-2">
+                                    <li>Koordinatoru projekta</li>
+                                    <li>Planeru</li>
+                                    <li>Admin/Superadmin korisnicima</li>
+                                </ul>
                             </div>
                         </div>
                         <div class="modal-footer">
