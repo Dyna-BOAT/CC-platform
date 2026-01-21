@@ -16,8 +16,7 @@
     @if($notifications->count() > 0)
     <div class="list-group shadow-sm rounded-3">
         @foreach($notifications as $notification)
-        <div class="list-group-item {{ $notification->read_at ? 'bg-light' : 'bg-white' }}"
-            style="cursor:pointer;">
+        <div class="list-group-item {{ $notification->read_at ? 'bg-light' : 'bg-white' }}">
             <div class="d-flex justify-content-between align-items-start">
                 <a href="{{ $notification->data['url'] ?? route('notifications.show', $notification->id) }}" class="text-decoration-none text-dark flex-grow-1">
                     <div class="d-flex align-items-center gap-2 mb-2">
@@ -96,14 +95,20 @@
                     </small>
                 </a>
 
-                <div class="d-flex align-items-center gap-2 ms-3">
+                <div class="d-flex flex-column align-items-center gap-2 ms-3">
                     @if(!$notification->read_at)
-                    <span class="badge bg-danger rounded-pill">Novo</span>
+                    <span class="badge bg-danger rounded-pill mb-2">Novo</span>
+                    <form method="POST" action="{{ route('notifications.markAsRead', $notification->id) }}">
+                        @csrf
+                        <button type="submit" class="btn btn-success btn-sm" title="Označi kao pročitano">
+                            <i class="bi bi-check2-circle"></i> Pročitano
+                        </button>
+                    </form>
                     @else
                     <form method="POST" action="{{ route('notifications.markAsUnread', $notification->id) }}">
                         @csrf
-                        <button type="submit" class="btn btn-outline-danger btn-sm">
-                            Označi kao nepročitano
+                        <button type="submit" class="btn btn-outline-secondary btn-sm" title="Označi kao nepročitano">
+                            <i class="bi bi-envelope"></i> Nepročitano
                         </button>
                     </form>
                     @endif
