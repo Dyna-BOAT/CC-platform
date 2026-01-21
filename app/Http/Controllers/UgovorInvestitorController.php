@@ -10,6 +10,49 @@ use Illuminate\Http\Request;
 
 class UgovorInvestitorController extends Controller
 {
+    /**
+     * Lista svih ugovora za projekat
+     */
+    public function lista($projectId)
+    {
+        $project = Project::findOrFail($projectId);
+        $ugovori = UgovorInvestitor::with(['poslovniPartner', 'aneksi'])
+            ->where('project_id', $projectId)
+            ->orderBy('created_at', 'desc')
+            ->get();
+
+        return view('projects.investitor-lista', compact('project', 'ugovori'));
+    }
+
+    /**
+     * Forma za kreiranje novog ugovora
+     */
+    public function create($projectId)
+    {
+        $project = Project::findOrFail($projectId);
+        $ugovor = null;
+        $grupe = GrupaRadova::all();
+        $vrsta = VrstaRadova::all();
+
+        return view('projects.investitor', compact('project', 'ugovor', 'projectId', 'grupe', 'vrsta'));
+    }
+
+    /**
+     * Forma za izmenu postojećeg ugovora
+     */
+    public function edit($projectId, $ugovorId)
+    {
+        $project = Project::findOrFail($projectId);
+        $ugovor = UgovorInvestitor::with('poslovniPartner')->findOrFail($ugovorId);
+        $grupe = GrupaRadova::all();
+        $vrsta = VrstaRadova::all();
+
+        return view('projects.investitor', compact('project', 'ugovor', 'projectId', 'grupe', 'vrsta'));
+    }
+
+    /**
+     * LEGACY: Stari pristup - prikazuje prvi ugovor ili kreira novi
+     */
     public function index($projectId)
     {
         $project = Project::with('ugovorInvestitora')->find($projectId);
@@ -22,16 +65,22 @@ class UgovorInvestitorController extends Controller
         return view('projects.investitor', compact('project', 'ugovor', 'projectId', 'grupe', 'vrsta'));
     }
 
-    public function update(Request $request, $projectId)
+    public function update(Request $request, $projectId, $ugovorId = null)
     {
-        $ugovor = UgovorInvestitor::firstOrNew([
-            'project_id' => $projectId
-        ]);
+        // Ako je $ugovorId null, kreiraj novi
+        if ($ugovorId) {
+            $ugovor = UgovorInvestitor::findOrFail($ugovorId);
+        } else {
+            $ugovor = new UgovorInvestitor();
+            $ugovor->project_id = $projectId;
+        }
+        
         $ugovor->fill([
             'poslovni_partner_id' => $request->input('ugovor.poslovni_partner_id'),
             'vrednost_ugovora'    => $request->input('ugovor.vrednost_ugovora'),
             'predmet_ugovora'     => $request->input('ugovor.predmet_ugovora'),
             'uslovi_placanja'     => $request->input('ugovor.uslovi_placanja'),
+            'valuta'              => $request->input('ugovor.valuta'),
             'pocetak'             => $request->input('ugovor.pocetak'),
             'kraj'                => $request->input('ugovor.kraj'),
             'valuta_placanja'     => $request->input('ugovor.valuta_placanja'),
@@ -67,7 +116,30 @@ class UgovorInvestitorController extends Controller
         }
         $ugovor->grupeRadova()->sync($syncData);
 
-        return redirect()->back()->with('success', 'Ugovor uspešno sačuvan.');
+        $message = $ugovorId ? 'Ugovor uspešno ažuriran.' : 'Novi ugovor uspešno kreiran.';
+        return redirect()->route('ugovor-investitor.lista', $projectId)->with('success', $message);
+    }
+
+    /**
+     * Obriši ugovor
+     */
+    public function delete($projectId, $ugovorId)
+    {
+        $ugovor = UgovorInvestitor::findOrFail($ugovorId);
+        $ugovor->delete();
+
+        return redirect()->route('ugovor-investitor.lista', $projectId)->with('success', 'Ugovor uspešno obrisan.');
+    }
+
+    /**
+     * Prikaži anekse za ugovor
+     */
+    public function aneksi($projectId, $ugovorId)
+    {
+        $project = Project::findOrFail($projectId);
+        $ugovor = UgovorInvestitor::with(['aneksi', 'poslovniPartner'])->findOrFail($ugovorId);
+
+        return view('projects.investitor-aneksi', compact('project', 'ugovor'));
     }
 
     public function updateAnex(Request $request, $ugovorId)

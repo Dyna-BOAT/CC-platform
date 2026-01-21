@@ -3,26 +3,29 @@
 
 @section('content')
 <div class="container">
-    <h5>Ugovor - Investitor – projekat: #{{ $projectId }}</h5>
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5>{{ $ugovor ? 'Izmeni' : 'Novi' }} ugovor - Investitor – projekat: {{ $project->name }}</h5>
+        <a href="{{ route('ugovor-investitor.lista', $projectId) }}" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-arrow-left"></i> Nazad na listu
+        </a>
+    </div>
 
     <form method="POST"
-        action="{{ route('ugovor-investitor.update', $projectId) }}"
+        action="{{ route('ugovor-investitor.update', ['projectID' => $projectId, 'ugovorId' => $ugovor->id ?? null]) }}"
         enctype="multipart/form-data">
         @csrf
         <div class="d-flex justify-content-between align-items-center mb-3 sticky-top bg-white py-2"
             style="z-index: 100; border-bottom: 1px solid #eee;">
             <div class="mt-4">
-                <button
-                    class="btn btn-sm btn-primary">
+                <button class="btn btn-sm btn-primary">
                     💾 Sačuvaj
                 </button>
-                <!-- <button class="btn btn-primary">Sačuvaj ugovor</button> -->
             </div>
             <div class="d-flex gap-2">
                 @if($ugovor)
-                <a href="{{ route('anex-ugovor-investitor', $project->id) }}"
-                    class="btn btn-sm btn-outline-primary mb-3">
-                    ➕ Aneks dodaj / Uredi aneks ugovora
+                <a href="{{ route('ugovor-investitor.aneksi', ['projectID' => $projectId, 'ugovorId' => $ugovor->id]) }}"
+                    class="btn btn-sm btn-outline-warning mb-3">
+                    <i class="bi bi-file-plus"></i> Aneksi ({{ $ugovor->aneksi->count() ?? 0 }})
                 </a>
                 @endif
             </div>
