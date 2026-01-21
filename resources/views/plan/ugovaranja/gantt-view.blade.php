@@ -365,7 +365,7 @@
             </div>
             
             <!-- Napomene -->
-            <div class="alert alert-info mt-4">
+            <div class="alert alert-warning mt-4">
                 <h6><i class="bi bi-info-circle"></i> <strong>Napomene:</strong></h6>
                 <ul class="mb-0">
                     <li><strong>PLANIRANO:</strong> Prikazuje datume iz poslednje importovane Excel dinamike izvođenja</li>

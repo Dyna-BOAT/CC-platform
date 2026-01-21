@@ -40,7 +40,7 @@
                     </div>
                     @if(!empty($notification->data['izmene']) && count($notification->data['izmene']) > 0)
                     <div class="mt-2">
-                        <small class="text-info d-block mb-2"><strong>📋 Izmene ({{ $notification->data['izmene_count'] ?? count($notification->data['izmene']) }}):</strong></small>
+                        <small class="text-warning d-block mb-2"><strong>📋 Izmene ({{ $notification->data['izmene_count'] ?? count($notification->data['izmene']) }}):</strong></small>
                         @if(count($notification->data['izmene']) > 1)
                         <div class="table-responsive" style="max-height: 150px; overflow-y: auto;">
                             <table class="table table-sm table-bordered small mb-0">

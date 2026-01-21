@@ -43,7 +43,7 @@
                     
                     @if(!empty($notification->data['izmene']) && count($notification->data['izmene']) > 0)
                     <div class="mt-2 p-3 bg-light rounded">
-                        <small class="text-info d-block mb-2"><strong>📋 Izmene ({{ $notification->data['izmene_count'] ?? count($notification->data['izmene']) }}):</strong></small>
+                        <small class="text-warning d-block mb-2"><strong>📋 Izmene ({{ $notification->data['izmene_count'] ?? count($notification->data['izmene']) }}):</strong></small>
                         @if(count($notification->data['izmene']) > 1)
                         <div class="table-responsive">
                             <table class="table table-sm table-bordered table-hover small mb-0 bg-white">
@@ -61,7 +61,7 @@
                                             @if($izmena['tip'] == 'nova')
                                             <span class="badge bg-success" title="Nova stavka">N</span>
                                             @else
-                                            <span class="badge bg-info" title="Izmenjena stavka">I</span>
+                                            <span class="badge bg-warning text-dark" title="Izmenjena stavka">I</span>
                                             @endif
                                         </td>
                                         <td class="fw-semibold">{{ $izmena['opis'] ?? '' }}</td>
@@ -79,7 +79,7 @@
                             @if($notification->data['izmene'][0]['tip'] == 'nova')
                             <span class="badge bg-success me-2">Nova</span>
                             @else
-                            <span class="badge bg-info me-2">Izmenjena</span>
+                            <span class="badge bg-warning text-dark me-2">Izmenjena</span>
                             @endif
                             <strong>{{ $notification->data['izmene'][0]['opis'] ?? '' }}</strong><br>
                             <span class="text-secondary small mt-1 d-block">{{ $notification->data['izmene'][0]['izmena'] ?? '' }}</span>
