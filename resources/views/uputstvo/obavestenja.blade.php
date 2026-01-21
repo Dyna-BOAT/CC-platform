@@ -86,6 +86,11 @@
                     <div class="alert alert-secondary">
                         <i class="bi bi-info-circle"></i> <em>Obaveštenja za ulazne i izlazne račune će biti dostupna uskoro.</em>
                     </div>
+
+                    <h5 class="text-dark mt-4"><i class="bi bi-cash-stack"></i> 2.4 Nabavka</h5>
+                    <div class="alert alert-secondary">
+                        <i class="bi bi-info-circle"></i> <em>Obaveštenja za nabavke materijala će biti dostupna uskoro.</em>
+                    </div>
                 </div>
             </div>
 
