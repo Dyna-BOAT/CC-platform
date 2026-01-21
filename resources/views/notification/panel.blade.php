@@ -100,14 +100,14 @@
                     <span class="badge bg-danger rounded-pill mb-2">Novo</span>
                     <form method="POST" action="{{ route('notifications.markAsRead', $notification->id) }}">
                         @csrf
-                        <button type="submit" class="btn btn-success btn-sm" title="Označi kao pročitano">
+                        <button type="submit" class="btn btn-outline-warning btn-sm" title="Označi kao pročitano">
                             <i class="bi bi-check2-circle"></i> Pročitano
                         </button>
                     </form>
                     @else
                     <form method="POST" action="{{ route('notifications.markAsUnread', $notification->id) }}">
                         @csrf
-                        <button type="submit" class="btn btn-outline-secondary btn-sm" title="Označi kao nepročitano">
+                        <button type="submit" class="btn btn-outline-dark btn-sm" title="Označi kao nepročitano">
                             <i class="bi bi-envelope"></i> Nepročitano
                         </button>
                     </form>

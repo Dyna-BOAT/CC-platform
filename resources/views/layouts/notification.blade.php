@@ -84,14 +84,14 @@
                     <span class="badge bg-danger rounded-pill">Novo</span>
                     <form method="POST" action="{{ route('notifications.markAsRead', $notification->id) }}" class="m-0">
                         @csrf
-                        <button type="submit" class="btn btn-sm btn-outline-success" title="Označi kao pročitano" data-bs-toggle="tooltip">
+                        <button type="submit" class="btn btn-sm btn-outline-warning" title="Označi kao pročitano" data-bs-toggle="tooltip">
                             <i class="bi bi-check2"></i>
                         </button>
                     </form>
                     @else
                     <form method="POST" action="{{ route('notifications.markAsUnread', $notification->id) }}" class="m-0">
                         @csrf
-                        <button type="submit" class="btn btn-sm btn-outline-secondary" title="Označi kao nepročitano" data-bs-toggle="tooltip">
+                        <button type="submit" class="btn btn-sm btn-outline-dark" title="Označi kao nepročitano" data-bs-toggle="tooltip">
                             <i class="bi bi-envelope"></i>
                         </button>
                     </form>
