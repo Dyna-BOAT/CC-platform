@@ -602,24 +602,40 @@ class PlanUgovaranjaController extends Controller
             // Ograniči na 100%
             $item->procenat_izvedeno = min($ukupanProcenat, 100);
             
-            // Dodaj verzije iz DinamikaIzvodjenja
-            $dinamikaVerzije = \App\Models\DinamikaIzvodjenja::where('plan_ugovaranja_id', $item->id)
+            // Dodaj poslednju importovanu verziju (planirani datumi) i realnu verziju
+            $poslednjaImportovanaVerzija = \App\Models\DinamikaIzvodjenja::where('plan_ugovaranja_id', $item->id)
+                ->whereNotNull('import_file_name') // Samo importovane verzije
                 ->whereNotNull('pocetak_ir')
                 ->whereNotNull('kraj_ir')
-                ->orderBy('verzija_br')
-                ->get()
-                ->groupBy('verzija_br')
-                ->map(function($group) {
-                    // Za svaku verziju, uzmi najraniji pocetak i najkasniji kraj
-                    return [
-                        'verzija_br' => $group->first()->verzija_br,
-                        'pocetak_ir' => $group->min('pocetak_ir'),
-                        'kraj_ir' => $group->max('kraj_ir'),
-                        'created_at' => $group->first()->created_at,
-                    ];
-                });
+                ->orderBy('verzija_br', 'desc')
+                ->first();
             
-            $item->dinamika_verzije = $dinamikaVerzije;
+            $item->planirana_verzija = null;
+            if ($poslednjaImportovanaVerzija) {
+                $item->planirana_verzija = [
+                    'verzija_br' => $poslednjaImportovanaVerzija->verzija_br,
+                    'pocetak_ir' => $poslednjaImportovanaVerzija->pocetak_ir,
+                    'kraj_ir' => $poslednjaImportovanaVerzija->kraj_ir,
+                    'import_file_name' => $poslednjaImportovanaVerzija->import_file_name,
+                ];
+            }
+            
+            // Dodaj realnu verziju (poslednja potvrđena verzija sa realnim datumima)
+            $realnaVerzija = \App\Models\DinamikaIzvodjenja::where('plan_ugovaranja_id', $item->id)
+                ->where('status_verzije', 'confirmed')
+                ->whereNotNull('realni_pocetak')
+                ->whereNotNull('realni_kraj')
+                ->orderBy('verzija_br', 'desc')
+                ->first();
+            
+            $item->realna_verzija = null;
+            if ($realnaVerzija) {
+                $item->realna_verzija = [
+                    'verzija_br' => $realnaVerzija->verzija_br,
+                    'realni_pocetak' => $realnaVerzija->realni_pocetak,
+                    'realni_kraj' => $realnaVerzija->realni_kraj,
+                ];
+            }
         }
 
         // Pronađi min i max datume za ceo projekat
@@ -641,14 +657,20 @@ class PlanUgovaranjaController extends Controller
             if (!$minDate || $pocetak < $minDate) $minDate = $pocetak;
             if (!$maxDate || $kraj > $maxDate) $maxDate = $kraj;
 
-            // Proveri dinamika verzije
-            if ($item->dinamika_verzije) {
-                foreach ($item->dinamika_verzije as $verzija) {
-                    $histPocetak = \Carbon\Carbon::parse($verzija['pocetak_ir']);
-                    $histKraj = \Carbon\Carbon::parse($verzija['kraj_ir']);
-                    if (!$minDate || $histPocetak < $minDate) $minDate = $histPocetak;
-                    if (!$maxDate || $histKraj > $maxDate) $maxDate = $histKraj;
-                }
+            // Proveri planiranu verziju (iz importa)
+            if ($item->planirana_verzija) {
+                $planPocetak = \Carbon\Carbon::parse($item->planirana_verzija['pocetak_ir']);
+                $planKraj = \Carbon\Carbon::parse($item->planirana_verzija['kraj_ir']);
+                if (!$minDate || $planPocetak < $minDate) $minDate = $planPocetak;
+                if (!$maxDate || $planKraj > $maxDate) $maxDate = $planKraj;
+            }
+            
+            // Proveri realnu verziju
+            if ($item->realna_verzija) {
+                $realniPocetak = \Carbon\Carbon::parse($item->realna_verzija['realni_pocetak']);
+                $realniKraj = \Carbon\Carbon::parse($item->realna_verzija['realni_kraj']);
+                if (!$minDate || $realniPocetak < $minDate) $minDate = $realniPocetak;
+                if (!$maxDate || $realniKraj > $maxDate) $maxDate = $realniKraj;
             }
         }
 

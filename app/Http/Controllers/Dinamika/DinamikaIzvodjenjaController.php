@@ -383,6 +383,14 @@ class DinamikaIzvodjenjaController extends Controller
             ->where('verzija_br', $verzija)
             ->count();
         $potvrdioUser = auth()->user();
+        
+        // Proveri da li je verzija iz importa
+        $prvaStavka = DinamikaIzvodjenja::where('project_id', $projectId)
+            ->where('verzija_br', $verzija)
+            ->first();
+        
+        $izImporta = !empty($prvaStavka->import_file_name);
+        $importFileName = $prvaStavka->import_file_name ?? null;
 
         // Detektuj izmene između prethodne i trenutne verzije
         $izmene = [];
@@ -535,7 +543,9 @@ class DinamikaIzvodjenjaController extends Controller
                     $verzija, 
                     $dinamikaCount, 
                     $potvrdioUser,
-                    $izmene
+                    $izmene,
+                    $izImporta,
+                    $importFileName
                 ));
                 \Log::info("Notification sent successfully", ['user' => $user->name]);
             } catch (\Exception $e) {

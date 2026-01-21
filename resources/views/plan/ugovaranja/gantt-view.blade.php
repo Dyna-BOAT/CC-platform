@@ -126,32 +126,42 @@
                                         $widthPercent = ($trajanje / $totalDays) * 100;
                                         $color = $colors[$index % count($colors)];
                                         
-                                        // Koristi dinamika verzije umesto plan history
-                                        $hasHistory = $item->dinamika_verzije && $item->dinamika_verzije->count() > 1;
-                                        $historyVersions = [];
+                                        // Planirana verzija (poslednja importovana)
+                                        $hasPlanirano = $item->planirana_verzija != null;
+                                        $planiraniPocetak = null;
+                                        $planiraniKraj = null;
+                                        $planiraniLeftPercent = 0;
+                                        $planiraniWidthPercent = 0;
                                         
-                                        if ($hasHistory && $item->dinamika_verzije) {
-                                            // Preskoci poslednju verziju (trenutna)
-                                            $verzijeCollection = collect($item->dinamika_verzije->values());
-                                            $prethodneVerzije = $verzijeCollection->slice(0, -1);
-                                            
-                                            foreach ($prethodneVerzije as $verzija) {
-                                                $histPocetak = \Carbon\Carbon::parse($verzija['pocetak_ir']);
-                                                $histKraj = \Carbon\Carbon::parse($verzija['kraj_ir']);
-                                                $histTrajanje = $histKraj->diffInDays($histPocetak);
-                                                
-                                                $histLeftPercent = ($histPocetak->diffInDays($minDate) / $totalDays) * 100;
-                                                $histWidthPercent = ($histTrajanje / $totalDays) * 100;
-                                                
-                                                $historyVersions[] = [
-                                                    'verzija' => $verzija['verzija_br'],
-                                                    'pocetak' => $histPocetak,
-                                                    'kraj' => $histKraj,
-                                                    'leftPercent' => $histLeftPercent,
-                                                    'widthPercent' => $histWidthPercent,
-                                                    'created_at' => $verzija['created_at']
-                                                ];
-                                            }
+                                        if ($hasPlanirano) {
+                                            $planiraniPocetak = \Carbon\Carbon::parse($item->planirana_verzija['pocetak_ir']);
+                                            $planiraniKraj = \Carbon\Carbon::parse($item->planirana_verzija['kraj_ir']);
+                                            $planiraniTrajanje = $planiraniKraj->diffInDays($planiraniPocetak);
+                                            $planiraniLeftPercent = ($planiraniPocetak->diffInDays($minDate) / $totalDays) * 100;
+                                            $planiraniWidthPercent = ($planiraniTrajanje / $totalDays) * 100;
+                                        }
+                                        
+                                        // Realna verzija (stvarni datumi)
+                                        $hasRealno = $item->realna_verzija != null;
+                                        $realniPocetak = null;
+                                        $realniKraj = null;
+                                        $realniLeftPercent = 0;
+                                        $realniWidthPercent = 0;
+                                        
+                                        if ($hasRealno) {
+                                            $realniPocetak = \Carbon\Carbon::parse($item->realna_verzija['realni_pocetak']);
+                                            $realniKraj = \Carbon\Carbon::parse($item->realna_verzija['realni_kraj']);
+                                            $realniTrajanje = $realniKraj->diffInDays($realniPocetak);
+                                            $realniLeftPercent = ($realniPocetak->diffInDays($minDate) / $totalDays) * 100;
+                                            $realniWidthPercent = ($realniTrajanje / $totalDays) * 100;
+                                        }
+                                        
+                                        // Izračunaj odstupanja
+                                        $odstupanjePocetka = null;
+                                        $odstupanjeKraja = null;
+                                        if ($hasPlanirano && $hasRealno) {
+                                            $odstupanjePocetka = $realniPocetak->diffInDays($planiraniPocetak, false);
+                                            $odstupanjeKraja = $realniKraj->diffInDays($planiraniKraj, false);
                                         }
                                     @endphp
                                     <tr>
@@ -199,13 +209,19 @@
                                         <td>{{ $pocetakDate->format('d.m.Y') }}</td>
                                         <td>{{ $krajDate->format('d.m.Y') }}</td>
                                         <td class="text-center">
-                                            <span class="">{{ $trajanje }}d</span>
+                                            <span>{{ $trajanje }}d</span>
+                                            @if($odstupanjeKraja !== null)
+                                                <br>
+                                                <small class="badge bg-{{ $odstupanjeKraja > 0 ? 'danger' : ($odstupanjeKraja < 0 ? 'success' : 'secondary') }}">
+                                                    {{ $odstupanjeKraja > 0 ? '+' : '' }}{{ $odstupanjeKraja }}d
+                                                </small>
+                                            @endif
                                         </td>
                                         <td>
-                                            <div style="position: relative; height: {{ $hasHistory ? 60 : 40 }}px; background: #f8f9fa; border-radius: 3px;">
+                                            <div style="position: relative; height: {{ ($hasPlanirano || $hasRealno) ? 70 : 40 }}px; background: #f8f9fa; border-radius: 3px;">
                                                 <!-- Progress bar za izvedene radove (ako postoji) -->
-                                                @if(isset($item->procenat_izvedeno) && $item->procenat_izvedeno > 0)
-                                                    <div style="position: absolute; left: {{ $leftPercent }}%; width: {{ $widthPercent }}%; height: 8px; background: #e0e0e0; border-radius: 3px; top: {{ $hasHistory ? 22 : 2 }}px;">
+                                                @if(isset($item->procenat_izvedeno) && $item->procenat_izvedeno > 0 && $hasRealno)
+                                                    <div style="position: absolute; left: {{ $realniLeftPercent }}%; width: {{ $realniWidthPercent }}%; height: 8px; background: #e0e0e0; border-radius: 3px; top: 2px;">
                                                         <div style="width: {{ $item->procenat_izvedeno }}%; height: 100%; background: linear-gradient(90deg, #28a745, #20c997); border-radius: 3px; transition: width 0.3s ease;"
                                                              title="Procenat izvedenih radova: {{ number_format($item->procenat_izvedeno, 1) }}%"
                                                              data-bs-toggle="tooltip">
@@ -213,29 +229,55 @@
                                                     </div>
                                                 @endif
                                                 
-                                                <!-- Trenutna verzija -->
-                                                <div style="position: absolute; left: {{ $leftPercent }}%; width: {{ $widthPercent }}%; height: 30px; background: {{ $color }}; border-radius: 3px; border: 2px solid {{ $color }}; top: {{ $hasHistory ? 30 : 5 }}px; cursor: pointer;"
-                                                     title="Trenutno: {{ $pocetakDate->format('d.m.Y') }} - {{ $krajDate->format('d.m.Y') }} ({{ $trajanje }} dana)"
-                                                     data-bs-toggle="tooltip">
-                                                    <small style="position: absolute; left: 5px; top: 5px; color: white; font-weight: bold; font-size: 10px;">
-                                                        Trenutno
-                                                    </small>
-                                                    @if(isset($item->procenat_izvedeno) && $item->procenat_izvedeno > 0)
-                                                        <small style="position: absolute; right: 5px; top: 5px; color: white; font-weight: bold; font-size: 10px;">
-                                                            {{ number_format($item->procenat_izvedeno, 0) }}%
+                                                <!-- Planirana verzija (iz importa) - svetlo plava, isprekidana -->
+                                                @if($hasPlanirano)
+                                                    <div style="position: absolute; left: {{ $planiraniLeftPercent }}%; width: {{ $planiraniWidthPercent }}%; height: 22px; background: linear-gradient(135deg, #e3f2fd 25%, transparent 25%, transparent 50%, #e3f2fd 50%, #e3f2fd 75%, transparent 75%, transparent); background-size: 10px 10px; border: 2px dashed #2196F3; border-radius: 4px; top: 12px; opacity: 0.8;"
+                                                         title="PLANIRANO (Import): {{ $planiraniPocetak->format('d.m.Y') }} - {{ $planiraniKraj->format('d.m.Y') }} | Fajl: {{ $item->planirana_verzija['import_file_name'] ?? 'N/A' }}"
+                                                         data-bs-toggle="tooltip">
+                                                        <small style="position: absolute; left: 3px; top: 2px; color: #1976D2; font-weight: bold; font-size: 9px;">
+                                                            📋 PLAN
                                                         </small>
-                                                    @endif
-                                                </div>
+                                                    </div>
+                                                @endif
                                                 
-                                                <!-- Prethodne verzije (ako postoje) -->
-                                                @if($hasHistory && count($historyVersions) > 0)
-                                                    @foreach($historyVersions as $hv)
-                                                        <div style="position: absolute; left: {{ $hv['leftPercent'] }}%; width: {{ $hv['widthPercent'] }}%; height: 20px; background: {{ $color }}; opacity: 0.3; border-radius: 2px; border: 1px dashed {{ $color }}; top: 5px; cursor: help;"
-                                                             title="V{{ $hv['verzija'] }}: {{ $hv['pocetak']->format('d.m.Y') }} - {{ $hv['kraj']->format('d.m.Y') }} ({{ $hv['created_at']->format('d.m.Y H:i') }})"
-                                                             data-bs-toggle="tooltip">
-                                                            <small style="position: absolute; left: 2px; top: 2px; color: #333; font-size: 8px;">V{{ $hv['verzija'] }}</small>
-                                                        </div>
-                                                    @endforeach
+                                                <!-- Realna verzija - puna boja -->
+                                                @if($hasRealno)
+                                                    <div style="position: absolute; left: {{ $realniLeftPercent }}%; width: {{ $realniWidthPercent }}%; height: 28px; background: {{ $color }}; border-radius: 4px; border: 2px solid {{ $color }}; top: 38px; box-shadow: 0 2px 4px rgba(0,0,0,0.2);"
+                                                         title="REALNO: {{ $realniPocetak->format('d.m.Y') }} - {{ $realniKraj->format('d.m.Y') }}"
+                                                         data-bs-toggle="tooltip">
+                                                        <small style="position: absolute; left: 5px; top: 5px; color: white; font-weight: bold; font-size: 10px;">
+                                                            ✅ REALNO
+                                                        </small>
+                                                        @if(isset($item->procenat_izvedeno) && $item->procenat_izvedeno > 0)
+                                                            <small style="position: absolute; right: 5px; top: 5px; color: white; font-weight: bold; font-size: 10px;">
+                                                                {{ number_format($item->procenat_izvedeno, 0) }}%
+                                                            </small>
+                                                        @endif
+                                                    </div>
+                                                @endif
+                                                
+                                                <!-- Trenutni plan ugovaranja (ako nema realnih podataka) -->
+                                                @if(!$hasRealno && !$hasPlanirano)
+                                                    <div style="position: absolute; left: {{ $leftPercent }}%; width: {{ $widthPercent }}%; height: 30px; background: {{ $color }}; border-radius: 3px; border: 2px solid {{ $color }}; top: 5px;"
+                                                         title="Plan ugovaranja: {{ $pocetakDate->format('d.m.Y') }} - {{ $krajDate->format('d.m.Y') }} ({{ $trajanje }} dana)"
+                                                         data-bs-toggle="tooltip">
+                                                        <small style="position: absolute; left: 5px; top: 5px; color: white; font-weight: bold; font-size: 10px;">
+                                                            Plan
+                                                        </small>
+                                                    </div>
+                                                @endif
+                                                
+                                                <!-- Linija odstupanja -->
+                                                @if($hasPlanirano && $hasRealno && ($odstupanjePocetka != 0 || $odstupanjeKraja != 0))
+                                                    @php
+                                                        $minLeft = min($planiraniLeftPercent, $realniLeftPercent);
+                                                        $maxRight = max($planiraniLeftPercent + $planiraniWidthPercent, $realniLeftPercent + $realniWidthPercent);
+                                                        $odstupanjeWidth = $maxRight - $minLeft;
+                                                    @endphp
+                                                    <div style="position: absolute; left: {{ $minLeft }}%; width: {{ $odstupanjeWidth }}%; height: 2px; background: #dc3545; top: 25px;" 
+                                                         title="Odstupanje: Početak {{ $odstupanjePocetka > 0 ? '+' : '' }}{{ $odstupanjePocetka }}d, Kraj {{ $odstupanjeKraja > 0 ? '+' : '' }}{{ $odstupanjeKraja }}d"
+                                                         data-bs-toggle="tooltip">
+                                                    </div>
                                                 @endif
                                             </div>
                                         </td>
@@ -277,25 +319,61 @@
             <!-- Legenda -->
             <div class="card mt-4">
                 <div class="card-body">
-                    <h6>Legenda:</h6>
+                    <h6 class="mb-3"><strong>Legenda:</strong></h6>
                     <div class="row">
-                        <div class="col-md-3">
-                            <div class="d-flex align-items-center mb-2">
-                                <div style="width: 40px; height: 20px; background: linear-gradient(135deg, #2196F3 25%, transparent 25%, transparent 50%, #2196F3 50%, #2196F3 75%, transparent 75%, transparent); background-size: 10px 10px; border: 2px solid #2196F3; border-radius: 3px; margin-right: 10px;"></div>
-                                <span><strong>Ugovorena bazna linija</strong></span>
+                        <div class="col-md-4 mb-3">
+                            <div class="d-flex align-items-center">
+                                <div style="width: 50px; height: 24px; background: linear-gradient(135deg, #2196F3 25%, transparent 25%, transparent 50%, #2196F3 50%, #2196F3 75%, transparent 75%, transparent); background-size: 10px 10px; border: 2px solid #2196F3; border-radius: 3px; margin-right: 10px;"></div>
+                                <span><strong>📋 Ugovorena bazna linija</strong><br><small class="text-muted">Planirani datumi iz ugovora sa investitorom</small></span>
                             </div>
                         </div>
-                        <div class="col-md-3">
-                            <div class="d-flex align-items-center mb-2">
-                                <div style="width: 30px; height: 20px; background: #007bff; border-radius: 3px; margin-right: 10px;"></div>
-                                <span>Trenutna verzija plana</span>
+                        <div class="col-md-4 mb-3">
+                            <div class="d-flex align-items-center">
+                                <div style="width: 50px; height: 24px; background: linear-gradient(135deg, #e3f2fd 25%, transparent 25%, transparent 50%, #e3f2fd 50%, #e3f2fd 75%, transparent 75%, transparent); background-size: 10px 10px; border: 2px dashed #2196F3; border-radius: 3px; margin-right: 10px;"></div>
+                                <span><strong>📋 PLANIRANO</strong><br><small class="text-muted">Planirani datumi iz poslednje importovane dinamike</small></span>
                             </div>
                         </div>
-                        <div class="col-md-3">
-                            <div class="d-flex align-items-center mb-2">
-                                <div style="width: 30px; height: 20px; background: #007bff; opacity: 0.3; border: 1px dashed #007bff; border-radius: 3px; margin-right: 10px;"></div>
-                                <span>Prethodne verzije</span>
+                        <div class="col-md-4 mb-3">
+                            <div class="d-flex align-items-center">
+                                <div style="width: 50px; height: 24px; background: #007bff; border: 2px solid #007bff; border-radius: 3px; margin-right: 10px;"></div>
+                                <span><strong>✅ REALNO</strong><br><small class="text-muted">Stvarni datumi izvođenja radova</small></span>
                             </div>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <div class="d-flex align-items-center">
+                                <div style="width: 50px; height: 8px; background: #e0e0e0; border-radius: 3px; margin-right: 10px; position: relative;">
+                                    <div style="width: 60%; height: 100%; background: linear-gradient(90deg, #28a745, #20c997); border-radius: 3px;"></div>
+                                </div>
+                                <span><strong>Progres bar</strong><br><small class="text-muted">Procenat izvedenih radova</small></span>
+                            </div>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <div class="d-flex align-items-center">
+                                <div style="width: 50px; height: 2px; background: #dc3545; margin-right: 10px;"></div>
+                                <span><strong>Linija odstupanja</strong><br><small class="text-muted">Pokazuje razliku između planiranog i realnog</small></span>
+                            </div>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="badge bg-success">-5d</span>
+                                <span class="badge bg-danger">+3d</span>
+                                <span><small class="text-muted">Odstupanje u danima<br>(negativno = ranije, pozitivno = kasnije)</small></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Napomene -->
+            <div class="alert alert-info mt-4">
+                <h6><i class="bi bi-info-circle"></i> <strong>Napomene:</strong></h6>
+                <ul class="mb-0">
+                    <li><strong>PLANIRANO:</strong> Prikazuje datume iz poslednje importovane Excel dinamike izvođenja</li>
+                    <li><strong>REALNO:</strong> Prikazuje stvarne datume izvođenja radova (realni_pocetak i realni_kraj)</li>
+                    <li><strong>Odstupanje:</strong> Prikazuje se u koloni "Trajanje" i kao crvena linija na gantogramu</li>
+                    <li><strong>Progres bar:</strong> Pokazuje procenat izvedenih radova prema unetim situacijama</li>
+                </ul>
+            </div>
                         </div>
                         <div class="col-md-3">
                             <div class="d-flex align-items-center mb-2">

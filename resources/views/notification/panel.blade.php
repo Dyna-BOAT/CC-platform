@@ -20,9 +20,23 @@
             style="cursor:pointer;">
             <div class="d-flex justify-content-between align-items-start">
                 <a href="{{ $notification->data['url'] ?? route('notifications.show', $notification->id) }}" class="text-decoration-none text-dark flex-grow-1">
-                    <h6 class="mb-1 text-dark fw-semibold">
-                        {{ $notification->data['title'] ?? 'Nova notifikacija' }}
-                    </h6>
+                    <div class="d-flex align-items-center gap-2 mb-2">
+                        <h6 class="mb-0 text-dark fw-semibold">
+                            {{ $notification->data['title'] ?? 'Nova notifikacija' }}
+                        </h6>
+                        @if(!empty($notification->data['iz_importa']))
+                        <span class="badge bg-primary" title="Verzija kreirana iz Excel importa">
+                            <i class="bi bi-file-earmark-excel"></i> Import fajla
+                            @if($notification->data['import_file_name'] ?? false)
+                            <br><small>{{ $notification->data['import_file_name'] }}</small>
+                            @endif
+                        </span>
+                        @else
+                        <span class="badge bg-secondary" title="Verzija kreirana ručnim izmenama">
+                            <i class="bi bi-pencil-square"></i> Ručne izmene
+                        </span>
+                        @endif
+                    </div>
                     <p class="mb-2 text-muted">
                         {{ $notification->data['message'] ?? '' }}
                     </p>

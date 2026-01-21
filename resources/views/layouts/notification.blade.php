@@ -28,9 +28,16 @@
                     <h6 class="mb-1 text-dark fw-semibold">
                         {{ $notification->data['title'] ?? 'Nova notifikacija' }}
                     </h6>
-                    <p class="mb-1 text-muted small">
-                        {{ $notification->data['message'] ?? '' }}
-                    </p>
+                    <div class="d-flex align-items-center gap-2 mb-1">
+                        <p class="mb-0 text-muted small">
+                            {{ $notification->data['message'] ?? '' }}
+                        </p>
+                        @if(!empty($notification->data['iz_importa']))
+                        <span class="badge bg-primary" title="Verzija kreirana iz Excel importa"><i class="bi bi-file-earmark-excel"></i> Import</span>
+                        @else
+                        <span class="badge bg-secondary" title="Verzija kreirana ručnim izmenama"><i class="bi bi-pencil"></i> Izmene</span>
+                        @endif
+                    </div>
                     @if(!empty($notification->data['izmene']) && count($notification->data['izmene']) > 0)
                     <div class="mt-2">
                         <small class="text-info d-block mb-2"><strong>📋 Izmene ({{ $notification->data['izmene_count'] ?? count($notification->data['izmene']) }}):</strong></small>

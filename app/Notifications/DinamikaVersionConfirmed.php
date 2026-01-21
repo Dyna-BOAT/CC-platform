@@ -17,14 +17,18 @@ class DinamikaVersionConfirmed extends Notification
     protected $dinamikaCount;
     protected $potvrdioUser;
     protected $izmene;
+    protected $izImporta;
+    protected $importFileName;
 
-    public function __construct(Project $project, int $verzija, int $dinamikaCount, $potvrdioUser, $izmene = [])
+    public function __construct(Project $project, int $verzija, int $dinamikaCount, $potvrdioUser, $izmene = [], $izImporta = false, $importFileName = null)
     {
         $this->project = $project;
         $this->verzija = $verzija;
         $this->dinamikaCount = $dinamikaCount;
         $this->potvrdioUser = $potvrdioUser;
         $this->izmene = $izmene;
+        $this->izImporta = $izImporta;
+        $this->importFileName = $importFileName;
     }
 
     public function via($notifiable)
@@ -34,10 +38,16 @@ class DinamikaVersionConfirmed extends Notification
 
     public function toArray($notifiable)
     {
+        $izvorVerzije = $this->izImporta ? 'Import fajla' : 'Ručne izmene';
+        $title = 'Potvrđena verzija ' . $this->verzija . ' dinamike izvođenja (' . $izvorVerzije . ')';
+        
         $data = [
             'type' => 'dinamika_version_confirmed',
-            'title' => 'Potvrđena verzija ' . $this->verzija . ' dinamike izvođenja',
+            'title' => $title,
             'message' => 'Projekat: ' . $this->project->name,
+            'izvor_verzije' => $izvorVerzije,
+            'iz_importa' => $this->izImporta,
+            'import_file_name' => $this->importFileName,
             'project_id' => $this->project->id,
             'project_name' => $this->project->name,
             'verzija' => $this->verzija,
