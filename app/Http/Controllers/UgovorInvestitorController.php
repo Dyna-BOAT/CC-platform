@@ -137,7 +137,7 @@ class UgovorInvestitorController extends Controller
     public function aneksi($projectId, $ugovorId)
     {
         $project = Project::findOrFail($projectId);
-        $ugovor = UgovorInvestitor::with(['aneksi', 'poslovniPartner'])->findOrFail($ugovorId);
+        $ugovor = UgovorInvestitor::with(['anexi', 'poslovniPartner'])->findOrFail($ugovorId);
 
         return view('projects.investitor-aneksi', compact('project', 'ugovor'));
     }
