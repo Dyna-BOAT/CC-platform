@@ -33,18 +33,35 @@
                     </p>
                     @if(!empty($notification->data['izmene']) && count($notification->data['izmene']) > 0)
                     <div class="mt-2">
-                        <small class="text-info d-block mb-1"><strong>Izmene ({{ $notification->data['izmene_count'] ?? count($notification->data['izmene']) }}):</strong></small>
-                        <ul class="mb-0 ps-3 small text-secondary" style="max-height: 100px; overflow-y: auto;">
-                            @foreach(array_slice($notification->data['izmene'], 0, 3) as $izmena)
-                            <li>
-                                <strong>{{ $izmena['opis'] ?? '' }}</strong><br>
-                                <span class="text-muted">{{ $izmena['izmena'] ?? '' }}</span>
-                            </li>
-                            @endforeach
-                            @if(count($notification->data['izmene']) > 3)
-                            <li class="text-muted fst-italic">... i još {{ count($notification->data['izmene']) - 3 }} izmena</li>
-                            @endif
-                        </ul>
+                        <small class="text-info d-block mb-2"><strong>📋 Izmene ({{ $notification->data['izmene_count'] ?? count($notification->data['izmene']) }}):</strong></small>
+                        @if(count($notification->data['izmene']) > 1)
+                        <div class="table-responsive" style="max-height: 150px; overflow-y: auto;">
+                            <table class="table table-sm table-bordered small mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th style="width: 40%;">Stavka</th>
+                                        <th>Izmena</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach(array_slice($notification->data['izmene'], 0, 3) as $izmena)
+                                    <tr>
+                                        <td class="fw-semibold">{{ $izmena['opis'] ?? '' }}</td>
+                                        <td class="text-muted">{{ $izmena['izmena'] ?? '' }}</td>
+                                    </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                        @if(count($notification->data['izmene']) > 3)
+                        <small class="text-muted fst-italic d-block mt-1 text-center">... i još {{ count($notification->data['izmene']) - 3 }} izmena</small>
+                        @endif
+                        @else
+                        <div class="alert alert-light small mb-0 p-2">
+                            <strong>{{ $notification->data['izmene'][0]['opis'] ?? '' }}</strong><br>
+                            <span class="text-muted">{{ $notification->data['izmene'][0]['izmena'] ?? '' }}</span>
+                        </div>
+                        @endif
                     </div>
                     @endif
                     <small class="text-secondary mt-2 d-block">

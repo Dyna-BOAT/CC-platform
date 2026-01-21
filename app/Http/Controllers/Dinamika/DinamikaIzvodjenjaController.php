@@ -426,12 +426,30 @@ class DinamikaIzvodjenjaController extends Controller
                         $promene[] = 'Planirani kraj: ' . ($prethodna->kraj_ir ? $prethodna->kraj_ir->format('d.m.Y') : '-') . ' → ' . ($stavka->kraj_ir ? $stavka->kraj_ir->format('d.m.Y') : '-');
                     }
                     
+                    if ($stavka->potpisivanje_ugovora != $prethodna->potpisivanje_ugovora) {
+                        $promene[] = 'Datum ugovaranja: ' . ($prethodna->potpisivanje_ugovora ? $prethodna->potpisivanje_ugovora->format('d.m.Y') : '-') . ' → ' . ($stavka->potpisivanje_ugovora ? $stavka->potpisivanje_ugovora->format('d.m.Y') : '-');
+                    }
+                    
                     if ($stavka->realni_pocetak != $prethodna->realni_pocetak) {
                         $promene[] = 'Realni početak: ' . ($prethodna->realni_pocetak ? $prethodna->realni_pocetak->format('d.m.Y') : '-') . ' → ' . ($stavka->realni_pocetak ? $stavka->realni_pocetak->format('d.m.Y') : '-');
                     }
                     
                     if ($stavka->realni_kraj != $prethodna->realni_kraj) {
                         $promene[] = 'Realni kraj: ' . ($prethodna->realni_kraj ? $prethodna->realni_kraj->format('d.m.Y') : '-') . ' → ' . ($stavka->realni_kraj ? $stavka->realni_kraj->format('d.m.Y') : '-');
+                    }
+                    
+                    if ($stavka->status_aktivnosti != $prethodna->status_aktivnosti) {
+                        $promene[] = 'Status: ' . ($prethodna->status_aktivnosti ?? '-') . ' → ' . ($stavka->status_aktivnosti ?? '-');
+                    }
+                    
+                    if ($stavka->napomene != $prethodna->napomene) {
+                        $oldNapomena = $prethodna->napomene ? (strlen($prethodna->napomene) > 50 ? substr($prethodna->napomene, 0, 50) . '...' : $prethodna->napomene) : '-';
+                        $newNapomena = $stavka->napomene ? (strlen($stavka->napomene) > 50 ? substr($stavka->napomene, 0, 50) . '...' : $stavka->napomene) : '-';
+                        $promene[] = 'Napomena: ' . $oldNapomena . ' → ' . $newNapomena;
+                    }
+                    
+                    if ($stavka->planirana_vrednost_radova != $prethodna->planirana_vrednost_radova) {
+                        $promene[] = 'Planirana vrednost: ' . number_format($prethodna->planirana_vrednost_radova ?? 0, 2) . ' → ' . number_format($stavka->planirana_vrednost_radova ?? 0, 2);
                     }
 
                     if (!empty($promene)) {

@@ -28,25 +28,49 @@
                     </p>
                     
                     @if(!empty($notification->data['izmene']) && count($notification->data['izmene']) > 0)
-                    <div class="mt-2 p-2 bg-light rounded">
+                    <div class="mt-2 p-3 bg-light rounded">
                         <small class="text-info d-block mb-2"><strong>📋 Izmene ({{ $notification->data['izmene_count'] ?? count($notification->data['izmene']) }}):</strong></small>
-                        <ul class="mb-0 ps-3 small">
-                            @foreach(array_slice($notification->data['izmene'], 0, 5) as $izmena)
-                            <li class="mb-1">
-                                <strong class="text-dark">{{ $izmena['opis'] ?? '' }}</strong>
-                                @if($izmena['tip'] == 'nova')
-                                <span class="badge bg-success ms-1">Nova</span>
-                                @else
-                                <span class="badge bg-info ms-1">Izmenjena</span>
-                                @endif
-                                <br>
-                                <span class="text-secondary small">{{ $izmena['izmena'] ?? '' }}</span>
-                            </li>
-                            @endforeach
-                            @if(count($notification->data['izmene']) > 5)
-                            <li class="text-muted fst-italic">... i još {{ count($notification->data['izmene']) - 5 }} izmena</li>
+                        @if(count($notification->data['izmene']) > 1)
+                        <div class="table-responsive">
+                            <table class="table table-sm table-bordered table-hover small mb-0 bg-white">
+                                <thead class="table-primary">
+                                    <tr>
+                                        <th style="width: 5%;">Tip</th>
+                                        <th style="width: 35%;">Stavka</th>
+                                        <th>Detalji izmene</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach(array_slice($notification->data['izmene'], 0, 10) as $izmena)
+                                    <tr>
+                                        <td class="text-center">
+                                            @if($izmena['tip'] == 'nova')
+                                            <span class="badge bg-success" title="Nova stavka">N</span>
+                                            @else
+                                            <span class="badge bg-info" title="Izmenjena stavka">I</span>
+                                            @endif
+                                        </td>
+                                        <td class="fw-semibold">{{ $izmena['opis'] ?? '' }}</td>
+                                        <td class="text-secondary">{{ $izmena['izmena'] ?? '' }}</td>
+                                    </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                        @if(count($notification->data['izmene']) > 10)
+                        <small class="text-muted fst-italic d-block mt-2 text-center">... i još {{ count($notification->data['izmene']) - 10 }} izmena</small>
+                        @endif
+                        @else
+                        <div class="alert alert-white border small mb-0 p-2">
+                            @if($notification->data['izmene'][0]['tip'] == 'nova')
+                            <span class="badge bg-success me-2">Nova</span>
+                            @else
+                            <span class="badge bg-info me-2">Izmenjena</span>
                             @endif
-                        </ul>
+                            <strong>{{ $notification->data['izmene'][0]['opis'] ?? '' }}</strong><br>
+                            <span class="text-secondary small mt-1 d-block">{{ $notification->data['izmene'][0]['izmena'] ?? '' }}</span>
+                        </div>
+                        @endif
                     </div>
                     @endif
                     
