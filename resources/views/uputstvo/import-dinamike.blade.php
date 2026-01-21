@@ -36,11 +36,11 @@
 
             <!-- 2.0 Struktura Excel tabele -->
             <div class="card mb-4 shadow-sm">
-                <div class="card-header bg-success text-white">
+                <div class="card-header bg-warning">
                     <h4 class="mb-0"><i class="bi bi-table"></i> 2. Struktura Excel tabele</h4>
                 </div>
                 <div class="card-body">
-                    <h5 class="text-success mt-3"><i class="bi bi-columns-gap"></i> 2.1 Obavezne kolone</h5>
+                    <h5 class="text-dark mt-3"><i class="bi bi-columns-gap"></i> 2.1 Obavezne kolone</h5>
                     <p>Excel tabela <strong>mora</strong> da sadrži sledeće kolone <strong>tačno ovim redosledom</strong>:</p>
                     
                     <div class="table-responsive">
@@ -439,9 +439,9 @@
             </div>
 
             <!-- 6.0 Saveti -->
-            <div class="card mb-4 shadow-sm border-success">
-                <div class="card-header bg-light">
-                    <h4 class="mb-0 text-success"><i class="bi bi-lightbulb"></i> 6. Saveti za efikasan rad</h4>
+            <div class="card mb-4 shadow-sm border-warning">
+                <div class="card-header bg-warning">
+                    <h4 class="mb-0\"><i class="bi bi-lightbulb"></i> 6. Saveti za efikasan rad</h4>
                 </div>
                 <div class="card-body">
                     <ul class="list-group list-group-flush">

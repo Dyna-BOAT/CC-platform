@@ -17,7 +17,7 @@
 
             <!-- 1.0 Uvod -->
             <div class="card mb-4 shadow-sm">
-                <div class="card-header bg-primary text-white">
+                <div class="card-header bg-warning">
                     <h4 class="mb-0"><i class="bi bi-info-circle"></i> 1. Šta su kategorije radova?</h4>
                 </div>
                 <div class="card-body">
@@ -43,11 +43,11 @@
 
             <!-- 2.0 Pristup kategorijama -->
             <div class="card mb-4 shadow-sm">
-                <div class="card-header bg-success text-white">
+                <div class="card-header bg-warning">
                     <h4 class="mb-0"><i class="bi bi-box-arrow-in-right"></i> 2. Pristup stranici kategorija</h4>
                 </div>
                 <div class="card-body">
-                    <h5 class="text-success mt-3"><i class="bi bi-list-ol"></i> 2.1 Kako pristupiti</h5>
+                    <h5 class="text-dark mt-3"><i class="bi bi-list-ol"></i> 2.1 Kako pristupiti</h5>
                     <ol class="list-group list-group-numbered">
                         <li class="list-group-item">Prijavite se na portal</li>
                         <li class="list-group-item">Sa Dashboard-a kliknite na dugme <span class="badge bg-dark">📁 Kategorije radova</span></li>
@@ -61,8 +61,8 @@
             </div>
 
             <!-- 3.0 Kreiranje grupa radova -->
-            <div class="card mb-4 shadow-sm border-primary">
-                <div class="card-header bg-primary text-white">
+            <div class="card mb-4 shadow-sm border-warning">
+                <div class="card-header bg-warning">
                     <h4 class="mb-0"><i class="bi bi-1-circle"></i> 3. Kreiranje grupe radova</h4>
                 </div>
                 <div class="card-body">
@@ -115,14 +115,14 @@
             </div>
 
             <!-- 4.0 Kreiranje vrste radova -->
-            <div class="card mb-4 shadow-sm border-info">
-                <div class="card-header bg-info text-white">
+            <div class="card mb-4 shadow-sm border-warning">
+                <div class="card-header bg-warning">
                     <h4 class="mb-0"><i class="bi bi-2-circle"></i> 4. Kreiranje vrste radova</h4>
                 </div>
                 <div class="card-body">
                     <p class="lead">Vrsta je drugi nivo i mora pripadati postojećoj grupi radova.</p>
 
-                    <h5 class="text-info mt-3"><i class="bi bi-list-check"></i> Koraci:</h5>
+                    <h5 class="text-dark mt-3"><i class="bi bi-list-check"></i> Koraci:</h5>
                     <ol class="mb-3">
                         <li>U sekciji <strong>"➕ Dodaj Nove Kategorije"</strong> otvoriti karticu <span class="badge bg-info">Vrsta Radova</span></li>
                         <li>Popuniti polja:
@@ -246,14 +246,14 @@
             </div>
 
             <!-- 6.0 Kreiranje podpozicije radova -->
-            <div class="card mb-4 shadow-sm border-secondary">
-                <div class="card-header bg-secondary text-white">
+            <div class="card mb-4 shadow-sm border-warning">
+                <div class="card-header bg-warning">
                     <h4 class="mb-0"><i class="bi bi-4-circle"></i> 6. Kreiranje podpozicije radova (Opciono)</h4>
                 </div>
                 <div class="card-body">
                     <p class="lead">Podpozicija je najdetaljniji, opcioni nivo za dodatnu podelu pozicija.</p>
 
-                    <h5 class="text-secondary mt-3"><i class="bi bi-list-check"></i> Koraci:</h5>
+                    <h5 class="text-dark mt-3"><i class="bi bi-list-check"></i> Koraci:</h5>
                     <ol class="mb-3">
                         <li>Otvoriti karticu <span class="badge bg-secondary">Podpozicija Radova</span></li>
                         <li>Popuniti polja:
@@ -337,8 +337,8 @@
             </div>
 
             <!-- 8.0 Korišćenje kategorija -->
-            <div class="card mb-4 shadow-sm border-success">
-                <div class="card-header bg-success text-white">
+            <div class="card mb-4 shadow-sm border-warning">
+                <div class="card-header bg-warning">
                     <h4 class="mb-0"><i class="bi bi-check-circle"></i> 8. Kako se koriste kategorije</h4>
                 </div>
                 <div class="card-body">
@@ -347,7 +347,7 @@
                     <div class="row">
                         <div class="col-md-6 mb-3">
                             <div class="card h-100">
-                                <div class="card-header bg-primary text-white">
+                                <div class="card-header bg-warning">
                                     <strong><i class="bi bi-calendar-check"></i> Dinamika izvođenja</strong>
                                 </div>
                                 <div class="card-body">
@@ -361,7 +361,7 @@
                         </div>
                         <div class="col-md-6 mb-3">
                             <div class="card h-100">
-                                <div class="card-header bg-info text-white">
+                                <div class="card-header bg-warning">
                                     <strong><i class="bi bi-clipboard-check"></i> Plan ugovaranja</strong>
                                 </div>
                                 <div class="card-body">
@@ -389,7 +389,7 @@
                         </div>
                         <div class="col-md-6 mb-3">
                             <div class="card h-100">
-                                <div class="card-header bg-secondary text-white">
+                                <div class="card-header bg-warning">
                                     <strong><i class="bi bi-building"></i> Kooperanti</strong>
                                 </div>
                                 <div class="card-body">
@@ -406,9 +406,9 @@
             </div>
 
             <!-- 9.0 Najbolje prakse -->
-            <div class="card mb-4 shadow-sm border-primary">
-                <div class="card-header bg-light">
-                    <h4 class="mb-0 text-primary"><i class="bi bi-star"></i> 9. Najbolje prakse</h4>
+            <div class="card mb-4 shadow-sm border-warning">
+                <div class="card-header bg-warning">
+                    <h4 class="mb-0"><i class="bi bi-star"></i> 9. Najbolje prakse</h4>
                 </div>
                 <div class="card-body">
                     <ul class="list-group list-group-flush">
