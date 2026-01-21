@@ -4,6 +4,7 @@ namespace App\Imports;
 
 use App\Models\DinamikaIzvodjenja;
 use App\Models\Kategorije\GrupaRadova;
+use App\Models\Kategorije\PodpozicijaRadova;
 use App\Models\Kategorije\PozicijaRadova;
 use App\Models\Kategorije\VrstaRadova;
 use Carbon\Carbon;
@@ -30,38 +31,53 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
         $sifra_ugovaranja = $row['sifra_ugovaranja'] ?? null;
 
         // Use 'sifra' (second column) to find kategorije
-        $pozicija = PozicijaRadova::with('vrsta.grupa')
-            ->where('sifra', $row['sifra'])
-            ->first();
-
+        // Try to find in order: Podpozicija -> Pozicija -> Vrsta -> Grupa
+        
         $grupa_id = null;
         $vrsta_id = null;
         $pozicija_id = null;
+        $podpozicija_id = null;
 
-        if ($pozicija) {
-            // Ako postoji pozicija
-            $pozicija_id = $pozicija->id;
-            $vrsta_id = $pozicija->vrsta->id ?? null;
-            $grupa_id = $pozicija->vrsta->grupa->id ?? null;
+        // 1. Try Podpozicija first
+        $podpozicija = PodpozicijaRadova::with('pozicija.vrsta.grupa')
+            ->where('sifra', $row['sifra'])
+            ->first();
+
+        if ($podpozicija) {
+            $podpozicija_id = $podpozicija->id;
+            $pozicija_id = $podpozicija->pozicija->id ?? null;
+            $vrsta_id = $podpozicija->pozicija->vrsta->id ?? null;
+            $grupa_id = $podpozicija->pozicija->vrsta->grupa->id ?? null;
         } else {
-            // Ako nema pozicije, pokušaj da nađeš vrstu radova
-            $vrsta = VrstaRadova::with('grupa')
+            // 2. Try Pozicija
+            $pozicija = PozicijaRadova::with('vrsta.grupa')
                 ->where('sifra', $row['sifra'])
                 ->first();
 
-            if ($vrsta) {
-                $vrsta_id = $vrsta->id;
-                $grupa_id = $vrsta->grupa->id ?? null;
+            if ($pozicija) {
+                $pozicija_id = $pozicija->id;
+                $vrsta_id = $pozicija->vrsta->id ?? null;
+                $grupa_id = $pozicija->vrsta->grupa->id ?? null;
             } else {
-                // Ako nema ni vrste, pokušaj da nađeš grupu radova
-                $grupa = GrupaRadova::where('sifra', $row['sifra'])->first();
-                if ($grupa) {
-                    $grupa_id = $grupa->id;
+                // 3. Try Vrsta
+                $vrsta = VrstaRadova::with('grupa')
+                    ->where('sifra', $row['sifra'])
+                    ->first();
+
+                if ($vrsta) {
+                    $vrsta_id = $vrsta->id;
+                    $grupa_id = $vrsta->grupa->id ?? null;
+                } else {
+                    // 4. Try Grupa
+                    $grupa = GrupaRadova::where('sifra', $row['sifra'])->first();
+                    if ($grupa) {
+                        $grupa_id = $grupa->id;
+                    }
                 }
             }
         }
         
-        if (!$pozicija_id && !$vrsta_id && !$grupa_id) {
+        if (!$podpozicija_id && !$pozicija_id && !$vrsta_id && !$grupa_id) {
             return null;
         }
         
@@ -158,6 +174,7 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
             'grupa_radova_id' => $grupa_id,
             'vrsta_radova_id' => $vrsta_id,
             'pozicija_radova_id' => $pozicija_id,
+            'podpozicija_radova_id' => $podpozicija_id,
             'opis_radova' => $row['opis_aktivnosti'] ?? null,
             'pocetak_ir' => $pocetak_ir,  // Planirani početak
             'kraj_ir' => $kraj_ir,  // Planirani kraj

@@ -361,12 +361,69 @@ class DinamikaIzvodjenjaController extends Controller
                 $this->syncToPlanUgovaranja($projectId, $verzija);
             }
 
+            // Send notifications
+            $this->sendVersionConfirmedNotifications($projectId, $verzija);
+
             return redirect()
                 ->route('dinamika.manage', ['project' => $projectId, 'verzija' => $verzija])
                 ->with('success', "Verzija {$verzija} je uspešno potvrđena i finalizovana!" . ($updatePlanUgovaranja ? ' Plan ugovaranja je ažuriran.' : ''));
         }
 
         return back()->with('error', 'Greška pri potvrđivanju verzije.');
+    }
+
+    /**
+     * Send notifications when version is confirmed
+     */
+    private function sendVersionConfirmedNotifications($projectId, $verzija)
+    {
+        $project = \App\Models\Project::findOrFail($projectId);
+        $dinamikaCount = DinamikaIzvodjenja::where('project_id', $projectId)
+            ->where('verzija_br', $verzija)
+            ->count();
+        $potvrdioUser = auth()->user();
+
+        $recipients = collect();
+
+        // 1. Nađi koordinatora projekta iz matrice komunikacije
+        $koordinator = \App\Models\CommunicationPlan::where('project_id', $projectId)
+            ->where('position', 'like', '%Koordinator%')
+            ->whereHas('user')
+            ->with('user')
+            ->first();
+
+        if ($koordinator && $koordinator->user) {
+            $recipients->push($koordinator->user);
+        }
+
+        // 2. Nađi planera iz matrice komunikacije
+        $planer = \App\Models\CommunicationPlan::where('project_id', $projectId)
+            ->where(function($query) {
+                $query->where('position', 'like', '%Planer%')
+                      ->orWhere('position', 'like', '%Planning%')
+                      ->orWhere('contributor_role', 'like', '%Planer%')
+                      ->orWhere('contributor_role', 'like', '%Planning%');
+            })
+            ->whereHas('user')
+            ->with('user')
+            ->first();
+
+        if ($planer && $planer->user) {
+            $recipients->push($planer->user);
+        }
+
+        // Remove duplicates
+        $recipients = $recipients->unique('id');
+
+        // Send notification to each recipient
+        foreach ($recipients as $user) {
+            $user->notify(new \App\Notifications\DinamikaVersionConfirmed(
+                $project, 
+                $verzija, 
+                $dinamikaCount, 
+                $potvrdioUser
+            ));
+        }
     }
 
     /**
