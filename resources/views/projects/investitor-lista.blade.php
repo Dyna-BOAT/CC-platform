@@ -35,15 +35,15 @@
                             <small>Kreiran: {{ $ugovor->created_at->format('d.m.Y H:i') }}</small>
                         </div>
                         <div class="btn-group">
-                            <a href="{{ route('ugovor-investitor.edit', ['projectId' => $project->id, 'ugovorId' => $ugovor->id]) }}" 
+                            <a href="{{ route('ugovor-investitor.edit', ['projectID' => $project->id, 'ugovorId' => $ugovor->id]) }}" 
                                class="btn btn-sm btn-light">
                                 <i class="bi bi-pencil"></i> Izmeni
                             </a>
-                            <a href="{{ route('ugovor-investitor.aneksi', ['projectId' => $project->id, 'ugovorId' => $ugovor->id]) }}" 
+                            <a href="{{ route('ugovor-investitor.aneksi', ['projectID' => $project->id, 'ugovorId' => $ugovor->id]) }}" 
                                class="btn btn-sm btn-warning">
-                                <i class="bi bi-file-plus"></i> Aneksi ({{ $ugovor->aneksi->count() }})
+                                <i class="bi bi-file-plus"></i> Aneksi ({{ $ugovor->anexi->count() }})
                             </a>
-                            <form method="POST" action="{{ route('ugovor-investitor.delete', ['projectId' => $project->id, 'ugovorId' => $ugovor->id]) }}" 
+                            <form method="POST" action="{{ route('ugovor-investitor.delete', ['projectID' => $project->id, 'ugovorId' => $ugovor->id]) }}" 
                                   style="display:inline;"
                                   onsubmit="return confirm('Da li ste sigurni da želite da obrišete ovaj ugovor?');">
                                 @csrf
@@ -77,7 +77,7 @@
                             </div>
                         </div>
 
-                        @if($ugovor->aneksi->count() > 0)
+                        @if($ugovor->anexi->count() > 0)
                         <hr>
                         <h6 class="text-muted mb-3"><i class="bi bi-files"></i> Aneksi:</h6>
                         <div class="table-responsive">
@@ -92,7 +92,7 @@
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    @foreach($ugovor->aneksi as $anex)
+                                    @foreach($ugovor->anexi as $anex)
                                     <tr>
                                         <td>{{ $anex->created_at->format('d.m.Y') }}</td>
                                         <td>{{ number_format($anex->vrednost_ugovora ?? 0, 2, ',', '.') }} {{ $anex->valuta ?? 'RSD' }}</td>
