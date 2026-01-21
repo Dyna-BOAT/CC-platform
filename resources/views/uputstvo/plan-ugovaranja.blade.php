@@ -573,17 +573,17 @@
                     <h5 class="text-primary"><i class="bi bi-link-45deg"></i> Korisni linkovi</h5>
                     <div class="row mt-3">
                         <div class="col-md-4 mb-2">
-                            <a href="{{ route('uputstvo.import-dinamike') }}" class="btn btn-outline-primary w-100" target="_blank">
+                            <a href="{{ route('uputstvo.import-dinamike') }}" class="btn btn-sm btn-warning btn-outline-dark w-100" target="_blank">
                                 <i class="bi bi-file-excel"></i> Uputstvo za Dinamiku
                             </a>
                         </div>
                         <div class="col-md-4 mb-2">
-                            <a href="{{ route('uputstvo.kreiranje-kategorija') }}" class="btn btn-outline-success w-100" target="_blank">
+                            <a href="{{ route('uputstvo.kreiranje-kategorija') }}" class="btn btn-sm btn-warning btn-outline-dark w-100" target="_blank">
                                 <i class="bi bi-folder-gear"></i> Kreiranje Kategorija
                             </a>
                         </div>
                         <div class="col-md-4 mb-2">
-                            <a href="{{ route('dashboard') }}" class="btn btn-outline-secondary w-100">
+                            <a href="{{ route('dashboard') }}" class="btn btn-sm btn-warning btn-outline-dark w-100">
                                 <i class="bi bi-house"></i> Dashboard
                             </a>
                         </div>
