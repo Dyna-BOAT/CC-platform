@@ -108,7 +108,6 @@
                         <li><strong>Koordinator projekta</strong> - prima sva važna obaveštenja o dinamici, planu ugovaranja, tenderima</li>
                         <li><strong>Planer</strong> - prima obaveštenja o dinamici izvođenja i planu ugovaranja</li>
                         <li><strong>Služba nabavke</strong> - prima obaveštenja o tenderima i ponudama</li>
-                        <li><strong>Finansije</strong> - prima obaveštenja o računima i plaćanjima</li>
                     </ul>
 
                     <div class="alert alert-warning mt-3">
@@ -212,7 +211,7 @@
 
             <!-- 7.0 Najbolje prakse -->
             <div class="card mb-4 shadow-sm border-primary">
-                <div class="card-header bg-light">
+                <div class="card-header bg-warning">
                     <h4 class="mb-0 text-dark"><i class="bi bi-star"></i> 7. Najbolje prakse</h4>
                 </div>
                 <div class="card-body">

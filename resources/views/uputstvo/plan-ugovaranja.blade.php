@@ -17,7 +17,7 @@
 
             <!-- 1.0 Uvod -->
             <div class="card mb-4 shadow-sm">
-                <div class="card-header bg-primary text-white">
+                <div class="card-header bg-warning">
                     <h4 class="mb-0"><i class="bi bi-info-circle"></i> 1. Šta je Plan Ugovaranja?</h4>
                 </div>
                 <div class="card-body">
@@ -43,7 +43,7 @@
 
             <!-- 2.0 Pristup i navigacija -->
             <!-- <div class="card mb-4 shadow-sm">
-                <div class="card-header bg-success text-white">
+                <div class="card-header bg-warning">
                     <h4 class="mb-0"><i class="bi bi-box-arrow-in-right"></i> 2. Pristup Planu Ugovaranja</h4>
                 </div>
                 <div class="card-body">
@@ -75,14 +75,14 @@
             </div> -->
 
             <!-- 3.0 Kreiranje stavke plana -->
-            <div class="card mb-4 shadow-sm border-primary">
-                <div class="card-header bg-primary text-white">
+            <div class="card mb-4 shadow-sm border-warning">
+                <div class="card-header bg-warning">
                     <h4 class="mb-0"><i class="bi bi-plus-circle"></i> 3. Kreiranje stavke Plana Ugovaranja</h4>
                 </div>
                 <div class="card-body">
                     <p class="lead">Stavka plana predstavlja jedan ugovor ili grupu radova koji se planira ugovoriti sa kooperantom.</p>
 
-                    <h5 class="text-primary mt-3"><i class="bi bi-list-check"></i> 3.1 Koraci:</h5>
+                    <h5 class="text-dark mt-3"><i class="bi bi-list-check"></i> 3.1 Koraci:</h5>
                     <ol class="mb-3">
                         <li>Kliknite dugme <span class="badge bg-success">+ Dodaj stavku</span></li>
                         <li>Popunite osnovne podatke:
