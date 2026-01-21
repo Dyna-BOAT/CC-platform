@@ -23,7 +23,7 @@
                 <div class="card-body">
                     <p class="lead">Sistem obaveštenja omogućava korisnicima da u realnom vremenu dobijaju informacije o važnim događajima na projektima.</p>
                     
-                    <div class="alert alert-info">
+                    <div class="">
                         <i class="bi bi-diagram-3"></i> <strong>Osnovne karakteristike:</strong>
                         <ul class="mb-0 mt-2">
                             <li>Automatsko obaveštavanje o važnim promenama na projektima</li>
@@ -42,7 +42,7 @@
                     <h4 class="mb-0"><i class="bi bi-list-check"></i> 2. Vrste obaveštenja</h4>
                 </div>
                 <div class="card-body">
-                    <h5 class="text-primary mt-3"><i class="bi bi-calendar-check"></i> 2.1 Dinamika izvođenja</h5>
+                    <h5 class="text-dark mt-3"><i class="bi bi-calendar-check"></i> 2.1 Dinamika izvođenja</h5>
                     <div class="table-responsive">
                         <table class="table table-bordered">
                             <thead class="table-light">
@@ -77,12 +77,12 @@
                         </table>
                     </div>
 
-                    <h5 class="text-primary mt-4"><i class="bi bi-file-text"></i> 2.2 Tenderi i ponude</h5>
+                    <h5 class="text-dark mt-4"><i class="bi bi-file-text"></i> 2.2 Tenderi i ponude</h5>
                     <div class="alert alert-secondary">
                         <i class="bi bi-info-circle"></i> <em>Obaveštenja za tendere i ponude će biti dostupna uskoro.</em>
                     </div>
 
-                    <h5 class="text-primary mt-4"><i class="bi bi-cash-stack"></i> 2.3 Računi</h5>
+                    <h5 class="text-dark mt-4"><i class="bi bi-cash-stack"></i> 2.3 Računi</h5>
                     <div class="alert alert-secondary">
                         <i class="bi bi-info-circle"></i> <em>Obaveštenja za ulazne i izlazne račune će biti dostupna uskoro.</em>
                     </div>
@@ -121,14 +121,14 @@
                     <h4 class="mb-0"><i class="bi bi-eye"></i> 4. Pregled obaveštenja</h4>
                 </div>
                 <div class="card-body">
-                    <h5 class="text-info mt-3"><i class="bi bi-bell-fill"></i> 4.1 Ikonica za obaveštenja</h5>
+                    <h5 class="text-dark mt-3"><i class="bi bi-bell-fill"></i> 4.1 Ikonica za obaveštenja</h5>
                     <p>U gornjem desnom uglu navigacije nalazi se ikonica zvona <i class="bi bi-bell"></i> koja prikazuje:</p>
                     <ul>
                         <li><span class="badge bg-danger">Broj</span> - Crveni badge sa brojem nepročitanih obaveštenja</li>
                         <li>Klikom na ikonicu otvara se dropdown sa poslednjim obaveštenjima</li>
                     </ul>
 
-                    <h5 class="text-info mt-4"><i class="bi bi-list-ul"></i> 4.2 Lista obaveštenja</h5>
+                    <h5 class="text-dark mt-4"><i class="bi bi-list-ul"></i> 4.2 Lista obaveštenja</h5>
                     <ol>
                         <li>Kliknite na ikonicu zvona <i class="bi bi-bell"></i> u navigaciji</li>
                         <li>Videćete listu poslednjih obaveštenja</li>
@@ -137,7 +137,7 @@
                         <li>Kliknite "Vidi sva obaveštenja" za kompletan prikaz</li>
                     </ol>
 
-                    <h5 class="text-info mt-4"><i class="bi bi-check2-all"></i> 4.3 Označavanje kao pročitano</h5>
+                    <h5 class="text-dark mt-4"><i class="bi bi-check2-all"></i> 4.3 Označavanje kao pročitano</h5>
                     <p>Obaveštenje se automatski označava kao pročitano kada:</p>
                     <ul>
                         <li>Kliknete na njega u dropdown listi</li>
@@ -162,7 +162,7 @@
                         <i class="bi bi-info-circle"></i> <strong>Status:</strong> Email obaveštenja su trenutno onemogućena. Kada administrator konfiguriše mail server, biće automatski aktivirana.
                     </div>
 
-                    <h5 class="text-warning mt-3"><i class="bi bi-gear"></i> 5.1 Podešavanje email obaveštenja</h5>
+                    <h5 class="text-dark mt-3"><i class="bi bi-gear"></i> 5.1 Podešavanje email obaveštenja</h5>
                     <p>Kada email obaveštenja budu aktivna, moći ćete:</p>
                     <ul>
                         <li>Uključiti/isključiti email obaveštenja u postavkama profila</li>
@@ -170,7 +170,7 @@
                         <li>Podesiti koliko često želite da primite zbirna obaveštenja</li>
                     </ul>
 
-                    <h5 class="text-warning mt-4"><i class="bi bi-envelope-check"></i> 5.2 Sadržaj email obaveštenja</h5>
+                    <h5 class="text-dark mt-4"><i class="bi bi-envelope-check"></i> 5.2 Sadržaj email obaveštenja</h5>
                     <p>Email obaveštenja sadrže:</p>
                     <ul>
                         <li>Naziv projekta i događaja</li>
@@ -191,7 +191,7 @@
                     <h5 class="text-secondary mt-3"><i class="bi bi-1-circle"></i> Primer 1: Potvrđena verzija dinamike</h5>
                     <div class="card border-primary">
                         <div class="card-body">
-                            <h6 class="card-title"><i class="bi bi-calendar-check text-primary"></i> Potvrđena verzija 2 dinamike izvođenja - Projekat ABC</h6>
+                            <h6 class="card-title"><i class="bi bi-calendar-check text-dark"></i> Potvrđena verzija 2 dinamike izvođenja - Projekat ABC</h6>
                             <p class="card-text mb-1"><strong>Verzija:</strong> 2</p>
                             <p class="card-text mb-1"><strong>Broj stavki:</strong> 45</p>
                             <p class="card-text mb-1"><strong>Potvrdio:</strong> Marko Marković</p>
@@ -208,7 +208,7 @@
             <!-- 7.0 Najbolje prakse -->
             <div class="card mb-4 shadow-sm border-primary">
                 <div class="card-header bg-light">
-                    <h4 class="mb-0 text-primary"><i class="bi bi-star"></i> 7. Najbolje prakse</h4>
+                    <h4 class="mb-0 text-dark"><i class="bi bi-star"></i> 7. Najbolje prakse</h4>
                 </div>
                 <div class="card-body">
                     <ul class="list-group list-group-flush">
@@ -327,22 +327,22 @@
             </div>
 
             <!-- Quick links -->
-            <div class="card border-primary shadow-sm">
+            <div class="card border-dark shadow-sm">
                 <div class="card-body text-center">
-                    <h5 class="text-primary"><i class="bi bi-link-45deg"></i> Korisni linkovi</h5>
+                    <h5 class="text-dark">Korisni linkovi</h5>
                     <div class="row mt-3">
                         <div class="col-md-4 mb-2">
-                            <a href="{{ route('uputstvo.import-dinamike') }}" class="btn btn-outline-primary w-100" target="_blank">
+                            <a href="{{ route('uputstvo.import-dinamike') }}" class="btn btn-sm btn-warning btn-outline-dark w-100" target="_blank">
                                 <i class="bi bi-file-excel"></i> Uputstvo za Dinamiku
                             </a>
                         </div>
                         <div class="col-md-4 mb-2">
-                            <a href="{{ route('uputstvo.plan-ugovaranja') }}" class="btn btn-outline-success w-100" target="_blank">
+                            <a href="{{ route('uputstvo.plan-ugovaranja') }}" class="btn btn-sm btn-warning btn-outline-dark w-100" target="_blank">
                                 <i class="bi bi-file-earmark-check"></i> Plan Ugovaranja
                             </a>
                         </div>
                         <div class="col-md-4 mb-2">
-                            <a href="{{ route('dashboard') }}" class="btn btn-outline-secondary w-100">
+                            <a href="{{ route('dashboard') }}" class="btn btn-sm btn-warning btn-outline-dark w-100">
                                 <i class="bi bi-house"></i> Dashboard
                             </a>
                         </div>
