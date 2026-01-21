@@ -14,7 +14,7 @@
             <a href="{{ route('ugovor-investitor.lista', $project->id) }}" class="btn btn-sm btn-outline-secondary">
                 <i class="bi bi-arrow-left"></i> Nazad na listu ugovora
             </a>
-            <a href="{{ route('anex-ugovor-investitor.create', ['projectID' => $project->id, 'ugovorId' => $ugovor->id]) }}" 
+            <a href="{{ route('anex-ugovor-investitor', $project->id) }}" 
                class="btn btn-primary">
                 <i class="bi bi-plus-circle"></i> Dodaj novi aneks
             </a>
@@ -78,20 +78,14 @@
                             {{ $anex->created_at->format('d.m.Y') }}
                         </h6>
                         <div class="btn-group btn-group-sm">
-                            <a href="{{ route('anex-ugovor-investitor.edit', ['projectID' => $project->id, 'anexId' => $anex->id]) }}" 
+                            <a href="{{ route('anex-ugovor-investitor', $project->id) }}" 
                                class="btn btn-outline-secondary">
                                 <i class="bi bi-pencil"></i> Izmeni
                             </a>
-                            <form method="POST" 
-                                  action="{{ route('anex-ugovor-investitor.delete', ['projectID' => $project->id, 'anexId' => $anex->id]) }}" 
-                                  style="display:inline;"
-                                  onsubmit="return confirm('Da li ste sigurni da želite da obrišete ovaj aneks?');">
-                                @csrf
-                                @method('DELETE')
-                                <button type="submit" class="btn btn-outline-danger">
-                                    <i class="bi bi-trash"></i>
-                                </button>
-                            </form>
+                            <button type="button" class="btn btn-outline-danger" 
+                                    onclick="if(confirm('Da li ste sigurni da želite da obrišete ovaj aneks?')) { alert('Funkcionalnost brisanja aneksa još nije implementirana'); }"> 
+                                <i class="bi bi-trash"></i>
+                            </button>
                         </div>
                     </div>
                     <div class="card-body">
@@ -141,7 +135,7 @@
     @else
         <div class="alert alert-info">
             <i class="bi bi-info-circle"></i> Još nema aneksa za ovaj ugovor.
-            <a href="{{ route('anex-ugovor-investitor.create', ['projectID' => $project->id, 'ugovorId' => $ugovor->id]) }}" class="alert-link">
+            <a href="{{ route('anex-ugovor-investitor', $project->id) }}" class="alert-link">
                 Dodajte prvi aneks
             </a>
         </div>
