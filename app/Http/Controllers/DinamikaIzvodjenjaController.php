@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Imports\DinamikaIzvodjenjaImport;
 use App\Models\DinamikaIzvodjenja;
 use App\Models\PlanUgovaranja;
+use App\Models\Project;
+use App\Services\GoogleDriveService;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -110,14 +112,36 @@ class DinamikaIzvodjenjaController extends Controller
         $request->validate([
             'file' => 'required|mimes:xlsx,xls,csv'
         ]);
-        $verzija = 1;
 
+        // Pronađi poslednju verziju za ovaj projekat
         $poslednja = DinamikaIzvodjenja::where('project_id', $request->project_id)
             ->orderBy('verzija_br', 'desc')
             ->first();
 
-        if ($poslednja) {
-            $verzija = $poslednja->verzija_br ?? 0;
+        // Nova verzija je poslednja + 1, ili 1 ako je prvi import
+        $novaVerzija = $poslednja ? ($poslednja->verzija_br + 1) : 1;
+
+        // Sačuvaj fajl na Google Drive
+        $uploadedFile = $request->file('file');
+        $originalFileName = $uploadedFile->getClientOriginalName();
+        $project = Project::find($request->project_id);
+        
+        // Kreiraj naziv fajla sa verzijom
+        $fileName = "Dinamika_V{$novaVerzija}_" . now()->format('Y-m-d') . "_" . $originalFileName;
+        
+        // Upload na Google Drive
+        $googleDriveService = app(GoogleDriveService::class);
+        $folderPath = "4.0 Izvođenje/4.07 Dinamički planovi/4.07.3 Importi za plan ugovaranja";
+        
+        try {
+            $fileId = $googleDriveService->uploadFile(
+                $uploadedFile->getRealPath(),
+                $fileName,
+                $uploadedFile->getMimeType(),
+                $folderPath
+            );
+        } catch (\Exception $e) {
+            return redirect()->back()->with('error', 'Greška pri uploadovanju fajla na Google Drive: ' . $e->getMessage());
         }
 
         try {
@@ -126,7 +150,10 @@ class DinamikaIzvodjenjaController extends Controller
                 'tender_id' => $request->tender_id,
                 'user_id' => Auth::id(),
                 'plan_ugovaranja_id' => $request->plan_ugovaranja_id ?? null,
-                'verzija_br' => $verzija,
+                'verzija_br' => $novaVerzija,
+                'import_file_name' => $fileName,
+                'import_file_google_id' => $fileId,
+                'import_date' => now(),
             ]), $request->file('file'));
         } catch (\Maatwebsite\Excel\Excel $th) {
 
@@ -134,7 +161,7 @@ class DinamikaIzvodjenjaController extends Controller
         }
 
         $dinamika = DinamikaIzvodjenja::where('project_id', $request->project_id)
-            ->where('verzija_br', $verzija)
+            ->where('verzija_br', $novaVerzija)
             ->get();
         // dd($dinamika);
 
@@ -149,7 +176,7 @@ class DinamikaIzvodjenjaController extends Controller
                     // Sačuvaj stare vrednosti za istoriju pre nego što ažuriraš
                     \App\Models\DinamikaIzvodjenjaHistory::create([
                         'plan_ugovaranja_id' => $plan->id,
-                        'verzija_br' => $verzija,
+                        'verzija_br' => $novaVerzija,
                         'pocetak_ir_old' => $plan->pocetak_ir,
                         'kraj_ir_old' => $plan->kraj_ir,
                         'opis_radova_old' => $plan->opis_radova,
@@ -184,7 +211,8 @@ class DinamikaIzvodjenjaController extends Controller
                         $updateData['napomene'] = $item->napomene;
                     }
                     
-                    $updateData['verzija_dinamike_br'] = $item->verzija_br + 1;
+                    // Plan dobija istu verziju kao dinamika
+                    $updateData['verzija_dinamike_br'] = $novaVerzija;
                     
                     $plan->update($updateData);
                     // NE AŽURIRAJ - čuvaj relacije i podatke iz forme:
@@ -206,7 +234,8 @@ class DinamikaIzvodjenjaController extends Controller
                         'kraj_ir' => $item->kraj_ir,
                         'vrednost_radova' => $item->vrednost_radova,
                         'napomene' => $item->napomene,
-                        'verzija_dinamike_br' => $verzija + 1,
+                        // Plan dobija istu verziju kao dinamika
+                        'verzija_dinamike_br' => $novaVerzija,
                         'user_id' => Auth::id(),
                         'tender_id' => $request->tender_id ?? null,
                     ]);

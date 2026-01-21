@@ -33,6 +33,9 @@ class DinamikaIzvodjenja extends Model
         'status_verzije',
         'potvrdjena_verzija_at',
         'potvrdio_user_id',
+        'import_file_name',
+        'import_file_google_id',
+        'import_date',
     ];
 
     protected $casts = [
@@ -42,6 +45,7 @@ class DinamikaIzvodjenja extends Model
         'realni_pocetak' => 'date',
         'realni_kraj' => 'date',
         'potvrdjena_verzija_at' => 'datetime',
+        'import_date' => 'datetime',
     ];
 
     public function project()

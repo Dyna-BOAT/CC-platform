@@ -116,6 +116,28 @@
                             <option value="1">Verzija 1 (Nova)</option>
                         @endforelse
                     </select>
+                    
+                    @if($versionInfo && ($versionInfo->import_date || $versionInfo->import_file_name))
+                    <div class="mt-2 small text-muted">
+                        @if($versionInfo->import_date)
+                        <div><i class="bi bi-calendar3"></i> {{ $versionInfo->import_date->format('d.m.Y H:i') }}</div>
+                        @endif
+                        @if($versionInfo->import_file_name)
+                        <div class="d-flex align-items-center gap-1">
+                            <i class="bi bi-file-earmark-excel"></i> 
+                            <span>{{ Str::limit($versionInfo->import_file_name, 40) }}</span>
+                            @if($versionInfo->import_file_google_id)
+                            <a href="https://drive.google.com/file/d/{{ $versionInfo->import_file_google_id }}/view" 
+                               target="_blank" 
+                               class="btn btn-sm btn-link p-0"
+                               title="Pogledaj fajl na Google Drive">
+                                <i class="bi bi-box-arrow-up-right"></i>
+                            </a>
+                            @endif
+                        </div>
+                        @endif
+                    </div>
+                    @endif
                 </div>
                 <div class="col-md-8 text-end">
                     @if($canEdit && $verzija > 0 && !$isDraft)

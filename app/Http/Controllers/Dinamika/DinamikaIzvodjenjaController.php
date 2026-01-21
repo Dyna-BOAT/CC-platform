@@ -85,6 +85,12 @@ class DinamikaIzvodjenjaController extends Controller
             ->orderBy('verzija_br', 'desc')
             ->pluck('verzija_br');
         
+        // Get version info (file name and import date) for current version
+        $versionInfo = DinamikaIzvodjenja::where('project_id', $projectId)
+            ->where('verzija_br', $verzija)
+            ->select('import_file_name', 'import_file_google_id', 'import_date')
+            ->first();
+        
         // Get dinamika items for selected version
         $dinamikaStavke = DinamikaIzvodjenja::with([
                 'grupaRadova',
@@ -123,7 +129,8 @@ class DinamikaIzvodjenjaController extends Controller
             'pozicije',
             'podpozicije',
             'isDraft',
-            'versionStatus'
+            'versionStatus',
+            'versionInfo'
         ));
     }
 

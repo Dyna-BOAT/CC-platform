@@ -123,7 +123,10 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
             'potpisivanje_ugovora' => $potpisivanje_ugovora,  // Contract date from Excel
             'napomene' => $row['duration'] ?? null,
             'planirana_vrednost_radova' => null,
-            'verzija_br' => ($this->extra['verzija_br'] ?? 0) + 1,
+            'verzija_br' => $this->extra['verzija_br'] ?? 1,  // Koristi verziju direktno iz kontrolera
+            'import_file_name' => $this->extra['import_file_name'] ?? null,
+            'import_file_google_id' => $this->extra['import_file_google_id'] ?? null,
+            'import_date' => $this->extra['import_date'] ?? null,
         ]);
 
         // return PlanUgovaranja::create([
