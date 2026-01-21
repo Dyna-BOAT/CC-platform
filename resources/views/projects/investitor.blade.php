@@ -25,7 +25,7 @@
                 @if($ugovor)
                 <a href="{{ route('ugovor-investitor.aneksi', ['projectID' => $projectId, 'ugovorId' => $ugovor->id]) }}"
                     class="btn btn-sm btn-outline-warning mb-3">
-                    <i class="bi bi-file-plus"></i> Aneksi ({{ $ugovor->anexi->count() ?? 0 }})
+                    <i class="bi bi-file-plus"></i> Aneksi ({{ $ugovor?->anexi?->count() ?? 0 }})
                 </a>
                 @endif
             </div>
