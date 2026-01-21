@@ -43,7 +43,7 @@
                         <select name="ugovor[poslovni_partner_id]" class="form-select select2">
                             @foreach(\App\Models\PoslovniPartner::all() as $partner)
                             <option value="{{ $partner->id }}"
-                                @selected(($ugovor->poslovni_partner_id ?? null) == $partner->id)>
+                                {{ old('ugovor.poslovni_partner_id', $ugovor->poslovni_partner_id ?? null) == $partner->id ? 'selected' : '' }}>
                                 {{ $partner->naziv }}
                             </option>
                             @endforeach
