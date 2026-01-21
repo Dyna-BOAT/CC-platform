@@ -98,6 +98,10 @@ Route::delete('/admin/roles/{role}', [UserRoleController::class, 'deleteRole'])
     ->middleware(['auth', 'verified'])
     ->name('admin.roles.delete');
 
+Route::get('/admin/access-rules', [\App\Http\Controllers\Admin\AccessRulesController::class, 'index'])
+    ->middleware(['auth', 'verified'])
+    ->name('admin.access-rules.index');
+
 Route::get('/dashboard', function () {
     return view('dashboard');
 })->middleware(['auth', 'verified'])->name('dashboard');
@@ -122,8 +126,17 @@ Route::get('/', function () {
     return view('welcome');
 });
 Route::middleware('auth')->group(function () {
+    // Ugovori sa investitorom - nova struktura
+    Route::get('ugovor-investitor/lista/{projectID}', [UgovorInvestitorController::class, 'lista'])->name('ugovor-investitor.lista');
+    Route::get('ugovor-investitor/create/{projectID}', [UgovorInvestitorController::class, 'create'])->name('ugovor-investitor.create');
+    Route::get('ugovor-investitor/{projectID}/edit/{ugovorId}', [UgovorInvestitorController::class, 'edit'])->name('ugovor-investitor.edit');
+    Route::post('ugovor-investitor/{projectID}/{ugovorId?}', [UgovorInvestitorController::class, 'update'])->name('ugovor-investitor.update');
+    Route::delete('ugovor-investitor/{projectID}/{ugovorId}', [UgovorInvestitorController::class, 'delete'])->name('ugovor-investitor.delete');
+    Route::get('ugovor-investitor/{projectID}/aneksi/{ugovorId}', [UgovorInvestitorController::class, 'aneksi'])->name('ugovor-investitor.aneksi');
+    
+    // Legacy ruta za kompatibilnost
     Route::get('ugovor-investitor/{projectID}', [UgovorInvestitorController::class, 'index'])->name('ugovor-investitor');
-    Route::post('ugovor-investitor/{projectID}', [UgovorInvestitorController::class, 'update'])->name('ugovor-investitor.update');
+    
     Route::get('plan-nabavka/project/{project}', [PlanNabavkaController::class, 'showByProject'])->name('plan-nabavka.project.show');
     Route::post('plan-nabavka/{project}', [PlanNabavkaController::class, 'update'])->name('plan-nabavkas.update');
 
