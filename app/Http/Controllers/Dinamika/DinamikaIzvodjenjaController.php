@@ -388,16 +388,19 @@ class DinamikaIzvodjenjaController extends Controller
 
         // 1. Nađi koordinatora projekta iz matrice komunikacije
         $koordinator = \App\Models\CommunicationPlan::where('project_id', $projectId)
-            ->where('position', 'like', '%Koordinator%')
+            ->where(function($query) {
+                $query->where('position', 'like', '%Koordinator projekta%')
+                      ->orWhere('contributor_role', 'like', '%Koordinator projekta%');
+            })
             ->whereHas('user')
             ->with('user')
             ->first();
 
         if ($koordinator && $koordinator->user) {
             $recipients->push($koordinator->user);
-            \Log::info("Notification: Adding Koordinator", ['user' => $koordinator->user->name]);
+            \Log::info("Notification: Adding Koordinator projekta", ['user' => $koordinator->user->name]);
         } else {
-            \Log::warning("Notification: Koordinator not found for project {$projectId}");
+            \Log::warning("Notification: Koordinator projekta not found for project {$projectId}");
         }
 
         // 2. Nađi planera iz matrice komunikacije
@@ -419,6 +422,13 @@ class DinamikaIzvodjenjaController extends Controller
             \Log::warning("Notification: Planer not found for project {$projectId}");
         }
 
+        // 3. Dodaj sve admin i superadmin korisnike
+        $admins = \App\Models\User::role(['admin', 'superadmin'])->get();
+        foreach ($admins as $admin) {
+            $recipients->push($admin);
+            \Log::info("Notification: Adding admin/superadmin", ['user' => $admin->name]);
+        }
+
         // Remove duplicates
         $recipients = $recipients->unique('id');
 
@@ -437,7 +447,6 @@ class DinamikaIzvodjenjaController extends Controller
             } catch (\Exception $e) {
                 \Log::error("Notification failed", ['user' => $user->name, 'error' => $e->getMessage()]);
             }
-        }
         }
     }
 
