@@ -3,7 +3,17 @@
 
 @section('content')
 <div class="container-fluid py-4">
-    <h2 class="mb-4">Kategorije Radova</h2>
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="mb-0">Kategorije Radova</h2>
+        <div class="btn-group">
+            <a href="{{ route('uputstvo.kreiranje-kategorija') }}" class="btn btn-sm btn-warning btn-outline-dark" target="_blank">
+                <i class="bi bi-book"></i> Uputstvo
+            </a>
+            <a href="{{ route('kategorije.export') }}" class="btn btn-sm btn-success">
+                <i class="bi bi-file-earmark-excel"></i> Export Excel
+            </a>
+        </div>
+    </div>
 
     <!-- Search Section -->
     <div class="card mb-4">

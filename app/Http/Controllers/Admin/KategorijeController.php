@@ -8,6 +8,8 @@ use App\Models\Kategorije\VrstaRadova;
 use App\Models\Kategorije\PozicijaRadova;
 use App\Models\Kategorije\PodpozicijaRadova;
 use Illuminate\Http\Request;
+use App\Exports\KategorijeRadovaExport;
+use Maatwebsite\Excel\Facades\Excel;
 
 class KategorijeController extends Controller
 {
@@ -122,5 +124,10 @@ class KategorijeController extends Controller
     {
         $podpozicija->delete();
         return back()->with('success', 'Podpozicija radova je obrisana.');
+    }
+
+    public function export()
+    {
+        return Excel::download(new KategorijeRadovaExport, 'kategorije_radova_' . date('Y-m-d') . '.xlsx');
     }
 }

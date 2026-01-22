@@ -410,6 +410,7 @@ Route::prefix('admin/kategorije')->group(function () {
 });
 
 Route::get('/kategorije', [KategorijeController::class, 'index'])->name('kategorije.index');
+Route::get('/kategorije/export', [KategorijeController::class, 'export'])->name('kategorije.export');
 
 Route::post('/tender-ponuda/update-status', [TenderController::class, 'updatePonudaStatus'])
     ->name('tender-ponuda.update-status');
