@@ -39,7 +39,7 @@
                 <div class="card-body">
                     <h5 class="card-title">📄 Ugovor (investitor)</h5>
                     <p class="card-text text-muted">Pregled ugovora sa investitorom</p>
-                    <a href="{{ route('ugovor-investitor.lista', $project->id) }}" class="btn btn-outline-dark w-100">
+                    <a href="{{ route('ugovor-investitor.lista', $project->id) }}" class="btn btn-outline-dark btn-sm w-100">
                         Otvori
                     </a>
                 </div>
@@ -54,7 +54,7 @@
                 <div class="card-body">
                     <h5 class="card-title">📋 Plan (pod)ugovaranja</h5>
                     <p class="card-text text-muted">Plan ugovaranja projekta</p>
-                    <a href="{{ route('plan-ugovaranja-projekta', $project) }}" class="btn btn-outline-dark w-100">
+                    <a href="{{ route('plan-ugovaranja-projekta', $project) }}" class="btn btn-outline-dark btn-sm w-100">
                         Otvori
                     </a>
                 </div>
@@ -69,7 +69,7 @@
                 <div class="card-body">
                     <h5 class="card-title">📄 Ulazni Računi</h5>
                     <p class="card-text text-muted">Pregled ulaznih računa</p>
-                    <a href="{{ route('lista-faktura-ulazna', $project) }}" class="btn btn-outline-dark w-100">
+                    <a href="{{ route('lista-faktura-ulazna', $project) }}" class="btn btn-outline-dark btn-sm w-100">
                         Otvori
                     </a>
                 </div>
@@ -82,7 +82,7 @@
                 <div class="card-body">
                     <h5 class="card-title">📤 Izlazni Računi</h5>
                     <p class="card-text text-muted">Pregled izlaznih računa</p>
-                    <a href="{{ route('lista-situacija-izlazna', $project) }}" class="btn btn-outline-dark w-100">
+                    <a href="{{ route('lista-situacija-izlazna', $project) }}" class="btn btn-outline-dark btn-sm w-100">
                         Otvori
                     </a>
                 </div>
@@ -97,7 +97,7 @@
                 <div class="card-body">
                     <h5 class="card-title">🛒 Plan nabavke</h5>
                     <p class="card-text text-muted">Plan nabavke za projekat</p>
-                    <a href="{{ route('plan-nabavka.project.show', $project) }}" class="btn btn-outline-dark w-100">
+                    <a href="{{ route('plan-nabavka.project.show', $project) }}" class="btn btn-outline-dark btn-sm w-100">
                         Otvori
                     </a>
                 </div>
@@ -111,7 +111,7 @@
                 <div class="card-body">
                     <h5 class="card-title">📊 Dinamika izvođenja</h5>
                     <p class="card-text text-muted">Dinamika izvođenja projekta</p>
-                    <a href="{{ route('dinamika.manage', $project) }}" class="btn btn-outline-dark w-100">
+                    <a href="{{ route('dinamika.manage', $project) }}" class="btn btn-outline-dark btn-sm w-100">
                         Otvori
                     </a>
                 </div>
@@ -124,7 +124,7 @@
                 <div class="card-body">
                     <h5 class="card-title">💬 Matrica komunikacije</h5>
                     <p class="card-text text-muted">Plan komunikacije projekta</p>
-                    <a href="{{ route('projects.communication-plan', $project->id) }}" class="btn btn-outline-dark w-100">
+                    <a href="{{ route('projects.communication-plan', $project->id) }}" class="btn btn-outline-dark btn-sm w-100">
                         Otvori
                     </a>
                 </div>
@@ -138,7 +138,7 @@
                 <div class="card-body">
                     <h5 class="card-title">💰 Finansije</h5>
                     <p class="card-text text-muted">Finansijski presek projekta</p>
-                    <a href="{{ route('finances.finansijskiPresek', $project->id) }}" class="btn btn-outline-dark w-100">
+                    <a href="{{ route('finances.finansijskiPresek', $project->id) }}" class="btn btn-outline-dark btn-sm w-100">
                         Otvori
                     </a>
                 </div>
@@ -152,7 +152,7 @@
                 <div class="card-body">
                     <h5 class="card-title">📁 Dokumentacija</h5>
                     <p class="card-text text-muted">Projektna dokumentacija</p>
-                    <a href="{{ route('projects.show', $project) }}" class="btn btn-outline-dark w-100">
+                    <a href="{{ route('projects.show', $project) }}" class="btn btn-outline-dark btn-sm w-100">
                         Otvori
                     </a>
                 </div>
