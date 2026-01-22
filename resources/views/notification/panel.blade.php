@@ -6,8 +6,8 @@
     <div class="d-flex justify-content-between align-items-center mb-4">
         <div class="d-flex align-items-center gap-3">
             <h2 class="fw-bold text-blue mb-0">📬 Obaveštenja {{ $notifications->count() ?? '' }} </h2>
-            <a href="{{ route('uputstvo.obavestenja') }}" class="btn btn-outline-dark btn-warning btn-sm" title="Uputstvo za obaveštenja">
-                Uputstvo
+            <a href="{{ route('uputstvo.obavestenja') }}" class="btn btn-outline-primary btn-sm" title="Uputstvo za obaveštenja">
+                <i class="bi bi-question-circle"></i> Uputstvo
             </a>
         </div>
         <form method="POST" action="{{ route('notifications.markAllRead') }}">
