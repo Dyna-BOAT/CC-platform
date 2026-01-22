@@ -12,7 +12,6 @@ use Masbug\Flysystem\GoogleDriveAdapter;
 use Google\Client as GoogleClient;
 use Google\Service\Drive as GoogleServiceDrive;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
 
 /**
@@ -67,9 +66,5 @@ class AppServiceProvider extends ServiceProvider
                 $view->with('userNotifications', $notifications);
             }
         });
-
-        if (env('APP_ENV') === 'production') {
-            URL::forceScheme('https');
-        }
     }
 }
