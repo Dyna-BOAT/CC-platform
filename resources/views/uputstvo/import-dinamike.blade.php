@@ -309,6 +309,9 @@
                                         <a href="{{ route('dinamika.export-template') }}" class="btn btn-sm btn-success" target="_blank">
                                             <i class="bi bi-file-earmark-excel"></i> Preuzmi Excel Template
                                         </a>
+                                        <a href="#preuzmiExcel" class="btn btn-sm btn-outline-secondary">
+                                            <i class="bi bi-arrow-down"></i> Idi na sekciju za preuzimanje
+                                        </a>
                                     </div>
                                 </li>
                                 <li class="list-group-item">
@@ -466,6 +469,9 @@
                                 <a href="{{ route('dinamika.export-template') }}" class="btn btn-sm btn-outline-success" target="_blank">
                                     <i class="bi bi-file-earmark-excel"></i> Preuzmi Excel Template <span style="font-size: 0.9em;"> ↗</span>
                                 </a>
+                                <a href="#preuzmiExcel" class="btn btn-sm btn-outline-secondary">
+                                    <i class="bi bi-arrow-down"></i> Detalji o template-u
+                                </a>
                             </div>
                         </li>
                         <li class="list-group-item">
@@ -485,7 +491,7 @@
             </div>
 
             <!-- Download template -->
-            <div class="card border-primary shadow-sm">
+            <div id="preuzmiExcel" class="card border-primary shadow-sm">
                 <div class="card-body text-center">
                     <h5 class="text-primary"><i class="bi bi-download"></i> Preuzmi Excel template</h5>
                     <p class="text-muted">Za lakši početak, preuzmite pripremljeni Excel template sa ispravnom strukturom kolona.</p>
@@ -506,6 +512,23 @@
     var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
         return new bootstrap.Tooltip(tooltipTriggerEl)
     })
+
+    // Smooth scroll for anchor links
+    document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+        anchor.addEventListener('click', function (e) {
+            const targetId = this.getAttribute('href');
+            if (targetId !== '#') {
+                e.preventDefault();
+                const targetElement = document.querySelector(targetId);
+                if (targetElement) {
+                    targetElement.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'start'
+                    });
+                }
+            }
+        });
+    });
 </script>
 @endpush
 @endsection
