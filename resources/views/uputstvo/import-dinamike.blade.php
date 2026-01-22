@@ -300,26 +300,33 @@
                                 <li class="list-group-item">
                                     <strong>Pripremi Excel fajl</strong>
                                     <ul class="mt-2">
-                                        <li>Otvori Excel</li>
+                                        <li>Preuzmi pripremljeni template ili otvori novi Excel</li>
                                         <li>Kreiraj tabelu sa kolonama iz odeljka 2.1</li>
                                         <li>Popuni podatke</li>
                                         <li>Sačuvaj kao <code>.xlsx</code> ili <code>.xls</code></li>
                                     </ul>
+                                    <div class="mt-3">
+                                        <a href="{{ route('dinamika.export-template') }}" class="btn btn-sm btn-success" target="_blank">
+                                            <i class="bi bi-file-earmark-excel"></i> Preuzmi Excel Template
+                                        </a>
+                                    </div>
                                 </li>
                                 <li class="list-group-item">
                                     <strong>Otvori projekat u portalu</strong>
                                     <ul class="mt-2">
                                         <li>Prijavi se na portal</li>
                                         <li>Idi na željeni projekat</li>
-                                        <li>Klikni na <span class="badge bg-primary">Dinamika izvođenja</span></li>
+                                        <li>Klikni na <span class="badge bg-primary">Plan (pod)ugovaranja</span></li>
+                                        <li>Import dinamike se vrši sa strane plana jer ujedno generiše i dinamiku i plan ugovaranja</li>
                                     </ul>
                                 </li>
                                 <li class="list-group-item">
                                     <strong>Pokreni import</strong>
                                     <ul class="mt-2">
-                                        <li>Klikni na dugme <span class="badge bg-success">📥 Importuj Excel</span></li>
+                                        <li>Na stranici plana ugovaranja, klikni na dugme <span class="badge bg-success">📥 Importuj Excel</span></li>
                                         <li>Izaberi pripremljeni Excel fajl</li>
                                         <li>Klikni <span class="badge bg-primary">Upload</span></li>
+                                        <li>Sistem će automatski kreirati stavke u dinamici i planu ugovaranja</li>
                                     </ul>
                                 </li>
                                 <li class="list-group-item">
@@ -327,7 +334,7 @@
                                     <ul class="mt-2">
                                         <li>Sistem će prikazati poruku o uspehu/grešci</li>
                                         <li>Proveri uvezene aktivnosti u tabeli</li>
-                                        <li>Proveri datume i cene</li>
+                                        <li>Proveri datume</li>
                                     </ul>
                                 </li>
                             </ol>
@@ -454,20 +461,25 @@
                             </div>
                         </li>
                         <li class="list-group-item">
-                            <i class="bi bi-check-circle text-success"></i> <strong>Koristi template</strong> - napravi template Excel fajl sa zaglavljem i koristi ga za sve projekte
+                            <i class="bi bi-check-circle text-success"></i> <strong>Koristi template</strong> - preuzmi pripremljeni Excel template sa zaglavljem i koristi ga za sve projekte
+                            <div class="mt-2">
+                                <a href="{{ route('dinamika.export-template') }}" class="btn btn-sm btn-outline-success" target="_blank">
+                                    <i class="bi bi-file-earmark-excel"></i> Preuzmi Excel Template <span style="font-size: 0.9em;"> ↗</span>
+                                </a>
+                            </div>
                         </li>
                         <li class="list-group-item">
                             <i class="bi bi-check-circle text-success"></i> <strong>Testiraj sa malim fajlom</strong> - pre importa velikog plana, testiraj sa nekoliko redova
                         </li>
-                        <li class="list-group-item">
+                        <!-- <li class="list-group-item">
                             <i class="bi bi-check-circle text-success"></i> <strong>Sačuvaj backup</strong> - uvek čuvaj originalnu Excel tabelu kao backup
-                        </li>
+                        </li> -->
                         <li class="list-group-item">
                             <i class="bi bi-check-circle text-success"></i> <strong>Dodaj verziju</strong> - nakon uspešnog importa, sistem kreira verziju 1. Kasnije izmene prave nove verzije
                         </li>
-                        <li class="list-group-item">
+                        <!-- <li class="list-group-item">
                             <i class="bi bi-check-circle text-success"></i> <strong>Poveži sa planom ugovaranja</strong> - koristi <code>sifra_ugovaranja</code> za automatsko kreiranje plana nakon potvrde verzije
-                        </li>
+                        </li> -->
                     </ul>
                 </div>
             </div>
