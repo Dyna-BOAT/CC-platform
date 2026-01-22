@@ -86,7 +86,7 @@
                     </a>
                     <a href="{{ route('lista-situacija-izlazna', $project) }}"
                         class="btn btn-outline-dark btn-sm">
-                        <small>📤 Izlazne Situacije</small>
+                        <small>📤 Izlazni računi</small>
                     </a>
                     @endif
                     @if(auth()->user()->hasAnyRole(['admin','superadmin', 'izvrsni direktor', 'tehnicki direktor',

@@ -76,12 +76,12 @@
             </div>
         </div>
 
-        <!-- Izlazne Situacije -->
+        <!-- Izlazni Računi -->
         <div class="col-md-6 col-lg-4">
             <div class="card h-100">
                 <div class="card-body">
-                    <h5 class="card-title">📤 Izlazne Situacije</h5>
-                    <p class="card-text text-muted">Pregled izlaznih situacija</p>
+                    <h5 class="card-title">📤 Izlazni Računi</h5>
+                    <p class="card-text text-muted">Pregled izlaznih računa</p>
                     <a href="{{ route('lista-situacija-izlazna', $project) }}" class="btn btn-outline-dark w-100">
                         Otvori
                     </a>
