@@ -17,7 +17,7 @@
 return [
     'access_rules' => [
         'Rukovodioci' => [
-            'roles' => ['Rukovodilac*','Koordinator*'], // * znači prefix match
+            'roles' => ['Rukovodilac radova na gradilištu AG'], // * znači prefix match
             'folders' => [
                 '1.0 Administracija',
                 '1.01 Prijave',
