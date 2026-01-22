@@ -26,7 +26,7 @@
             @foreach($ugovori as $ugovor)
             <div class="col-md-12 mb-3">
                 <div class="card shadow-sm">
-                    <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                    <div class="card-header bg-warning text-dark d-flex justify-content-between align-items-center">
                         <div>
                             <h5 class="mb-0">
                                 <i class="bi bi-file-earmark-text"></i> 
@@ -43,7 +43,7 @@
                                class="btn btn-sm btn-warning">
                                 <i class="bi bi-file-plus"></i> Aneksi ({{ $ugovor->anexi->count() }})
                             </a>
-                            <form method="POST" action="{{ route('ugovor-investitor.delete', ['projectID' => $project->id, 'ugovorId' => $ugovor->id]) }}" 
+                            {{-- <form method="POST" action="{{ route('ugovor-investitor.delete', ['projectID' => $project->id, 'ugovorId' => $ugovor->id]) }}" 
                                   style="display:inline;"
                                   onsubmit="return confirm('Da li ste sigurni da želite da obrišete ovaj ugovor?');">
                                 @csrf
@@ -51,7 +51,7 @@
                                 <button type="submit" class="btn btn-sm btn-danger">
                                     <i class="bi bi-trash"></i> Obriši
                                 </button>
-                            </form>
+                            </form> --}}
                         </div>
                     </div>
                     <div class="card-body">
