@@ -82,7 +82,7 @@
                     'Rukovodilac službe tehničke pripreme']))
                     <a href="{{ route('lista-faktura-ulazna', $project) }}"
                         class="btn btn-outline-dark btn-sm">
-                        <small>📄 Ulazne Fakture</small>
+                        <small>📄 Ulazni računi</small>
                     </a>
                     <a href="{{ route('lista-situacija-izlazna', $project) }}"
                         class="btn btn-outline-dark btn-sm">
@@ -93,6 +93,16 @@
                     'direktor', 'Project Manager']))
                     <a href="{{ route('plan-nabavka.project.show', $project) }}" class="btn btn-outline-dark btn-sm">
                         <small>Plan nabavke</small>
+                    </a>
+                    @endif
+
+                    <!-- Dinamika izvođenja -->
+                    @if(auth()->user()->hasAnyRole([
+                    'admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor',
+                    'Koordinator projekta', 'Rukovodilac radova na gradilistu AG', 'Rukovodilac pravne službe', 
+                    'Rukovodilac službe tehničke pripreme']))
+                    <a href="{{ route('dinamika.manage', $project) }}" class="btn btn-outline-dark btn-sm">
+                        <small>📊 Dinamika izvođenja</small>
                     </a>
                     @endif
 

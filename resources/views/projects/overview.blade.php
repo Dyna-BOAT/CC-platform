@@ -62,13 +62,13 @@
         </div>
         @endif
 
-        <!-- Ulazne Fakture -->
+        <!-- Ulazni Računi -->
         @if(auth()->user()->hasAnyRole(['admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor', 'Koordinator projekta', 'Rukovodilac radova na gradilistu AG', 'Rukovodilac pravne službe', 'Rukovodilac službe tehničke pripreme']))
         <div class="col-md-6 col-lg-4">
             <div class="card h-100">
                 <div class="card-body">
-                    <h5 class="card-title">📄 Ulazne Fakture</h5>
-                    <p class="card-text text-muted">Pregled ulaznih faktura</p>
+                    <h5 class="card-title">📄 Ulazni Računi</h5>
+                    <p class="card-text text-muted">Pregled ulaznih računa</p>
                     <a href="{{ route('lista-faktura-ulazna', $project) }}" class="btn btn-outline-dark w-100">
                         Otvori
                     </a>
@@ -104,7 +104,20 @@
             </div>
         </div>
         @endif
-
+        <!-- Dinamika izvođenja -->
+        @if(auth()->user()->hasAnyRole(['admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor', 'Koordinator projekta', 'Rukovodilac radova na gradilistu AG', 'Rukovodilac pravne službe', 'Rukovodilac službe tehničke pripreme']))
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title">📊 Dinamika izvođenja</h5>
+                    <p class="card-text text-muted">Dinamika izvođenja projekta</p>
+                    <a href="{{ route('dinamika.manage', $project) }}" class="btn btn-outline-dark w-100">
+                        Otvori
+                    </a>
+                </div>
+            </div>
+        </div>
+        @endif
         <!-- Matrica komunikacije -->
         <div class="col-md-6 col-lg-4">
             <div class="card h-100">
