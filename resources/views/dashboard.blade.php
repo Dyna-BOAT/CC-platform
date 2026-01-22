@@ -19,7 +19,7 @@
             Lista tendera
         </a><br />
         @endif
-        @if (Auth::user()->hasRole(['superadmin', 'admin', 'Rukovodilac službe tehnicke pripreme', 'Rukovodilac službe nabavke', 'izvrsni', 'Koordinator projekta', 'Referent tehnicke pripreme', 'tehnicki', 'Koordinator radova na gradilištu opremanje']))
+        @if (Auth::user()->hasRole(['superadmin', 'admin', 'Rukovodilac službe tehnicke pripreme', 'Rukovodilac službe nabavke', 'izvrsni', 'Koordinator projekta', 'Referent tehnicke pripreme', 'tehnicki', 'Koordinator radova na gradilištu opremanje', 'Rukovodilac radova na gradilištu AG']))
         <a href="{{ route('projects.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
             Lista projekata
         </a>
