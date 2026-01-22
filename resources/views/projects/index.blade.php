@@ -28,7 +28,7 @@
         <thead class="table-light">
             <tr>
                 <th><small>Naziv projekta</small></th>
-                <th><small>Investitor</small></th>
+                {{-- <th><small>Investitor</small></th> --}}
                 <th><small>Status</small></th>
                 <th><small>Akcije</small></th>
             </tr>
@@ -58,7 +58,7 @@
                     </a>
                     @endif
                 </td>
-                <td>{{ $project->investitor }}</td>
+                {{-- <td>{{ $project->investitor }}</td> --}}
                 <td>{{ ucfirst($project->status) ?? 'Nepoznat' }}</td>
                 <td class="d-flex flex-wrap gap-2">
                     @if(auth()->user()->hasAnyRole(['admin','superadmin', 'izvrsni direktor', 'tehnicki direktor',
