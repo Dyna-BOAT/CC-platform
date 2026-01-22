@@ -27,16 +27,16 @@
                         <i class="bi bi-diagram-3"></i> <strong>Hijerarhijska struktura:</strong>
                         <div class="mt-3">
                             <ol class="mb-0">
-                                <li><strong>Grupa radova</strong> - Najviši nivo (npr. "Geodetski radovi", "Betonski radovi")</li>
-                                <li><strong>Vrsta radova</strong> - Pripadaju grupi (npr. "Armiranobetonski radovi", "Malterski radovi")</li>
-                                <li><strong>Pozicija radova</strong> - Pripadaju vrsti (npr. "Betoniranje temelja", "Malterisanje zidova")</li>
-                                <li><strong>Podpozicija radova</strong> - Opciono, najdetaljniji nivo (npr. "Temeljne trake", "Temeljne ploče")</li>
+                                <li><strong>Grupa radova</strong> - Najviši nivo, šifra formata <code>X.0.0.</code> (npr. <code>1.0.0.</code> "Geodetski radovi")</li>
+                                <li><strong>Vrsta radova</strong> - Podkategorija grupe, šifra formata <code>X.Y.0.</code> (npr. <code>1.1.0.</code> "Snimanje terena")</li>
+                                <li><strong>Pozicija radova</strong> - Podkategorija vrste, šifra formata <code>X.Y.Z.</code> (npr. <code>1.1.1.</code> "Snimanje građevinskih osa")</li>
+                                <li><strong>Podpozicija radova</strong> - Opciono, najdetaljniji nivo, šifra formata <code>X.Y.Z.W.</code> (npr. <code>1.1.1.1.</code> "Osnovno snimanje")</li>
                             </ol>
                         </div>
                     </div>
 
                     <div class="alert alert-warning mt-3">
-                        <i class="bi bi-exclamation-triangle"></i> <strong>Važno:</strong> Svaka kategorija automatski dobija jedinstvenu šifru koja se koristi za identifikaciju u dinamikama, planovima i tenderima.
+                        <i class="bi bi-exclamation-triangle"></i> <strong>Važno:</strong> Svaka kategorija ima jedinstvenu šifru od najmanje tri cifre odvojene tačkama koja se koristi za identifikaciju u dinamikama, planovima i tenderima.
                     </div>
                 </div>
             </div>
@@ -73,7 +73,7 @@
                         <li>Na stranici kategorija, pronaći sekciju <strong>"➕ Dodaj Nove Kategorije"</strong></li>
                         <li>U kartici <span class="badge bg-primary">Grupa Radova</span> popuniti polja:
                             <ul class="mt-2">
-                                <li><strong>Šifra:</strong> Jedinstveni numerički kod (npr. <code>1.</code>, <code>2.</code>, <code>3.</code>)</li>
+                                <li><strong>Šifra:</strong> Jedinstveni kod formata <code>X.0.0.</code> (npr. <code>1.0.0.</code>, <code>2.0.0.</code>, <code>3.0.0.</code>)</li>
                                 <li><strong>Naziv:</strong> Opisni naziv grupe (npr. "Geodetski radovi", "Zemljani radovi")</li>
                             </ul>
                         </li>
@@ -92,15 +92,15 @@
                                 </thead>
                                 <tbody>
                                     <tr>
-                                        <td><code>1.</code></td>
+                                        <td><code>1.0.0.</code></td>
                                         <td>Geodetski radovi</td>
                                     </tr>
                                     <tr>
-                                        <td><code>2.</code></td>
+                                        <td><code>2.0.0.</code></td>
                                         <td>Zemljani radovi</td>
                                     </tr>
                                     <tr>
-                                        <td><code>3.</code></td>
+                                        <td><code>3.0.0.</code></td>
                                         <td>Betonski radovi</td>
                                     </tr>
                                 </tbody>
@@ -109,7 +109,7 @@
                     </div>
 
                     <div class="alert alert-warning">
-                        <i class="bi bi-exclamation-circle"></i> <strong>Pravilo:</strong> Šifra grupe mora biti jedinstvena i mora završavati tačkom (.)
+                        <i class="bi bi-exclamation-circle"></i> <strong>Pravilo:</strong> Šifra grupe mora biti jedinstvena u formatu <code>X.0.0.</code> gde je X broj grupe (mora imati bar tri cifre odvojene tačkama).
                     </div>
                 </div>
             </div>
@@ -128,7 +128,7 @@
                         <li>Popuniti polja:
                             <ul class="mt-2">
                                 <li><strong>Grupa radova:</strong> Izabrati postojeću grupu iz padajućeg menija</li>
-                                <li><strong>Šifra:</strong> Numerički kod koji nastavlja šifru grupe (npr. <code>1.1.</code>, <code>1.2.</code>)</li>
+                                <li><strong>Šifra:</strong> Kod formata <code>X.Y.0.</code> (npr. <code>1.1.0.</code>, <code>1.2.0.</code>)</li>
                                 <li><strong>Naziv:</strong> Opisni naziv vrste (npr. "Snimanje terena", "Iskolčenje")</li>
                             </ul>
                         </li>
@@ -138,7 +138,7 @@
                     <div class="card bg-light mb-3">
                         <div class="card-header"><strong>Primer:</strong></div>
                         <div class="card-body">
-                            <p class="mb-2"><strong>Za grupu "1. Geodetski radovi":</strong></p>
+                            <p class="mb-2"><strong>Za grupu "1.0.0. Geodetski radovi":</strong></p>
                             <table class="table table-sm mb-0">
                                 <thead>
                                     <tr>
@@ -149,18 +149,18 @@
                                 </thead>
                                 <tbody>
                                     <tr>
-                                        <td>1. Geodetski radovi</td>
-                                        <td><code>1.1.</code></td>
+                                        <td>1.0.0. Geodetski radovi</td>
+                                        <td><code>1.1.0.</code></td>
                                         <td>Snimanje terena</td>
                                     </tr>
                                     <tr>
-                                        <td>1. Geodetski radovi</td>
-                                        <td><code>1.2.</code></td>
+                                        <td>1.0.0. Geodetski radovi</td>
+                                        <td><code>1.2.0.</code></td>
                                         <td>Iskolčenje</td>
                                     </tr>
                                     <tr>
-                                        <td>1. Geodetski radovi</td>
-                                        <td><code>1.3.</code></td>
+                                        <td>1.0.0. Geodetski radovi</td>
+                                        <td><code>1.3.0.</code></td>
                                         <td>Kontrolno snimanje</td>
                                     </tr>
                                 </tbody>
@@ -171,9 +171,9 @@
                     <div class="alert alert-info">
                         <i class="bi bi-lightbulb"></i> <strong>Saveti:</strong>
                         <ul class="mb-0 mt-2">
-                            <li>Šifra vrste mora počinjati šifrom nadređene grupe</li>
-                            <li>Mora završavati tačkom (.)</li>
-                            <li>Može imati više decimala (npr. <code>1.10.</code>, <code>1.11.</code>)</li>
+                            <li>Šifra vrste mora biti u formatu <code>X.Y.0.</code> gde X odgovara broju grupe, a Y je redni broj vrste</li>
+                            <li>Mora imati tačno tri cifre odvojene tačkama</li>
+                            <li>Druga cifra može biti višecifrena broj (npr. <code>1.10.0.</code>, <code>1.11.0.</code>)</li>
                         </ul>
                     </div>
                 </div>
@@ -194,7 +194,7 @@
                             <ul class="mt-2">
                                 <li><strong>Grupa radova:</strong> Izabrati grupu</li>
                                 <li><strong>Vrsta radova:</strong> Izabrati vrstu (lista se filtrira prema grupi)</li>
-                                <li><strong>Šifra:</strong> Numerički kod koji nastavlja šifru vrste (npr. <code>1.1.1.</code>, <code>1.1.2.</code>)</li>
+                                <li><strong>Šifra:</strong> Kod formata <code>X.Y.Z.</code> (npr. <code>1.1.1.</code>, <code>1.1.2.</code>, <code>1.1.3.</code>)</li>
                                 <li><strong>Naziv:</strong> Detaljan naziv pozicije</li>
                                 <li><strong>JM (Jedinica mere):</strong> Opciono (m, m², m³, kg, kom, itd.)</li>
                             </ul>
@@ -205,7 +205,7 @@
                     <div class="card bg-light mb-3">
                         <div class="card-header"><strong>Primer:</strong></div>
                         <div class="card-body">
-                            <p class="mb-2"><strong>Za vrstu "1.1. Snimanje terena":</strong></p>
+                            <p class="mb-2"><strong>Za vrstu "1.1.0. Snimanje terena":</strong></p>
                             <table class="table table-sm mb-0">
                                 <thead>
                                     <tr>
@@ -217,19 +217,19 @@
                                 </thead>
                                 <tbody>
                                     <tr>
-                                        <td>1.1. Snimanje terena</td>
+                                        <td>1.1.0. Snimanje terena</td>
                                         <td><code>1.1.1.</code></td>
                                         <td>Snimanje građevinskih osa</td>
                                         <td>m²</td>
                                     </tr>
                                     <tr>
-                                        <td>1.1. Snimanje terena</td>
+                                        <td>1.1.0. Snimanje terena</td>
                                         <td><code>1.1.2.</code></td>
                                         <td>Izrada katastarskog plana</td>
                                         <td>kom</td>
                                     </tr>
                                     <tr>
-                                        <td>1.1. Snimanje terena</td>
+                                        <td>1.1.0. Snimanje terena</td>
                                         <td><code>1.1.3.</code></td>
                                         <td>Nivelacija terena</td>
                                         <td>m²</td>
@@ -259,7 +259,7 @@
                         <li>Popuniti polja:
                             <ul class="mt-2">
                                 <li><strong>Grupa, Vrsta, Pozicija:</strong> Izabrati hijerarhiju</li>
-                                <li><strong>Šifra:</strong> Numerički kod koji nastavlja šifru pozicije (npr. <code>1.1.1.1.</code>)</li>
+                                <li><strong>Šifra:</strong> Kod formata <code>X.Y.Z.W.</code> (npr. <code>1.1.1.1.</code>, <code>1.1.1.2.</code>)</li>
                                 <li><strong>Naziv:</strong> Najdetaljniji opis</li>
                                 <li><strong>JM:</strong> Opciono</li>
                             </ul>
@@ -296,7 +296,7 @@
                     </div>
 
                     <div class="alert alert-info">
-                        <i class="bi bi-info-circle"></i> Podpozicije se retko koriste, samo kada je potreban izuzetno visok nivo detaljnosti.
+                        <i class="bi bi-info-circle"></i> Podpozicije se retko koriste, samo kada je potreban izuzetno visok nivo detaljnosti. Šifra mora imati četiri cifre odvojene tačkama formata <code>X.Y.Z.W.</code>
                     </div>
                 </div>
             </div>
@@ -416,7 +416,7 @@
                             <i class="bi bi-check-circle text-success"></i> <strong>Planirajte strukturu unapred</strong> - Pre kreiranja, nacrtajte kompletnu hijerarhiju
                         </li>
                         <li class="list-group-item">
-                            <i class="bi bi-check-circle text-success"></i> <strong>Budite konzistentni sa šiframa</strong> - Koristite logičan sistem numerisanja (1.1.1., 1.1.2., itd.)
+                            <i class="bi bi-check-circle text-success"></i> <strong>Budite konzistentni sa šiframa</strong> - Koristite standardni format: grupa <code>X.0.0.</code>, vrsta <code>X.Y.0.</code>, pozicija <code>X.Y.Z.</code>, podpozicija <code>X.Y.Z.W.</code> (sve šifre moraju imati bar tri cifre odvojene tačkama)
                         </li>
                         <li class="list-group-item">
                             <i class="bi bi-check-circle text-success"></i> <strong>Koristite jasne nazive</strong> - Izbegavajte skraćenice, budite deskriptivni
