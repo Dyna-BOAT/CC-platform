@@ -42,7 +42,7 @@ use App\Http\Controllers\UserController;
 
 Route::get('/uputstva', function() {
     return view('uputstvo.index');
-})->name('uputstva.index');
+})->name('uputstva');
 
 Route::resource('projects', ProjectController::class);
 
