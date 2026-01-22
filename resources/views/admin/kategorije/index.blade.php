@@ -354,4 +354,89 @@
 .form-control { font-size: 0.8rem; }
 .input-group-sm > .form-control { font-size: 0.8rem; }
 </style>
+@push('scripts')
+<script>
+// Automatsko generisanje šifre za vrstu
+const grupe = @json($grupe);
+const vrste = @json($vrste);
+const pozicije = @json($pozicije);
+
+// Vrsta radova
+const grupaSelect = document.querySelector('select[name="grupa_radova_id"]');
+const vrstaSifraInput = document.querySelector('form[action*="vrsta.store"] input[name="sifra"]');
+if (grupaSelect && vrstaSifraInput) {
+    grupaSelect.addEventListener('change', function() {
+        const grupa = grupe.find(g => g.id == this.value);
+        if (grupa) {
+            // Pronađi sve vrste za tu grupu
+            const vrsteGrupe = vrste.filter(v => v.grupa_radova_id == grupa.id);
+            let max = 0;
+            vrsteGrupe.forEach(v => {
+                const parts = v.sifra.split('.');
+                if (parts.length >= 2 && !isNaN(parts[1])) {
+                    max = Math.max(max, parseInt(parts[1]));
+                }
+            });
+            const next = max + 1;
+            vrstaSifraInput.value = `${grupa.sifra.split('.')[0]}.${next}.0.`;
+        } else {
+            vrstaSifraInput.value = '';
+        }
+    });
+}
+
+// Pozicija radova
+const vrstaSelect = document.querySelector('select[name="vrsta_radova_id"]');
+const pozicijaSifraInput = document.querySelector('form[action*="pozicija.store"] input[name="sifra"]');
+if (vrstaSelect && pozicijaSifraInput) {
+    vrstaSelect.addEventListener('change', function() {
+        const vrsta = vrste.find(v => v.id == this.value);
+        if (vrsta) {
+            // Pronađi sve pozicije za tu vrstu
+            const pozicijeVrste = pozicije.filter(p => p.vrsta_radova_id == vrsta.id);
+            let max = 0;
+            pozicijeVrste.forEach(p => {
+                const parts = p.sifra.split('.');
+                if (parts.length >= 3 && !isNaN(parts[2])) {
+                    max = Math.max(max, parseInt(parts[2]));
+                }
+            });
+            const next = max + 1;
+            const grupaBroj = vrsta.sifra.split('.')[0];
+            const vrstaBroj = vrsta.sifra.split('.')[1];
+            pozicijaSifraInput.value = `${grupaBroj}.${vrstaBroj}.${next}.`;
+        } else {
+            pozicijaSifraInput.value = '';
+        }
+    });
+}
+
+// Podpozicija radova
+const pozicijaSelect = document.querySelector('select[name="pozicija_radova_id"]');
+const podpozicijaSifraInput = document.querySelector('form[action*="podpozicija.store"] input[name="sifra"]');
+if (pozicijaSelect && podpozicijaSifraInput) {
+    pozicijaSelect.addEventListener('change', function() {
+        const pozicija = pozicije.find(p => p.id == this.value);
+        if (pozicija) {
+            // Pronađi sve podpozicije za tu poziciju
+            const podpozicije = Array.from(document.querySelectorAll('#podpozicijeTable tbody tr')).map(tr => tr.querySelector('td strong')?.innerText || '');
+            let max = 0;
+            podpozicije.forEach(sifra => {
+                const parts = sifra.split('.');
+                if (parts.length >= 4 && !isNaN(parts[3])) {
+                    max = Math.max(max, parseInt(parts[3]));
+                }
+            });
+            const grupaBroj = pozicija.sifra.split('.')[0];
+            const vrstaBroj = pozicija.sifra.split('.')[1];
+            const pozicijaBroj = pozicija.sifra.split('.')[2];
+            const next = max + 1;
+            podpozicijaSifraInput.value = `${grupaBroj}.${vrstaBroj}.${pozicijaBroj}.${next}.`;
+        } else {
+            podpozicijaSifraInput.value = '';
+        }
+    });
+}
+</script>
+@endpush
 @endsection
