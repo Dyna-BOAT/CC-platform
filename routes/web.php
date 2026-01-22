@@ -1,4 +1,3 @@
-
 <?php
 
 use App\Http\Controllers\Admin\KategorijeController;
@@ -39,10 +38,6 @@ use App\Http\Controllers\SituacijaIzlaznaController;
 use App\Http\Controllers\TenderController;
 use App\Http\Controllers\UgovorInvestitorController;
 use App\Http\Controllers\UserController;
-
-Route::get('/uputstva', function() {
-    return view('uputstvo.index');
-})->name('uputstva.index');
 
 Route::resource('projects', ProjectController::class);
 
