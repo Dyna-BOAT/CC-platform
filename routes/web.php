@@ -40,9 +40,9 @@ use App\Http\Controllers\TenderController;
 use App\Http\Controllers\UgovorInvestitorController;
 use App\Http\Controllers\UserController;
 
-// Route::get('/uputstva', function() {
-//     return view('uputstvo.index');
-// })->name('uputstva');
+Route::get('/uputstva', function() {
+    return view('uputstvo.index');
+})->name('uputstva');
 
 Route::resource('projects', ProjectController::class);
 
