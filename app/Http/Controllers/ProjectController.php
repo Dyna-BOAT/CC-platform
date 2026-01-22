@@ -342,6 +342,16 @@ class ProjectController extends Controller
     //         return view('projects.folder', compact('project', 'rootFolders'));
     //     }
     // }
+
+    public function overview(Project $project)
+    {
+        if (!Auth::check()) {
+            abort(403, "Nemate pristup ovom projektu.");
+        }
+
+        return view('projects.overview', compact('project'));
+    }
+
     public function show(Project $project)
     {
         if (!Auth::check()) {

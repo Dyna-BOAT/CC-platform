@@ -218,6 +218,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/projects/{project}/file/{fileId}', [FileProxyController::class, 'viewFile'])->name('projects.file.view');
     Route::get('/projects/{project}/file/{fileId}/download', [FileProxyController::class, 'downloadFile'])->name('projects.file.download');
 
+    Route::get('/projects/{project}/overview', [ProjectController::class, 'overview'])->name('projects.overview');
     Route::get('/projects/{project}', [ProjectController::class, 'show'])->name('projects.show');
 
     // Route::get('/projects/{project}/root', [ProjectController::class, 'rootFolders'])

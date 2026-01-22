@@ -37,7 +37,11 @@
             @forelse($projects as $project)
 
             <tr>
-                <td>{{ $project->name }} @if($project->google_refresh_token)
+                <td>
+                    <a href="{{ route('projects.overview', $project) }}" class="text-decoration-none fw-bold">
+                        {{ $project->name }}
+                    </a>
+                    @if($project->google_refresh_token)
                     <span class="text-success">Autorizovan ✅</span>
                     @else
                     <span class="text-danger">Nije autorizovan ❌</span>
@@ -45,7 +49,7 @@
                     </p>
                     <!-- Dugme za autorizaciju - samo za admin -->
                     @if(auth()->user()->hasRole(['superadmin', 'admin']))
-                    <a href="{{ route('google.project.authorize', $project) }}" class="btn btn-primary btn-sm">
+                    <a href="{{ route('google.project.authorize', $project) }}" class="btn btn-outline-dark btn-sm">
                         @if($project->google_refresh_token)
                         Ponovo autorizuj
                         @else
@@ -95,20 +99,20 @@
                     <!-- Matrica komunikacije i Finansije -->
                     <a href="{{ route('projects.communication-plan', $project->id) }}" class="btn btn-outline-dark btn-sm"><small>Matrica komunikacije</small></a>
                     @if(auth()->user()->hasAnyRole(['admin','superadmin', 'direktor', 'izvrsni direktor', 'tehnicki direktor']))
-                    <a href="{{ route('finances.finansijskiPresek', $project->id) }}" class="btn btn-outline-success btn-sm"><small>Finansije</small></a>
+                    <a href="{{ route('finances.finansijskiPresek', $project->id) }}" class="btn btn-outline-dark btn-sm"><small>Finansije</small></a>
                     @endif
                     <!-- Dokumentacija -->
-                    <a href="{{ route('projects.show', $project) }}" class="btn btn-sm btn-outline-dark btn-sm"><small>Dokumentacija</small></a>
+                    <a href="{{ route('projects.show', $project) }}" class="btn btn-outline-dark btn-sm"><small>Dokumentacija</small></a>
 
                     <!-- Admin dugmići -->
                     @if(auth()->user()->hasAnyRole(['admin','superadmin']))
-                    <button class="btn btn-warning btn-sm" data-bs-toggle="modal" data-bs-target="#editProjectModal{{ $project->id }}">
+                    <button class="btn btn-outline-dark btn-sm" data-bs-toggle="modal" data-bs-target="#editProjectModal{{ $project->id }}">
                         Izmeni
                     </button>
-                    <button class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#googleSettingsModal{{ $project->id }}">
+                    <button class="btn btn-outline-dark btn-sm" data-bs-toggle="modal" data-bs-target="#googleSettingsModal{{ $project->id }}">
                         Google Disk
                     </button>
-                    <a href="{{ route('projects.access', $project) }}" class="btn btn-info btn-sm">
+                    <a href="{{ route('projects.access', $project) }}" class="btn btn-outline-dark btn-sm">
                         🔐 Pristup
                     </a>
                     @endif

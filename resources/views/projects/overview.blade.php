@@ -1,0 +1,259 @@
+@extends('layouts.app')
+@include('layouts.navigation')
+
+@section('content')
+<div class="container mt-4">
+    <!-- Project Header -->
+    <div class="mb-4">
+        <div class="d-flex justify-content-between align-items-center">
+            <div>
+                <h2 class="fw-bold">{{ $project->name }}</h2>
+                <p class="text-muted mb-1"><strong>Investitor:</strong> {{ $project->investitor }}</p>
+                <p class="mb-0">
+                    <span class="badge {{ $project->status === 'aktivan' ? 'bg-success' : 'bg-secondary' }}">
+                        {{ ucfirst($project->status) ?? 'Nepoznat' }}
+                    </span>
+                    @if($project->google_refresh_token)
+                    <span class="badge bg-success">Google Drive Autorizovan ✅</span>
+                    @else
+                    <span class="badge bg-danger">Google Drive Nije autorizovan ❌</span>
+                    @endif
+                </p>
+            </div>
+            <div>
+                <a href="{{ route('projects.index') }}" class="btn btn-outline-secondary">
+                    ← Nazad na listu
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <hr>
+
+    <!-- Project Sections -->
+    <div class="row g-3">
+        <!-- Ugovori -->
+        @if(auth()->user()->hasAnyRole(['admin','superadmin', 'izvrsni direktor', 'tehnicki direktor', 'direktor', 'Project Manager', 'Rukovodilac pravne službe']))
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title">📄 Ugovor (investitor)</h5>
+                    <p class="card-text text-muted">Pregled ugovora sa investitorom</p>
+                    <a href="{{ route('ugovor-investitor.lista', $project->id) }}" class="btn btn-outline-dark w-100">
+                        Otvori
+                    </a>
+                </div>
+            </div>
+        </div>
+        @endif
+
+        <!-- Plan ugovaranja -->
+        @if(auth()->user()->hasAnyRole(['admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor', 'Koordinator projekta', 'Rukovodilac radova na gradilistu AG', 'Rukovodilac pravne službe', 'Rukovodilac službe tehničke pripreme']))
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title">📋 Plan (pod)ugovaranja</h5>
+                    <p class="card-text text-muted">Plan ugovaranja projekta</p>
+                    <a href="{{ route('plan-ugovaranja-projekta', $project) }}" class="btn btn-outline-dark w-100">
+                        Otvori
+                    </a>
+                </div>
+            </div>
+        </div>
+        @endif
+
+        <!-- Ulazne Fakture -->
+        @if(auth()->user()->hasAnyRole(['admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor', 'Koordinator projekta', 'Rukovodilac radova na gradilistu AG', 'Rukovodilac pravne službe', 'Rukovodilac službe tehničke pripreme']))
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title">📄 Ulazne Fakture</h5>
+                    <p class="card-text text-muted">Pregled ulaznih faktura</p>
+                    <a href="{{ route('lista-faktura-ulazna', $project) }}" class="btn btn-outline-dark w-100">
+                        Otvori
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Izlazne Situacije -->
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title">📤 Izlazne Situacije</h5>
+                    <p class="card-text text-muted">Pregled izlaznih situacija</p>
+                    <a href="{{ route('lista-situacija-izlazna', $project) }}" class="btn btn-outline-dark w-100">
+                        Otvori
+                    </a>
+                </div>
+            </div>
+        </div>
+        @endif
+
+        <!-- Plan nabavke -->
+        @if(auth()->user()->hasAnyRole(['admin','superadmin', 'izvrsni direktor', 'tehnicki direktor', 'direktor', 'Project Manager']))
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title">🛒 Plan nabavke</h5>
+                    <p class="card-text text-muted">Plan nabavke za projekat</p>
+                    <a href="{{ route('plan-nabavka.project.show', $project) }}" class="btn btn-outline-dark w-100">
+                        Otvori
+                    </a>
+                </div>
+            </div>
+        </div>
+        @endif
+
+        <!-- Matrica komunikacije -->
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title">💬 Matrica komunikacije</h5>
+                    <p class="card-text text-muted">Plan komunikacije projekta</p>
+                    <a href="{{ route('projects.communication-plan', $project->id) }}" class="btn btn-outline-dark w-100">
+                        Otvori
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Finansije -->
+        @if(auth()->user()->hasAnyRole(['admin','superadmin', 'direktor', 'izvrsni direktor', 'tehnicki direktor']))
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title">💰 Finansije</h5>
+                    <p class="card-text text-muted">Finansijski presek projekta</p>
+                    <a href="{{ route('finances.finansijskiPresek', $project->id) }}" class="btn btn-outline-dark w-100">
+                        Otvori
+                    </a>
+                </div>
+            </div>
+        </div>
+        @endif
+
+        <!-- Dokumentacija -->
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title">📁 Dokumentacija</h5>
+                    <p class="card-text text-muted">Projektna dokumentacija</p>
+                    <a href="{{ route('projects.show', $project) }}" class="btn btn-outline-dark w-100">
+                        Otvori
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Admin Options -->
+        @if(auth()->user()->hasAnyRole(['admin','superadmin']))
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100 border-primary">
+                <div class="card-body">
+                    <h5 class="card-title">⚙️ Administracija</h5>
+                    <p class="card-text text-muted">Podešavanja projekta</p>
+                    <div class="d-grid gap-2">
+                        <button class="btn btn-outline-dark btn-sm" data-bs-toggle="modal" data-bs-target="#editProjectModal">
+                            Izmeni projekat
+                        </button>
+                        <button class="btn btn-outline-dark btn-sm" data-bs-toggle="modal" data-bs-target="#googleSettingsModal">
+                            Google Disk podešavanja
+                        </button>
+                        <a href="{{ route('projects.access', $project) }}" class="btn btn-outline-dark btn-sm">
+                            🔐 Upravljanje pristupom
+                        </a>
+                        @if(!$project->google_refresh_token)
+                        <a href="{{ route('google.project.authorize', $project) }}" class="btn btn-outline-dark btn-sm">
+                            Autorizuj Google Drive
+                        </a>
+                        @endif
+                    </div>
+                </div>
+            </div>
+        </div>
+        @endif
+    </div>
+
+    <!-- Modal za izmenu projekta -->
+    @if(auth()->user()->hasAnyRole(['admin','superadmin']))
+    <div class="modal fade" id="editProjectModal" tabindex="-1" aria-labelledby="editProjectModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="editProjectModalLabel">Izmeni projekat</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
+                </div>
+                <form method="POST" action="{{ route('projects.update', $project->id) }}">
+                    @csrf
+                    @method('PUT')
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label">Naziv projekta</label>
+                            <input type="text" name="name" class="form-control" value="{{ $project->name }}" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Status</label>
+                            <input type="text" name="status" class="form-control" value="{{ $project->status }}" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Investitor</label>
+                            <input type="text" name="investitor" class="form-control" value="{{ $project->investitor }}" required>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Otkaži</button>
+                        <button type="submit" class="btn btn-primary">Sačuvaj izmene</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal za Google podešavanja -->
+    <div class="modal fade" id="googleSettingsModal" tabindex="-1" aria-labelledby="googleSettingsModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header bg-light">
+                    <h5 class="modal-title" id="googleSettingsModalLabel">Google podešavanja – {{ $project->name }}</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
+                </div>
+                <a href="{{ route('google.project.authorize', $project) }}" class="btn btn-warning btn-sm m-3">
+                    🔄 Osveži Refresh Token
+                </a>
+
+                <form method="POST" action="{{ route('projects.update', $project->id) }}">
+                    @csrf
+                    @method('PUT')
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label">Client ID</label>
+                            <input type="text" name="google_client_id" class="form-control" value="{{ $project->google_client_id }}">
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Client Secret</label>
+                            <input type="text" name="google_client_secret" class="form-control" value="{{ $project->google_client_secret }}">
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Refresh Token</label>
+                            <input type="text" name="google_refresh_token" class="form-control" value="{{ $project->google_refresh_token }}">
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Folder ID</label>
+                            <input type="text" name="google_folder_id" class="form-control" value="{{ $project->google_folder_id }}">
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Otkaži</button>
+                        <button type="submit" class="btn btn-primary">Sačuvaj</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    @endif
+</div>
+@endsection
