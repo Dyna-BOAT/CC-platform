@@ -143,7 +143,7 @@
                 <div class="col-md-8 text-end">
                     @if($canEdit && $verzija > 0 && !$isDraft)
                         @if($dinamikaStavke->count() > 0)
-                            <button type="button" class="btn btn-sm btn-info" data-bs-toggle="modal" data-bs-target="#newVersionModal">
+                            <button type="button" class="btn btn-sm btn-warning btn-outline-dark" data-bs-toggle="modal" data-bs-target="#newVersionModal">
                                 <i class="bi bi-files"></i> Kreiraj novu verziju
                             </button>
                         @endif
@@ -155,12 +155,12 @@
                         </a>
                     @endif
                     @if($canEdit && $isDraft && $verzija > 0)
-                        <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#addStavkaModal">
-                            <i class="bi bi-plus-circle"></i> Dodaj stavku
+                        <button type="button" class="btn btn-sm btn-warning btn-outline-dark" data-bs-toggle="modal" data-bs-target="#addStavkaModal">
+                             Dodaj stavku
                         </button>
                     @elseif($canEdit && $verzija == 0)
-                        <button type="button" class="btn btn-sm btn-primary" onclick="createFirstVersion()">
-                            <i class="bi bi-plus-circle"></i> Kreiraj prvu verziju
+                        <button type="button" class="btn btn-sm btn-warning btn-outline-dark" onclick="createFirstVersion()">
+                            Kreiraj prvu verziju
                         </button>
                     @endif
                 </div>
