@@ -1,9 +1,9 @@
 @extends('layouts.app')
+@section('content')
 <x-guest-layout>
-    @section('content')
     <div>
          <a class="navbar-brand" href="{{ url('/') }}"  style="margin:0 auto";>
-            <img src="{{ asset('images/SC_logo_crna_slova.png') }}" alt="Logo" style="height: 175px;">
+            <img src="{{ asset('images/SC_logo_crna_slova.png') }}" alt="Logo" style="height: 95px;">
         </a>
     </div>
     <div class="min-h-screen items-center justify-center bg-gray-100" style="margin: 0 auto; max-width: 400px; padding: 20px;">
@@ -70,5 +70,5 @@
             </form>
         </div>
     </div>
-    @endsection
 </x-guest-layout>
+    @endsection
