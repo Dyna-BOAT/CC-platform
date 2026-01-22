@@ -21,9 +21,6 @@
                 title="Uputstvo za importovanje dinamike kroz Excel">
                 <span style="font-size: 1.5em; text-shadow: 0 0 2px rgba(0,0,0,0.8);">📖</span> Uputstvo<span style="font-size: 1em;"> ↗</span>
             </a>
-            <a href="{{ route('dinamika.index') }}" class="btn btn-outline-secondary">
-                <i class="bi bi-arrow-left"></i> Nazad na projekte
-            </a>
         </div>
     </div>
 
@@ -54,8 +51,9 @@
                     <i class="bi bi-pencil-square"></i> <strong>DRAFT Režim - Verzija {{ $verzija }}</strong>
                     <p class="mb-0 mt-1">Ova verzija je u draft režimu. Možete dodavati i menjati stavke. Kliknite "Potvrdi verziju" kada završite izmene.</p>
                 </div>
-                <button type="button" class="btn btn-success ms-3" data-bs-toggle="modal" data-bs-target="#confirmVersionModal">
-                    <i class="bi bi-check-circle"></i> Potvrdi verziju
+                <button type="button" class="btn btn-warning btn-outline-dark ms-3" 
+                data-bs-toggle="modal" data-bs-target="#confirmVersionModal">
+                     Potvrdi verziju
                 </button>
             </div>
         </div>
@@ -150,8 +148,9 @@
                     @endif
                     @if($dinamikaStavke->count() > 0)
                         <a href="{{ route('dinamika.export', [$project->id, $verzija]) }}" 
-                           class="btn btn-sm btn-success">
-                            <i class="bi bi-file-earmark-excel"></i> Export u Excel
+                           class="btn btn-sm btn-success"
+                           >
+                            <i class="bi bi-file-earmark-excel"></i> Preuzmi Excel
                         </a>
                     @endif
                     @if($canEdit && $isDraft && $verzija > 0)
