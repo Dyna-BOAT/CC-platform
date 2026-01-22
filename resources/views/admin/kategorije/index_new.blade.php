@@ -3,11 +3,16 @@
 
 @section('content')
 <div class="container-fluid py-4">
-    <h2 class="mb-4">Kategorije Radova</h2>
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="mb-0">Kategorije Radova</h2>
+        <a href="{{ route('uputstvo.kreiranje-kategorija') }}" class="btn btn-sm btn-warning btn-outline-dark" target="_blank">
+            <i class="bi bi-book"></i> Uputstvo
+        </a>
+    </div>
 
     <!-- Search Section -->
     <div class="card mb-4">
-        <div class="card-header bg-secondary text-white">
+        <div class="card-header bg-awrning text-dark">
             <h5 class="mb-0">🔍 Pretraga</h5>
         </div>
         <div class="card-body">
@@ -30,7 +35,7 @@
 
     <!-- Create Forms Section -->
     <div class="card mb-4">
-        <div class="card-header bg-secondary text-white">
+        <div class="card-header bg-awrning text-dark">
             <h5 class="mb-0">➕ Dodaj Nove Kategorije</h5>
         </div>
         <div class="card-body">
@@ -116,7 +121,7 @@
         <!-- Grupe Radova Table -->
         <div class="col-md-3 mb-4">
             <div class="card h-100">
-                <div class="card-header bg-secondary text-white">
+                <div class="card-header bg-awrning text-dark">
                     <h6 class="mb-0">Grupe Radova ({{ $grupe->count() }})</h6>
                 </div>
                 <div class="card-body p-0">
@@ -151,7 +156,7 @@
         <!-- Vrste Radova Table -->
         <div class="col-md-3 mb-4">
             <div class="card h-100">
-                <div class="card-header bg-secondary text-white">
+                <div class="card-header bg-awrning text-dark">
                     <h6 class="mb-0">Vrste Radova ({{ $vrste->count() }})</h6>
                 </div>
                 <div class="card-body p-0">
@@ -197,7 +202,7 @@
         <!-- Pozicije Radova Table -->
         <div class="col-md-3 mb-4">
             <div class="card h-100">
-                <div class="card-header bg-secondary text-white">
+                <div class="card-header bg-awrning text-dark">
                     <h6 class="mb-0">Pozicije Radova ({{ $pozicije->count() }})</h6>
                 </div>
                 <div class="card-body p-0">
@@ -243,7 +248,7 @@
         <!-- Podpozicije Radova Table -->
         <div class="col-md-3 mb-4">
             <div class="card h-100">
-                <div class="card-header bg-secondary text-white">
+                <div class="card-header bg-awrning text-dark">
                     <h6 class="mb-0">Podpozicije Radova ({{ $podpozicije->count() }})</h6>
                 </div>
                 <div class="card-body p-0">
