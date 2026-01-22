@@ -5,7 +5,7 @@
 <div class="container-fluid py-4">
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h3><i class="bi bi-file-text"></i> Ugovori sa investitorom - {{ $project->name }}</h3>
-        <a href="{{ route('ugovor-investitor.create', $project->id) }}" class="btn btn-primary">
+        <a href="{{ route('ugovor-investitor.create', $project->id) }}" class="btn btn-sm btn-warning btn-outline-dark">
             <i class="bi bi-plus-circle"></i> Novi ugovor
         </a>
     </div>
