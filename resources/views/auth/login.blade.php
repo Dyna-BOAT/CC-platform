@@ -1,74 +1,103 @@
 @extends('layouts.app')
-<x-guest-layout>
-    @section('content')
-    <div>
-         <a class="navbar-brand" href="{{ url('/') }}"  style="margin:0 auto";>
-            <img src="{{ asset('images/SC_logo_crna_slova.png') }}" alt="Logo" style="height: 175px;">
+
+@section('content')
+
+<div class="w-full max-w-md bg-white rounded-xl shadow-md p-6">
+
+    {{-- Logo --}}
+    <div class="text-center mb-6">
+        <a href="{{ url('/') }}">
+            <img
+                src="{{ asset('images/SC_logo_crna_slova.png') }}"
+                alt="Logo"
+                style="height: 95px; margin: 0 auto;"
+            >
         </a>
     </div>
-    <div class="min-h-screen items-center justify-center bg-gray-100" style="margin: 0 auto; max-width: 400px; padding: 20px;">
-        <div class="bg-white rounded-2xl shadow-sm" style="padding: 20px; min-height:max-content">
-            
-            <!-- Naslov -->
-            <h2 class="text-2xl font-bold text-center text-gray-800 mb-6">
-                {{ __('Ulogujte se') }}
-            </h2>
 
-            <!-- Session Status -->
-            <x-auth-session-status class="mb-4" :status="session('status')" />
+    <h2 class="text-2xl font-bold text-center mb-6">
+        Ulogujte se
+    </h2>
 
-            <form method="POST" action="{{ route('login') }}" class="text-center">
-                @csrf
-
-                <!-- Email Address -->
-                <div class="mb-4">
-                    <x-input-label for="email" :value="__('Email')" class="text-gray-700 font-medium" /><br />
-                    <x-text-input 
-                        id="email" 
-                        class="block mt-1 w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500" 
-                        type="email" 
-                        name="email" 
-                        :value="old('email')" 
-                        required autofocus autocomplete="username" />
-                    <x-input-error :messages="$errors->get('email')" class="mt-2 text-red-500 text-sm" />
-                </div>
-
-                <!-- Password -->
-                <div class="mb-4">
-                    <x-input-label for="password" :value="__('Password')" class="text-gray-700 font-medium" /><br />
-                    <x-text-input 
-                        id="password" 
-                        class="block mt-1 w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500" 
-                        type="password" 
-                        name="password" 
-                        required autocomplete="current-password" />
-                    <x-input-error :messages="$errors->get('password')" class="mt-2 text-red-500 text-sm" />
-                </div>
-
-                <!-- Remember Me -->
-                <div class="flex items-center mb-4">
-                    <input id="remember_me" type="checkbox" 
-                           class="rounded border-gray-300 text-indigo-600 shadow-sm focus:ring-indigo-500" 
-                           name="remember">
-                    <label for="remember_me" class="ms-2 text-sm text-gray-600">
-                        {{ __('Zapamti me') }}
-                    </label>
-                </div>
-
-                <!-- Actions -->
-                <div class="flex items-center justify-between">
-                    @if (Route::has('password.request'))
-                        <a class="underline text-sm text-gray-600 hover:text-indigo-600" href="{{ route('password.request') }}">
-                            {{ __('Zaboravljena lozinka?') }}
-                        </a> <br />
-                    @endif
-
-                    <x-primary-button class="btn btn-warning btn-outline-dark mb-2 col-md-6">
-                        {{ __('Log in') }}
-                    </x-primary-button>
-                </div>
-            </form>
+    {{-- Session status --}}
+    @if (session('status'))
+        <div class="mb-4 text-sm text-green-600">
+            {{ session('status') }}
         </div>
-    </div>
-    @endsection
-</x-guest-layout>
+    @endif
+
+    <form method="POST" action="{{ route('login') }}">
+        @csrf
+
+        {{-- Email --}}
+        <div class="mb-4">
+            <label for="email" class="block text-sm font-medium text-gray-700">
+                Email
+            </label>
+            <input
+                id="email"
+                type="email"
+                name="email"
+                value="{{ old('email') }}"
+                required
+                autofocus
+                class="mt-1 block w-full rounded-md border-gray-300 shadow-sm"
+            >
+            @error('email')
+                <div class="text-sm text-red-600 mt-1">{{ $message }}</div>
+            @enderror
+        </div>
+
+        {{-- Password --}}
+        <div class="mb-4">
+            <label for="password" class="block text-sm font-medium text-gray-700">
+                Password
+            </label>
+            <input
+                id="password"
+                type="password"
+                name="password"
+                required
+                class="mt-1 block w-full rounded-md border-gray-300 shadow-sm"
+            >
+            @error('password')
+                <div class="text-sm text-red-600 mt-1">{{ $message }}</div>
+            @enderror
+        </div>
+
+        {{-- Remember me --}}
+        <div class="flex items-center mb-4">
+            <input
+                id="remember"
+                type="checkbox"
+                name="remember"
+                class="rounded border-gray-300"
+            >
+            <label for="remember" class="ml-2 text-sm text-gray-600">
+                Zapamti me
+            </label>
+        </div>
+
+        {{-- Actions --}}
+        <div class="flex items-center justify-between">
+            @if (Route::has('password.request'))
+                <a
+                    href="{{ route('password.request') }}"
+                    class="text-sm text-gray-600 underline"
+                >
+                    Zaboravljena lozinka?
+                </a>
+            @endif
+
+            <button
+                type="submit"
+                class="px-4 py-2 bg-indigo-600 text-white rounded-md"
+            >
+                Log in
+            </button>
+        </div>
+    </form>
+
+</div>
+
+@endsection
