@@ -1,103 +1,82 @@
-@extends('layouts.app')
+<x-guest-layout>
 
-@section('content')
-
-<div class="w-full max-w-md bg-white rounded-xl shadow-md p-6">
-
-    {{-- Logo --}}
-    <div class="text-center mb-6">
+    {{-- Logo SLOT --}}
+    <x-slot name="logo">
         <a href="{{ url('/') }}">
             <img
                 src="{{ asset('images/SC_logo_crna_slova.png') }}"
                 alt="Logo"
-                style="height: 95px; margin: 0 auto;"
+                style="height: 95px;"
             >
         </a>
-    </div>
-
-    <h2 class="text-2xl font-bold text-center mb-6">
-        Ulogujte se
-    </h2>
+    </x-slot>
 
     {{-- Session status --}}
-    @if (session('status'))
-        <div class="mb-4 text-sm text-green-600">
-            {{ session('status') }}
-        </div>
-    @endif
+    <x-auth-session-status class="mb-4" :status="session('status')" />
 
     <form method="POST" action="{{ route('login') }}">
         @csrf
 
         {{-- Email --}}
-        <div class="mb-4">
-            <label for="email" class="block text-sm font-medium text-gray-700">
-                Email
-            </label>
-            <input
+        <div>
+            <x-input-label for="email" :value="__('Email')" />
+            <x-text-input
                 id="email"
+                class="block mt-1 w-full"
                 type="email"
                 name="email"
-                value="{{ old('email') }}"
+                :value="old('email')"
                 required
                 autofocus
-                class="mt-1 block w-full rounded-md border-gray-300 shadow-sm"
-            >
-            @error('email')
-                <div class="text-sm text-red-600 mt-1">{{ $message }}</div>
-            @enderror
+                autocomplete="username"
+            />
+            <x-input-error :messages="$errors->get('email')" class="mt-2" />
         </div>
 
         {{-- Password --}}
-        <div class="mb-4">
-            <label for="password" class="block text-sm font-medium text-gray-700">
-                Password
-            </label>
-            <input
+        <div class="mt-4">
+            <x-input-label for="password" :value="__('Password')" />
+            <x-text-input
                 id="password"
+                class="block mt-1 w-full"
                 type="password"
                 name="password"
                 required
-                class="mt-1 block w-full rounded-md border-gray-300 shadow-sm"
-            >
-            @error('password')
-                <div class="text-sm text-red-600 mt-1">{{ $message }}</div>
-            @enderror
+                autocomplete="current-password"
+            />
+            <x-input-error :messages="$errors->get('password')" class="mt-2" />
         </div>
 
         {{-- Remember me --}}
-        <div class="flex items-center mb-4">
-            <input
-                id="remember"
-                type="checkbox"
-                name="remember"
-                class="rounded border-gray-300"
-            >
-            <label for="remember" class="ml-2 text-sm text-gray-600">
-                Zapamti me
+        <div class="block mt-4">
+            <label for="remember_me" class="inline-flex items-center">
+                <input
+                    id="remember_me"
+                    type="checkbox"
+                    class="rounded border-gray-300 text-indigo-600 shadow-sm focus:ring-indigo-500"
+                    name="remember"
+                >
+                <span class="ml-2 text-sm text-gray-600">
+                    {{ __('Zapamti me') }}
+                </span>
             </label>
         </div>
 
         {{-- Actions --}}
-        <div class="flex items-center justify-between">
+        <div class="flex items-center justify-end mt-4">
             @if (Route::has('password.request'))
                 <a
+                    class="underline text-sm text-gray-600 hover:text-gray-900 mr-4"
                     href="{{ route('password.request') }}"
-                    class="text-sm text-gray-600 underline"
                 >
-                    Zaboravljena lozinka?
+                    {{ __('Zaboravljena lozinka?') }}
                 </a>
             @endif
 
-            <button
-                type="submit"
-                class="px-4 py-2 bg-indigo-600 text-white rounded-md"
-            >
-                Log in
-            </button>
+            <x-primary-button>
+                {{ __('Log in') }}
+            </x-primary-button>
         </div>
     </form>
 
-</div>
-
-@endsection
+</x-guest-layout>
