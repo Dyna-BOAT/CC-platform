@@ -384,6 +384,17 @@ function editStavka(id, data) {
     const form = document.getElementById('editForm');
     form.action = '{{ route("dinamika.update", [$project->id, "ID"]) }}'.replace('ID', id);
     
+    // Helper function to format date for input[type="date"]
+    function formatDate(dateString) {
+        if (!dateString) return '';
+        // If it's already in YYYY-MM-DD format, return as is
+        if (/^\d{4}-\d{2}-\d{2}$/.test(dateString)) return dateString;
+        // Otherwise try to parse and format
+        const date = new Date(dateString);
+        if (isNaN(date.getTime())) return '';
+        return date.toISOString().split('T')[0];
+    }
+    
     // Populate form fields
     document.getElementById('edit_sifra_ugovaranja').value = data.sifra_ugovaranja || '';
     document.getElementById('edit_grupa_radova_id').value = data.grupa_radova_id || '';
@@ -392,10 +403,10 @@ function editStavka(id, data) {
     document.getElementById('edit_podpozicija_radova_id').value = data.podpozicija_radova_id || '';
     document.getElementById('edit_opis_radova').value = data.opis_radova || '';
     document.getElementById('edit_napomene').value = data.napomene || '';
-    document.getElementById('edit_pocetak_ir').value = data.pocetak_ir || '';
-    document.getElementById('edit_kraj_ir').value = data.kraj_ir || '';
-    document.getElementById('edit_realni_pocetak').value = data.realni_pocetak || '';
-    document.getElementById('edit_realni_kraj').value = data.realni_kraj || '';
+    document.getElementById('edit_pocetak_ir').value = formatDate(data.pocetak_ir);
+    document.getElementById('edit_kraj_ir').value = formatDate(data.kraj_ir);
+    document.getElementById('edit_realni_pocetak').value = formatDate(data.realni_pocetak);
+    document.getElementById('edit_realni_kraj').value = formatDate(data.realni_kraj);
     document.getElementById('edit_status_aktivnosti').value = data.status_aktivnosti || '';
     document.getElementById('edit_planirana_vrednost_radova').value = data.planirana_vrednost_radova || '';
     
