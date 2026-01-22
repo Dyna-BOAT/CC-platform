@@ -1,15 +1,33 @@
 <?php
 
-$csvFile = config_path('folders/struktura.csv'); // proveri ime fajla
-
-$struktura = [];
-if (file_exists($csvFile)) {
-    $lines = file($csvFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
-    foreach ($lines as $line) {
-        $struktura[] = trim($line);
-    }
-}
-
 return [
-    'struktura' => $struktura,
+    /*
+    |--------------------------------------------------------------------------
+    | Struktura Foldera
+    |--------------------------------------------------------------------------
+    |
+    | Lista svih foldera u sistemu. Struktura je ista za sve projekte.
+    | Učitava se iz config/folders/struktrua.csv
+    |
+    */
+    'struktura' => function() {
+        $csvFile = config_path('folders/struktrua.csv');
+        
+        if (!file_exists($csvFile)) {
+            return [];
+        }
+
+        $folders = [];
+        $handle = fopen($csvFile, 'r');
+        
+        while (($line = fgets($handle)) !== false) {
+            $folder = trim($line);
+            if (!empty($folder)) {
+                $folders[] = $folder;
+            }
+        }
+        
+        fclose($handle);
+        return $folders;
+    },
 ];
