@@ -17,7 +17,7 @@
 
     <!-- Search Section -->
     <div class="card mb-4">
-        <div class="card-header bg-primary text-white">
+        <div class="card-header bg-warning text-dark">
             <h5 class="mb-0">🔍 Pretraga</h5>
         </div>
         <div class="card-body">
@@ -40,7 +40,7 @@
 
     <!-- Create Forms Section -->
     <div class="card mb-4">
-        <div class="card-header bg-success text-white">
+        <div class="card-header bg-warning text-dark">
             <h5 class="mb-0">➕ Dodaj Nove Kategorije</h5>
         </div>
         <div class="card-body">
@@ -117,7 +117,7 @@
         <!-- Grupe Radova Table -->
         <div class="col-md-3 mb-4">
             <div class="card h-100">
-                <div class="card-header bg-info text-white">
+                <div class="card-header bg-warning text-dark">
                     <h6 class="mb-0">Grupe Radova ({{ $grupe->count() }})</h6>
                 </div>
                 <div class="card-body p-0">
@@ -136,7 +136,7 @@
                                     <td><strong>{{ $g->sifra }}</strong></td>
                                     <td>{{ $g->naziv }}</td>
                                     <td>
-                                        <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editGrupa{{ $g->id }}">
+                                        <button class="btn btn-sm btn-warning text-dark" data-bs-toggle="modal" data-bs-target="#editGrupa{{ $g->id }}">
                                             ✏️
                                         </button>
                                     </td>
@@ -152,7 +152,7 @@
         <!-- Vrste Radova Table -->
         <div class="col-md-3 mb-4">
             <div class="card h-100">
-                <div class="card-header bg-info text-white">
+                <div class="card-header bg-warning text-dark">
                     <h6 class="mb-0">Vrste Radova ({{ $vrste->count() }})</h6>
                 </div>
                 <div class="card-body p-0">
@@ -173,7 +173,7 @@
                                     <td>{{ $v->naziv }}</td>
                                     <td><small class="text-muted">{{ $v->grupaRadova->naziv ?? '-' }}</small></td>
                                     <td>
-                                        <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editVrsta{{ $v->id }}">
+                                        <button class="btn btn-sm btn-warning text-dark" data-bs-toggle="modal" data-bs-target="#editVrsta{{ $v->id }}">
                                             ✏️
                                         </button>
                                     </td>
@@ -189,7 +189,7 @@
         <!-- Pozicije Radova Table -->
         <div class="col-md-3 mb-4">
             <div class="card h-100">
-                <div class="card-header bg-info text-white">
+                <div class="card-header bg-warning text-dark">
                     <h6 class="mb-0">Pozicije Radova ({{ $pozicije->count() }})</h6>
                 </div>
                 <div class="card-body p-0">
@@ -210,7 +210,7 @@
                                     <td>{{ $p->opis }}</td>
                                     <td><small class="text-muted">{{ $p->vrstaRadova->naziv ?? '-' }}</small></td>
                                     <td>
-                                        <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editPozicija{{ $p->id }}">
+                                        <button class="btn btn-sm btn-warning text-dark" data-bs-toggle="modal" data-bs-target="#editPozicija{{ $p->id }}">
                                             ✏️
                                         </button>
                                     </td>
@@ -226,7 +226,7 @@
         <!-- Podpozicije Radova Table -->
         <div class="col-md-3 mb-4">
             <div class="card h-100">
-                <div class="card-header bg-info text-white">
+                <div class="card-header bg-warning text-dark">
                     <h6 class="mb-0">Podpozicije Radova ({{ $podpozicije->count() }})</h6>
                 </div>
                 <div class="card-body p-0">
@@ -247,7 +247,7 @@
                                     <td>{{ $pp->naziv }}</td>
                                     <td><small class="text-muted">{{ $pp->pozicijaRadova->opis ?? '-' }}</small></td>
                                     <td>
-                                        <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editPodpozicija{{ $pp->id }}">
+                                        <button class="btn btn-sm btn-warning text-dark" data-bs-toggle="modal" data-bs-target="#editPodpozicija{{ $pp->id }}">
                                             ✏️
                                         </button>
                                     </td>
@@ -286,7 +286,7 @@
             @foreach($podpozicije as $pp)
                 <div class="d-flex align-items-center mb-1">
                     <span class="me-2">{{ $pp->sifra }} - {{ $pp->naziv }} ({{ $pp->pozicijaRadova->opis ?? '' }})</span>
-                    <button class="btn btn-sm btn-outline-primary me-1" data-bs-toggle="collapse" data-bs-target="#editPodpozicija{{ $pp->id }}">Edit</button>
+                    <button class="btn btn-sm btn-warning text-dark me-1" data-bs-toggle="collapse" data-bs-target="#editPodpozicija{{ $pp->id }}">Edit</button>
                 </div>
                 <div class="collapse mb-2" id="editPodpozicija{{ $pp->id }}">
                     <form method="POST" action="{{ route('kategorije.podpozicija.update', $pp->id) }}">
