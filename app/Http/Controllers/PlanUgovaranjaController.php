@@ -317,7 +317,7 @@ class PlanUgovaranjaController extends Controller
 
                     if ($oldKooperant != $newKooperant) {
                         try {
-                            $usersToNotify = \App\Models\User::role('Pravnik')->get();
+                            $usersToNotify = \App\Models\User::role('admin')->get();
                             foreach ($usersToNotify as $user) {
                                 $user->notify(new \App\Notifications\KooperantChangedNotification($plan, $oldKooperant, $newKooperant));
                             }
