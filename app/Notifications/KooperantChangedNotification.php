@@ -15,7 +15,7 @@ class KooperantChangedNotification extends Notification
     protected $plan;
     protected $newKooperant;
 
-    public function __construct($projectId$projectName, $plan, $newKooperant)
+    public function __construct($projectId, $projectName, $plan, $newKooperant)
     {
         $this->projectId = $projectId;
         $this->projectName = $projectName;
