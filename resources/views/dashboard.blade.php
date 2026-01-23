@@ -57,7 +57,7 @@
         </a><br />
         @endif
         @endif
-        @if (Auth::user()->hasRole(['superadmin', 'admin', 'Rukovodilac službe tehnicke pripreme', 'Rukovodilac službe nabavke', 'Rukovodilac pravne službe', 'Pravni službenik', 'Referent tehnicke pripreme']))
+        @if (Auth::user()->hasRole(['superadmin', 'admin', 'Rukovodilac službe tehnicke pripreme', 'Rukovodilac službe nabavke', 'Rukovodilac pravne službe', 'Pravni službenik', 'Referent tehnicke pripreme', 'Pravnik']))
         <a href="{{ route('partners.create') }}" class="btn btn-outline-dark mb-2 col-md-6">
             Dodavanje Poslovnog Partnera
         </a><br />
