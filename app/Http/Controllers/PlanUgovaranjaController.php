@@ -309,16 +309,16 @@ class PlanUgovaranjaController extends Controller
             if (is_null($planId)) {
                 $plan = PlanUgovaranja::create($itemData);
             } else {
-                die(dd($project));
                 $plan = PlanUgovaranja::find($planId);
                 if ($plan) {
                     $oldKooperant = $plan->kooperant;
                     $plan->update($itemData);
                     $newKooperant = $plan->kooperant;
-
+                    
                     if ($oldKooperant != $newKooperant) {
                         try {
                             $project = Project::find($projectId);
+                            die(dd($project));
                             $usersToNotify = \App\Models\User::role(['admin', 'Pravnik'])->get();
                             foreach ($usersToNotify as $user) {
                                 $user->notify(new \App\Notifications\KooperantChangedNotification($project, $plan, $newKooperant));
