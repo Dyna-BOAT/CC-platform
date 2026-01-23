@@ -29,7 +29,7 @@ class KooperantChangedNotification extends Notification
 
     public function toArray($notifiable)
     {
-        $title = 'Za projekat: ' . $this->project->name . ' je odobrena ponuda kooperanta: ' . $this->newKooperant;
+        $title = 'Za projekat: ' . $this->project . ' je odobrena ponuda kooperanta: ' . $this->newKooperant;
         $data = [
             'title' => $title,
             'message' => '',
