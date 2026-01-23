@@ -19,7 +19,7 @@
             Lista tendera
         </a><br />
         @endif
-        @if (Auth::user()->hasRole(['Pravnik','superadmin', 'admin', 'Rukovodilac službe tehnicke pripreme', 'Rukovodilac službe nabavke', 'izvrsni', 'Koordinator projekta', 'Referent tehnicke pripreme', 'tehnicki', 'Koordinator radova na gradilištu opremanje', 'Rukovodilac radova na gradilištu AG']))
+        @if (Auth::user()->hasRole(['Pravnik','superadmin', 'admin', 'Rukovodilac službe tehnicke pripreme', 'Rukovodilac službe nabavke', 'izvrsni', 'Koordinator projekta', 'Referent tehnicke pripreme', 'tehnicki', 'Koordinator radova na gradilištu opremanje', 'Rukovodilac radova na gradilištu AG', 'Menadžer gradilišne dokumentacije']))
         <a href="{{ route('projects.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
             Lista projekata
         </a>
@@ -50,7 +50,6 @@
             <i class="bi bi-calendar-check"></i> Dinamika izvođenja
         </a><br />
         @endif
-        
         @if (Auth::user()->hasRole(['Rukovodilac službe tehnicke pripreme', 'Rukovodilac radova na gradilištu AG','superadmin', 'admin', 'izvrsni', 'Koordinator projekta', 'Referent službe nabavke', 'Referent tehnicke pripreme']))
         <a href="{{ route('nabavke.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
             Nabavke
