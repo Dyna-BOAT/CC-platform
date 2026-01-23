@@ -34,7 +34,6 @@ class KooperantChangedNotification extends Notification
         $title = 'Za projekat: ' . $this->projectName . ' je odobrena ponuda kooperanta: ' . $this->newKooperant;
         $data = [
             'title' => $title,
-            'message' => '',
             'plan_id' => $this->plan->id,
             'url' => route('plan-ugovaranja-projekta', ['project' => $this->projectId]),
         ];
