@@ -10,14 +10,15 @@ class KooperantChangedNotification extends Notification
 {
     use Queueable;
 
+    public $project;
     public $plan;
-    public $oldKooperant;
     public $newKooperant;
 
-    public function __construct($plan, $oldKooperant, $newKooperant)
+    public function __construct($project, $plan, $newKooperant)
     {
+        $this->project = $project;
         $this->plan = $plan;
-        $this->oldKooperant = $oldKooperant;
+        // $this->oldKooperant = $oldKooperant;
         $this->newKooperant = $newKooperant;
     }
 
@@ -31,15 +32,14 @@ class KooperantChangedNotification extends Notification
         $project = Project::find($this->plan->project_id);
 
         return [
-            'project' => $project?->name ?? 'Nepoznat projekat',
+            'project' => $this->project?->name ?? 'Nepoznat projekat',
             'message' => sprintf(
-                'Odobrena je ponuda za Kooperanta za stavku (ID %s) promenjen: "%s" → "%s"',
+                'Projekat: %s Odobrena je ponuda za Kooperanta za stavku (ID %s) promenjen: "%s" → "%s"',
+                $this->project->name ?? 'Nepoznat projekat',
                 $this->plan->id,
-                $this->oldKooperant ?? '-',
                 $this->newKooperant ?? '-'
             ),
             'plan_id' => $this->plan->id,
-            'old' => $this->oldKooperant,
             'new' => $this->newKooperant,
             'href' => "/projects/{$this->plan->project_id}/plan-ugovaranja"
         ];
