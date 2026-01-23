@@ -309,6 +309,7 @@ class PlanUgovaranjaController extends Controller
             if (is_null($planId)) {
                 $plan = PlanUgovaranja::create($itemData);
             } else {
+                dd($project);
                 $plan = PlanUgovaranja::find($planId);
                 if ($plan) {
                     $oldKooperant = $plan->kooperant;
