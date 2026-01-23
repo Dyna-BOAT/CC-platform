@@ -318,10 +318,12 @@ class PlanUgovaranjaController extends Controller
                     if ($oldKooperant != $newKooperant) {
                         try {
                             $project = Project::find($projectId);
+                            $projectId = $project->id;
+                            $projectName = $project->name;
                             // die(dd($project));
                             $usersToNotify = \App\Models\User::role(['admin', 'Pravnik'])->get();
                             foreach ($usersToNotify as $user) {
-                                $user->notify(new \App\Notifications\KooperantChangedNotification($project->id, $project->name, $plan, $newKooperant));
+                                $user->notify(new \App\Notifications\KooperantChangedNotification($projectId, $projectName, $plan, $newKooperant));
                             }
                         } catch (\Throwable $e) {
                             Log::warning('Greška pri slanju notifikacija o promeni kooperanta: ' . $e->getMessage());
