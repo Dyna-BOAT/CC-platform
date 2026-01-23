@@ -10,13 +10,14 @@ class KooperantChangedNotification extends Notification
 {
     use Queueable;
 
-    protected $project;
+    protected $projectId;
+    protected $projectName;
     protected $plan;
     protected $newKooperant;
 
-    public function __construct($project, $plan, $newKooperant)
+    public function __construct($projectName, $plan, $newKooperant)
     {
-        $this->project = $project->name;
+        $this->projectName = $projectName;
         $this->plan = $plan;
         // $this->oldKooperant = $oldKooperant;
         $this->newKooperant = $newKooperant;
@@ -29,12 +30,12 @@ class KooperantChangedNotification extends Notification
 
     public function toArray($notifiable)
     {
-        $title = 'Za projekat: ' . $this->project . ' je odobrena ponuda kooperanta: ' . $this->newKooperant;
+        $title = 'Za projekat: ' . $this->projectName . ' je odobrena ponuda kooperanta: ' . $this->newKooperant;
         $data = [
             'title' => $title,
             'message' => '',
             'plan_id' => $this->plan->id,
-            'url' => route('plan-ugovaranja-projekta', ['project' => $this->project->id]),
+            'url' => route('plan-ugovaranja-projekta', ['project' => $this->projectId]),
         ];
 
         return $data;
