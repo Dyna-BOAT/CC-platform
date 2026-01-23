@@ -53,14 +53,15 @@ return [
                 '7.03 Zapisnici o otklanjanju nedostataka',
             ]
         ],
-        'Pravna služba' => [
-            'roles' => ['Pravna služba*',], // * znači prefix match
+        'Pravnik' => [
+            'roles' => ['Pravnik'], // * znači prefix match
             'folders' => [
                 '1.0 Administracija',
                 '1.01 Prijave',
                 '1.02 Rešenja',
-                '1.03 Ugovori/Podizvođači',
-                '1.03 Ugovori/Dobavljači',
+                '1.03 Ugovori',
+                'Podizvođači',
+                'Dobavljači',
                 '1.05 Primopredaja',
                 '1.06 Dozvole',
                 '1.06 QMS',
