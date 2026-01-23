@@ -189,7 +189,7 @@
                         </div>
 
                         <div class="col-md-3 d-flex flex-column gap-1">
-                            @if(auth()->user()->hasAnyRole(['admin', 'direktor', 'Rukovodilac sluzbe tehnicke pripreme', 'Pravnik']))
+                            @if(auth()->user()->hasAnyRole(['admin', 'direktor', 'Rukovodilac sluzbe tehnicke pripreme', 'Pravnik', 'Referent tehnicke pripreme', 'Koordinator projekta']))
                             <button class="btn btn-light btn-outline-dark btn-sm" data-bs-toggle="modal" data-bs-target="#addOnPlanCommunicationModal{{ $tender->id }}">Tim za pripremu dokumentacije</button>
                             <button class="btn btn-light btn-outline-dark btn-sm" data-bs-toggle="modal" data-bs-target="#editTenderModal{{ $tender->id }}">Izmeni tender</button>
                             <a href="{{ route('tender-ponuda', $tender) }}" class="btn btn-light btn-outline-dark btn-sm">
