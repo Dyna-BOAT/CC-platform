@@ -95,7 +95,7 @@
             <span class="text-muted">Nema ugovora</span>
             @endif
             <!-- ako je Pravna sluzba -->
-            @if(auth()->user()->hasAnyRole(['Rukovodilac pravne službe', 'admin']))
+            @if(auth()->user()->hasAnyRole(['Pravnik', 'admin']))
             <input type="file" name="items[{{ $index }}][ugovor]"
                 data-bs-toggle="tooltip"
                 title="Zamenite postojeći"
