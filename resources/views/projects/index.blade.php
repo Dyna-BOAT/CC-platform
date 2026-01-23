@@ -62,14 +62,14 @@
                 <td>{{ ucfirst($project->status) ?? 'Nepoznat' }}</td>
                 <td class="d-flex flex-wrap gap-2">
                     @if(auth()->user()->hasAnyRole(['admin','superadmin', 'izvrsni direktor', 'tehnicki direktor',
-                    'direktor', 'Project Manager', 'Rukovodilac pravne službe']))
+                    'direktor', 'Project Manager', 'Pravnik']))
                     <a href="{{ route('ugovor-investitor.lista', $project->id) }}" class="btn btn-outline-dark btn-sm">
                         <small>Ugovor (investitor)</small></a>
                     @endif
                     <!-- Plan ugovaranja - za Admin, Direktor, Izvršni, Operativni, Rukovodioci i Koordinatori -->
                     @if(auth()->user()->hasAnyRole([
                     'admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor',
-                    'Koordinator projekta', 'Rukovodilac radova na gradilistu AG', 'Rukovodilac pravne službe', 
+                    'Koordinator projekta', 'Rukovodilac radova na gradilistu AG', 'Pravnik', 
                     'Rukovodilac službe tehničke pripreme']))
                     <a href="{{ route('plan-ugovaranja-projekta', $project) }}" 
                     class="btn btn-outline-dark btn-sm">
@@ -78,7 +78,7 @@
                     <!-- Ulazne i Izlazne Situacije - za Admin, Direktor, Izvršni, Operativni, Rukovodioci i Koordinatori -->
                     @if(auth()->user()->hasAnyRole([
                     'admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor',
-                    'Koordinator projekta', 'Rukovodilac radova na gradilistu AG', 'Rukovodilac pravne službe', 
+                    'Koordinator projekta', 'Rukovodilac radova na gradilistu AG', 'Pravnik', 
                     'Rukovodilac službe tehničke pripreme']))
                     <a href="{{ route('lista-faktura-ulazna', $project) }}"
                         class="btn btn-outline-dark btn-sm">
