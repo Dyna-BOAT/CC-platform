@@ -188,6 +188,7 @@ return [
                 '2.01.03 Metodologija radova ( MTS )',
                 '2.01.04 Upit za informaciju ( RFI )',
                 '2.01.06 Transmitali ( TRM )',
+                '2.01.7 Tehnička dokumentacija ( TD )',
                 '2.02 ULAZ',
                 '2.02.01 Obaveštenja',
                 '2.02.02 Odgovori',
