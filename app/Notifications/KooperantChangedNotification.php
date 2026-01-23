@@ -10,9 +10,9 @@ class KooperantChangedNotification extends Notification
 {
     use Queueable;
 
-    public $project;
-    public $plan;
-    public $newKooperant;
+    protected $project;
+    protected $plan;
+    protected $newKooperant;
 
     public function __construct($project, $plan, $newKooperant)
     {
@@ -27,20 +27,16 @@ class KooperantChangedNotification extends Notification
         return ['database'];
     }
 
-    public function toDatabase($notifiable)
+    public function toArray($notifiable)
     {
-        $project = Project::find($this->plan->project_id);
-
-        return [
-            'project' => $this->project->name ?? 'Nepoznat projekat',
-            'message' => sprintf(
-                'Projekat: %s Odobrena je ponuda za Kooperanta za stavku (ID %s) promenjen: "%s"',
-                $this->project->name ?? 'Nepoznat projekat',
-                $this->plan->id,
-                $this->newKooperant ?? '-',
-            ),
+        $title = 'Za projekat: ' . $this->project->name . ' je odobrena ponuda kooperanta: ' . $this->newKooperant;
+        $data = [
+            'title' => $title,
+            'message' => '',
             'plan_id' => $this->plan->id,
-            'new' => $this->newKooperant
+            'url' => route('plan-ugovaranja-projekta', ['project' => $this->project->id]),
         ];
+
+        return $data;
     }
 }
