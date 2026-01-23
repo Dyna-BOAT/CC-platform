@@ -32,16 +32,15 @@ class KooperantChangedNotification extends Notification
         $project = Project::find($this->plan->project_id);
 
         return [
-            'project' => $this->project?->name ?? 'Nepoznat projekat',
+            'project' => $this->project->name ?? 'Nepoznat projekat',
             'message' => sprintf(
-                'Projekat: %s Odobrena je ponuda za Kooperanta za stavku (ID %s) promenjen: "%s" → "%s"',
+                'Projekat: %s Odobrena je ponuda za Kooperanta za stavku (ID %s) promenjen: "%s"',
                 $this->project->name ?? 'Nepoznat projekat',
                 $this->plan->id,
-                $this->newKooperant ?? '-'
+                $this->newKooperant ?? '-',
             ),
             'plan_id' => $this->plan->id,
-            'new' => $this->newKooperant,
-            'href' => "/projects/{$this->plan->project_id}/plan-ugovaranja"
+            'new' => $this->newKooperant
         ];
     }
 }
