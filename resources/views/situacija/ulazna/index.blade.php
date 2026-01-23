@@ -79,27 +79,38 @@
             <div class="row g-3">
 
                 <div class="col-md-4">
+                    <label class="form-label mb-1"><small>Oznaka projekta</small></label>
+                    <input type="text" name="oznaka_projekta" class="form-control" value="{{ $project->zavodni_broj }}" readonly>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label mb-1"><small>Tip fakture</small></label>
+                    <input type="text" name="tip_fakture" class="form-control" placeholder="Tip fakture" required>
+                    <select name="grupa_radova_id" id="grupaRadovaSelect" class="form-control">
+                        <option value="I privremena">I privremena</option>
+                        <option value="II privremena">II privremena</option>
+                        <option value="Konačna situacija">Konačna situacija</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
                     <label class="form-label mb-1"><small>Naziv situacije</small></label>
                     <input type="text" name="naziv" class="form-control" placeholder="Naziv situacije" required>
                 </div>
 
                 <div class="col-md-2">
-                    <label class="form-label mb-1"><small>BAR</small></label>
-                    <input type="text" name="bar" class="form-control" placeholder="BAR / broj">
+                    <label class="form-label mb-1"><small>Broj</small></label>
+                    <input type="text" name="bar" class="form-control" placeholder="Broj fakture">
                 </div>
-
-                <div class="col-md-2">
-                    <label class="form-label mb-1"><small>Datum situacije</small></label>
-                    <input type="date" name="datum" class="form-control" title="Datum situacije">
-                </div>
-
                 <div class="col-md-2">
                     <label class="form-label mb-1"><small>Datum izdavanja</small></label>
                     <input type="date" name="datum_izdavanja" class="form-control" title="Datum izdavanja">
                 </div>
+                <div class="col-md-2">
+                    <label class="form-label mb-1"><small>Valuta plaćanja</small></label>
+                    <input type="date" name="datum" class="form-control" title="Valuta plaćanja">
+                </div>
 
                 <div class="col-md-2">
-                    <label class="form-label mb-1"><small>Datum naplate</small></label>
+                    <label class="form-label mb-1"><small>Datum  prometa usluge</small></label>
                     <input type="date" name="datum_naplate" class="form-control" title="Datum naplate">
                 </div>
 
@@ -161,12 +172,12 @@
                 </div>
 
                 <div class="col-md-4">
-                    <label class="form-label mb-1"><small>Vrednost (RSD)</small></label>
+                    <label class="form-label mb-1"><small>Ukupna vrednost izvedenih radova (RSD)</small></label>
                     <input type="number" step="0.01" name="vrednost" class="form-control" placeholder="0.00">
                 </div>
 
                 <div class="col-md-12 text-end">
-                    <button class="btn btn-success">Sačuvaj situaciju</button>
+                    <button class="btn btn-success">Sačuvaj</button>
                 </div>
             </div>
         </form>
@@ -174,7 +185,7 @@
     </div>
 
     {{-- ================== LISTA SITUACIJA ================== --}}
-    <h5 class="mb-3">Postojeće situacije</h5>
+    <h5 class="mb-3">Lista faktura</h5>
     <table class="table table-sm table-bordered">
         <thead class="table-light">
             <tr>

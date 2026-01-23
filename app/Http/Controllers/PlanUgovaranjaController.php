@@ -310,7 +310,22 @@ class PlanUgovaranjaController extends Controller
                 $plan = PlanUgovaranja::create($itemData);
             } else {
                 $plan = PlanUgovaranja::find($planId);
-                if ($plan) $plan->update($itemData);
+                if ($plan) {
+                    $oldKooperant = $plan->kooperant;
+                    $plan->update($itemData);
+                    $newKooperant = $plan->kooperant;
+
+                    if ($oldKooperant != $newKooperant) {
+                        try {
+                            $usersToNotify = \App\Models\User::role('Pravnik')->get();
+                            foreach ($usersToNotify as $user) {
+                                $user->notify(new \App\Notifications\KooperantChangedNotification($plan, $oldKooperant, $newKooperant));
+                            }
+                        } catch (\Throwable $e) {
+                            Log::warning('Greška pri slanju notifikacija o promeni kooperanta: ' . $e->getMessage());
+                        }
+                    }
+                }
             }
 
             if (!$plan) continue;
