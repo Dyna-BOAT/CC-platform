@@ -26,6 +26,7 @@ return [
                 // '1.0 Administracija/1.03 Ugovori/Dobavljači',
                 '1.05 Primopredaja',
                 '1.06 Dozvole',
+                'Građevinska dozvola',
                 '1.06 QMS',
                 '1.11 Otpremnice materijala',
                 '1.12 Računi',
@@ -64,6 +65,7 @@ return [
                 'Dobavljači',
                 '1.05 Primopredaja',
                 '1.06 Dozvole',
+                'Građevinska dozvola',
                 '1.06 QMS',
                 '1.11 Otpremnice materijala',
                 '1.12 Računi',
@@ -237,7 +239,8 @@ return [
                 '1.04 Ugovori',
                 '1.05 Primopredaja',
                 '1.06 Dozvole',
-                '1.06 QMS',
+                '1.07 QMS',
+                '1.08 OLGK',
                 '1.11 Otpremnice materijala',
                 '1.12 Računi',
                 '2.0 Komunikacija',
@@ -273,13 +276,14 @@ return [
             ]
         ],
         'Ostali' => [
-            'roles' => ['Projektant*', 'Inženjer'],
+            'roles' => ['Projektant*', 'Inženjer*', 'Saradnik*'],
             'folders' => [
                 '1.0 Administracija',
                 '1.01 Prijave',
                 '1.02 Rešenja',
                 '1.03 Imenovanja',
                 '1.06 Dozvole',
+                'Građevinska dozvola',
                 '1.07 QMS',
                 '2.0 Komunikacija',
                 '2.01 IZLAZ',
@@ -306,11 +310,6 @@ return [
                 '4.08.02 Nedeljni izveštaji',
                 '4.09 Fоtodokumentacija'
             ]
-        ],
-        // Dodajte nova pravila ovdje:
-        // 'NovoNazivPravila' => [
-        //     'roles' => ['Uloga1*', 'Uloga2'],
-        //     'folders' => ['Folder1', 'Folder2']
-        // ]
+        ]
     ]
 ];
