@@ -85,9 +85,7 @@
             </div>
             <div class="container">
                 @foreach($segments as $index => $seg)
-                 {{ $seg['path'] }}
                 @if($seg['path'] == "Tenderi")
-
                 <a href="lista-tendera" class="btn @if($loop->last) btn-sm btn-secondary disabled @else btn-sm @endif"
                     style="@if($loop->last) background-color: secondary @endif">
                     <small>Lista tendera</small>
