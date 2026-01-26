@@ -76,5 +76,6 @@
             Import konta
         </a><br />
         @endif
+        @endif
     </x-slot>
 </x-app-layout>
