@@ -283,10 +283,10 @@ return [
                 '2.05 Organigram',
                 '4.0 Izvođenje',
                 '4.07 Dinamički planovi',
-                '4.07.01 Dvonedeljni planovi',
-                '4.07.02 Mesečni planovi',
-                '4.07.03 Importovani za plan ugovaranja',
-                '4.08.04 Ažuriranje progresa radova na projektu'
+                '4.07.1 Dvonedeljni planovi',
+                '4.07.2 Mesečni planovi',
+                '4.07.3 Importovani za plan ugovaranja',
+                '4.07.4 Ažuriranje progresa radova na projektu'
             ]
         ],
         'Ostali' => [
