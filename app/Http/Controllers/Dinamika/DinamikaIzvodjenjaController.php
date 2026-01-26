@@ -39,7 +39,8 @@ class DinamikaIzvodjenjaController extends Controller
             'tehnicki direktor', 'Tehnički direktor',
             'Rukovodilac službe tehnicke pripreme',
             'Rukovodilac službe nabavke',
-            'Rukovodilac radova na gradilištu AG'
+            'Rukovodilac radova na gradilištu AG',
+            'Plan i analiza'
         ]);
     }
 
