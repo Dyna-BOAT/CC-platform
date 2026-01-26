@@ -19,13 +19,13 @@
             Lista tendera
         </a><br />
         @endif
-        @if (Auth::user()->hasRole(['Pravnik','superadmin', 'admin', 'Rukovodilac službe tehnicke pripreme', 'Rukovodilac službe nabavke', 'izvrsni', 'Koordinator projekta', 'Referent tehnicke pripreme', 'tehnicki', 'Koordinator radova na gradilištu opremanje', 'Rukovodilac radova na gradilištu AG', 'Menadžer gradilišne dokumentacije', 'Plan i analiza', 'Rukovodilac sektora MEP']))
+        @if (Auth::user()->hasRole(['Pravnik','superadmin', 'admin', 'Rukovodilac službe tehnicke pripreme', 'Rukovodilac službe nabavke', 'izvrsni', 'Koordinator projekta', 'Referent tehnicke pripreme', 'tehnicki', 'Koordinator radova na gradilištu opremanje', 'Rukovodilac radova na gradilištu AG', 'Menadžer gradilišne dokumentacije', 'Plan i analiza', 'Rukovodilac sektora za MEP']))
         <a href="{{ route('projects.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
             Lista projekata
         </a>
         @endif
         
-        @if (Auth::user()->hasRole(['superadmin', 'admin', 'izvrsni', 'Rukovodilac službe tehnicke pripreme', 'Rukovodilac službe nabavke', 'Referent službe nabavke', 'Koordinator projekta', 'Referent tehnicke pripreme', 'tehnicki', 'Rukovodilac radova na gradilištu AG', 'direktor', 'Direktor', 'izvrsni direktor', 'Izvršni direktor', 'tehnicki direktor', 'Tehnički direktor', 'Rukovodilac sektora MEP]))
+        @if (Auth::user()->hasRole(['superadmin', 'admin', 'izvrsni', 'Rukovodilac službe tehnicke pripreme', 'Rukovodilac službe nabavke', 'Referent službe nabavke', 'Koordinator projekta', 'Referent tehnicke pripreme', 'tehnicki', 'Rukovodilac radova na gradilištu AG', 'direktor', 'Direktor', 'izvrsni direktor', 'Izvršni direktor', 'tehnicki direktor', 'Tehnički direktor', 'Rukovodilac sektora za MEP']))
         <a href="{{ route('kategorije.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
             <i class="bi bi-folder-gear"></i> Kategorije radova
         </a><br />
@@ -56,7 +56,7 @@
         </a><br />
         @endif
         @endif
-        @if (Auth::user()->hasRole(['superadmin', 'admin', 'Rukovodilac službe tehnicke pripreme', 'Rukovodilac službe nabavke', 'Rukovodilac pravne službe', 'Pravni službenik', 'Referent tehnicke pripreme', 'Pravnik']))
+        @if (Auth::user()->hasRole(['superadmin', 'admin', 'Rukovodilac službe tehnicke pripreme', 'Rukovodilac službe nabavke', 'Rukovodilac pravne službe', 'Pravni službenik', 'Referent tehnicke pripreme', 'Pravnik', 'Rukovodilac sektora za MEP']))
         <a href="{{ route('partners.create') }}" class="btn btn-outline-dark mb-2 col-md-6">
             Dodavanje Poslovnog Partnera
         </a><br />
@@ -64,7 +64,7 @@
             Pretraga Poslovnog Partnera
         </a><br />
         @endif
-        @if (Auth::user()->hasRole(['admin', 'Rukovodilac službe nabavke']))
+        @if (Auth::user()->hasRole(['admin', 'Rukovodilac službe nabavke', 'Rukovodilac sektora za MEP']))
         <a href="{{ route('admin.partners.meta.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
             Meta opcije partnera
         </a><br />
