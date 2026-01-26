@@ -227,6 +227,47 @@ class TenderStorage
     }
 
     /**
+     * Delete a file by its path (e.g. "TenderName/Subfolder/file.pdf").
+     */
+    public function deleteFile(string $filePath)
+    {
+        $client = $this->getGoogleClient();
+        $service = new GoogleServiceDrive($client);
+
+        $filePath = trim($filePath, '/');
+        $segments = explode('/', $filePath);
+        $fileName = array_pop($segments);
+
+        // If there is a parent path, resolve it to folder ID
+        $parentId = null;
+        if (!empty($segments)) {
+            $parentPath = implode('/', $segments);
+            $parentId = $this->getFolderIdByPath($service, $parentPath);
+            if (!$parentId) {
+                throw new \Exception("Roditeljski folder '{$parentPath}' nije pronađen.");
+            }
+        }
+
+        // Build query to find file by name (and parent if provided)
+        $query = sprintf("name='%s' and mimeType!='application/vnd.google-apps.folder' and trashed=false", addslashes($fileName));
+        if ($parentId) {
+            $query .= sprintf(" and '%s' in parents", $parentId);
+        }
+
+        $response = $service->files->listFiles([
+            'q' => $query,
+            'fields' => 'files(id, name)',
+        ]);
+
+        if (count($response->files) === 0) {
+            throw new \Exception("Fajl '{$filePath}' nije pronađen.");
+        }
+
+        $fileId = $response->files[0]->id;
+        $service->files->delete($fileId);
+    }
+
+    /**
      * Helper funkcija da pronađe folder ID po putanji
      */
     private function getFolderIdByPath(GoogleServiceDrive $service, string $path)

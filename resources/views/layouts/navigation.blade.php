@@ -85,7 +85,7 @@
             </div>
             <div class="container">
                 @foreach($segments as $index => $seg)
-                |
+                |*
                 <a href="
                         @if(isset($project))
                             {{ route('projects.folder', ['project' => $project, 'path' => $seg['path'] ]) }}
