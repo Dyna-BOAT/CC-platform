@@ -508,7 +508,7 @@ class DinamikaIzvodjenjaController extends Controller
         // 2. Nađi planera iz matrice komunikacije
         $planer = \App\Models\CommunicationPlan::where('project_id', $projectId)
             ->where(function($query) {
-                $query->where('position', 'like', '%Planer%')
+                $query->where('position', 'like', '%Plan i analiza%')
                       ->orWhere('position', 'like', '%Planning%')
                       ->orWhere('contributor_role', 'like', '%Planer%')
                       ->orWhere('contributor_role', 'like', '%Planning%');
