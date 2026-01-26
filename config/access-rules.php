@@ -286,7 +286,7 @@ return [
                 '4.07.01 Dvonedeljni planovi',
                 '4.07.02 Mesečni planovi',
                 '4.07.03 Importovani za plan ugovaranja',
-                '4.08.04 Ažuriranj progresa radova na projektu'
+                '4.08.04 Ažuriranje progresa radova na projektu'
             ]
         ],
         'Ostali' => [
