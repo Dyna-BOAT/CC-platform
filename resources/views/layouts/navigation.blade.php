@@ -85,23 +85,25 @@
             </div>
             <div class="container">
                 @foreach($segments as $index => $seg)
-                @if($seg['path'] == "Tenderi")
-                <a href="lista-tendera" class="btn @if($loop->last) btn-sm btn-secondary disabled @else btn-sm @endif"
-                    style="@if($loop->last) background-color: secondary @endif">
-                    <small>Lista tendera</small>
-                </a>    
-                @endif
+
                 |
                 <a href="
                         @if(isset($project))
                             {{ route('projects.folder', ['project' => $project, 'path' => $seg['path'] ]) }}
                         @elseif(isset($tender))
-                            {{ route('tender.folder', ['tender' => $tender, 'path' => $seg['path'] ]) }}
-                        @endif
-                    " class="btn @if($loop->last) btn-sm btn-secondary disabled @else btn-sm @endif"
+                            @if($seg['path'] == 'Tenderi')
+                            lista-tendera" class="btn @if($loop->last) btn-sm btn-secondary disabled @else btn-sm @endif"
+                                style="@if($loop->last) background-color: secondary @endif">
+                                <small>Lista tendera</small>
+                            </a>    
+                            @else
+                            {{ route('tender.folder', ['tender' => $tender, 'path' => $seg['path'] ]) }}" class="btn @if($loop->last) btn-sm btn-secondary disabled @else btn-sm @endif"
                     style="@if($loop->last) background-color: secondary @endif">
                     <small>{{ $seg['name'] }}</small>
-                </a>
+                </a> 
+                            @endif
+                        @endif
+                  
                 @endforeach
             </div>
         </div>
