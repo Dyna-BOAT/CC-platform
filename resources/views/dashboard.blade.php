@@ -36,7 +36,7 @@
             $canAccessDinamika = false;
             
             // Uvek mogu: direktor, admin, planer
-            if (Auth::user()->hasRole(['superadmin', 'admin', 'direktor', 'Direktor', 'izvrsni direktor', 'Izvršni direktor', 'tehnicki direktor', 'Tehnički direktor', 'Plan i analiza'])) {
+            if (Auth::user()->hasRole(['superadmin', 'admin', 'direktor', 'Direktor', 'izvrsni direktor', 'Izvršni direktor', 'tehnicki direktor', 'Tehnički direktor'])) {
                 $canAccessDinamika = true;
             }
             // Koordinator projekta samo ako je u matrici komunikacije nekog projekta
