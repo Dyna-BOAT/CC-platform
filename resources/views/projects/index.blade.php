@@ -100,7 +100,7 @@
                     @if(auth()->user()->hasAnyRole([
                     'admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor',
                     'Koordinator projekta', 'Rukovodilac radova na gradilistu AG', 'Rukovodilac pravne službe', 
-                    'Rukovodilac službe tehničke pripreme', 'Rukovodilac sektora za MEP']))
+                    'Rukovodilac službe tehničke pripreme', 'Rukovodilac sektora za MEP', 'Plan i analiza']))
                     <a href="{{ route('dinamika.manage', $project) }}" class="btn btn-outline-dark btn-sm">
                         <small>📊 Dinamika izvođenja</small>
                     </a>
