@@ -275,6 +275,20 @@ return [
                 '8.0 Razno'
             ]
         ],
+        'Plan i analiza' => [
+            'roles' => ['Plan i analiza'],
+            'folders' => [
+                '2.0 Komunikacija',
+                '2.04 Matrica komunikacije',
+                '2.05 Organigram',
+                '4.0 Izvođenje',
+                '4.07 Dinamički planovi',
+                '4.07.01 Dvonedeljni planovi',
+                '4.07.02 Mesečni planovi',
+                '4.07.03 Importovani za plan ugovaranja',
+                '4.08.04 Ažuriranj progresa radova na projektu'
+            ]
+        ],
         'Ostali' => [
             'roles' => ['Projektant*', 'Inženjer*', 'Saradnik*'],
             'folders' => [
