@@ -522,7 +522,7 @@ class DinamikaIzvodjenjaController extends Controller
         }
 
         // 3. Dodaj sve admin i superadmin korisnike
-        $admins = \App\Models\User::role(['admin', 'superadmin'])->get();
+        $admins = \App\Models\User::role(['admin', 'superadmin', 'Plan i analiza'])->get();
         foreach ($admins as $admin) {
             $recipients->push($admin);
             \Log::info("Notification: Adding admin/superadmin", ['user' => $admin->name]);
