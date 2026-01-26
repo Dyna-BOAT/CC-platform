@@ -80,7 +80,7 @@ return [
             ]
         ],
         'Koordinatori' => [
-            'roles' => ['Koordinator projekta', 'admin', 'Menadžer gradilišne dokumentacije', 'Rukovodilac sektora za MEP'],
+            'roles' => ['Koordinator projekta', 'admin', 'Menadžer gradilišne dokumentacije'],
             'folders' => [
                 '1.0 Administracija',
                 '2.0 Komunikacija',
