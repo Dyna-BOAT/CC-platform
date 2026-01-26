@@ -19,7 +19,7 @@
             Lista tendera
         </a><br />
         @endif
-        @if (Auth::user()->hasRole(['Pravnik','superadmin', 'admin', 'Rukovodilac službe tehnicke pripreme', 'Rukovodilac službe nabavke', 'izvrsni', 'Koordinator projekta', 'Referent tehnicke pripreme', 'tehnicki', 'Koordinator radova na gradilištu opremanje', 'Rukovodilac radova na gradilištu AG', 'Menadžer gradilišne dokumentacije']))
+        @if (Auth::user()->hasRole(['Pravnik','superadmin', 'admin', 'Rukovodilac službe tehnicke pripreme', 'Rukovodilac službe nabavke', 'izvrsni', 'Koordinator projekta', 'Referent tehnicke pripreme', 'tehnicki', 'Koordinator radova na gradilištu opremanje', 'Rukovodilac radova na gradilištu AG', 'Menadžer gradilišne dokumentacije', 'Plan i analiza']))
         <a href="{{ route('projects.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
             Lista projekata
         </a>
@@ -36,11 +36,11 @@
             $canAccessDinamika = false;
             
             // Uvek mogu: direktor, admin, planer
-            if (Auth::user()->hasRole(['superadmin', 'admin', 'direktor', 'Direktor', 'izvrsni direktor', 'Izvršni direktor', 'tehnicki direktor', 'Tehnički direktor', 'planer', 'Planer'])) {
+            if (Auth::user()->hasRole(['superadmin', 'admin', 'direktor', 'Direktor', 'izvrsni direktor', 'Izvršni direktor', 'tehnicki direktor', 'Tehnički direktor', 'Plan i analiza'])) {
                 $canAccessDinamika = true;
             }
             // Koordinator projekta samo ako je u matrici komunikacije nekog projekta
-            elseif (Auth::user()->hasRole('Koordinator projekta')) {
+            elseif (Auth::user()->hasRole(['Koordinator projekta', 'Plan i analiza'])) {
                 $canAccessDinamika = \App\Models\CommunicationPlan::where('user_id', Auth::id())->exists();
             }
         @endphp

@@ -70,7 +70,7 @@
                     @if(auth()->user()->hasAnyRole([
                     'admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor',
                     'Koordinator projekta', 'Rukovodilac radova na gradilistu AG', 'Pravnik', 
-                    'Rukovodilac službe tehničke pripreme']))
+                    'Rukovodilac službe tehničke pripreme', 'Rukovodilac sektora za MEP']))
                     <a href="{{ route('plan-ugovaranja-projekta', $project) }}" 
                     class="btn btn-outline-dark btn-sm">
                         <small>Plan (pod)ugovaranja</small></a>
@@ -100,7 +100,7 @@
                     @if(auth()->user()->hasAnyRole([
                     'admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor',
                     'Koordinator projekta', 'Rukovodilac radova na gradilistu AG', 'Rukovodilac pravne službe', 
-                    'Rukovodilac službe tehničke pripreme']))
+                    'Rukovodilac službe tehničke pripreme', 'Rukovodilac sektora za MEP']))
                     <a href="{{ route('dinamika.manage', $project) }}" class="btn btn-outline-dark btn-sm">
                         <small>📊 Dinamika izvođenja</small>
                     </a>
