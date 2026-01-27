@@ -463,6 +463,12 @@ document.getElementById('grupaSelectPozicija').addEventListener('change', functi
                     option.textContent = `${vrsta.sifra} - ${vrsta.naziv}`;
                     vrstaSelect.appendChild(option);
                 });
+                // if only one real option returned, select it and dispatch change
+                const opts = Array.from(vrstaSelect.options).filter(o => o.value);
+                if (opts.length === 1) {
+                    vrstaSelect.value = opts[0].value;
+                    vrstaSelect.dispatchEvent(new Event('change'));
+                }
             });
     }
 });
@@ -486,6 +492,11 @@ document.getElementById('grupaSelectPodpozicija').addEventListener('change', fun
                     option.textContent = `${vrsta.sifra} - ${vrsta.naziv}`;
                     vrstaSelect.appendChild(option);
                 });
+                const opts = Array.from(vrstaSelect.options).filter(o => o.value);
+                if (opts.length === 1) {
+                    vrstaSelect.value = opts[0].value;
+                    vrstaSelect.dispatchEvent(new Event('change'));
+                }
             });
     }
 });
@@ -506,6 +517,11 @@ document.getElementById('vrstaSelectPodpozicija').addEventListener('change', fun
                     option.textContent = `${pozicija.sifra} - ${pozicija.opis}`;
                     pozicijaSelect.appendChild(option);
                 });
+                const opts = Array.from(pozicijaSelect.options).filter(o => o.value);
+                if (opts.length === 1) {
+                    pozicijaSelect.value = opts[0].value;
+                    pozicijaSelect.dispatchEvent(new Event('change'));
+                }
             });
     }
 });

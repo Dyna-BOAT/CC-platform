@@ -273,7 +273,7 @@
                         <option value="{{ $v->id }}">{{ $v->sifra }} - {{ $v->naziv }}</option>
                     @endforeach
                 </select>
-                <input type="text" name="sifra" class="form-control mb-2" placeholder="Šifra nove pozicije">
+                <input id="pozicijaSifraBottom" type="text" name="sifra" class="form-control mb-2" placeholder="Šifra nove pozicije">
                 <input type="text" name="naziv" class="form-control mb-2" placeholder="Naziv nove pozicije">
                 <input type="text" name="opis" class="form-control mb-2" placeholder="Opis nove pozicije">
                 <button class="btn btn-warning btn-outline-dark btn-sm w-100"><small>Dodaj poziciju</small></button>
@@ -313,7 +313,7 @@
                         <option value="{{ $p->id }}">{{ $p->sifra }} - {{ $p->opis }}</option>
                     @endforeach
                 </select>
-                <input type="text" name="sifra" class="form-control mb-2" placeholder="Šifra nove podpozicije">
+                <input id="podpozicijaSifraBottom" type="text" name="sifra" class="form-control mb-2" placeholder="Šifra nove podpozicije">
                 <input type="text" name="naziv" class="form-control mb-2" placeholder="Naziv nove podpozicije">
                 <button class="btn btn-warning btn-outline-dark btn-sm w-100"><small>Dodaj podpoziciju</small></button>
             </form>
@@ -399,12 +399,36 @@ if (vrstaSelectPozicija) {
     });
 }
 
+// also support the bottom quick-add pozicija form
+const pozicijaVrstaId = document.getElementById('pozicijaVrstaId');
+if (pozicijaVrstaId) {
+    pozicijaVrstaId.addEventListener('change', async function() {
+        const vid = this.value;
+        const target = document.getElementById('pozicijaSifraBottom');
+        if (!vid || !target) return;
+        const s = await getNextSifra('pozicija', { vrsta_id: vid });
+        if (s) target.value = s;
+    });
+}
+
 // autofill podpozicija sifra when pozicija selected
 const pozicijaSelectPodpozicija = document.getElementById('pozicijaSelectPodpozicija');
 if (pozicijaSelectPodpozicija) {
     pozicijaSelectPodpozicija.addEventListener('change', async function() {
         const pid = this.value;
         const target = document.getElementById('podpozicijaSifra');
+        if (!pid || !target) return;
+        const s = await getNextSifra('podpozicija', { pozicija_id: pid });
+        if (s) target.value = s;
+    });
+}
+
+// also support the bottom quick-add podpozicija form
+const podpozicijaPozicijaId = document.getElementById('podpozicijaPozicijaId');
+if (podpozicijaPozicijaId) {
+    podpozicijaPozicijaId.addEventListener('change', async function() {
+        const pid = this.value;
+        const target = document.getElementById('podpozicijaSifraBottom');
         if (!pid || !target) return;
         const s = await getNextSifra('podpozicija', { pozicija_id: pid });
         if (s) target.value = s;
