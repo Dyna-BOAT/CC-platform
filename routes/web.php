@@ -407,6 +407,7 @@ Route::prefix('admin/kategorije')->group(function () {
     Route::post('/vrsta', [KategorijeController::class, 'storeVrsta'])->name('kategorije.vrsta.store');
     Route::post('/pozicija', [KategorijeController::class, 'storePozicija'])->name('kategorije.pozicija.store');
     Route::post('/podpozicija', [KategorijeController::class, 'storePodpozicija'])->name('kategorije.podpozicija.store');
+    Route::get('/next-sifra', [KategorijeController::class, 'nextSifra'])->name('kategorije.next_sifra');
 });
 
 Route::get('/kategorije', [KategorijeController::class, 'index'])->name('kategorije.index');
