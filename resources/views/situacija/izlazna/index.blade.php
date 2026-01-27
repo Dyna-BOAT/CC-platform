@@ -235,7 +235,7 @@
 <div class="modal fade" id="generateInvoiceModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-xl">
         <div class="modal-content">
-            <form id="generateInvoiceForm" method="POST" action="#">
+            <form id="generateInvoiceForm" method="POST" action="{{ route('situacija.izlazna.generateInvoice', $project) }}">
                 @csrf
                 <div class="modal-header">
                     <h5 class="modal-title">Generiši fakturu</h5>
@@ -246,6 +246,8 @@
                         <div class="col-md-3">
                             <label class="form-label"><small>Tip fakture</small></label>
                             <select id="invoice_type" name="invoice_type" class="form-control">
+                                <option value="privremena">Avans</option>
+                                <option value="konacna">Faktura</option>
                                 <option value="privremena">Privremena</option>
                                 <option value="konacna">Končna</option>
                             </select>
@@ -445,7 +447,71 @@ document.addEventListener('DOMContentLoaded', function () {
             // default rows depending on type
             const type = document.getElementById('invoice_type').value;
             if (type === 'privremena') {
-                resetRows(1, vrednost);
+                // Build full sequence: contract value, deductions for previous privremena, optional advances,
+                // preostalo, 10% holdback, final payable
+                const totalContract = parseFloat(vrednost) || 0;
+                const tbody = document.querySelector('#invoice_items_table tbody');
+                tbody.innerHTML = '';
+                let idx = 1;
+
+                // 1) Contract/total row
+                addRow(idx++, 'Ukupna vrednost izvedenih radova / Ugovorna vrednost', totalContract.toFixed(2), 0);
+
+                // 2) Previous privremena deductions
+                const prevs = (window.situacijeData || []).filter(s => {
+                    if (!s) return false;
+                    if (s.id === selectedId) return false;
+                    if (selectedDatum && s.datum) return s.datum < selectedDatum;
+                    return s.id < selectedId;
+                }).sort((a,b)=> (a.datum && b.datum) ? (a.datum < b.datum ? 1 : -1) : (a.id < b.id ? 1 : -1));
+
+                prevs.forEach(prev => {
+                    const desc = `Odbija se vrednost izvedenih radova po ${prev.naziv} (${prev.bar || '-'})`;
+                    addRow(idx++, desc, -(Math.abs(prev.vrednost || 0)).toFixed(2), 0);
+                    const lastTr = tbody.lastElementChild;
+                    if (lastTr) {
+                        lastTr.querySelectorAll('input').forEach(i=> i.readOnly = true);
+                        lastTr.classList.add('table-warning');
+                    }
+                });
+
+                // 3) Optional advances (if window.advancesData exists)
+                if (window.advancesData && Array.isArray(window.advancesData)) {
+                    window.advancesData.forEach(av => {
+                        const desc = `Odbija se uplaćen avans po avansnom računu ${av.broj || ''} od ${av.datum || ''} (po srednjem kursu)`;
+                        addRow(idx++, desc, -(Math.abs(av.iznos || 0)).toFixed(2), 0);
+                        const lastTr = tbody.lastElementChild;
+                        if (lastTr) {
+                            lastTr.querySelectorAll('input').forEach(i=> i.readOnly = true);
+                            lastTr.classList.add('table-warning');
+                        }
+                    });
+                }
+
+                // compute preostalo = sum of first row + deductions
+                let preostalo = 0;
+                [...tbody.querySelectorAll('input[name$="[bezpdv]"]')].forEach((inp, i) => {
+                    const val = parseFloat(inp.value) || 0;
+                    preostalo += val;
+                });
+
+                // 4) Preostalo za uplatu po uneti naziv privremene situacije
+                addRow(idx++, `Preostalo za uplatu po ${naziv}`, preostalo.toFixed(2), 0);
+                const preTr = tbody.lastElementChild;
+                if (preTr) { preTr.querySelectorAll('input').forEach(i=> i.readOnly = true); preTr.classList.add('table-info'); }
+
+                // 5) Zadrzava se 10%
+                const holdback = parseFloat((preostalo * 0.10).toFixed(2));
+                addRow(idx++, 'Zadržava se 10% na ime garancije za dobro izvršenje posla', -(holdback).toFixed(2), 0);
+                const holdTr = tbody.lastElementChild;
+                if (holdTr) { holdTr.querySelectorAll('input').forEach(i=> i.readOnly = true); holdTr.classList.add('table-warning'); }
+
+                // 6) Final payable
+                const finalPayable = parseFloat((preostalo - holdback).toFixed(2));
+                addRow(idx++, 'Ukupno za uplatu po situaciji', finalPayable.toFixed(2), 0);
+                const finalTr = tbody.lastElementChild;
+                if (finalTr) { finalTr.querySelectorAll('input').forEach(i=> i.readOnly = true); finalTr.classList.add('table-success'); }
+
             } else {
                 resetRows(3);
                 if (vrednost) {
@@ -455,33 +521,6 @@ document.addEventListener('DOMContentLoaded', function () {
                         recalcRow(first);
                     }
                 }
-            }
-
-            // attach deduction rows for previous situations (readonly rows)
-            try {
-                const prevs = (window.situacijeData || []).filter(s => {
-                    if (!s) return false;
-                    if (s.id === selectedId) return false;
-                    if (selectedDatum && s.datum) return s.datum < selectedDatum;
-                    return s.id < selectedId;
-                }).sort((a,b)=> (a.datum && b.datum) ? (a.datum < b.datum ? 1 : -1) : (a.id < b.id ? 1 : -1));
-
-                // append deduction rows after existing rows
-                prevs.forEach(prev => {
-                    const tbody = document.querySelector('#invoice_items_table tbody');
-                    const next = tbody.children.length + 1;
-                    const desc = `Odbija se vrednost izvedenih radova po ${prev.naziv} (${prev.bar || '-'})`;
-                    // use negative value to represent deduction
-                    addRow(next, desc, -(Math.abs(prev.vrednost || 0)), 0);
-                    // make last row readonly and visually distinct
-                    const lastTr = tbody.lastElementChild;
-                    if (lastTr) {
-                        lastTr.querySelectorAll('input').forEach(i=> i.readOnly = true);
-                        lastTr.classList.add('table-warning');
-                    }
-                });
-            } catch (e) {
-                console.error('Error adding previous situation deductions', e);
             }
 
             updateTotals();

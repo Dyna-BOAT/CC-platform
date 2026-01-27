@@ -133,4 +133,56 @@ class SituacijaIzlaznaController extends Controller
 
         return back()->with('success', 'Izlazna situacija uspešno dodata.');
     }
+
+    /**
+     * Generate invoice (temporary implementation: save invoice JSON and download)
+     */
+    public function generateInvoice(Project $project, Request $request)
+    {
+        $validated = $request->validate([
+            'invoice_type' => 'required|string',
+            'datum_izdavanja' => 'nullable|date',
+            'datum_naplate' => 'nullable|date',
+            'datum_valuta_placanja' => 'nullable|date',
+            'naziv_situacije' => 'required|string',
+            'bar' => 'nullable|string',
+            'project_name' => 'nullable|string',
+            'mesto' => 'nullable|string',
+            'items' => 'required|array|min:1',
+            'total_bezpdv' => 'nullable|numeric',
+            'total_pdv' => 'nullable|numeric',
+            'total_sa_pdv' => 'nullable|numeric',
+        ]);
+
+        $invoice = [
+            'project_id' => $project->id,
+            'invoice_type' => $validated['invoice_type'],
+            'datum_izdavanja' => $validated['datum_izdavanja'] ?? null,
+            'datum_naplate' => $validated['datum_naplate'] ?? null,
+            'datum_valuta_placanja' => $validated['datum_valuta_placanja'] ?? null,
+            'naziv_situacije' => $validated['naziv_situacije'],
+            'bar' => $validated['bar'] ?? null,
+            'project_name' => $validated['project_name'] ?? $project->name,
+            'mesto' => $validated['mesto'] ?? 'Beograd',
+            'items' => $validated['items'],
+            'totals' => [
+                'bezpdv' => $validated['total_bezpdv'] ?? 0,
+                'pdv' => $validated['total_pdv'] ?? 0,
+                'sa_pdv' => $validated['total_sa_pdv'] ?? 0,
+            ],
+            'created_at' => now()->toDateTimeString(),
+        ];
+
+        $filename = 'invoice_' . $project->id . '_' . now()->format('Ymd_His') . '.json';
+        $path = 'invoices/' . $filename;
+        \Illuminate\Support\Facades\Storage::disk('local')->put($path, json_encode($invoice, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+
+        // Return file download (JSON). Replace with PDF generation later.
+        $fullPath = storage_path('app/' . $path);
+        if (file_exists($fullPath)) {
+            return response()->download($fullPath, $filename)->deleteFileAfterSend(false);
+        }
+
+        return back()->with('error', 'Neuspešno generisanje fakture.');
+    }
 }
