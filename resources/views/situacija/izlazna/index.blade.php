@@ -15,16 +15,21 @@
         <form method="GET">
             <div class="row g-3">
                 <div class="col-md-3">
+                    <label class="form-label mb-1"><small>Broj projekta</small></label>
+                    <input type="text" name="broj_projekta" value="{{ request('broj_projekta') }}" class="form-control" placeholder="Broj projekta">
+                </div>
+
+                <div class="col-md-2">
                     <label class="form-label mb-1"><small>Od datuma</small></label>
                     <input type="date" name="datum_od" value="{{ request('datum_od') }}" class="form-control">
                 </div>
 
-                <div class="col-md-3">
+                <div class="col-md-2">
                     <label class="form-label mb-1"><small>Do datuma</small></label>
                     <input type="date" name="datum_do" value="{{ request('datum_do') }}" class="form-control">
                 </div>
 
-                <div class="col-md-3">
+                <div class="col-md-2">
                     <button type="submit" class="btn btn-primary btn-sm w-100" style="margin-top: 24px;">Filtriraj</button>
                 </div>
                 <div class="col-md-3">
@@ -52,6 +57,11 @@
                 <div class="col-md-2">
                     <label class="form-label mb-1"><small>BAR</small></label>
                     <input type="text" name="bar" class="form-control" placeholder="BAR / broj">
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label mb-1"><small>Broj projekta</small></label>
+                    <input type="text" name="broj_projekta" class="form-control" placeholder="Broj projekta">
                 </div>
 
                 <div class="col-md-2">
@@ -151,6 +161,7 @@
             <tr>
                 <th>Datum</th>
                 <th>Naziv</th>
+                <th>Broj projekta</th>
                 <th>Investitor</th>
                 <th>% Radova</th>
                 <th>Datum naplate</th>
@@ -165,6 +176,7 @@
             <tr>
                 <td>{{ $s->datum?->format('d.m.Y') ?? 'N/A' }}</td>
                 <td>{{ $s->naziv }}</td>
+                <td>{{ $s->broj_projekta ?? '-' }}</td>
                 <td>{{ $s->investitor?->naziv ?? 'N/A' }}</td>
                 <td>{{ $s->procenat_izvedenih_radova ? $s->procenat_izvedenih_radova . '%' : 'N/A' }}</td>
                 <td>{{ $s->datum_naplate?->format('d.m.Y') ?? 'N/A' }}</td>
@@ -187,7 +199,7 @@
             </tr>
             @empty
             <tr>
-                <td colspan="9" class="text-center text-muted">Nema situacija</td>
+                <td colspan="10" class="text-center text-muted">Nema situacija</td>
             </tr>
             @endforelse
         </tbody>
