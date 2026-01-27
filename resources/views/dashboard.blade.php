@@ -23,9 +23,10 @@
                 'Rukovodilac službe tehnicke pripreme', 
                 'Rukovodilac službe nabavke', 
                 'izvrsni', 'Koordinator projekta', 
-                'Referent tehnicke pripreme', 
-                'tehnicki', 'Pravnik', 
-                'Rukovodilac sektora MEP'
+                'Referent tehnicke pripreme',
+                'Pravnik', 'Direktor', 'direktor',
+                'Rukovodilac sektora MEP',
+                'Plan i anlaiza',
             ]))
                 <a href="{{ route('tenders.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     Lista tendera
@@ -56,12 +57,11 @@
                 'Rukovodilac službe nabavke', 
                 'Referent službe nabavke', 
                 'Koordinator projekta', 
-                'Referent tehnicke pripreme', 
-                'tehnicki', 
+                'Referent tehnicke pripreme',
                 'Rukovodilac radova na gradilištu AG', 
-                'direktor','Direktor','izvrsni direktor', 
-                'Izvršni direktor','tehnicki direktor','Tehnički direktor', 
-                'Rukovodilac sektora za MEP'
+                'direktor','Direktor', 
+                'Rukovodilac sektora za MEP',
+                'Plan i analiza',
             ]))
                 <a href="{{ route('kategorije.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     <i class="bi bi-folder-gear"></i> Kategorije radova
