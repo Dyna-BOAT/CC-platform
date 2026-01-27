@@ -170,6 +170,7 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
             'tender_id' => $this->extra['tender_id'] ?? null,
             'user_id' => $this->extra['user_id'] ?? null,
             'plan_ugovaranja_id' => $this->extra['plan_ugovaranja_id'] ?? null,
+            'sifra' => $row['sifra'] ?? null,
             'sifra_ugovaranja' => $sifra_ugovaranja,
             'grupa_radova_id' => $grupa_id,
             'vrsta_radova_id' => $vrsta_id,

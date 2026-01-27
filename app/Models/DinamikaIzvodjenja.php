@@ -13,6 +13,7 @@ class DinamikaIzvodjenja extends Model
         'project_id',
         'tender_id',
         'user_id',
+        'sifra',
         'sifra_ugovaranja',
         'plan_ugovaranja_id',
         'nadlezni_dinamika_id',
