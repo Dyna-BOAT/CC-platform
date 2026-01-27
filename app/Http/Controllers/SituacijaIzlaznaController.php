@@ -93,7 +93,25 @@ class SituacijaIzlaznaController extends Controller
         $ugovor = $project->ugovorInvestitora()->first();
         $investitorId = $ugovor ? $ugovor->poslovni_partner_id : null;
 
-        $data = $request->all();
+        // Validate input
+        $validated = $request->validate([
+            'naziv' => 'required|string|max:255',
+            'bar' => 'nullable|string|max:255',
+            'datum' => 'nullable|date',
+            'datum_izdavanja' => 'nullable|date',
+            'datum_naplate' => 'nullable|date',
+            'valuta' => 'nullable|string|max:10',
+            'procenat_izvedenih_radova' => 'nullable|numeric',
+            'opis' => 'nullable|string',
+            'vrednost' => 'nullable|numeric',
+            'grupa_radova_id' => 'nullable|integer',
+            'vrsta_radova_id' => 'nullable|integer',
+            'pozicija_radova_id' => 'nullable|integer',
+            'dinamika_items' => 'nullable|array',
+        ]);
+
+        // Build payload from validated data
+        $data = $validated;
         $data['project_id'] = $project->id;
         $data['investitor_id'] = $investitorId;
 
