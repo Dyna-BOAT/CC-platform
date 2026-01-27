@@ -97,6 +97,15 @@ class SituacijaIzlaznaController extends Controller
         $data['project_id'] = $project->id;
         $data['investitor_id'] = $investitorId;
 
+        // Remove presentation-only fields that are not DB columns
+        if (array_key_exists('broj_projekta', $data)) {
+            unset($data['broj_projekta']);
+        }
+        if (array_key_exists('dinamika_items', $data)) {
+            // we'll handle linking dinamika items separately; remove from insert payload
+            unset($data['dinamika_items']);
+        }
+
         if ($request->hasFile('file')) {
             $data['file_path'] = $request->file('file')
                 ->store('situacije', 'public');
