@@ -38,7 +38,7 @@ class DinamikaVersionConfirmed extends Notification
 
     public function toArray($notifiable)
     {
-        $izvorVerzije = $this->izImporta ? 'Import fajla' : 'Ručne izmene';
+        $izvorVerzije = 'Ručne izmene u dinamici';
         $title = 'Potvrđena verzija ' . $this->verzija . ' dinamike izvođenja (' . $izvorVerzije . ')';
         
         $data = [
@@ -82,7 +82,7 @@ class DinamikaVersionConfirmed extends Notification
         if (!empty($this->izmene)) {
             $mail->line("**Izmenjeno stavki:** " . count($this->izmene));
             foreach (array_slice($this->izmene, 0, 5) as $izmena) {
-                $mail->line("• {$izmena['opis']} - {$izmena['izmena']}");
+                $mail->line("• {$izmena['sifra']} - {$izmena['opis']} - {$izmena['izmena']}");
             }
             if (count($this->izmene) > 5) {
                 $mail->line("... i još " . (count($this->izmene) - 5) . " stavki");
