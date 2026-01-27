@@ -41,7 +41,11 @@ class SituacijaIzlaznaController extends Controller
             // Pozicije iz svih grupa u ugovoru
             $grupa_ids = $grupe->pluck('id')->toArray();
             if (count($grupa_ids) > 0) {
-                $pozicije = PozicijaRadova::whereIn('grupa_radova_id', $grupa_ids)->distinct()->get();
+                // Pozicije su vezane za vrste radova, a vrste radova imaju grupu
+                $vrsta_ids = VrstaRadova::whereIn('grupa_radova_id', $grupa_ids)->pluck('id')->toArray();
+                if (count($vrsta_ids) > 0) {
+                    $pozicije = PozicijaRadova::whereIn('vrsta_radova_id', $vrsta_ids)->get();
+                }
             }
         }
 

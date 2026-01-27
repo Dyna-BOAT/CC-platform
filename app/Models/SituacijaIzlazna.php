@@ -9,6 +9,8 @@ class SituacijaIzlazna extends Model
     protected $table = 'situacija_izlazna';
 
     protected $fillable = [
+        'tip',
+        'broj_projekta',
         'naziv',
         'opis',
         'bar',
@@ -33,6 +35,40 @@ class SituacijaIzlazna extends Model
         'procenat_izvedenih_radova' => 'decimal:2',
         'vrednost' => 'decimal:2',
     ];
+
+    /**
+     * Scope to filter by broj_projekta, tip and datum_izdavanja
+     */
+    public function scopeRelated($query, $broj_projekta = null, $tip = null, $datum_izdavanja = null)
+    {
+        if ($broj_projekta) {
+            $query->where('broj_projekta', $broj_projekta);
+        }
+
+        if ($tip) {
+            $query->where('tip', $tip);
+        }
+
+        if ($datum_izdavanja) {
+            $query->whereDate('datum_izdavanja', $datum_izdavanja);
+        }
+
+        return $query;
+    }
+
+    /**
+     * Fetch related records across izlazna by given keys.
+     * Controller may call this static helper to retrieve izlazna results.
+     */
+    public static function fetchRelatedAcross($projectId, $broj_projekta = null, $tip = null, $datum_izdavanja = null)
+    {
+        $izlaz = self::where('project_id', $projectId)
+            ->related($broj_projekta, $tip)
+            ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'investitor'])
+            ->get();
+
+        return $izlaz;
+    }
 
     public function project()
     {

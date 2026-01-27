@@ -86,9 +86,8 @@
                     <label class="form-label mb-1"><small>Tip fakture</small></label>
                     <input type="text" name="tip_fakture" class="form-control" placeholder="Tip fakture" required>
                     <select name="grupa_radova_id" id="grupaRadovaSelect" class="form-control">
-                        <option value="I privremena">I privremena</option>
-                        <option value="II privremena">II privremena</option>
-                        <option value="Konačna situacija">Konačna situacija</option>
+                        <option value="Privremena">Privremena</option>
+                        <option value="Konačna">Konačna situacija</option>
                     </select>
                 </div>
                 <div class="col-md-4">

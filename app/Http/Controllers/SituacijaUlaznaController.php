@@ -9,6 +9,7 @@ use App\Models\SituacijaUlazna;
 use App\Models\Project;
 use App\Models\PlanUgovaranja;
 use App\Models\PoslovniPartner;
+use App\Models\SituacijaIzlazna;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -123,5 +124,35 @@ class SituacijaUlaznaController extends Controller
             'vrste' => $vrste,
             'pozicije' => $pozicije
         ]);
+    }
+
+    /**
+     * Return related situacija records (both ulazna and izlazna) by broj_projekta, tip and datum_izdavanja
+     */
+    public function related(Project $project, Request $request)
+    {
+        $request->validate([
+            'broj_projekta' => 'required|string',
+            'tip' => 'nullable|string',
+            'datum_izdavanja' => 'nullable|date',
+        ]);
+
+        $broj = $request->input('broj_projekta');
+        $tip = $request->input('tip');
+        $datum = $request->input('datum_izdavanja');
+
+        $ulaz = SituacijaUlazna::where('project_id', $project->id)
+            ->related($broj, $tip, $datum)
+            ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'kooperant'])
+            ->get();
+
+        $izlaz = SituacijaIzlazna::where('project_id', $project->id)
+            ->related($broj, $tip, $datum)
+            ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'investitor'])
+            ->get();
+
+        $merged = $ulaz->merge($izlaz)->sortBy('datum_izdavanja')->values();
+
+        return response()->json($merged);
     }
 }
