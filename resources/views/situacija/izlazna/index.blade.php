@@ -61,7 +61,7 @@
 
                 <div class="col-md-2">
                     <label class="form-label mb-1"><small>Broj projekta</small></label>
-                    <input type="text" name="broj_projekta" class="form-control" placeholder="Broj projekta">
+                    <input type="text" name="broj_projekta" value="{{ request('broj_projekta') ?? $project->broj_projekta ?? '' }}" class="form-control" readonly>
                 </div>
 
                 <div class="col-md-2">
@@ -135,7 +135,7 @@
                     <label class="form-label mb-1"><small>Poveži stavke dinamike (višestruko)</small></label>
                     <select name="dinamika_items[]" class="form-control" multiple size="6">
                         @foreach($dinamikaItems as $d)
-                        <option value="{{ $d->id }}">{{ $d->sifra }} {{ $d->sifra_ugovaranja ? ' / ' . $d->sifra_ugovaranja : '' }} - {{ \Illuminate\Support\Str::limit($d->opis_radova ?? '', 80) }}</option>
+                        <option value="{{ $d->id }}">{{ $d->sifra }}{{ $d->sifra_ugovaranja ? '/' . $d->sifra_ugovaranja : '' }}</option>
                         @endforeach
                     </select>
                     <small class="text-muted">Odaberite jednu ili više stavki iz poslednje dinamike izvođenja.</small>
