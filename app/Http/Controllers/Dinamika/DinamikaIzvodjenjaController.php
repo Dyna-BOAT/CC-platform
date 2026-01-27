@@ -420,6 +420,8 @@ class DinamikaIzvodjenjaController extends Controller
                     // Nova stavka
                     $izmene[] = [
                         'tip' => 'nova',
+                        'sifra_ugovaranja' => $stavka->sifra_ugovaranja ?? 'Stavka nije ugovarana.',
+                        'sifra' => $stavka->sifra ?? 'N/A',
                         'opis' => $stavka->opis_radova,
                         'izmena' => 'Nova stavka dodata u dinamiku'
                     ];
@@ -481,8 +483,8 @@ class DinamikaIzvodjenjaController extends Controller
             foreach ($stavke as $stavka) {
                 $izmene[] = [
                     'tip' => 'nova',
-                    'sifra_ugovaranja' => $stavka->sifra_ugovaranja,
-                    'sifra' => $stavka->sifra,
+                    'sifra_ugovaranja' => $stavka->sifra_ugovaranja ?? 'Stavka nije ugovarana.',
+                    'sifra' => $stavka->sifra ?? 'N/A',
                     'opis' => $stavka->opis_radova,
                     'izmena' => 'Nova stavka u prvoj verziji dinamike'
                 ];
@@ -494,8 +496,7 @@ class DinamikaIzvodjenjaController extends Controller
         // 1. Nađi koordinatora projekta iz matrice komunikacije
         $koordinator = \App\Models\CommunicationPlan::where('project_id', $projectId)
             ->where(function($query) {
-                $query->where('position', 'like', '%Koordinator projekta%')
-                      ->orWhere('contributor_role', 'like', '%Koordinator projekta%');
+                $query->where('position', 'like', '%Koordinator projekta%');
             })
             ->whereHas('user')
             ->with('user')
@@ -523,7 +524,7 @@ class DinamikaIzvodjenjaController extends Controller
         }
 
         // 3. Dodaj sve admin i superadmin korisnike
-        $admins = \App\Models\User::role(['admin', 'superadmin', 'Plan i analiza'])->get();
+        $admins = \App\Models\User::role(['admin', 'superadmin', 'Plan i analiza', 'Koordinator projekta'])->get();
         foreach ($admins as $admin) {
             $recipients->push($admin);
             \Log::info("Notification: Adding admin/superadmin", ['user' => $admin->name]);
