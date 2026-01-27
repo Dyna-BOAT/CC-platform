@@ -461,10 +461,10 @@ class DinamikaIzvodjenjaController extends Controller
                         $promene[] = 'Planirana vrednost: ' . number_format($prethodna->planirana_vrednost_radova ?? 0, 2) . ' → ' . number_format($stavka->planirana_vrednost_radova ?? 0, 2);
                     }
 
-                    if (!empty($promene)) {
+                    if (!empty($promene)) { 
                         $izmene[] = [
                             'tip' => 'izmenjena',
-                            'sifra' => $stavka->sifra_ugovaranja,
+                            'sifra' => $stavka->sifra,
                             'opis' => $stavka->opis_radova,
                             'izmena' => implode(', ', $promene)
                         ];
@@ -481,7 +481,8 @@ class DinamikaIzvodjenjaController extends Controller
             foreach ($stavke as $stavka) {
                 $izmene[] = [
                     'tip' => 'nova',
-                    'sifra' => $stavka->sifra_ugovaranja,
+                    'sifra_ugovaranja' => $stavka->sifra_ugovaranja,
+                    'sifra' => $stavka->sifra,
                     'opis' => $stavka->opis_radova,
                     'izmena' => 'Nova stavka u prvoj verziji dinamike'
                 ];
