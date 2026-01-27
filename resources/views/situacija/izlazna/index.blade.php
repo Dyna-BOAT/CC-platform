@@ -61,7 +61,7 @@
 
                 <div class="col-md-2">
                     <label class="form-label mb-1"><small>Broj projekta</small></label>
-                    <input type="text" name="broj_projekta" value="{{ request('broj_projekta') ?? $project->broj_projekta ?? '' }}" class="form-control" readonly>
+                    <input type="text" name="broj_projekta" value="{{ $project->zavodni_broj }}" class="form-control" readonly>
                 </div>
 
                 <div class="col-md-2">
@@ -186,7 +186,7 @@
             <tr>
                 <td>{{ $s->datum?->format('d.m.Y') ?? 'N/A' }}</td>
                 <td>{{ $s->naziv }}</td>
-                <td>{{ $s->broj_projekta ?? '-' }}</td>
+                <td>{{ $p->broj_projekta ?? '-' }}</td>
                 <td>{{ $s->investitor?->naziv ?? 'N/A' }}</td>
                 <td>{{ $s->procenat_izvedenih_radova ? $s->procenat_izvedenih_radova . '%' : 'N/A' }}</td>
                 <td>{{ $s->datum_naplate?->format('d.m.Y') ?? 'N/A' }}</td>
