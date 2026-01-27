@@ -50,7 +50,7 @@
                     <h6 class="border-bottom pb-2">Nova Grupa</h6>
                     <form method="POST" action="{{ route('kategorije.grupa.store') }}">
                         @csrf
-                        <input type="text" name="sifra" class="form-control form-control-sm mb-2" placeholder="Šifra" required>
+                        <input id="grupaSifra" type="text" name="sifra" class="form-control form-control-sm mb-2" placeholder="Šifra" required>
                         <input type="text" name="naziv" class="form-control form-control-sm mb-2" placeholder="Naziv" required>
                         <textarea name="opis" class="form-control form-control-sm mb-2" placeholder="Opis (opciono)" rows="2"></textarea>
                         <button class="btn btn-success btn-sm w-100">Dodaj grupu</button>
@@ -62,13 +62,13 @@
                     <h6 class="border-bottom pb-2">Nova Vrsta</h6>
                     <form method="POST" action="{{ route('kategorije.vrsta.store') }}">
                         @csrf
-                        <select name="grupa_radova_id" class="form-select form-select-sm mb-2" required>
+                        <select id="grupaSelectVrsta" name="grupa_radova_id" class="form-select form-select-sm mb-2" required>
                             <option value="">Izaberi grupu</option>
                             @foreach($grupe as $g)
                                 <option value="{{ $g->id }}">{{ $g->sifra }} - {{ $g->naziv }}</option>
                             @endforeach
                         </select>
-                        <input type="text" name="sifra" class="form-control form-control-sm mb-2" placeholder="Šifra" required>
+                        <input id="vrstaSifra" type="text" name="sifra" class="form-control form-control-sm mb-2" placeholder="Šifra" required>
                         <input type="text" name="naziv" class="form-control form-control-sm mb-2" placeholder="Naziv" required>
                         <button class="btn btn-success btn-sm w-100">Dodaj vrstu</button>
                     </form>
@@ -79,13 +79,13 @@
                     <h6 class="border-bottom pb-2">Nova Pozicija</h6>
                     <form method="POST" action="{{ route('kategorije.pozicija.store') }}">
                         @csrf
-                        <select name="vrsta_radova_id" class="form-select form-select-sm mb-2" required>
+                        <select id="vrstaSelectPozicija" name="vrsta_radova_id" class="form-select form-select-sm mb-2" required>
                             <option value="">Izaberi vrstu</option>
                             @foreach($vrste as $v)
                                 <option value="{{ $v->id }}">{{ $v->sifra }} - {{ $v->naziv }}</option>
                             @endforeach
                         </select>
-                        <input type="text" name="sifra" class="form-control form-control-sm mb-2" placeholder="Šifra" required>
+                        <input id="pozicijaSifra" type="text" name="sifra" class="form-control form-control-sm mb-2" placeholder="Šifra" required>
                         <input type="text" name="naziv" class="form-control form-control-sm mb-2" placeholder="Naziv" required>
                         <input type="text" name="opis" class="form-control form-control-sm mb-2" placeholder="Opis">
                         <button class="btn btn-success btn-sm w-100">Dodaj poziciju</button>
@@ -97,13 +97,13 @@
                     <h6 class="border-bottom pb-2">Nova Podpozicija</h6>
                     <form method="POST" action="{{ route('kategorije.podpozicija.store') }}">
                         @csrf
-                        <select name="pozicija_radova_id" class="form-select form-select-sm mb-2" required>
+                        <select id="pozicijaSelectPodpozicija" name="pozicija_radova_id" class="form-select form-select-sm mb-2" required>
                             <option value="">Izaberi poziciju</option>
                             @foreach($pozicije as $p)
                                 <option value="{{ $p->id }}">{{ $p->sifra }} - {{ $p->opis }}</option>
                             @endforeach
                         </select>
-                        <input type="text" name="sifra" class="form-control form-control-sm mb-2" placeholder="Šifra" required>
+                        <input id="podpozicijaSifra" type="text" name="sifra" class="form-control form-control-sm mb-2" placeholder="Šifra" required>
                         <input type="text" name="naziv" class="form-control form-control-sm mb-2" placeholder="Naziv" required>
                         <button class="btn btn-success btn-sm w-100">Dodaj podpoziciju</button>
                     </form>
@@ -349,6 +349,68 @@
         </ul>
     </div>
 </div>
+
+// Helper JS for next-sifra autofill
+<script>
+async function getNextSifra(level, params = {}) {
+    try {
+        const url = new URL("{{ route('kategorije.next_sifra') }}", window.location.origin);
+        url.searchParams.set('level', level);
+        Object.keys(params).forEach(k => { if (params[k]) url.searchParams.set(k, params[k]); });
+        const res = await fetch(url.toString());
+        if (!res.ok) return null;
+        const data = await res.json();
+        return data.sifra || null;
+    } catch (e) {
+        console.error('nextSifra error', e);
+        return null;
+    }
+}
+
+(async function() {
+    const el = document.getElementById('grupaSifra');
+    if (el && !el.value) {
+        const s = await getNextSifra('grupa');
+        if (s) el.value = s;
+    }
+})();
+
+// autofill vrsta sifra when grupa selected
+const grupaSelectVrsta = document.getElementById('grupaSelectVrsta');
+if (grupaSelectVrsta) {
+    grupaSelectVrsta.addEventListener('change', async function() {
+        const gid = this.value;
+        const target = document.getElementById('vrstaSifra');
+        if (!gid || !target) return;
+        const s = await getNextSifra('vrsta', { grupa_id: gid });
+        if (s) target.value = s;
+    });
+}
+
+// autofill pozicija sifra when vrsta selected
+const vrstaSelectPozicija = document.getElementById('vrstaSelectPozicija');
+if (vrstaSelectPozicija) {
+    vrstaSelectPozicija.addEventListener('change', async function() {
+        const vid = this.value;
+        const target = document.getElementById('pozicijaSifra');
+        if (!vid || !target) return;
+        const s = await getNextSifra('pozicija', { vrsta_id: vid });
+        if (s) target.value = s;
+    });
+}
+
+// autofill podpozicija sifra when pozicija selected
+const pozicijaSelectPodpozicija = document.getElementById('pozicijaSelectPodpozicija');
+if (pozicijaSelectPodpozicija) {
+    pozicijaSelectPodpozicija.addEventListener('change', async function() {
+        const pid = this.value;
+        const target = document.getElementById('podpozicijaSifra');
+        if (!pid || !target) return;
+        const s = await getNextSifra('podpozicija', { pozicija_id: pid });
+        if (s) target.value = s;
+    });
+}
+</script>
 
 <style>
 .form-control { font-size: 0.8rem; }

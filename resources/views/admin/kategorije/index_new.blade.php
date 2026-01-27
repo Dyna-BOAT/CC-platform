@@ -40,7 +40,7 @@
                     <h6 class="border-bottom pb-2">Nova Grupa</h6>
                     <form method="POST" action="{{ route('kategorije.grupa.store') }}">
                         @csrf
-                        <input type="text" name="sifra" class="form-control form-control-sm mb-2" placeholder="Šifra" required>
+                        <input id="grupaSifra" type="text" name="sifra" class="form-control form-control-sm mb-2" placeholder="Šifra" required>
                         <input type="text" name="naziv" class="form-control form-control-sm mb-2" placeholder="Naziv" required>
                         <textarea name="opis" class="form-control form-control-sm mb-2" placeholder="Opis (opciono)" rows="2"></textarea>
                         <button class="btn btn-success btn-sm w-100">Dodaj grupu</button>
@@ -58,7 +58,7 @@
                                 <option value="{{ $g->id }}">{{ $g->sifra }} - {{ $g->naziv }}</option>
                             @endforeach
                         </select>
-                        <input type="text" name="sifra" class="form-control form-control-sm mb-2" placeholder="Šifra" required>
+                        <input id="vrstaSifra" type="text" name="sifra" class="form-control form-control-sm mb-2" placeholder="Šifra" required>
                         <input type="text" name="naziv" class="form-control form-control-sm mb-2" placeholder="Naziv" required>
                         <button class="btn btn-success btn-sm w-100">Dodaj vrstu</button>
                     </form>
@@ -78,7 +78,7 @@
                         <select name="vrsta_radova_id" id="vrstaSelectPozicija" class="form-select form-select-sm mb-2" required>
                             <option value="">Izaberi vrstu</option>
                         </select>
-                        <input type="text" name="sifra" class="form-control form-control-sm mb-2" placeholder="Šifra" required>
+                        <input id="pozicijaSifra" type="text" name="sifra" class="form-control form-control-sm mb-2" placeholder="Šifra" required>
                         <input type="text" name="naziv" class="form-control form-control-sm mb-2" placeholder="Naziv" required>
                         <input type="text" name="opis" class="form-control form-control-sm mb-2" placeholder="Opis">
                         <button class="btn btn-success btn-sm w-100">Dodaj poziciju</button>
@@ -102,7 +102,7 @@
                         <select name="pozicija_radova_id" id="pozicijaSelectPodpozicija" class="form-select form-select-sm mb-2" required>
                             <option value="">Izaberi poziciju</option>
                         </select>
-                        <input type="text" name="sifra" class="form-control form-control-sm mb-2" placeholder="Šifra" required>
+                        <input id="podpozicijaSifra" type="text" name="sifra" class="form-control form-control-sm mb-2" placeholder="Šifra" required>
                         <input type="text" name="naziv" class="form-control form-control-sm mb-2" placeholder="Naziv" required>
                         <button class="btn btn-success btn-sm w-100">Dodaj podpoziciju</button>
                     </form>
@@ -517,6 +517,58 @@ document.getElementById('searchGrupa').addEventListener('keyup', function() {
         const text = row.textContent.toLowerCase();
         row.style.display = text.includes(filter) ? '' : 'none';
     });
+});
+
+// Helper: fetch next sifra from server
+async function getNextSifra(level, params = {}) {
+    try {
+        const url = new URL("{{ route('kategorije.next_sifra') }}", window.location.origin);
+        url.searchParams.set('level', level);
+        Object.keys(params).forEach(k => { if (params[k]) url.searchParams.set(k, params[k]); });
+        const res = await fetch(url.toString());
+        if (!res.ok) return null;
+        const data = await res.json();
+        return data.sifra || null;
+    } catch (e) {
+        console.error('nextSifra error', e);
+        return null;
+    }
+}
+
+// Autofill Grupa sifra on page load
+(async function() {
+    const el = document.getElementById('grupaSifra');
+    if (el && !el.value) {
+        const s = await getNextSifra('grupa');
+        if (s) el.value = s;
+    }
+})();
+
+// When grupa is selected for Vrsta, fetch next sifra for that grupa
+document.getElementById('grupaSelectVrsta').addEventListener('change', async function() {
+    const gid = this.value;
+    const target = document.getElementById('vrstaSifra');
+    if (!gid || !target) return;
+    const s = await getNextSifra('vrsta', { grupa_id: gid });
+    if (s) target.value = s;
+});
+
+// When vrsta chosen for Pozicija, fetch next sifra for that vrsta
+document.getElementById('vrstaSelectPozicija').addEventListener('change', async function() {
+    const vid = this.value;
+    const target = document.getElementById('pozicijaSifra');
+    if (!vid || !target) return;
+    const s = await getNextSifra('pozicija', { vrsta_id: vid });
+    if (s) target.value = s;
+});
+
+// When pozicija chosen for Podpozicija, fetch next sifra for that pozicija
+document.getElementById('pozicijaSelectPodpozicija').addEventListener('change', async function() {
+    const pid = this.value;
+    const target = document.getElementById('podpozicijaSifra');
+    if (!pid || !target) return;
+    const s = await getNextSifra('podpozicija', { pozicija_id: pid });
+    if (s) target.value = s;
 });
 
 document.getElementById('searchVrsta').addEventListener('keyup', function() {
