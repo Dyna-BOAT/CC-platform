@@ -151,7 +151,8 @@ class KategorijeController extends Controller
                     $max = max($max, intval($m[1]));
                 }
             }
-            return response()->json(['sifra' => ($max + 1) . '.']);
+            // return group as three-segment code to match other categories, e.g. "5.0.0."
+            return response()->json(['sifra' => ($max + 1) . '.0.0.']);
         }
 
         if ($level === 'vrsta') {
