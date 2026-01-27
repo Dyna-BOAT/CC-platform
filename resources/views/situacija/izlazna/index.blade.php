@@ -210,6 +210,7 @@
                 <td>
                     <button type="button" class="btn btn-sm btn-primary generate-invoice-btn"
                         data-id="{{ $s->id }}"
+                        data-datum="{{ $s->datum?->format('Y-m-d') }}"
                         data-naziv="{{ htmlspecialchars($s->naziv, ENT_QUOTES) }}"
                         data-bar="{{ $s->bar ?? '' }}"
                         data-broj="{{ $s->broj_projekta ?? $project->zavodni_broj ?? '' }}"
@@ -227,7 +228,295 @@
             @endforelse
         </tbody>
     </table>
+        </div>
+</div>
+
+<!-- Invoice generation modal -->
+<div class="modal fade" id="generateInvoiceModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <form id="generateInvoiceForm" method="POST" action="#">
+                @csrf
+                <div class="modal-header">
+                    <h5 class="modal-title">Generiši fakturu</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-3">
+                            <label class="form-label"><small>Tip fakture</small></label>
+                            <select id="invoice_type" name="invoice_type" class="form-control">
+                                <option value="privremena">Privremena</option>
+                                <option value="konacna">Končna</option>
+                            </select>
+                        </div>
+
+                        <div class="col-md-3">
+                            <label class="form-label"><small>Datum izdavanja</small></label>
+                            <input type="date" id="invoice_datum_izdavanja" name="datum_izdavanja" class="form-control" value="{{ date('Y-m-d') }}">
+                        </div>
+
+                        <div class="col-md-3">
+                            <label class="form-label"><small>Datum naplate</small></label>
+                            <input type="date" id="invoice_datum_naplate" name="datum_naplate" class="form-control">
+                        </div>
+
+                        <div class="col-md-3">
+                            <label class="form-label"><small>Datum valuta plaćanja</small></label>
+                            <input type="date" id="invoice_datum_valuta" name="datum_valuta_placanja" class="form-control">
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label"><small>Naziv situacije</small></label>
+                            <input type="text" id="invoice_naziv" name="naziv_situacije" class="form-control" readonly>
+                        </div>
+
+                        <div class="col-md-3">
+                            <label class="form-label"><small>Broj situacije (BAR)</small></label>
+                            <input type="text" id="invoice_bar" name="bar" class="form-control" readonly>
+                        </div>
+
+                        <div class="col-md-3">
+                            <label class="form-label"><small>Naziv projekta</small></label>
+                            <input type="text" id="invoice_project" name="project_name" class="form-control" readonly>
+                        </div>
+
+                        <div class="col-md-3">
+                            <label class="form-label"><small>Mesto</small></label>
+                            <input type="text" id="invoice_mesto" name="mesto" class="form-control" value="Beograd">
+                        </div>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="table table-sm table-bordered" id="invoice_items_table">
+                            <thead class="table-light">
+                                <tr>
+                                    <th style="width:50px">Br.</th>
+                                    <th>Opis</th>
+                                    <th style="width:160px">Ukupno bez PDVa</th>
+                                    <th style="width:120px">PDV (%)</th>
+                                    <th style="width:160px">Ukupno sa PDVom</th>
+                                    <th style="width:80px"></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <!-- rows added by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="d-flex gap-2 mb-3">
+                        <button type="button" id="addInvoiceRow" class="btn btn-sm btn-outline-secondary">Dodaj red</button>
+                        <button type="button" id="resetInvoiceRows" class="btn btn-sm btn-outline-warning">Resetuj redove</button>
+                    </div>
+
+                    <div class="mt-3 text-end">
+                        <div><strong>Ukupno bez PDVa:</strong> <span id="invoice_summary_bez">0.00</span></div>
+                        <div><strong>PDV ukupno:</strong> <span id="invoice_summary_pdv">0.00</span></div>
+                        <div><strong>Ukupno sa PDVom:</strong> <span id="invoice_summary_sa">0.00</span></div>
+                    </div>
+
+                    <input type="hidden" name="total_bezpdv" id="invoice_total_bezpdv" value="0">
+                    <input type="hidden" name="total_pdv" id="invoice_total_pdv" value="0">
+                    <input type="hidden" name="total_sa_pdv" id="invoice_total_sa" value="0">
+
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
+                    <button type="submit" class="btn btn-primary">Generiši PDF / Sačuvaj</button>
+                </div>
+            </form>
+        </div>
     </div>
 </div>
 
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const modalEl = document.getElementById('generateInvoiceModal');
+    const modal = new bootstrap.Modal(modalEl);
+
+    function addRow(index, opis = '', bezpdv = '', pdv = '') {
+        const tbody = document.querySelector('#invoice_items_table tbody');
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td class="text-center">${index}</td>
+            <td><input type="text" name="items[${index}][opis]" class="form-control" value="${opis}"></td>
+            <td><input type="number" step="0.01" name="items[${index}][bezpdv]" class="form-control" value="${bezpdv}"></td>
+            <td><input type="number" step="0.01" name="items[${index}][pdv]" class="form-control" value="${pdv}"></td>
+            <td><input type="number" step="0.01" name="items[${index}][sa_pdv]" class="form-control" readonly></td>
+            <td class="text-center"><button type="button" class="btn btn-sm btn-danger remove-row">×</button></td>
+        `;
+        tbody.appendChild(tr);
+        recalcRow(tr);
+        updateTotals();
+    }
+
+    function recalcRow(tr) {
+        const bezInput = tr.querySelector('input[name$="[bezpdv]"]');
+        const pdvInput = tr.querySelector('input[name$="[pdv]"]');
+        const saInput = tr.querySelector('input[name$="[sa_pdv]"]');
+        const bez = parseFloat(bezInput.value) || 0;
+        const pdv = parseFloat(pdvInput.value) || 0;
+        const sa = bez + (bez * pdv / 100);
+        saInput.value = sa.toFixed(2);
+    }
+
+    function updateTotals() {
+        const rows = document.querySelectorAll('#invoice_items_table tbody tr');
+        let totalBez = 0;
+        let totalPdv = 0;
+        let totalSa = 0;
+        rows.forEach(tr => {
+            const bez = parseFloat(tr.querySelector('input[name$="[bezpdv]"]').value) || 0;
+            const pdvPct = parseFloat(tr.querySelector('input[name$="[pdv]"]').value) || 0;
+            const pdvAmount = bez * pdvPct / 100;
+            const sa = bez + pdvAmount;
+            totalBez += bez;
+            totalPdv += pdvAmount;
+            totalSa += sa;
+        });
+        document.getElementById('invoice_summary_bez').textContent = totalBez.toFixed(2);
+        document.getElementById('invoice_summary_pdv').textContent = totalPdv.toFixed(2);
+        document.getElementById('invoice_summary_sa').textContent = totalSa.toFixed(2);
+        document.getElementById('invoice_total_bezpdv').value = totalBez.toFixed(2);
+        document.getElementById('invoice_total_pdv').value = totalPdv.toFixed(2);
+        document.getElementById('invoice_total_sa').value = totalSa.toFixed(2);
+    }
+
+    function resetRows(count, prefillValue = null) {
+        const tbody = document.querySelector('#invoice_items_table tbody');
+        tbody.innerHTML = '';
+        if (prefillValue !== null) {
+            // privremena: single generic row
+            addRow(1, 'Privremena faktura - stanje radova', parseFloat(prefillValue) || 0, 20);
+            return;
+        }
+        for (let i = 1; i <= count; i++) addRow(i, '', '', 20);
+    }
+
+    // handle add/remove
+    document.getElementById('addInvoiceRow').addEventListener('click', function () {
+        const tbody = document.querySelector('#invoice_items_table tbody');
+        const next = tbody.children.length + 1;
+        addRow(next, '', '', 20);
+    });
+
+    document.getElementById('resetInvoiceRows').addEventListener('click', function () {
+        const type = document.getElementById('invoice_type').value;
+        resetRows(type === 'privremena' ? 1 : 3);
+    });
+
+    // delegate remove and recalc
+    document.querySelector('#invoice_items_table tbody').addEventListener('click', function (e) {
+        if (e.target.classList.contains('remove-row')) {
+            e.target.closest('tr').remove();
+            // re-number
+            [...document.querySelectorAll('#invoice_items_table tbody tr')].forEach((tr, i) => {
+                tr.querySelector('td').textContent = i+1;
+            });
+            updateTotals();
+        }
+    });
+
+    document.querySelector('#invoice_items_table tbody').addEventListener('input', function (e) {
+        const tr = e.target.closest('tr');
+        if (!tr) return;
+        if (e.target.name && (e.target.name.endsWith('[bezpdv]') || e.target.name.endsWith('[pdv]'))) {
+            recalcRow(tr);
+            updateTotals();
+        }
+    });
+
+    // open modal and populate
+    document.querySelectorAll('.generate-invoice-btn').forEach(btn => {
+        btn.addEventListener('click', function () {
+            const naziv = this.dataset.naziv || '';
+            const bar = this.dataset.bar || '';
+            const broj = this.dataset.broj || '';
+            const projectname = this.dataset.projectname || '';
+            const vrednost = this.dataset.vrednost || '';
+            const selectedId = parseInt(this.dataset.id || '0');
+            const selectedDatum = this.dataset.datum || null;
+
+            document.getElementById('invoice_naziv').value = naziv;
+            document.getElementById('invoice_bar').value = bar || broj;
+            document.getElementById('invoice_project').value = projectname;
+            // default rows depending on type
+            const type = document.getElementById('invoice_type').value;
+            if (type === 'privremena') {
+                resetRows(1, vrednost);
+            } else {
+                resetRows(3);
+                if (vrednost) {
+                    const first = document.querySelector('#invoice_items_table tbody tr');
+                    if (first) {
+                        first.querySelector('input[name$="[bezpdv]"]').value = parseFloat(vrednost).toFixed(2);
+                        recalcRow(first);
+                    }
+                }
+            }
+
+            // attach deduction rows for previous situations (readonly rows)
+            try {
+                const prevs = (window.situacijeData || []).filter(s => {
+                    if (!s) return false;
+                    if (s.id === selectedId) return false;
+                    if (selectedDatum && s.datum) return s.datum < selectedDatum;
+                    return s.id < selectedId;
+                }).sort((a,b)=> (a.datum && b.datum) ? (a.datum < b.datum ? 1 : -1) : (a.id < b.id ? 1 : -1));
+
+                // append deduction rows after existing rows
+                prevs.forEach(prev => {
+                    const tbody = document.querySelector('#invoice_items_table tbody');
+                    const next = tbody.children.length + 1;
+                    const desc = `Odbija se vrednost izvedenih radova po ${prev.naziv} (${prev.bar || '-'})`;
+                    // use negative value to represent deduction
+                    addRow(next, desc, -(Math.abs(prev.vrednost || 0)), 0);
+                    // make last row readonly and visually distinct
+                    const lastTr = tbody.lastElementChild;
+                    if (lastTr) {
+                        lastTr.querySelectorAll('input').forEach(i=> i.readOnly = true);
+                        lastTr.classList.add('table-warning');
+                    }
+                });
+            } catch (e) {
+                console.error('Error adding previous situation deductions', e);
+            }
+
+            updateTotals();
+            modal.show();
+        });
+    });
+
+    // when invoice type changes, reset rows
+    document.getElementById('invoice_type').addEventListener('change', function () {
+        const type = this.value;
+        if (type === 'privremena') {
+            // if modal currently open and a situation value exists, use it
+            const activeBtn = document.querySelector('.generate-invoice-btn[data-bs-toggle="modal"]');
+            resetRows(1);
+        } else {
+            resetRows(3);
+        }
+        updateTotals();
+    });
+
+});
+</script>
+@endpush
+
 @endsection
+
+<script>
+// expose situacije data for invoice modal logic
+window.situacijeData = @json($situacije->map(function($it){
+    return [
+        'id' => $it->id,
+        'naziv' => $it->naziv,
+        'bar' => $it->bar,
+        'datum' => $it->datum?->format('Y-m-d'),
+        'vrednost' => $it->vrednost ?? 0
+    ];
+}));
+</script>
