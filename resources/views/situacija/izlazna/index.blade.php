@@ -101,7 +101,7 @@
                     @endif
                 </div>
 
-                <div class="col-md-4">
+                <!-- <div class="col-md-4">
                     <label class="form-label mb-1"><small>Grupa radova</small></label>
                     <select name="grupa_radova_id" class="form-control">
                         <option value="">Grupa radova</option>
@@ -129,7 +129,7 @@
                         <option value="{{ $p->id }}">{{ $p->naziv }}</option>
                         @endforeach
                     </select>
-                </div>
+                </div> -->
 
                 <div class="col-md-4">
                     <label class="form-label mb-1"><small>Poveži stavke dinamike (višestruko)</small></label>
