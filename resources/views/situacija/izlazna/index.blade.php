@@ -132,6 +132,16 @@
                 </div>
 
                 <div class="col-md-4">
+                    <label class="form-label mb-1"><small>Poveži stavke dinamike (višestruko)</small></label>
+                    <select name="dinamika_items[]" class="form-control" multiple size="6">
+                        @foreach($dinamikaItems as $d)
+                        <option value="{{ $d->id }}">{{ $d->sifra }} {{ $d->sifra_ugovaranja ? ' / ' . $d->sifra_ugovaranja : '' }} - {{ \Illuminate\Support\Str::limit($d->opis_radova ?? '', 80) }}</option>
+                        @endforeach
+                    </select>
+                    <small class="text-muted">Odaberite jednu ili više stavki iz poslednje dinamike izvođenja.</small>
+                </div>
+
+                <div class="col-md-4">
                     <label class="form-label mb-1"><small>Napomena/Opis</small></label>
                     <textarea name="opis" rows="2" class="form-control" placeholder="Napomena"></textarea>
                 </div>

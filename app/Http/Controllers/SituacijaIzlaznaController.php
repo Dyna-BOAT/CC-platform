@@ -6,6 +6,7 @@ use App\Models\Kategorije\GrupaRadova;
 use App\Models\Kategorije\PozicijaRadova;
 use App\Models\Kategorije\VrstaRadova;
 use App\Models\SituacijaIzlazna;
+use App\Models\DinamikaIzvodjenja;
 use App\Models\Project;
 use App\Models\PoslovniPartner;
 use Illuminate\Http\Request;
@@ -21,6 +22,19 @@ class SituacijaIzlaznaController extends Controller
         $investitor = $ugovor ? $ugovor->poslovniPartner : null;
 
         $query = SituacijaIzlazna::where('project_id', $project->id);
+
+        // Fetch latest dinamika version items for this project to populate multi-select
+        $latestVersion = DinamikaIzvodjenja::where('project_id', $project->id)
+            ->orderBy('verzija_br', 'desc')
+            ->value('verzija_br');
+
+        $dinamikaItems = collect();
+        if ($latestVersion) {
+            $dinamikaItems = DinamikaIzvodjenja::where('project_id', $project->id)
+                ->where('verzija_br', $latestVersion)
+                ->orderBy('sifra')
+                ->get(['id', 'sifra', 'sifra_ugovaranja', 'opis_radova']);
+        }
 
         // Get kategorije samo iz ugovora
         $grupe = $ugovor ? $ugovor->grupeRadova()->get() : collect();
@@ -68,7 +82,8 @@ class SituacijaIzlaznaController extends Controller
             'grupe',
             'vrste',
             'pozicije',
-            'investitor'
+            'investitor',
+            'dinamikaItems'
         ));
     }
 
