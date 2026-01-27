@@ -464,6 +464,7 @@ class DinamikaIzvodjenjaController extends Controller
                     if (!empty($promene)) {
                         $izmene[] = [
                             'tip' => 'izmenjena',
+                            'sifra' => $stavka->sifra_ugovaranja,
                             'opis' => $stavka->opis_radova,
                             'izmena' => implode(', ', $promene)
                         ];
@@ -480,6 +481,7 @@ class DinamikaIzvodjenjaController extends Controller
             foreach ($stavke as $stavka) {
                 $izmene[] = [
                     'tip' => 'nova',
+                    'sifra' => $stavka->sifra_ugovaranja,
                     'opis' => $stavka->opis_radova,
                     'izmena' => 'Nova stavka u prvoj verziji dinamike'
                 ];
@@ -516,9 +518,7 @@ class DinamikaIzvodjenjaController extends Controller
 
         if ($planer && $planer->user) {
             $recipients->push($planer->user);
-            \Log::info("Notification: Adding Planer", ['user' => $planer->user->name]);
         } else {
-            \Log::warning("Notification: Planer not found for project {$projectId}");
         }
 
         // 3. Dodaj sve admin i superadmin korisnike
