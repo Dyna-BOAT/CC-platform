@@ -179,6 +179,7 @@
                 <th>Vrednost</th>
                 <th>Kategorija</th>
                 <th>Dokument</th>
+                <th>Akcije</th>
             </tr>
         </thead>
         <tbody>
@@ -205,6 +206,18 @@
                     @else
                     <span class="text-muted">-</span>
                     @endif
+                </td>
+                <td>
+                    <button type="button" class="btn btn-sm btn-primary generate-invoice-btn"
+                        data-id="{{ $s->id }}"
+                        data-naziv="{{ htmlspecialchars($s->naziv, ENT_QUOTES) }}"
+                        data-bar="{{ $s->bar ?? '' }}"
+                        data-broj="{{ $s->broj_projekta ?? $project->zavodni_broj ?? '' }}"
+                        data-projectname="{{ htmlspecialchars($project->name, ENT_QUOTES) }}"
+                        data-vrednost="{{ $s->vrednost ?? 0 }}"
+                    >
+                        Generiši fakturu
+                    </button>
                 </td>
             </tr>
             @empty
