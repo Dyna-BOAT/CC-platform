@@ -508,15 +508,19 @@ document.addEventListener('DOMContentLoaded', function () {
 
 @endsection
 
+@php
+    $situacijeData = $situacije->map(function($it) {
+        return [
+            'id' => $it->id,
+            'naziv' => $it->naziv,
+            'bar' => $it->bar,
+            'datum' => $it->datum?->format('Y-m-d'),
+            'vrednost' => $it->vrednost ?? 0,
+        ];
+    })->toArray();
+@endphp
+
 <script>
 // expose situacije data for invoice modal logic
-window.situacijeData = @json($situacije->map(function($it){
-    return [
-        'id' => $it->id,
-        'naziv' => $it->naziv,
-        'bar' => $it->bar,
-        'datum' => $it->datum?->format('Y-m-d'),
-        'vrednost' => $it->vrednost ?? 0
-    ];
-}));
+window.situacijeData = @json($situacijeData);
 </script>
