@@ -4,7 +4,7 @@
 <div class="" style="background-color:#f8f9fa">
     <h2>Plan nabavka za projekat #{{ $projectId }}</h2>
     <div class="mb-3">
-        <a href="{{ route('plan-nabavka.template.download', $projectId) }}" class="btn btn-sm btn-outline-primary">
+        <a href="{{ route('plan-nabavka.template.download', $projectId) }}" class="btn btn-sm btn-warning btn-outline-dark">
             Preuzmi šablon za import (Excel)
         </a>
 
@@ -128,7 +128,7 @@
             </tbody>
         </table>
 </div>
-        <button type="submit" class="btn btn-primary mt-3">Sačuvaj izmene</button>
+        <button type="submit" class="btn btn-warning btn-outline-dark mt-3">Sačuvaj izmene</button>
     </form>
 </div>
 <style>
