@@ -57,4 +57,24 @@ class PlanNabavka extends Model
     public function partner() {
         return $this->belongsTo(PoslovniPartner::class, 'poslovni_partner_id');
     }
+
+    public function payments()
+    {
+        return $this->hasMany(PlanNabavkaPayment::class, 'plan_nabavka_id');
+    }
+
+    public function orders()
+    {
+        return $this->hasMany(PlanNabavkaOrder::class, 'plan_nabavka_id');
+    }
+
+    public function offers()
+    {
+        return $this->hasMany(PlanNabavkaOffer::class, 'plan_nabavka_id');
+    }
+
+    public function collections()
+    {
+        return $this->hasMany(PlanNabavkaCollection::class, 'plan_nabavka_id');
+    }
 }
