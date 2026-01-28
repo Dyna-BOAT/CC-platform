@@ -142,6 +142,8 @@ Route::middleware('auth')->group(function () {
     Route::get('ugovor-investitor/{projectID}', [UgovorInvestitorController::class, 'index'])->name('ugovor-investitor');
     
     Route::get('plan-nabavka/project/{project}', [PlanNabavkaController::class, 'showByProject'])->name('plan-nabavka.project.show');
+    Route::get('plan-nabavka/{project}/template', [PlanNabavkaController::class, 'downloadTemplate'])->name('plan-nabavka.template.download');
+    Route::post('plan-nabavka/{project}/import', [PlanNabavkaController::class, 'import'])->name('plan-nabavka.import');
     Route::post('plan-nabavka/{project}', [PlanNabavkaController::class, 'update'])->name('plan-nabavkas.update');
 
     Route::post('tenderski-tim/{tenderId}', [CommunicationPlanController::class, 'store'])->name('tenderski-tim.store');

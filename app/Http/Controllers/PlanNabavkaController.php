@@ -4,6 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\PlanNabavka;
 use Illuminate\Http\Request;
+use Maatwebsite\Excel\Facades\Excel;
+use App\Exports\PlanNabavkaTemplateExport;
+use Illuminate\Support\Facades\Storage;
 
 class PlanNabavkaController extends Controller
 {
@@ -16,6 +19,27 @@ class PlanNabavkaController extends Controller
             ->get();
 
         return view('nabavke.project', compact('plans', 'projectId'));
+    }
+
+    public function downloadTemplate($projectId)
+    {
+        $fileName = 'plan_nabavka_template_' . $projectId . '.xlsx';
+        return Excel::download(new PlanNabavkaTemplateExport(), $fileName);
+    }
+
+    /**
+     * Accept uploaded template file and store it for later import processing.
+     */
+    public function import(Request $request, $projectId)
+    {
+        $request->validate([
+            'file' => 'required|file',
+        ]);
+
+        $file = $request->file('file');
+        $path = $file->store("imports/plan_nabavka/{$projectId}");
+
+        return back()->with('success', 'Fajl je primljen i sačuvan: ' . $path);
     }
     public function index()
     {

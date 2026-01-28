@@ -3,6 +3,17 @@
 @section('content')
 <div class="" style="background-color:#f8f9fa">
     <h2>Plan nabavka za projekat #{{ $projectId }}</h2>
+    <div class="mb-3">
+        <a href="{{ route('plan-nabavka.template.download', $projectId) }}" class="btn btn-sm btn-outline-primary">
+            Preuzmi šablon za import (Excel)
+        </a>
+
+        <form action="{{ route('plan-nabavka.import', $projectId) }}" method="POST" enctype="multipart/form-data" class="d-inline-block ms-2">
+            @csrf
+            <input type="file" name="file" accept=".xlsx,.xls,.csv" required class="form-control form-control-sm d-inline-block" style="width:280px;">
+            <button class="btn btn-sm btn-outline-success">Uvezi</button>
+        </form>
+    </div>
 
     <form method="POST" action="{{ route('plan-nabavkas.update', $projectId) }}">
         @csrf
