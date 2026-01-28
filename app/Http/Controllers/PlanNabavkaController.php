@@ -18,7 +18,7 @@ class PlanNabavkaController extends Controller
 
         $plans = PlanNabavka::with('tender', 'partner')
             ->where('project_id', $projectId)
-            ->orderBy('pozicija_predmera')
+            // ->orderBy('pozicija_predmera')
             ->get();
 
         return view('nabavke.project', compact('plans', 'project', 'projectId'));
