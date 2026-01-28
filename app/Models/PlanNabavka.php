@@ -41,8 +41,8 @@ class PlanNabavka extends Model
     ];
 
     // Relacije
-    public function projekat() {
-        return $this->belongsTo(Project::class, 'projekat_id');
+    public function project() {
+        return $this->belongsTo(Project::class, 'project_id');
     }
 
     public function tender() {

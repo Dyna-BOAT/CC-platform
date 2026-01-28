@@ -55,7 +55,7 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow, WithBatchInserts, Wi
         $napomena = $this->getVal($row, ['napomena', 'opis']);
 
         return new PlanNabavka([
-            'projekat_id' => $this->projectId,
+            'project_id' => $this->projectId,
             'grupa_radova' => $grupa,
             'pozicija_predmera' => $pozicija,
             'jedinica_mere' => $jedinica,
