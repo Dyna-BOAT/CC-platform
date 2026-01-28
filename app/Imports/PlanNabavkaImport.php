@@ -25,7 +25,7 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow, WithBatchInserts, Wi
     protected function getVal(array $row, array $keys)
     {
         foreach ($keys as $key) {
-            if (array_key_exists($key, $row) && $row[$key] !== null && $row[$key] !== '') {
+            if (isset($row[$key]) && $row[$key] !== null && $row[$key] !== '') {
                 return $row[$key];
             }
         }
@@ -45,6 +45,7 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow, WithBatchInserts, Wi
             }
             return Carbon::parse($value)->toDateString();
         } catch (\Throwable $e) {
+            die(dd($e->getMessage()));
             return null;
         }
     }
@@ -53,13 +54,13 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow, WithBatchInserts, Wi
     {
         dd($row);
         $grupa = $this->getVal($row, ['grupa_radova']);
-        $pozicija = $this->getVal($row, ['pozicija', 'pozicija']);
+        $pozicija = $this->getVal($row, ['pozicija']);
         $jedinica = $this->getVal($row, ['jedinica_mere']);
-        $kolicina = $this->getVal($row, ['kolicina', 'proverene_kolicine']);
+        $kolicina = $this->getVal($row, ['kolicina']);
         $datumIsporuke = $this->getVal($row, ['datum_isporuke']);
         $datumUgovaranja = $this->getVal($row, ['datum_ugovaranja']);
         $status = $this->getVal($row, ['status']);
-        $napomena = $this->getVal($row, ['napomena', 'opis']);
+        $napomena = $this->getVal($row, ['napomena']);
 
         // Preskoči potpuno prazne redove
         if (
@@ -75,18 +76,24 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow, WithBatchInserts, Wi
             return null;
         }
 
-        return new PlanNabavka([
-            'project_id' => $this->projectId,
-            'tender_id' => $this->tenderId,
-            'grupa_radova' => $grupa,
-            'pozicija' => $pozicija !== null ? (int) $pozicija : null,
-            'jedinica_mere' => $jedinica,
-            'kolicina' => $kolicina !== null ? (float) $kolicina : 0,
-            'datum_isporuke' => $this->parseDate($datumIsporuke),
-            'datum_ugovaranja' => $this->parseDate($datumUgovaranja),
-            'status' => $status ?: 'Planirano',
-            'napomena' => $napomena,
-        ]);
+                $plan = PlanNabavka::updateOrCreate(
+            [
+                'project_id' => $this->projectId,
+                'pozicija' => $pozicija !== null ? (int)$pozicija : null,
+            ],
+            [
+                'tender_id' => $this->tenderId,
+                'grupa_radova' => $grupa,
+                'jedinica_mere' => $jedinica,
+                'kolicina' => $kolicina !== null ? (float)$kolicina : 0,
+                'datum_isporuke' => $this->parseDate($datumIsporuke),
+                'datum_ugovaranja' => $this->parseDate($datumUgovaranja),
+                'status' => $status ?: 'Planirano',
+                'napomena' => $napomena,
+            ]
+        );
+
+        return $plan;
     }
 
     public function batchSize(): int
