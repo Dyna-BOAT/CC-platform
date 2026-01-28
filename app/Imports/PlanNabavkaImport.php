@@ -81,9 +81,9 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow
         $napomena = $this->getVal($row, ['napomena', 'opis']);
 
         // Preskoči potpuno prazne redove (bar jedan ključ mora biti popunjen)
-        if (!$grupa && !$pozicija && !$jedinica && !$kolicina && !$status && !$napomena) {
-            return null;
-        }
+        // if (!$grupa && !$pozicija && !$jedinica && !$kolicina && !$status && !$napomena) {
+        //     return null;
+        // }
 
         $data = [
             'project_id' => 9,
