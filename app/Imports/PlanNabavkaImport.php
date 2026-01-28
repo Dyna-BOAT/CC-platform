@@ -147,7 +147,7 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow
             return $model;
         } catch (\Throwable $th) {
             dd($th->getMessage());
-            Log::error('PlanNabavkaImport failed to upsert', ['error' => $th->getMessage(), 'key' => $key, 'row' => $row]);
+            Log::error('PlanNabavkaImport failed to upsert', ['error' => $th->getMessage(), 'row' => $row]);
         }
     }
 
