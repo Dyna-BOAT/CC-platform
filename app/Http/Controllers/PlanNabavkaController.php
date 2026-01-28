@@ -17,7 +17,24 @@ class PlanNabavkaController extends Controller
     {
         $project = Project::findOrFail($projectId);
         // Do not load full rows here; the frontend will fetch minimal data for the first tab via AJAX
-        $plans = [];
+        $plans = PlanNabavka::where('project_id', $projectId)
+        ->select([
+            'id',
+            'grupa_radova',
+            'pozicija_predmera',
+            'pozicija',
+            'jedinica_mere',
+            'proverene_kolicine',
+            'kolicina',
+            'datum_isporuke',
+            'datum_ugovaranja',
+            'status',
+            'napomena',
+            'poslovni_partner_id',
+        ])
+        ->with(['partner:id,name'])
+        ->orderBy('pozicija_predmera')
+        ->get();
 
         return view('nabavke.project', compact('plans', 'project', 'projectId'));
     }
