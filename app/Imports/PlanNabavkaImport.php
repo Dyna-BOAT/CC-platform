@@ -22,9 +22,6 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow, WithBatchInserts, Wi
         $this->tenderId = Project::find($projectId)?->tender_id;
     }
 
-    /**
-     * Sigurno uzimanje vrednosti iz reda (snake_case headers)
-     */
     protected function getVal(array $row, array $keys)
     {
         foreach ($keys as $key) {
@@ -35,36 +32,25 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow, WithBatchInserts, Wi
         return null;
     }
 
-    /**
-     * Parsiranje Excel / string datuma
-     */
     protected function parseDate($value): ?string
     {
         if (! $value) {
             return null;
         }
-
         try {
             if (is_numeric($value)) {
                 return Carbon::instance(
                     ExcelDate::excelToDateTimeObject($value)
                 )->toDateString();
             }
-
             return Carbon::parse($value)->toDateString();
         } catch (\Throwable $e) {
             return null;
         }
     }
 
-    /**
-     * Glavni import
-     */
     public function model(array $row)
     {
-        // Log za debug (možeš obrisati kasnije)
-        // \Log::info('PLAN NABAVKA IMPORT ROW', $row);
-
         $grupa = $this->getVal($row, ['grupa_radova']);
         $pozicija = $this->getVal($row, ['pozicija', 'pozicija_predmera']);
         $jedinica = $this->getVal($row, ['jedinica_mere']);
@@ -76,14 +62,14 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow, WithBatchInserts, Wi
 
         // Preskoči potpuno prazne redove
         if (
-            ! $grupa &&
-            ! $pozicija &&
-            ! $jedinica &&
-            ! $kolicina &&
-            ! $datumIsporuke &&
-            ! $datumUgovaranja &&
-            ! $status &&
-            ! $napomena
+            !$grupa &&
+            !$pozicija &&
+            !$jedinica &&
+            !$kolicina &&
+            !$datumIsporuke &&
+            !$datumUgovaranja &&
+            !$status &&
+            !$napomena
         ) {
             return null;
         }
@@ -91,15 +77,12 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow, WithBatchInserts, Wi
         return new PlanNabavka([
             'project_id' => $this->projectId,
             'tender_id' => $this->tenderId,
-
             'grupa_radova' => $grupa,
             'pozicija' => $pozicija !== null ? (int) $pozicija : null,
             'jedinica_mere' => $jedinica,
             'kolicina' => $kolicina !== null ? (float) $kolicina : 0,
-
             'datum_isporuke' => $this->parseDate($datumIsporuke),
             'datum_ugovaranja' => $this->parseDate($datumUgovaranja),
-
             'status' => $status ?: 'Planirano',
             'napomena' => $napomena,
         ]);
