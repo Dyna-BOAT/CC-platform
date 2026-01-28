@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\PlanNabavka;
+use App\Models\Project;
 use Illuminate\Http\Request;
 use Maatwebsite\Excel\Facades\Excel;
 use App\Exports\PlanNabavkaTemplateExport;
@@ -13,12 +14,14 @@ class PlanNabavkaController extends Controller
 
     public function showByProject($projectId)
     {
+        $project = Project::findOrFail($projectId);
+
         $plans = PlanNabavka::with('tender', 'partner')
-            ->where('project_id', $projectId)
+            ->where('projekat_id', $projectId)
             ->orderBy('pozicija_predmera')
             ->get();
 
-        return view('nabavke.project', compact('plans', 'projectId'));
+        return view('nabavke.project', compact('plans', 'project', 'projectId'));
     }
 
     public function downloadTemplate($projectId)
