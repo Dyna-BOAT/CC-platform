@@ -70,7 +70,7 @@
                     @if(auth()->user()->hasAnyRole([
                     'admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor',
                     'Koordinator projekta', 'Rukovodilac radova na gradilistu AG', 'Pravnik', 
-                    'Rukovodilac službe tehničke pripreme', 'Rukovodilac sektora za MEP']))
+                    'Rukovodilac službe tehničke pripreme', 'Rukovodilac sektora za MEP',  'Referent tehnicke pripreme']))
                     <a href="{{ route('plan-ugovaranja-projekta', $project) }}" 
                     class="btn btn-outline-dark btn-sm">
                         <small>Plan (pod)ugovaranja</small></a>
@@ -79,7 +79,7 @@
                     @if(auth()->user()->hasAnyRole([
                     'admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor',
                     'Koordinator projekta', 'Rukovodilac radova na gradilistu AG',
-                    'Rukovodilac službe tehničke pripreme']))
+                    'Rukovodilac službe tehničke pripreme', 'Referent tehnicke pripreme']))
                     <a href="{{ route('lista-faktura-ulazna', $project) }}"
                         class="btn btn-outline-dark btn-sm">
                         <small>📄 Ulazni računi</small>
@@ -90,7 +90,7 @@
                     </a>
                     @endif
                     @if(auth()->user()->hasAnyRole(['admin','superadmin', 'izvrsni direktor', 'tehnicki direktor',
-                    'direktor', 'Project Manager']))
+                    'direktor', 'Project Manager', 'Referent tehnicke pripreme']))
                     <a href="{{ route('plan-nabavka.project.show', $project) }}" class="btn btn-outline-dark btn-sm">
                         <small>Plan nabavke</small>
                     </a>
@@ -100,7 +100,7 @@
                     @if(auth()->user()->hasAnyRole([
                     'admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor',
                     'Koordinator projekta', 'Rukovodilac radova na gradilistu AG', 'Rukovodilac pravne službe', 
-                    'Rukovodilac službe tehničke pripreme', 'Rukovodilac sektora za MEP', 'Plan i analiza']))
+                    'Rukovodilac službe tehničke pripreme', 'Rukovodilac sektora za MEP', 'Plan i analiza',  'Referent tehnicke pripreme']))
                     <a href="{{ route('dinamika.manage', $project) }}" class="btn btn-outline-dark btn-sm">
                         <small>📊 Dinamika izvođenja</small>
                     </a>
