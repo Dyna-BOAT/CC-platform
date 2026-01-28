@@ -79,13 +79,13 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow
                 $plan = PlanNabavka::updateOrCreate(
             [
                 'project_id' => $this->projectId,
-                'pozicija' => $pozicija !== null ? (int)$pozicija : null,
+                'pozicija' => $pozicija,
             ],
             [
                 'tender_id' => $this->tenderId,
                 'grupa_radova' => $grupa,
                 'jedinica_mere' => $jedinica,
-                'kolicina' => $kolicina !== null ? (float)$kolicina : 0,
+                'kolicina' => $kolicina,
                 'datum_isporuke' => $this->parseDate($datumIsporuke),
                 'datum_ugovaranja' => $this->parseDate($datumUgovaranja),
                 'status' => $status ?: 'Planirano',
