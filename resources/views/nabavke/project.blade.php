@@ -2,7 +2,7 @@
 @include('layouts.navigation')
 @section('content')
 <div class="" style="background-color:#f8f9fa">
-    <h2>Plan nabavka za projekat #{{ $projectId }}</h2>
+    <h2>Plan nabavka za projekat #{{ $project->name }}</h2>
     <div class="mb-3">
         <a href="{{ route('plan-nabavka.template.download', $projectId) }}" class="btn btn-sm btn-warning btn-outline-dark">
             Preuzmi šablon za import (Excel)
