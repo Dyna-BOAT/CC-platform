@@ -180,7 +180,7 @@ return [
             ]
         ],
          'Referent tehnicke pripreme' => [
-            'roles' => ['Referent tehnicke pripreme'],
+            'roles' => ['Referent tp'],
             'folders' => [
                 '1.0 Administracija',
                 '1.01 Prijave',

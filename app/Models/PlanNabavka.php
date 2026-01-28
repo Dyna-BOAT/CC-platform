@@ -14,6 +14,7 @@ class PlanNabavka extends Model
     protected $fillable = [
         'projekat_id',
         'tender_id',
+        'grupa_radova',
         'pozicija_predmera',
         'naziv_materijala',
         'opis_materijala',
