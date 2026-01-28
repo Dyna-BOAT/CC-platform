@@ -11,6 +11,7 @@ use Maatwebsite\Excel\Concerns\WithBatchInserts;
 use Maatwebsite\Excel\Concerns\WithChunkReading;
 use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Log;
 
 class PlanNabavkaImport implements ToModel, WithHeadingRow
 {
@@ -68,6 +69,7 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow
 
     public function model(array $row)
     {
+        Log::debug('PlanNabavkaImport processing row', $row);
         // Dohvatanje vrednosti iz redova Excel-a
         $grupa = $this->getVal($row, ['grupa_radova']);
         $pozicija = $this->getVal($row, ['pozicija']);
@@ -102,7 +104,7 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow
             'planirano' => 0,
             'status' => $status ?: 'Planirano',
             'aktuelno' => 1,
-            'datum_izrade' => $this->parseDate($datumUgovaranja),
+            'datum_izrade' => null,
             'datum_ugovaranja' => $this->parseDate($datumUgovaranja),
             'paritet' => null,
             'prevoz_robe' => null,
@@ -112,7 +114,7 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow
             'valuta' => null,
             'uslovi_placanja' => null,
             'placeno' => 0,
-            'datum_dospeca' => $this->parseDate($datumIsporuke),
+            'datum_dospeca' => null,
             'datum_isporuke' => $this->parseDate($datumIsporuke),
             'ostalo_za_uplatu' => 0,
         ];
@@ -135,9 +137,14 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow
             if (isset($data['grupa_radova'])) $key['grupa_radova'] = $data['grupa_radova'];
         }
 
-        if (empty($data)) return null;
+        if (empty($data)) {
+            Log::debug('PlanNabavkaImport skipped empty data after schema filter', ['key' => $key, 'row' => $row]);
+            return null;
+        }
 
-        return PlanNabavka::updateOrCreate($key, $data);
+        $model = PlanNabavka::updateOrCreate($key, $data);
+        Log::info('PlanNabavkaImport upserted', ['id' => $model->id, 'key' => $key]);
+        return $model;
     }
 
 }
