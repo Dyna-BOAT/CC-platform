@@ -143,7 +143,7 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow
         try {
             //code...
             $model = PlanNabavka::create($data);
-            Log::info('PlanNabavkaImport upserted', ['id' => $model->id, 'key' => $key]);
+            Log::info('PlanNabavkaImport upserted', ['id' => $model->id]);
             return $model;
         } catch (\Throwable $th) {
             dd($th->getMessage());
