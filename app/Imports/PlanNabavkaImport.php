@@ -34,7 +34,7 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow, WithBatchInserts, Wi
         try {
             if (is_numeric($val)) {
                 // Excel serialized date
-                return Carbon::instance(\\PhpOffice\\PhpSpreadsheet\\Shared\\Date::excelToDateTimeObject($val))->toDateString();
+                return Carbon::instance(\PhpOffice\PhpSpreadsheet\Shared\Date::excelToDateTimeObject($val))->toDateString();
             }
             return Carbon::parse($val)->toDateString();
         } catch (\Exception $e) {
