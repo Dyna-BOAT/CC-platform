@@ -5,14 +5,16 @@ namespace App\Imports;
 use App\Models\PlanNabavka;
 use App\Models\Project;
 use Carbon\Carbon;
+use Maatwebsite\Excel\Concerns\SkipsErrors;
 use Maatwebsite\Excel\Concerns\ToModel;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
 use Maatwebsite\Excel\Concerns\WithBatchInserts;
 use Maatwebsite\Excel\Concerns\WithChunkReading;
 use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 
-class PlanNabavkaImport implements ToModel, WithHeadingRow
+class PlanNabavkaImport implements ToModel, WithHeadingRow, SkipsOnError
 {
+    use SkipsErrors;
     protected int $projectId;
     protected ?int $tenderId;
 
@@ -82,7 +84,7 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow
                 'pozicija' => $pozicija,
             ],
             [
-                'tender_id' => $this->tenderId,
+                'tender_id' => $this->tenderId ?? null,
                 'grupa_radova' => $grupa,
                 'jedinica_mere' => $jedinica,
                 'kolicina' => $kolicina,
