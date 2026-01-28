@@ -52,6 +52,7 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow
 
     public function model(array $row)
     {
+        dd($row);
         $grupa = $this->getVal($row, ['grupa_radova']);
         $pozicija = $this->getVal($row, ['pozicija']);
         $jedinica = $this->getVal($row, ['jedinica_mere']);
