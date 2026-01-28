@@ -6,15 +6,17 @@ use App\Models\PlanNabavka;
 use App\Models\Project;
 use Carbon\Carbon;
 use Maatwebsite\Excel\Concerns\SkipsErrors;
+use Maatwebsite\Excel\Concerns\SkipsOnError;
 use Maatwebsite\Excel\Concerns\ToModel;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
-use Maatwebsite\Excel\Concerns\WithBatchInserts;
-use Maatwebsite\Excel\Concerns\WithChunkReading;
+use Illuminate\Support\Facades\Log;
 use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
+use Throwable;
 
 class PlanNabavkaImport implements ToModel, WithHeadingRow, SkipsOnError
 {
     use SkipsErrors;
+
     protected int $projectId;
     protected ?int $tenderId;
 
@@ -47,7 +49,7 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow, SkipsOnError
             }
             return Carbon::parse($value)->toDateString();
         } catch (\Throwable $e) {
-            die(dd($e->getMessage()));
+            Log::error('PlanNabavkaImport parseDate error: ' . $e->getMessage());
             return null;
         }
     }
@@ -78,24 +80,54 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow, SkipsOnError
             return null;
         }
 
-                $plan = PlanNabavka::updateOrCreate(
-            [
-                'project_id' => $this->projectId,
-                'pozicija' => $pozicija,
-            ],
-            [
-                'tender_id' => $this->tenderId ?? null,
-                'grupa_radova' => $grupa,
-                'jedinica_mere' => $jedinica,
-                'kolicina' => $kolicina,
-                'datum_isporuke' => $this->parseDate($datumIsporuke),
-                'datum_ugovaranja' => $this->parseDate($datumUgovaranja),
-                'status' => $status ?: 'Planirano',
-                'napomena' => $napomena,
-            ]
-        );
+            // sensible defaults
+            $status = $status ?: 'Planirano';
 
-        return $plan;
+            $data = [
+                'project_id' => $this->projectId,
+                'tender_id' => $this->tenderId,
+                'grupa_radova' => $grupa,
+                'pozicija' => $pozicija !== null ? (int) $pozicija : null,
+                'naziv_materijala' => null,
+                'opis_materijala' => $napomena,
+                'jedinica_mere' => $jedinica,
+                'kolicine' => $kolicina !== null ? $kolicina : 0,
+                'poslovni_partner_id' => null,
+                'proizvodjac' => null,
+                'poreklo' => null,
+                'poruceno' => 0,
+                'planirano' => 0,
+                'status' => $status,
+                'aktuelno' => 1,
+                'datum_izrade' => $this->parseDate($datumUgovaranja),
+                'paritet' => null,
+                'prevoz_robe' => null,
+                'isporuka_gradiliste' => null,
+                'jedinica_cena' => 0,
+                'bez_pdv' => false,
+                'valuta' => null,
+                'uslovi_placanja' => null,
+                'placeno' => 0,
+                'datum_dospeca' => $this->parseDate($datumIsporuke),
+                'ostalo_za_uplatu' => 0,
+            ];
+
+            // choose unique key: prefer project_id + pozicija_predmera, fallback to project + naziv_materijala + grupa
+            $key = ['project_id' => $this->projectId];
+            if (!is_null($data['pozicija'])) {
+                $key['pozicija_predmera'] = $data['pozicija'];
+            } elseif ($data['naziv_materijala']) {
+                $key['naziv_materijala'] = $data['naziv_materijala'];
+                $key['grupa_radova'] = $data['grupa_radova'];
+            }
+
+        $model = PlanNabavka::updateOrCreate($key, $data);
+        return $model;
+    }
+    public function onError(Throwable $e)
+    {
+        Log::error('Import error: ' . $e->getMessage());
+        dd('Import error: ' . $e->getMessage());
     }
 
     // public function batchSize(): int
