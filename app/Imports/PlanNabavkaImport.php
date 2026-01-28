@@ -85,7 +85,7 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow
             return null;
         }
 
-        $possible = [
+        $data = [
             'project_id' => 9,
             'tender_id' => $this->tenderId,
             'grupa_radova' => $grupa,
@@ -118,13 +118,13 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow
             'datum_isporuke' => $this->parseDate($datumIsporuke),
             'ostalo_za_uplatu' => 0,
         ];
-
-        $data = [];
-        foreach ($possible as $col => $val) {
-            if (Schema::hasColumn('plan_nabavkas', $col)) {
-                $data[$col] = $val;
-            }
-        }
+dd($data);
+        // $data = [];
+        // foreach ($possible as $col => $val) {
+        //     if (Schema::hasColumn('plan_nabavkas', $col)) {
+        //         $data[$col] = $val;
+        //     }
+        // }
 
         // build key
         $key = ['project_id' => $this->projectId];
