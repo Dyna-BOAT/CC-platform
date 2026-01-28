@@ -66,7 +66,7 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow
 
     public function model(array $row)
     {
-        die(dd($row));
+        // die(dd($row));
         Log::debug('PlanNabavkaImport processing row', $row);
         // Dohvatanje vrednosti iz redova Excel-a
         $grupa = $this->getVal($row, ['grupa_radova']);
