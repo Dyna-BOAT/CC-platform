@@ -60,13 +60,13 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow, \Maatwebsite\Excel\C
         $grupa = $this->getVal($row, ['grupa_radova']);
         $pozicija = $this->getVal($row, ['pozicija']);
         $jedinica = $this->getVal($row, ['jedinica_mere']);
-        $kolicina = $this->getVal($row, ['kolicina']);
-        $datumIsporuke = $this->getVal($row, ['datum_isporuke']);
-        $datumUgovaranja = $this->getVal($row, ['datum_ugovaranja']);
-        $status = $this->getVal($row, ['status']);
-        $napomena = $this->getVal($row, ['napomena']);
-
-        // Preskoči potpuno prazne redove
+            $pozicija = $this->getVal($row, ['pozicija', 'pozicija_predmera', 'pozicija predmera']);
+            $jedinica = $this->getVal($row, ['jedinica_mere', 'jedinica mere', 'jedinica']);
+            $kolicina = $this->getVal($row, ['kolicina', 'količina', 'proverene_kolicine']);
+            $datumIsporuke = $this->getVal($row, ['datum_dospeca', 'datum isporuke', 'datum_dospeca']);
+            $datumUgovaranja = $this->getVal($row, ['datum_izrade', 'datum ugovaranja', 'datum_izrade']);
+            $status = $this->getVal($row, ['status']);
+            $napomena = $this->getVal($row, ['opis_materijala', 'napomena', 'opis']);
         if (
             !$grupa &&
             !$pozicija &&
@@ -88,11 +88,11 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow, \Maatwebsite\Excel\C
                 'tender_id' => $this->tenderId,
                 'grupa_radova' => $grupa,
                 'pozicija' => $pozicija !== null ? (int) $pozicija : null,
-                'naziv_materijala' => null,
+                    'pozicija_predmera' => $pozicija !== null ? (int) $pozicija : null,
                 'opis_materijala' => $napomena,
                 'jedinica_mere' => $jedinica,
                 'kolicine' => $kolicina !== null ? $kolicina : 0,
-                'poslovni_partner_id' => null,
+                    'proverene_kolicine' => $kolicina !== null ? $kolicina : 0,
                 'proizvodjac' => null,
                 'poreklo' => null,
                 'poruceno' => 0,
@@ -100,15 +100,15 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow, \Maatwebsite\Excel\C
                 'status' => $status,
                 'aktuelno' => 1,
                 'datum_izrade' => $this->parseDate($datumUgovaranja),
-                'paritet' => null,
-                'prevoz_robe' => null,
+                    'datum_izrade' => $this->parseDate($datumUgovaranja),
+                    'datum_dospeca' => $this->parseDate($datumIsporuke),
                 'isporuka_gradiliste' => null,
                 'jedinica_cena' => 0,
                 'bez_pdv' => false,
                 'valuta' => null,
                 'uslovi_placanja' => null,
                 'placeno' => 0,
-                'datum_dospeca' => $this->parseDate($datumIsporuke),
+                'datum_isporuke' => $this->parseDate($datumIsporuke),
                 'ostalo_za_uplatu' => 0,
             ];
 
