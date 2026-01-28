@@ -10,6 +10,7 @@ use Maatwebsite\Excel\Concerns\WithHeadingRow;
 use Maatwebsite\Excel\Concerns\WithBatchInserts;
 use Maatwebsite\Excel\Concerns\WithChunkReading;
 use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
+use Illuminate\Support\Facades\Schema;
 
 class PlanNabavkaImport implements ToModel, WithHeadingRow, WithBatchInserts, WithChunkReading
 {
@@ -82,18 +83,61 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow, WithBatchInserts, Wi
             return null;
         }
 
-        return new PlanNabavka([
+        $possible = [
             'project_id' => $this->projectId,
             'tender_id' => $this->tenderId,
             'grupa_radova' => $grupa,
-            'pozicija' => $pozicija,
-            'jedinica_mere' => $jedinica,
-            'kolicina' => $kolicina ?? 0,
-            'datum_isporuke' => $datumIsporuke,
-            'datum_ugovaranja' => $datumUgovaranja,
-            'status' => $status ?: 'Planirano',
+            'pozicija_predmera' => $pozicija !== null ? (int) $pozicija : null,
+            'pozicija' => $pozicija !== null ? (int) $pozicija : null,
+            'naziv_materijala' => null,
+            'opis_materijala' => $napomena,
             'napomena' => $napomena,
-        ]);
+            'jedinica_mere' => $jedinica,
+            'proverene_kolicine' => $kolicina !== null ? $kolicina : 0,
+            'kolicina' => $kolicina !== null ? $kolicina : 0,
+            'poslovni_partner_id' => null,
+            'proizvodjac' => null,
+            'poreklo' => null,
+            'poruceno' => 0,
+            'planirano' => 0,
+            'status' => $status ?: 'Planirano',
+            'aktuelno' => 1,
+            'datum_izrade' => $this->parseDate($datumUgovaranja),
+            'datum_ugovaranja' => $this->parseDate($datumUgovaranja),
+            'paritet' => null,
+            'prevoz_robe' => null,
+            'isporuka_gradiliste' => null,
+            'jedinica_cena' => 0,
+            'bez_pdv' => false,
+            'valuta' => null,
+            'uslovi_placanja' => null,
+            'placeno' => 0,
+            'datum_dospeca' => $this->parseDate($datumIsporuke),
+            'datum_isporuke' => $this->parseDate($datumIsporuke),
+            'ostalo_za_uplatu' => 0,
+        ];
+
+        $data = [];
+        foreach ($possible as $col => $val) {
+            if (Schema::hasColumn('plan_nabavkas', $col)) {
+                $data[$col] = $val;
+            }
+        }
+
+        // build key
+        $key = ['project_id' => $this->projectId];
+        if (isset($data['pozicija_predmera']) && $data['pozicija_predmera'] !== null) {
+            $key['pozicija_predmera'] = $data['pozicija_predmera'];
+        } elseif (isset($data['pozicija']) && $data['pozicija'] !== null) {
+            $key['pozicija'] = $data['pozicija'];
+        } elseif (isset($data['opis_materijala']) && $data['opis_materijala']) {
+            $key['opis_materijala'] = $data['opis_materijala'];
+            if (isset($data['grupa_radova'])) $key['grupa_radova'] = $data['grupa_radova'];
+        }
+
+        if (empty($data)) return null;
+
+        return PlanNabavka::updateOrCreate($key, $data);
     }
 
     public function batchSize(): int
