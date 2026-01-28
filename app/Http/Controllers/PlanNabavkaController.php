@@ -33,7 +33,7 @@ class PlanNabavkaController extends Controller
             'poslovni_partner_id',
         ])
         ->with(['partner:id,name'])
-        ->orderBy('pozicija_predmera')
+        // ->orderBy('pozicija')
         ->get();
 
         return view('nabavke.project', compact('plans', 'project', 'projectId'));
