@@ -49,14 +49,14 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow, WithBatchInserts, Wi
     public function model(array $row)
     {
         // possible header keys (heading row formatter converts to snake_case)
-        $grupa = $this->getVal($row, ['Grupa radova', 'grupa radova', 'grupa']);
-        $pozicija = $this->getVal($row, ['Pozicija', 'pozicija_predmera', 'pozicija predmera']);
+        $grupa = $this->getVal($row, ['grupa_radova', 'grupa radova', 'grupa']);
+        $pozicija = $this->getVal($row, ['pozicija', 'pozicija_predmera', 'pozicija predmera']);
         $jedinica = $this->getVal($row, ['jedinica_mere', 'jedinica mere', 'jedinica']);
         $kolicina = $this->getVal($row, ['kolicina', 'količina', 'proverene_kolicine']);
-        $datumIsporuke = $this->getVal($row, ['datum_isporuke', 'Datum isporuke']);
-        $datumUgovaranja = $this->getVal($row, ['datum_ugovaranja', 'Datum ugovaranja']);
+        $datumIsporuke = $this->getVal($row, ['datum_isporuke', 'datum isporuke', 'Datum isporuke']);
+        $datumUgovaranja = $this->getVal($row, ['datum_ugovaranja', 'datum ugovaranja', 'Datum ugovaranja']);
         $status = $this->getVal($row, ['status', 'Status']);
-        $napomena = $this->getVal($row, ['napomena', 'Napomena', 'opis']);
+        $napomena = $this->getVal($row, ['napomena', 'opis', 'Napomena']);
         // If the row is empty (no template columns filled), skip it
         $hasData = false;
         foreach ([$grupa, $pozicija, $jedinica, $kolicina, $datumIsporuke, $datumUgovaranja, $status, $napomena] as $v) {
@@ -76,7 +76,7 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow, WithBatchInserts, Wi
             'grupa_radova' => $grupa,
             'pozicija_predmera' => $pozicija !== null ? (int) $pozicija : null,
             'jedinica_mere' => $jedinica,
-            'kolicina' => $kolicina !== null ? $kolicina : 0,
+            'proverene_kolicine' => $kolicina !== null ? $kolicina : 0,
             'datum_dospeca' => $this->parseDate($datumIsporuke),
             'datum_izrade' => $this->parseDate($datumUgovaranja),
             'status' => $status,
