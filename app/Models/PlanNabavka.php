@@ -12,7 +12,7 @@ class PlanNabavka extends Model
     protected $table = 'plan_nabavkas'; // naziv tabele u bazi
 
     protected $fillable = [
-        'projekat_id',
+        'project_id',
         'tender_id',
         'grupa_radova',
         'pozicija_predmera',

@@ -17,7 +17,7 @@ class PlanNabavkaController extends Controller
         $project = Project::findOrFail($projectId);
 
         $plans = PlanNabavka::with('tender', 'partner')
-            ->where('projekat_id', $projectId)
+            ->where('project_id', $projectId)
             ->orderBy('pozicija_predmera')
             ->get();
 
