@@ -116,7 +116,7 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow
             'datum_isporuke' => $this->parseDate($datumIsporuke),
             'ostalo_za_uplatu' => 0,
         ];
-die(dd($data));
+// die(dd($data));
         // $data = [];
         // foreach ($possible as $col => $val) {
         //     if (Schema::hasColumn('plan_nabavkas', $col)) {
@@ -140,9 +140,15 @@ die(dd($data));
             return null;
         }
 
-        $model = PlanNabavka::updateOrCreate($key, $data);
-        Log::info('PlanNabavkaImport upserted', ['id' => $model->id, 'key' => $key]);
-        return $model;
+        try {
+            //code...
+            $model = PlanNabavka::create($data);
+            Log::info('PlanNabavkaImport upserted', ['id' => $model->id, 'key' => $key]);
+            return $model;
+        } catch (\Throwable $th) {
+            dd($th->getMessage());
+            Log::error('PlanNabavkaImport failed to upsert', ['error' => $th->getMessage(), 'key' => $key, 'row' => $row]);
+        }
     }
 
 }
