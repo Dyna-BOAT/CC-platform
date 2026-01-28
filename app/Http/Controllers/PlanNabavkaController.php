@@ -51,6 +51,7 @@ class PlanNabavkaController extends Controller
             $import = new PlanNabavkaImport($projectId);
             Excel::import($import, $file->getRealPath());
         } catch (\Exception $e) {
+            dd($e);
             return back()->with('error', 'Greška pri importu: ' . $e->getMessage());
         }
 

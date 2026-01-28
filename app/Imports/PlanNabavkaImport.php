@@ -7,10 +7,7 @@ use App\Models\Project;
 use Carbon\Carbon;
 use Maatwebsite\Excel\Concerns\ToModel;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
-use Maatwebsite\Excel\Concerns\WithBatchInserts;
-use Maatwebsite\Excel\Concerns\WithChunkReading;
 use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Log;
 
 class PlanNabavkaImport implements ToModel, WithHeadingRow
