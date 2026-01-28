@@ -131,7 +131,7 @@
             </form>
 
             <div class="mt-3">
-                {{ $plans->links('pagination') }}
+                {{ $plans->links('pagination.custom') }}
             </div>
 
         </div>
