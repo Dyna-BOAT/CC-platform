@@ -40,7 +40,7 @@ class PlanNabavkaController extends Controller
         ]);
         
         $file = $request->file('file');
-        dd($file);
+        // dd($file);
 
         // store original upload
         $path = $file->store("imports/plan_nabavka/{$projectId}");
