@@ -2,6 +2,7 @@
 namespace App\Imports;
 
 use App\Models\PlanNabavka;
+use App\Models\Project;
 use Illuminate\Support\Arr;
 use Maatwebsite\Excel\Concerns\ToModel;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
@@ -12,10 +13,13 @@ use Carbon\Carbon;
 class PlanNabavkaImport implements ToModel, WithHeadingRow, WithBatchInserts, WithChunkReading
 {
     protected $projectId;
+    protected $tenderId;
 
     public function __construct($projectId)
     {
         $this->projectId = $projectId;
+        $project = Project::find($projectId);
+        $this->tenderId = $project ? $project->tender_id : null;
     }
 
     protected function getVal(array $row, array $keys)
@@ -53,13 +57,26 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow, WithBatchInserts, Wi
         $datumUgovaranja = $this->getVal($row, ['datum_ugovaranja', 'datum ugovaranja']);
         $status = $this->getVal($row, ['status']);
         $napomena = $this->getVal($row, ['napomena', 'opis']);
+        // If the row is empty (no template columns filled), skip it
+        $hasData = false;
+        foreach ([$grupa, $pozicija, $jedinica, $kolicina, $datumIsporuke, $datumUgovaranja, $status, $napomena] as $v) {
+            if ($v !== null && $v !== '') { $hasData = true; break; }
+        }
+
+        if (! $hasData) {
+            return null; // skip empty rows
+        }
+
+        // sensible defaults
+        $status = $status ?: 'Planirano';
 
         return new PlanNabavka([
             'project_id' => $this->projectId,
+            'tender_id' => $this->tenderId,
             'grupa_radova' => $grupa,
-            'pozicija_predmera' => $pozicija,
+            'pozicija_predmera' => $pozicija !== null ? (int) $pozicija : null,
             'jedinica_mere' => $jedinica,
-            'proverene_kolicine' => $kolicina ?? 0,
+            'proverene_kolicine' => $kolicina !== null ? $kolicina : 0,
             'datum_dospeca' => $this->parseDate($datumIsporuke),
             'datum_izrade' => $this->parseDate($datumUgovaranja),
             'status' => $status,
