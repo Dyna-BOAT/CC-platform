@@ -52,7 +52,7 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow, WithBatchInserts, Wi
     public function model(array $row)
     {
         $grupa = $this->getVal($row, ['grupa_radova']);
-        $pozicija = $this->getVal($row, ['pozicija', 'pozicija_predmera']);
+        $pozicija = $this->getVal($row, ['pozicija', 'pozicija']);
         $jedinica = $this->getVal($row, ['jedinica_mere']);
         $kolicina = $this->getVal($row, ['kolicina', 'proverene_kolicine']);
         $datumIsporuke = $this->getVal($row, ['datum_isporuke']);
