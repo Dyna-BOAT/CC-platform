@@ -127,15 +127,15 @@ dd($data);
         // }
 
         // build key
-        $key = ['project_id' => $this->projectId];
-        if (isset($data['pozicija_predmera']) && $data['pozicija_predmera'] !== null) {
-            $key['pozicija_predmera'] = $data['pozicija_predmera'];
-        } elseif (isset($data['pozicija']) && $data['pozicija'] !== null) {
-            $key['pozicija'] = $data['pozicija'];
-        } elseif (isset($data['opis_materijala']) && $data['opis_materijala']) {
-            $key['opis_materijala'] = $data['opis_materijala'];
-            if (isset($data['grupa_radova'])) $key['grupa_radova'] = $data['grupa_radova'];
-        }
+        // $key = ['project_id' => $this->projectId];
+        // if (isset($data['pozicija_predmera']) && $data['pozicija_predmera'] !== null) {
+        //     $key['pozicija_predmera'] = $data['pozicija_predmera'];
+        // } elseif (isset($data['pozicija']) && $data['pozicija'] !== null) {
+        //     $key['pozicija'] = $data['pozicija'];
+        // } elseif (isset($data['opis_materijala']) && $data['opis_materijala']) {
+        //     $key['opis_materijala'] = $data['opis_materijala'];
+        //     if (isset($data['grupa_radova'])) $key['grupa_radova'] = $data['grupa_radova'];
+        // }
 
         if (empty($data)) {
             Log::debug('PlanNabavkaImport skipped empty data after schema filter', ['key' => $key, 'row' => $row]);
