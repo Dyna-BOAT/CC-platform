@@ -7,6 +7,7 @@ use App\Models\Project;
 use Illuminate\Http\Request;
 use Maatwebsite\Excel\Facades\Excel;
 use App\Exports\PlanNabavkaTemplateExport;
+use App\Imports\PlanNabavkaImport;
 use Illuminate\Support\Facades\Storage;
 
 class PlanNabavkaController extends Controller
@@ -43,17 +44,17 @@ class PlanNabavkaController extends Controller
         // dd($file);
 
         // store original upload
-        $path = $file->store("imports/plan_nabavka/{$projectId}");
+        // $path = $file->store("imports/plan_nabavka/{$projectId}");
 
         // import rows into DB
         try {
-            $import = new \App\Imports\PlanNabavkaImport($projectId);
+            $import = new PlanNabavkaImport($projectId);
             Excel::import($import, $file->getRealPath());
         } catch (\Exception $e) {
             return back()->with('error', 'Greška pri importu: ' . $e->getMessage());
         }
 
-        return back()->with('success', 'Fajl je importovan i sačuvan: ' . $path);
+        return back()->with('success', 'Fajl je importovan.');
     }
     public function index()
     {
