@@ -12,7 +12,7 @@ use Maatwebsite\Excel\Concerns\WithChunkReading;
 use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 use Illuminate\Support\Facades\Schema;
 
-class PlanNabavkaImport implements ToModel, WithHeadingRow, WithBatchInserts, WithChunkReading
+class PlanNabavkaImport implements ToModel, WithHeadingRow
 {
     protected int $projectId;
     protected ?int $tenderId;
@@ -140,13 +140,4 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow, WithBatchInserts, Wi
         return PlanNabavka::updateOrCreate($key, $data);
     }
 
-    public function batchSize(): int
-    {
-        return 500;
-    }
-
-    public function chunkSize(): int
-    {
-        return 500;
-    }
 }
