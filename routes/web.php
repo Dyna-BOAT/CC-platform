@@ -146,6 +146,8 @@ Route::middleware('auth')->group(function () {
     Route::post('plan-nabavka/{project}/import', [PlanNabavkaController::class, 'import'])->name('plan-nabavka.import');
         Route::post('plan-nabavka/{project}', [PlanNabavkaController::class, 'update'])->name('plan_nabavkas.update');
         Route::put('plan-nabavka/{project}', [PlanNabavkaController::class, 'update'])->name('plan_nabavkas.update');
+    // AJAX endpoint to fetch minimal items for first tab
+    Route::get('plan-nabavka/{project}/items', [PlanNabavkaController::class, 'items'])->name('plan-nabavka.items');
 
     Route::post('tenderski-tim/{tenderId}', [CommunicationPlanController::class, 'store'])->name('tenderski-tim.store');
     Route::put('tenderski-tim/{tenderId}', [CommunicationPlanController::class, 'store'])->name('tenderski-tim.store');
