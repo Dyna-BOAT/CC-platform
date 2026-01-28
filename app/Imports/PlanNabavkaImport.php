@@ -118,7 +118,7 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow
             'datum_isporuke' => $this->parseDate($datumIsporuke),
             'ostalo_za_uplatu' => 0,
         ];
-dd($data);
+die(dd($data));
         // $data = [];
         // foreach ($possible as $col => $val) {
         //     if (Schema::hasColumn('plan_nabavkas', $col)) {
