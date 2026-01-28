@@ -31,7 +31,6 @@ return new class extends Migration
 
             // varchar fields (most values as varchar per request)
             $table->string('grupa_radova')->nullable();
-            $table->string('pozicija')->nullable();
             $table->string('br_predmera')->nullable();
             $table->string('naziv_materijala')->nullable();
             $table->string('opis_materijala')->nullable();
