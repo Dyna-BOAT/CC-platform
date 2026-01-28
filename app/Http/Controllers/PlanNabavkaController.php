@@ -37,9 +37,19 @@ class PlanNabavkaController extends Controller
         ]);
 
         $file = $request->file('file');
+
+        // store original upload
         $path = $file->store("imports/plan_nabavka/{$projectId}");
 
-        return back()->with('success', 'Fajl je primljen i sačuvan: ' . $path);
+        // import rows into DB
+        try {
+            $import = new \App\Imports\PlanNabavkaImport($projectId);
+            Excel::import($import, $file);
+        } catch (\Exception $e) {
+            return back()->with('error', 'Greška pri importu: ' . $e->getMessage());
+        }
+
+        return back()->with('success', 'Fajl je importovan i sačuvan: ' . $path);
     }
     public function index()
     {
