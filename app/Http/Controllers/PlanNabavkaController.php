@@ -21,10 +21,8 @@ class PlanNabavkaController extends Controller
         ->select([
             'id',
             'grupa_radova',
-            'pozicija_predmera',
             'pozicija',
             'jedinica_mere',
-            'proverene_kolicine',
             'kolicina',
             'datum_isporuke',
             'datum_ugovaranja',
@@ -33,8 +31,8 @@ class PlanNabavkaController extends Controller
             'poslovni_partner_id',
         ])
         ->with(['partner:id,name'])
-        // ->orderBy('pozicija')
-        ->get();
+            // ->orderBy('pozicija')
+            ->paginate(50);
 
         return view('nabavke.project', compact('plans', 'project', 'projectId'));
     }
@@ -48,10 +46,8 @@ class PlanNabavkaController extends Controller
             ->select([
                 'id',
                 'grupa_radova',
-                'pozicija_predmera',
                 'pozicija',
                 'jedinica_mere',
-                'proverene_kolicine',
                 'kolicina',
                 'datum_isporuke',
                 'datum_ugovaranja',
@@ -60,23 +56,25 @@ class PlanNabavkaController extends Controller
                 'poslovni_partner_id',
             ])
             ->with(['partner:id,name'])
-            ->orderBy('pozicija_predmera')
-            ->get()
-            ->map(function ($item) {
-                return [
-                    'id' => $item->id,
-                    'grupa_radova' => $item->grupa_radova,
-                    'pozicija' => $item->pozicija_predmera ?? $item->pozicija,
-                    'jedinica_mere' => $item->jedinica_mere,
-                    'kolicina' => $item->proverene_kolicine ?? $item->kolicina,
-                    'datum_isporuke' => $item->datum_isporuke,
-                    'datum_ugovaranja' => $item->datum_ugovaranja,
-                    'status' => $item->status,
-                    'napomena' => $item->napomena ?? $item->opis_materijala,
-                    'poslovni_partner_id' => $item->poslovni_partner_id,
-                    'poslovni_partner_name' => $item->partner?->name,
-                ];
-            });
+            // ->orderBy('pozicija_predmera')
+            ->paginate(50);
+
+        // transform paginated collection to minimal shape
+        $items->getCollection()->transform(function ($item) {
+            return [
+                'id' => $item->id,
+                'grupa_radova' => $item->grupa_radova,
+                'pozicija' => $item->pozicija_predmera ?? $item->pozicija,
+                'jedinica_mere' => $item->jedinica_mere,
+                'kolicina' => $item->proverene_kolicine ?? $item->kolicina,
+                'datum_isporuke' => $item->datum_isporuke,
+                'datum_ugovaranja' => $item->datum_ugovaranja,
+                'status' => $item->status,
+                'napomena' => $item->napomena ?? $item->opis_materijala,
+                'poslovni_partner_id' => $item->poslovni_partner_id,
+                'poslovni_partner_name' => $item->partner?->name,
+            ];
+        });
 
         return response()->json($items);
     }
