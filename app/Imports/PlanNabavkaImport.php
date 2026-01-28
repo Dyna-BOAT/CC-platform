@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Log;
 use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 use Throwable;
 
-class PlanNabavkaImport implements ToModel, WithHeadingRow, SkipsOnError
+class PlanNabavkaImport implements ToModel, WithHeadingRow, \Maatwebsite\Excel\Concerns\SkipsOnError
 {
     use SkipsErrors;
 
