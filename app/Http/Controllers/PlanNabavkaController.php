@@ -38,8 +38,9 @@ class PlanNabavkaController extends Controller
         $request->validate([
             'file' => 'required|file',
         ]);
-
+        
         $file = $request->file('file');
+        dd($file);
 
         // store original upload
         $path = $file->store("imports/plan_nabavka/{$projectId}");
@@ -47,8 +48,7 @@ class PlanNabavkaController extends Controller
         // import rows into DB
         try {
             $import = new \App\Imports\PlanNabavkaImport($projectId);
-            // Import from stored file path to avoid uploaded-file issues
-            Excel::import($import, storage_path('app/' . $path));
+            Excel::import($import, $file);
         } catch (\Exception $e) {
             return back()->with('error', 'Greška pri importu: ' . $e->getMessage());
         }

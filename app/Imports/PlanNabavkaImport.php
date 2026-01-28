@@ -11,7 +11,7 @@ use Maatwebsite\Excel\Concerns\WithBatchInserts;
 use Maatwebsite\Excel\Concerns\WithChunkReading;
 use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 
-class PlanNabavkaImport implements ToModel, WithHeadingRow, WithBatchInserts, WithChunkReading
+class PlanNabavkaImport implements ToModel, WithHeadingRow
 {
     protected int $projectId;
     protected ?int $tenderId;
@@ -52,7 +52,6 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow, WithBatchInserts, Wi
 
     public function model(array $row)
     {
-        dd($row);
         $grupa = $this->getVal($row, ['grupa_radova']);
         $pozicija = $this->getVal($row, ['pozicija']);
         $jedinica = $this->getVal($row, ['jedinica_mere']);
@@ -96,13 +95,13 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow, WithBatchInserts, Wi
         return $plan;
     }
 
-    public function batchSize(): int
-    {
-        return 500;
-    }
+    // public function batchSize(): int
+    // {
+    //     return 500;
+    // }
 
-    public function chunkSize(): int
-    {
-        return 500;
-    }
+    // public function chunkSize(): int
+    // {
+    //     return 500;
+    // }
 }
