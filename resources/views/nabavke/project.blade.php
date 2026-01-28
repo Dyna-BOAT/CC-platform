@@ -1,8 +1,21 @@
 @extends('layouts.app')
 @include('layouts.navigation')
 @section('content')
-<div class="" style="background-color:#f8f9fa">
+<div class="container">
     <h2>Plan nabavke materijala</h2>
+     <div class="mb-3">
+                <a href="{{ route('plan-nabavka.template.download', $projectId) }}" class="btn btn-sm btn-outline-dark">
+                    Preuzmi šablon za import (Excel)
+                </a>
+
+                <form action="{{ route('plan-nabavka.import', $projectId) }}" method="POST" enctype="multipart/form-data" class="d-inline-block ms-2">
+                    @csrf
+                    <input type="file" name="file" accept=".xlsx,.xls,.csv" required class="form-control form-control-sm d-inline-block" style="width:280px;">
+                    <button class="btn btn-sm btn-outline-success">Uvezi</button>
+                </form>
+            </div>
+</div>
+<div class="" style="background-color:#f8f9fa">
     <ul class="nav nav-tabs mb-3" id="planTabs" role="tablist">
         <li class="nav-item" role="presentation">
             <button class="nav-link active" id="tab-osnovno" data-bs-toggle="tab" data-bs-target="#osnovno" type="button" role="tab" aria-controls="osnovno" aria-selected="true">Osnovni podaci</button>
@@ -24,17 +37,7 @@
     <div class="tab-content">
         <div class="tab-pane fade show active" id="osnovno" role="tabpanel" aria-labelledby="tab-osnovno">
 
-            <div class="mb-3">
-                <a href="{{ route('plan-nabavka.template.download', $projectId) }}" class="btn btn-sm btn-outline-dark">
-                    Preuzmi šablon za import (Excel)
-                </a>
-
-                <form action="{{ route('plan-nabavka.import', $projectId) }}" method="POST" enctype="multipart/form-data" class="d-inline-block ms-2">
-                    @csrf
-                    <input type="file" name="file" accept=".xlsx,.xls,.csv" required class="form-control form-control-sm d-inline-block" style="width:280px;">
-                    <button class="btn btn-sm btn-outline-success">Uvezi</button>
-                </form>
-            </div>
+           
 
             <form method="POST" action="{{ route('plan_nabavkas.update', $projectId) }}">
                 @csrf
