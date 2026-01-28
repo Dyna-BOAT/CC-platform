@@ -130,6 +130,10 @@
                 <button type="submit" class="btn btn-warning btn-outline-dark mt-3">Sačuvaj izmene</button>
             </form>
 
+            <div class="mt-3">
+                {{ $plans->links('pagination') }}
+            </div>
+
         </div>
 
         <div class="tab-pane fade" id="placanja" role="tabpanel" aria-labelledby="tab-placanja">
