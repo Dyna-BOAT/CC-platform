@@ -48,7 +48,7 @@ class PlanNabavkaController extends Controller
         // import rows into DB
         try {
             $import = new \App\Imports\PlanNabavkaImport($projectId);
-            Excel::import($import, $file);
+            Excel::import($import, $file->getRealPath());
         } catch (\Exception $e) {
             return back()->with('error', 'Greška pri importu: ' . $e->getMessage());
         }
