@@ -32,7 +32,7 @@ class PlanNabavkaController extends Controller
         ])
         ->with(['partner:id,name'])
             // ->orderBy('pozicija')
-            ->paginate(50);
+            ->paginate(10);
 
         return view('nabavke.project', compact('plans', 'project', 'projectId'));
     }
@@ -57,7 +57,7 @@ class PlanNabavkaController extends Controller
             ])
             ->with(['partner:id,name'])
             // ->orderBy('pozicija_predmera')
-            ->paginate(50);
+            ->paginate(10);
 
         // transform paginated collection to minimal shape
         $items->getCollection()->transform(function ($item) {
