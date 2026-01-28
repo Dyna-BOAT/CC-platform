@@ -1,86 +1,106 @@
 <?php
+
 namespace App\Imports;
 
 use App\Models\PlanNabavka;
 use App\Models\Project;
-use Illuminate\Support\Arr;
+use Carbon\Carbon;
 use Maatwebsite\Excel\Concerns\ToModel;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
 use Maatwebsite\Excel\Concerns\WithBatchInserts;
 use Maatwebsite\Excel\Concerns\WithChunkReading;
-use Carbon\Carbon;
+use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 
 class PlanNabavkaImport implements ToModel, WithHeadingRow, WithBatchInserts, WithChunkReading
 {
-    protected $projectId;
-    protected $tenderId;
+    protected int $projectId;
+    protected ?int $tenderId;
 
-    public function __construct($projectId)
+    public function __construct(int $projectId)
     {
         $this->projectId = $projectId;
-        $project = Project::find($projectId);
-        $this->tenderId = $project ? $project->tender_id : null;
+        $this->tenderId = Project::find($projectId)?->tender_id;
     }
 
+    /**
+     * Sigurno uzimanje vrednosti iz reda (snake_case headers)
+     */
     protected function getVal(array $row, array $keys)
     {
-        foreach ($keys as $k) {
-            if (isset($row[$k]) && $row[$k] !== null && $row[$k] !== '') {
-                return $row[$k];
+        foreach ($keys as $key) {
+            if (array_key_exists($key, $row) && $row[$key] !== null && $row[$key] !== '') {
+                return $row[$key];
             }
         }
         return null;
     }
 
-    protected function parseDate($val)
+    /**
+     * Parsiranje Excel / string datuma
+     */
+    protected function parseDate($value): ?string
     {
-        if (!$val) return null;
+        if (! $value) {
+            return null;
+        }
+
         try {
-            if (is_numeric($val)) {
-                // Excel serialized date
-                return Carbon::instance(\PhpOffice\PhpSpreadsheet\Shared\Date::excelToDateTimeObject($val))->toDateString();
+            if (is_numeric($value)) {
+                return Carbon::instance(
+                    ExcelDate::excelToDateTimeObject($value)
+                )->toDateString();
             }
-            return Carbon::parse($val)->toDateString();
-        } catch (\Exception $e) {
+
+            return Carbon::parse($value)->toDateString();
+        } catch (\Throwable $e) {
             return null;
         }
     }
 
+    /**
+     * Glavni import
+     */
     public function model(array $row)
     {
-        // possible header keys (heading row formatter converts to snake_case)
-        $grupa = $this->getVal($row, ['Grupa radova', 'grupa radova', 'grupa']);
-        $pozicija = $this->getVal($row, ['Pozicija', 'pozicija_predmera', 'pozicija predmera']);
-        $jedinica = $this->getVal($row, ['jedinica_mere', 'jedinica mere', 'jedinica']);
-        $kolicina = $this->getVal($row, ['kolicina', 'količina', 'proverene_kolicine']);
-        $datumIsporuke = $this->getVal($row, ['datum_isporuke', 'Datum isporuke']);
-        $datumUgovaranja = $this->getVal($row, ['datum_ugovaranja', 'Datum ugovaranja']);
-        $status = $this->getVal($row, ['status', 'Status']);
-        $napomena = $this->getVal($row, ['napomena', 'Napomena', 'opis']);
-        // If the row is empty (no template columns filled), skip it
-        $hasData = false;
-        // foreach ([$grupa, $pozicija, $jedinica, $kolicina, $datumIsporuke, $datumUgovaranja, $status, $napomena] as $v) {
-        //     if ($v !== null && $v !== '') { $hasData = true; break; }
-        // }
+        // Log za debug (možeš obrisati kasnije)
+        // \Log::info('PLAN NABAVKA IMPORT ROW', $row);
 
-        if (! $hasData) {
-            die(dd($row));
-            return null; // skip empty rows
+        $grupa = $this->getVal($row, ['grupa_radova']);
+        $pozicija = $this->getVal($row, ['pozicija', 'pozicija_predmera']);
+        $jedinica = $this->getVal($row, ['jedinica_mere']);
+        $kolicina = $this->getVal($row, ['kolicina', 'proverene_kolicine']);
+        $datumIsporuke = $this->getVal($row, ['datum_isporuke']);
+        $datumUgovaranja = $this->getVal($row, ['datum_ugovaranja']);
+        $status = $this->getVal($row, ['status']);
+        $napomena = $this->getVal($row, ['napomena', 'opis']);
+
+        // Preskoči potpuno prazne redove
+        if (
+            ! $grupa &&
+            ! $pozicija &&
+            ! $jedinica &&
+            ! $kolicina &&
+            ! $datumIsporuke &&
+            ! $datumUgovaranja &&
+            ! $status &&
+            ! $napomena
+        ) {
+            return null;
         }
-
-        // sensible defaults
-        $status = $status ?: 'Planirano';
 
         return new PlanNabavka([
             'project_id' => $this->projectId,
             'tender_id' => $this->tenderId,
+
             'grupa_radova' => $grupa,
-            'pozicija_predmera' => $pozicija !== null ? (int) $pozicija : null,
+            'pozicija' => $pozicija !== null ? (int) $pozicija : null,
             'jedinica_mere' => $jedinica,
-            'kolicina' => $kolicina !== null ? $kolicina : 0,
-            'datum_dospeca' => $this->parseDate($datumIsporuke),
-            'datum_izrade' => $this->parseDate($datumUgovaranja),
-            'status' => $status,
+            'kolicina' => $kolicina !== null ? (float) $kolicina : 0,
+
+            'datum_isporuke' => $this->parseDate($datumIsporuke),
+            'datum_ugovaranja' => $this->parseDate($datumUgovaranja),
+
+            'status' => $status ?: 'Planirano',
             'napomena' => $napomena,
         ]);
     }
