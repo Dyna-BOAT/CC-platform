@@ -3,23 +3,44 @@
 @section('content')
 <div class="" style="background-color:#f8f9fa">
     <h2>Plan nabavke materijala</h2>
-    <div class="mb-3">
-        <a href="{{ route('plan-nabavka.template.download', $projectId) }}" class="btn btn-sm btn-outline-dark">
-            Preuzmi šablon za import (Excel)
-        </a>
+    <ul class="nav nav-tabs mb-3" id="planTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active" id="tab-osnovno" data-bs-toggle="tab" data-bs-target="#osnovno" type="button" role="tab" aria-controls="osnovno" aria-selected="true">Osnovni podaci</button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="tab-placanja" data-bs-toggle="tab" data-bs-target="#placanja" type="button" role="tab" aria-controls="placanja" aria-selected="false">Plaćanja</button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="tab-porudzbenice" data-bs-toggle="tab" data-bs-target="#porudzbenice" type="button" role="tab" aria-controls="porudzbenice" aria-selected="false">Porudžbenice</button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="tab-ponude" data-bs-toggle="tab" data-bs-target="#ponude" type="button" role="tab" aria-controls="ponude" aria-selected="false">Ponude</button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="tab-naplata" data-bs-toggle="tab" data-bs-target="#naplata" type="button" role="tab" aria-controls="naplata" aria-selected="false">Naplata</button>
+        </li>
+    </ul>
 
-        <form action="{{ route('plan-nabavka.import', $projectId) }}" method="POST" enctype="multipart/form-data" class="d-inline-block ms-2">
-            @csrf
-            <input type="file" name="file" accept=".xlsx,.xls,.csv" required class="form-control form-control-sm d-inline-block" style="width:280px;">
-            <button class="btn btn-sm btn-outline-success">Uvezi</button>
-        </form>
-    </div>
+    <div class="tab-content">
+        <div class="tab-pane fade show active" id="osnovno" role="tabpanel" aria-labelledby="tab-osnovno">
 
-    <form method="POST" action="{{ route('plan-nabavkas.update', $projectId) }}">
-        @csrf
-        @method('PUT')
-    <div class="table-scroll-wrapper w-100">
-        <table class="table table-bordered table-striped mb-0">
+            <div class="mb-3">
+                <a href="{{ route('plan-nabavka.template.download', $projectId) }}" class="btn btn-sm btn-outline-dark">
+                    Preuzmi šablon za import (Excel)
+                </a>
+
+                <form action="{{ route('plan-nabavka.import', $projectId) }}" method="POST" enctype="multipart/form-data" class="d-inline-block ms-2">
+                    @csrf
+                    <input type="file" name="file" accept=".xlsx,.xls,.csv" required class="form-control form-control-sm d-inline-block" style="width:280px;">
+                    <button class="btn btn-sm btn-outline-success">Uvezi</button>
+                </form>
+            </div>
+
+            <form method="POST" action="{{ route('plan_nabavkas.update', $projectId) }}">
+                @csrf
+                @method('PUT')
+                <div class="table-scroll-wrapper w-100">
+                    <table class="table table-bordered table-striped mb-0">
             <thead>
                 <tr>
                     <th>Pozicija</th>
@@ -125,11 +146,40 @@
                     <td><input type="number" step="0.01" name="new[placeno]" class="form-control"></td>
                     <td><input type="number" step="0.01" name="new[ostalo_za_uplatu]" class="form-control"></td>
                 </tr>
-            </tbody>
-        </table>
-</div>
-        <button type="submit" class="btn btn-warning btn-outline-dark mt-3">Sačuvaj izmene</button>
-    </form>
+                    </tbody>
+                    </table>
+                </div>
+                <button type="submit" class="btn btn-warning btn-outline-dark mt-3">Sačuvaj izmene</button>
+            </form>
+
+        </div>
+
+        <div class="tab-pane fade" id="placanja" role="tabpanel" aria-labelledby="tab-placanja">
+            <h5>Plaćanja</h5>
+            <p>Ovdje će biti prikaz i upravljanje plaćanjima vezanim za stavke.</p>
+            <!-- TODO: implement payments UI -->
+        </div>
+
+        <div class="tab-pane fade" id="porudzbenice" role="tabpanel" aria-labelledby="tab-porudzbenice">
+            <h5>Porudžbenice</h5>
+            <p>Ovdje će biti porudžbenice / narudžbe za stavke.</p>
+            <!-- TODO: implement purchase order UI -->
+        </div>
+
+        <div class="tab-pane fade" id="ponude" role="tabpanel" aria-labelledby="tab-ponude">
+            <h5>Ponude</h5>
+            <p>Ovdje će biti ponude (offeri) povezane sa stavkama.</p>
+            <!-- TODO: implement offers UI -->
+        </div>
+
+        <div class="tab-pane fade" id="naplata" role="tabpanel" aria-labelledby="tab-naplata">
+            <h5>Naplata</h5>
+            <p>Ovdje će biti naplata / evidencija plaćanja i preostalih dugovanja.</p>
+            <!-- TODO: implement collection UI -->
+        </div>
+
+    </div>
+
 </div>
 <style>
 td{
