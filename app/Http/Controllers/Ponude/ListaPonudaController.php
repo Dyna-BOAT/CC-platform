@@ -95,6 +95,23 @@ class ListaPonudaController extends Controller
 
         return redirect()->back()->with('success', 'Ponuda uspešno ažurirana.');
     }
+
+    /**
+     * Delete a submitted offer (admin only)
+     */
+    public function destroy(ListaPonuda $ponuda)
+    {
+        // delete related documents first if needed
+        try {
+            $ponuda->documents()->delete();
+        } catch (\Throwable $e) {
+            // ignore if relation doesn't exist
+        }
+
+        $ponuda->delete();
+
+        return back()->with('success', 'Ponuda je obrisana.');
+    }
     public function setFinal(Request $request)
     {
         $request->validate([
