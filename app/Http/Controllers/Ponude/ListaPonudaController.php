@@ -101,6 +101,11 @@ class ListaPonudaController extends Controller
      */
     public function destroy(ListaPonuda $ponuda)
     {
+        // Authorization: only admins may delete; return 403 for non-admins
+        if (!auth()->check() || !auth()->user()->hasRole('admin')) {
+            abort(403);
+        }
+
         // delete related documents first if needed
         try {
             $ponuda->documents()->delete();
