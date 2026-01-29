@@ -339,6 +339,11 @@ Route::delete('/ponude/{ponuda}', [ListaPonudaController::class, 'destroy'])
     ->name('ponude.destroy')
     ->middleware('role:admin');
 
+// Also accept POST for delete to support forms that prefer POST (avoids method-spoofing issues)
+Route::post('/ponude/{ponuda}/delete', [ListaPonudaController::class, 'destroy'])
+    ->name('ponude.delete')
+    ->middleware('role:admin');
+
 Route::get('/lista-upita-ponuda/{tender}', [ListaPonudaController::class, 'show'])->name('lista-upita-ponuda');
 
 Route::post('lista-ponuda', [ListaPonudaController::class, 'store'])->name('lista-ponuda.store');

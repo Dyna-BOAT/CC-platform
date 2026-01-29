@@ -117,9 +117,8 @@
                         </button>
 
                         @if(auth()->user() && auth()->user()->hasRole('admin'))
-                        <form action="{{ route('ponude.destroy', $p->id) }}" method="POST" class="d-inline ms-1" onsubmit="return confirm('Da li ste sigurni da želite obrisati ovu ponudu?');">
+                        <form action="{{ route('ponude.delete', $p->id) }}" method="POST" class="d-inline ms-1" onsubmit="return confirm('Da li ste sigurni da želite obrisati ovu ponudu?');">
                             @csrf
-                            @method('DELETE')
                             <button class="btn btn-sm btn-danger" type="submit"><i class="bi bi-trash"></i> Obriši</button>
                         </form>
                         @endif
