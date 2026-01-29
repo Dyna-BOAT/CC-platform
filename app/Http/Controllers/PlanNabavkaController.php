@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\PlanNabavka;
 use App\Models\Project;
+use App\Models\PlanNabavkaOffer;
 use Illuminate\Http\Request;
 use Maatwebsite\Excel\Facades\Excel;
 use App\Exports\PlanNabavkaTemplateExport;
@@ -111,6 +112,29 @@ class PlanNabavkaController extends Controller
         }
 
         return back()->with('success', 'Fajl je importovan.');
+    }
+    
+    /**
+     * Approve a plan item by assigning an already-approved offer to it and updating status.
+     */
+    public function approve(Request $request, PlanNabavka $plan)
+    {
+        // find an offer for this plan that is marked as approved (case-insensitive)
+        $offer = PlanNabavkaOffer::where('plan_nabavka_id', $plan->id)
+            ->whereRaw('LOWER(status) LIKE ?', ['%odobren%'])
+            ->orderBy('id')
+            ->first();
+
+        if (! $offer) {
+            return back()->with('error', 'Nema odobrene ponude za ovu stavku.');
+        }
+
+        // assign supplier/partner from the approved offer and update status
+        $plan->poslovni_partner_id = $offer->poslovni_partner_id;
+        $plan->status = 'Poruceno';
+        $plan->save();
+
+        return back()->with('success', 'Stavka je odobrena i dobavljač je dodeljen.');
     }
     public function index()
     {

@@ -55,6 +55,7 @@
                                 <th>Status</th>
                                 <th>Napomena</th>
                                 <th>Dobavljač-Izvođač</th>
+                                <th>Akcije</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -95,6 +96,12 @@
                                         <option value="{{ $partner->id }}" {{ $plan->poslovni_partner_id == $partner->id ? 'selected' : '' }}>{{ $partner->name }}</option>
                                         @endforeach
                                     </select>
+                                </td>
+                                <td>
+                                    <form action="{{ route('plan-nabavka.approve', $plan->id) }}" method="POST" class="d-inline">
+                                        @csrf
+                                        <button class="btn btn-sm btn-success" type="submit">Odobri</button>
+                                    </form>
                                 </td>
                             </tr>
                             @endforeach
