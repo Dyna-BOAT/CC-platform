@@ -43,7 +43,9 @@
                 'Koordinator radova na gradilištu opremanje', 
                 'Rukovodilac radova na gradilištu AG', 
                 'Menadžer gradilišne dokumentacije', 
-                'Plan i analiza','Rukovodilac sektora za MEP'
+                'Plan i analiza','Rukovodilac sektora za MEP',
+                'Koordinator radova za HVAC',
+                'Koordinator radova za ViK',
             ]))
                 <a href="{{ route('projects.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     Lista projekata
@@ -97,7 +99,8 @@
                 'Rukovodilac službe tehnicke pripreme', 
                 'Rukovodilac radova na gradilištu AG',
                 'superadmin', 'admin','izvrsni', 
-                'Koordinator projekta','Referent službe nabavke','Referent tehnicke pripreme'
+                'Koordinator projekta','Referent službe nabavke',
+                'Referent tehnicke pripreme'
             ]))
                 <a href="{{ route('nabavke.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     Nabavke
@@ -111,7 +114,9 @@
                 'Rukovodilac službe nabavke',
                 'Rukovodilac pravne službe','Pravni službenik',
                 'Referent tehnicke pripreme','Pravnik',
-                'Rukovodilac sektora za MEP'
+                'Rukovodilac sektora za MEP',
+                'Koordinator radova za HVAC',
+                'Koordinator radova za ViK',
             ]))
                 <a href="{{ route('partners.create') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     Dodavanje Poslovnog Partnera

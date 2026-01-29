@@ -70,7 +70,7 @@
                     @if(auth()->user()->hasAnyRole([
                     'admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor',
                     'Koordinator projekta', 'Rukovodilac radova na gradilistu AG', 'Pravnik', 
-                    'Rukovodilac službe tehničke pripreme', 'Rukovodilac sektora za MEP',  'Referent tehnicke pripreme']))
+                    'Rukovodilac službe tehničke pripreme', 'Rukovodilac sektora za MEP', 'Referent tehnicke pripreme']))
                     <a href="{{ route('plan-ugovaranja-projekta', $project) }}" 
                     class="btn btn-outline-dark btn-sm">
                         <small>Plan (pod)ugovaranja</small></a>
