@@ -102,6 +102,14 @@
                                         @csrf
                                         <button class="btn btn-sm btn-success" type="submit">Odobri</button>
                                     </form>
+
+                                    @if(auth()->user() && auth()->user()->hasRole('admin'))
+                                    <form action="{{ route('plan-nabavka.destroy', $plan->id) }}" method="POST" class="d-inline ms-1" onsubmit="return confirm('Da li ste sigurni da želite obrisati ovu stavku?');">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button class="btn btn-sm btn-danger" type="submit">Obriši</button>
+                                    </form>
+                                    @endif
                                 </td>
                             </tr>
                             @endforeach

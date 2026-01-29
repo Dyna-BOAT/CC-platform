@@ -168,6 +168,9 @@ class PlanNabavkaController extends Controller
 
     public function destroy(PlanNabavka $planNabavka)
     {
-        //
+        // Authorize: only admin role may delete (route also protected)
+        $planNabavka->delete();
+
+        return back()->with('success', 'Stavka je obrisana.');
     }
 }
