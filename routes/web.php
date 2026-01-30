@@ -129,6 +129,11 @@ Route::get('/uputstvo/obavestenja', function () {
 Route::get('/', function () {
     return view('welcome');
 });
+
+// Public route serving the Politika korišćenja Blade view
+Route::get('/politika-koriscenja', function () {
+    return view('politika_koriscenja');
+})->name('politika.koriscenja');
 Route::middleware('auth')->group(function () {
     // Ugovori sa investitorom - nova struktura
     Route::get('ugovor-investitor/lista/{projectID}', [UgovorInvestitorController::class, 'lista'])->name('ugovor-investitor.lista');
