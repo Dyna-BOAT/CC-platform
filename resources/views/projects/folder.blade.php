@@ -329,12 +329,45 @@
                     })
                     .then(r => r.json())
                     .then(data => {
-                        // Ukloni stare dokumente, prikaži nove
-                        document.querySelector('#documents-container').innerHTML =
-                            data.documents.map(d => `<a href="${d.link}" target="_blank">${d.name}</a><br>`).join('');
+                        // Ukloni stare dokumente, prikaži nove sa opcijom brisanja za admin
+                        const container = document.querySelector('#documents-container');
+                        if (!container) return;
+                        const isAdmin = {{ auth()->user()->hasRole(['superadmin','admin']) ? 'true' : 'false' }};
+                        container.innerHTML = data.documents.map(d => {
+                            const fileId = d.id || d.file_id || d.path || '';
+                            let html = `<a href="${d.link}" target="_blank">${d.name}</a>`;
+                            if (isAdmin && fileId) {
+                                html += ` <button type="button" class="btn btn-sm btn-outline-danger ms-2" onclick="deleteDocument('${fileId}')">✖</button>`;
+                            }
+                            return `<div class=\"mb-1\">${html}</div>`;
+                        }).join('');
                     });
             }
         });
+
+        // Delete document via AJAX
+        window.deleteDocument = function(fileId) {
+            if (!confirm('Da li ste sigurni da želite da obrišete ovaj fajl?')) return;
+            fetch('{{ route('delete.file') }}', {
+                method: 'POST',
+                headers: {
+                    'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ file_id: fileId, project_id: '{{ $project->id }}', current_path: window.location.href })
+            }).then(r => r.json())
+              .then(json => {
+                  if (json.success) {
+                      location.reload();
+                  } else {
+                      alert(json.message || 'Neuspeh pri brisanju fajla');
+                  }
+              }).catch(err => {
+                  console.error(err);
+                  alert('Greška pri brisanju fajla');
+              });
+        }
 
         document.addEventListener("DOMContentLoaded", function() {
             document.querySelectorAll("input.userSearch").forEach(input => {

@@ -7,6 +7,10 @@ use Google\Service\Drive as GoogleServiceDrive;
 use App\Http\Adapter\ProjectStorage;
 use App\Http\Controllers\Controller;
 use App\Models\File;
+use App\Models\PonudaDokument;
+use App\Models\PlanUgovaranjaFile;
+use App\Models\AnalizaFile;
+use App\Models\UgovorInvestitor;
 use App\Models\Project;
 use Google\Exception as GoogleException;
 use Google\Service\Exception;
@@ -30,11 +34,26 @@ class DeleteFileController extends Controller
 
         try {
             $service->files->delete($request->file_id);
-            // File::where('google_file_id', $request->file_id)->delete();
+            // Remove DB references to this Google Drive file
+            File::where('google_file_id', $request->file_id)->delete();
+            PonudaDokument::where('google_file_id', $request->file_id)->delete();
+            PlanUgovaranjaFile::where('google_file_id', $request->file_id)->delete();
+            AnalizaFile::where('google_file_id', $request->file_id)->delete();
+            // For UgovorInvestitor keep the record but null the reference
+            UgovorInvestitor::where('ugovor_dokument_google_file_id', $request->file_id)
+                ->update(['ugovor_dokument_google_file_id' => null]);
             $cacheKey = "project:{$project->id}:folder:" . ($currentPath ?: 'root');
             Cache::forget($cacheKey);
+            if ($request->wantsJson() || $request->ajax()) {
+                return response()->json(['success' => true, 'message' => 'Fajl je obrisan i keš osvežen.']);
+            }
             return back()->with('success', 'Fajl je obrisan i keš osvežen.');
         } catch (GoogleException $e) {
+            \Log::error('Google Drive delete failed: ' . $e->getMessage());
+            return back()->with('error', 'Greška pri brisanju fajla na Google Drive: ' . $e->getMessage());
+        } catch (\Exception $e) {
+            \Log::error('Failed removing DB references for google_file_id ' . $request->file_id . ': ' . $e->getMessage());
+            return back()->with('error', 'Faj je obrisan sa Drive-a, ali nije moguće obrisati lokalne reference: ' . $e->getMessage());
         }
     }
 }
