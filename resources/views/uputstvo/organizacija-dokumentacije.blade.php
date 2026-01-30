@@ -56,6 +56,19 @@
                                 <div class="accordion-body">
                                     <p><strong>Folder za svu opštu, ugovornu, pravnu i finansijsku dokumentaciju projekta.</strong></p>
                                     <p class="text-muted">Obuhvata dokumenta koja važe tokom celog projekta, nezavisno od faze izvođenja.</p>
+                                     
+                                    <ul>1.01 Prijave</ul>
+                                    <ul>1.02 Rešenja</ul>
+                                    <ul>1.03 Imenovanja</ul>
+                                    <li>Podizvođači</li>
+                                    <li>Dobavljači</li>
+                                    <li>Investitor</li>
+                                    <ul>1.04 Ugovori</ul>
+                                    <ul>1.05 Primopredaja</ul>
+                                    <ul>1.06 Dozvole</ul>
+                                    <ul>1.06 QMS</ul>
+                                    <ul>1.11 Otpremnice materijala _ Prebaciti iz Administracije u Nabavke </ul>
+                                    <ul>1.12 Računi</ul>
                                 </div>
                             </div>
                         </div>
