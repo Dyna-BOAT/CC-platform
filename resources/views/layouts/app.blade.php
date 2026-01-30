@@ -50,7 +50,13 @@
             @endisset
         </main>
     </div>
-
+    <!-- Footer -->
+    <footer class="bg-black border-top mt-4">
+        <div class="container py-3 d-flex justify-content-between">
+            <div>&copy; {{ date('Y') }} Structura Concept</div>
+            <div><a href="{{ url('/politika-koriscenja') }}">Politika korišćenja</a></div>
+        </div>
+    </footer>
     <!-- Dark Theme Toggle Script -->
     <script>
         // Load theme from localStorage or default to light
@@ -79,14 +85,6 @@
             }
         });
     </script>
-
-    <!-- Footer -->
-    <footer class="bg-black border-top mt-4">
-        <div class="container py-3 d-flex justify-content-between">
-            <div>&copy; {{ date('Y') }} Structura Concept</div>
-            <div><a href="{{ url('/politika-koriscenja') }}">Politika korišćenja</a></div>
-        </div>
-    </footer>
 
     @stack('scripts')
 </body>
