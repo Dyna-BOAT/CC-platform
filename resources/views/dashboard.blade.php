@@ -19,7 +19,7 @@
 
             {{-- Lista tendera --}}
             @if(Auth::user()->hasRole([
-                'superadmin', 'admin', 
+                'superadmin', 'admin', 'Direktor', 
                 'Rukovodilac službe tehnicke pripreme', 
                 'Rukovodilac službe nabavke', 
                 'izvrsni', 'Koordinator projekta', 
@@ -60,8 +60,8 @@
                 'Referent službe nabavke', 
                 'Koordinator projekta', 
                 'Referent tehnicke pripreme',
-                'Rukovodilac radova na gradilištu AG', 
-                'direktor','Direktor', 
+                'Rukovodilac radova na gradilištu AG',
+                'Direktor', 
                 'Rukovodilac sektora za MEP',
                 'Plan i analiza',
             ]))
@@ -76,9 +76,9 @@
 
                 // Direktori i admini uvek mogu
                 if(Auth::user()->hasRole([
-                    'superadmin','admin','direktor','Direktor',
-                    'izvrsni direktor','Izvršni direktor',
-                    'tehnicki direktor','Tehnički direktor'
+                    'superadmin','admin', 'Direktor',
+                    'Izvršni direktor',
+                    'Zamenik direktora',
                 ])) {
                     $canAccessDinamika = true;
                 } 
@@ -98,7 +98,7 @@
             @if(Auth::user()->hasRole([
                 'Rukovodilac službe tehnicke pripreme', 
                 'Rukovodilac radova na gradilištu AG',
-                'superadmin', 'admin','izvrsni', 
+                'superadmin', 'admin','izvrsni', 'Direktor',
                 'Koordinator projekta','Referent službe nabavke',
                 'Referent tehnicke pripreme'
             ]))
@@ -117,6 +117,7 @@
                 'Rukovodilac sektora za MEP',
                 'Koordinator radova za HVAC',
                 'Koordinator radova za ViK',
+                'Direktor',
             ]))
                 <a href="{{ route('partners.create') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     Dodavanje Poslovnog Partnera
