@@ -16,7 +16,7 @@
             <button type="submit" class="btn btn-primary btn-sm ms-2">Filtriraj</button>
         </form>
 
-        @if(auth()->user()->hasAnyRole(['admin','superadmin', 'direktor', 'izvrsni direktor']))
+        @if(auth()->user()->hasAnyRole(['admin','superadmin', 'Direktor', 'Izvršni direktor']))
         <button class="btn btn-success ms-auto small" data-bs-toggle="modal" data-bs-target="#createProjectModal">
             + Novi projekat
         </button>
@@ -61,8 +61,8 @@
                 {{-- <td>{{ $project->investitor }}</td> --}}
                 <td>{{ ucfirst($project->status) ?? 'Nepoznat' }}</td>
                 <td class="d-flex flex-wrap gap-2">
-                    @if(auth()->user()->hasAnyRole(['admin','superadmin', 'izvrsni direktor', 'tehnicki direktor',
-                    'direktor', 'Project Manager', 'Pravnik']))
+                    @if(auth()->user()->hasAnyRole(['admin','superadmin', 'Izvršni direktor', 'Zamenik direktora',
+                    'Direktor', 'Project Manager', 'Pravnik']))
                     <a href="{{ route('ugovor-investitor.lista', $project->id) }}" class="btn btn-outline-dark btn-sm">
                         <small>Ugovor (investitor)</small></a>
                     @endif
@@ -89,8 +89,8 @@
                         <small>📤 Izlazni računi</small>
                     </a>
                     @endif
-                    @if(auth()->user()->hasAnyRole(['admin','superadmin', 'izvrsni direktor', 'tehnicki direktor',
-                    'direktor', 'Project Manager', 'Referent tehnicke pripreme']))
+                    @if(auth()->user()->hasAnyRole(['admin','superadmin', 'Izvršni direktor',
+                    'Direktor', 'Koordinator projekta', 'Referent tehnicke pripreme']))
                     <a href="{{ route('plan-nabavka.project.show', $project) }}" class="btn btn-outline-dark btn-sm">
                         <small>Plan nabavke</small>
                     </a>
@@ -108,7 +108,7 @@
 
                     <!-- Matrica komunikacije i Finansije -->
                     <a href="{{ route('projects.communication-plan', $project->id) }}" class="btn btn-outline-dark btn-sm"><small>Matrica komunikacije</small></a>
-                    @if(auth()->user()->hasAnyRole(['admin','superadmin', 'direktor', 'izvrsni direktor', 'tehnicki direktor']))
+                    @if(auth()->user()->hasAnyRole(['admin','superadmin', 'Direktor', 'Izvršni direktor', 'Tehnički direktor']))
                     <a href="{{ route('finances.finansijskiPresek', $project->id) }}" class="btn btn-outline-dark btn-sm"><small>Finansije</small></a>
                     @endif
                     <!-- Dokumentacija -->
