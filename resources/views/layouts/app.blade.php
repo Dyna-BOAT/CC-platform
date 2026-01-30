@@ -55,7 +55,13 @@
         <footer class="bg-white border-top mt-auto">
             <div class="container py-3 d-flex justify-content-between align-items-center">
                 <div class="small text-muted">&copy; {{ date('Y') }} Structura Portal</div>
-                <div><a target="_blank" href="{{ url('/politika-koriscenja') }}" class="text-decoration-none">Politika korišćenja</a></div>
+                <div>
+                    <nav class="d-flex gap-3 small">
+                        <a href="{{ url('/politika-koriscenja') }}" class="text-decoration-none">Politika korišćenja</a>
+                        <a href="{{ url('/privatnost') }}" class="text-decoration-none">Privatnost</a>
+                        <a href="{{ url('/uslovi') }}" class="text-decoration-none">Uslovi korišćenja</a>
+                    </nav>
+                </div>
             </div>
         </footer>
     </div>
