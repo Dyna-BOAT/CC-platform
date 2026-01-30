@@ -33,28 +33,31 @@
 </head>
 
 <body>
-    <div class="min-vh-100 bg-washlight pt-2 mt-1">
+    <div class="d-flex flex-column min-vh-100 bg-washlight">
         @isset($header)
-        <header class="bg-warning shadow-sm mb-4">
-            <div class="container py-4">
+        <header class="bg-warning shadow-sm">
+            <div class="container py-3">
                 {{ $header }}
             </div>
         </header>
         @endisset
 
-        <main>
-            @isset($slot)
-            {{ $slot }}
-            @else
-            @yield('content')
-            @endisset
+        <main class="flex-fill">
+            <div class="container py-4">
+                @isset($slot)
+                {{ $slot }}
+                @else
+                @yield('content')
+                @endisset
+            </div>
         </main>
-         <footer class="bg-black border-top mt-4">
-        <div class="container py-3 d-flex justify-content-between">
-            <div>&copy; {{ date('Y') }} Structura Concept</div>
-            <div><a href="{{ url('/politika-koriscenja') }}">Politika korišćenja</a></div>
-        </div>
-    </footer>
+
+        <footer class="bg-white border-top mt-auto">
+            <div class="container py-3 d-flex justify-content-between align-items-center">
+                <div class="small text-muted">&copy; {{ date('Y') }} Structura Concept</div>
+                <div><a href="{{ url('/politika-koriscenja') }}" class="text-decoration-none">Politika korišćenja</a></div>
+            </div>
+        </footer>
     </div>
     <!-- Footer -->
    
