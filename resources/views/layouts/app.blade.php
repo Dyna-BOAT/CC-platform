@@ -54,7 +54,7 @@
 
         <footer class="bg-white border-top mt-auto">
             <div class="container py-3 d-flex justify-content-between align-items-center">
-                <div class="small text-muted">&copy; {{ date('Y') }} Structura Concept</div>
+                <div class="small text-muted">&copy; {{ date('Y') }} Structura Portal</div>
                 <div><a href="{{ url('/politika-koriscenja') }}" class="text-decoration-none">Politika korišćenja</a></div>
             </div>
         </footer>
