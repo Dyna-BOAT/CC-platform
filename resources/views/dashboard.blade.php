@@ -79,6 +79,8 @@
                     'superadmin','admin', 'Direktor',
                     'Izvršni direktor',
                     'Zamenik direktora',
+                    'Rukovodilac sektora za MEP',
+                    'Koordinator projekta'
                 ])) {
                     $canAccessDinamika = true;
                 } 
@@ -112,8 +114,9 @@
                 'superadmin','admin',
                 'Rukovodilac službe tehnicke pripreme',
                 'Rukovodilac službe nabavke',
-                'Rukovodilac pravne službe','Pravni službenik',
-                'Referent tehnicke pripreme','Pravnik',
+                'Rukovodilac pravne službe',
+                'Referent tehnicke pripreme',
+                'Pravnik',
                 'Rukovodilac sektora za MEP',
                 'Koordinator radova za HVAC',
                 'Koordinator radova za ViK',
