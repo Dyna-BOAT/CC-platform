@@ -65,13 +65,13 @@
                                     <input type="text" name="plans[{{ $plan->id }}][grupa_radova]" value="{{ $plan->grupa_radova }}" class="form-control">
                                 </td>
                                 <td>
-                                    <input type="number" name="plans[{{ $plan->id }}][pozicija]" value="{{ $plan->pozicija ?? $plan->pozicija }}" class="form-control">
+                                    <input type="text" name="plans[{{ $plan->id }}][pozicija]" value="{{ $plan->pozicija ?? '' }}" class="form-control">
                                 </td>
                                 <td>
                                     <input type="text" name="plans[{{ $plan->id }}][jedinica_mere]" value="{{ $plan->jedinica_mere }}" class="form-control">
                                 </td>
                                 <td>
-                                    <input type="number" step="0.01" name="plans[{{ $plan->id }}][proverene_kolicine]" value="{{ $plan->proverene_kolicine ?? $plan->kolicina }}" class="form-control">
+                                    <input type="text" step="0.01" name="plans[{{ $plan->id }}][proverene_kolicine]" value="{{ $plan->proverene_kolicine ?? $plan->kolicina }}" class="form-control">
                                 </td>
                                 <td>
                                     <input type="date" name="plans[{{ $plan->id }}][datum_isporuke]" value="{{ $plan->datum_isporuke }}" class="form-control">
