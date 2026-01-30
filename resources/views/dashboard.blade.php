@@ -76,7 +76,8 @@
 
                 // Direktori i admini uvek mogu
                 if(Auth::user()->hasRole([
-                    'superadmin','admin', 'Direktor',
+                    'superadmin','admin', 
+                    'Direktor',
                     'Izvršni direktor',
                     'Zamenik direktora',
                     'Rukovodilac sektora za MEP',
@@ -100,7 +101,8 @@
             @if(Auth::user()->hasRole([
                 'Rukovodilac službe tehnicke pripreme', 
                 'Rukovodilac radova na gradilištu AG',
-                'superadmin', 'admin','izvrsni', 'Direktor',
+                'superadmin', 'admin','izvrsni', 
+                'Direktor', 'Izvršni direktor', 'Zamenik direktora',
                 'Koordinator projekta','Referent službe nabavke',
                 'Referent tehnicke pripreme'
             ]))
@@ -120,7 +122,7 @@
                 'Rukovodilac sektora za MEP',
                 'Koordinator radova za HVAC',
                 'Koordinator radova za ViK',
-                'Direktor',
+                'Direktor', 'Izvršni direktor', 'Zamenik direktora'
             ]))
                 <a href="{{ route('partners.create') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     Dodavanje Poslovnog Partnera
@@ -131,14 +133,15 @@
             @endif
 
             {{-- Meta opcije partnera --}}
-            @if(Auth::user()->hasRole(['admin','Rukovodilac službe nabavke','Rukovodilac sektora za MEP']))
+            @if(Auth::user()->hasRole(['admin','Rukovodilac službe nabavke', 'Referent službe nabavke',
+            'Rukovodilac sektora za MEP']))
                 <a href="{{ route('admin.partners.meta.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     Meta opcije partnera
                 </a><br />
             @endif
 
             {{-- Finansije i konta --}}
-            @if(Auth::user()->hasRole(['superadmin','admin','izvrsni']))
+            @if(Auth::user()->hasRole(['superadmin','admin','Direktor', 'Izvršni direktor', 'Zamenik direktora']))
                 <a href="{{ route('finances.finansije') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     Finansijski pregled
                 </a><br />
