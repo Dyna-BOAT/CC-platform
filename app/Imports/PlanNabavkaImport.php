@@ -84,10 +84,10 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow
         // }
 
         $data = [
-            'project_id' => 9,
+            'project_id' => $this->projectId,
             'tender_id' => $this->tenderId,
             'grupa_radova' => $grupa,
-            'pozicija_predmera' => $pozicija !== null ? (int) $pozicija : null,
+            'pozicija_predmera' => $pozicija ?? null,
             'pozicija' => $pozicija,
             'naziv_materijala' => null,
             'opis_materijala' => $napomena,
