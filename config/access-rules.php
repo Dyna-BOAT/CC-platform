@@ -116,7 +116,6 @@ return [
                 '1.04 Ugovori',
                 'Podizvođači',
                 'Dobavljači',
-                'Investitor',
                 'Saradnici',
                 '1.10 Ponude',
                 '2.0 Komunikacija',
