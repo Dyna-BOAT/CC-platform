@@ -93,7 +93,7 @@
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Otkaži</button>
-                    @if(auth()->user()->hasAnyRole(['admin','superadmin', 'direktor', 'izvršni', 'Rukovodilac sluzbe tehnicke pripreme']))
+                    @if(auth()->user()->hasAnyRole(['admin','superadmin', 'Direktor', 'izvršni', 'Rukovodilac sluzbe tehnicke pripreme']))
                     <button type="submit" class="btn btn-warning btn-outline-dark">Sačuvaj projekat</button>
                     @endif
                 </div>
@@ -189,7 +189,7 @@
                         </div>
 
                         <div class="col-md-3 d-flex flex-column gap-1">
-                            @if(auth()->user()->hasAnyRole(['admin', 'direktor', 'Rukovodilac sluzbe tehnicke pripreme', 'Pravnik', 'Referent tehnicke pripreme', 'Koordinator projekta']))
+                            @if(auth()->user()->hasAnyRole(['admin', 'Direktor', 'Rukovodilac sluzbe tehnicke pripreme', 'Pravnik', 'Referent tehnicke pripreme', 'Koordinator projekta']))
                             <button class="btn btn-light btn-outline-dark btn-sm" data-bs-toggle="modal" data-bs-target="#addOnPlanCommunicationModal{{ $tender->id }}">Tim za pripremu dokumentacije</button>
                             <button class="btn btn-light btn-outline-dark btn-sm" data-bs-toggle="modal" data-bs-target="#editTenderModal{{ $tender->id }}">Izmeni tender</button>
                             <a href="{{ route('tender-ponuda', $tender) }}" class="btn btn-light btn-outline-dark btn-sm">
@@ -202,7 +202,7 @@
                             <a href="{{ route('projects.index') }}" class="btn btn-secondary btn-sm">Pogledaj na listi aktivnih projekata</a>
                             @endif
                             @endif
-                            @if(auth()->user()->hasAnyRole(['admin', 'direktor', 'Rukovodilac službe tehnicke pripreme', 'Referent tehnicke pripreme','Rukovodilac službe nabavke', 'Koordinator projekta', 'Rukovodilac nabavke', 'Menadžer službe nabavke']))
+                            @if(auth()->user()->hasAnyRole(['admin', 'Direktor', 'Rukovodilac službe tehnicke pripreme', 'Referent tehnicke pripreme','Rukovodilac službe nabavke', 'Koordinator projekta', 'Rukovodilac nabavke', 'Menadžer službe nabavke']))
                             <a href="{{ route('tender.folder', ['tender' => $tender, 'path' => 'Tenderi/'.$tender->name]) }}" class="btn btn-light btn-outline-dark btn-sm">Tenderska dokumentacija</a>
                             <a href="{{ route('tender-ponuda', $tender) }}" class="btn btn-light btn-outline-dark btn-sm">
                                 Ponuda za tender
