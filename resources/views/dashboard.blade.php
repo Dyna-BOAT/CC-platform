@@ -35,7 +35,7 @@
 
             {{-- Lista projekata --}}
             @if(Auth::user()->hasRole([
-                'Pravnik','superadmin','admin', 
+                'Pravnik','superadmin','admin', 'Direktor',
                 'Rukovodilac službe tehnicke pripreme', 
                 'Rukovodilac službe nabavke', 
                 'izvrsni','Koordinator projekta', 
