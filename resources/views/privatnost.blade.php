@@ -37,6 +37,14 @@
                     <h5>Kontakt</h5>
                     <p>Za pitanja o privatnosti kontaktirajte administratora sistema.</p>
                 </div>
+
+                <div class="col-12">
+                    <h5>Korišćenje poslovnog Google naloga i integracije</h5>
+                    <p>Platforma podržava integraciju sa Google nalogom preduzeća (Drive, Gmail i drugi Google servisi) kako bi se omogućio pristup i upravljanje dokumentima i fajlovima vezanim za projekte.</p>
+                    <p>Pristup i autorizacija se obavljaju putem Google OAuth protokola koristeći poslovne (organizacione) naloge. Administratori organizacije mogu imati pristup metapodacima i autorizacionim informacijama radi održavanja i bezbednosti.</p>
+                    <p>Podaci koji se prenose ili skladište kroz Google servise podležu Google-ovim politikama privatnosti i bezbednosti, kao i internim pravilima vaše organizacije. Molimo vas da ne postavljate poverljive informacije bez prethodne saglasnosti i da pratite interne smernice za deljenje podataka.</p>
+                    <p>Ako želite da opozovete pristup Google integracijama ili imate pitanja o načinu obrade podataka kroz Google servise, kontaktirajte administratora sistema.</p>
+                </div>
             </section>
         </div>
     </div>
