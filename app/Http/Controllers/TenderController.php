@@ -196,13 +196,22 @@ class TenderController extends Controller
             'valuta' => 'nullable|in:RSD,EUR',
             'pocetak_radova' => 'nullable|date',
             'datum_predavanja' => 'nullable|date',
+            'prihvacena' => 'nullable|in:da,ne',
         ]);
+
+        // If marking this offer as approved, unset any other approved offers for the tender
+        if (($request->prihvacena ?? 'ne') === 'da') {
+            \App\Models\TenderPonuda::where('tender_id', $ponuda->tender_id)
+                ->where('id', '!=', $ponuda->id)
+                ->update(['prihvacena' => 'ne']);
+        }
 
         $ponuda->update([
             'vrednost' => $request->vrednost,
             'valuta' => $request->valuta ?? 'RSD',
             'pocetak_radova' => $request->pocetak_radova,
             'datum_predavanja' => $request->datum_predavanja,
+            'prihvacena' => $request->prihvacena ?? 'ne',
         ]);
 
         return back()->with('success', 'Ponuda uspešno ažurirana.');

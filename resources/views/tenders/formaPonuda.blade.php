@@ -161,6 +161,11 @@
                                         <input type="date" name="datum_predavanja" class="form-control form-control-sm" 
                                                value="{{ $p->datum_predavanja }}">
                                     </div>
+                                    <div class="mb-3 form-check">
+                                        <input type="hidden" name="prihvacena" value="ne">
+                                        <input type="checkbox" name="prihvacena" value="da" class="form-check-input" id="prihvacena{{ $p->id }}" {{ $p->prihvacena === 'da' ? 'checked' : '' }}>
+                                        <label class="form-check-label small" for="prihvacena{{ $p->id }}">Označi kao odobrena ponuda</label>
+                                    </div>
                                 </div>
                                 <div class="modal-footer">
                                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Otkaži</button>
@@ -208,7 +213,7 @@ $(document).ready(function() {
             data: {
                 _token: "{{ csrf_token() }}",
                 ponuda_id: ponudaId,
-                tender_id: {{ $tender->id }},
+                tender_id: "{{ $tender->id }}",
                 status: 'da'
             },
             success: function(response) {
