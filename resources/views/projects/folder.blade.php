@@ -72,13 +72,21 @@
                     <td>
                         @if(!empty($folder['documents']))
                             @foreach($folder['documents'] as $file)
-                                <a href="{{ route('projects.file.view', ['project' => $project->id, 'fileId' => $file['id']]) }}"
-                                    target="_blank"
-                                    class="d-block text-truncate text-decoration-none"
-                                    data-bs-toggle="tooltip"
-                                    title="{{ $file['name'] }}">
-                                    📄 {{ $file['name'] }}
-                                </a>
+                                @php
+                                    $fileId = $file['id'] ?? $file['file_id'] ?? $file['path'] ?? null;
+                                @endphp
+
+                                @if($fileId)
+                                    <a href="{{ route('projects.file.view', ['project' => $project->id, 'fileId' => $fileId]) }}"
+                                        target="_blank"
+                                        class="d-block text-truncate text-decoration-none"
+                                        data-bs-toggle="tooltip"
+                                        title="{{ $file['name'] }}">
+                                        📄 {{ $file['name'] }}
+                                    </a>
+                                @else
+                                    <div class="d-block text-truncate" title="{{ $file['name'] }}">📄 {{ $file['name'] }}</div>
+                                @endif
                             @endforeach
                         @endif
                     </td>
@@ -118,27 +126,34 @@
         <div class="">
             @foreach($documents as $document)
                 @if(!empty($document['link']))
+                @php $docId = $document['id'] ?? $document['file_id'] ?? $document['path'] ?? null; @endphp
                 <div class="">
                     <div class="card shadow-sm d-flex flex-row align-items-center"
                         data-bs-toggle="tooltip" title="{{ $document['name'] }}">
                         <div class="fs-4 me-2">📄</div>
                         <div class="flex-grow-1">
-                            <a href="{{ route('projects.file.view', ['project' => $project->id, 'fileId' => $document['id']]) }}"
+                            @if($docId)
+                            <a href="{{ route('projects.file.view', ['project' => $project->id, 'fileId' => $docId]) }}"
                                 target="_blank"
                                 class="text-decoration-none text-truncate d-block">
                                 {{ $document['name'] }}
                             </a>
+                            @else
+                            <div class="text-truncate">{{ $document['name'] }}</div>
+                            @endif
                         </div>
-                        <a href="{{ route('projects.file.download', ['project' => $project->id, 'fileId' => $document['id']]) }}"
+                        @if($docId)
+                        <a href="{{ route('projects.file.download', ['project' => $project->id, 'fileId' => $docId]) }}"
                             class="btn btn-sm btn-outline-primary me-2"
                             data-bs-toggle="tooltip"
                             title="Preuzmi fajl">
                             ⬇️
                         </a>
+                        @endif
                         @if(auth()->user()->hasRole(['superadmin', 'admin']))
                         <form method="POST" action="{{ route('delete.file') }}" class="ms-2">
                             @csrf
-                            <input type="hidden" name="file_id" value="{{ $document['id'] }}">
+                            <input type="hidden" name="file_id" value="{{ $docId ?? '' }}">
                             <input type="hidden" name="project_id" value="{{ $project->id }}">
                             <input type="hidden" name="current_path" value="{{ url()->current() }}">
                             <button type="submit" class="btn btn-sm btn-outline-danger"
