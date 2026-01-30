@@ -17,7 +17,7 @@
 return [
     'access_rules' => [
         'Rukovodioci' => [
-            'roles' => ['Rukovodilac radova na gradilištu AG'], // * znači prefix match
+            'roles' => ['Rukovodilac radova na gradilištu AG', 'Koordinator radova za HVAC', 'Koordinator radova za ViK'], // * znači prefix match
             'folders' => [
                 '1.0 Administracija',
                 '1.01 Prijave',
@@ -27,10 +27,23 @@ return [
                 '1.05 Primopredaja',
                 '1.06 Dozvole',
                 'Građevinska dozvola',
-                '1.06 QMS',
+                '1.06 Dozvole',
+                '1.07 QMS',
                 '1.11 Otpremnice materijala',
                 '1.12 Računi',
                 '2.0 Komunikacija',
+                '2.01 IZLAZ',
+                '2.01.01 Obaveštenja',
+                '2.01.02 Podnesci materijala ( MS )',
+                '2.01.03 Metodologija radova( MTS )',
+                '2.01.04 Upit za informaciju( RFI )',
+                '2.01.05 Zahtev za izmenu( RFC )',
+                '2.02 ULAZ',
+                '2.02.01 Obaveštenja',
+                '2.02.02 Odgovori',
+                '2.02.03 Dopisi',
+                '2.02.04 Nalozi',
+                '3.0 Projektovanje',
                 '3.0 Projektovanje',
                 '4.0 Izvođenje',
                 '4.01 OLGK kooperanata',
@@ -95,7 +108,7 @@ return [
             ]
         ],
         'Direktori' => [
-            'roles' => ['direktor', 'Direktor', 'izvrsni direktor', 'Izvršni direktor', 'tehnicki direktor', 'Tehnički direktor'],
+            'roles' => ['Direktor', 'Izvršni direktor', 'Zamenik direktora'],
             'folders' => [
                 '1.0 Administracija',
                 '2.0 Komunikacija',
