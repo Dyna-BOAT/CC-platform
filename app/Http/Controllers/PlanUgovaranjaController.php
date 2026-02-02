@@ -78,14 +78,16 @@ class PlanUgovaranjaController extends Controller
         $data = [];
 
         foreach ($items as $plan) {
+            // ensure $plan is an array and provide defaults for missing keys
+            if (!is_array($plan)) continue;
             $data[] = [
-                $plan['grupa_radova'],
-                $plan['status'],
-                $plan['kooperant'],
-                // $plan['razlog_odbijanja_ponude'],
-                $plan['potpisivanje_ugovora'],
-                $plan['pocetak_ir'],
-                $plan['krajnji_datum_odobrenje_podizvodjaca'],
+                $plan['grupa_radova'] ?? $plan['grupa'] ?? '',
+                $plan['status'] ?? '',
+                $plan['kooperant'] ?? '',
+                // $plan['razlog_odbijanja_ponude'] ?? '',
+                $plan['potpisivanje_ugovora'] ?? '',
+                $plan['pocetak_ir'] ?? '',
+                $plan['krajnji_datum_odobrenje_podizvodjaca'] ?? '',
             ];
         }
 
