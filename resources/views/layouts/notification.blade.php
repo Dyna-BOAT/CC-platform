@@ -97,6 +97,7 @@
                     </form>
                     @endif
                 </div>
+                </hr>
             </div>
         </div>
         @empty
