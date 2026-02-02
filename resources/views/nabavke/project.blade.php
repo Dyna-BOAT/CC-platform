@@ -42,6 +42,9 @@
             <form method="POST" action="{{ route('plan_nabavkas.update', $projectId) }}">
                 @csrf
                 @method('PUT')
+                @php
+                    $partners = \App\Models\PoslovniPartner::whereIn('tip', ['dobavljac','podizvodjac'])->orderBy('naziv')->get();
+                @endphp
                 <div class="table-scroll-wrapper w-100">
                     <table class="table table-bordered table-striped mb-0">
                         <thead>
@@ -90,10 +93,10 @@
                                     <input type="text" name="plans[{{ $plan->id }}][napomena]" value="{{ $plan->napomena ?? $plan->opis_materijala }}" class="form-control">
                                 </td>
                                 <td>
-                                    <select name="plans[{{ $plan->id }}][poslovni_partner_id]" class="form-control">
+                                    <select name="plans[{{ $plan->id }}][poslovni_partner_id]" class="form-control poslovni-partner-select">
                                         <option value="">-- Odaberi --</option>
-                                        @foreach(\App\Models\PoslovniPartner::all() as $partner)
-                                        <option value="{{ $partner->id }}" {{ $plan->poslovni_partner_id == $partner->id ? 'selected' : '' }}>{{ $partner->name }}</option>
+                                        @foreach($partners as $partner)
+                                        <option value="{{ $partner->id }}" {{ $plan->poslovni_partner_id == $partner->id ? 'selected' : '' }}>{{ $partner->naziv ?? $partner->name }}</option>
                                         @endforeach
                                     </select>
                                 </td>
@@ -131,10 +134,10 @@
                                 </td>
                                 <td><input type="text" name="new[napomena]" class="form-control"></td>
                                 <td>
-                                    <select name="new[poslovni_partner_id]" class="form-control">
+                                    <select name="new[poslovni_partner_id]" class="form-control poslovni-partner-select">
                                         <option value="">-- Odaberi --</option>
-                                        @foreach(\App\Models\PoslovniPartner::all() as $partner)
-                                        <option value="{{ $partner->id }}">{{ $partner->name }}</option>
+                                        @foreach($partners as $partner)
+                                        <option value="{{ $partner->id }}">{{ $partner->naziv ?? $partner->name }}</option>
                                         @endforeach
                                     </select>
                                 </td>
@@ -269,4 +272,17 @@ td, th {
     z-index: 4;
 }
 </style>
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        // initialize select2 for poslovni partner selects (searchable dropdown)
+        if (window.jQuery && typeof jQuery().select2 === 'function') {
+            $('.poslovni-partner-select').select2({
+                width: 'resolve',
+                placeholder: '-- Odaberi --',
+                allowClear: true,
+                theme: 'bootstrap-5'
+            });
+        }
+    });
+</script>
 @endsection
