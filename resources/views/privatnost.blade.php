@@ -25,14 +25,8 @@
 
                 <div class="col-12">
                     <h5>Bezbednost</h5>
-                    <p>Primеnjujemo standardne tehničke i organizacione mere za zaštitu podataka. Međutim, nijedan sistem nije potpuno bezbedan.</p>
+                    <p>Primеnjujemo standardne tehničke i organizacione mere za zaštitu podataka.</p>
                 </div>
-
-                <div class="col-12 col-md-6">
-                    <h5>Vaša prava</h5>
-                    <p>Imate pravo na pristup, ispravku, brisanje i prigovor obrade podataka; za zahteve koristite kontakt adresu administracije.</p>
-                </div>
-
                 <div class="col-12 col-md-6">
                     <h5>Kontakt</h5>
                     <p>Za pitanja o privatnosti kontaktirajte administratora sistema.</p>
