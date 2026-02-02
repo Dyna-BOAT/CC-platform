@@ -22,7 +22,7 @@
 
         @forelse($notifications as $notification)
         <div class="list-group-item list-group-item-action {{ $notification->read_at ? 'bg-light' : 'bg-white' }} p-0">
-            <div class="d-flex justify-content-between align-items-start">
+            <div class="d-flex justify-content-between align-items-start" style="border-bottom:1px solid darkgray;">
                 <a href="{{ $notification->data['url'] ?? '#' }}" class="flex-grow-1 text-decoration-none text-dark p-3">
                     <div class="d-flex justify-content-between align-items-center">
                         <div class="flex-grow-1">
