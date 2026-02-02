@@ -4,14 +4,14 @@
 <div class="container">
     <h2>Plan nabavke materijala</h2>
      <div class="mb-3">
-                <a href="{{ route('plan-nabavka.template.download', $projectId) }}" class="btn btn-sm btn-outline-dark">
+                <a href="{{ route('plan-nabavka.template.download', $projectId) }}" class="btn btn-sm btn-outline-secondary">
                     Preuzmi šablon za import (Excel)
                 </a>
 
                 <form action="{{ route('plan-nabavka.import', $projectId) }}" method="POST" enctype="multipart/form-data" class="d-inline-block ms-2">
                     @csrf
                     <input type="file" name="file" accept=".xlsx,.xls,.csv" required class="form-control form-control-sm d-inline-block" style="width:280px;">
-                    <button class="btn btn-sm btn-outline-success">Uvezi</button>
+                    <button class="btn btn-sm btn-warning btn-outline-dark">Uvezi</button>
                 </form>
             </div>
 </div>
