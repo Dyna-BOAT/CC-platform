@@ -73,9 +73,12 @@
                                     <hr>
                                     <ul>1.08 OLGK</ul>
                                     <ul>
-                                        <p><b>Napomena:</b> Rukovodioci radova na gradilištu da do 25-tog u mesecu za tekući mesec postavljaju Građevinske knjige </p>
-                                        <p>u folder 1.0 Administracija/1.08 OLGK imenujte dokument po primeru ispod.</p>
-                                        <p><b>Primer:</b> 1.0 Administracija/1.08 OLGK/Februar i klikom da dugme ,,Dodaj dokument" izvršiti upload dokumenta <b>PROJEKAT_OLGK_2026_02.pdf</b></p>
+                                        <p><b>Napomena:</b>Rukovodioci radova na gradilištu da najkasnije do 25. u mesecu, za tekući mesec, postave Građevinske knjige na SC portal.</p>
+                                        <p>U okviru portala otvoriti putanju:</p>
+                                        <p>1.0 Administracija / 1.08 OLGK</p>
+                                        <p>U tom folderu napraviti novi folder sa nazivom tekućeg meseca</p>
+                                        <p>(primer: 1.0 Administracija / 1.08 OLGK / Februar)</p>
+                                        <p>Klikom na dugme „Dodaj dokument“ izvršiti upload Građevinskih knjiga.</p>
                                     </ul>
                                     <ul>1.09 Situacije</ul>
                                     <hr>
