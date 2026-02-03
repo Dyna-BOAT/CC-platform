@@ -58,12 +58,19 @@
                                     <p class="text-muted">Obuhvata dokumenta koja važe tokom celog projekta, nezavisno od faze izvođenja.</p>
 
                                     <ul>1.01 Prijave</ul>
+                                    <hr>
                                     <ul>1.02 Rešenja</ul>
+                                    <hr>
                                     <ul>1.03 Imenovanja</ul>
+                                    <hr>
                                     <ul>1.04 Ugovori</ul>
+                                    <hr>
                                     <ul>1.05 Primopredaja</ul>
+                                    <hr>
                                     <ul>1.06 Dozvole</ul>
+                                    <hr>
                                     <ul>1.07 QMS</ul>
+                                    <hr>
                                     <ul>1.08 OLGK</ul>
                                     <ul>
                                         <p><b>Napomena:</b> Rukovodioci radova na gradilištu da do 25-tog u mesecu za tekući mesec postavljaju Građevinske knjige </p>
@@ -71,8 +78,11 @@
                                         <p><b>Primer:</b> 1.0 Administracija/1.08 OLGK/Februar i klikom da dugme ,,Dodaj dokument" izvršiti upload.</p>
                                     </ul>
                                     <ul>1.09 Situacije</ul>
+                                    <hr>
                                     <ul>1.10 Ponude</ul>
+                                    <hr>
                                     <ul>1.11 Otpremnice materijala _ Prebaciti iz Administracije u Nabavke </ul>
+                                    <hr>
                                     <ul>1.12 Računi</ul>
                                 </div>
                             </div>
