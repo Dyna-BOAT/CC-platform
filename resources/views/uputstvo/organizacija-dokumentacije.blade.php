@@ -80,6 +80,7 @@
                                         <p>(primer: 1.0 Administracija / 1.08 OLGK / Februar)</p>
                                         <p>Klikom na dugme „Dodaj dokument“ izvršiti upload Građevinskih knjiga.</p>
                                     </ul>
+                                    <hr>
                                     <ul>1.09 Situacije</ul>
                                     <hr>
                                     <ul>1.10 Ponude</ul>
