@@ -43,7 +43,7 @@
 
                     <!-- 1.3 Objašnjenje po glavnim celinama -->
                     <h5 class="text-dark mt-4"><i class="bi bi-folder-fill"></i> 1.3 Objašnjenje po glavnim celinama</h5>
-                    
+
                     <div class="accordion" id="folderStructure">
                         <!-- 1.0 Administracija -->
                         <div class="accordion-item">
@@ -56,7 +56,7 @@
                                 <div class="accordion-body">
                                     <p><strong>Folder za svu opštu, ugovornu, pravnu i finansijsku dokumentaciju projekta.</strong></p>
                                     <p class="text-muted">Obuhvata dokumenta koja važe tokom celog projekta, nezavisno od faze izvođenja.</p>
-                                     
+
                                     <ul>1.01 Prijave</ul>
                                     <ul>1.02 Rešenja</ul>
                                     <ul>1.03 Imenovanja</ul>
@@ -65,8 +65,10 @@
                                     <ul>1.06 Dozvole</ul>
                                     <ul>1.07 QMS</ul>
                                     <ul>1.08 OLGK</ul>
-                                    <p>Napomena: Rukovodioci radova na gradilištu da do 25-tog u mesecu za tekući mesec pripreme i ispostave Građevinske knjige na overu Investitoru.</p>
-                                    <p>Primer: U folder 1.08 OLGK napraviti novi sa nazivom tekuceg meseca. </p>
+                                    <ul>
+                                        <p><b>Napomena:</b> Rukovodioci radova na gradilištu da do 25-tog u mesecu za tekući mesec pripreme postavljaju Građevinske knjige </p>
+                                        <p><b>Primer:</b> u folder 1.08 OLGK napraviti novi sa nazivom tekuceg meseca. </p>
+                                    </ul>
                                     <ul>1.09 Situacije</ul>
                                     <ul>1.10 Ponude</ul>
                                     <ul>1.11 Otpremnice materijala _ Prebaciti iz Administracije u Nabavke </ul>
@@ -87,21 +89,21 @@
                                     <p><strong>Folder za kompletnu zvaničnu komunikaciju vezanu za projekat.</strong></p>
                                     <ul>
                                         <li><strong>2.01 IZLAZ</strong> – sva dokumenta poslata sa projekta ka trećim stranama</li>
-                                            Obaveštenja – zvanična obaveštenja<br />
+                                        Obaveštenja – zvanična obaveštenja<br />
 
-                                            Podnesci materijala (MS) – dostava materijala na odobrenje<br />
+                                        Podnesci materijala (MS) – dostava materijala na odobrenje<br />
 
-                                            Metodologija radova (MTS) – tehnologije i postupci<br />
+                                        Metodologija radova (MTS) – tehnologije i postupci<br />
 
-                                            RFI – upiti za informaciju<br />
+                                        RFI – upiti za informaciju<br />
 
-                                            RFC – zahtevi za izmenu<br />
+                                        RFC – zahtevi za izmenu<br />
 
-                                            TRM – transmitali<br />
+                                        TRM – transmitali<br />
 
-                                            Dopisi – ostala korespondencija<br />
-                                            <li><strong>2.02 ULAZ</strong> – sva dokumenta primljena na projekat</li>
-                                            Obaveštenja, Odgovori, Dopisi, Nalozi – sve pristiglo od investitora, nadzora, organa<br />
+                                        Dopisi – ostala korespondencija<br />
+                                        <li><strong>2.02 ULAZ</strong> – sva dokumenta primljena na projekat</li>
+                                        Obaveštenja, Odgovori, Dopisi, Nalozi – sve pristiglo od investitora, nadzora, organa<br />
                                     </ul>
                                     <p class="text-muted">Služi za dokazivanje toka komunikacije i sledljivosti odluka.</p>
                                 </div>
@@ -225,7 +227,7 @@
                     <div class="alert alert-dark">
                         <code style="font-size: 1.1em;">[Oznaka projekta]_[Oznaka dokumenta]_[Kratak opis]_[Datum]_v[Verzija]</code>
                     </div>
-                    
+
                     <div class="card bg-light">
                         <div class="card-body">
                             <h6 class="text-dark"><i class="bi bi-example"></i> Primer:</h6>
@@ -336,7 +338,7 @@
 <script>
     // Enable tooltips
     var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'))
-    var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+    var tooltipList = tooltipTriggerList.map(function(tooltipTriggerEl) {
         return new bootstrap.Tooltip(tooltipTriggerEl)
     })
 </script>
