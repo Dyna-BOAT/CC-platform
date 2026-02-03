@@ -60,13 +60,13 @@
                                     <ul>1.01 Prijave</ul>
                                     <ul>1.02 Rešenja</ul>
                                     <ul>1.03 Imenovanja</ul>
-                                    <li>Podizvođači</li>
-                                    <li>Dobavljači</li>
-                                    <li>Investitor</li>
                                     <ul>1.04 Ugovori</ul>
                                     <ul>1.05 Primopredaja</ul>
                                     <ul>1.06 Dozvole</ul>
-                                    <ul>1.06 QMS</ul>
+                                    <ul>1.07 QMS</ul>
+                                    <ul>1.08 OLGK</ul>
+                                    <ul>1.09 Situacije</ul>
+                                    <ul>1.10 Ponude</ul>
                                     <ul>1.11 Otpremnice materijala _ Prebaciti iz Administracije u Nabavke </ul>
                                     <ul>1.12 Računi</ul>
                                 </div>
