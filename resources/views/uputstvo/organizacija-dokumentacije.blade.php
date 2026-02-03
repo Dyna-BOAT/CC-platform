@@ -72,6 +72,7 @@
                                     <ul>1.07 QMS</ul>
                                     <hr>
                                     <ul>1.08 OLGK</ul>
+                                    <hr>
                                     <ul>
                                         <p><b>Napomena:</b>Rukovodioci radova na gradilištu da najkasnije do 25. u mesecu, za tekući mesec, postave Građevinske knjige na SC portal.</p>
                                         <p>U okviru portala otvoriti putanju:</p>
