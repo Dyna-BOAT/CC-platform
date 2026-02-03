@@ -1,4 +1,5 @@
 @extends('layouts.app')
+@include('layouts.navigation')
 @section('content')
 <div class="py-5">
     <div class="card shadow-sm">
@@ -39,7 +40,7 @@
 
                 <div class="col-12 col-md-6">
                     <h5>Pristup dokumentima i metapodaci</h5>
-                    <p>Linkovi i fajlovi učitani na servis treba da sadrže identifikacione podatke (npr. ID) kako bi funkcije pregleda i preuzimanja radile ispravno.</p>
+                    <p>Dodavanje novih foldera i fajlova na servis treba da prate upustvo na platformi kako bi funkcije pregleda i preuzimanja radile ispravno.</p>
                 </div>
                 <div class="col-12 col-md-6">
                     <h5>Odobravanje i promene statusa</h5>
@@ -48,7 +49,7 @@
 
                 <div class="col-12">
                     <h5>Kontakt</h5>
-                    <p>Za pitanja ili prijavu sadržaja obratite se administratoru portala. Razvoj platforme je u toku. U vezi sa tim, molimo za razumevanje i saradnju.</p>
+                    <p>Za pitanja ili prijavu sadržaja obratite se administratoru portala ili Vašem prvom nadređenom. Razvoj platforme je u toku. U vezi sa tim, molimo za razumevanje i saradnju.</p>
                 </div>
             </section>
         </div>
