@@ -67,7 +67,7 @@
                                     <ul>1.08 OLGK</ul>
                                     <ul>
                                         <p><b>Napomena:</b> Rukovodioci radova na gradilištu da do 25-tog u mesecu za tekući mesec postavljaju Građevinske knjige </p>
-                                        <p><b>u folder 1.0 Administracija/1.08 OLGK napravite novi folder sa nazivom tekuceg meseca. </p>
+                                        <p>u folder 1.0 Administracija/1.08 OLGK napravite novi folder sa nazivom tekuceg meseca. </p>
                                         <p><b>Primer:</b> 1.0 Administracija/1.08 OLGK/Februar i klikom da dugme ,,Dodaj dokument" izvršiti upload.</p>
                                     </ul>
                                     <ul>1.09 Situacije</ul>
