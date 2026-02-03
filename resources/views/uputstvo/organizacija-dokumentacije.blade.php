@@ -65,6 +65,8 @@
                                     <ul>1.06 Dozvole</ul>
                                     <ul>1.07 QMS</ul>
                                     <ul>1.08 OLGK</ul>
+                                    <p>Napomena: Rukovodioci radova na gradilištu da do 25-tog u mesecu za tekući mesec pripreme i ispostave Građevinske knjige na overu Investitoru.</p>
+                                    <p>Primer: U folder 1.08 OLGK napraviti novi sa nazivom tekuceg meseca. </p>
                                     <ul>1.09 Situacije</ul>
                                     <ul>1.10 Ponude</ul>
                                     <ul>1.11 Otpremnice materijala _ Prebaciti iz Administracije u Nabavke </ul>
