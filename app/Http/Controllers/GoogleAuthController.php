@@ -337,11 +337,19 @@ class GoogleAuthController extends Controller
         $panelController = new ProjectController();
         $panelController->folder($project, $currentPath);
 
-        // Return a simple array (id + webViewLink) to avoid returning DriveFile objects
-        return [
+        // If the caller expects JSON/AJAX, return a simple array (id + webViewLink).
+        // For normal form submissions, redirect back with a flash message.
+        if ($request && ($request->wantsJson() || $request->ajax())) {
+            return [
+                'id' => $file->id ?? null,
+                'webViewLink' => $file->webViewLink ?? null,
+            ];
+        }
+
+        return redirect()->back()->with('success', 'Fajl uspešno otpremljen.')->with('google_file', [
             'id' => $file->id ?? null,
             'webViewLink' => $file->webViewLink ?? null,
-        ];
+        ]);
     }
 
 
