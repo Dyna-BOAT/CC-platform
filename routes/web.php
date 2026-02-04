@@ -56,7 +56,7 @@ Route::post('/google/auth/{project}', [GoogleAuthController::class, 'redirectTen
 
 // Route::get('/google/redirect/{project}', [GoogleAuthController::class, 'redirect'])
 //     ->name('google.redirect'); 
-    // Pokreće auth flow za Drive projekat
+// Pokreće auth flow za Drive projekat
 // Callback za Drive projekat
 
 // Route::get('/google/callback', [GoogleAuthController::class, 'callback'])
@@ -152,15 +152,15 @@ Route::middleware('auth')->group(function () {
     Route::post('ugovor-investitor/{projectID}/{ugovorId?}', [UgovorInvestitorController::class, 'update'])->name('ugovor-investitor.update');
     Route::delete('ugovor-investitor/{projectID}/{ugovorId}', [UgovorInvestitorController::class, 'delete'])->name('ugovor-investitor.delete');
     Route::get('ugovor-investitor/{projectID}/aneksi/{ugovorId}', [UgovorInvestitorController::class, 'aneksi'])->name('ugovor-investitor.aneksi');
-    
+
     // Legacy ruta za kompatibilnost
     Route::get('ugovor-investitor/{projectID}', [UgovorInvestitorController::class, 'index'])->name('ugovor-investitor');
-    
+
     Route::get('plan-nabavka/project/{project}', [PlanNabavkaController::class, 'showByProject'])->name('plan-nabavka.project.show');
     Route::get('plan-nabavka/{project}/template', [PlanNabavkaController::class, 'downloadTemplate'])->name('plan-nabavka.template.download');
     Route::post('plan-nabavka/{project}/import', [PlanNabavkaController::class, 'import'])->name('plan-nabavka.import');
-        Route::post('plan-nabavka/{project}', [PlanNabavkaController::class, 'update'])->name('plan_nabavkas.update');
-        Route::put('plan-nabavka/{project}', [PlanNabavkaController::class, 'update'])->name('plan_nabavkas.update');
+    Route::post('plan-nabavka/{project}', [PlanNabavkaController::class, 'update'])->name('plan_nabavkas.update');
+    Route::put('plan-nabavka/{project}', [PlanNabavkaController::class, 'update'])->name('plan_nabavkas.update');
     // AJAX endpoint to fetch minimal items for first tab
     Route::get('plan-nabavka/{project}/items', [PlanNabavkaController::class, 'items'])->name('plan-nabavka.items');
     Route::post('plan-nabavka/{plan}/approve', [PlanNabavkaController::class, 'approve'])->name('plan-nabavka.approve');
@@ -287,37 +287,37 @@ Route::middleware('auth')->group(function () {
     Route::get('/structure/create', [CreateDriveStructureController::class, 'create'])->name('structure.create');
     Route::post('/structure/create/{project}', [CreateDriveStructureController::class, 'create'])->name('structure.create');
 
-    
-Route::post('/projects/{project}/upload', [GoogleAuthController::class, 'upload'])
-    ->name('google.upload');
 
-Route::get('/finansije/{project}', [FinanceController::class, 'finansijskiPresek'])
-    ->name('finances.finansijskiPresek')
-    ->middleware(CheckFinanceAccess::class);;
+    Route::post('/projects/{project}/upload', [GoogleAuthController::class, 'upload'])
+        ->name('google.upload');
 
-Route::get('/finansije', [FinanceController::class, 'finansije'])->name('finances.finansije')
-    ->middleware(CheckFinanceAccess::class);
+    Route::get('/finansije/{project}', [FinanceController::class, 'finansijskiPresek'])
+        ->name('finances.finansijskiPresek')
+        ->middleware(CheckFinanceAccess::class);
 
-Route::post('/alarms', [AlarmController::class, 'store'])->name('alarms.store');
-Route::put('/alarms/{alarm}', [AlarmController::class, 'update'])->name('alarms.update');
+    Route::get('/finansije', [FinanceController::class, 'finansije'])->name('finances.finansije')
+        ->middleware(CheckFinanceAccess::class);
 
-Route::get('/users/search', [UserController::class, 'search'])->name('users.search');
-Route::get('/partners/search', [PoslovniPartneriController::class, 'search'])->name('partners.search');
+    Route::post('/alarms', [AlarmController::class, 'store'])->name('alarms.store');
+    Route::put('/alarms/{alarm}', [AlarmController::class, 'update'])->name('alarms.update');
 
-Route::post('/file-link', [FileController::class, 'getGoogleLink']);
+    Route::get('/users/search', [UserController::class, 'search'])->name('users.search');
+    Route::get('/partners/search', [PoslovniPartneriController::class, 'search'])->name('partners.search');
 
-// Dinamika Izvodjenja Routes
-Route::prefix('dinamika')->group(function () {
-    Route::get('/', [\App\Http\Controllers\Dinamika\DinamikaIzvodjenjaController::class, 'index'])->name('dinamika.index');
-    Route::get('/project/{project}', [\App\Http\Controllers\Dinamika\DinamikaIzvodjenjaController::class, 'manage'])->name('dinamika.manage');
-    Route::post('/project/{project}', [\App\Http\Controllers\Dinamika\DinamikaIzvodjenjaController::class, 'store'])->name('dinamika.store');
-    Route::put('/project/{project}/stavka/{dinamika}', [\App\Http\Controllers\Dinamika\DinamikaIzvodjenjaController::class, 'update'])->name('dinamika.update');
-    Route::delete('/project/{project}/stavka/{dinamika}', [\App\Http\Controllers\Dinamika\DinamikaIzvodjenjaController::class, 'destroy'])->name('dinamika.destroy');
-    Route::post('/project/{project}/new-version', [\App\Http\Controllers\Dinamika\DinamikaIzvodjenjaController::class, 'createNewVersion'])->name('dinamika.createVersion');
-    Route::post('/project/{project}/confirm-version/{verzija}', [\App\Http\Controllers\Dinamika\DinamikaIzvodjenjaController::class, 'confirmVersion'])->name('dinamika.confirmVersion');
-    Route::get('/project/{project}/export/{verzija}', [\App\Http\Controllers\Dinamika\DinamikaIzvodjenjaController::class, 'export'])->name('dinamika.export');
-    Route::get('/export-template', [\App\Http\Controllers\Dinamika\DinamikaIzvodjenjaController::class, 'exportTemplate'])->name('dinamika.export-template');
-});
+    Route::post('/file-link', [FileController::class, 'getGoogleLink']);
+
+    // Dinamika Izvodjenja Routes
+    Route::prefix('dinamika')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Dinamika\DinamikaIzvodjenjaController::class, 'index'])->name('dinamika.index');
+        Route::get('/project/{project}', [\App\Http\Controllers\Dinamika\DinamikaIzvodjenjaController::class, 'manage'])->name('dinamika.manage');
+        Route::post('/project/{project}', [\App\Http\Controllers\Dinamika\DinamikaIzvodjenjaController::class, 'store'])->name('dinamika.store');
+        Route::put('/project/{project}/stavka/{dinamika}', [\App\Http\Controllers\Dinamika\DinamikaIzvodjenjaController::class, 'update'])->name('dinamika.update');
+        Route::delete('/project/{project}/stavka/{dinamika}', [\App\Http\Controllers\Dinamika\DinamikaIzvodjenjaController::class, 'destroy'])->name('dinamika.destroy');
+        Route::post('/project/{project}/new-version', [\App\Http\Controllers\Dinamika\DinamikaIzvodjenjaController::class, 'createNewVersion'])->name('dinamika.createVersion');
+        Route::post('/project/{project}/confirm-version/{verzija}', [\App\Http\Controllers\Dinamika\DinamikaIzvodjenjaController::class, 'confirmVersion'])->name('dinamika.confirmVersion');
+        Route::get('/project/{project}/export/{verzija}', [\App\Http\Controllers\Dinamika\DinamikaIzvodjenjaController::class, 'export'])->name('dinamika.export');
+        Route::get('/export-template', [\App\Http\Controllers\Dinamika\DinamikaIzvodjenjaController::class, 'exportTemplate'])->name('dinamika.export-template');
+    });
 });
 
 
@@ -457,7 +457,7 @@ Route::post('/tender-ponuda/update-status', [TenderController::class, 'updatePon
     ->name('tender-ponuda.update-status');
 
 Route::post('/plan-ugovaranja/{plan}/files-upload', [PlanUgovaranjaController::class, 'uploadFiles'])
-     ->name('plan.files.upload');
+    ->name('plan.files.upload');
 
 Route::put('/kategorije/grupa/{grupa}', [KategorijeController::class, 'updateGrupa'])->name('kategorije.grupa.update');
 Route::put('/kategorije/vrsta/{vrsta}', [KategorijeController::class, 'updateVrsta'])->name('kategorije.vrsta.update');
@@ -479,4 +479,4 @@ Route::post('/situacija-izlazna/{project}/generate-invoice', [SituacijaIzlaznaCo
 
 
 require __DIR__ . '/auth.php';
-require __DIR__.'/google.php';
+require __DIR__ . '/google.php';
