@@ -300,10 +300,7 @@
     <script>
         document.addEventListener('DOMContentLoaded', function() {
             const tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
-            tooltipTriggerList.map(el => new bootstrap.Tooltip(el, {
-                offset: [0, 5],
-                placement: 'top'
-            }));
+            tooltipTriggerList.map(el => new bootstrap.Tooltip(el));
         });
         const fileInput = document.getElementById('file');
         const fileNameSpan = document.getElementById('fileName');
