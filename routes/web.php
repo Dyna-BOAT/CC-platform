@@ -282,8 +282,8 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/structure/create', [CreateDriveStructureController::class, 'create'])->name('structure.create');
     Route::post('/structure/create/{project}', [CreateDriveStructureController::class, 'create'])->name('structure.create');
-});
 
+    
 Route::post('/projects/{project}/upload', [GoogleAuthController::class, 'upload'])
     ->name('google.upload');
 
@@ -301,6 +301,8 @@ Route::get('/users/search', [UserController::class, 'search'])->name('users.sear
 Route::get('/partners/search', [PoslovniPartneriController::class, 'search'])->name('partners.search');
 
 Route::post('/file-link', [FileController::class, 'getGoogleLink']);
+});
+
 
 Route::middleware(['auth'])->group(function () {
     Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
