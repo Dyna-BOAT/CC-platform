@@ -238,6 +238,9 @@ class ListaPonudaController extends Controller
                 'user_id' => $request->user_id,
                 'grupa_radova' => isset($grupaIds[0]) ? GrupaRadova::find($grupaIds[0])->naziv : null,
                 'grupa_radova_id' => $grupaIds[0] ?? null,
+                'materijal' => $request->has('materijal'),
+                'radimaterijal' => $request->has('radimaterijal'),
+                'rad' => $request->has('rad'),
             ]);
         } catch (\Exception $e) {
             return back()->with('error', 'Greška pri kreiranju ponude: ' . $e->getMessage());

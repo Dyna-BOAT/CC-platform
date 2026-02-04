@@ -28,6 +28,15 @@ class ListaPonuda extends Model
         'grupa_radova_id',
         'razlog_odbijanja',
         'vrednost_radova',
+        'materijal',
+        'radimaterijal',
+        'rad',
+    ];
+
+    protected $casts = [
+        'materijal' => 'boolean',
+        'radimaterijal' => 'boolean',
+        'rad' => 'boolean',
     ];
 
     public function planUgovaranja()
