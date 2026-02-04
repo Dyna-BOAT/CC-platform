@@ -44,8 +44,23 @@ class PretragaPonudaController extends Controller
             $query->whereDate('created_at', '<=', $request->date_to);
         }
 
+        // Filter by type (materijal / rad i materijal / rad)
+        if ($request->filled('filter_type')) {
+            $type = $request->filter_type;
+            if ($type === 'materijal') {
+                $query->where('materijal', true);
+            } elseif ($type === 'radimaterijal') {
+                $query->where('radimaterijal', true);
+            } elseif ($type === 'rad') {
+                $query->where('rad', true);
+            }
+        }
+
         $ponude = $query->orderBy('created_at', 'desc') // sortiranje od najnovijih
             ->paginate(10);
+
+        // Preserve filters in pagination links
+        $ponude->appends($request->except('page'));
 
         $poslovniPartneri = PoslovniPartner::all();
         $tender = Tender::where('id', $tenderID)->first();

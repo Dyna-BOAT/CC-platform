@@ -31,6 +31,12 @@
             <option value="prihvacen" {{ request('status') == 'prihvacen' ? 'selected' : '' }}>Prihvaćen</option>
             <option value="odbijen" {{ request('status') == 'odbijen' ? 'selected' : '' }}>Odbijen</option>
         </select>
+        <select name="filter_type" class="form-control form-control-sm">
+            <option value="">Sve vrste</option>
+            <option value="materijal" {{ request('filter_type') == 'materijal' ? 'selected' : '' }}>Materijal</option>
+            <option value="radimaterijal" {{ request('filter_type') == 'radimaterijal' ? 'selected' : '' }}>Rad i Materijal</option>
+            <option value="rad" {{ request('filter_type') == 'rad' ? 'selected' : '' }}>Rad/Usluge</option>
+        </select>
         <input type="date" name="date_from" class="form-control form-control-sm" placeholder="Datum od" value="{{ request('date_from') }}">
         <input type="date" name="date_to" class="form-control form-control-sm" placeholder="Datum do" value="{{ request('date_to') }}">
         <button type="submit" class="btn btn-sm btn-outline-dark">Filtriraj</button>
