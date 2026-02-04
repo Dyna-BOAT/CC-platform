@@ -192,9 +192,9 @@
                             @if(auth()->user()->hasAnyRole(['admin', 'Direktor', 'Rukovodilac sluzbe tehnicke pripreme', 'Pravnik', 'Referent tehnicke pripreme', 'Koordinator projekta']))
                             <button class="btn btn-light btn-outline-dark btn-sm" data-bs-toggle="modal" data-bs-target="#addOnPlanCommunicationModal{{ $tender->id }}">Tim za pripremu dokumentacije</button>
                             <button class="btn btn-light btn-outline-dark btn-sm" data-bs-toggle="modal" data-bs-target="#editTenderModal{{ $tender->id }}">Izmeni tender</button>
-                            <a href="{{ route('tender-ponuda', $tender) }}" class="btn btn-light btn-outline-dark btn-sm">
+                            <!-- <a href="{{ route('tender-ponuda', $tender) }}" class="btn btn-light btn-outline-dark btn-sm">
                                 Ponuda za tender
-                            </a>
+                            </a> -->
                             <!-- <a href="{{ route('tender.folder', ['tender' => $tender, 'path' => 'Tenderi/'.$tender->name]) }}" class="btn btn-light btn-outline-dark btn-sm">Tenderska dokumentacija</a> -->
                             @if($tender->zavodni_broj == null)
                             <button class="btn btn-warning btn-outline-dark btn-sm" data-bs-toggle="modal" data-bs-target="#addOnProjectListModal{{ $tender->id }}">Dodaj na listu aktivnih projekata</button>
