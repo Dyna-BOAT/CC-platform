@@ -66,7 +66,16 @@ class AnexUgovorInvestitorController extends Controller
                 $drivePath
             );
 
-            $anex->ugovor_dokument_id = $uploadedFile->id;
+            // uploadedFile may be array/object/string — normalize to id
+            if (is_array($uploadedFile)) {
+                $uploadedId = $uploadedFile['id'] ?? null;
+            } elseif (is_object($uploadedFile)) {
+                $uploadedId = $uploadedFile->id ?? null;
+            } else {
+                $uploadedId = $uploadedFile;
+            }
+
+            $anex->ugovor_dokument_id = $uploadedId;
             $anex->save();
         }
 

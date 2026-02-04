@@ -60,8 +60,14 @@ class PlanUgovaranjaController extends Controller
                     '1.0 Administracija/1.10 Ponude/1.10.3 Analiza ponuda/Podizvođači'
                 );
                 
-                // Izvlači ID iz Google Drive objekta ako je objekat
-                $googleFileId = is_object($analiza) ? $analiza->id : $analiza;
+                // Izvlači ID iz Google Drive povratne vrednosti (array | object | string)
+                if (is_array($analiza)) {
+                    $googleFileId = $analiza['id'] ?? null;
+                } elseif (is_object($analiza)) {
+                    $googleFileId = $analiza->id ?? null;
+                } else {
+                    $googleFileId = $analiza;
+                }
                 $plan->files()->updateOrCreate(
                     ['type' => 'analiza'],
                     ['filename' => $file->getClientOriginalName(), 'google_file_id' => $googleFileId]
@@ -383,7 +389,15 @@ class PlanUgovaranjaController extends Controller
                 );
 
                 // Čuvaj Google Drive file ID umesto imena fajla
-                $plan->update(['predlog_ugovaranja' => $predlog->id]);
+                if (is_array($predlog)) {
+                    $predlogId = $predlog['id'] ?? null;
+                } elseif (is_object($predlog)) {
+                    $predlogId = $predlog->id ?? null;
+                } else {
+                    $predlogId = $predlog;
+                }
+
+                $plan->update(['predlog_ugovaranja' => $predlogId]);
             }
 
             // Upload ugovora podizvodjaca - SAMO ZA RUKOVODIOCA PRAVNE SLUŽBE
@@ -406,8 +420,16 @@ class PlanUgovaranjaController extends Controller
                         null,
                         '1.0 Administracija/1.04 Ugovori/Podizvođači'
                     );
-
                     // Sačuvaj u UgovorPodizvodjac tabelu
+                    // Extract id from possible return types
+                    if (is_array($ugovor)) {
+                        $ugovorId = $ugovor['id'] ?? null;
+                    } elseif (is_object($ugovor)) {
+                        $ugovorId = $ugovor->id ?? null;
+                    } else {
+                        $ugovorId = $ugovor;
+                    }
+
                     $kooperantName = $itemData['kooperant'] ?? null;
 
                     if ($kooperantName) {
@@ -419,14 +441,14 @@ class PlanUgovaranjaController extends Controller
                             $partner = PoslovniPartner::where('naziv', 'like', "%{$kooperantName}%")->first();
                         }
                         
-                        if ($partner) {
+                            if ($partner) {
                             $ugovorRecord = UgovorPodizvodjac::updateOrCreate(
                                 [
                                     'plan_ugovaranja_id' => $plan->id,
                                     'poslovni_partner_id' => $partner->id,
                                 ],
                                 [
-                                    'google_file_id' => $ugovor->id,
+                                    'google_file_id' => $ugovorId,
                                     'vrednost' => $itemData['vrednost_radova'] ?? 0,
                                 ]
                             );
@@ -434,7 +456,7 @@ class PlanUgovaranjaController extends Controller
                                 'plan_id' => $plan->id,
                                 'kooperant' => $kooperantName,
                                 'partner_id' => $partner->id,
-                                'google_file_id' => $ugovor->id,
+                                'google_file_id' => $ugovorId,
                                 'ugovor_record_id' => $ugovorRecord->id
                             ]);
                         } else {
@@ -547,8 +569,14 @@ class PlanUgovaranjaController extends Controller
             $uploadPath
         );
         
-        // Extract Google Drive ID from object
-        $googleFileId = is_object($driveFile) ? $driveFile->id : $driveFile;
+        // Extract Google Drive ID from return value (array | object | string)
+        if (is_array($driveFile)) {
+            $googleFileId = $driveFile['id'] ?? null;
+        } elseif (is_object($driveFile)) {
+            $googleFileId = $driveFile->id ?? null;
+        } else {
+            $googleFileId = $driveFile;
+        }
         
         // Create or update database record (samo jedan fajl za odobrena_ponuda)
         if ($request->type === 'odobrena_ponuda') {

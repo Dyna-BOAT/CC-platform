@@ -337,7 +337,11 @@ class GoogleAuthController extends Controller
         $panelController = new ProjectController();
         $panelController->folder($project, $currentPath);
 
-        return $file;
+        // Return a simple array (id + webViewLink) to avoid returning DriveFile objects
+        return [
+            'id' => $file->id ?? null,
+            'webViewLink' => $file->webViewLink ?? null,
+        ];
     }
 
 
