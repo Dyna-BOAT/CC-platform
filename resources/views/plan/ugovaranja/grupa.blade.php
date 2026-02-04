@@ -22,6 +22,10 @@
             <input type="text" name="items[{{ $index }}][opis_radova]" class="form-control form-control-sm" 
             value="{{ $item->opis_radova ?? '' }}" disabled>
         </td>
+        <td>
+            <small>Šifra</small>
+            <input type="text" name="items[{{ $index }}][sifra]" class="form-control form-control-sm" value="{{ $item->sifra ?? '' }}">
+        </td>
         <!-- <td>
             <small>Vrsta obračuna</small>
             <input type="text" name="items[{{ $index }}][vrsta_obracuna]" class="form-control form-control-sm" value="{{ $item->vrsta_obracuna ?? '' }}">
@@ -79,6 +83,10 @@
         <td>
             <small>Potpisivanje ugovora</small>
             <input type="date" name="items[{{ $index }}][potpisivanje_ugovora]" value="{{ $item->potpisivanje_ugovora }}" class="form-control form-control-sm">
+        </td>
+        <td>
+            <small>Šifra ugovaranja</small>
+            <input type="text" name="items[{{ $index }}][sifra_ugovaranja]" class="form-control form-control-sm" value="{{ $item->sifra_ugovaranja ?? '' }}">
         </td>
         <td>
             <small>Vrednost radova</small>

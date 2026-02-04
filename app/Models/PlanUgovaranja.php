@@ -40,6 +40,9 @@ class PlanUgovaranja extends Model
         'napomene',
         'odobreni_kooperanti',
 
+        'sifra',
+        'sifra_ugovaranja',
+
         'verzija_dinamike_br',
         'vrsta_angazovanja',
 

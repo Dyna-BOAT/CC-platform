@@ -88,6 +88,8 @@ class PlanUgovaranjaController extends Controller
                 $plan['potpisivanje_ugovora'] ?? '',
                 $plan['pocetak_ir'] ?? '',
                 $plan['krajnji_datum_odobrenje_podizvodjaca'] ?? '',
+                $plan['sifra'] ?? '',
+                $plan['sifra_ugovaranja'] ?? '',
             ];
         }
 
