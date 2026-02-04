@@ -151,7 +151,7 @@ class SituacijaUlaznaController extends Controller
             ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'investitor'])
             ->get();
 
-        $merged = $ulaz->merge($izlaz)->sortBy('datum_izdavanja')->values();
+         $merged = $ulaz->merge($izlaz)->sortBy('datum_izdavanja')->values();
 
         return response()->json($merged);
     }
