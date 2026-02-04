@@ -225,6 +225,10 @@ Route::middleware('auth')->group(function () {
     Route::post('/plan-ugovaranja/export/', [PlanUgovaranjaController::class, 'planUgovaranjaExport'])
         ->name('plan-ugovaranja.export');
 
+    // Download template (empty Excel with headers) for Plan Ugovaranja
+    Route::get('/plan-ugovaranja/template/{project}', [PlanUgovaranjaController::class, 'downloadTemplate'])
+        ->name('plan-ugovaranja.template');
+
     Route::get('/lista-projekata', [ProjectController::class, 'index'])->name('projects.index');
 
     Route::get('/lista-tendera', [TenderController::class, 'index'])->name('tenders.index');
@@ -301,18 +305,6 @@ Route::get('/users/search', [UserController::class, 'search'])->name('users.sear
 Route::get('/partners/search', [PoslovniPartneriController::class, 'search'])->name('partners.search');
 
 Route::post('/file-link', [FileController::class, 'getGoogleLink']);
-});
-
-
-Route::middleware(['auth'])->group(function () {
-    Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
-    Route::get('/notifications/{id}', [NotificationController::class, 'show'])->name('notifications.show');
-    Route::post('/notifications/mark-all-read', [NotificationController::class, 'markAllRead'])->name('notifications.markAllRead');
-    Route::post('/notifications/{id}/read', [NotificationController::class, 'markAsRead'])->name('notifications.markAsRead');
-    Route::post('/notifications/{id}/unread', [NotificationController::class, 'markAsUnread'])->name('notifications.markAsUnread');
-});
-
-Route::get('/model/{project}/ifc-preview', [ProjectController::class, 'ifcPreview'])->name('model.ifc-preview');
 
 // Dinamika Izvodjenja Routes
 Route::prefix('dinamika')->group(function () {
@@ -326,6 +318,20 @@ Route::prefix('dinamika')->group(function () {
     Route::get('/project/{project}/export/{verzija}', [\App\Http\Controllers\Dinamika\DinamikaIzvodjenjaController::class, 'export'])->name('dinamika.export');
     Route::get('/export-template', [\App\Http\Controllers\Dinamika\DinamikaIzvodjenjaController::class, 'exportTemplate'])->name('dinamika.export-template');
 });
+});
+
+
+Route::middleware(['auth'])->group(function () {
+    Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::get('/notifications/{id}', [NotificationController::class, 'show'])->name('notifications.show');
+    Route::post('/notifications/mark-all-read', [NotificationController::class, 'markAllRead'])->name('notifications.markAllRead');
+    Route::post('/notifications/{id}/read', [NotificationController::class, 'markAsRead'])->name('notifications.markAsRead');
+    Route::post('/notifications/{id}/unread', [NotificationController::class, 'markAsUnread'])->name('notifications.markAsUnread');
+});
+
+Route::get('/model/{project}/ifc-preview', [ProjectController::class, 'ifcPreview'])->name('model.ifc-preview');
+
+
 
 Route::get('/dinamika-import', [DinamikaIzvodjenjaController::class, 'showImportForm'])->name('dinamika.import.form');
 Route::post('/dinamika-import', [DinamikaIzvodjenjaController::class, 'import'])->name('dinamika.import');

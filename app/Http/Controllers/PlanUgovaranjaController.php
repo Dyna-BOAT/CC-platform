@@ -98,6 +98,33 @@ class PlanUgovaranjaController extends Controller
             $logo
         ), 'plan_ugovaranja.xlsx');
     }
+
+    /**
+     * Download an filled Excel template for Plan Ugovaranja (headers only)
+     */
+    public function downloadTemplate(Project $project)
+    {
+        $logo = asset('images/SC_logo_crna_slova.png');
+
+        // Pull existing plan items for this project to prefill the template
+        $items = PlanUgovaranja::where('project_id', $project->id)
+            ->orderBy('id')
+            ->get();
+
+        $data = [];
+        foreach ($items as $item) {
+            $data[] = [
+                $item->grupa_radova ?? '',
+                $item->status ?? '',
+                $item->kooperant ?? '',
+                $item->potpisivanje_ugovora ?? '',
+                $item->pocetak_ir ?? '',
+                $item->krajnji_datum_odobrenje_podizvodjaca ?? '',
+            ];
+        }
+
+        return Excel::download(new PlanUgovaranjaExport($data, $project->name, '', $logo), 'plan_ugovaranja_template.xlsx');
+    }
     public function index(Project $project, Request $request)
     {
         $project = Project::findOrFail($project->id);

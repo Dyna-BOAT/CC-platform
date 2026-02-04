@@ -31,6 +31,11 @@
 
         <form method="POST" action="{{ route('plan-ugovaranja.store') }}" enctype="multipart/form-data">
             @csrf
+            {{-- Hidden fields required for export/template generation --}}
+            <input type="hidden" name="logo" value="{{ asset('images/SC_logo_crna_slova.png') }}">
+            <input type="hidden" name="project_name" value="{{ $project->name }}">
+            <input type="hidden" name="project_id" value="{{ $project->id }}">
+            <input type="hidden" name="verzija_br" value="{{ $maxVerzija }}">
 
             <div class="col-12" style="float:left; padding-left:10px; padding-right:10px;">
                 <div class="mb-3">
@@ -39,6 +44,8 @@
                         <label class="form-check-label" for="exportCheck">Preuzmi Excel</label>
                     </div>
                     <button type="submit" class="btn btn-sm btn-warning btn-outline-dark ml-3">Sačuvaj izmene</button>
+                    <a href="{{ route('plan-ugovaranja.template', $project) }}" class="btn btn-sm btn-outline-primary ml-2">Izvoz šablona (Excel)</a>
+
                     <a href="{{ route('plan-ugovaranja.gantt-view', $project) }}" class="btn btn-sm btn-outline-dark ml-2">
                         📊 Gantt prikaz
                     </a>
