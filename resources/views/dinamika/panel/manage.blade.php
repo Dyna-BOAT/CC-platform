@@ -370,6 +370,70 @@
 
 @push('scripts')
 <script>
+// Localized number helpers: format for display (thousands '.' and decimal ',')
+function parseLocalizedToPlain(val) {
+    if (val === null || val === undefined) return '';
+    val = String(val).trim();
+    if (val === '') return '';
+    // remove non-breaking spaces and regular spaces
+    val = val.replace(/\u00A0/g, '').replace(/\s/g, '');
+    // If value contains both '.' and ',' assume '.' is thousands and ',' is decimal
+    // Replace thousands separators and convert decimal comma to dot
+    val = val.replace(/\./g, '').replace(/,/g, '.');
+    // Remove any non-digit except dot and minus
+    val = val.replace(/[^0-9\.\-]/g, '');
+    return val;
+}
+
+function formatPlainToLocalized(val) {
+    if (val === null || val === undefined || val === '') return '';
+    let n = Number(parseLocalizedToPlain(val));
+    if (isNaN(n)) return val;
+    // Use de-DE style which uses '.' thousands and ',' decimal
+    return n.toLocaleString('de-DE', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    // format any localized-number inputs that have initial numeric values
+    document.querySelectorAll('.localized-number').forEach(function(el) {
+        if (el.value && el.value !== '') {
+            el.value = formatPlainToLocalized(el.value);
+        }
+
+        // on focus - remove formatting for easier editing
+        el.addEventListener('focus', function() {
+            const plain = parseLocalizedToPlain(el.value);
+            el.value = plain;
+        });
+
+        // on blur - format nicely
+        el.addEventListener('blur', function() {
+            el.value = formatPlainToLocalized(el.value);
+        });
+    });
+
+    // Ensure forms normalize localized inputs before submit
+    // Add form inside add modal
+    const addForm = document.querySelector('#addStavkaModal form');
+    if (addForm) {
+        addForm.addEventListener('submit', function() {
+            addForm.querySelectorAll('.localized-number').forEach(function(i) {
+                i.value = parseLocalizedToPlain(i.value);
+            });
+        });
+    }
+
+    // Edit form (id=editForm)
+    const editForm = document.getElementById('editForm');
+    if (editForm) {
+        editForm.addEventListener('submit', function() {
+            editForm.querySelectorAll('.localized-number').forEach(function(i) {
+                i.value = parseLocalizedToPlain(i.value);
+            });
+        });
+    }
+});
+
 document.getElementById('verzijaSelect').addEventListener('change', function() {
     window.location.href = '{{ route("dinamika.manage", $project->id) }}?verzija=' + this.value;
 });
@@ -408,7 +472,11 @@ function editStavka(id, data) {
     document.getElementById('edit_realni_pocetak').value = formatDate(data.realni_pocetak);
     document.getElementById('edit_realni_kraj').value = formatDate(data.realni_kraj);
     document.getElementById('edit_status_aktivnosti').value = data.status_aktivnosti || '';
-    document.getElementById('edit_planirana_vrednost_radova').value = data.planirana_vrednost_radova || '';
+    // Format the numeric value for display
+    const editValEl = document.getElementById('edit_planirana_vrednost_radova');
+    if (editValEl) {
+        editValEl.value = formatPlainToLocalized(data.planirana_vrednost_radova || '');
+    }
     
     // Show modal
     new bootstrap.Modal(document.getElementById('editStavkaModal')).show();

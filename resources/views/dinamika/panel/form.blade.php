@@ -112,10 +112,10 @@
 
     <div class="col-md-12">
         <label for="{{ $prefix }}planirana_vrednost_radova" class="form-label">Planirana vrednost radova</label>
-        <input type="number" 
-               step="0.01" 
-               class="form-control" 
-               id="{{ $prefix }}planirana_vrednost_radova" 
+        <input type="text"
+               inputmode="decimal"
+               class="form-control localized-number"
+               id="{{ $prefix }}planirana_vrednost_radova"
                name="planirana_vrednost_radova">
     </div>
 </div>

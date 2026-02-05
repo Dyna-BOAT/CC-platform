@@ -144,6 +144,18 @@ class DinamikaIzvodjenjaController extends Controller
             abort(403, 'Nemate dozvolu za dodavanje stavki dinamike.');
         }
 
+        // Normalize localized numeric inputs (e.g. "2.275.596,78" -> "2275596.78")
+        if ($request->filled('planirana_vrednost_radova')) {
+            $v = $request->input('planirana_vrednost_radova');
+            if (is_string($v)) {
+                $v = trim($v);
+                $v = str_replace(["\xc2\xa0", ' '], '', $v);
+                $v = str_replace('.', '', $v);
+                $v = str_replace(',', '.', $v);
+            }
+            $request->merge(['planirana_vrednost_radova' => $v]);
+        }
+
         $request->validate([
             'sifra_ugovaranja' => 'nullable|string|max:255',
             'grupa_radova_id' => 'required|exists:grupa_radovas,id',
@@ -214,6 +226,18 @@ class DinamikaIzvodjenjaController extends Controller
 
         if ($dinamika->isConfirmed()) {
             return back()->with('error', 'Ne možete menjati stavke potvrđene verzije. Kreirajte novu verziju za izmene.');
+        }
+
+        // Normalize localized numeric inputs before validation
+        if ($request->filled('planirana_vrednost_radova')) {
+            $v = $request->input('planirana_vrednost_radova');
+            if (is_string($v)) {
+                $v = trim($v);
+                $v = str_replace(["\xc2\xa0", ' '], '', $v);
+                $v = str_replace('.', '', $v);
+                $v = str_replace(',', '.', $v);
+            }
+            $request->merge(['planirana_vrednost_radova' => $v]);
         }
 
         $request->validate([
