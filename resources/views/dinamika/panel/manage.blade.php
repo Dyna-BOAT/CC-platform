@@ -507,43 +507,56 @@ function createFirstVersion() {
 }
 
 function editStavka(id, data) {
-    const form = document.getElementById('editForm');
-    form.action = '{{ route("dinamika.update", [$project->id, "ID"]) }}'.replace('ID', id);
-    
-    // Helper function to format date for input[type="date"]
-    function formatDate(dateString) {
-        if (!dateString) return '';
-        // If it's already in YYYY-MM-DD format, return as is
-        if (/^\d{4}-\d{2}-\d{2}$/.test(dateString)) return dateString;
-        // Otherwise try to parse and format
-        const date = new Date(dateString);
-        if (isNaN(date.getTime())) return '';
-        return date.toISOString().split('T')[0];
+    try {
+        const form = document.getElementById('editForm');
+        if (form) form.action = '{{ route("dinamika.update", [$project->id, "ID"]) }}'.replace('ID', id);
+
+        // Helper function to format date for input[type="date"]
+        function formatDate(dateString) {
+            if (!dateString) return '';
+            if (/^\d{4}-\d{2}-\d{2}$/.test(dateString)) return dateString;
+            const date = new Date(dateString);
+            if (isNaN(date.getTime())) return '';
+            return date.toISOString().split('T')[0];
+        }
+
+        // Ensure data is an object
+        if (typeof data === 'string') {
+            try {
+                data = JSON.parse(data);
+            } catch (e) {
+                data = {};
+            }
+        }
+
+        // Populate form fields defensively
+        const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val ?? ''; };
+
+        setVal('edit_sifra_ugovaranja', data?.sifra_ugovaranja ?? '');
+        setVal('edit_grupa_radova_id', data?.grupa_radova_id ?? '');
+        // Populate vrste and pozicije using helper functions
+        populateVrste('edit_', data?.vrsta_radova_id ?? null);
+        populatePozicije('edit_', data?.pozicija_radova_id ?? null);
+        setVal('edit_podpozicija_radova_id', data?.podpozicija_radova_id ?? '');
+        setVal('edit_opis_radova', data?.opis_radova ?? '');
+        setVal('edit_napomene', data?.napomene ?? '');
+        setVal('edit_pocetak_ir', formatDate(data?.pocetak_ir));
+        setVal('edit_kraj_ir', formatDate(data?.kraj_ir));
+        setVal('edit_realni_pocetak', formatDate(data?.realni_pocetak));
+        setVal('edit_realni_kraj', formatDate(data?.realni_kraj));
+        setVal('edit_status_aktivnosti', data?.status_aktivnosti ?? '');
+
+        // Format the numeric value for display
+        const editValEl = document.getElementById('edit_planirana_vrednost_radova');
+        if (editValEl) {
+            editValEl.value = formatPlainToLocalized(data?.planirana_vrednost_radova ?? '');
+        }
+    } catch (err) {
+        console.error('editStavka error:', err);
+    } finally {
+        // Always attempt to show modal so user can edit manually
+        try { new bootstrap.Modal(document.getElementById('editStavkaModal')).show(); } catch (e) { console.error(e); }
     }
-    
-    // Populate form fields
-    document.getElementById('edit_sifra_ugovaranja').value = data.sifra_ugovaranja || '';
-    document.getElementById('edit_grupa_radova_id').value = data.grupa_radova_id || '';
-    // Populate vrste based on selected grupa and set current selection
-    populateVrste('edit_', data.vrsta_radova_id);
-    // Populate pozicije based on selected vrsta and set current selection
-    populatePozicije('edit_', data.pozicija_radova_id);
-    document.getElementById('edit_podpozicija_radova_id').value = data.podpozicija_radova_id || '';
-    document.getElementById('edit_opis_radova').value = data.opis_radova || '';
-    document.getElementById('edit_napomene').value = data.napomene || '';
-    document.getElementById('edit_pocetak_ir').value = formatDate(data.pocetak_ir);
-    document.getElementById('edit_kraj_ir').value = formatDate(data.kraj_ir);
-    document.getElementById('edit_realni_pocetak').value = formatDate(data.realni_pocetak);
-    document.getElementById('edit_realni_kraj').value = formatDate(data.realni_kraj);
-    document.getElementById('edit_status_aktivnosti').value = data.status_aktivnosti || '';
-    // Format the numeric value for display
-    const editValEl = document.getElementById('edit_planirana_vrednost_radova');
-    if (editValEl) {
-        editValEl.value = formatPlainToLocalized(data.planirana_vrednost_radova || '');
-    }
-    
-    // Show modal
-    new bootstrap.Modal(document.getElementById('editStavkaModal')).show();
 }
 </script>
 @endpush
