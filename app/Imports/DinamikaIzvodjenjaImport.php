@@ -173,6 +173,17 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
             }
         }
 
+        // Normalize price input (accept localized format like "2.275.596,78")
+        $price = $row['cena'] ?? null;
+        if (is_string($price)) {
+            $price = trim($price);
+            $price = str_replace(["\xc2\xa0", ' '], '', $price);
+            $price = str_replace('.', '', $price);
+            $price = str_replace(',', '.', $price);
+            $price = preg_replace('/[^0-9.\-]/', '', $price);
+            $price = $price === '' ? null : (float)$price;
+        }
+
         return DinamikaIzvodjenja::create([
             'project_id' => $this->extra['project_id'] ?? null,
             'tender_id' => $this->extra['tender_id'] ?? null,
@@ -191,7 +202,7 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
             'realni_pocetak' => $realni_pocetak,  // Datum početka radova
             'realni_kraj' => $realni_kraj,  // Datum kraja radova
             'napomene' => $row['napomene'] ?? null,
-            'planirana_vrednost_radova' => $row['cena'] ?? null,  // Cena
+            'planirana_vrednost_radova' => $price,
             'verzija_br' => $this->extra['verzija_br'] ?? 1,
             'import_file_name' => $this->extra['import_file_name'] ?? null,
             'import_file_google_id' => $this->extra['import_file_google_id'] ?? null,

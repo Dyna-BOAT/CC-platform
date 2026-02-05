@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class PlanUgovaranja extends Model
 {
+    use \App\Traits\ParsesLocalizedNumbers;
     public $fillable = [
         'project_id',
         'user_id',
@@ -48,6 +49,10 @@ class PlanUgovaranja extends Model
 
         // 👇 OVO JE JEDINO VEZIVANJE
         'odobrena_document_id',
+    ];
+
+    protected $casts = [
+        'vrednost_radova' => 'decimal:2',
     ];
 
     // public function dinamika()
@@ -115,6 +120,11 @@ class PlanUgovaranja extends Model
         $this->verzija_dinamike_br = $latestPerPozicija->max(fn($d) => $d->verzija_br);
 
         $this->save();
+    }
+
+    public function setVrednostRadovaAttribute($value)
+    {
+        $this->attributes['vrednost_radova'] = $this->parseLocalizedNumber($value);
     }
 
 

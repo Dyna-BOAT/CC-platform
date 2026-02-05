@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class DinamikaIzvodjenja extends Model
 {
+    use \App\Traits\ParsesLocalizedNumbers;
     public $fillable = [
         'project_id',
         'tender_id',
@@ -40,6 +41,7 @@ class DinamikaIzvodjenja extends Model
     ];
 
     protected $casts = [
+        'planirana_vrednost_radova' => 'decimal:2',
         'pocetak_ir' => 'date',
         'kraj_ir' => 'date',
         'potpisivanje_ugovora' => 'date',
@@ -112,6 +114,11 @@ class DinamikaIzvodjenja extends Model
     public function isConfirmed()
     {
         return $this->status_verzije === 'confirmed';
+    }
+    
+    public function setPlaniranaVrednostRadovaAttribute($value)
+    {
+        $this->attributes['planirana_vrednost_radova'] = $this->parseLocalizedNumber($value);
     }
     
 }

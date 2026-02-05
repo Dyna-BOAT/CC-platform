@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 class ListaPonuda extends Model
 {
     use HasFactory;
+    use \App\Traits\ParsesLocalizedNumbers;
 
     protected $table = 'lista_ponudas';
 
@@ -37,7 +38,13 @@ class ListaPonuda extends Model
         'materijal' => 'boolean',
         'radimaterijal' => 'boolean',
         'rad' => 'boolean',
+        'vrednost_radova' => 'decimal:2',
     ];
+
+    public function setVrednostRadovaAttribute($value)
+    {
+        $this->attributes['vrednost_radova'] = $this->parseLocalizedNumber($value);
+    }
 
     public function planUgovaranja()
     {

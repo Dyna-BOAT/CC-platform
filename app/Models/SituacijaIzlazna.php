@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use \App\Traits\ParsesLocalizedNumbers;
 
 class SituacijaIzlazna extends Model
 {
@@ -28,6 +29,8 @@ class SituacijaIzlazna extends Model
         'vrednost',
     ];
 
+
+
     protected $casts = [
         'datum' => 'date',
         'datum_izdavanja' => 'date',
@@ -35,6 +38,11 @@ class SituacijaIzlazna extends Model
         'procenat_izvedenih_radova' => 'decimal:2',
         'vrednost' => 'decimal:2',
     ];
+
+    public function setVrednostAttribute($value)
+    {
+        $this->attributes['vrednost'] = $this->parseLocalizedNumber($value);
+    }
 
     /**
      * Scope to filter by broj_projekta, tip and datum_izdavanja
