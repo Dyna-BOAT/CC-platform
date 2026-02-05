@@ -74,7 +74,7 @@
                                     <input type="text" name="plans[{{ $plan->id }}][jedinica_mere]" value="{{ $plan->jedinica_mere }}" class="form-control">
                                 </td>
                                 <td>
-                                    <input type="text" step="0.01" name="plans[{{ $plan->id }}][proverene_kolicine]" value="{{ $plan->proverene_kolicine ?? $plan->kolicina }}" class="form-control">
+                                    <input type="text" inputmode="decimal" name="plans[{{ $plan->id }}][proverene_kolicine]" value="{{ $plan->proverene_kolicine ?? $plan->kolicina ? number_format($plan->proverene_kolicine ?? $plan->kolicina, 2, ',', '.') : '' }}" class="form-control localized-number">
                                 </td>
                                 <td>
                                     <input type="date" name="plans[{{ $plan->id }}][datum_isporuke]" value="{{ $plan->datum_isporuke }}" class="form-control">
@@ -117,11 +117,11 @@
                             </tr>
                             @endforeach
 
-                            <tr class="table-success">
+                                <tr class="table-success">
                                 <td><input type="text" name="new[grupa_radova]" class="form-control"></td>
-                                <td><input type="number" name="new[pozicija_predmera]" class="form-control"></td>
+                                <td><input type="text" name="new[pozicija_predmera]" class="form-control"></td>
                                 <td><input type="text" name="new[jedinica_mere]" class="form-control"></td>
-                                <td><input type="number" step="0.01" name="new[proverene_kolicine]" class="form-control"></td>
+                                <td><input type="text" inputmode="decimal" name="new[proverene_kolicine]" class="form-control localized-number"></td>
                                 <td><input type="date" name="new[datum_isporuke]" class="form-control"></td>
                                 <td><input type="date" name="new[datum_ugovaranja]" class="form-control"></td>
                                 <td>
@@ -283,6 +283,37 @@ td, th {
                 theme: 'bootstrap-5'
             });
         }
+        // Localized number formatting for količine
+        function parseLocalizedToPlain(val) {
+            if (val === null || val === undefined) return '';
+            val = String(val).trim();
+            if (val === '') return '';
+            val = val.replace(/\u00A0/g, '').replace(/\s/g, '');
+            val = val.replace(/\./g, '').replace(/,/g, '.');
+            val = val.replace(/[^0-9\.\-]/g, '');
+            return val;
+        }
+        function formatPlainToLocalized(val) {
+            if (val === null || val === undefined || val === '') return '';
+            let n = Number(parseLocalizedToPlain(val));
+            if (isNaN(n)) return val;
+            return n.toLocaleString('de-DE', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+        }
+
+        document.querySelectorAll('.localized-number').forEach(function(el){
+            if (el.value && el.value !== '') el.value = formatPlainToLocalized(el.value);
+            el.addEventListener('focus', function(){ el.value = parseLocalizedToPlain(el.value); });
+            el.addEventListener('blur', function(){ el.value = formatPlainToLocalized(el.value); });
+        });
+
+        // Normalize before submit
+        document.querySelectorAll('form').forEach(function(form){
+            form.addEventListener('submit', function(){
+                form.querySelectorAll('.localized-number').forEach(function(i){
+                    i.value = parseLocalizedToPlain(i.value);
+                });
+            });
+        });
     });
 </script>
 @endsection
