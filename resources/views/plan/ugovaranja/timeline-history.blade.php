@@ -56,6 +56,131 @@
             }
         @endphp
 
+        @php
+            // Summary: first and latest timeline entries
+            $summary = (object)[];
+            $summary->count = count($dateTimeline);
+            $summary->first = count($dateTimeline) ? $dateTimeline[0] : null;
+            $summary->last = count($dateTimeline) ? end($dateTimeline) : null;
+
+            // compute shifts between first and last
+            $shiftStart = null; $shiftEnd = null; $shiftDuration = null;
+            if ($summary->first && $summary->last) {
+                $fStart = $summary->first['pocetak_ir'] ? \Carbon\Carbon::parse($summary->first['pocetak_ir']) : null;
+                $fEnd = $summary->first['kraj_ir'] ? \Carbon\Carbon::parse($summary->first['kraj_ir']) : null;
+                $lStart = $summary->last['pocetak_ir'] ? \Carbon\Carbon::parse($summary->last['pocetak_ir']) : null;
+                $lEnd = $summary->last['kraj_ir'] ? \Carbon\Carbon::parse($summary->last['kraj_ir']) : null;
+
+                if ($fStart && $lStart) $shiftStart = $fStart->diffInDays($lStart, false); // positive = moved later
+                if ($fEnd && $lEnd) $shiftEnd = $fEnd->diffInDays($lEnd, false);
+
+                if ($fStart && $fEnd && $lStart && $lEnd) {
+                    $fDur = $fEnd->diffInDays($fStart);
+                    $lDur = $lEnd->diffInDays($lStart);
+                    $shiftDuration = $lDur - $fDur;
+                }
+            }
+
+            // Compare stored plan dates with current timeline (last)
+            $planStart = $plan->pocetak_ir ? \Carbon\Carbon::parse($plan->pocetak_ir) : null;
+            $planEnd = $plan->kraj_ir ? \Carbon\Carbon::parse($plan->kraj_ir) : null;
+            $timelineStart = $summary->last && $summary->last['pocetak_ir'] ? \Carbon\Carbon::parse($summary->last['pocetak_ir']) : null;
+            $timelineEnd = $summary->last && $summary->last['kraj_ir'] ? \Carbon\Carbon::parse($summary->last['kraj_ir']) : null;
+            $planShiftStart = ($planStart && $timelineStart) ? $planStart->diffInDays($timelineStart, false) : null;
+            $planShiftEnd = ($planEnd && $timelineEnd) ? $planEnd->diffInDays($timelineEnd, false) : null;
+        @endphp
+
+        <!-- Summary statistics -->
+        <div class="card mb-3">
+            <div class="card-body">
+                <h6 class="mb-3">📈 Statistika promena i odstupanja</h6>
+                <div class="table-responsive">
+                    <table class="table table-sm table-bordered mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Aktivnost</th>
+                                <th>Broj verzija</th>
+                                <th>Prva verzija</th>
+                                <th>Trenutna verzija</th>
+                                <th>Pomeranje (start/end)</th>
+                                <th>Odstupanje od plana (start/end)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>{{ $plan->grupaRadova->naziv ?? 'N/A' }}</td>
+                                <td class="text-center">{{ $summary->count }}</td>
+                                <td>
+                                    @if($summary->first && $summary->first['pocetak_ir'] && $summary->first['kraj_ir'])
+                                        {{ \Carbon\Carbon::parse($summary->first['pocetak_ir'])->format('d.m.Y') }} - {{ \Carbon\Carbon::parse($summary->first['kraj_ir'])->format('d.m.Y') }}
+                                    @else - @endif
+                                </td>
+                                <td>
+                                    @if($summary->last && $summary->last['pocetak_ir'] && $summary->last['kraj_ir'])
+                                        {{ \Carbon\Carbon::parse($summary->last['pocetak_ir'])->format('d.m.Y') }} - {{ \Carbon\Carbon::parse($summary->last['kraj_ir'])->format('d.m.Y') }}
+                                    @else - @endif
+                                </td>
+                                <td>
+                                    @if($shiftStart !== null || $shiftEnd !== null)
+                                        <div>
+                                            @if($shiftStart === null) - @else
+                                                @if($shiftStart < 0)
+                                                    <span class="text-success">Start: ranije {{ abs($shiftStart) }}d</span>
+                                                @elseif($shiftStart > 0)
+                                                    <span class="text-danger">Start: kasnije {{ $shiftStart }}d</span>
+                                                @else
+                                                    Start: -
+                                                @endif
+                                            @endif
+                                        </div>
+                                        <div>
+                                            @if($shiftEnd === null) - @else
+                                                @if($shiftEnd < 0)
+                                                    <span class="text-success">End: ranije {{ abs($shiftEnd) }}d</span>
+                                                @elseif($shiftEnd > 0)
+                                                    <span class="text-danger">End: kasnije {{ $shiftEnd }}d</span>
+                                                @else
+                                                    End: -
+                                                @endif
+                                            @endif
+                                        </div>
+                                    @else - @endif
+                                </td>
+                                <td>
+                                    @if($planShiftStart === null && $planShiftEnd === null)
+                                        -
+                                    @else
+                                        <div>
+                                            @if($planShiftStart === null) - @else
+                                                @if($planShiftStart < 0)
+                                                    <span class="text-success">Plan start ranije {{ abs($planShiftStart) }}d</span>
+                                                @elseif($planShiftStart > 0)
+                                                    <span class="text-danger">Plan start kasnije {{ $planShiftStart }}d</span>
+                                                @else
+                                                    Plan start: -
+                                                @endif
+                                            @endif
+                                        </div>
+                                        <div>
+                                            @if($planShiftEnd === null) - @else
+                                                @if($planShiftEnd < 0)
+                                                    <span class="text-success">Plan end ranije {{ abs($planShiftEnd) }}d</span>
+                                                @elseif($planShiftEnd > 0)
+                                                    <span class="text-danger">Plan end kasnije {{ $planShiftEnd }}d</span>
+                                                @else
+                                                    Plan end: -
+                                                @endif
+                                            @endif
+                                        </div>
+                                    @endif
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
         @if(count($dateTimeline) > 0)
             <!-- Timeline datuma po verzijama -->
             <div class="card mb-4">
