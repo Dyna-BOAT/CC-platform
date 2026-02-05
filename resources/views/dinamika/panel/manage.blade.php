@@ -554,6 +554,58 @@ function editStavka(id, data) {
     } catch (err) {
         console.error('editStavka error:', err);
     } finally {
+        // Make specified fields readonly/disabled and mirror disabled values for form submit
+        try {
+            const readOnlyIds = ['edit_grupa_radova_id','edit_vrsta_radova_id','edit_pozicija_radova_id','edit_sifra_ugovaranja'];
+            // remove previous mirror inputs
+            const form = document.getElementById('editForm');
+            if (form) {
+                form.querySelectorAll('.readonly-mirror').forEach(el => el.remove());
+            }
+
+            readOnlyIds.forEach(function(fid){
+                const el = document.getElementById(fid);
+                if (!el) return;
+                if (el.tagName === 'SELECT' || el.tagName === 'INPUT' && el.type === 'file') {
+                    // disable selects (cannot be readonly). create mirror hidden input so value is submitted
+                    el.disabled = true;
+                    if (form) {
+                        const hidden = document.createElement('input');
+                        hidden.type = 'hidden';
+                        hidden.name = el.name || ('mirror_' + fid);
+                        hidden.value = el.value || '';
+                        hidden.className = 'readonly-mirror';
+                        form.appendChild(hidden);
+                    }
+                } else {
+                    // set readonly for normal inputs/textarea
+                    try { el.readOnly = true; } catch(e){}
+                }
+            });
+
+            // Ensure when modal closes we re-enable and remove mirrors
+            const modalEl = document.getElementById('editStavkaModal');
+            if (modalEl) {
+                modalEl.addEventListener('hidden.bs.modal', function() {
+                    // re-enable elements and remove mirrors
+                    const form = document.getElementById('editForm');
+                    readOnlyIds.forEach(function(fid){
+                        const el = document.getElementById(fid);
+                        if (!el) return;
+                        if (el.tagName === 'SELECT' || el.tagName === 'INPUT' && el.type === 'file') {
+                            el.disabled = false;
+                        } else {
+                            try { el.readOnly = false; } catch(e){}
+                        }
+                    });
+                    if (form) form.querySelectorAll('.readonly-mirror').forEach(el => el.remove());
+                }, { once: true });
+            }
+
+        } catch (e) {
+            console.error('readOnly setup error', e);
+        }
+
         // Always attempt to show modal so user can edit manually
         try { new bootstrap.Modal(document.getElementById('editStavkaModal')).show(); } catch (e) { console.error(e); }
     }
