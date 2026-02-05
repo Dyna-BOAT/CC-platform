@@ -5,11 +5,13 @@
     data-bs-toggle="dropdown" aria-expanded="false">
         <i class="bi bi-bell" style="font-size: 1.3rem;"></i>🔔
         @php
-        $notifications = Auth::user()?->unreadNotifications()->take(5)->get() ?? collect();
+        // show all notifications in dropdown (newest first) and display unread count badge
+        $notifications = Auth::user()?->notifications()->orderBy('created_at', 'desc')->get() ?? collect();
+        $unreadCount = Auth::user()?->unreadNotifications()->count() ?? 0;
         @endphp
-        @if($notifications->count() > 0)
+        @if($unreadCount > 0)
         <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
-            {{ $notifications->count() }}
+            {{ $unreadCount }}
             <span class="visually-hidden">nepročitana obaveštenja</span>
         </span>
         @endif
@@ -17,9 +19,10 @@
 
     <div id="notificationsDropdownMenu" class="dropdown-menu dropdown-menu-end shadow-lg" aria-labelledby="notificationsDropdown"
      style="max-height: 600px; max-width:1000px; overflow-y: auto; padding-left:5px; padding-right:5px;">
-        <h6 class="dropdown-header bg-light fw-bold text-center text-primary">
-            Obaveštenja (poslednjih 5)
-        </h6>
+        <div class="d-flex justify-content-between align-items-center px-3 py-2 bg-light">
+            <h6 class="mb-0 fw-bold text-primary">Obaveštenja</h6>
+            <small class="text-muted">Ukupno: {{ $notifications->count() }} | Nepročitano: {{ $unreadCount }}</small>
+        </div>
 
         @forelse($notifications as $notification)
         <div class="list-group-item list-group-item-action {{ $notification->read_at ? 'bg-light' : 'bg-white' }} p-0">
@@ -124,7 +127,7 @@
             if (!container) return;
             const cRect = container.getBoundingClientRect();
             // set width to container width
-            menu.style.width = Math.max(1000) + 'px';
+            menu.style.width = 1000 + 'px';
             // align right edge of menu to right edge of container
             const rightOffset = window.innerWidth - (cRect.left + cRect.width);
             menu.style.right = rightOffset + 'px';
