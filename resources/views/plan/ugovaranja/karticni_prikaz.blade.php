@@ -44,7 +44,7 @@
                         <label class="form-check-label" for="exportCheck">Preuzmi Excel</label>
                     </div>
                     <button type="submit" class="btn btn-sm btn-warning btn-outline-dark ml-3">Sačuvaj izmene</button>
-                    <a href="{{ route('plan-ugovaranja.template', $project) }}" class="btn btn-sm btn-outline-primary ml-2">Izvoz šablona (Excel)</a>
+                    <!-- <a href="{{ route('plan-ugovaranja.template', $project) }}" class="btn btn-sm btn-outline-primary ml-2">Izvoz šablona (Excel)</a> -->
 
                     <a href="{{ route('plan-ugovaranja.gantt-view', $project) }}" class="btn btn-sm btn-outline-dark ml-2">
                         📊 Gantt prikaz
@@ -61,7 +61,7 @@
                 <table class="table table-bordered align-middle mt-3">
                     <thead class="table-light">
                         <tr>
-                            <th style="width: 50px;">Š.ug.</th>
+                            <th style="width: 50px;">Kod</th>
                             <th style="width: 250px;">Grupa radova</th>
                             <th></th>
                             <th></th>
@@ -122,10 +122,10 @@
                                                 <form action="{{ route('plan-ugovaranja.upload-document', $item->id) }}" method="POST" enctype="multipart/form-data" class="mb-3">
                                                     @csrf
                                                     <input type="hidden" name="type" value="ponuda">
-                                                        <div class="mb-2">
-                                                            <label class="form-label mb-1"><small>Vrednost ponude (RSD)</small></label>
-                                                            <input type="text" inputmode="decimal" name="value" class="form-control form-control-sm localized-number" placeholder="npr. 1.500.000,00" value="{{ $item->vrednost_radova ? number_format($item->vrednost_radova, 2, ',', '.') : '' }}">
-                                                        </div>
+                                                    <div class="mb-2">
+                                                        <label class="form-label mb-1"><small>Vrednost ponude (RSD)</small></label>
+                                                        <input type="number" step="0.01" name="value" class="form-control form-control-sm" placeholder="npr. 1500000.00" value="{{ $item->vrednost_radova }}">
+                                                    </div>
                                                     <div class="input-group">
                                                         <input type="file" name="document" class="form-control" required>
                                                         <button type="submit" class="btn btn-sm btn-warning btn-outline-dark">Sačuvaj</button>
@@ -201,7 +201,7 @@
                                                         <input type="hidden" name="type" value="odobrena_ponuda">
                                                         <div class="mb-2">
                                                             <label class="form-label mb-1"><small>Vrednost odobrene ponude (RSD)</small></label>
-                                                            <input type="text" inputmode="decimal" name="value" class="form-control form-control-sm localized-number" placeholder="npr. 1.500.000,00" value="{{ $item->vrednost_radova ? number_format($item->vrednost_radova, 2, ',', '.') : '' }}">
+                                                            <input type="number" step="0.01" name="value" class="form-control form-control-sm" placeholder="npr. 1500000.00" value="{{ $item->vrednost_radova }}">
                                                         </div>
                                                         <div class="input-group">
                                                             <input type="file" name="document" class="form-control" required>
@@ -259,45 +259,6 @@
                                             </div>
                                         </div>
                                     </div>
-                                
-                                    <script>
-                                    // Localized number helpers for Plan Ugovaranja page
-                                    (function(){
-                                        function parseLocalizedToPlain(val) {
-                                            if (val === null || val === undefined) return '';
-                                            val = String(val).trim();
-                                            if (val === '') return '';
-                                            val = val.replace(/\u00A0/g, '').replace(/\s/g, '');
-                                            val = val.replace(/\./g, '').replace(/,/g, '.');
-                                            val = val.replace(/[^0-9\.\-]/g, '');
-                                            return val;
-                                        }
-                                        function formatPlainToLocalized(val) {
-                                            if (val === null || val === undefined || val === '') return '';
-                                            let n = Number(parseLocalizedToPlain(val));
-                                            if (isNaN(n)) return val;
-                                            return n.toLocaleString('de-DE', {minimumFractionDigits: 2, maximumFractionDigits: 2});
-                                        }
-
-                                        document.addEventListener('DOMContentLoaded', function(){
-                                            // format existing inputs
-                                            document.querySelectorAll('.localized-number').forEach(function(el){
-                                                if (el.value && el.value !== '') el.value = formatPlainToLocalized(el.value);
-                                                el.addEventListener('focus', function(){ el.value = parseLocalizedToPlain(el.value); });
-                                                el.addEventListener('blur', function(){ el.value = formatPlainToLocalized(el.value); });
-                                            });
-
-                                            // Normalize before any form submit on this page
-                                            document.querySelectorAll('form').forEach(function(form){
-                                                form.addEventListener('submit', function(){
-                                                    form.querySelectorAll('.localized-number').forEach(function(i){
-                                                        i.value = parseLocalizedToPlain(i.value);
-                                                    });
-                                                });
-                                            });
-                                        });
-                                    })();
-                                    </script>
                                     <div class="modal-footer">
                                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
                                     </div>

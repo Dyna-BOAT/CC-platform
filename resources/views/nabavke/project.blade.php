@@ -46,6 +46,14 @@
                     $partners = \App\Models\PoslovniPartner::whereIn('tip', ['dobavljac','podizvodjac'])->orderBy('naziv')->get();
                 @endphp
                 <div class="table-scroll-wrapper w-100">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <div>
+                            <button type="button" id="toggleNewPlanRow" class="btn btn-sm btn-outline-primary">Dodaj novu stavku</button>
+                        </div>
+                        <div class="text-muted small">Unesite nove stavke u poslednjem redu nakon što kliknete "Dodaj novu stavku"</div>
+                    </div>
+
+                    <div class="table-scroll-wrapper w-100">
                     <table class="table table-bordered table-striped mb-0">
                         <thead>
                             <tr>
@@ -118,10 +126,10 @@
                             @endforeach
 
                                 <tr class="table-success">
-                                <td><input type="text" name="new[grupa_radova]" class="form-control"></td>
-                                <td><input type="text" name="new[pozicija_predmera]" class="form-control"></td>
-                                <td><input type="text" name="new[jedinica_mere]" class="form-control"></td>
-                                <td><input type="text" inputmode="decimal" name="new[proverene_kolicine]" class="form-control localized-number"></td>
+                                      <td><input type="text" name="new[grupa_radova]" class="form-control"></td>
+                                      <td><input type="text" name="new[pozicija_predmera]" class="form-control"></td>
+                                      <td><input type="text" name="new[jedinica_mere]" class="form-control"></td>
+                                      <td><input type="text" inputmode="decimal" name="new[proverene_kolicine]" class="form-control localized-number"></td>
                                 <td><input type="date" name="new[datum_isporuke]" class="form-control"></td>
                                 <td><input type="date" name="new[datum_ugovaranja]" class="form-control"></td>
                                 <td>
@@ -314,6 +322,21 @@ td, th {
                 });
             });
         });
+
+        // Toggle new plan row visibility
+        const toggleBtn = document.getElementById('toggleNewPlanRow');
+        const newRow = document.getElementById('newPlanRow');
+        if (toggleBtn && newRow) {
+            toggleBtn.addEventListener('click', function(){
+                newRow.classList.toggle('d-none');
+                toggleBtn.textContent = newRow.classList.contains('d-none') ? 'Dodaj novu stavku' : 'Sakrij novi red';
+                if (!newRow.classList.contains('d-none')) {
+                    // focus first input in new row
+                    const first = newRow.querySelector('input, select, textarea');
+                    if (first) first.focus();
+                }
+            });
+        }
     });
 </script>
 @endsection
