@@ -118,35 +118,35 @@
     </div>
 </div>
     <script>
-    document.addEventListener('DOMContentLoaded', function(){
-        const menu = document.getElementById('notificationsDropdownMenu');
-        if (!menu) return;
+    // document.addEventListener('DOMContentLoaded', function(){
+    //     const menu = document.getElementById('notificationsDropdownMenu');
+    //     if (!menu) return;
 
-        function alignMenuToContainer(){
-            const container = document.querySelector('.container') || document.querySelector('.container-fluid');
-            if (!container) return;
-            const cRect = container.getBoundingClientRect();
-            // set width to container width
-            menu.style.width = 1000 + 'px';
-            // align right edge of menu to right edge of container
-            const rightOffset = window.innerWidth - (cRect.left + cRect.width);
-            menu.style.right = rightOffset + 'px';
-            // ensure left auto so right takes effect
-            menu.style.left = 'auto';
-            // make menu positioned fixed so it aligns to viewport
-            menu.style.position = 'fixed';
-            // keep same max-height
-            menu.style.maxHeight = '600px';
-            menu.style.overflowY = 'auto';
-        }
+    //     function alignMenuToContainer(){
+    //         const container = document.querySelector('.container') || document.querySelector('.container-fluid');
+    //         if (!container) return;
+    //         const cRect = container.getBoundingClientRect();
+    //         // set width to container width
+    //         menu.style.width = 1000 + 'px';
+    //         // align right edge of menu to right edge of container
+    //         const rightOffset = window.innerWidth - (cRect.left + cRect.width);
+    //         menu.style.right = rightOffset + 'px';
+    //         // ensure left auto so right takes effect
+    //         menu.style.left = 'auto';
+    //         // make menu positioned fixed so it aligns to viewport
+    //         menu.style.position = 'fixed';
+    //         // keep same max-height
+    //         menu.style.maxHeight = '600px';
+    //         menu.style.overflowY = 'auto';
+    //     }
 
-        // Align on load and resize
-        alignMenuToContainer();
-        window.addEventListener('resize', function(){ alignMenuToContainer(); });
-        // Also align when dropdown is shown (in case of DOM changes)
-        const toggle = document.getElementById('notificationsDropdown');
-        if (toggle) {
-            toggle.addEventListener('shown.bs.dropdown', alignMenuToContainer);
-        }
-    });
+    //     // Align on load and resize
+    //     alignMenuToContainer();
+    //     window.addEventListener('resize', function(){ alignMenuToContainer(); });
+    //     // Also align when dropdown is shown (in case of DOM changes)
+    //     const toggle = document.getElementById('notificationsDropdown');
+    //     if (toggle) {
+    //         toggle.addEventListener('shown.bs.dropdown', alignMenuToContainer);
+    //     }
+    // });
     </script>
