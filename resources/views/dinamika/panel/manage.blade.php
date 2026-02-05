@@ -412,6 +412,68 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 
+    // Kategorije data for dynamic selects
+    const vrsteData = {!! json_encode($vrste->map(function($v){ return ['id'=>$v->id,'grupa_radova_id'=>$v->grupa_radova_id,'sifra'=>$v->sifra,'naziv'=>$v->naziv]; })) !!};
+    const pozicijeData = {!! json_encode($pozicije->map(function($p){ return ['id'=>$p->id,'vrsta_radova_id'=>$p->vrsta_radova_id,'sifra'=>$p->sifra,'naziv'=>$p->naziv]; })) !!};
+
+    function populateVrste(prefix, selectedId) {
+        const sel = document.getElementById(prefix + 'vrsta_radova_id');
+        const grupaId = document.getElementById(prefix + 'grupa_radova_id').value || '';
+        if (!sel) return;
+        sel.innerHTML = '<option value="">Izaberi vrstu...</option>';
+        vrsteData.forEach(function(v) {
+            if (!grupaId || String(v.grupa_radova_id) === String(grupaId)) {
+                const opt = document.createElement('option');
+                opt.value = v.id;
+                opt.text = v.sifra + ' - ' + v.naziv;
+                if (selectedId && String(selectedId) === String(v.id)) opt.selected = true;
+                sel.appendChild(opt);
+            }
+        });
+        // trigger change to populate pozicije
+        const evt = new Event('change'); sel.dispatchEvent(evt);
+    }
+
+    function populatePozicije(prefix, selectedId) {
+        const sel = document.getElementById(prefix + 'pozicija_radova_id');
+        const vrstaId = document.getElementById(prefix + 'vrsta_radova_id').value || '';
+        if (!sel) return;
+        sel.innerHTML = '<option value="">Izaberi poziciju...</option>';
+        pozicijeData.forEach(function(p) {
+            if (!vrstaId || String(p.vrsta_radova_id) === String(vrstaId)) {
+                const opt = document.createElement('option');
+                opt.value = p.id;
+                opt.text = p.sifra + ' - ' + p.naziv;
+                if (selectedId && String(selectedId) === String(p.id)) opt.selected = true;
+                sel.appendChild(opt);
+            }
+        });
+    }
+
+    // Attach change handlers for add form (no prefix)
+    const addGrupa = document.getElementById('grupa_radova_id');
+    if (addGrupa) {
+        addGrupa.addEventListener('change', function() { populateVrste('', null); });
+    }
+    const addVrsta = document.getElementById('vrsta_radova_id');
+    if (addVrsta) {
+        addVrsta.addEventListener('change', function() { populatePozicije('', null); });
+    }
+
+    // Attach change handlers for edit form (prefix = 'edit_')
+    const editGrupa = document.getElementById('edit_grupa_radova_id');
+    if (editGrupa) {
+        editGrupa.addEventListener('change', function() { populateVrste('edit_', null); });
+    }
+    const editVrsta = document.getElementById('edit_vrsta_radova_id');
+    if (editVrsta) {
+        editVrsta.addEventListener('change', function() { populatePozicije('edit_', null); });
+    }
+
+    // Initialize add form lists
+    if (document.getElementById('grupa_radova_id')) populateVrste('', null);
+    if (document.getElementById('vrsta_radova_id')) populatePozicije('', null);
+
     // Ensure forms normalize localized inputs before submit
     // Add form inside add modal
     const addForm = document.querySelector('#addStavkaModal form');
@@ -462,8 +524,10 @@ function editStavka(id, data) {
     // Populate form fields
     document.getElementById('edit_sifra_ugovaranja').value = data.sifra_ugovaranja || '';
     document.getElementById('edit_grupa_radova_id').value = data.grupa_radova_id || '';
-    document.getElementById('edit_vrsta_radova_id').value = data.vrsta_radova_id || '';
-    document.getElementById('edit_pozicija_radova_id').value = data.pozicija_radova_id || '';
+    // Populate vrste based on selected grupa and set current selection
+    populateVrste('edit_', data.vrsta_radova_id);
+    // Populate pozicije based on selected vrsta and set current selection
+    populatePozicije('edit_', data.pozicija_radova_id);
     document.getElementById('edit_podpozicija_radova_id').value = data.podpozicija_radova_id || '';
     document.getElementById('edit_opis_radova').value = data.opis_radova || '';
     document.getElementById('edit_napomene').value = data.napomene || '';
