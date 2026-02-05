@@ -225,6 +225,8 @@ class DinamikaIzvodjenjaController extends Controller
                 } else {
                     PlanUgovaranja::create([
                         'project_id' => $item->project_id,
+                        'sifra' => $item->sifra,
+                        'sifra_ugovaranja' => $item->sifra_ugovaranja,
                         'grupa_radova_id' => $item->grupa_radova_id,
                         'vrsta_radova_id' => $item->vrsta_radova_id,
                         'pozicija_radova_id' => $item->pozicija_radova_id,
