@@ -3,7 +3,7 @@
     <input type="text" name="items[{{ $index }}][plan_id]" value="{{ $item->id }}" hidden />
     <td rowspan="4" class="text-center align-middle">{{ $item->sifra_ugovaranja }}</td>
     <td>
-        <small>Grupa radova</small>
+        <small>Grupa radova {{ $item->sifra_ugovaranja}}</small>
         <input type="text" name="items[{{ $index }}][grupa_radova]" class="form-control form-control-sm" 
         value="{{ $item->grupaRadova->naziv ?? '' }}" disabled>
     </td>
