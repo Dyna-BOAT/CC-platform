@@ -1,5 +1,4 @@
 @extends('layouts.app')
-<x-guest-layout>
     @section('content')
     <div>
          <a class="navbar-brand" href="{{ url('/') }}"  style="margin:0 auto";>
@@ -71,4 +70,3 @@
         </div>
     </div>
     @endsection
-</x-guest-layout>
