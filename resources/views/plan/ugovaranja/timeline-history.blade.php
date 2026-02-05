@@ -95,10 +95,11 @@
                                             $prevTrajanje = ($prevPocetakDate && $prevKrajDate) ? $prevKrajDate->diffInDays($prevPocetakDate) : null;
                                             
                                             if ($pocetakDate && $prevPocetakDate) {
-                                                $diffPocetak = $pocetakDate->diffInDays($prevPocetakDate, false);
+                                                // compute signed difference as (previous -> current): positive = moved later, negative = moved earlier
+                                                $diffPocetak = $prevPocetakDate->diffInDays($pocetakDate, false);
                                             }
                                             if ($krajDate && $prevKrajDate) {
-                                                $diffKraj = $krajDate->diffInDays($prevKrajDate, false);
+                                                $diffKraj = $prevKrajDate->diffInDays($krajDate, false);
                                             }
                                             if ($trajanje !== null && $prevTrajanje !== null) {
                                                 $diffTrajanje = $trajanje - $prevTrajanje;
