@@ -115,9 +115,14 @@
                                             @if($item['pocetak_ir'])
                                                 <strong>{{ $pocetakDate->format('d.m.Y') }}</strong>
                                                 @if($diffPocetak !== null)
-                                                    <br><small class="text-{{ $diffPocetak > 0 ? 'danger' : ($diffPocetak < 0 ? 'success' : 'muted') }}">
-                                                        {{ $diffPocetak > 0 ? '+' : '' }}{{ $diffPocetak }} dana
-                                                    </small>
+                                                    <br>
+                                                    @if($diffPocetak < 0)
+                                                        <small class="text-success">Pomeren ranije za {{ abs($diffPocetak) }} dana</small>
+                                                    @elseif($diffPocetak > 0)
+                                                        <small class="text-danger">Pomeren kasnije za {{ $diffPocetak }} dana</small>
+                                                    @else
+                                                        <small class="text-muted">Bez promene</small>
+                                                    @endif
                                                 @endif
                                             @else
                                                 <span class="text-muted">-</span>
@@ -127,9 +132,14 @@
                                             @if($item['kraj_ir'])
                                                 <strong>{{ $krajDate->format('d.m.Y') }}</strong>
                                                 @if($diffKraj !== null)
-                                                    <br><small class="text-{{ $diffKraj > 0 ? 'danger' : ($diffKraj < 0 ? 'success' : 'muted') }}">
-                                                        {{ $diffKraj > 0 ? '+' : '' }}{{ $diffKraj }} dana
-                                                    </small>
+                                                    <br>
+                                                    @if($diffKraj < 0)
+                                                        <small class="text-success">Pomeren ranije za {{ abs($diffKraj) }} dana</small>
+                                                    @elseif($diffKraj > 0)
+                                                        <small class="text-danger">Pomeren kasnije za {{ $diffKraj }} dana</small>
+                                                    @else
+                                                        <small class="text-muted">Bez promene</small>
+                                                    @endif
                                                 @endif
                                             @else
                                                 <span class="text-muted">-</span>
@@ -144,9 +154,13 @@
                                         </td>
                                         <td>
                                             @if($diffTrajanje !== null)
-                                                <span class="badge badge-{{ $diffTrajanje > 0 ? 'danger' : ($diffTrajanje < 0 ? 'success' : 'secondary') }}">
-                                                    {{ $diffTrajanje > 0 ? '+' : '' }}{{ $diffTrajanje }} dana
-                                                </span>
+                                                @if($diffTrajanje < 0)
+                                                    <span class="badge badge-success">Skraćeno za {{ abs($diffTrajanje) }} dana</span>
+                                                @elseif($diffTrajanje > 0)
+                                                    <span class="badge badge-danger">Produženo za {{ $diffTrajanje }} dana</span>
+                                                @else
+                                                    <span class="badge badge-secondary">Bez promene</span>
+                                                @endif
                                             @else
                                                 <span class="text-muted">-</span>
                                             @endif
