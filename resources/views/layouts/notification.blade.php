@@ -18,7 +18,7 @@
     </a>
 
     <div id="notificationsDropdownMenu" class="dropdown-menu dropdown-menu-end shadow-lg" aria-labelledby="notificationsDropdown"
-     style="max-height: 600px  ;min-width:350px; max-width:1000px; overflow-y: auto; padding-left:5px; padding-right:5px;">
+     style="max-height: 600px; width:750px; overflow-y: auto; padding-left:5px; padding-right:5px;">
         <div class="d-flex justify-content-between align-items-center px-3 py-2 bg-light">
             <h6 class="mb-0 fw-bold text-primary">Obaveštenja</h6>
             <small class="text-muted">Ukupno: {{ $notifications->count() }} | Nepročitano: {{ $unreadCount }}</small>
