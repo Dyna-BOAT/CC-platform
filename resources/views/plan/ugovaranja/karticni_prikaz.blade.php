@@ -61,7 +61,7 @@
                 <table class="table table-bordered align-middle mt-3">
                     <thead class="table-light">
                         <tr>
-                            <th style="width: 50px;">R.br.</th>
+                            <th style="width: 50px;">sifra_ugovaranja</th>
                             <th style="width: 250px;">Grupa radova</th>
                             <th></th>
                             <th></th>
