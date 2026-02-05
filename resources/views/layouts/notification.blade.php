@@ -16,7 +16,7 @@
     </a>
 
     <div id="notificationsDropdownMenu" class="dropdown-menu dropdown-menu-end shadow-lg" aria-labelledby="notificationsDropdown"
-     style="max-height: 600px; overflow-y: auto; padding-left:5px; padding-right:5px;">
+     style="max-height: 600px; max-width:1000px; overflow-y: auto; padding-left:5px; padding-right:5px;">
         <h6 class="dropdown-header bg-light fw-bold text-center text-primary">
             Obaveštenja (poslednjih 5)
         </h6>
