@@ -27,8 +27,16 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
         
         if (empty($row['sifra'])) return null;
 
-        // Get sifra_ugovaranja from first column (if exists)
+        // Get sifra_ugovaranja from first column (if exists) and normalize it
         $sifra_ugovaranja = $row['sifra_ugovaranja'] ?? null;
+        if (is_string($sifra_ugovaranja)) {
+            $sifra_ugovaranja = trim($sifra_ugovaranja);
+            // remove trailing dots and spaces (e.g. "1.3.0.")
+            $sifra_ugovaranja = rtrim($sifra_ugovaranja, ". \t\n\r");
+            // collapse multiple internal whitespace
+            $sifra_ugovaranja = preg_replace('/\s+/', ' ', $sifra_ugovaranja);
+            if ($sifra_ugovaranja === '') $sifra_ugovaranja = null;
+        }
 
         // Use 'sifra' (second column) to find kategorije
         // Try to find in order: Podpozicija -> Pozicija -> Vrsta -> Grupa
