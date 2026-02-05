@@ -6,7 +6,7 @@ use App\Imports\DinamikaIzvodjenjaImport;
 use App\Models\DinamikaIzvodjenja;
 use App\Models\PlanUgovaranja;
 use App\Models\Project;
-use App\Services\GoogleDriveService;
+use App\Http\Adapter\TenderStorage;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -129,17 +129,13 @@ class DinamikaIzvodjenjaController extends Controller
         // Kreiraj naziv fajla sa verzijom
         $fileName = "Dinamika_V{$novaVerzija}_" . now()->format('Y-m-d') . "_" . $originalFileName;
         
-        // Upload na Google Drive
-        $googleDriveService = app(GoogleDriveService::class);
+        // Upload na Google Drive via TenderStorage adapter
+        $tenderStorage = new TenderStorage();
         $folderPath = "4.0 Izvođenje/4.07 Dinamički planovi/4.07.3 Importi za plan ugovaranja";
-        
+
         try {
-            $fileId = $googleDriveService->uploadFile(
-                $uploadedFile->getRealPath(),
-                $fileName,
-                $uploadedFile->getMimeType(),
-                $folderPath
-            );
+            $uploaded = $tenderStorage->uploadFile($folderPath, $uploadedFile);
+            $fileId = $uploaded['file_id'] ?? null;
         } catch (\Exception $e) {
             return redirect()->back()->with('error', 'Greška pri uploadovanju fajla na Google Drive: ' . $e->getMessage());
         }
