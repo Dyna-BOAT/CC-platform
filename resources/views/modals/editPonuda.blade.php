@@ -42,7 +42,7 @@
 
                     <div class="col-md-6">
                         <label for="vrednost_radova_{{ $ponuda->id }}" class="form-label">Vrednost radova</label>
-                        <input type="number" name="vrednost_radova" id="vrednost_radova_{{ $ponuda->id }}" class="form-control" value="{{ $ponuda->vrednost_radova }}">
+                        <input type="text" inputmode="decimal" name="vrednost_radova" id="vrednost_radova_{{ $ponuda->id }}" class="form-control localized-number" value="{{ $ponuda->vrednost_radova ? number_format($ponuda->vrednost_radova, 2, ',', '.') : '' }}">
                     </div>
 
                     <div class="col-md-6">
