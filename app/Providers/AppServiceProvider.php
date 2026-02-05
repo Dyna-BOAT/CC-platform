@@ -13,6 +13,7 @@ use Google\Client as GoogleClient;
 use Google\Service\Drive as GoogleServiceDrive;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\View;
+use Illuminate\Support\Facades\Blade;
 
 /**
  * @property-read \Illuminate\Notifications\DatabaseNotificationCollection|\Illuminate\Notifications\DatabaseNotification[] $notifications
@@ -65,6 +66,11 @@ class AppServiceProvider extends ServiceProvider
 
                 $view->with('userNotifications', $notifications);
             }
+        });
+
+        // Blade directive to format numbers as 1.234.567,89
+        Blade::directive('money', function ($expression) {
+            return "<?php echo is_null($expression) ? '' : number_format($expression, 2, ',', '.'); ?>";
         });
     }
 }

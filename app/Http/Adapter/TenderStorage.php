@@ -85,14 +85,27 @@ class TenderStorage
                 'data' => file_get_contents($file->getRealPath()),
                 'mimeType' => $file->getMimeType(),
                 'uploadType' => 'multipart',
-                'fields' => 'id, name',
+                'fields' => 'id, name, webViewLink',
             ]
         );
+
+        // Make file accessible to anyone with link
+        try {
+            $permission = new \Google\Service\Drive\Permission([
+                'type' => 'anyone',
+                'role' => 'reader',
+            ]);
+            $service->permissions->create($uploadedFile->id, $permission);
+        } catch (\Exception $e) {
+            // don't fail the upload if permission change fails
+            \Log::warning('Failed to set public permission on tender file: ' . $e->getMessage());
+        }
 
         return [
             'file_id' => $uploadedFile->id,
             'name' => $uploadedFile->name,
-            'folder_id' => $folderId
+            'folder_id' => $folderId,
+            'webViewLink' => $uploadedFile->webViewLink ?? null,
         ];
     }
 
@@ -124,14 +137,26 @@ class TenderStorage
                     'data' => file_get_contents($realPath),
                     'mimeType' => $file->getMimeType(),
                     'uploadType' => 'multipart',
-                    'fields' => 'id, name',
+                    'fields' => 'id, name, webViewLink',
                 ]
             );
+
+            // set public permission
+            try {
+                $permission = new \Google\Service\Drive\Permission([
+                    'type' => 'anyone',
+                    'role' => 'reader',
+                ]);
+                $service->permissions->create($uploadedFile->id, $permission);
+            } catch (\Exception $e) {
+                \Log::warning('Failed to set public permission on tender file (batch): ' . $e->getMessage());
+            }
 
             $uploaded[] = [
                 'file_id' => $uploadedFile->id,
                 'name' => $uploadedFile->name,
-                'folder_id' => $folderId
+                'folder_id' => $folderId,
+                'webViewLink' => $uploadedFile->webViewLink ?? null,
             ];
         }
 

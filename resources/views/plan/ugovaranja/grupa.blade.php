@@ -1,7 +1,7 @@
 <tr class="card-row grupaRadovaContainer" data-grupa="{{ strtolower($item->grupaRadova->naziv ?? '') }}" data-kooperant="{{ strtolower($item->kooperant ?? '') }}" data-status="{{ strtolower($item->status ?? 'nije_ugovoreno') }}">
     <input type="text" name="project_id" value="{{ $project->id }}" hidden />
     <input type="text" name="items[{{ $index }}][plan_id]" value="{{ $item->id }}" hidden />
-    <td rowspan="4" class="text-center align-middle">{{ $item->id }}</td>
+    <td rowspan="4" class="text-center align-middle">{{ $item->sifra_ugovaranja }}</td>
     <td>
         <small>Grupa radova</small>
         <input type="text" name="items[{{ $index }}][grupa_radova]" class="form-control form-control-sm" 
@@ -22,10 +22,10 @@
             <input type="text" name="items[{{ $index }}][opis_radova]" class="form-control form-control-sm" 
             value="{{ $item->opis_radova ?? '' }}" disabled>
         </td>
-        <td>
+        <!-- <td>
             <small>Šifra</small>
             <input type="text" name="items[{{ $index }}][sifra]" class="form-control form-control-sm" value="{{ $item->sifra ?? '' }}">
-        </td>
+        </td> -->
         <!-- <td>
             <small>Vrsta obračuna</small>
             <input type="text" name="items[{{ $index }}][vrsta_obracuna]" class="form-control form-control-sm" value="{{ $item->vrsta_obracuna ?? '' }}">
@@ -84,10 +84,10 @@
             <small>Potpisivanje ugovora</small>
             <input type="date" name="items[{{ $index }}][potpisivanje_ugovora]" value="{{ $item->potpisivanje_ugovora }}" class="form-control form-control-sm">
         </td>
-        <td>
+        <!-- <td>
             <small>Šifra ugovaranja</small>
             <input type="text" name="items[{{ $index }}][sifra_ugovaranja]" class="form-control form-control-sm" value="{{ $item->sifra_ugovaranja ?? '' }}">
-        </td>
+        </td> -->
         <td>
             <small>Vrednost radova</small>
             <input type="number" name="items[{{ $index }}][vrednost_radova]" value="{{ $item->vrednost_radova }}" class="form-control form-control-sm">
