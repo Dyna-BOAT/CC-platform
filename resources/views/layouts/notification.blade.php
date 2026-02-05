@@ -15,7 +15,7 @@
         @endif
     </a>
 
-    <div class="dropdown-menu dropdown-menu-end shadow-lg" aria-labelledby="notificationsDropdown" style="min-width: 420px; max-height: 600px; overflow-y: auto; padding-left:5px; padding-right:5px;">
+    <div id="notificationsDropdownMenu" class="dropdown-menu dropdown-menu-end shadow-lg" aria-labelledby="notificationsDropdown" style="max-height: 600px; overflow-y: auto; padding-left:5px; padding-right:5px;">
         <h6 class="dropdown-header bg-light fw-bold text-center text-primary">
             Obaveštenja (poslednjih 5)
         </h6>
@@ -113,3 +113,36 @@
         </a>
     </div>
 </div>
+    <script>
+    document.addEventListener('DOMContentLoaded', function(){
+        const menu = document.getElementById('notificationsDropdownMenu');
+        if (!menu) return;
+
+        function alignMenuToContainer(){
+            const container = document.querySelector('.container') || document.querySelector('.container-fluid');
+            if (!container) return;
+            const cRect = container.getBoundingClientRect();
+            // set width to container width
+            menu.style.width = Math.max(300, Math.floor(cRect.width)) + 'px';
+            // align right edge of menu to right edge of container
+            const rightOffset = window.innerWidth - (cRect.left + cRect.width);
+            menu.style.right = rightOffset + 'px';
+            // ensure left auto so right takes effect
+            menu.style.left = 'auto';
+            // make menu positioned fixed so it aligns to viewport
+            menu.style.position = 'fixed';
+            // keep same max-height
+            menu.style.maxHeight = '600px';
+            menu.style.overflowY = 'auto';
+        }
+
+        // Align on load and resize
+        alignMenuToContainer();
+        window.addEventListener('resize', function(){ alignMenuToContainer(); });
+        // Also align when dropdown is shown (in case of DOM changes)
+        const toggle = document.getElementById('notificationsDropdown');
+        if (toggle) {
+            toggle.addEventListener('shown.bs.dropdown', alignMenuToContainer);
+        }
+    });
+    </script>
