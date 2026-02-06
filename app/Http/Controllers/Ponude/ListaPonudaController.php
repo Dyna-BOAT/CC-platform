@@ -161,7 +161,7 @@ class ListaPonudaController extends Controller
     }
     public function sendUpite(Request $request, $tenderId)
     {
-        dd($request);
+        // dd($request);
         $partnerEmails = [];
 
         // Osiguraj da je partner_emails uvek array
