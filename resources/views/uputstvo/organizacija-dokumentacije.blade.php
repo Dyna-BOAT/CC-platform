@@ -173,26 +173,45 @@
                                     <div class="mt-3">
                                         <h6 class="mb-2"><i class="bi bi-download"></i> Šabloni i obrasci</h6>
                                         <ul class="list-group">
-                                            <li class="list-group-item">
-                                                <a href="{{ asset('storage/sabloniIzvodjenje/' . rawurlencode('Propratno pismo primer.docx')) }}" download="Propratno pismo primer.docx" class="text-decoration-none">
-                                                    <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Propratno pismo primer.docx
-                                                </a>
-                                            </li>
-                                            <li class="list-group-item">
-                                                <a href="{{ asset('storage/sabloniIzvodjenje/izvestaji') }}" target="_blank" class="text-decoration-none">
-                                                    <i class="bi bi-folder2-open me-2"></i> Izveštaji (folder)
-                                                </a>
-                                            </li>
-                                            <li class="list-group-item">
-                                                <a href="{{ asset('storage/sabloniIzvodjenje/cekListaGradilista') }}" target="_blank" class="text-decoration-none">
-                                                    <i class="bi bi-folder2-open me-2"></i> Ček lista gradilišta (folder)
-                                                </a>
-                                            </li>
-                                            <li class="list-group-item">
-                                                <a href="{{ asset('storage/sabloniIzvodjenje/kontrolaKvaliteta') }}" target="_blank" class="text-decoration-none">
-                                                    <i class="bi bi-folder2-open me-2"></i> Kontrola kvaliteta (folder)
-                                                </a>
-                                            </li>
+                                            @if(!empty($rootFiles))
+                                                @foreach($rootFiles as $f)
+                                                    <li class="list-group-item">
+                                                        <a href="{{ route('uputstvo.template.download', ['path' => rawurlencode($f['relative'])]) }}" class="text-decoration-none">
+                                                            <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — {{ $f['name'] }}
+                                                        </a>
+                                                    </li>
+                                                @endforeach
+                                            @endif
+
+                                            @if(!empty($groupedFiles['izvestaji']))
+                                                @foreach($groupedFiles['izvestaji'] as $f)
+                                                    <li class="list-group-item">
+                                                        <a href="{{ route('uputstvo.template.download', ['path' => rawurlencode('izvestaji/' . $f['relative'])]) }}" class="text-decoration-none">
+                                                            <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — {{ $f['name'] }}
+                                                        </a>
+                                                    </li>
+                                                @endforeach
+                                            @endif
+
+                                            @if(!empty($groupedFiles['cekListaGradilista']))
+                                                @foreach($groupedFiles['cekListaGradilista'] as $f)
+                                                    <li class="list-group-item">
+                                                        <a href="{{ route('uputstvo.template.download', ['path' => rawurlencode('cekListaGradilista/' . $f['relative'])]) }}" class="text-decoration-none">
+                                                            <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — {{ $f['name'] }}
+                                                        </a>
+                                                    </li>
+                                                @endforeach
+                                            @endif
+
+                                            @if(!empty($groupedFiles['kontrolaKvaliteta']))
+                                                @foreach($groupedFiles['kontrolaKvaliteta'] as $f)
+                                                    <li class="list-group-item">
+                                                        <a href="{{ route('uputstvo.template.download', ['path' => rawurlencode('kontrolaKvaliteta/' . $f['relative'])]) }}" class="text-decoration-none">
+                                                            <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — {{ $f['name'] }}
+                                                        </a>
+                                                    </li>
+                                                @endforeach
+                                            @endif
                                         </ul>
                                     </div>
                                 </div>
