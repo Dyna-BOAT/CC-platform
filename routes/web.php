@@ -84,14 +84,14 @@ Route::post('/google/auth/{project}', [GoogleAuthController::class, 'redirectTen
 // Google OAuth za korisnika
  
     // Prebacuje korisnika na Google
-    Route::get('/google/redirect-user', [GoogleAuthController::class, 'redirectUser'])
-        ->name('google.redirectUser');
+    // Route::get('/google/redirect-user', [GoogleAuthController::class, 'redirectUser'])
+    //     ->name('google.redirectUser');
 
     // Callback ruta od Google
     Route::get('/google/callback-user', [GoogleAuthController::class, 'callbackUser'])
         ->name('google.callbackUser');
  
-// Route::get('/google/redirect-user', [GoogleAuthController::class, 'redirectUser'])->name('google.redirectUser');
+Route::get('/google/redirect-user', [GoogleAuthController::class, 'redirectUser'])->name('google.redirectUser');
 // Route::get('/google/callback-user', [GoogleAuthController::class, 'callbackUser'])->name('google.callbackUser');
 
 
