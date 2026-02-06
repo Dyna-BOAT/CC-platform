@@ -3,8 +3,8 @@
 namespace App\Http\Controllers;
 
 use Google_Client;
-// use Google_Service_Drive;
 use Google\Service\Drive as Google_Service_Drive;
+use Google_Service_Gmail;
 use App\Models\Project;
 use App\Models\ProjectFolder;
 use App\Models\StructureFolder;
@@ -12,10 +12,6 @@ use App\Models\Tender;
 use App\Models\User;
 use Carbon\Carbon;
 use Exception;
-use Google\Service\Drive;
-use Google\Service\ServiceControl\Auth;
-use Google_Service_Gmail;
-use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth as FacadesAuth;
 use Illuminate\Support\Facades\Cache;
@@ -24,14 +20,81 @@ use Illuminate\Support\Facades\Log;
 
 class GoogleAuthController extends Controller
 {
-     public function authorizeProject(Project $project)
+    // ===========================
+    // User Google OAuth
+    // ===========================
+    public function redirectUser()
+    {
+        $client = new Google_Client();
+        $client->setClientId(config('services.google.client_id'));
+        $client->setClientSecret(config('services.google.client_secret'));
+        $client->setRedirectUri(route('google.callbackUser'));
+        $client->addScope('https://www.googleapis.com/auth/gmail.send');
+        $client->setAccessType('offline'); // da dobije refresh token
+        $client->setPrompt('consent');
+
+        $userId = FacadesAuth::id();
+        if ($userId) {
+            $client->setState($userId);
+        }
+
+        return redirect()->away($client->createAuthUrl());
+    }
+
+    public function callbackUser(Request $request)
+    {
+        Log::info('google.callbackUser.request', ['query' => $request->query()]);
+
+        $client = new Google_Client();
+        $client->setClientId(config('services.google.client_id'));
+        $client->setClientSecret(config('services.google.client_secret'));
+        $client->setRedirectUri(route('google.callbackUser'));
+
+        $code = $request->get('code');
+
+        if (!$code) {
+            return redirect()->route('login')->with('error', 'Google auth nije uspeo: nema koda.');
+        }
+
+        try {
+            $token = $client->fetchAccessTokenWithAuthCode($code);
+        } catch (Exception $e) {
+            Log::error('google.callbackUser.fetch_error', ['exception' => $e->getMessage()]);
+            return redirect()->route('login')->with('error', 'Google auth failed during token fetch.');
+        }
+
+        if (isset($token['error'])) {
+            return redirect()->route('login')->with('error', 'Google auth failed: ' . ($token['error_description'] ?? ''));
+        }
+
+        $user = FacadesAuth::user();
+        if (!$user && $state = $request->get('state')) {
+            $user = User::find($state);
+        }
+
+        if (!$user) {
+            return redirect()->route('login')->with('error', 'Korisnik nije prijavljen.');
+        }
+
+        $user->google_access_token = $token['access_token'] ?? $user->google_access_token;
+        $user->google_refresh_token = $token['refresh_token'] ?? $user->google_refresh_token;
+        $user->google_token_expires_at = Carbon::now()->addSeconds($token['expires_in'] ?? 3600);
+        $user->save();
+
+        return redirect()->route('profile.edit')->with('success', 'Google nalog uspešno povezan.');
+    }
+
+    // ===========================
+    // Project Google OAuth
+    // ===========================
+    public function authorizeProject(Project $project)
     {
         $client = new Google_Client();
         $client->setClientId($project->google_client_id);
         $client->setClientSecret($project->google_client_secret);
         $client->setRedirectUri(route('google.project.callback', $project));
-        $client->setAccessType('offline');  // traži refresh token
-        $client->setPrompt('consent');      // forsira refresh token svaki put
+        $client->setAccessType('offline');
+        $client->setPrompt('consent');
         $client->addScope(Google_Service_Drive::DRIVE);
 
         return redirect()->away($client->createAuthUrl());
@@ -50,12 +113,10 @@ class GoogleAuthController extends Controller
         }
 
         $token = $client->fetchAccessTokenWithAuthCode($code);
-
         if (isset($token['error'])) {
             return redirect()->route('projects.index')->with('error', $token['error_description'] ?? 'Greška pri dobijanju tokena.');
         }
 
-        // Upis tokena u bazu
         $project->google_access_token = $token['access_token'];
         $project->google_refresh_token = $token['refresh_token'] ?? $project->google_refresh_token;
         $project->google_token_expires_at = now()->addSeconds($token['expires_in'] ?? 3600);
@@ -63,188 +124,16 @@ class GoogleAuthController extends Controller
 
         return redirect()->route('projects.index')->with('success', 'Projekat uspešno autorizovan na Google Drive.');
     }
-    public function redirectUser()
-    {
-        $client = new Google_Client();
-        $client->setClientId(config('services.google.client_id')); // ili iz .env
-        $client->setClientSecret(config('services.google.client_secret'));
-        // Redirect URI must match a real route; use google.callbackUser
-        $client->setRedirectUri(route('google.callbackUser'));
-        $client->addScope('https://www.googleapis.com/auth/gmail.send');
-        $client->setAccessType('offline'); // da dobije refresh token
-        $client->setPrompt('consent');
 
-        // Pass the current user id in state so the callback can re-associate
-        $userId = FacadesAuth::id();
-        if ($userId) {
-            $client->setState($userId);
-        }
-
-        return redirect($client->createAuthUrl());
-    }
-
-    public function callbackUser(Request $request)
-    {
-        Log::info($request->all());
-        $client = new Google_Client();
-        $client->setClientId(config('services.google.client_id'));
-        $client->setClientSecret(config('services.google.client_secret'));
-        $client->setRedirectUri(route('google.callbackUser'));
-
-        $code = $request->get('code');
-
-        // Log incoming callback for diagnostics (no secrets logged)
-        Log::info('google.callbackUser.request', [
-            'query' => $request->query(),
-            'route' => url()->current(),
-        ]);
-
-        $token = null;
-        try {
-            $token = $client->fetchAccessTokenWithAuthCode($code);
-        } catch (Exception $e) {
-            Log::error('google.callbackUser.fetch_error', ['exception' => $e->getMessage()]);
-            return redirect()->route('login')->with('error', 'Google auth failed during token fetch.');
-        }
-
-        Log::info('google.callbackUser.token', [
-            'token_keys' => $token ? array_keys($token) : null,
-        ]);
-
-        if (isset($token['error'])) {
-            Log::warning('google.callbackUser.token_error', ['token_error' => $token]);
-            return redirect()->route('login')->with('error', 'Google auth failed.');
-        }
-
-        // Try to get the currently authenticated user; if none, fall back to state (user id)
-        $user = FacadesAuth::user();
-        if (!$user) {
-            $state = $request->get('state');
-            if ($state) {
-                $user = User::find($state);
-            }
-        }
-
-        if (!$user) {
-            Log::warning('google.callbackUser.no_user', ['state' => $request->get('state')]);
-            return redirect()->route('login')->with('error', 'Nije moguće povezati Google nalog: korisnik nije prijavljen.');
-        }
-
-        // Sačuvaj token u bazu
-        $user->google_access_token = $token['access_token'] ?? $user->google_access_token;
-        $user->google_refresh_token = $token['refresh_token'] ?? $user->google_refresh_token;
-        $user->google_token_expires_at = Carbon::now()->addSeconds($token['expires_in'] ?? 3600);
-        $user->save();
-
-        Log::info('google.callbackUser.saved', ['user_id' => $user->id, 'has_refresh' => !empty($user->google_refresh_token)]);
-
-        return redirect()->route('profile.edit')->with('success', 'Google nalog uspešno povezan.');
-    }
-
-    // 3️⃣ Pomoćna funkcija za Gmail service
-    public static function getGmailService()
-    {
-        $client = new Google_Client();
-        $client->setClientId(config('services.google.client_id'));
-        $client->setClientSecret(config('services.google.client_secret'));
-        $client->setAccessType('offline');
-        $client->setPrompt('consent');
-
-        if (session('google_access_token')) {
-            $client->setAccessToken([
-                'access_token' => session('google_access_token'),
-                'refresh_token' => session('google_refresh_token'),
-            ]);
-        }
-
-        return new Google_Service_Gmail($client);
-    }
-    public function redirect(Project $project)
-    {
-        $client = new Google_Client();
-        $client->setClientId($project->google_client_id);
-        $client->setClientSecret($project->google_client_secret);
-        $client->setRedirectUri(route('google.project.callback', $project->id));
-        $client->setAccessType('offline'); // važno da dobijemo refresh token
-        $client->setPrompt('consent');     // prikazati consent ekran
-        $client->addScope(Drive::DRIVE);
-        $client->setState($project->id);
-
-        return redirect()->away($client->createAuthUrl());
-    }
-    // public function redirect(Project $project)
-    // {
-    //     $client = new Google_Client();
-    //     $client->setClientId($project->google_client_id);
-    //     $client->setClientSecret($project->google_client_secret);
-    //     $client->setRedirectUri(route('google.callback'));
-    //     $client->setAccessType('offline');
-    //     $client->setPrompt('consent');
-    //     $client->addScope(Drive::DRIVE);
-    //     $client->setState($project->id);
-
-    //     $authUrl = $client->createAuthUrl();
-
-    //     return redirect()->away($authUrl);
-    // }
-
-    public function redirectTender(Tender $tender)
-    {
-        $tender = Tender::find(1);
-        $client = new Google_Client();
-        $client->setClientId($tender->google_client_id);
-        $client->setClientSecret($tender->google_client_secret);
-        $client->setRedirectUri(route('google.callbackTender'));
-        $client->setAccessType('offline');
-        $client->setPrompt('consent');
-        $client->addScope(Drive::DRIVE);
-        $client->setState($tender->id);
-
-        $authUrl = $client->createAuthUrl();
-
-        return redirect()->away($authUrl);
-    }
-
-    public function callback(Request $request)
-    {
-        // dd($request);
-        $projectId = $request->query('state'); // uzmi iz state
-        $project = Project::findOrFail($projectId);
-
-        $client = new Google_Client();
-        $client->setClientId($project->google_client_id);
-        $client->setClientSecret($project->google_client_secret);
-        $client->setRedirectUri(route('google.callback'));
-        $client->setAccessType('offline');
-        $client->setPrompt('consent');
-        $client->addScope(Google_Service_Drive::DRIVE);
-
-        $code = $request->query('code');
-
-        if (!$code) {
-            return redirect()->route('projects.index')->with('error', 'Autorizacija nije uspela.');
-        }
-
-        $token = $client->fetchAccessTokenWithAuthCode($code);
-
-        if (isset($token['error'])) {
-            return redirect()->route('projects.index')->with('error', $token['error_description'] ?? 'Greška pri dobijanju tokena.');
-        }
-
-        if (isset($token['refresh_token'])) {
-            $project->google_refresh_token = $token['refresh_token'];
-            $project->save();
-        }
-
-        return redirect()->route('projects.index')->with('success', 'Google Drive uspešno povezan!');
-    }
-
+    // ===========================
+    // Tender Google OAuth
+    // ===========================
     public function authorizeTender(Tender $tender)
     {
         $client = new Google_Client();
         $client->setClientId($tender->google_client_id);
         $client->setClientSecret($tender->google_client_secret);
-        $client->setRedirectUri(route('google.tender.callback', $tender)); // ispravno ime rute
+        $client->setRedirectUri(route('google.tender.callback', $tender));
         $client->setAccessType('offline');
         $client->setPrompt('consent');
         $client->addScope(Google_Service_Drive::DRIVE);
@@ -265,7 +154,6 @@ class GoogleAuthController extends Controller
         }
 
         $token = $client->fetchAccessTokenWithAuthCode($code);
-
         if (isset($token['error'])) {
             return redirect()->route('tenders.index')->with('error', $token['error_description'] ?? 'Greška pri dobijanju tokena.');
         }
@@ -277,6 +165,31 @@ class GoogleAuthController extends Controller
 
         return redirect()->route('tenders.index')->with('success', 'Tender uspešno autorizovan na Google Drive.');
     }
+
+    // ===========================
+    // Helper function for Gmail service
+    // ===========================
+    public static function getGmailService()
+    {
+        $client = new Google_Client();
+        $client->setClientId(config('services.google.client_id'));
+        $client->setClientSecret(config('services.google.client_secret'));
+        $client->setAccessType('offline');
+        $client->setPrompt('consent');
+
+        if (session('google_access_token')) {
+            $client->setAccessToken([
+                'access_token' => session('google_access_token'),
+                'refresh_token' => session('google_refresh_token'),
+            ]);
+        }
+
+        return new Google_Service_Gmail($client);
+    }
+
+    // ===========================
+    // Google Drive Upload helper
+    // ===========================
     public function upload(Project $project, Request $request, $uploadedFile = null, $fileName = null, $client = null, $path = null)
     {
         $currentPath = $path ?? ($request ? urldecode(Str::after($request->current_path, 'folder/')) : '');
@@ -284,12 +197,10 @@ class GoogleAuthController extends Controller
         $client->setClientId($project->google_client_id);
         $client->setClientSecret($project->google_client_secret);
 
-        // ⚠️ Provera refresh tokena pre bilo kakvog poziva
         if (!$project->google_refresh_token) {
-            abort(400, 'Google Drive nije autorizovan za ovaj projekat. Molimo prvo autorizujte projekat.');
+            abort(400, 'Google Drive nije autorizovan za ovaj projekat.');
         }
 
-        // Setuj refresh token u client i osveži access token ako je potrebno
         $client->setAccessToken([
             'access_token' => $project->google_access_token ?? '',
             'refresh_token' => $project->google_refresh_token,
@@ -304,10 +215,9 @@ class GoogleAuthController extends Controller
 
         $service = new Google_Service_Drive($client);
 
-
         $parents = [];
         if ($currentPath) {
-            $folderId = $this->getOrCreateFolder($service, $currentPath, $project->google_folder_id ?? 'root');
+            $folderId = self::getOrCreateFolder($service, $currentPath, $project->google_folder_id ?? 'root');
             $parents[] = $folderId;
         }
 
@@ -319,7 +229,6 @@ class GoogleAuthController extends Controller
             abort(400, 'No file provided for upload.');
         }
 
-        // Ako $fileName nije prosleđen, kreiraj ga sa timestampom
         if (!$fileName) {
             $timestamp = now()->format('Ymd_His');
             $fileName = $timestamp . '_' . $uploadedFile->getClientOriginalName();
@@ -343,7 +252,6 @@ class GoogleAuthController extends Controller
             ]
         );
 
-        // Dodaj permisiju da fajl bude dostupan svima sa linkom
         try {
             $permission = new \Google\Service\Drive\Permission([
                 'type' => 'anyone',
@@ -376,11 +284,6 @@ class GoogleAuthController extends Controller
 
         Cache::forget("project:{$project->id}:folder:" . ($currentPath ?: 'root'));
 
-        $panelController = new ProjectController();
-        $panelController->folder($project, $currentPath);
-
-        // If the caller expects JSON/AJAX, return a simple array (id + webViewLink).
-        // For normal form submissions, redirect back with a flash message.
         if ($request && ($request->wantsJson() || $request->ajax())) {
             return [
                 'id' => $file->id ?? null,
@@ -393,7 +296,6 @@ class GoogleAuthController extends Controller
             'webViewLink' => $file->webViewLink ?? null,
         ]);
     }
-
 
     private static function getOrCreateFolder(Google_Service_Drive $service, string $path, string $parentId = 'root')
     {
