@@ -109,15 +109,33 @@ Route::get('/dashboard', function () {
 
 Route::get('/uputstvo/organizacija-dokumentacije', function () {
     $disk = Storage::disk('public');
-    $files = collect($disk->allFiles('sabloniIzvodjenje'))->map(function ($path) {
+    $base = 'sabloniIzvodjenje';
+
+    // Files directly under sabloniIzvodjenje
+    $rootFiles = collect($disk->files($base))->map(function ($path) use ($base) {
+        $relative = ltrim(str_replace($base . '/', '', $path), '/');
         return [
             'name' => basename($path),
-            'url' => asset('storage/' . $path),
-            'path' => $path,
+            'relative' => $relative,
         ];
-    })->values();
+    })->values()->all();
 
-    return view('uputstvo.organizacija-dokumentacije', compact('files'));
+    // Group files by immediate subdirectory
+    $groupedFiles = [];
+    foreach ($disk->directories($base) as $dir) {
+        $sub = basename($dir);
+        $files = collect($disk->files($dir))->map(function ($path) use ($base) {
+            $relative = ltrim(str_replace($base . '/', '', $path), '/');
+            return [
+                'name' => basename($path),
+                'relative' => $relative,
+            ];
+        })->values()->all();
+
+        $groupedFiles[$sub] = $files;
+    }
+
+    return view('uputstvo.organizacija-dokumentacije', compact('rootFiles', 'groupedFiles'));
 })->middleware(['auth'])->name('uputstvo.organizacija-dokumentacije');
 
 // Serve templates with forced download headers from storage/public/sabloniIzvodjenje
