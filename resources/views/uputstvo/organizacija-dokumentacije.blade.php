@@ -315,6 +315,11 @@
                                                     <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.54 Kontrola kvaliteta zemljani radovi
                                                 </a>
                                             </li>
+                                            <li class="list-group-item">
+                                                <a href="{{ asset('sabloniIzvodjenje/' . rawurlencode('Preispitivanje izmena u procesu izgradnje objekta.docx')) }}" download class="text-decoration-none">
+                                                    <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Preispitivanje izmena u procesu izgradnje objekta
+                                                </a>
+                                            </li>
                                         </ul>
                                     </div>
                                 </div>

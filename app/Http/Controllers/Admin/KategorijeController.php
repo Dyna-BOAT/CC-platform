@@ -25,13 +25,31 @@ class KategorijeController extends Controller
 
     public function storeGrupa(Request $request)
     {
-        GrupaRadova::create($request->validate([
-            'naziv' => 'required',
-            'sifra' => 'required',
+        $data = $request->validate([
+            'naziv' => 'required|string',
+            'sifra' => 'required|string',
             'opis' => 'nullable',
-        ]));
+        ]);
 
-        return back();
+        // Normalize sifra (remove trailing dots)
+        $data['sifra'] = rtrim($data['sifra'], '.');
+
+        // Prevent duplicate `sifra` at application level
+        if (GrupaRadova::where('sifra', $data['sifra'])->exists()) {
+            return back()->withErrors(['sifra' => 'Šifra već postoji.'])->withInput();
+        }
+
+        try {
+            GrupaRadova::create($data);
+        } catch (\Illuminate\Database\QueryException $e) {
+            // 1062 = duplicate entry
+            if (isset($e->errorInfo[1]) && $e->errorInfo[1] == 1062) {
+                return back()->withErrors(['db' => 'Neuspeh: duplikat šifre (already exists).'])->withInput();
+            }
+            throw $e;
+        }
+
+        return back()->with('success', 'Grupa radova je uspešno sačuvana.');
     }
 
     public function storeVrsta(Request $request)
