@@ -6,7 +6,7 @@
             <h2 class="font-semibold text-xl text-gray-800 leading-tight">
                 {{ __('Profile') }}
             </h2>
-            <a href="{{ route('google.redirectUser') }}" class="btn btn-sm btn-secondary">
+            <a href="{{ route('google.user') }}" class="btn btn-sm btn-secondary">
                 Poveži Gmail nalog
             </a>
             <!-- Prikaz statusa nakon povratka -->
