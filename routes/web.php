@@ -82,7 +82,7 @@ Route::post('/google/auth/{project}', [GoogleAuthController::class, 'redirectTen
 //     ->name('google.callbackUser'); // Callback za Gmail korisnika
 
 // Google OAuth za korisnika
-Route::middleware(['web', 'auth'])->group(function () {
+ 
     // Prebacuje korisnika na Google
     Route::get('/google/redirect-user', [GoogleAuthController::class, 'redirectUser'])
         ->name('google.redirectUser');
@@ -90,7 +90,7 @@ Route::middleware(['web', 'auth'])->group(function () {
     // Callback ruta od Google
     Route::get('/google/callback-user', [GoogleAuthController::class, 'callbackUser'])
         ->name('google.callbackUser');
-});
+ 
 // Route::get('/google/redirect-user', [GoogleAuthController::class, 'redirectUser'])->name('google.redirectUser');
 // Route::get('/google/callback-user', [GoogleAuthController::class, 'callbackUser'])->name('google.callbackUser');
 
