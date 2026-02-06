@@ -94,15 +94,16 @@
                                     <div class="mt-4">
                                         <h6 class="mb-2"><i class="bi bi-download"></i> Šabloni i obrasci</h6>
                                         <ul class="list-group">
-                                            @if(!empty($rootFiles))
-                                                @foreach($rootFiles as $f)
-                                                    <li class="list-group-item">
-                                                        <a href="{{ route('uputstvo.template.download', ['path' => rawurlencode($f['relative'])]) }}" class="text-decoration-none">
-                                                            <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — {{ $f['name'] }}
-                                                        </a>
-                                                    </li>
-                                                @endforeach
-                                            @endif
+                                              <li class="list-group-item">
+                                                <a href="{{ asset('sabloniIzvodjenje/' . rawurlencode('Propratno pismo primer.docx')) }}" download class="text-decoration-none">
+                                                <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Propratno pismo primer.docx
+                                                </a>
+                                            </li>
+                                             <li class="list-group-item">
+                                                <a href="{{ asset('sabloniIzvodjenje/izvestaji/' . rawurlencode('Prilog 07_DI.OB.48 Dnevni izvestaj.docx')) }}" download class="text-decoration-none">
+                                                <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Prilog 07 Dnevni izveštaj
+                                                </a>
+                                            </li>
 
                                             @if(!empty($groupedFiles['izvestaji']))
                                                 @foreach($groupedFiles['izvestaji'] as $f)
