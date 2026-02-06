@@ -11,6 +11,7 @@ use App\Models\StructureFolder;
 use App\Models\Tender;
 use App\Models\User;
 use Carbon\Carbon;
+use Exception;
 use Google\Service\Drive;
 use Google\Service\ServiceControl\Auth;
 use Google_Service_Gmail;
@@ -100,9 +101,9 @@ class GoogleAuthController extends Controller
         $token = null;
         try {
             $token = $client->fetchAccessTokenWithAuthCode($code);
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             Log::error('google.callbackUser.fetch_error', ['exception' => $e->getMessage()]);
-            return redirect()->route('profile.edit')->with('error', 'Google auth failed during token fetch.');
+            return redirect()->route('login')->with('error', 'Google auth failed during token fetch.');
         }
 
         Log::info('google.callbackUser.token', [
@@ -111,7 +112,7 @@ class GoogleAuthController extends Controller
 
         if (isset($token['error'])) {
             Log::warning('google.callbackUser.token_error', ['token_error' => $token]);
-            return redirect()->route('profile.edit')->with('error', 'Google auth failed.');
+            return redirect()->route('login')->with('error', 'Google auth failed.');
         }
 
         // Try to get the currently authenticated user; if none, fall back to state (user id)
