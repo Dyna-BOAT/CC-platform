@@ -63,7 +63,7 @@ class MailService
     // }
     public function sendUpit($user, $to, $subject, $body, array $attachments = [])
     {
-        dd($user, $to, $subject, $body, $attachments);
+        // dd($user, $to, $subject, $body, $attachments);
         //  dd($attachments);
         // Ako korisnik ima Google refresh token, koristi Gmail API
         if ($user->google_refresh_token) {
