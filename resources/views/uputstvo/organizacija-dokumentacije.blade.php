@@ -89,6 +89,24 @@
                                     <ul>1.11 Otpremnice materijala _ Prebaciti iz Administracije u Nabavke </ul>
                                     <hr>
                                     <ul>1.12 Računi</ul>
+
+                                    <!-- Šabloni i obrasci za preuzimanje (izvođenje) -->
+                                    <div class="mt-4">
+                                        <h6 class="mb-2"><i class="bi bi-download"></i> Šabloni i obrasci</h6>
+                                        @if(isset($files) && count($files) > 0)
+                                            <ul class="list-group">
+                                                @foreach($files as $f)
+                                                    <li class="list-group-item">
+                                                        <a href="{{ $f['url'] }}" target="_blank" class="text-decoration-none">
+                                                            <i class="bi bi-file-earmark-arrow-down me-2"></i> {{ $f['name'] }}
+                                                        </a>
+                                                    </li>
+                                                @endforeach
+                                            </ul>
+                                        @else
+                                            <p class="text-muted small mb-0">Nema dostupnih šablona za preuzimanje.</p>
+                                        @endif
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -122,6 +140,24 @@
                                         Obaveštenja, Odgovori, Dopisi, Nalozi – sve pristiglo od investitora, nadzora, organa<br />
                                     </ul>
                                     <p class="text-muted">Služi za dokazivanje toka komunikacije i sledljivosti odluka.</p>
+
+                                    <!-- Šabloni i obrasci za preuzimanje (komunikacija) -->
+                                    <div class="mt-3">
+                                        <h6 class="mb-2"><i class="bi bi-download"></i> Šabloni i obrasci</h6>
+                                        @if(isset($files) && count($files) > 0)
+                                            <ul class="list-group">
+                                                @foreach($files as $f)
+                                                    <li class="list-group-item">
+                                                        <a href="{{ $f['url'] }}" target="_blank" class="text-decoration-none">
+                                                            <i class="bi bi-file-earmark-arrow-down me-2"></i> {{ $f['name'] }}
+                                                        </a>
+                                                    </li>
+                                                @endforeach
+                                            </ul>
+                                        @else
+                                            <p class="text-muted small mb-0">Nema dostupnih šablona za preuzimanje.</p>
+                                        @endif
+                                    </div>
                                 </div>
                             </div>
                         </div>

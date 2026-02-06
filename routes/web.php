@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\KategorijeController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 use App\Http\Controllers\Admin\UserRoleController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\GoogleAuthController;
@@ -107,7 +108,16 @@ Route::get('/dashboard', function () {
 })->middleware(['auth', 'verified'])->name('dashboard');
 
 Route::get('/uputstvo/organizacija-dokumentacije', function () {
-    return view('uputstvo.organizacija-dokumentacije');
+    $disk = Storage::disk('public');
+    $files = collect($disk->allFiles('sabloniIzvodjenje'))->map(function ($path) {
+        return [
+            'name' => basename($path),
+            'url' => asset('storage/' . $path),
+            'path' => $path,
+        ];
+    })->values();
+
+    return view('uputstvo.organizacija-dokumentacije', compact('files'));
 })->middleware(['auth'])->name('uputstvo.organizacija-dokumentacije');
 
 Route::get('/uputstvo/import-dinamike', function () {
