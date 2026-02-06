@@ -120,6 +120,18 @@ Route::get('/uputstvo/organizacija-dokumentacije', function () {
     return view('uputstvo.organizacija-dokumentacije', compact('files'));
 })->middleware(['auth'])->name('uputstvo.organizacija-dokumentacije');
 
+// Serve templates with forced download headers from storage/public/sabloniIzvodjenje
+Route::get('/uputstvo/template/download/{path}', function ($path) {
+    $path = rawurldecode($path);
+    $disk = Storage::disk('public');
+    $full = 'sabloniIzvodjenje/' . $path;
+    if (! $disk->exists($full)) {
+        abort(404);
+    }
+
+    return $disk->download($full, basename($path));
+})->where('path', '.*')->middleware('auth')->name('uputstvo.template.download');
+
 Route::get('/uputstvo/import-dinamike', function () {
     return view('uputstvo.import-dinamike');
 })->middleware(['auth'])->name('uputstvo.import-dinamike');
