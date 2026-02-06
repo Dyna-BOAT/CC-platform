@@ -19,6 +19,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth as FacadesAuth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Log;
 
 class GoogleAuthController extends Controller
 {
@@ -89,9 +90,27 @@ class GoogleAuthController extends Controller
         $client->setRedirectUri(route('google.callbackUser'));
 
         $code = $request->get('code');
-        $token = $client->fetchAccessTokenWithAuthCode($code);
+
+        // Log incoming callback for diagnostics (no secrets logged)
+        Log::info('google.callbackUser.request', [
+            'query' => $request->query(),
+            'route' => url()->current(),
+        ]);
+
+        $token = null;
+        try {
+            $token = $client->fetchAccessTokenWithAuthCode($code);
+        } catch (\Exception $e) {
+            Log::error('google.callbackUser.fetch_error', ['exception' => $e->getMessage()]);
+            return redirect()->route('profile.edit')->with('error', 'Google auth failed during token fetch.');
+        }
+
+        Log::info('google.callbackUser.token', [
+            'token_keys' => $token ? array_keys($token) : null,
+        ]);
 
         if (isset($token['error'])) {
+            Log::warning('google.callbackUser.token_error', ['token_error' => $token]);
             return redirect()->route('profile.edit')->with('error', 'Google auth failed.');
         }
 
@@ -105,6 +124,7 @@ class GoogleAuthController extends Controller
         }
 
         if (!$user) {
+            Log::warning('google.callbackUser.no_user', ['state' => $request->get('state')]);
             return redirect()->route('login')->with('error', 'Nije moguće povezati Google nalog: korisnik nije prijavljen.');
         }
 
@@ -113,6 +133,8 @@ class GoogleAuthController extends Controller
         $user->google_refresh_token = $token['refresh_token'] ?? $user->google_refresh_token;
         $user->google_token_expires_at = Carbon::now()->addSeconds($token['expires_in'] ?? 3600);
         $user->save();
+
+        Log::info('google.callbackUser.saved', ['user_id' => $user->id, 'has_refresh' => !empty($user->google_refresh_token)]);
 
         return redirect()->route('profile.edit')->with('success', 'Google nalog uspešno povezan.');
     }
