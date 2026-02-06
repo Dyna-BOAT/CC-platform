@@ -268,6 +268,12 @@ class ListaPonudaController extends Controller
         }
 
         // Slanje maila samo na cekirane emailove
+        // Pre-check: ensure current user has connected Gmail (google_refresh_token)
+        $currentUser = Auth::user();
+        if (!$currentUser || empty($currentUser->google_refresh_token)) {
+            return back()->with('error', 'Korisnik nema povezan Gmail nalog. Molimo povežite Gmail nalog u profilu.');
+        }
+
         $mailService = new MailService();
         $emailSubject = $request->input('email_subject', 'Upit za tender ' . Tender::find($tenderId)->name);
         
@@ -277,7 +283,7 @@ class ListaPonudaController extends Controller
         foreach ($partnerEmails as $mailTo) {
             try {
                 $mailService->sendUpit(
-                    Auth::user(),
+                    $currentUser,
                     $mailTo,
                     $emailSubject,
                     $emailBody,
@@ -285,10 +291,12 @@ class ListaPonudaController extends Controller
                 );
                 $sentCount++;
             } catch (\Exception $e) {
-                $errors[] = "Email ka {$mailTo}: " . $e->getMessage();
+                // If MailService threw a known Gmail-not-linked exception, surface it plainly
+                $msg = $e->getMessage();
+                $errors[] = "Email ka {$mailTo}: " . $msg;
                 \Log::error('Email sending failed', [
                     'to' => $mailTo,
-                    'error' => $e->getMessage()
+                    'error' => $msg
                 ]);
             }
         }
