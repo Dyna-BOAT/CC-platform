@@ -8,6 +8,30 @@
     <a href="{{ route('lista-upita-ponuda', $tender->id) }}" class="btn btn-light btn-outline-dark btn-sm">
         <small>Lista upita i ponuda</small>
     </a>
+    {{-- Flash messages / errors --}}
+    <div class="mt-3">
+        @if(session('success'))
+            <div class="alert alert-success">{{ session('success') }}</div>
+        @endif
+
+        @if(session('error'))
+            <div class="alert alert-danger">{{ session('error') }}</div>
+        @endif
+
+        @if(session('warning'))
+            <div class="alert alert-warning">{{ session('warning') }}</div>
+        @endif
+
+        @if($errors->any())
+            <div class="alert alert-danger">
+                <ul class="mb-0">
+                    @foreach($errors->all() as $err)
+                        <li>{{ $err }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+    </div>
     <form method="POST" action="{{ route('upit.sendMail', $tender) }}" enctype="multipart/form-data">
         @csrf
         <input type="hidden" name="user_id" value="{{ auth()->user()->id }}">
