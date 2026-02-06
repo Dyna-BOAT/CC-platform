@@ -89,53 +89,6 @@
                                     <ul>1.11 Otpremnice materijala _ Prebaciti iz Administracije u Nabavke </ul>
                                     <hr>
                                     <ul>1.12 Računi</ul>
-
-                                    <!-- Šabloni i obrasci za preuzimanje (izvođenje) -->
-                                    <div class="mt-4">
-                                        <h6 class="mb-2"><i class="bi bi-download"></i> Šabloni i obrasci</h6>
-                                        <ul class="list-group">
-                                              <li class="list-group-item">
-                                                <a href="{{ asset('sabloniIzvodjenje/' . rawurlencode('Propratno pismo primer.docx')) }}" download class="text-decoration-none">
-                                                <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Propratno pismo primer.docx
-                                                </a>
-                                            </li>
-                                             <li class="list-group-item">
-                                                <a href="{{ asset('sabloniIzvodjenje/izvestaji/' . rawurlencode('Prilog 07_DI.OB.48 Dnevni izvestaj.docx')) }}" download class="text-decoration-none">
-                                                <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Prilog 07 Dnevni izveštaj
-                                                </a>
-                                            </li>
-
-                                            @if(!empty($groupedFiles['izvestaji']))
-                                                @foreach($groupedFiles['izvestaji'] as $f)
-                                                    <li class="list-group-item">
-                                                        <a href="{{ asset('sabloniIzvodjenje/' . rawurlencode($f['relative'])) }}" download class="text-decoration-none">
-                                                            <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — {{ $f['name'] }}
-                                                        </a>
-                                                    </li>
-                                                @endforeach
-                                            @endif
-
-                                            @if(!empty($groupedFiles['cekListaGradilista']))
-                                                @foreach($groupedFiles['cekListaGradilista'] as $f)
-                                                    <li class="list-group-item">
-                                                        <a href="{{ asset('sabloniIzvodjenje/' . rawurlencode($f['relative'])) }}" download class="text-decoration-none">
-                                                            <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — {{ $f['name'] }}
-                                                        </a>
-                                                    </li>
-                                                @endforeach
-                                            @endif
-
-                                            @if(!empty($groupedFiles['kontrolaKvaliteta']))
-                                                @foreach($groupedFiles['kontrolaKvaliteta'] as $f)
-                                                    <li class="list-group-item">
-                                                        <a href="{{ asset('sabloniIzvodjenje/' . rawurlencode($f['relative'])) }}" download class="text-decoration-none">
-                                                            <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — {{ $f['name'] }}
-                                                        </a>
-                                                    </li>
-                                                @endforeach
-                                            @endif
-                                        </ul>
-                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -171,48 +124,20 @@
                                     <p class="text-muted">Služi za dokazivanje toka komunikacije i sledljivosti odluka.</p>
 
                                     <!-- Šabloni i obrasci za preuzimanje (komunikacija) -->
-                                    <div class="mt-3">
+                                    <!-- Šabloni i obrasci za preuzimanje (izvođenje) -->
+                                    <div class="mt-4">
                                         <h6 class="mb-2"><i class="bi bi-download"></i> Šabloni i obrasci</h6>
                                         <ul class="list-group">
-                                            @if(!empty($rootFiles))
-                                                @foreach($rootFiles as $f)
-                                                    <li class="list-group-item">
-                                                        <a href="{{ route('uputstvo.template.download', ['path' => rawurlencode($f['relative'])]) }}" class="text-decoration-none">
-                                                            <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — {{ $f['name'] }}
-                                                        </a>
-                                                    </li>
-                                                @endforeach
-                                            @endif
-
-                                            @if(!empty($groupedFiles['izvestaji']))
-                                                @foreach($groupedFiles['izvestaji'] as $f)
-                                                    <li class="list-group-item">
-                                                        <a href="{{ route('uputstvo.template.download', ['path' => rawurlencode('izvestaji/' . $f['relative'])]) }}" class="text-decoration-none">
-                                                            <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — {{ $f['name'] }}
-                                                        </a>
-                                                    </li>
-                                                @endforeach
-                                            @endif
-
-                                            @if(!empty($groupedFiles['cekListaGradilista']))
-                                                @foreach($groupedFiles['cekListaGradilista'] as $f)
-                                                    <li class="list-group-item">
-                                                        <a href="{{ route('uputstvo.template.download', ['path' => rawurlencode('cekListaGradilista/' . $f['relative'])]) }}" class="text-decoration-none">
-                                                            <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — {{ $f['name'] }}
-                                                        </a>
-                                                    </li>
-                                                @endforeach
-                                            @endif
-
-                                            @if(!empty($groupedFiles['kontrolaKvaliteta']))
-                                                @foreach($groupedFiles['kontrolaKvaliteta'] as $f)
-                                                    <li class="list-group-item">
-                                                        <a href="{{ route('uputstvo.template.download', ['path' => rawurlencode('kontrolaKvaliteta/' . $f['relative'])]) }}" class="text-decoration-none">
-                                                            <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — {{ $f['name'] }}
-                                                        </a>
-                                                    </li>
-                                                @endforeach
-                                            @endif
+                                              <li class="list-group-item">
+                                                <a href="{{ asset('sabloniIzvodjenje/' . rawurlencode('Propratno pismo primer.docx')) }}" download class="text-decoration-none">
+                                                <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Propratno pismo primer.docx
+                                                </a>
+                                            </li>
+                                             <li class="list-group-item">
+                                                <a href="{{ asset('sabloniIzvodjenje/izvestaji/' . rawurlencode('Prilog 07_DI.OB.48 Dnevni izvestaj.docx')) }}" download class="text-decoration-none">
+                                                <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Prilog 07 Dnevni izveštaj
+                                                </a>
+                                            </li>
                                         </ul>
                                     </div>
                                 </div>
