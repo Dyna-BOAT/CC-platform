@@ -108,7 +108,7 @@
                                             @if(!empty($groupedFiles['izvestaji']))
                                                 @foreach($groupedFiles['izvestaji'] as $f)
                                                     <li class="list-group-item">
-                                                        <a href="{{ route('uputstvo.template.download', ['path' => rawurlencode('izvestaji/' . $f['relative'])]) }}" class="text-decoration-none">
+                                                        <a href="{{ asset('sabloniIzvodjenje/' . rawurlencode($f['relative'])) }}" download class="text-decoration-none">
                                                             <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — {{ $f['name'] }}
                                                         </a>
                                                     </li>
@@ -118,7 +118,7 @@
                                             @if(!empty($groupedFiles['cekListaGradilista']))
                                                 @foreach($groupedFiles['cekListaGradilista'] as $f)
                                                     <li class="list-group-item">
-                                                        <a href="{{ route('uputstvo.template.download', ['path' => rawurlencode('cekListaGradilista/' . $f['relative'])]) }}" class="text-decoration-none">
+                                                        <a href="{{ asset('sabloniIzvodjenje/' . rawurlencode($f['relative'])) }}" download class="text-decoration-none">
                                                             <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — {{ $f['name'] }}
                                                         </a>
                                                     </li>
@@ -128,7 +128,7 @@
                                             @if(!empty($groupedFiles['kontrolaKvaliteta']))
                                                 @foreach($groupedFiles['kontrolaKvaliteta'] as $f)
                                                     <li class="list-group-item">
-                                                        <a href="{{ route('uputstvo.template.download', ['path' => rawurlencode('kontrolaKvaliteta/' . $f['relative'])]) }}" class="text-decoration-none">
+                                                        <a href="{{ asset('sabloniIzvodjenje/' . rawurlencode($f['relative'])) }}" download class="text-decoration-none">
                                                             <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — {{ $f['name'] }}
                                                         </a>
                                                     </li>
