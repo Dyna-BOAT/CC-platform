@@ -124,22 +124,8 @@
                                     <p class="text-muted">Služi za dokazivanje toka komunikacije i sledljivosti odluka.</p>
 
                                     <!-- Šabloni i obrasci za preuzimanje (komunikacija) -->
-                                    <!-- Šabloni i obrasci za preuzimanje (izvođenje) -->
-                                    <div class="mt-4">
-                                        <h6 class="mb-2"><i class="bi bi-download"></i> Šabloni i obrasci</h6>
-                                        <ul class="list-group">
-                                              <li class="list-group-item">
-                                                <a href="{{ asset('sabloniIzvodjenje/' . rawurlencode('Propratno pismo primer.docx')) }}" download class="text-decoration-none">
-                                                <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Propratno pismo primer.docx
-                                                </a>
-                                            </li>
-                                             <li class="list-group-item">
-                                                <a href="{{ asset('sabloniIzvodjenje/izvestaji/' . rawurlencode('Prilog 07_DI.OB.48 Dnevni izvestaj.docx')) }}" download class="text-decoration-none">
-                                                <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Prilog 07 Dnevni izveštaj
-                                                </a>
-                                            </li>
-                                        </ul>
-                                    </div>
+
+
                                 </div>
                             </div>
                         </div>
@@ -180,6 +166,62 @@
                                 <div class="accordion-body">
                                     <p><strong>Folder za dokumentaciju nastalu tokom realizacije radova na gradilištu.</strong></p>
                                     <p class="text-muted">Obuhvata tehničku, organizacionu, finansijsku i izveštajnu dokumentaciju izvođenja.</p>
+                                    <div class="accordion-item">
+                                        <h2 class="accordion-header">
+                                            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#izvodjenje">
+                                                <i class="bi bi-folder text-dark me-2"></i> <strong>4.0 Izvođenje</strong>
+                                            </button>
+                                        </h2>
+                                        <div id="izvodjenje" class="accordion-collapse collapse" data-bs-parent="#folderStructure">
+                                            <div class="accordion-body">
+                                                <p><strong>Folder za dokumentaciju nastalu tokom realizacije radova na gradilištu.</strong></p>
+                                                <p class="text-muted">Obuhvata tehničku, organizacionu, finansijsku i izveštajnu dokumentaciju izvođenja.</p>
+
+                                                <ul>4.01 OLGK kooperanata</ul>
+                                                <hr>
+                                                <ul>4.02 Računi kooperanata</ul>
+                                                <hr>
+                                                <ul>4.03 Situacije kooperanata</ul>
+                                                <hr>
+                                                <ul>4.04 Upravljanje otpadom</ul>
+                                                <hr>
+                                                <ul>4.05 Upravljanje kvalitetom</ul>
+                                                <hr>
+                                                <ul>4.05.01 Ček liste</ul>
+                                                <hr>
+                                                <ul>4.05.01 NCR</ul>
+                                                <hr>
+                                                <ul>4.06 Nabavka</ul>
+                                                <hr>
+                                                <ul>4.07 Dinamički planovi</ul>
+                                                <hr>
+                                                <ul>4.08 Izveštavanje</ul>
+                                                <hr>
+                                                <ul>4.08.01 Dnevni izveštaji</ul>
+                                                <hr>
+                                                <ul>4.08.02 Nedeljni izveštaji</ul>
+                                                <hr>
+                                                <ul>4.09 Fotodokumentacija</ul>
+
+                                                <!-- Šabloni i obrasci za preuzimanje (izvođenje) -->
+                                                <div class="mt-4">
+                                                    <h6 class="mb-2"><i class="bi bi-download"></i> Šabloni i obrasci</h6>
+                                                    <ul class="list-group">
+                                                        <li class="list-group-item">
+                                                            <a href="{{ asset('sabloniIzvodjenje/' . rawurlencode('Propratno pismo primer.docx')) }}" download class="text-decoration-none">
+                                                                <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Propratno pismo primer.docx
+                                                            </a>
+                                                        </li>
+                                                        <li class="list-group-item">
+                                                            <a href="{{ asset('sabloniIzvodjenje/izvestaji/' . rawurlencode('Prilog 07_DI.OB.48 Dnevni izvestaj.docx')) }}" download class="text-decoration-none">
+                                                                <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Prilog 07 Dnevni izveštaj
+                                                            </a>
+                                                        </li>
+                                                    </ul>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
