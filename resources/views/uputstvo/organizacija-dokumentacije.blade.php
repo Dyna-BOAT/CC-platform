@@ -141,15 +141,28 @@
                                     <p><strong>Folder za projektnu dokumentaciju po fazama razvoja projekta.</strong></p>
                                     <p>Od idejnog rešenja do izvedenog stanja.</p>
                                     <p class="text-muted">Svaka faza ima jasno definisan podfolder radi kontrole verzija i izmena.</p>
-                                    PGD, Tender, Tehnička dok, PZI – projekti po nivoima<br />
 
-                                    Izvođenje – radionička i izvedbena dokumentacija<br />
-
-                                    Izmene – revizije i izmene projekata<br />
-
-                                    PIO – projekat izvedenog objekta<br />
-
-                                    Elaborati – posebni tehnički elaborati<br />
+                                    <ul>3.01 PGD</ul>
+                                    <hr>
+                                    <ul>3.02 Tender</ul>
+                                    <hr>
+                                    <ul>3.03 Tehnička dok</ul>
+                                    <hr>
+                                    <ul>3.04 PZI</ul>
+                                    <hr>
+                                    <ul>3.05 Izvođenje</ul>
+                                    <hr>
+                                    <ul>3.06 Izmene</ul>
+                                    <hr>
+                                    <ul>3.07 PIO</ul>
+                                    <hr>
+                                    <ul>3.08 Elaborati</ul>
+                                    <hr>
+                                    <ul>3.09 3D modeli</ul>
+                                    <hr>
+                                    <ul>3.10 IDP</ul>
+                                    <hr>
+                                    <ul>3.11 Uslovi javnih institucija</ul>
                                 </div>
                             </div>
                         </div>
@@ -201,8 +214,18 @@
                                                     <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Propratno pismo primer.docx
                                                 </a>
                                             </li>
+                                            <li class="list-group-item">
+                                                <a href="{{ asset('sabloniIzvodjenje/' . rawurlencode('Zahtev za odobrenje materijala MAR obrazac.xlsx')) }}" download class="text-decoration-none">
+                                                    <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Zahtev za odobrenje materijala MAR obrazac
+                                                </a>
+                                            </li>
 
                                             <!-- Izveštaji -->
+                                            <li class="list-group-item">
+                                                <a href="{{ asset('sabloniIzvodjenje/' . rawurlencode('Procenat izvrsenja prilog izvestajima.xlsx')) }}" download class="text-decoration-none">
+                                                    <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Procenat izvrsenja prilog izvestajima
+                                                </a>
+                                            </li>
                                             <li class="list-group-item">
                                                 <a href="{{ asset('sabloniIzvodjenje/izvestaji/' . rawurlencode('Prilog 07_DI.OB.48 Dnevni izvestaj.docx')) }}" download class="text-decoration-none">
                                                     <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Prilog 07 Dnevni izveštaj
@@ -309,6 +332,26 @@
                                 <div class="accordion-body">
                                     <p><strong>Folder za dokumentaciju iz oblasti bezbednosti i zdravlja na radu.</strong></p>
                                     <p class="text-muted">Sadrži planove, prijave, izveštaje, nalaze i zapisnike inspekcija.</p>
+
+                                    <ul>5.01 PPM</ul>
+                                    <hr>
+                                    <ul>5.02 Elaborat</ul>
+                                    <hr>
+                                    <ul>5.03 Prijava radova</ul>
+                                    <hr>
+                                    <ul>5.04 Stručni nalazi</ul>
+                                    <hr>
+                                    <ul>5.05 SC Dokumentacija</ul>
+                                    <hr>
+                                    <ul>5.06 Plan BZnR</ul>
+                                    <hr>
+                                    <ul>5.07 Izveštaji</ul>
+                                    <hr>
+                                    <ul>5.08 Inspekcijski nadzor</ul>
+                                    <hr>
+                                    <ul>5.09 Podizvođači</ul>
+                                    <hr>
+                                    <ul>5.10 Nedeljni izveštaj</ul>
                                 </div>
                             </div>
                         </div>
