@@ -82,7 +82,7 @@ Route::post('/google/auth/{project}', [GoogleAuthController::class, 'redirectTen
 //     ->name('google.callbackUser'); // Callback za Gmail korisnika
 
     Route::get('/google/authUser', [GoogleAuthController::class, 'redirectUser'])->name('google.user');
-    Route::get('/google/callbackOut', [GoogleAuthController::class, 'callbackUser'])->name('google.callbackUser');
+    Route::get('/google/callback-user', [GoogleAuthController::class, 'callbackUser'])->name('google.callbackUser');
 
 Route::get('/admin/users/', [UserRoleController::class, 'index'])
     ->middleware(['auth', 'verified'])
