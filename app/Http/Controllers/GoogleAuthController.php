@@ -85,7 +85,7 @@ class GoogleAuthController extends Controller
 
     public function callbackUser(Request $request)
     {
-        dd($request->all());
+        Log::info($request->all());
         $client = new Google_Client();
         $client->setClientId(config('services.google.client_id'));
         $client->setClientSecret(config('services.google.client_secret'));
