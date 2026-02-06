@@ -6,9 +6,21 @@
             <h2 class="font-semibold text-xl text-gray-800 leading-tight">
                 {{ __('Profile') }}
             </h2>
-            <a href="{{ route('google.user') }}" class="btn btn-sm btn-secondary">
+            <a href="{{ route('google.redirectUser') }}" class="btn btn-sm btn-secondary">
                 Poveži Gmail nalog
             </a>
+            <!-- Prikaz statusa nakon povratka -->
+            @if(session()->has('success'))
+            <div class="mt-2 p-2 bg-green-100 text-green-800 rounded">
+                {{ session('success') }}
+            </div>
+            @endif
+
+            @if(session()->has('error'))
+            <div class="mt-2 p-2 bg-red-100 text-red-800 rounded">
+                {{ session('error') }}
+            </div>
+            @endif
         </x-slot>
 
         <div class="py-6">
