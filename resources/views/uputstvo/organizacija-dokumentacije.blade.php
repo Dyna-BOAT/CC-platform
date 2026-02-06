@@ -93,19 +93,28 @@
                                     <!-- Šabloni i obrasci za preuzimanje (izvođenje) -->
                                     <div class="mt-4">
                                         <h6 class="mb-2"><i class="bi bi-download"></i> Šabloni i obrasci</h6>
-                                        @if(isset($files) && count($files) > 0)
-                                            <ul class="list-group">
-                                                @foreach($files as $f)
-                                                    <li class="list-group-item">
-                                                        <a href="{{ $f['url'] }}" target="_blank" class="text-decoration-none">
-                                                            <i class="bi bi-file-earmark-arrow-down me-2"></i> {{ $f['name'] }}
-                                                        </a>
-                                                    </li>
-                                                @endforeach
-                                            </ul>
-                                        @else
-                                            <p class="text-muted small mb-0">Nema dostupnih šablona za preuzimanje.</p>
-                                        @endif
+                                        <ul class="list-group">
+                                            <li class="list-group-item">
+                                                <a href="{{ asset('storage/sabloniIzvodjenje/' . rawurlencode('Propratno pismo primer.docx')) }}" download="Propratno pismo primer.docx" class="text-decoration-none">
+                                                    <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Propratno pismo primer.docx
+                                                </a>
+                                            </li>
+                                            <li class="list-group-item">
+                                                <a href="{{ asset('storage/sabloniIzvodjenje/izvestaji') }}" target="_blank" class="text-decoration-none">
+                                                    <i class="bi bi-folder2-open me-2"></i> Izveštaji (folder)
+                                                </a>
+                                            </li>
+                                            <li class="list-group-item">
+                                                <a href="{{ asset('storage/sabloniIzvodjenje/cekListaGradilista') }}" target="_blank" class="text-decoration-none">
+                                                    <i class="bi bi-folder2-open me-2"></i> Ček lista gradilišta (folder)
+                                                </a>
+                                            </li>
+                                            <li class="list-group-item">
+                                                <a href="{{ asset('storage/sabloniIzvodjenje/kontrolaKvaliteta') }}" target="_blank" class="text-decoration-none">
+                                                    <i class="bi bi-folder2-open me-2"></i> Kontrola kvaliteta (folder)
+                                                </a>
+                                            </li>
+                                        </ul>
                                     </div>
                                 </div>
                             </div>
@@ -144,19 +153,28 @@
                                     <!-- Šabloni i obrasci za preuzimanje (komunikacija) -->
                                     <div class="mt-3">
                                         <h6 class="mb-2"><i class="bi bi-download"></i> Šabloni i obrasci</h6>
-                                        @if(isset($files) && count($files) > 0)
-                                            <ul class="list-group">
-                                                @foreach($files as $f)
-                                                    <li class="list-group-item">
-                                                        <a href="{{ $f['url'] }}" target="_blank" class="text-decoration-none">
-                                                            <i class="bi bi-file-earmark-arrow-down me-2"></i> {{ $f['name'] }}
-                                                        </a>
-                                                    </li>
-                                                @endforeach
-                                            </ul>
-                                        @else
-                                            <p class="text-muted small mb-0">Nema dostupnih šablona za preuzimanje.</p>
-                                        @endif
+                                        <ul class="list-group">
+                                            <li class="list-group-item">
+                                                <a href="{{ asset('storage/sabloniIzvodjenje/' . rawurlencode('Propratno pismo primer.docx')) }}" download="Propratno pismo primer.docx" class="text-decoration-none">
+                                                    <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Propratno pismo primer.docx
+                                                </a>
+                                            </li>
+                                            <li class="list-group-item">
+                                                <a href="{{ asset('storage/sabloniIzvodjenje/izvestaji') }}" target="_blank" class="text-decoration-none">
+                                                    <i class="bi bi-folder2-open me-2"></i> Izveštaji (folder)
+                                                </a>
+                                            </li>
+                                            <li class="list-group-item">
+                                                <a href="{{ asset('storage/sabloniIzvodjenje/cekListaGradilista') }}" target="_blank" class="text-decoration-none">
+                                                    <i class="bi bi-folder2-open me-2"></i> Ček lista gradilišta (folder)
+                                                </a>
+                                            </li>
+                                            <li class="list-group-item">
+                                                <a href="{{ asset('storage/sabloniIzvodjenje/kontrolaKvaliteta') }}" target="_blank" class="text-decoration-none">
+                                                    <i class="bi bi-folder2-open me-2"></i> Kontrola kvaliteta (folder)
+                                                </a>
+                                            </li>
+                                        </ul>
                                     </div>
                                 </div>
                             </div>
