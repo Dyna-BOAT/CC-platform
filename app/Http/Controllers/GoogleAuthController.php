@@ -66,10 +66,17 @@ class GoogleAuthController extends Controller
         $client = new Google_Client();
         $client->setClientId(config('services.google.client_id')); // ili iz .env
         $client->setClientSecret(config('services.google.client_secret'));
-        $client->setRedirectUri(route('google.callbackOut'));
+        // Redirect URI must match a real route; use google.callbackUser
+        $client->setRedirectUri(route('google.callbackUser'));
         $client->addScope('https://www.googleapis.com/auth/gmail.send');
         $client->setAccessType('offline'); // da dobije refresh token
         $client->setPrompt('consent');
+
+        // Pass the current user id in state so the callback can re-associate
+        $userId = FacadesAuth::id();
+        if ($userId) {
+            $client->setState($userId);
+        }
 
         return redirect($client->createAuthUrl());
     }
@@ -79,22 +86,33 @@ class GoogleAuthController extends Controller
         $client = new Google_Client();
         $client->setClientId(config('services.google.client_id'));
         $client->setClientSecret(config('services.google.client_secret'));
-        $client->setRedirectUri(route('google.callbackOut'));
+        $client->setRedirectUri(route('google.callbackUser'));
 
         $code = $request->get('code');
         $token = $client->fetchAccessTokenWithAuthCode($code);
 
         if (isset($token['error'])) {
-            return redirect()->back()->with('error', 'Google auth failed.');
+            return redirect()->route('profile.edit')->with('error', 'Google auth failed.');
         }
 
+        // Try to get the currently authenticated user; if none, fall back to state (user id)
         $user = FacadesAuth::user();
-        $user = User::find($user->id);
+        if (!$user) {
+            $state = $request->get('state');
+            if ($state) {
+                $user = User::find($state);
+            }
+        }
+
+        if (!$user) {
+            return redirect()->route('login')->with('error', 'Nije moguće povezati Google nalog: korisnik nije prijavljen.');
+        }
+
         // Sačuvaj token u bazu
-        $user->google_access_token = $token['access_token'];
+        $user->google_access_token = $token['access_token'] ?? $user->google_access_token;
         $user->google_refresh_token = $token['refresh_token'] ?? $user->google_refresh_token;
-        $user->google_token_expires_at = Carbon::now()->addSeconds($token['expires_in']);
-        $user->update();
+        $user->google_token_expires_at = Carbon::now()->addSeconds($token['expires_in'] ?? 3600);
+        $user->save();
 
         return redirect()->route('profile.edit')->with('success', 'Google nalog uspešno povezan.');
     }
