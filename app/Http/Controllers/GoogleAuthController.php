@@ -25,8 +25,8 @@ class GoogleAuthController extends Controller
         $client->setClientId($project->google_client_id);
         $client->setClientSecret($project->google_client_secret);
         $client->setRedirectUri(route('google.project.callback', $project));
-        $client->setAccessType('offline');  
-        $client->setPrompt('consent');      
+        $client->setAccessType('offline');
+        $client->setPrompt('consent');
         $client->addScope(Google_Service_Drive::DRIVE);
 
         return redirect()->away($client->createAuthUrl());
@@ -63,9 +63,9 @@ class GoogleAuthController extends Controller
         $client = new Google_Client();
         $client->setClientId(config('services.google.client_id'));
         $client->setClientSecret(config('services.google.client_secret'));
-        $client->setRedirectUri(route('google.callbackUser'));
+        $client->setRedirectUri(route('google.callbackUser')); // <-- TAČNO ovde
         $client->addScope('https://www.googleapis.com/auth/gmail.send');
-        $client->setAccessType('offline'); 
+        $client->setAccessType('offline');
         $client->setPrompt('consent');
 
         return redirect($client->createAuthUrl());
@@ -76,16 +76,13 @@ class GoogleAuthController extends Controller
         $client = new Google_Client();
         $client->setClientId(config('services.google.client_id'));
         $client->setClientSecret(config('services.google.client_secret'));
-        $client->setRedirectUri(route('google.callbackUser'));
+        $client->setRedirectUri(route('google.callbackUser')); // <-- TAČNO ovde
 
-        $code = $request->query('code');
-        if (!$code) {
-            return redirect()->back()->with('error', 'Autorizacija nije uspela.');
-        }
-
+        $code = $request->get('code');
         $token = $client->fetchAccessTokenWithAuthCode($code);
+
         if (isset($token['error'])) {
-            return redirect()->back()->with('error', 'Google auth failed: ' . ($token['error_description'] ?? ''));
+            return redirect()->back()->with('error', 'Google auth failed.');
         }
 
         $user = FacadesAuth::user();
@@ -96,6 +93,7 @@ class GoogleAuthController extends Controller
 
         return redirect()->route('profile.edit')->with('success', 'Google nalog uspešno povezan.');
     }
+
 
     // ======== TENDER DRIVE AUTH ========
     public function authorizeTender(Tender $tender)

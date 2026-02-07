@@ -74,16 +74,26 @@ Route::post('/google/auth/{project}', [GoogleAuthController::class, 'redirectTen
 // -----------------------
 // GOOGLE GMAIL - USER
 // -----------------------
-Route::get('/google/redirect-user', [GoogleAuthController::class, 'redirectUser'])
-    // ->middleware('auth')
-    ->name('google.redirectUser'); // Pokreće auth flow za Gmail korisnika
+// Route::get('/google/redirect-user', [GoogleAuthController::class, 'redirectUser'])
+//     // ->middleware('auth')
+//     ->name('google.redirectUser'); // Pokreće auth flow za Gmail korisnika
 
-Route::get('/google/callback-user', [GoogleAuthController::class, 'callbackUser'])
-    // ->middleware('auth')
-    ->name('google.callbackUser'); // Callback za Gmail korisnika
-Route::get('/google/callback-user', [GoogleAuthController::class, 'callbackUser'])
-    // ->middleware('auth')
-    ->name('google.callbackOut'); // Callback za Gmail korisnika
+// Route::get('/google/callback-user', [GoogleAuthController::class, 'callbackUser'])
+//     // ->middleware('auth')
+//     ->name('google.callbackUser'); // Callback za Gmail korisnika
+// Route::get('/google/callback-user', [GoogleAuthController::class, 'callbackUser'])
+//     // ->middleware('auth')
+//     ->name('google.callbackOut'); // Callback za Gmail korisnika
+
+Route::middleware(['auth'])->group(function () {
+    // Link koji korisnik klikne da poveže Gmail nalog
+    Route::get('google/redirect-user', [GoogleAuthController::class, 'redirectUser'])
+        ->name('google.user');
+
+    // Callback URI koji Google vraća posle autorizacije
+    Route::get('google/callback-user', [GoogleAuthController::class, 'callbackUser'])
+        ->name('google.callbackUser');
+});
 
 Route::get('/admin/users/', [UserRoleController::class, 'index'])
     ->middleware(['auth', 'verified'])
