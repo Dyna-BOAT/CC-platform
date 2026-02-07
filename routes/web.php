@@ -62,7 +62,6 @@ Route::prefix('google/project')->group(function () {
 });
 
 // ======== USER GMAIL AUTH ========
-Route::prefix('google/user')->middleware('auth')->group(function () {
     // Pokretanje OAuth autorizacije za korisnika (Gmail)
     Route::get('/redirect', [GoogleAuthController::class, 'redirectUser'])
         ->name('google.redirectUser');
@@ -70,7 +69,7 @@ Route::prefix('google/user')->middleware('auth')->group(function () {
     // Callback posle autorizacije korisnika
     Route::get('/callback', [GoogleAuthController::class, 'callbackUser'])
         ->name('google.callbackUser');
-});
+
 
 // ======== TENDER GOOGLE DRIVE AUTH ========
 Route::prefix('google/tender')->group(function () {
