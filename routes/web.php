@@ -75,10 +75,11 @@ Route::post('/google/auth/{project}', [GoogleAuthController::class, 'redirectTen
 // GOOGLE GMAIL - USER
 // -----------------------
 Route::get('/google/redirect-user', [GoogleAuthController::class, 'redirectUser'])
-    ->middleware('auth')
+    // ->middleware('auth')
     ->name('google.redirectUser'); // Pokreće auth flow za Gmail korisnika
 
 Route::get('/google/callback-user', [GoogleAuthController::class, 'callbackUser'])
+    // ->middleware('auth')
     ->name('google.callbackUser'); // Callback za Gmail korisnika
 
 Route::get('/admin/users/', [UserRoleController::class, 'index'])

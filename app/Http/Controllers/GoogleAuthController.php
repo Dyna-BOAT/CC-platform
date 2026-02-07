@@ -63,7 +63,7 @@ class GoogleAuthController extends Controller
         $client = new Google_Client();
         $client->setClientId(config('services.google.client_id'));
         $client->setClientSecret(config('services.google.client_secret'));
-        $client->setRedirectUri(route('https://www.structuraportal.com/google/callback-user'));
+        $client->setRedirectUri(route('google.callbackUser'));
         $client->addScope('https://www.googleapis.com/auth/gmail.send');
         $client->setAccessType('offline'); 
         $client->setPrompt('consent');
@@ -76,7 +76,7 @@ class GoogleAuthController extends Controller
         $client = new Google_Client();
         $client->setClientId(config('services.google.client_id'));
         $client->setClientSecret(config('services.google.client_secret'));
-        $client->setRedirectUri('https://www.structuraportal.com/google/callback-user');
+        $client->setRedirectUri(route('google.callbackUser'));
 
         $code = $request->query('code');
         if (!$code) {
