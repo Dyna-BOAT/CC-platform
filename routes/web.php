@@ -49,38 +49,37 @@ Route::resource('lista-upita-ponuda', ListaPonudaController::class);
 Route::resource('projects.communication-plan', CommunicationPlanController::class);
 
 
+// Route::get('/google/auth/{project}', [GoogleAuthController::class, 'redirect'])->name('google.auth');
 
-// ======== PROJECT GOOGLE DRIVE AUTH ========
-Route::prefix('google/project')->group(function () {
-    // Pokretanje OAuth autorizacije za projekat
-    Route::get('/authorize/{project}', [GoogleAuthController::class, 'authorizeProject'])
-        ->name('google.project.authorize');
+Route::post('/google/auth/{project}', [GoogleAuthController::class, 'redirectTender'])->name('google.tender');
 
-    // Callback posle autorizacije projekta
-    Route::get('/callback/{project}', [GoogleAuthController::class, 'projectCallback'])
-        ->name('google.project.callback');
-});
+// Route::get('/google/callback/', [GoogleAuthController::class, 'callback'])->name('google.callback');
 
-// ======== USER GMAIL AUTH ========
-    // Pokretanje OAuth autorizacije za korisnika (Gmail)
-    Route::get('/redirect', [GoogleAuthController::class, 'redirectUser'])
-        ->name('google.redirectUser');
+// Route::get('/google/redirect/{project}', [GoogleAuthController::class, 'redirect'])
+//     ->name('google.redirect'); 
+// Pokreće auth flow za Drive projekat
+// Callback za Drive projekat
 
-    // Callback posle autorizacije korisnika
-    Route::get('/callback', [GoogleAuthController::class, 'callbackUser'])
-        ->name('google.callbackUser');
+// Route::get('/google/callback', [GoogleAuthController::class, 'callback'])
+//     ->name('google.callback'); 
+// -----------------------
+// GOOGLE DRIVE - TENDER
+// -----------------------
+// Route::get('/google/redirect-tender/{tender}', [GoogleAuthController::class, 'redirectTender'])
+//     ->name('google.redirectTender'); // Pokreće auth flow za Drive tender
 
+// Route::get('/google/callback-tender', [GoogleAuthController::class, 'callbackTender'])
+//     ->name('google.callbackTender'); // Callback za Drive tender
 
-// ======== TENDER GOOGLE DRIVE AUTH ========
-Route::prefix('google/tender')->group(function () {
-    // Pokretanje OAuth autorizacije za tender
-    Route::get('/authorize/{tender}', [GoogleAuthController::class, 'authorizeTender'])
-        ->name('google.tender.authorize');
+// -----------------------
+// GOOGLE GMAIL - USER
+// -----------------------
+Route::get('/google/redirect-user', [GoogleAuthController::class, 'redirectUser'])
+    ->middleware('auth')
+    ->name('google.redirectUser'); // Pokreće auth flow za Gmail korisnika
 
-    // Callback posle autorizacije tendera
-    Route::get('/callback/{tender}', [GoogleAuthController::class, 'tenderCallback'])
-        ->name('google.tender.callback');
-});
+Route::get('/google/callback-user', [GoogleAuthController::class, 'callbackUser'])
+    ->name('google.callbackUser'); // Callback za Gmail korisnika
 
 Route::get('/admin/users/', [UserRoleController::class, 'index'])
     ->middleware(['auth', 'verified'])
