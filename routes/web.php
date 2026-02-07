@@ -91,7 +91,7 @@ Route::middleware(['auth'])->group(function () {
         ->name('google.user');
 
     // Callback URI koji Google vraća posle autorizacije
-    Route::get('google/callback-user', [GoogleAuthController::class, 'callbackUser'])
+    Route::get('google/callbackOut', [GoogleAuthController::class, 'callbackUser'])
         ->name('google.callbackUser');
 });
 
