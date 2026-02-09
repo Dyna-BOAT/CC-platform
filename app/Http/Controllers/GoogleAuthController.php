@@ -225,7 +225,12 @@ class GoogleAuthController extends Controller
 
         Cache::forget("project:{$project->id}:folder:" . ($currentPath ?: 'root'));
 
-        return $file;
+        // Return a simple array instead of raw Google Drive object to avoid
+        // returning non-serializable objects directly as HTTP responses.
+        return [
+            'id' => $file->id,
+            'webViewLink' => $file->webViewLink ?? null,
+        ];
     }
 
     // ======== POMOĆNA FUNKCIJA ========
