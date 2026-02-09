@@ -89,7 +89,7 @@ class UgovorInvestitorController extends Controller
         if ($request->hasFile('ugovor.dokument')) {
             $googleController = new \App\Http\Controllers\GoogleAuthController();
             $file = $request->file('ugovor.dokument');
-            $drivePath = '000 Administracija/040 Ugovori/Investitor';
+            $drivePath = '1.0 Administracija/1.04 Ugovori/Investitor';
             $uploadedFile = $googleController->upload(
                 Project::findOrFail($projectId),
                 $request,

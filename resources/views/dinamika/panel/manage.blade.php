@@ -184,7 +184,7 @@
                                 <th>Početak IR</th>
                                 <th>Kraj IR</th>
                                 <th>Status</th>
-                                <th>Vrednost</th>
+                                <!-- <th>Vrednost</th> -->
                                 <th style="width: 100px;">Akcije</th>
                             </tr>
                         </thead>
@@ -234,26 +234,26 @@
                                             {{ $stavka->status_aktivnosti ?? 'planirano' }}
                                         </span>
                                     </td>
-                                    <td class="text-end">
+                                    <!-- <td class="text-end">
                                         @if($stavka->planirana_vrednost_radova)
                                             {{ number_format($stavka->planirana_vrednost_radova, 2, ',', '.') }}
                                         @else
                                             -
                                         @endif
-                                    </td>
+                                    </td> -->
                                     <td class="text-center">
                                         @if($canEdit && $isDraft)
-                                            <button type="button" class="btn btn-sm btn-warning" 
+                                            <button type="button" class="btn btn-sm btn-warning  btn-large" 
                                                     onclick="editStavka({{ $stavka->id }}, {{ json_encode($stavka) }})">
-                                                <i class="bi bi-pencil"></i>
+                                                <i class="bi bi-pencil"></i>IZMENI
                                             </button>
                                             <form method="POST" action="{{ route('dinamika.destroy', [$project->id, $stavka->id]) }}" 
                                                   style="display:inline;" 
                                                   onsubmit="return confirm('Da li ste sigurni da želite da obrišete ovu stavku?');">
                                                 @csrf
                                                 @method('DELETE')
-                                                <button type="submit" class="btn btn-sm btn-danger">
-                                                    <i class="bi bi-trash"></i>
+                                                <button type="submit" class="btn btn-sm btn-danger btn-large">
+                                                    <i class="bi bi-trash"></i>OBRIŠI
                                                 </button>
                                             </form>
                                         @elseif(!$isDraft)
@@ -265,13 +265,13 @@
                                 </tr>
                             @endforeach
                         </tbody>
-                        <tfoot class="table-light">
+                        <!-- <tfoot class="table-light">
                             <tr>
                                 <td colspan="9" class="text-end"><strong>Ukupno:</strong></td>
                                 <td class="text-end"><strong>{{ number_format($dinamikaStavke->sum('planirana_vrednost_radova'), 2, ',', '.') }}</strong></td>
                                 <td></td>
                             </tr>
-                        </tfoot>
+                        </tfoot> -->
                     </table>
                 </div>
             @else
