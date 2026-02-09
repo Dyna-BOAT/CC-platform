@@ -54,7 +54,7 @@
 
     <div class="col-md-6">
         <label for="{{ $prefix }}podpozicija_radova_id" class="form-label">Podpozicija radova</label>
-        <select class="form-select" id="{{ $prefix }}podpozicija_radova_id" name="podpozicija_radova_id">
+        <select class="form-select" id="{{ $prefix }}podpozicija_radova_id" name="podpozicija_radova_id" readonly>
             <option value="">Izaberi podpoziciju...</option>
             @foreach($podpozicije as $podpozicija)
                 <option value="{{ $podpozicija->id }}">{{ $podpozicija->naziv }}</option>
@@ -110,12 +110,12 @@
                name="realni_kraj">
     </div>
 
-    <div class="col-md-12">
+    <!-- <div class="col-md-12">
         <label for="{{ $prefix }}planirana_vrednost_radova" class="form-label">Planirana vrednost radova</label>
         <input type="text"
                inputmode="decimal"
                class="form-control localized-number"
                id="{{ $prefix }}planirana_vrednost_radova"
                name="planirana_vrednost_radova">
-    </div>
+    </div> -->
 </div>

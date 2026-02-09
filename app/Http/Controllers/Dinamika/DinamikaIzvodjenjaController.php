@@ -270,6 +270,7 @@ class DinamikaIzvodjenjaController extends Controller
             'realni_kraj' => $request->realni_kraj,
             'status_aktivnosti' => $request->status_aktivnosti,
             'planirana_vrednost_radova' => $request->planirana_vrednost_radova,
+            'updated_by' => auth()->id(),
         ]);
 
         return redirect()

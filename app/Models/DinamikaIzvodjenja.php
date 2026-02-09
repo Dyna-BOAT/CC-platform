@@ -14,6 +14,7 @@ class DinamikaIzvodjenja extends Model
         'project_id',
         'tender_id',
         'user_id',
+        'updated_by',
         'sifra',
         'sifra_ugovaranja',
         'plan_ugovaranja_id',
@@ -42,6 +43,7 @@ class DinamikaIzvodjenja extends Model
 
     protected $casts = [
         'planirana_vrednost_radova' => 'decimal:2',
+        'updated_by' => 'integer',
         'pocetak_ir' => 'date',
         'kraj_ir' => 'date',
         'potpisivanje_ugovora' => 'date',

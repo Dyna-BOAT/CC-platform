@@ -243,8 +243,8 @@
                                     </td> -->
                                     <td class="text-center">
                                         @if($canEdit && $isDraft)
-                                            <button type="button" class="btn btn-sm btn-warning  btn-large" 
-                                                    onclick="editStavka({{ $stavka->id }}, {{ json_encode($stavka) }})">
+                                                <button type="button" class="btn btn-sm btn-warning  btn-large" 
+                                                    onclick="editStavka({{ $stavka->id }}, {{ json_encode($stavka->toArray()) }})">
                                                 <i class="bi bi-pencil"></i>IZMENI
                                             </button>
                                             <form method="POST" action="{{ route('dinamika.destroy', [$project->id, $stavka->id]) }}" 
@@ -514,7 +514,20 @@ function editStavka(id, data) {
         // Helper function to format date for input[type="date"]
         function formatDate(dateString) {
             if (!dateString) return '';
-            if (/^\d{4}-\d{2}-\d{2}$/.test(dateString)) return dateString;
+            // If already YYYY-MM-DD
+            const isoDateMatch = String(dateString).match(/^\d{4}-\d{2}-\d{2}/);
+            if (isoDateMatch) return isoDateMatch[0];
+            // If contains space (e.g. '2024-08-01 00:00:00') take first token
+            if (String(dateString).indexOf(' ') !== -1) {
+                const parts = String(dateString).split(' ');
+                if (/^\d{4}-\d{2}-\d{2}$/.test(parts[0])) return parts[0];
+            }
+            // If contains 'T' (ISO datetime)
+            if (String(dateString).indexOf('T') !== -1) {
+                const parts = String(dateString).split('T');
+                if (/^\d{4}-\d{2}-\d{2}$/.test(parts[0])) return parts[0];
+            }
+            // Fallback to Date parsing
             const date = new Date(dateString);
             if (isNaN(date.getTime())) return '';
             return date.toISOString().split('T')[0];
@@ -556,7 +569,7 @@ function editStavka(id, data) {
     } finally {
         // Make specified fields readonly/disabled and mirror disabled values for form submit
         try {
-            const readOnlyIds = ['edit_grupa_radova_id','edit_vrsta_radova_id','edit_pozicija_radova_id','edit_sifra_ugovaranja'];
+            const readOnlyIds = ['edit_grupa_radova_id','edit_vrsta_radova_id','edit_pozicija_radova_id','edit_podpozicija_radova_id','edit_sifra_ugovaranja'];
             // remove previous mirror inputs
             const form = document.getElementById('editForm');
             if (form) {
