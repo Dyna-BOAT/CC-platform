@@ -90,7 +90,7 @@
         </td> -->
         <td>
             <small>Vrednost radova</small>
-            <input type="text" inputmode="decimal" name="items[{{ $index }}][vrednost_radova]" value="{{ $item->vrednost_radova ? number_format($item->vrednost_radova, 2, ',', '.') : '' }}" class="form-control form-control-sm localized-number">
+            <input type="text" inputmode="decimal" name="items[{{ $index }}][vrednost_radova]" value="{{ $item->vrednost_radova ? number_format($item->vrednost_radova, 2, ',', '.') : '' }}" placeholder="npr. 5.594.022,00" class="form-control form-control-sm localized-number">
         </td>
         <td>
             <small>Ugovor</small><br />
