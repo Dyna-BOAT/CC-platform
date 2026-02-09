@@ -35,7 +35,7 @@
         <!-- Password -->
         <div class="mb-3">
             <label for="password" class="form-label">Lozinka</label>
-            <input id="password" type="password" class="form-control" name="password" required>
+            <input id="password" type="password" class="form-control" name="password" autocomplete="off" required>
             @error('password')
                 <div class="text-danger mt-1">{{ $message }}</div>
             @enderror
