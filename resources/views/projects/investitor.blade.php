@@ -85,14 +85,14 @@
                             class="form-control">
                     </div>
 
-                    <div class="mb-2">
+                    <!-- <div class="mb-2">
                         <label>Valuta plaćanja</label>
                         <input type="text"
                             name="ugovor[valuta_placanja]"
                             value="{{ $ugovor?->valuta_placanja ?? '' }}"
                             class="form-control"
                             placeholder="npr. Avansno, 30 dana, itd.">
-                    </div>
+                    </div> -->
 
                     <div class="mb-2">
                         <label>Valuta</label>
