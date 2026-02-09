@@ -243,8 +243,10 @@
                                     </td> -->
                                     <td class="text-center">
                                         @if($canEdit && $isDraft)
-                                                    <button type="button" class="btn btn-sm btn-warning  btn-large" 
-                                                        onclick='editStavka({{ $stavka->id }}, {!! json_encode($stavka->toArray()) !!})'>
+                                                    <button type="button" class="btn btn-sm btn-warning  btn-large"
+                                                        data-id="{{ $stavka->id }}"
+                                                        data-item='@json($stavka->toArray())'
+                                                        onclick="editStavkaFromDataset(this)">
                                                 <i class="bi bi-pencil"></i>IZMENI
                                             </button>
                                             <form method="POST" action="{{ route('dinamika.destroy', [$project->id, $stavka->id]) }}" 
@@ -503,6 +505,20 @@ document.getElementById('verzijaSelect').addEventListener('change', function() {
 function createFirstVersion() {
     if(confirm('Da li želite da kreirate verziju 1 dinamike izvođenja?')) {
         window.location.href = '{{ route("dinamika.manage", $project->id) }}?verzija=1&create=true';
+    }
+}
+
+function editStavkaFromDataset(el) {
+    try {
+        const id = el.getAttribute('data-id');
+        const raw = el.getAttribute('data-item');
+        let data = {};
+        if (raw) {
+            try { data = JSON.parse(raw); } catch(e) { console.error('parse data-item', e); }
+        }
+        return editStavka(id, data);
+    } catch (e) {
+        console.error('editStavkaFromDataset error', e);
     }
 }
 
