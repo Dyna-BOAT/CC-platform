@@ -243,8 +243,8 @@
                                     </td> -->
                                     <td class="text-center">
                                         @if($canEdit && $isDraft)
-                                                <button type="button" class="btn btn-sm btn-warning  btn-large" 
-                                                    onclick="editStavka({{ $stavka->id }}, {{ json_encode($stavka->toArray()) }})">
+                                                    <button type="button" class="btn btn-sm btn-warning  btn-large" 
+                                                        onclick='editStavka({{ $stavka->id }}, {!! json_encode($stavka->toArray()) !!})'>
                                                 <i class="bi bi-pencil"></i>IZMENI
                                             </button>
                                             <form method="POST" action="{{ route('dinamika.destroy', [$project->id, $stavka->id]) }}" 
