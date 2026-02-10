@@ -6,9 +6,17 @@
             <h2 class="font-semibold text-xl text-gray-800 leading-tight">
                 {{ __('Profile') }}
             </h2>
-            <a href="{{ route('google.user') }}" class="btn btn-sm btn-secondary">
-                Poveži Gmail nalog
-            </a>
+             <!-- Proveri da li je korisnik već povezao Google nalog i prikaži odgovarajuću poruku -->
+            @if(auth()->check() && auth()->user()->google_refresh_token)
+                <span class="badge bg-success me-2">Gmail nalog povezan</span>
+                <a href="{{ route('google.user') }}" class="btn btn-sm btn-outline-secondary">
+                    Poveži drugi Gmail nalog
+                </a>
+            @else
+                <a href="{{ route('google.user') }}" class="btn btn-sm btn-secondary">
+                    Poveži Gmail nalog
+                </a>
+            @endif
             <!-- Prikaz statusa nakon povratka -->
             @if(session()->has('success'))
             <div class="mt-2 p-2 bg-green-100 text-green-800 rounded">
