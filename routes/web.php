@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Storage;
 use App\Http\Controllers\Admin\UserRoleController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\GoogleAuthController;
+use App\Http\Controllers\GoogleOAuthController;
 use App\Http\Controllers\KontoController;
 use App\Http\Controllers\FinanceController;
 use App\Http\Middleware\CheckFinanceAccess;
@@ -87,11 +88,11 @@ Route::post('/google/auth/{project}', [GoogleAuthController::class, 'redirectTen
 
 Route::middleware(['auth'])->group(function () {
     // Link koji korisnik klikne da poveže Gmail nalog
-    Route::get('google/redirect-user', [GoogleAuthController::class, 'redirectUser'])
+    Route::get('google/redirect-user', [GoogleOAuthController::class, 'redirect'])
         ->name('google.user');
 
     // Callback URI koji Google vraća posle autorizacije
-    Route::get('google/callbackOut', [GoogleAuthController::class, 'callbackUser'])
+    Route::get('google/callbackOut', [GoogleOAuthController::class, 'callback'])
         ->name('google.callbackUser');
 });
 

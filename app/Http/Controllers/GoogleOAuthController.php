@@ -19,10 +19,18 @@ class GoogleOAuthController extends Controller
         $client = new Client();
         $client->setClientId(config('services.google.client_id'));
         $client->setClientSecret(config('services.google.client_secret'));
-        $client->setRedirectUri(config('services.google.redirect'));
+        $redirect = config('services.google.redirect') ?: env('GOOGLE_REDIRECT_URI');
+        $client->setRedirectUri($redirect);
         $client->addScope('https://www.googleapis.com/auth/gmail.send');
+        // also request basic profile info in case we need email/subject verification later
+        $client->addScope('openid');
+        $client->addScope('email');
+        $client->addScope('profile');
         $client->setAccessType('offline');
         $client->setPrompt('consent');
+
+        // set state to session id to help mitigate CSRF/session loss
+        try { $client->setState(session()->getId()); } catch (\Throwable $e) {}
 
         // dd($client);
 
@@ -117,42 +125,51 @@ class GoogleOAuthController extends Controller
     //     // scopes: slanje maila + pristup sendAs (da bismo koristili potpis ako treba)
     //     $client->setScopes([
     //         'https://www.googleapis.com/auth/gmail.send',
-    //         'https://www.googleapis.com/auth/gmail.settings.basic',
-    //         'openid','email','profile'
-    //     ]);
-    //     $client->setAccessType('offline');
-    //     $client->setPrompt('consent');
+        $client = $this->createClient();
 
-    //     return $client;
-    // }
+        $code = $request->get('code');
+        $error = $request->get('error');
 
-    // public function redirect()
-    // {
-    //     $client = $this->createClient();
-    //     $authUrl = $client->createAuthUrl();
-    //     return redirect($authUrl);
-    // }
+        if (! $code) {
+            \Log::warning('google.oauth.callback: missing code', ['query' => $request->query()]);
+            if ($error) {
+                $desc = $request->get('error_description') ?: $error;
+                return redirect()->route('profile.edit')->with('error', 'Google auth error: ' . $desc);
+            }
+            return redirect()->route('profile.edit')->with('error', 'Autorizacija nije uspela (nema code).');
+        }
 
-    // public function handleGoogleCallback(Request $request)
-    // {
-    //     $client = $this->createClient();
-    //     if (! $request->has('code')) {
-    //         return redirect()->route('home')->with('error', 'Google callback nema code.');
-    //     }
-    //     $token = $client->fetchAccessTokenWithAuthCode($request->get('code'));
+        try {
+            $token = $client->fetchAccessTokenWithAuthCode($code);
+        } catch (\InvalidArgumentException $e) {
+            \Log::warning('google.oauth.callback: invalid code', ['exception' => $e->getMessage(), 'query' => $request->query()]);
+            return redirect()->route('profile.edit')->with('error', 'Nevažeći kod za autorizaciju.');
+        } catch (\Throwable $e) {
+            \Log::error('google.oauth.callback: fetch token failed', ['exception' => $e->getMessage(), 'query' => $request->query()]);
+            return redirect()->route('profile.edit')->with('error', 'Greška pri komunikaciji sa Google-om.');
+        }
 
-    //     if (isset($token['error'])) {
-    //         return redirect()->route('home')->with('error', 'Google token error: '.$token['error_description'] ?? $token['error']);
-    //     }
+        \Log::info('google.oauth.callback token keys: ' . implode(',', array_keys($token ?? [])));
 
-    //     $user = Auth::user();
-    //     $user->google_access_token = $token['access_token'] ?? null;
-    //     $user->google_refresh_token = $token['refresh_token'] ?? $user->google_refresh_token;
-    //     if (isset($token['expires_in'])) {
-    //         $user->google_token_expires_at = now()->addSeconds($token['expires_in']);
-    //     }
-    //     $user->save();
+        if (isset($token['error'])) {
+            \Log::warning('google.oauth.callback token error', ['error' => $token['error'], 'desc' => $token['error_description'] ?? null]);
+            return redirect()->route('profile.edit')->with('error', $token['error_description'] ?? $token['error']);
+        }
 
-    //     return redirect()->back()->with('success', 'Google nalog povezan. Sada možeš slati mejlove.');
-    // }
-}
+        $user = Auth::user();
+        if (! $user) {
+            \Log::warning('google.oauth.callback: no authenticated user', ['query' => $request->query()]);
+            return redirect()->route('login')->with('error', 'Korisnik nije prijavljen.');
+        }
+
+        // Save token fields returned by Google (handle different key names defensively)
+        $user->google_access_token = $token['access_token'] ?? $token['google_access_token'] ?? $user->google_access_token;
+        $user->google_refresh_token = $token['refresh_token'] ?? $token['google_refresh_token'] ?? $user->google_refresh_token;
+        if (isset($token['expires_in'])) {
+            $user->google_token_expires_at = now()->addSeconds($token['expires_in']);
+        } elseif (isset($token['google_token_expires_in'])) {
+            $user->google_token_expires_at = now()->addSeconds($token['google_token_expires_in']);
+        }
+        $user->save();
+
+        return redirect()->route('profile.edit')->with('success', 'Google nalog povezan. Sada možete slati mejlove.');

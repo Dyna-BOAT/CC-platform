@@ -63,7 +63,10 @@ class GoogleAuthController extends Controller
         $client = new Google_Client();
         $client->setClientId(config('services.google.client_id'));
         $client->setClientSecret(config('services.google.client_secret'));
-        $client->setRedirectUri('https://structuraportal.com/google/callbackOut'); // <-- TAČNO ovde
+        $redirect = config('services.google.redirect') ?: route('google.callbackUser');
+        $client->setRedirectUri($redirect);
+        // include a state to help verify callback belongs to this session
+        try { $client->setState(session()->getId()); } catch (	hrowable $e) {}
         $client->addScope('https://www.googleapis.com/auth/gmail.send');
         $client->setAccessType('offline');
         $client->setPrompt('consent');
@@ -76,19 +79,46 @@ class GoogleAuthController extends Controller
         $client = new Google_Client();
         $client->setClientId(config('services.google.client_id'));
         $client->setClientSecret(config('services.google.client_secret'));
-        $client->setRedirectUri('https://structuraportal.com/google/callbackOut'); // <-- TAČNO ovde
+        $redirect = config('services.google.redirect') ?: route('google.callbackUser');
+        $client->setRedirectUri($redirect);
 
         $code = $request->get('code');
-        $token = $client->fetchAccessTokenWithAuthCode($code);
+        $error = $request->get('error');
+
+        if (! $code) {
+            \Log::warning('google.callbackUser: missing code', ['query' => $request->query()]);
+            if ($error) {
+                $desc = $request->get('error_description') ?: $error;
+                return redirect()->route('profile.edit')->with('error', 'Google auth error: ' . $desc);
+            }
+            return redirect()->route('profile.edit')->with('error', 'Autorizacija nije uspela (nema code).');
+        }
+
+        try {
+            $token = $client->fetchAccessTokenWithAuthCode($code);
+        } catch (\Exception $e) {
+            \Log::error('google.callbackUser: fetch token failed', ['exception' => $e->getMessage(), 'query' => $request->query()]);
+            return redirect()->route('profile.edit')->with('error', 'Greška pri komunikaciji sa Google-om.');
+        }
+
+        \Log::info('google.callbackUser token keys: ' . implode(',', array_keys($token ?? [])));
 
         if (isset($token['error'])) {
-            return redirect()->back()->with('error', 'Google auth failed.');
+            \Log::warning('google.callbackUser token error', ['error' => $token['error'], 'desc' => $token['error_description'] ?? null]);
+            return redirect()->route('profile.edit')->with('error', $token['error_description'] ?? $token['error']);
         }
 
         $user = FacadesAuth::user();
-        $user->google_access_token = $token['access_token'];
+        if (! $user) {
+            \Log::warning('google.callbackUser: no authenticated user', ['query' => $request->query()]);
+            return redirect()->route('login')->with('error', 'Korisnik nije prijavljen.');
+        }
+
+        $user->google_access_token = $token['access_token'] ?? $user->google_access_token;
         $user->google_refresh_token = $token['refresh_token'] ?? $user->google_refresh_token;
-        $user->google_token_expires_at = Carbon::now()->addSeconds($token['expires_in']);
+        if (isset($token['expires_in'])) {
+            $user->google_token_expires_at = Carbon::now()->addSeconds($token['expires_in']);
+        }
         $user->save();
 
         return redirect()->route('profile.edit')->with('success', 'Google nalog uspešno povezan.');
