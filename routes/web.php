@@ -389,8 +389,8 @@ Route::get('/model/{project}/ifc-preview', [ProjectController::class, 'ifcPrevie
 
 
 
-Route::get('/dinamika-import', [DinamikaIzvodjenjaController::class, 'showImportForm'])->name('dinamika.import.form');
-Route::post('/dinamika-import', [DinamikaIzvodjenjaController::class, 'import'])->name('dinamika.import');
+Route::get('/dinamika-import', [\App\Http\Controllers\Dinamika\DinamikaIzvodjenjaController::class, 'showImportForm'])->name('dinamika.import.form');
+Route::post('/dinamika-import', [\App\Http\Controllers\Dinamika\DinamikaIzvodjenjaController::class, 'import'])->name('dinamika.import');
 
 Route::prefix('tenders')->group(function () {
     Route::get('{tender}/folders/{path?}', [TenderController::class, 'folder'])
