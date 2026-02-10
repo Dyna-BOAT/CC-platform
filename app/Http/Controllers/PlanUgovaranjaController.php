@@ -199,6 +199,13 @@ class PlanUgovaranjaController extends Controller
         }
 
         // Dobij filtrirane podatke
+        // If a specific dinamika version is selected, limit plans to those present in that version
+        if (!empty($selectedVerzija)) {
+            $planQuery->whereHas('dinamike', function ($q) use ($selectedVerzija) {
+                $q->where('verzija_br', $selectedVerzija);
+            });
+        }
+
         $planUgovaranja = $planQuery->orderBy('id')->get();
 
         // Compute status of each plan item relative to the previous dinamika version
