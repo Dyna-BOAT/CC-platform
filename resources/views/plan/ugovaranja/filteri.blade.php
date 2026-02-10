@@ -2,12 +2,12 @@
 <form method="GET" action="{{ route('plan-ugovaranja-projekta', $project->id) }}" class="row">        
         <div class="col-md-3">
             <label for="grupa" class="form-label"><b>Grupa radova:</b></label>
-            <input type="text" name="grupa" id="grupa" class="form-control" value="{{ request('grupa') }}" placeholder="Unesi naziv grupe">
+            <input type="text" name="grupa" id="grupa" class="form-control" value="{{ request('grupa') }}" placeholder="Upiši opis grupe">
         </div>
 
         <div class="col-md-3">
             <label for="kooperant" class="form-label"><b>Kooperant:</b></label>
-            <input type="text" name="kooperant" id="kooperant" class="form-control" value="{{ request('kooperant') }}" placeholder="Unesi naziv kooperanta">
+            <input type="text" name="kooperant" id="kooperant" class="form-control" value="{{ request('kooperant') }}" placeholder="Upiši opis kooperanta">
         </div>
 
         <div class="col-md-3">
