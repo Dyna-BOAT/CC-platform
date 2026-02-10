@@ -11,6 +11,10 @@
         </div>
 
         <div class="col-md-3">
+            <label for="searchVrstaOpis" class="form-label"><b>Vrsta radova - opis:</b></label>
+            <input type="text" name="vrsta_opis" id="searchVrstaOpis" class="form-control" value="{{ request('vrsta_opis') }}" placeholder="Upiši opis vrste radova">
+        </div>
+        <div class="col-md-3">
             <label for="status" class="form-label"><b>Status:</b></label>
             <select name="status" id="status" class="form-select">
                 <option value="">Svi</option>
