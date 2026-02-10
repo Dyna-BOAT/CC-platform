@@ -202,8 +202,21 @@ class PlanUgovaranjaController extends Controller
         // Dobij filtrirane podatke
         // If a specific dinamika version is selected, limit plans to those present in that version
         if (!empty($selectedVerzija)) {
-            $planQuery->whereHas('dinamike', function ($q) use ($selectedVerzija) {
-                $q->where('verzija_br', $selectedVerzija);
+            // collect dinamika rows for this project+version
+            $dinRows = DinamikaIzvodjenja::where('project_id', $project->id)
+                ->where('verzija_br', $selectedVerzija)
+                ->get();
+
+            $planIds = $dinRows->pluck('plan_ugovaranja_id')->filter()->unique()->values()->all();
+            $sifras = $dinRows->pluck('sifra')->filter()->unique()->values()->all();
+
+            $planQuery->where(function($q) use ($planIds, $sifras) {
+                if (!empty($planIds)) {
+                    $q->whereIn('id', $planIds);
+                }
+                if (!empty($sifras)) {
+                    $q->orWhereIn('sifra', $sifras);
+                }
             });
         }
 
