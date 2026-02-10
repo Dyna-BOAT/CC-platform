@@ -161,7 +161,8 @@
     <tr class="card-row" data-grupa="{{ strtolower($item->grupaRadova->naziv ?? '') }}" data-kooperant="{{ strtolower($item->kooperant ?? '') }}" data-status="{{ strtolower($item->status ?? 'nije_ugovoreno') }}">
         <td colspan="6" class="text-center">
             <!-- <button type="button" class="btn btn-secondary btn-outline-light btn-sm" data-bs-toggle="modal" data-bs-target="#offerModal{{ $index }}">Odobrena Ponuda</button> -->
-            <button type="button" class="btn btn-warning btn-sm btn-outline-dark" data-bs-toggle="modal" data-bs-target="#documentsModal{{ $item->id }}">
+            @php $hasFiles = isset($item->files) && $item->files->isNotEmpty(); @endphp
+            <button type="button" class="btn {{ $hasFiles ? 'btn-secondary' : 'btn-warning' }} btn-sm btn-outline-dark" data-bs-toggle="modal" data-bs-target="#documentsModal{{ $item->id }}">
                 Dokumenta
             </button>
             <!-- <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#uploadModal{{ $index }}">
