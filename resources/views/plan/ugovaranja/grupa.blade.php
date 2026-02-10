@@ -162,7 +162,7 @@
         <td colspan="6" class="text-center">
             <!-- <button type="button" class="btn btn-secondary btn-outline-light btn-sm" data-bs-toggle="modal" data-bs-target="#offerModal{{ $index }}">Odobrena Ponuda</button> -->
             @php $hasFiles = isset($item->files) && $item->files->isNotEmpty(); @endphp
-            <button type="button" class="btn {{ $hasFiles ? 'btn-success' : 'btn-warning' }} btn-sm btn-outline-dark" data-bs-toggle="modal" data-bs-target="#documentsModal{{ $item->id }}">
+            <button type="button" class="btn {{ $hasFiles ? 'btn-primary' : 'btn-warning' }} btn-sm btn-outline-dark" data-bs-toggle="modal" data-bs-target="#documentsModal{{ $item->id }}">
                 Dokumenta
             </button>
             @if(auth()->user()->hasAnyRole([
