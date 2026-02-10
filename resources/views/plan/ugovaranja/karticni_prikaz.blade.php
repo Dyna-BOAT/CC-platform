@@ -27,12 +27,13 @@
             <div>
                 <label class="mb-0"><strong>Verzije dinamike:</strong></label>
                 <select class="form-select form-select-sm d-inline-block" id="planVerzijaSelect" style="width:auto; display:inline-block; margin-left:8px;">
+                    @php $currentVersion = $selectedVerzija ?? $maxVerzija; @endphp
                     @if(!empty($versions))
                         @foreach($versions as $v)
-                            <option value="{{ $v }}" {{ $v == $maxVerzija ? 'selected' : '' }}>Verzija {{ $v }} {{ $v == max($versions) ? '(Poslednja)' : '' }}</option>
+                            <option value="{{ $v }}" {{ $v == $currentVersion ? 'selected' : '' }}>Verzija {{ $v }} {{ $v == max($versions) ? '(Poslednja)' : '' }}</option>
                         @endforeach
                     @else
-                        <option value="{{ $maxVerzija }}">Verzija {{ $maxVerzija ?? 1 }}</option>
+                        <option value="{{ $currentVersion }}">Verzija {{ $currentVersion ?? 1 }}</option>
                     @endif
                 </select>
                 @if(!empty($versionInfo))
@@ -66,7 +67,7 @@
         @if(!empty($missingItems) && count($missingItems) > 0)
             <div class="collapse mt-2" id="missingItemsCollapse">
                 <div class="card card-body">
-                    <h6>Nedostajuće stavke u verziji {{ $maxVerzija }}</h6>
+                    <h6>Nedostajuće stavke u verziji {{ $selectedVerzija ?? $maxVerzija }}</h6>
                     <ul class="mb-0">
                         @foreach($missingItems as $m)
                             <li>

@@ -141,8 +141,8 @@ class PlanUgovaranjaController extends Controller
         $maxVerzija = PlanUgovaranja::where('project_id', $project->id)
             ->max('verzija_dinamike_br');
 
-        // Determine selected dinamika version (from query) or default to max
-        $selectedVerzija = $request->input('verzija') ?: $maxVerzija;
+        // Determine selected dinamika version only when provided in query
+        $selectedVerzija = $request->has('verzija') ? intval($request->input('verzija')) : null;
 
         // Available dinamika versions for this project (from imported dinamika)
         $versions = DinamikaIzvodjenja::where('project_id', $project->id)
@@ -156,7 +156,8 @@ class PlanUgovaranjaController extends Controller
         // Find otpis (missing) history entries for the latest dinamika version
         $missingItems = collect();
         if ($maxVerzija) {
-            $missingHistory = DinamikaIzvodjenjaHistory::where('verzija_br', $maxVerzija)
+            $targetVerzijaForMissing = $selectedVerzija ?? $maxVerzija;
+            $missingHistory = DinamikaIzvodjenjaHistory::where('verzija_br', $targetVerzijaForMissing)
                 ->where('change_type', 'otpis')
                 ->orderBy('created_at', 'desc')
                 ->get();
