@@ -79,6 +79,32 @@ class PlanUgovaranjaController extends Controller
 
         return redirect()->back()->with('success', 'Fajlovi uspešno uploadovani.');
     }
+    /**
+     * Delete a plan ugovaranja item
+     */
+    public function destroy($id)
+    {
+        // permission check: only admin, Koordinator projekta or Rukovodilac radova na gradilištu AG
+        if (!auth()->user()->hasAnyRole(['admin', 'Koordinator projekta', 'Rukovodilac radova na gradilištu AG'])) {
+            abort(403, 'Nemate dozvolu za brisanje plana.');
+        }
+
+        $plan = PlanUgovaranja::find($id);
+        if (!$plan) {
+            return redirect()->back()->with('error', 'Stavka plana ne postoji.');
+        }
+
+        try {
+            // delete associated files records (do not attempt to delete Drive files here)
+            $plan->files()->delete();
+            $plan->children()->update(['parent_id' => null]);
+            $plan->delete();
+            return redirect()->back()->with('success', 'Stavka plana uspešno obrisana.');
+        } catch (\Throwable $e) {
+            \Log::error('Failed deleting plan ugovaranja: ' . $e->getMessage());
+            return redirect()->back()->with('error', 'Greška pri brisanju stavke plana.');
+        }
+    }
     public function planUgovaranjaExport(Request $request, $projectName)
     {
         $logo = $request->input('logo');

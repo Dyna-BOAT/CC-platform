@@ -162,9 +162,19 @@
         <td colspan="6" class="text-center">
             <!-- <button type="button" class="btn btn-secondary btn-outline-light btn-sm" data-bs-toggle="modal" data-bs-target="#offerModal{{ $index }}">Odobrena Ponuda</button> -->
             @php $hasFiles = isset($item->files) && $item->files->isNotEmpty(); @endphp
-            <button type="button" class="btn {{ $hasFiles ? 'btn-secondary' : 'btn-warning' }} btn-sm btn-outline-dark" data-bs-toggle="modal" data-bs-target="#documentsModal{{ $item->id }}">
+            <button type="button" class="btn {{ $hasFiles ? 'btn-success' : 'btn-warning' }} btn-sm btn-outline-dark" data-bs-toggle="modal" data-bs-target="#documentsModal{{ $item->id }}">
                 Dokumenta
             </button>
+            @if(auth()->user()->hasAnyRole([
+                'admin','Koordinator projekta','Rukovodilac radova na gradilištu AG']))
+                <form method="POST" action="{{ route('plan-ugovaranja.destroy', $item->id) }}" 
+                style="display:inline; margin-left:6px;" 
+                onsubmit="return confirm('Obrisati stavku plana? Ova akcija je nepovratna.')">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit" class="btn btn-sm btn-danger">Obriši</button>
+                </form>
+            @endif
             <!-- <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#uploadModal{{ $index }}">
                 Upload fajlova
             </button> -->
