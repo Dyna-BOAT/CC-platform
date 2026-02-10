@@ -15,7 +15,7 @@ use App\Http\Controllers\AlarmController;
 use App\Http\Controllers\AnalizaPonudaController;
 use App\Http\Controllers\AnexUgovorInvestitorController;
 use App\Http\Controllers\CommunicationPlanController;
-use App\Http\Controllers\DinamikaIzvodjenjaController;
+use App\Http\Controllers\DinamikaImportController;
 use App\Http\Controllers\Document\CreateDriveStructureController;
 use App\Http\Controllers\Document\CreateFolderController;
 use App\Http\Controllers\Document\DeleteFileController;
@@ -389,8 +389,8 @@ Route::get('/model/{project}/ifc-preview', [ProjectController::class, 'ifcPrevie
 
 
 
-Route::get('/dinamika-import', [DinamikaIzvodjenjaController::class, 'showImportForm'])->name('dinamika.import.form');
-Route::post('/dinamika-import', [DinamikaIzvodjenjaController::class, 'import'])->name('dinamika.import');
+Route::get('/dinamika-import', [DinamikaImportController::class, 'showImportForm'])->name('dinamika.import.form');
+Route::post('/dinamika-import', [DinamikaImportController::class, 'import'])->name('dinamika.import');
 
 Route::prefix('tenders')->group(function () {
     Route::get('{tender}/folders/{path?}', [TenderController::class, 'folder'])
