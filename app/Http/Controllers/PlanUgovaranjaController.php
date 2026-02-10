@@ -6,6 +6,8 @@ use App\Exports\PlanUgovaranjaExport;
 use App\Http\Controllers\Document\PoslovniPartneriController;
 use App\Models\ListaPonuda;
 use App\Models\PlanUgovaranja;
+use App\Models\DinamikaIzvodjenja;
+use App\Models\DinamikaIzvodjenjaHistory;
 use App\Models\PoslovniPartner;
 use App\Models\Project;
 use App\Models\Tender;
@@ -139,6 +141,39 @@ class PlanUgovaranjaController extends Controller
         $maxVerzija = PlanUgovaranja::where('project_id', $project->id)
             ->max('verzija_dinamike_br');
 
+        // Determine selected dinamika version (from query) or default to max
+        $selectedVerzija = $request->input('verzija') ?: $maxVerzija;
+
+        // Available dinamika versions for this project (from imported dinamika)
+        $versions = DinamikaIzvodjenja::where('project_id', $project->id)
+            ->distinct()
+            ->orderBy('verzija_br')
+            ->pluck('verzija_br')
+            ->filter()
+            ->values()
+            ->all();
+
+        // Find otpis (missing) history entries for the latest dinamika version
+        $missingItems = collect();
+        if ($maxVerzija) {
+            $missingHistory = DinamikaIzvodjenjaHistory::where('verzija_br', $maxVerzija)
+                ->where('change_type', 'otpis')
+                ->orderBy('created_at', 'desc')
+                ->get();
+
+            $missingItems = $missingHistory->map(function($h) {
+                $plan = PlanUgovaranja::find($h->plan_ugovaranja_id);
+                return [
+                    'plan_id' => $h->plan_ugovaranja_id,
+                    'verzija' => $h->verzija_br,
+                    'created_at' => $h->created_at,
+                    'sifra' => $plan->sifra ?? null,
+                    'grupa' => $plan->grupaRadova->naziv ?? null,
+                    'opis' => $plan->opis ?? null,
+                ];
+            });
+        }
+
         // Query za plan ugovaranja sa relacijama i fajlovima
         $planQuery = PlanUgovaranja::where('project_id', $project->id)
             ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'files', 'poslednjiUgovorPodizvodjac.partner']);
@@ -166,17 +201,59 @@ class PlanUgovaranjaController extends Controller
         // Dobij filtrirane podatke
         $planUgovaranja = $planQuery->orderBy('id')->get();
 
+        // Compute status of each plan item relative to the previous dinamika version
+        $planStatuses = [];
+        $prevVerzija = $selectedVerzija ? intval($selectedVerzija) - 1 : null;
+        foreach ($planUgovaranja as $p) {
+            $status = 'bez_promene';
+            if ($selectedVerzija) {
+                $hasSelected = DinamikaIzvodjenja::where('plan_ugovaranja_id', $p->id)
+                    ->where('verzija_br', $selectedVerzija)
+                    ->exists();
+
+                $hasPrev = $prevVerzija ? DinamikaIzvodjenja::where('plan_ugovaranja_id', $p->id)
+                    ->where('verzija_br', $prevVerzija)
+                    ->exists() : false;
+
+                if ($hasSelected && !$hasPrev) {
+                    $status = 'nova';
+                } else {
+                    $hist = DinamikaIzvodjenjaHistory::where('plan_ugovaranja_id', $p->id)
+                        ->where('verzija_br', $selectedVerzija)
+                        ->first();
+                    if ($hist && $hist->hasFieldChanges()) {
+                        $status = 'izmenjeno';
+                    }
+                }
+            }
+            $planStatuses[$p->id] = $status;
+        }
+
         // Odobrene ponude za projekat
         $odobrenaPonuda = ListaPonuda::where('project_id', $project->id)
             ->where('finalna', 'yes')
             ->with('poslovniPartner', 'grupaRadova', 'vrstaRadova', 'pozicijaRadova')
             ->get();
 
+        // info about the selected version (import metadata)
+        $versionInfo = null;
+        if ($selectedVerzija) {
+            $versionInfo = DinamikaIzvodjenja::where('project_id', $project->id)
+                ->where('verzija_br', $selectedVerzija)
+                ->whereNotNull('import_date')
+                ->orderBy('import_date', 'desc')
+                ->first();
+        }
+
         return view('plan.ugovaranja.karticni_prikaz', compact(
             'planUgovaranja',
             'project',
             'maxVerzija',
-            'odobrenaPonuda'
+            'odobrenaPonuda',
+            'versions',
+            'missingItems',
+            'selectedVerzija',
+            'versionInfo'
         ));
     }
     // public function index(Project $project, Request $request)

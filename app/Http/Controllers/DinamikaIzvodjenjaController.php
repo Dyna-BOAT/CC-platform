@@ -163,11 +163,58 @@ class DinamikaIzvodjenjaController extends Controller
 
         foreach ($dinamika as $item) {
             try {
-                $plan = PlanUgovaranja::where('project_id', $item->project_id)
-                    ->where('grupa_radova_id', $item->grupa_radova_id)
-                    ->where('vrsta_radova_id', $item->vrsta_radova_id)
-                    ->where('pozicija_radova_id', $item->pozicija_radova_id)
-                    ->first();
+                // Matching priority:
+                // 1) plan_ugovaranja_id saved on dinamika
+                // 2) grupa/vrsta/pozicija match
+                // 3) sifra_ugovaranja + napomena token (tekst pre prvog zareza)
+                // 4) fallback: napomene/opis contains token
+                $plan = null;
+
+                if (!empty($item->plan_ugovaranja_id)) {
+                    $plan = PlanUgovaranja::find($item->plan_ugovaranja_id);
+                }
+
+                if (!$plan) {
+                    $plan = PlanUgovaranja::where('project_id', $item->project_id)
+                        ->where('grupa_radova_id', $item->grupa_radova_id)
+                        ->where('vrsta_radova_id', $item->vrsta_radova_id)
+                        ->where('pozicija_radova_id', $item->pozicija_radova_id)
+                        ->first();
+                }
+
+                // Try sifra_ugovaranja + napomena token if still not found
+                if (!$plan) {
+                    $napToken = '';
+                    if (!empty($item->napomene)) {
+                        $napToken = trim(strtolower(explode(',', $item->napomene, 2)[0] ?? ''));
+                    }
+
+                    if (!empty($item->sifra_ugovaranja)) {
+                        $planQuery = PlanUgovaranja::where('project_id', $item->project_id)
+                            ->where('sifra_ugovaranja', $item->sifra_ugovaranja);
+
+                        if (!empty($napToken)) {
+                            $like = "%{$napToken}%";
+                            $planQuery->where(function($q) use ($like) {
+                                $q->whereRaw('LOWER(napomene) LIKE ?', [$like])
+                                  ->orWhereRaw('LOWER(opis) LIKE ?', [$like]);
+                            });
+                        }
+
+                        $plan = $planQuery->first();
+                    }
+                }
+
+                // Final fallback: any plan where napomene/opis contains token
+                if (!$plan && !empty($napToken)) {
+                    $like = "%{$napToken}%";
+                    $plan = PlanUgovaranja::where('project_id', $item->project_id)
+                        ->where(function($q) use ($like) {
+                            $q->whereRaw('LOWER(napomene) LIKE ?', [$like])
+                              ->orWhereRaw('LOWER(opis) LIKE ?', [$like]);
+                        })->first();
+                }
+
                 if ($plan) {
                     // Sačuvaj stare vrednosti za istoriju pre nego što ažuriraš
                     \App\Models\DinamikaIzvodjenjaHistory::create([

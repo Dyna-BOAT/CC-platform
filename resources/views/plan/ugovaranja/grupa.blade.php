@@ -170,6 +170,23 @@
             <a href="{{ route('plan-ugovaranja.timeline-history', $item->id) }}" class="btn btn-secondery btn-sm btn-outline-dark">
                 📜 Istorija izmena
             </a>
-            <small>Verzija dinamike: {{ $item->verzija_dinamike_br ?? 'N/A' }}</small>
+            <small>Verzija dinamike: {{ $item->verzija_dinamike_br ?? 'N/A' }}
+                @php
+                    $status = $planStatuses[$item->id] ?? 'bez_promene';
+                    $isOtpis = collect($missingItems ?? [])->pluck('plan_id')->contains($item->id);
+                @endphp
+                @if($isOtpis)
+                    <span class="badge bg-danger ms-2">Otpisana u poslednjem importu</span>
+                @else
+                    @if($status == 'nova')
+                        <span class="badge bg-success ms-2">Nova stavka</span>
+                    @elseif($status == 'izmenjeno')
+                        <span class="badge bg-warning text-dark ms-2">Izmenjeno (u odnosu na prethodnu verziju)</span>
+                    @endif
+                    @if(isset($selectedVerzija) && $selectedVerzija && $item->verzija_dinamike_br == $selectedVerzija)
+                        <span class="badge bg-info text-dark ms-2">Odabrana verzija</span>
+                    @endif
+                @endif
+            </small>
         </td>
     </tr>

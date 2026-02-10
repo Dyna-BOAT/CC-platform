@@ -22,6 +22,65 @@
         </tr>
     </table>
 
+    <div class="mb-3">
+        <div class="d-flex justify-content-between align-items-center">
+            <div>
+                <label class="mb-0"><strong>Verzije dinamike:</strong></label>
+                <select class="form-select form-select-sm d-inline-block" id="planVerzijaSelect" style="width:auto; display:inline-block; margin-left:8px;">
+                    @if(!empty($versions))
+                        @foreach($versions as $v)
+                            <option value="{{ $v }}" {{ $v == $maxVerzija ? 'selected' : '' }}>Verzija {{ $v }} {{ $v == max($versions) ? '(Poslednja)' : '' }}</option>
+                        @endforeach
+                    @else
+                        <option value="{{ $maxVerzija }}">Verzija {{ $maxVerzija ?? 1 }}</option>
+                    @endif
+                </select>
+                @if(!empty($versionInfo))
+                    <div class="mt-2 small text-muted d-inline-block" style="margin-left:12px;">
+                        @if($versionInfo->import_date)
+                            <div><i class="bi bi-calendar3"></i> {{ $versionInfo->import_date->format('d.m.Y H:i') }}</div>
+                        @endif
+                        @if($versionInfo->import_file_name)
+                            <div class="d-flex align-items-center gap-1">
+                                <i class="bi bi-file-earmark-excel"></i>
+                                <span>{{ Str::limit($versionInfo->import_file_name, 40) }}</span>
+                                @if(!empty($versionInfo->import_file_google_id))
+                                    <a href="https://drive.google.com/file/d/{{ $versionInfo->import_file_google_id }}/view" target="_blank" class="btn btn-sm btn-link p-0" title="Pogledaj fajl na Google Drive">
+                                        <i class="bi bi-box-arrow-up-right"></i>
+                                    </a>
+                                @endif
+                            </div>
+                        @endif
+                    </div>
+                @endif
+            </div>
+            @if(!empty($missingItems) && count($missingItems) > 0)
+                <div>
+                    <button class="btn btn-sm btn-danger" type="button" data-bs-toggle="collapse" data-bs-target="#missingItemsCollapse" aria-expanded="false">
+                        🔔 Nedostajuće stavke ({{ count($missingItems) }})
+                    </button>
+                </div>
+            @endif
+        </div>
+
+        @if(!empty($missingItems) && count($missingItems) > 0)
+            <div class="collapse mt-2" id="missingItemsCollapse">
+                <div class="card card-body">
+                    <h6>Nedostajuće stavke u verziji {{ $maxVerzija }}</h6>
+                    <ul class="mb-0">
+                        @foreach($missingItems as $m)
+                            <li>
+                                @if($m['sifra']) <strong>{{ $m['sifra'] }}</strong> - @endif
+                                {{ $m['grupa'] ?? $m['opis'] ?? 'N/A' }}
+                                <small class="text-muted">(@if($m['created_at']) {{ \Carbon\Carbon::parse($m['created_at'])->format('d.m.Y H:i') }} @endif)</small>
+                            </li>
+                        @endforeach
+                    </ul>
+                </div>
+            </div>
+        @endif
+    </div>
+
     @include('plan.ugovaranja.filteri')
 
     <div style="overflow:hidden">
@@ -73,7 +132,7 @@
                     <tbody id="tableBody">
                         @if(!$planUgovaranja->isEmpty())
                             @foreach ($planUgovaranja as $index => $item)
-                                @include('plan.ugovaranja.grupa', ['item' => $item, 'index' => $index, 'odobrenaPonuda' => $odobrenaPonuda])
+                                @include('plan.ugovaranja.grupa', ['item' => $item, 'index' => $index, 'odobrenaPonuda' => $odobrenaPonuda, 'selectedVerzija' => $selectedVerzija ?? null])
                             @endforeach
                         @else
                             PLAN UGOVARANJA JE EMPTY
@@ -444,6 +503,15 @@ document.addEventListener('DOMContentLoaded', function () {
     filterGrupa?.addEventListener('input', applyFilters);
     filterKooperant?.addEventListener('input', applyFilters);
     filterStatus?.addEventListener('change', applyFilters);
+
+    // handle version selector change
+    const verzijaSelect = document.getElementById('planVerzijaSelect');
+    verzijaSelect?.addEventListener('change', function(e) {
+        const v = e.target.value;
+        const url = new URL(window.location.href);
+        url.searchParams.set('verzija', v);
+        window.location.href = url.toString();
+    });
 
 });
 </script>

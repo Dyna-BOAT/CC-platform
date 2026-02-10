@@ -32,181 +32,13 @@ class DinamikaIzvodjenjaController extends Controller
     {
         return auth()->user()->hasAnyRole([
             'admin', 'superadmin',
-            'Koordinator projekta',
-            'Project Manager',
-            'direktor', 'Direktor',
-            'izvrsni direktor', 'Izvršni direktor',
-            'tehnicki direktor', 'Tehnički direktor',
+            'Koordinator projekta', 'Project Manager',
+            'direktor', 'izvrsni direktor', 'tehnicki direktor',
             'Rukovodilac službe tehnicke pripreme',
             'Rukovodilac službe nabavke',
             'Rukovodilac radova na gradilištu AG',
-            'Plan i analiza'
+            'Plan i analiza',
         ]);
-    }
-
-    /**
-     * Display the management panel with projects list
-     */
-    public function index()
-    {
-        if (!$this->canView()) {
-            abort(403, 'Nemate pristup dinamici izvođenja.');
-        }
-
-        $projects = Project::with(['tender'])->orderBy('name')->get();
-        
-        return view('dinamika.panel.index', compact('projects'));
-    }
-
-    /**
-     * Show form for creating/editing dinamika for a specific project
-     */
-    public function manage(Request $request, $projectId)
-    {
-        if (!$this->canView()) {
-            abort(403, 'Nemate pristup dinamici izvođenja.');
-        }
-
-        $project = Project::with(['tender'])->findOrFail($projectId);
-        
-        // Pass edit permission to view
-        $canEdit = $this->canEdit();
-        
-        // Get the latest version for this project
-        $latestVersion = DinamikaIzvodjenja::where('project_id', $projectId)
-            ->orderBy('verzija_br', 'desc')
-            ->value('verzija_br') ?? 0;
-        
-        // Get version to display (from request or latest)
-        $verzija = $request->input('verzija', $latestVersion ?: 1);
-        
-        // Get all versions for this project
-        $versions = DinamikaIzvodjenja::where('project_id', $projectId)
-            ->distinct('verzija_br')
-            ->orderBy('verzija_br', 'desc')
-            ->pluck('verzija_br');
-        
-        // Get version info (file name and import date) for current version
-        $versionInfo = DinamikaIzvodjenja::where('project_id', $projectId)
-            ->where('verzija_br', $verzija)
-            ->select('import_file_name', 'import_file_google_id', 'import_date')
-            ->first();
-        
-        // Get dinamika items for selected version
-        $dinamikaStavke = DinamikaIzvodjenja::with([
-                'grupaRadova',
-                'vrstaRadova',
-                'pozicijaRadova',
-                'podpozicijaRadova',
-                'user',
-                'potvrdioUser'
-            ])
-            ->where('project_id', $projectId)
-            ->where('verzija_br', $verzija)
-            ->orderBy('grupa_radova_id')
-            ->orderBy('vrsta_radova_id')
-            ->orderBy('pozicija_radova_id')
-            ->get();
-        
-        // Check if version is draft or confirmed
-        $versionStatus = $dinamikaStavke->first()->status_verzije ?? 'draft';
-        $isDraft = $versionStatus === 'draft';
-        
-        // Get kategorije for dropdowns
-        $grupe = GrupaRadova::orderBy('sifra')->get();
-        $vrste = VrstaRadova::orderBy('sifra')->get();
-        $pozicije = PozicijaRadova::orderBy('sifra')->get();
-        $podpozicije = PodpozicijaRadova::orderBy('naziv')->get();
-        
-        return view('dinamika.panel.manage', compact(
-            'project',
-            'dinamikaStavke',
-            'canEdit',
-            'verzija',
-            'versions',
-            'latestVersion',
-            'grupe',
-            'vrste',
-            'pozicije',
-            'podpozicije',
-            'isDraft',
-            'versionStatus',
-            'versionInfo'
-        ));
-    }
-
-    /**
-     * Store a new dinamika item
-     */
-    public function store(Request $request, $projectId)
-    {
-        if (!$this->canEdit()) {
-            abort(403, 'Nemate dozvolu za dodavanje stavki dinamike.');
-        }
-
-        // Normalize localized numeric inputs (e.g. "2.275.596,78" -> "2275596.78")
-        if ($request->filled('planirana_vrednost_radova')) {
-            $v = $request->input('planirana_vrednost_radova');
-            if (is_string($v)) {
-                $v = trim($v);
-                $v = str_replace(["\xc2\xa0", ' '], '', $v);
-                $v = str_replace('.', '', $v);
-                $v = str_replace(',', '.', $v);
-            }
-            $request->merge(['planirana_vrednost_radova' => $v]);
-        }
-
-        $request->validate([
-            'sifra_ugovaranja' => 'nullable|string|max:255',
-            'grupa_radova_id' => 'required|exists:grupa_radovas,id',
-            'vrsta_radova_id' => 'nullable|exists:vrsta_radovas,id',
-            'pozicija_radova_id' => 'nullable|exists:pozicija_radovas,id',
-            'podpozicija_radova_id' => 'nullable|exists:podpozicija_radovas,id',
-            'opis_radova' => 'nullable|string',
-            'napomene' => 'nullable|string',
-            'pocetak_ir' => 'nullable|date',
-            'kraj_ir' => 'nullable|date',
-            'realni_pocetak' => 'nullable|date',
-            'realni_kraj' => 'nullable|date',
-            'status_aktivnosti' => 'nullable|string|max:255',
-            'planirana_vrednost_radova' => 'nullable|numeric',
-        ]);
-
-        $project = Project::findOrFail($projectId);
-        
-        // Get latest version or create new one
-        $verzija = $request->input('verzija_br');
-        if (!$verzija) {
-            $latestVersion = DinamikaIzvodjenja::where('project_id', $projectId)
-                ->orderBy('verzija_br', 'desc')
-                ->value('verzija_br') ?? 0;
-            $verzija = $latestVersion > 0 ? $latestVersion : 1;
-        }
-
-        DinamikaIzvodjenja::create([
-            'project_id' => $projectId,
-            'tender_id' => $project->tender_id ?: null,
-            'user_id' => auth()->id(),
-            'sifra_ugovaranja' => $request->sifra_ugovaranja,
-            'grupa_radova_id' => $request->grupa_radova_id,
-            'vrsta_radova_id' => $request->vrsta_radova_id,
-            'pozicija_radova_id' => $request->pozicija_radova_id,
-            'podpozicija_radova_id' => $request->podpozicija_radova_id,
-            'opis_radova' => $request->opis_radova,
-            'napomene' => $request->napomene,
-            'pocetak_ir' => $request->pocetak_ir,
-            'kraj_ir' => $request->kraj_ir,
-            'realni_pocetak' => $request->realni_pocetak,
-            'realni_kraj' => $request->realni_kraj,
-            'status_aktivnosti' => $request->status_aktivnosti,
-            'status_verzije' => 'draft',
-            'planirana_vrednost_radova' => $request->planirana_vrednost_radova,
-            'verzija_br' => $verzija,
-        ]);
-
-        return redirect()
-            ->route('dinamika.manage', ['project' => $projectId, 'verzija' => $verzija])
-            ->with('success', 'Stavka dinamike uspešno dodata!');
     }
 
     /**
@@ -326,7 +158,7 @@ class DinamikaIzvodjenjaController extends Controller
         $stavke = DinamikaIzvodjenja::where('project_id', $projectId)
             ->where('verzija_br', $currentVersion)
             ->get();
-        
+
         foreach ($stavke as $stavka) {
             DinamikaIzvodjenja::create([
                 'project_id' => $stavka->project_id,
@@ -371,8 +203,6 @@ class DinamikaIzvodjenjaController extends Controller
             abort(403, 'Nemate dozvolu za potvrđivanje verzija dinamike.');
         }
 
-        $updatePlanUgovaranja = $request->input('update_plan_ugovaranja', false);
-
         $updated = DinamikaIzvodjenja::where('project_id', $projectId)
             ->where('verzija_br', $verzija)
             ->update([
@@ -382,10 +212,8 @@ class DinamikaIzvodjenjaController extends Controller
             ]);
 
         if ($updated > 0) {
-            // Update plan ugovaranja if requested
-            if ($updatePlanUgovaranja) {
-                $this->syncToPlanUgovaranja($projectId, $verzija);
-            }
+            // NOTE: Plan Ugovaranja updates are performed only during Excel import.
+            // Do NOT sync plans here to avoid unexpected changes from UI versioning.
 
             // Send notifications
             \Log::info("Starting to send version confirmed notifications", ['project_id' => $projectId, 'verzija' => $verzija]);
@@ -588,14 +416,25 @@ class DinamikaIzvodjenjaController extends Controller
         $updatedCount = 0;
         $createdCount = 0;
 
-        // Get all dinamika items grouped by sifra_ugovaranja
+        // Get all dinamika items and group by composite key: sifra_ugovaranja + first token of napomene
         $allStavke = DinamikaIzvodjenja::where('project_id', $projectId)
             ->where('verzija_br', $verzija)
             ->whereNotNull('sifra_ugovaranja')
             ->get()
-            ->groupBy('sifra_ugovaranja');
+            ->groupBy(function($item) {
+                $sifra = $item->sifra_ugovaranja ?? '';
+                $nap = $item->napomene ?? '';
+                $token = '';
+                if (!empty($nap)) {
+                    $parts = explode(',', $nap, 2);
+                    $token = trim(strtolower($parts[0] ?? ''));
+                }
+                return $sifra . '||' . $token;
+            });
 
-        foreach ($allStavke as $sifraUgovaranja => $stavkeGroup) {
+        foreach ($allStavke as $compositeKey => $stavkeGroup) {
+            // compositeKey is like "{sifra_ugovaranja}||{napomena_token}"
+            [$sifraUgovaranja, $napToken] = array_pad(explode('||', $compositeKey, 2), 2, '');
             $firstStavka = $stavkeGroup->first();
             
             // Find or create PlanUgovaranja
@@ -606,13 +445,43 @@ class DinamikaIzvodjenjaController extends Controller
                 $plan = \App\Models\PlanUgovaranja::find($firstStavka->plan_ugovaranja_id);
             }
             
-            // If not found, try to find by sifra_ugovaranja and project
+            // If not found, try to find by matching grupa/vrsta/pozicija
             if (!$plan) {
                 $plan = \App\Models\PlanUgovaranja::where('project_id', $projectId)
                     ->where('grupa_radova_id', $firstStavka->grupa_radova_id)
                     ->where('vrsta_radova_id', $firstStavka->vrsta_radova_id)
                     ->where('pozicija_radova_id', $firstStavka->pozicija_radova_id)
                     ->first();
+            }
+
+            // If still not found, try to match by sifra_ugovaranja + napomena token (location/phase)
+            if (!$plan) {
+                $lokacija = $napToken ?: trim(strtolower(explode(',', $firstStavka->napomene ?? '')[0] ?? ''));
+
+                if (!empty($sifraUgovaranja)) {
+                    $planQuery = \App\Models\PlanUgovaranja::where('project_id', $projectId)
+                        ->where('sifra_ugovaranja', $sifraUgovaranja);
+
+                    if (!empty($lokacija)) {
+                        $like = "%{$lokacija}%";
+                        $planQuery->where(function($q) use ($like) {
+                            $q->whereRaw('LOWER(napomene) LIKE ?', [$like])
+                              ->orWhereRaw('LOWER(opis) LIKE ?', [$like]);
+                        });
+                    }
+
+                    $plan = $planQuery->first();
+                }
+            }
+
+            // Final fallback: try to find any plan where napomena/opis contains the token
+            if (!$plan && !empty($napToken)) {
+                $like = "%{$napToken}%";
+                $plan = \App\Models\PlanUgovaranja::where('project_id', $projectId)
+                    ->where(function($q) use ($like) {
+                        $q->whereRaw('LOWER(napomene) LIKE ?', [$like])
+                          ->orWhereRaw('LOWER(opis) LIKE ?', [$like]);
+                    })->first();
             }
 
             // Aggregate data from all stavke with this sifra_ugovaranja
