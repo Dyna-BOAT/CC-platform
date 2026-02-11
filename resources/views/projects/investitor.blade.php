@@ -105,6 +105,66 @@
                     </div>
 
                     <div class="mb-2">
+                        <label>Avans (%)</label>
+                        <select name="ugovor[avans_procenat]" class="form-select">
+                            @php $selectedAvans = old('ugovor.avans_procenat', $ugovor->avans_procenat ?? null); @endphp
+                            @for($p=0;$p<=100;$p+=5)
+                                <option value="{{ $p }}" {{ (string)$selectedAvans === (string)$p ? 'selected' : '' }}>{{ $p }}%</option>
+                            @endfor
+                        </select>
+                    </div>
+
+                    <div class="mb-2 row">
+                        <div class="col-md-6">
+                            <label>Privremena situacija - broj dana</label>
+                            <input type="number" min="0" name="ugovor[privremena_situacija_dana]" class="form-control" value="{{ old('ugovor.privremena_situacija_dana', $ugovor->privremena_situacija_dana ?? '') }}">
+                        </div>
+                        <div class="col-md-6">
+                            <label>Okončana situacija - broj dana</label>
+                            <input type="number" min="0" name="ugovor[okoncana_situacija_dana]" class="form-control" value="{{ old('ugovor.okoncana_situacija_dana', $ugovor->okoncana_situacija_dana ?? '') }}">
+                        </div>
+                    </div>
+
+                    <div class="mb-2">
+                        <label>Polisa osiguranja (PDF)</label>
+                        @if(!empty($ugovor->polisa_osiguranja_google_file_id))
+                        <div class="mb-1">
+                            <a href="https://drive.google.com/file/d/{{ $ugovor?->polisa_osiguranja_google_file_id }}/view" target="_blank" class="fw-semibold text-decoration-none">📄 Pogledaj postojeću polisu</a>
+                        </div>
+                        @endif
+                        <input type="file" name="ugovor[polisa_osiguranja]" class="form-control" accept=".pdf">
+                    </div>
+
+                    <div class="mb-2">
+                        <label>Bankarske garancije / Menica (označiti tipove)</label>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="ugovor[bank_garancije][]" value="avans" id="bank_avans" @if(in_array('avans', $ugovor->bank_garancije ?? [])) checked @endif>
+                            <label class="form-check-label" for="bank_avans">Avans</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="ugovor[bank_garancije][]" value="dobro_izvrsenje" id="bank_dobro" @if(in_array('dobro_izvrsenje', $ugovor->bank_garancije ?? [])) checked @endif>
+                            <label class="form-check-label" for="bank_dobro">Dobro izvršenje posla</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="ugovor[bank_garancije][]" value="garancija_otklanjanje" id="bank_otklanjanje" @if(in_array('garancija_otklanjanje', $ugovor->bank_garancije ?? [])) checked @endif>
+                            <label class="form-check-label" for="bank_otklanjanje">Garancija za otklanjanje nedostataka u garantnom roku</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="ugovor[bank_garancije][]" value="depozit" id="bank_depozit" @if(in_array('depozit', $ugovor->bank_garancije ?? [])) checked @endif>
+                            <label class="form-check-label" for="bank_depozit">Depozit</label>
+                        </div>
+                        <div class="mt-2">
+                            <label>Dokument bankarske garancije / menice (PDF)</label>
+                            @if(!empty($ugovor->bank_garancija_dokument_google_file_id))
+                            <div class="mb-1">
+                                <a href="https://drive.google.com/file/d/{{ $ugovor?->bank_garancija_dokument_google_file_id }}/view" target="_blank" class="fw-semibold text-decoration-none">📄 Pogledaj postojeći dokument</a>
+                            </div>
+                            @endif
+                            <input type="file" name="ugovor[bank_garancija_dokument]" class="form-control" accept=".pdf">
+                        </div>
+                    </div>
+
+                    <div class="mb-2">
                         <label>Ugovor (PDF)</label>
 
                         @if(!empty($ugovor->ugovor_dokument_google_file_id))
