@@ -3,6 +3,18 @@
 
 @section('content')
 <div class="container">
+    <style>
+        .default-tooltip {
+            display: inline-block;
+            background: #f8f9fa;
+            border: 1px solid rgba(0,0,0,0.08);
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            color: #6c757d;
+            margin-left: 6px;
+        }
+    </style>
     <div class="col-md-12 mb-3" style="overflow:hidden">
         <button type="button" class="btn btn-sm btn-warning btn-outline-dark col-md-6" style="float:left" data-bs-toggle="modal"
             data-bs-target="#alarmModalDokument">
@@ -53,22 +65,14 @@
         <h6 class="">📁 Folderi</h6>
         <table class="table table-hover align-middle">
             <tbody>
-                    <div class="mb-2 d-flex align-items-center gap-3">
-                        <div>
-                            <input type="checkbox" id="filterHasDocs" />
-                            <label for="filterHasDocs" class="small ms-1">Samo folderi sa dokumentima</label>
-                        </div>
-                        <div class="small text-muted">(Prikaz filtrira po broju dokumenata u trenutnom nivou, bez dodatnog opterećenja servera)</div>
-                    </div>
                 @foreach($rootFolders as $folder)
-                    <tr data-file-count="{{ $folder['file_count'] ?? 0 }}">
+                <tr>
                     <td>
-                            <a href="{{ route('projects.folder', ['project' => $project, 'path' => $folder['path']]) }}"
+                        <a href="{{ route('projects.folder', ['project' => $project, 'path' => $folder['path']]) }}"
                             class="text-decoration-none fw-semibold"
                             data-bs-toggle="tooltip"
                             title="Otvori folder '{{ $folder['name'] }}'">
                             📁 {{ $folder['name'] }}
-                            <small class="text-muted">({{ $folder['file_count'] ?? 0 }})</small>
                         </a><br>
                         <small class="text-muted">
                             @if(!empty($folder['last_modified']))
@@ -80,21 +84,13 @@
                     <td>
                         @if(!empty($folder['documents']))
                             @foreach($folder['documents'] as $file)
-                                @php
-                                    $fileId = $file['id'] ?? $file['file_id'] ?? $file['path'] ?? null;
-                                @endphp
-
-                                @if($fileId)
-                                    <a href="{{ route('projects.file.view', ['project' => $project->id, 'fileId' => $fileId]) }}"
-                                        target="_blank"
-                                        class="d-block text-truncate text-decoration-none"
-                                        data-bs-toggle="tooltip"
-                                        title="{{ $file['name'] }}">
-                                        📄 {{ $file['name'] }}
-                                    </a>
-                                @else
-                                    <div class="d-block text-truncate" title="{{ $file['name'] }}">📄 {{ $file['name'] }}</div>
-                                @endif
+                                <a href="{{ route('projects.file.view', ['project' => $project->id, 'fileId' => $file['id']]) }}"
+                                    target="_blank"
+                                    class="d-block text-truncate text-decoration-none"
+                                    data-bs-toggle="tooltip"
+                                    title="{{ $file['name'] }}">
+                                    📄 {{ $file['name'] }}
+                                </a>
                             @endforeach
                         @endif
                     </td>
@@ -134,34 +130,27 @@
         <div class="">
             @foreach($documents as $document)
                 @if(!empty($document['link']))
-                @php $docId = $document['id'] ?? $document['file_id'] ?? $document['path'] ?? null; @endphp
                 <div class="">
                     <div class="card shadow-sm d-flex flex-row align-items-center"
                         data-bs-toggle="tooltip" title="{{ $document['name'] }}">
                         <div class="fs-4 me-2">📄</div>
                         <div class="flex-grow-1">
-                            @if($docId)
-                            <a href="{{ route('projects.file.view', ['project' => $project->id, 'fileId' => $docId]) }}"
+                            <a href="{{ route('projects.file.view', ['project' => $project->id, 'fileId' => $document['id']]) }}"
                                 target="_blank"
                                 class="text-decoration-none text-truncate d-block">
                                 {{ $document['name'] }}
                             </a>
-                            @else
-                            <div class="text-truncate">{{ $document['name'] }}</div>
-                            @endif
                         </div>
-                        @if($docId)
-                        <a href="{{ route('projects.file.download', ['project' => $project->id, 'fileId' => $docId]) }}"
+                        <a href="{{ route('projects.file.download', ['project' => $project->id, 'fileId' => $document['id']]) }}"
                             class="btn btn-sm btn-outline-primary me-2"
                             data-bs-toggle="tooltip"
                             title="Preuzmi fajl">
                             ⬇️
                         </a>
-                        @endif
                         @if(auth()->user()->hasRole(['superadmin', 'admin']))
                         <form method="POST" action="{{ route('delete.file') }}" class="ms-2">
                             @csrf
-                            <input type="hidden" name="file_id" value="{{ $docId ?? '' }}">
+                            <input type="hidden" name="file_id" value="{{ $document['id'] }}">
                             <input type="hidden" name="project_id" value="{{ $project->id }}">
                             <input type="hidden" name="current_path" value="{{ url()->current() }}">
                             <button type="submit" class="btn btn-sm btn-outline-danger"
@@ -308,7 +297,10 @@
     <script>
         document.addEventListener('DOMContentLoaded', function() {
             const tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
-            tooltipTriggerList.map(el => new bootstrap.Tooltip(el));
+            tooltipTriggerList.map(el => new bootstrap.Tooltip(el, {
+                offset: [0, 5],
+                placement: 'top'
+            }));
         });
         const fileInput = document.getElementById('file');
         const fileNameSpan = document.getElementById('fileName');
@@ -334,64 +326,12 @@
                     })
                     .then(r => r.json())
                     .then(data => {
-                        // Ukloni stare dokumente, prikaži nove sa opcijom brisanja za admin
-                        const container = document.querySelector('#documents-container');
-                        if (!container) return;
-                        const isAdmin = {{ auth()->user()->hasRole(['superadmin','admin']) ? 'true' : 'false' }};
-                        container.innerHTML = data.documents.map(d => {
-                            const fileId = d.id || d.file_id || d.path || '';
-                            let html = `<a href="${d.link}" target="_blank">${d.name}</a>`;
-                            if (isAdmin && fileId) {
-                                html += ` <button type="button" class="btn btn-sm btn-outline-danger ms-2" onclick="deleteDocument('${fileId}')">✖</button>`;
-                            }
-                            return `<div class=\"mb-1\">${html}</div>`;
-                        }).join('');
+                        // Ukloni stare dokumente, prikaži nove
+                        document.querySelector('#documents-container').innerHTML =
+                            data.documents.map(d => `<a href="${d.link}" target="_blank">${d.name}</a><br>`).join('');
                     });
             }
         });
-
-        // Filter toggle: hide/show folders with zero immediate files
-        const filterCheckbox = document.getElementById('filterHasDocs');
-        if (filterCheckbox) {
-            const toggleFilter = () => {
-                const showOnly = filterCheckbox.checked;
-                document.querySelectorAll('#foldersContainer table tbody tr').forEach(tr => {
-                    const count = parseInt(tr.getAttribute('data-file-count') || '0', 10);
-                    if (showOnly && count === 0) {
-                        tr.style.display = 'none';
-                    } else {
-                        tr.style.display = '';
-                    }
-                });
-            };
-            filterCheckbox.addEventListener('change', toggleFilter);
-            // preserve state on load
-            toggleFilter();
-        }
-
-        // Delete document via AJAX
-        window.deleteDocument = function(fileId) {
-            if (!confirm('Da li ste sigurni da želite da obrišete ovaj fajl?')) return;
-            fetch('{{ route('delete.file') }}', {
-                method: 'POST',
-                headers: {
-                    'X-CSRF-TOKEN': '{{ csrf_token() }}',
-                    'Accept': 'application/json',
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({ file_id: fileId, project_id: '{{ $project->id }}', current_path: window.location.href })
-            }).then(r => r.json())
-              .then(json => {
-                  if (json.success) {
-                      location.reload();
-                  } else {
-                      alert(json.message || 'Neuspeh pri brisanju fajla');
-                  }
-              }).catch(err => {
-                  console.error(err);
-                  alert('Greška pri brisanju fajla');
-              });
-        }
 
         document.addEventListener("DOMContentLoaded", function() {
             document.querySelectorAll("input.userSearch").forEach(input => {
