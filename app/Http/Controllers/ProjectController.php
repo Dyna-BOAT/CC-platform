@@ -407,7 +407,6 @@ class ProjectController extends Controller
 
                     $folderFiles = collect($disk->files($folderPath, false) ?: []);
                     $fileCount = $folderFiles->count();
-                    // (removed recursive total count to avoid heavy Drive API calls)
                     $lastModifiedTs = $folderFiles->map(fn($f) => $disk->lastModified($f) ?? 0)->max();
                     $lastModified = $lastModifiedTs ? \Carbon\Carbon::createFromTimestamp($lastModifiedTs) : null;
 
@@ -544,7 +543,6 @@ class ProjectController extends Controller
                     // broj fajlova i last modified (samo trenutni nivo) — obezbedi da nema error-a
                     $folderFiles = collect($disk->files($folderPath, false) ?: []);
                     $fileCount = $folderFiles->count();
-                    // (recursive total count removed to avoid heavy Drive/API calls)
 
                     $lastModifiedTs = $folderFiles->map(fn($f) => $disk->lastModified($f) ?? 0)->max();
                     $lastModified = $lastModifiedTs ? \Carbon\Carbon::createFromTimestamp($lastModifiedTs) : null;
