@@ -53,15 +53,22 @@
         <h6 class="">📁 Folderi</h6>
         <table class="table table-hover align-middle">
             <tbody>
+                    <div class="mb-2 d-flex align-items-center gap-3">
+                        <div>
+                            <input type="checkbox" id="filterHasDocs" />
+                            <label for="filterHasDocs" class="small ms-1">Samo folderi sa dokumentima</label>
+                        </div>
+                        <div class="small text-muted">(Prikaz filtrira po broju dokumenata u trenutnom nivou, bez dodatnog opterećenja servera)</div>
+                    </div>
                 @foreach($rootFolders as $folder)
-                <tr>
+                    <tr data-file-count="{{ $folder['file_count'] ?? 0 }}">
                     <td>
                             <a href="{{ route('projects.folder', ['project' => $project, 'path' => $folder['path']]) }}"
                             class="text-decoration-none fw-semibold"
                             data-bs-toggle="tooltip"
                             title="Otvori folder '{{ $folder['name'] }}'">
                             📁 {{ $folder['name'] }}
-                            <small class="text-muted">({{ $folder['total_file_count'] ?? $folder['file_count'] ?? 0 }})</small>
+                            <small class="text-muted">({{ $folder['file_count'] ?? 0 }})</small>
                         </a><br>
                         <small class="text-muted">
                             @if(!empty($folder['last_modified']))
@@ -342,6 +349,25 @@
                     });
             }
         });
+
+        // Filter toggle: hide/show folders with zero immediate files
+        const filterCheckbox = document.getElementById('filterHasDocs');
+        if (filterCheckbox) {
+            const toggleFilter = () => {
+                const showOnly = filterCheckbox.checked;
+                document.querySelectorAll('#foldersContainer table tbody tr').forEach(tr => {
+                    const count = parseInt(tr.getAttribute('data-file-count') || '0', 10);
+                    if (showOnly && count === 0) {
+                        tr.style.display = 'none';
+                    } else {
+                        tr.style.display = '';
+                    }
+                });
+            };
+            filterCheckbox.addEventListener('change', toggleFilter);
+            // preserve state on load
+            toggleFilter();
+        }
 
         // Delete document via AJAX
         window.deleteDocument = function(fileId) {

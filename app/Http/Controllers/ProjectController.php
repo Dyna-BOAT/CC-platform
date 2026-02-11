@@ -407,9 +407,7 @@ class ProjectController extends Controller
 
                     $folderFiles = collect($disk->files($folderPath, false) ?: []);
                     $fileCount = $folderFiles->count();
-                    // total files including all subfolders (rekurzivno)
-                    $totalFiles = $this->getAllFilesRecursively($disk, $project, $folderPath);
-                    $totalFileCount = $totalFiles->count();
+                    // (removed recursive total count to avoid heavy Drive API calls)
                     $lastModifiedTs = $folderFiles->map(fn($f) => $disk->lastModified($f) ?? 0)->max();
                     $lastModified = $lastModifiedTs ? \Carbon\Carbon::createFromTimestamp($lastModifiedTs) : null;
 
@@ -441,7 +439,6 @@ class ProjectController extends Controller
                         'roles' => $folder?->roles ?? collect(),
                         'alarms' => $folder?->alarms ?? collect(),
                         'file_count' => $fileCount,
-                        'total_file_count' => $totalFileCount,
                         'last_modified' => $lastModified,
                         'documents' => $documentsForFolder,
                     ];
@@ -571,9 +568,6 @@ class ProjectController extends Controller
                             'id' => $fileId,
                             'name' => $fileName,
                             'path' => $f,
-                            'link' => $fileId ? "https://drive.google.com/file/d/{$fileId}/view?usp=sharing" : null,
-                        ];
-                    })->values()->toArray();
 
                     return [
                         'name' => $name,
