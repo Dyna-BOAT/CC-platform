@@ -73,7 +73,8 @@
                             data-bs-toggle="tooltip"
                             title="Otvori folder '{{ $folder['name'] }}'">
                             📁 {{ $folder['name'] }}
-                        </a><br>
+                        </a>
+                        <span class="default-tooltip">Otvori folder '{{ $folder['name'] }}'</span><br>
                         <small class="text-muted">
                             @if(!empty($folder['last_modified']))
                                 — {{ $folder['last_modified']->format('d.m.Y H:i') }}
