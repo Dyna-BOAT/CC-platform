@@ -136,23 +136,36 @@
                     </div>
 
                     <div class="mb-2">
-                        <label>Bankarske garancije / Menica (označiti tipove)</label>
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" name="ugovor[bank_garancije][]" value="avans" id="bank_avans" @if(in_array('avans', $ugovor->bank_garancije ?? [])) checked @endif>
-                            <label class="form-check-label" for="bank_avans">Avans</label>
+                        <label>Instrument osiguranja</label>
+                        @php
+                            $garancijaTip = old('ugovor.garancija_tip', isset($ugovor) ? ((($ugovor->menica ?? false) ? 'menica' : ((!empty($ugovor->bank_garancije ?? null)) ? 'bankarska_garancija' : null))) : null);
+                        @endphp
+                        <select name="ugovor[garancija_tip]" class="form-select">
+                            <option value="">-- Izaberi --</option>
+                            <option value="bankarska_garancija" {{ $garancijaTip === 'bankarska_garancija' ? 'selected' : '' }}>Bankarske garancije</option>
+                            <option value="menica" {{ $garancijaTip === 'menica' ? 'selected' : '' }}>Menica</option>
+                        </select>
+
+                        <div class="mt-3">
+                            <label class="d-block">Tipovi (označite sve primenjive)</label>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="ugovor[bank_garancije][]" value="avans" id="bank_avans" @if(in_array('avans', $ugovor->bank_garancije ?? [])) checked @endif>
+                                <label class="form-check-label" for="bank_avans">Avans</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="ugovor[bank_garancije][]" value="dobro_izvrsenje" id="bank_dobro" @if(in_array('dobro_izvrsenje', $ugovor->bank_garancije ?? [])) checked @endif>
+                                <label class="form-check-label" for="bank_dobro">Dobro izvršenje posla</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="ugovor[bank_garancije][]" value="garancija_otklanjanje" id="bank_otklanjanje" @if(in_array('garancija_otklanjanje', $ugovor->bank_garancije ?? [])) checked @endif>
+                                <label class="form-check-label" for="bank_otklanjanje">Garancija za otklanjanje nedostataka u garantnom roku</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="ugovor[bank_garancije][]" value="depozit" id="bank_depozit" @if(in_array('depozit', $ugovor->bank_garancije ?? [])) checked @endif>
+                                <label class="form-check-label" for="bank_depozit">Depozit</label>
+                            </div>
                         </div>
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" name="ugovor[bank_garancije][]" value="dobro_izvrsenje" id="bank_dobro" @if(in_array('dobro_izvrsenje', $ugovor->bank_garancije ?? [])) checked @endif>
-                            <label class="form-check-label" for="bank_dobro">Dobro izvršenje posla</label>
-                        </div>
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" name="ugovor[bank_garancije][]" value="garancija_otklanjanje" id="bank_otklanjanje" @if(in_array('garancija_otklanjanje', $ugovor->bank_garancije ?? [])) checked @endif>
-                            <label class="form-check-label" for="bank_otklanjanje">Garancija za otklanjanje nedostataka u garantnom roku</label>
-                        </div>
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" name="ugovor[bank_garancije][]" value="depozit" id="bank_depozit" @if(in_array('depozit', $ugovor->bank_garancije ?? [])) checked @endif>
-                            <label class="form-check-label" for="bank_depozit">Depozit</label>
-                        </div>
+
                         <div class="mt-2">
                             <label>Dokument bankarske garancije / menice (PDF)</label>
                             @if(!empty($ugovor->bank_garancija_dokument_google_file_id))
