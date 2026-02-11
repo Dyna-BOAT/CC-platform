@@ -566,6 +566,9 @@ class ProjectController extends Controller
                             'id' => $fileId,
                             'name' => $fileName,
                             'path' => $f,
+                            'link' => $fileId ? "https://drive.google.com/file/d/{$fileId}/view?usp=sharing" : null,
+                        ];
+                    })->values()->toArray();
 
                     return [
                         'name' => $name,
