@@ -167,13 +167,11 @@
             </button>
             @if(auth()->user()->hasAnyRole([
                 'admin','Koordinator projekta','Rukovodilac radova na gradilištu AG']))
-                <form method="POST" action="{{ route('plan-ugovaranja.destroy', $item->id) }}" 
-                style="display:inline; margin-left:6px;" 
-                onsubmit="return confirm('Obrisati stavku plana? Ova akcija je nepovratna.')">
-                    @csrf
-                    @method('DELETE')
-                    <button type="submit" class="btn btn-sm btn-danger">Obriši</button>
-                </form>
+                <button type="button" class="btn btn-sm btn-danger" style="margin-left:6px;" 
+                    data-delete-url="{{ route('plan-ugovaranja.destroy', $item->id) }}"
+                    onclick="confirmDelete(this)">
+                    Obriši
+                </button>
             @endif
             <!-- <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#uploadModal{{ $index }}">
                 Upload fajlova

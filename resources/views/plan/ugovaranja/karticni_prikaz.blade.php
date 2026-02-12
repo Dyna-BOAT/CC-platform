@@ -514,6 +514,29 @@ document.addEventListener('DOMContentLoaded', function () {
         window.location.href = url.toString();
     });
 
+    // Expose delete helper to buttons (avoids nested forms being submitted by parent form)
+    window.confirmDelete = function(btn) {
+        const url = btn?.dataset?.deleteUrl;
+        if (!url) return;
+        if (!confirm('Obrisati stavku plana? Ova akcija je nepovratna.')) return;
+        const tokenMeta = document.querySelector('meta[name="csrf-token"]');
+        const token = tokenMeta ? tokenMeta.getAttribute('content') : '';
+
+        fetch(url, {
+            method: 'DELETE',
+            headers: {
+                'X-CSRF-TOKEN': token,
+                'X-Requested-With': 'XMLHttpRequest',
+                'Accept': 'text/html,application/json'
+            }
+        }).then(response => {
+            // reload page regardless of response to reflect changes
+            window.location.reload();
+        }).catch(() => {
+            window.location.reload();
+        });
+    };
+
 });
 </script>
 
