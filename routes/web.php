@@ -281,9 +281,11 @@ Route::middleware('auth')->group(function () {
     Route::post('/plan-ugovaranja/export/', [PlanUgovaranjaController::class, 'planUgovaranjaExport'])
         ->name('plan-ugovaranja.export');
 
-    // Download template (empty Excel with headers) for Plan Ugovaranja
-    Route::get('/plan-ugovaranja/template/{project}', [PlanUgovaranjaController::class, 'downloadTemplate'])
-        ->name('plan-ugovaranja.template');
+        Route::post('/plan-ugovaranja/export/', [PlanUgovaranjaController::class, 'planUgovaranjaExport'])
+        ->name('plan-ugovaranja.export');
+
+    Route::delete('/plan-ugovaranja/{project}/{stavka}', [PlanUgovaranjaController::class, 'deleteStavka'])->name('plan-ugovaranja.deleteStavka'); Route::get('/plan-ugovaranja/template', [PlanUgovaranjaController::class, 'downloadTemplate'])
+        ->name('plan-ugovaranja.deleteStavka');
 
     Route::get('/lista-projekata', [ProjectController::class, 'index'])->name('projects.index');
 
