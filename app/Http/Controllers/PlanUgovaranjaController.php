@@ -764,17 +764,6 @@ class PlanUgovaranjaController extends Controller
     }
 
     /**
-     * Handle DELETE on the collection path (/plan-ugovaranja)
-     * Some clients submit forms with `_method=DELETE` for bulk actions —
-     * to remain backward compatible we forward this request to the existing
-     * `store` logic which already handles bulk items payloads.
-     */
-    public function bulkDelete(Request $request)
-    {
-        return $this->store($request);
-    }
-
-    /**
      * Prikaži timeline izmena za plan ugovaranja
      */
     public function timelineHistory($planId)

@@ -233,9 +233,6 @@ Route::middleware('auth')->group(function () {
     //     ->name('projects.communication-plan.update');
 
     Route::resource('plan-ugovaranja', PlanUgovaranjaController::class);
-    // Accept DELETE on collection path to support forms that use method spoofing
-    Route::delete('plan-ugovaranja', [PlanUgovaranjaController::class, 'bulkDelete'])
-        ->name('plan-ugovaranja.bulkDelete');
 
     Route::get('/roles', [UserRolesController::class, 'index'])->name('roles.index');
 
