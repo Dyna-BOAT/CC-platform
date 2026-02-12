@@ -771,7 +771,38 @@ class PlanUgovaranjaController extends Controller
      */
     public function bulkDelete(Request $request)
     {
-        return $this->store($request);
+        // permission check: only admin, Koordinator projekta or Rukovodilac radova na gradilištu AG
+        if (!auth()->user()->hasAnyRole(['admin', 'Koordinator projekta', 'Rukovodilac radova na gradilištu AG'])) {
+            abort(403, 'Nemate dozvolu za brisanje plana.');
+        }
+
+        $items = $request->input('items', []);
+        $deleted = 0;
+
+        DB::beginTransaction();
+        try {
+            foreach ($items as $item) {
+                $planId = $item['plan_id'] ?? $item['id'] ?? null;
+                if (!$planId) continue;
+
+                $plan = PlanUgovaranja::find($planId);
+                if (!$plan) continue;
+
+                // delete associated files records (do not attempt to delete Drive files here)
+                $plan->files()->delete();
+                // detach children
+                $plan->children()->update(['parent_id' => null]);
+                $plan->delete();
+                $deleted++;
+            }
+
+            DB::commit();
+            return redirect()->back()->with('success', $deleted . ' stavki plana uspešno obrisano.');
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            Log::error('Failed bulk deleting plan ugovaranja: ' . $e->getMessage());
+            return redirect()->back()->with('error', 'Greška pri brisanju stavki plana.');
+        }
     }
 
     /**
