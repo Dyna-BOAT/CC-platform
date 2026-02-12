@@ -68,6 +68,12 @@ class DinamikaIzvodjenjaController extends Controller
         $versionInfo = null;
         $isDraft = false;
 
+        // Load lookup collections for the form
+        $grupe = GrupaRadova::orderBy('sifra')->get();
+        $vrste = VrstaRadova::orderBy('sifra')->get();
+        $pozicije = PozicijaRadova::orderBy('sifra')->get();
+        $podpozicije = PodpozicijaRadova::orderBy('naziv')->get();
+
         if ($verzija > 0) {
             $dinamikaStavke = DinamikaIzvodjenja::where('project_id', $projectId)
                 ->where('verzija_br', $verzija)
@@ -87,7 +93,8 @@ class DinamikaIzvodjenjaController extends Controller
         }
 
         return view('dinamika.panel.manage', compact(
-            'project', 'versions', 'verzija', 'latestVersion', 'versionInfo', 'dinamikaStavke', 'canEdit', 'isDraft'
+            'project', 'versions', 'verzija', 'latestVersion', 'versionInfo', 'dinamikaStavke', 'canEdit', 'isDraft',
+            'grupe', 'vrste', 'pozicije', 'podpozicije'
         ));
     }
 
