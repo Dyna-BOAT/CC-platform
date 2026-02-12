@@ -15,6 +15,7 @@ use App\Http\Controllers\AlarmController;
 use App\Http\Controllers\AnalizaPonudaController;
 use App\Http\Controllers\AnexUgovorInvestitorController;
 use App\Http\Controllers\CommunicationPlanController;
+use App\Http\Controllers\Dinamika\DinamikaIzvodjenjaController as DinamikaDinamikaIzvodjenjaController;
 use App\Http\Controllers\DinamikaIzvodjenjaController;
 use App\Http\Controllers\Document\CreateDriveStructureController;
 use App\Http\Controllers\Document\CreateFolderController;
@@ -154,6 +155,10 @@ Route::get('/uputstvo/organizacija-dokumentacije', function () {
     return view('uputstvo.organizacija-dokumentacije', compact('rootFiles', 'groupedFiles'));
 })->middleware(['auth'])->name('uputstvo.organizacija-dokumentacije');
 
+Route::get('/uputstvo', function () {
+    return view('uputstvo.index');
+})->middleware(['auth'])->name('uputstvo.index');
+
 // Serve templates with forced download headers from storage/public/sabloniIzvodjenje
 Route::get('/uputstvo/template/download/{path}', function ($path) {
     $path = rawurldecode($path);
@@ -281,9 +286,6 @@ Route::middleware('auth')->group(function () {
     Route::post('/plan-ugovaranja/export/', [PlanUgovaranjaController::class, 'planUgovaranjaExport'])
         ->name('plan-ugovaranja.export');
 
-        Route::post('/plan-ugovaranja/export/', [PlanUgovaranjaController::class, 'planUgovaranjaExport'])
-        ->name('plan-ugovaranja.export');
-
     Route::delete('/plan-ugovaranja/{project}/{stavka}', [PlanUgovaranjaController::class, 'deleteStavka'])->name('plan-ugovaranja.deleteStavka'); Route::get('/plan-ugovaranja/template', [PlanUgovaranjaController::class, 'downloadTemplate'])
         ->name('plan-ugovaranja.deleteStavka');
 
@@ -366,15 +368,15 @@ Route::middleware('auth')->group(function () {
 
     // Dinamika Izvodjenja Routes
     Route::prefix('dinamika')->group(function () {
-        Route::get('/', [\App\Http\Controllers\Dinamika\DinamikaIzvodjenjaController::class, 'index'])->name('dinamika.index');
-        Route::get('/project/{project}', [\App\Http\Controllers\Dinamika\DinamikaIzvodjenjaController::class, 'manage'])->name('dinamika.manage');
-        Route::post('/project/{project}', [\App\Http\Controllers\Dinamika\DinamikaIzvodjenjaController::class, 'store'])->name('dinamika.store');
-        Route::put('/project/{project}/stavka/{dinamika}', [\App\Http\Controllers\Dinamika\DinamikaIzvodjenjaController::class, 'update'])->name('dinamika.update');
-        Route::delete('/project/{project}/stavka/{dinamika}', [\App\Http\Controllers\Dinamika\DinamikaIzvodjenjaController::class, 'destroy'])->name('dinamika.destroy');
-        Route::post('/project/{project}/new-version', [\App\Http\Controllers\Dinamika\DinamikaIzvodjenjaController::class, 'createNewVersion'])->name('dinamika.createVersion');
-        Route::post('/project/{project}/confirm-version/{verzija}', [\App\Http\Controllers\Dinamika\DinamikaIzvodjenjaController::class, 'confirmVersion'])->name('dinamika.confirmVersion');
-        Route::get('/project/{project}/export/{verzija}', [\App\Http\Controllers\Dinamika\DinamikaIzvodjenjaController::class, 'export'])->name('dinamika.export');
-        Route::get('/export-template', [\App\Http\Controllers\Dinamika\DinamikaIzvodjenjaController::class, 'exportTemplate'])->name('dinamika.export-template');
+        Route::get('/', [DinamikaDinamikaIzvodjenjaController::class, 'index'])->name('dinamika.index');
+        Route::get('/project/{project}', [DinamikaDinamikaIzvodjenjaController::class, 'manage'])->name('dinamika.manage');
+        Route::post('/project/{project}', [DinamikaIzvodjenjaController::class, 'store'])->name('dinamika.store');
+        Route::put('/project/{project}/stavka/{dinamika}', [DinamikaDinamikaIzvodjenjaController::class, 'update'])->name('dinamika.update');
+        Route::delete('/project/{project}/stavka/{dinamika}', [DinamikaDinamikaIzvodjenjaController::class, 'destroy'])->name('dinamika.destroy');
+        Route::post('/project/{project}/new-version', [DinamikaDinamikaIzvodjenjaController::class, 'createNewVersion'])->name('dinamika.createVersion');
+        Route::post('/project/{project}/confirm-version/{verzija}', [DinamikaDinamikaIzvodjenjaController::class, 'confirmVersion'])->name('dinamika.confirmVersion');
+        Route::get('/project/{project}/export/{verzija}', [DinamikaDinamikaIzvodjenjaController::class, 'export'])->name('dinamika.export');
+        Route::get('/export-template', [DinamikaDinamikaIzvodjenjaController::class, 'exportTemplate'])->name('dinamika.export-template');
     });
 });
 

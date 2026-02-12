@@ -57,6 +57,7 @@
                 <div class="small text-muted">&copy; {{ date('Y') }} Structura Portal</div>
                 <div>
                     <nav class="d-flex gap-3 small">
+                        <a href="{{ url('/uputstvo') }}" class="text-decoration-none">Uputstvo</a>
                         <a href="{{ url('/politika-koriscenja') }}" class="text-decoration-none">Politika korišćenja</a>
                         <a href="{{ url('/privatnost') }}" class="text-decoration-none">Privatnost</a>
                         <a href="{{ url('/uslovi') }}" class="text-decoration-none">Uslovi korišćenja</a>
