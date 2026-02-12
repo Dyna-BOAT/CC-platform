@@ -47,13 +47,12 @@
                     @endforeach
                 </select>
             </div>
-            <div class="col-md-2">
-                <select name="kooperant" id="filterKooperant" class="form-control">
-                    <option value="">Kooperant</option>
-                    @foreach($kooperanti as $k)
-                    <option value="{{ $k->id }}" @selected(request('kooperant')==$k->id)>{{ $k->naziv }}</option>
-                    @endforeach
-                </select>
+            <div class="col-md-2 position-relative">
+            {{-- Kooperant --}}
+                <label class="form-label mb-1"><small>Kooperant</small></label>
+                <input id="kooperantSearch" type="text" class="form-control" placeholder="Pretraga kooperanta" autocomplete="off">
+                <input id="kooperantId" type="hidden" name="kooperant_id">
+                <div id="kooperantSuggestions" class="list-group position-absolute" style="z-index:99; width:100%; max-height:240px; overflow:auto; display:none"></div>
             </div>
             <div class="col-md-2">
                 <input type="date" name="datum" value="{{ request('datum') }}" class="form-control">
