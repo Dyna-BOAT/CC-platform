@@ -167,7 +167,7 @@
             </button>
             @if(auth()->user()->hasAnyRole([
                 'admin','Koordinator projekta','Rukovodilac radova na gradilištu AG']))
-                <form method="POST" action="{{ route('plan-ugovaranja.destroy', $item->id) }}" 
+                <form method="POST" action="{{ route('plan-ugovaranja.deleteStavka', $item->id) }}" 
                 style="display:inline; margin-left:6px;" 
                 onsubmit="return confirm('Obrisati stavku plana? Ova akcija je nepovratna.')">
                     @csrf
