@@ -151,6 +151,7 @@
                     autocomplete="off"
                     value="{{ $item->kooperant ?? '' }}"
                     data-plan-id="{{ $item->id }}"
+                    data-index="{{ $index }}"
                     @if($isDirector || ($krajnjiDatum && $krajnjiDatum->gte($today))) disabled @endif
                 />
             </div>

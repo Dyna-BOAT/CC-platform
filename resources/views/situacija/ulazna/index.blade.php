@@ -78,10 +78,9 @@
                 </div>
                 <div class="col-md-4">
                     <label class="form-label mb-1"><small>Tip fakture</small></label>
-                    <input type="text" name="tip_fakture" class="form-control" placeholder="Tip fakture" required>
-                    <select name="grupa_radova_id" id="grupaRadovaSelect" class="form-control">
-                        <option value="Privremena">Privremena</option>
-                        <option value="Konačna">Konačna situacija</option>
+                    <select name="tip_fakture" id="tipFakture" class="form-control">
+                        <option value="faktura">Faktura</option>
+                        <option value="situacija">Situacija</option>
                     </select>
                 </div>
                 <div class="col-md-4">
@@ -118,7 +117,9 @@
 
                 <div class="col-md-2">
                     <label class="form-label mb-1"><small>% izvedenih radova</small></label>
-                    <input type="number" step="0.01" name="procenat_izvedenih_radova" class="form-control" placeholder="0.00" title="Procenat izvedenih radova" min="0" max="100">
+                    <input id="procenatIzvedenih" type="number" step="0.01" name="procenat_izvedenih_radova" class="form-control" 
+                    value=""
+                    placeholder="0.00" title="Procenat izvedenih radova" min="0" max="100" readonly>
                 </div>
 
                 {{-- Kooperant --}}
@@ -166,7 +167,7 @@
 
                 <div class="col-md-4">
                     <label class="form-label mb-1"><small>Ukupna vrednost izvedenih radova (RSD)</small></label>
-                    <input type="number" step="0.01" name="vrednost" class="form-control" placeholder="0.00">
+                    <input id="ukupnoPoFakturi" type="number" step="0.01" name="vrednost" class="form-control" placeholder="0.00" min="0">
                 </div>
 
                 <div class="col-md-12 text-end">
@@ -260,12 +261,41 @@ document.addEventListener('DOMContentLoaded', function() {
                     opt.value = p.id;
                     opt.textContent = p.naziv;
                     opt.dataset.vrsta = p.vrsta_radova_id; // za chaining
+                    // Attempt to store contracted/ugovorena vrednost on the option if provided by the API
+                    if (p.ugovorena_vrednost !== undefined) opt.dataset.ugovorena = p.ugovorena_vrednost;
+                    else if (p.ugovorena !== undefined) opt.dataset.ugovorena = p.ugovorena;
+                    else if (p.vrednost_ugovora !== undefined) opt.dataset.ugovorena = p.vrednost_ugovora;
                     pozicijaSelect.appendChild(opt);
                 });
 
                 // Aktiviraj chaining
                 chainSelect('grupaRadovaSelect','vrstaRadovaSelect','grupa');
                 chainSelect('vrstaRadovaSelect','pozicijaRadovaSelect','vrsta');
+
+                // Recalculate percentage when position or invoice amount changes
+                function recalcProcenat() {
+                    const ukInput = document.getElementById('ukupnoPoFakturi');
+                    const procInput = document.getElementById('procenatIzvedenih');
+                    const pozSel = document.getElementById('pozicijaRadovaSelect');
+                    if (!ukInput || !procInput || !pozSel) return;
+
+                    const uk = parseFloat(ukInput.value) || 0;
+                    const contractStr = pozSel.selectedOptions[0]?.dataset?.ugovorena;
+                    const contract = contractStr ? parseFloat(contractStr) : 0;
+
+                    if (contract > 0 && uk > 0) {
+                        const pct = (uk / contract) * 100;
+                        procInput.value = pct.toFixed(2);
+                    } else {
+                        procInput.value = '';
+                    }
+                }
+
+                // Wire events
+                document.getElementById('ukupnoPoFakturi')?.addEventListener('input', recalcProcenat);
+                document.getElementById('pozicijaRadovaSelect')?.addEventListener('change', recalcProcenat);
+                // initial calculation in case fields are prefilled
+                recalcProcenat();
             });
     });
 

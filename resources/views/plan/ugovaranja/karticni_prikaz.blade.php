@@ -415,6 +415,11 @@
 
             $input.on('input', function() {
                 let term = $(this).val();
+                let idx = $input.data('index');
+                // remove previously selected partner id when user types
+                if (typeof idx !== 'undefined') {
+                    $('input[name="items[' + idx + '][kooperant_id]"]').remove();
+                }
                 if (term.length < 1) return;
 
                 let planId = $input.data('plan-id');
@@ -435,6 +440,17 @@
                         let option = $('<div class="autocomplete-item"></div>').text(item.naziv);
                         option.on('click', function() {
                             $input.val(item.naziv);
+                            // set hidden kooperant_id input so backend receives partner id
+                            if (typeof idx !== 'undefined') {
+                                let hiddenName = 'items[' + idx + '][kooperant_id]';
+                                let $existing = $('input[name="' + hiddenName + '"]');
+                                if ($existing.length) {
+                                    $existing.val(item.id);
+                                } else {
+                                    let $hidden = $('<input>').attr({type: 'hidden', name: hiddenName, value: item.id});
+                                    $input.after($hidden);
+                                }
+                            }
                             dropdown.remove();
                         });
                         dropdown.append(option);
@@ -513,6 +529,29 @@ document.addEventListener('DOMContentLoaded', function () {
         url.searchParams.set('verzija', v);
         window.location.href = url.toString();
     });
+
+    // Expose delete helper to buttons (avoids nested forms being submitted by parent form)
+    window.confirmDelete = function(btn) {
+        const url = btn?.dataset?.deleteUrl;
+        if (!url) return;
+        if (!confirm('Obrisati stavku plana? Ova akcija je nepovratna.')) return;
+        const tokenMeta = document.querySelector('meta[name="csrf-token"]');
+        const token = tokenMeta ? tokenMeta.getAttribute('content') : '';
+
+        fetch(url, {
+            method: 'DELETE',
+            headers: {
+                'X-CSRF-TOKEN': token,
+                'X-Requested-With': 'XMLHttpRequest',
+                'Accept': 'text/html,application/json'
+            }
+        }).then(response => {
+            // reload page regardless of response to reflect changes
+            window.location.reload();
+        }).catch(() => {
+            window.location.reload();
+        });
+    };
 
 });
 </script>

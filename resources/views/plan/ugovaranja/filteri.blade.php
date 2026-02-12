@@ -7,7 +7,10 @@
 
         <div class="col-md-3">
             <label for="kooperant" class="form-label"><b>Kooperant:</b></label>
-            <input type="text" name="kooperant" id="kooperant" class="form-control" value="{{ request('kooperant') }}" placeholder="Upiši opis kooperanta">
+            <div style="position:relative">
+                <input type="text" name="kooperant" id="kooperant" class="form-control" value="{{ request('kooperant') }}" placeholder="Pretraga kooperanata po nazivu">
+                <div id="kooperantDropdown" class="autocomplete-dropdown" style="display:none; position:absolute; z-index:9999; background:#fff; border:1px solid #ccc; width:100%; max-height:200px; overflow:auto;"></div>
+            </div>
         </div>
 
         <div class="col-md-3">
@@ -71,6 +74,55 @@
 @push('scripts')
 
 @include('includes.scripts.fileInput')
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const input = document.getElementById('kooperant');
+    const dropdown = document.getElementById('kooperantDropdown');
+    const form = input ? input.closest('form') : null;
+
+    let timer = null;
+    input?.addEventListener('input', function(e) {
+        const q = e.target.value.trim();
+        dropdown.innerHTML = '';
+        if (timer) clearTimeout(timer);
+        if (q.length < 2) { dropdown.style.display = 'none'; return; }
+
+        timer = setTimeout(() => {
+            fetch(`{{ route('partners.search') }}?q=${encodeURIComponent(q)}`)
+                .then(r => r.json())
+                .then(data => {
+                    dropdown.innerHTML = '';
+                    if (!Array.isArray(data) || data.length === 0) { dropdown.style.display = 'none'; return; }
+                    data.forEach(item => {
+                        const div = document.createElement('div');
+                        div.className = 'autocomplete-item p-2';
+                        div.style.cursor = 'pointer';
+                        div.textContent = item.naziv || item.name || item.title || '';
+                        div.addEventListener('click', function() {
+                            input.value = div.textContent;
+                            dropdown.style.display = 'none';
+                            // submit the filter form after selection
+                            if (form) form.submit();
+                        });
+                        dropdown.appendChild(div);
+                    });
+                    dropdown.style.display = 'block';
+                }).catch(() => { dropdown.style.display = 'none'; });
+        }, 250);
+    });
+
+    document.addEventListener('click', function(e) {
+        if (!e.target.closest('#kooperantDropdown') && e.target !== input) {
+            dropdown.style.display = 'none';
+        }
+    });
+});
+</script>
+
+<style>
+.autocomplete-item:hover { background:#f1f1f1 }
+</style>
 
 @endpush
 
