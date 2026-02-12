@@ -750,7 +750,18 @@ class DinamikaIzvodjenjaController extends Controller
         try {
             // If a dedicated import class exists, use it
             if (class_exists('\App\Imports\DinamikaIzvodjenjaImport')) {
-                $importClass = new \App\Imports\DinamikaIzvodjenjaImport($request->input('project_id'));
+                $extra = [
+                    'project_id' => $request->input('project_id') ?: null,
+                    'tender_id' => $request->input('tender_id') ?: null,
+                    'user_id' => auth()->id(),
+                    'plan_ugovaranja_id' => $request->input('plan_ugovaranja_id') ?: null,
+                    'verzija_br' => $request->input('verzija_br') ?: 1,
+                    'import_file_name' => $file->getClientOriginalName(),
+                    'import_file_google_id' => $request->input('import_file_google_id') ?? null,
+                    'import_date' => now(),
+                ];
+
+                $importClass = new \App\Imports\DinamikaIzvodjenjaImport($extra);
                 Excel::import($importClass, $file);
                 return back()->with('success', 'Dinamika uspešno importovana.');
             }
