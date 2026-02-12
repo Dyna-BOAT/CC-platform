@@ -47,12 +47,9 @@
                     @endforeach
                 </select>
             </div>
-                            {{-- Kooperant --}}
-            <div class="col-md-2 position-relative">
-                <label class="form-label mb-1"><small>Kooperant</small></label>
-                <input id="kooperantSearch" type="text" class="form-control" placeholder="Pretraga kooperanta" autocomplete="off">
-                <input id="kooperantId" type="hidden" name="kooperant_id">
-                <div id="kooperantSuggestions" class="list-group position-absolute" style="z-index:99; width:100%; max-height:240px; overflow:auto; display:none"></div>
+            <div class="col-md-2">
+               <input id="filterKooperantSearch" type="text" class="form-control" placeholder="Kooperant" value="{{ request('kooperant_name') ?? '' }}" autocomplete="off"> <input id="filterKooperantId" type="hidden" name="kooperant" value="{{ request('kooperant') }}"> <div id="filterKooperantSuggestions" class="list-group position-absolute" style="z-index:99; width:100%; max-height:220px; overflow:auto; display:none"></div> 
+               <small id="filterKooperantWarning" class="text-danger d-block mt-1" style="display:none"></small>
             </div>
             <div class="col-md-2">
                 <input type="date" name="datum" value="{{ request('datum') }}" class="form-control">
@@ -228,35 +225,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const vrstaSelect = document.getElementById('vrstaRadovaSelect');
     const pozicijaSelect = document.getElementById('pozicijaRadovaSelect');
 
-    function initKooperantAutocomplete(options) { 
-        const { searchEl, hiddenEl, suggestionsEl, onSelect } = options; if (!searchEl || !suggestionsEl) return; 
-        let timer = null; searchEl.addEventListener('input', 
-        function() { const q = this.value.trim(); 
-            if (hiddenEl) hiddenEl.value = ''; 
-            if (timer) clearTimeout(timer); 
-            if (!q) { suggestionsEl.style.display = 'none'; suggestionsEl.innerHTML = ''; return; } timer = setTimeout(() => {
-                 fetch(`/partners/search?q=${encodeURIComponent(q)}`) 
-                 .then(r => r.json()) .then(list => { suggestionsEl.innerHTML = ''; if (!Array.isArray(list) || list.length === 0) { suggestionsEl.style.display = 'none'; return; } list.forEach(item => { const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'list-group-item list-group-item-action'; btn.textContent = item.naziv || item.name || item.title || ''; btn.dataset.id = item.id; btn.addEventListener('click', () => { searchEl.value = btn.textContent; if (hiddenEl) hiddenEl.value = btn.dataset.id; suggestionsEl.style.display = 'none'; suggestionsEl.innerHTML = ''; if (typeof onSelect === 'function') onSelect(item); }); suggestionsEl.appendChild(btn); }); suggestionsEl.style.display = 'block'; }).catch(err => { console.error(err); suggestionsEl.style.display = 'none'; }); }, 250); }); document.addEventListener('click', function(e) { if (!searchEl.contains(e.target) && !suggestionsEl.contains(e.target)) { suggestionsEl.style.display = 'none'; } }); } 
-    // Wire autocomplete for new-invoice kooperant
-     initKooperantAutocomplete({
-         searchEl: document.getElementById('kooperantSearch'), 
-         hiddenEl: document.getElementById('kooperantId'), 
-         suggestionsEl: document.getElementById('kooperantSuggestions'), 
-         onSelect: (item) => { fetchCategories(item.id); } }); 
-         // Wire autocomplete for filter kooperant and check for contracts 
-         const filterSearchEl = document.getElementById('filterKooperantSearch'); 
-         const filterHiddenEl = document.getElementById('filterKooperantId'); 
-         const filterSuggestionsEl = document.getElementById('filterKooperantSuggestions'); 
-         const filterWarning = document.getElementById('filterKooperantWarning'); 
-         const filterForm = document.querySelector('form.card.card-body'); 
-         const filterSubmitBtn = filterForm ? (filterForm.querySelector('button[type="submit"]') || filterForm.querySelector('button')) : null; 
-         function checkContractsAndToggle(id) { if (!filterSubmitBtn) return; if (!filterWarning) return; filterWarning.style.display = 'none'; filterWarning.textContent = ''; filterSubmitBtn.disabled = false; if (!id) return; 
-            fetch(`/situacija-ulazna/{{ $project->id }}/${id}/kategorije/`) 
-            .then(r => r.json()) 
-            .then(data => { const hasContract = Array.isArray(data.pozicije) && data.pozicije.some(p => { const v = p.ugovorena_vrednost ?? p.ugovorena ?? p.vrednost_ugovora ?? 0; return parseFloat(v) > 0; }); 
-            if (!hasContract) { filterWarning.textContent = 'Izabrani kooperant nema ugovora sa ugovorenom vrednošću radova.'; filterWarning.style.display = 'block'; filterSubmitBtn.disabled = true; } 
-            else { filterWarning.style.display = 'none'; filterSubmitBtn.disabled = false; } }).catch(err => { console.error(err); filterWarning.textContent = 'Greška pri proveri ugovora.'; filterWarning.style.display = 'block'; }); } if (filterSearchEl && filterHiddenEl && filterSuggestionsEl) { initKooperantAutocomplete({ searchEl: filterSearchEl, hiddenEl: filterHiddenEl, suggestionsEl: filterSuggestionsEl, onSelect: (item) => { checkContractsAndToggle(item.id); } }); 
-    // // If hidden has value already (reload), run check if (filterHiddenEl.value) checkContractsAndToggle(filterHiddenEl.value); } 
+    
 
     // Recalculate percentage from ukupnoPoFakturi and selected pozicija dataset.ugovorena
     function recalcProcenat() {
