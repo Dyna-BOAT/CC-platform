@@ -15,8 +15,8 @@
                         <li class="list-group-item"><a href="{{ route('uputstvo.plan-ugovaranja') }}" class="text-primary">Plan ugovaranja</a></li>
                         <li class="list-group-item"><a href="{{ route('uputstvo.import-dinamike') }}" class="text-primary">Priprema i import dinamike izvođenja za potrebe praćenja projekta</a></li>
                         <li class="list-group-item"><a href="{{ route('uputstvo.kreiranje-kategorija') }}" class="text-primary">Kreiranje kategorija radova</a></li>
-                        <li class="list-group-item"><a href="{{ route('uputstvo.dokumentacija') }}" class="text-primary">Dokumentacija</a></li>
-                        <li class="list-group-item"><a href="{{ route('uputstvo.lista-kontakata') }}" class="text-primary">Lista kontakata</a></li>
+                        <li class="list-group-item"><a href="{{ route('uputstvo.organizacija-dokumentacije') }}" class="text-primary">Dokumentacija</a></li>
+                        <li class="list-group-item"><a href="{{ route('uputstvo.obavestenja') }}" class="text-primary">Obaveštenja</a></li>
                         <!-- Dodajte još uputstava po potrebi -->
                     </ul>
                 </div>

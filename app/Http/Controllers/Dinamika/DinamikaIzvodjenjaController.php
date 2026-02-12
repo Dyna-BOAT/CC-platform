@@ -42,6 +42,56 @@ class DinamikaIzvodjenjaController extends Controller
     }
 
     /**
+     * Display manage view for dinamika for a given project and version
+     */
+    public function manage(Request $request, $projectId)
+    {
+        $project = Project::findOrFail($projectId);
+
+        $canEdit = $this->canEdit();
+        $canView = $this->canView();
+
+        // Available versions for this project
+        $versions = DinamikaIzvodjenja::where('project_id', $projectId)
+            ->orderBy('verzija_br', 'desc')
+            ->pluck('verzija_br')
+            ->unique()
+            ->values()
+            ->all();
+
+        $latestVersion = !empty($versions) ? max($versions) : 0;
+
+        // requested version via query param or default to latest
+        $verzija = (int) $request->query('verzija', $latestVersion ?: 0);
+
+        $dinamikaStavke = collect();
+        $versionInfo = null;
+        $isDraft = false;
+
+        if ($verzija > 0) {
+            $dinamikaStavke = DinamikaIzvodjenja::where('project_id', $projectId)
+                ->where('verzija_br', $verzija)
+                ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'podpozicijaRadova', 'potvrdioUser'])
+                ->orderBy('pocetak_ir')
+                ->get();
+
+            $versionInfo = DinamikaIzvodjenja::where('project_id', $projectId)
+                ->where('verzija_br', $verzija)
+                ->select('import_date', 'import_file_name', 'import_file_google_id')
+                ->first();
+
+            $isDraft = DinamikaIzvodjenja::where('project_id', $projectId)
+                ->where('verzija_br', $verzija)
+                ->where('status_verzije', 'draft')
+                ->exists();
+        }
+
+        return view('dinamika.panel.manage', compact(
+            'project', 'versions', 'verzija', 'latestVersion', 'versionInfo', 'dinamikaStavke', 'canEdit', 'isDraft'
+        ));
+    }
+
+    /**
      * Uif (!$this->canEdit()) {
 
      * Update an existing dinamika item
