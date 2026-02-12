@@ -171,7 +171,7 @@
                 style="display:inline; margin-left:6px;" 
                 onsubmit="return confirm('Obrisati stavku plana? Ova akcija je nepovratna.')">
                     @csrf
-                    @method('DELETE')
+                    <!-- @method('DELETE') -->
                     <button type="submit" class="btn btn-sm btn-danger">Obriši</button>
                 </form>
             @endif
