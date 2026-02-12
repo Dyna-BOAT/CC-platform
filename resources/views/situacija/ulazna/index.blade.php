@@ -68,12 +68,6 @@
     {{-- ================== UNOS SITUACIJE ================== --}}
     <div class="card card-body mb-5">
         <h5 class="mb-3">Nova ulazna faktura</h5>
-
-        <!-- @if($kooperanti->isEmpty())
-        <div class="alert alert-warning">
-            Nema nominovanih kooperanata u planu ugovaranja za ovaj projekat.
-        </div>
-        @else -->
         <form method="POST" action="{{ route('faktura-ulazna.store', $project) }}" enctype="multipart/form-data">
             @csrf
             <div class="row g-3">
@@ -180,7 +174,6 @@
                 </div>
             </div>
         </form>
-        <!-- @endif -->
     </div>
 
     {{-- ================== LISTA SITUACIJA ================== --}}
