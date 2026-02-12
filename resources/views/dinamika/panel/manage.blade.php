@@ -530,19 +530,40 @@ function editStavka(id, data) {
         // Helper function to format date for input[type="date"]
         function formatDate(dateString) {
             if (!dateString) return '';
+            // If input is an object (e.g., serialized Carbon) try to extract 'date'
+            if (typeof dateString === 'object' && dateString !== null) {
+                if (dateString.date) dateString = dateString.date;
+                else if (dateString.original) dateString = dateString.original;
+                else dateString = String(dateString);
+            }
+
+            dateString = String(dateString).trim();
+            if (!dateString) return '';
+
             // If already YYYY-MM-DD
-            const isoDateMatch = String(dateString).match(/^\d{4}-\d{2}-\d{2}/);
+            const isoDateMatch = dateString.match(/^\d{4}-\d{2}-\d{2}/);
             if (isoDateMatch) return isoDateMatch[0];
+
             // If contains space (e.g. '2024-08-01 00:00:00') take first token
-            if (String(dateString).indexOf(' ') !== -1) {
-                const parts = String(dateString).split(' ');
+            if (dateString.indexOf(' ') !== -1) {
+                const parts = dateString.split(' ');
                 if (/^\d{4}-\d{2}-\d{2}$/.test(parts[0])) return parts[0];
             }
+
             // If contains 'T' (ISO datetime)
-            if (String(dateString).indexOf('T') !== -1) {
-                const parts = String(dateString).split('T');
+            if (dateString.indexOf('T') !== -1) {
+                const parts = dateString.split('T');
                 if (/^\d{4}-\d{2}-\d{2}$/.test(parts[0])) return parts[0];
             }
+
+            // Handle dd.mm.yyyy or d.m.Y formats
+            const dm = dateString.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})/);
+            if (dm) {
+                const d = dm[1].padStart(2, '0');
+                const m = dm[2].padStart(2, '0');
+                return `${dm[3]}-${m}-${d}`;
+            }
+
             // Fallback to Date parsing
             const date = new Date(dateString);
             if (isNaN(date.getTime())) return '';
@@ -565,6 +586,31 @@ function editStavka(id, data) {
         setVal('edit_grupa_radova_id', data?.grupa_radova_id ?? '');
         // Populate vrste and pozicije using helper functions
         populateVrste('edit_', data?.vrsta_radova_id ?? null);
+
+        // Fallback: if the selected vrsta is not present in the populated options,
+        // append an option using relation data from the dataset so the selected value is visible.
+        try {
+            const editVrstaSel = document.getElementById('edit_vrsta_radova_id');
+            if (editVrstaSel && data?.vrsta_radova_id) {
+                const found = Array.from(editVrstaSel.options).some(o => String(o.value) === String(data.vrsta_radova_id));
+                if (!found) {
+                    let label = 'ID ' + String(data.vrsta_radova_id);
+                    if (data.vrstaRadova && data.vrstaRadova.sifra) {
+                        label = (data.vrstaRadova.sifra || '') + ' - ' + (data.vrstaRadova.naziv || '');
+                    } else if (data.vrsta_radova && data.vrsta_radova.sifra) {
+                        label = (data.vrsta_radova.sifra || '') + ' - ' + (data.vrsta_radova.naziv || '');
+                    }
+                    const opt = document.createElement('option');
+                    opt.value = data.vrsta_radova_id;
+                    opt.text = label;
+                    opt.selected = true;
+                    editVrstaSel.appendChild(opt);
+                }
+            }
+        } catch (e) {
+            console.error('populate vrsta fallback error', e);
+        }
+
         populatePozicije('edit_', data?.pozicija_radova_id ?? null);
         setVal('edit_podpozicija_radova_id', data?.podpozicija_radova_id ?? '');
         setVal('edit_opis_radova', data?.opis_radova ?? '');
