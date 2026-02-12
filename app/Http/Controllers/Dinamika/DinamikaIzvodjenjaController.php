@@ -729,49 +729,4 @@ class DinamikaIzvodjenjaController extends Controller
             $fileName
         );
     }
-
-    /**
-     * Accept uploaded dinamika Excel file and attempt import.
-     * If an import class is available it will be used; otherwise file is stored.
-     */
-    public function import(Request $request)
-    {
-        if (!$this->canEdit()) {
-            abort(403, 'Nemate dozvolu za import dinamike.');
-        }
-
-        $request->validate([
-            'file' => 'required|file',
-            'project_id' => 'nullable|integer'
-        ]);
-
-        $file = $request->file('file');
-
-        try {
-            // If a dedicated import class exists, use it
-            if (class_exists('\App\Imports\DinamikaIzvodjenjaImport')) {
-                $extra = [
-                    'project_id' => $request->input('project_id') ?: null,
-                    'tender_id' => $request->input('tender_id') ?: null,
-                    'user_id' => auth()->id(),
-                    'plan_ugovaranja_id' => $request->input('plan_ugovaranja_id') ?: null,
-                    'verzija_br' => $request->input('verzija_br') ?: 1,
-                    'import_file_name' => $file->getClientOriginalName(),
-                    'import_file_google_id' => $request->input('import_file_google_id') ?? null,
-                    'import_date' => now(),
-                ];
-
-                $importClass = new \App\Imports\DinamikaIzvodjenjaImport($extra);
-                Excel::import($importClass, $file);
-                return back()->with('success', 'Dinamika uspešno importovana.');
-            }
-
-            // Otherwise just store the uploaded file for manual processing
-            $path = $file->store('imports/dinamika');
-            return back()->with('success', 'Fajl uploadovan: ' . $path . '. Import handler nije instaliran.');
-        } catch (\Exception $e) {
-            \Log::error('Dinamika import failed: ' . $e->getMessage());
-            return back()->with('error', 'Greška pri importu dinamike: ' . $e->getMessage());
-        }
-    }
 }
