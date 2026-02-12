@@ -729,38 +729,4 @@ class DinamikaIzvodjenjaController extends Controller
             $fileName
         );
     }
-
-    /**
-     * Accept uploaded dinamika Excel file and attempt import.
-     * If an import class is available it will be used; otherwise file is stored.
-     */
-    public function import(Request $request)
-    {
-        if (!$this->canEdit()) {
-            abort(403, 'Nemate dozvolu za import dinamike.');
-        }
-
-        $request->validate([
-            'file' => 'required|file',
-            'project_id' => 'nullable|integer'
-        ]);
-
-        $file = $request->file('file');
-
-        try {
-            // If a dedicated import class exists, use it
-            if (class_exists('\App\Imports\DinamikaIzvodjenjaImport')) {
-                $importClass = new \App\Imports\DinamikaIzvodjenjaImport($request->input('project_id'));
-                Excel::import($importClass, $file);
-                return back()->with('success', 'Dinamika uspešno importovana.');
-            }
-
-            // Otherwise just store the uploaded file for manual processing
-            $path = $file->store('imports/dinamika');
-            return back()->with('success', 'Fajl uploadovan: ' . $path . '. Import handler nije instaliran.');
-        } catch (\Exception $e) {
-            \Log::error('Dinamika import failed: ' . $e->getMessage());
-            return back()->with('error', 'Greška pri importu dinamike: ' . $e->getMessage());
-        }
-    }
 }

@@ -763,7 +763,47 @@ class PlanUgovaranjaController extends Controller
         return redirect()->back()->with('success', 'Dokument je uspešno obrisan!');
     }
 
-    // bulkDelete removed — deletions are handled per-item via destroy()
+    /**
+     * Handle DELETE on the collection path (/plan-ugovaranja)
+     * Some clients submit forms with `_method=DELETE` for bulk actions —
+     * to remain backward compatible we forward this request to the existing
+     * `store` logic which already handles bulk items payloads.
+     */
+    public function bulkDelete(Request $request)
+    {
+        // permission check: only admin, Koordinator projekta or Rukovodilac radova na gradilištu AG
+        if (!auth()->user()->hasAnyRole(['admin', 'Koordinator projekta', 'Rukovodilac radova na gradilištu AG'])) {
+            abort(403, 'Nemate dozvolu za brisanje plana.');
+        }
+
+        $items = $request->input('items', []);
+        $deleted = 0;
+
+        DB::beginTransaction();
+        try {
+            foreach ($items as $item) {
+                $planId = $item['plan_id'] ?? $item['id'] ?? null;
+                if (!$planId) continue;
+
+                $plan = PlanUgovaranja::find($planId);
+                if (!$plan) continue;
+
+                // delete associated files records (do not attempt to delete Drive files here)
+                $plan->files()->delete();
+                // detach children
+                $plan->children()->update(['parent_id' => null]);
+                $plan->delete();
+                $deleted++;
+            }
+
+            DB::commit();
+            return redirect()->back()->with('success', $deleted . ' stavki plana uspešno obrisano.');
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            Log::error('Failed bulk deleting plan ugovaranja: ' . $e->getMessage());
+            return redirect()->back()->with('error', 'Greška pri brisanju stavki plana.');
+        }
+    }
 
     /**
      * Prikaži timeline izmena za plan ugovaranja
