@@ -245,7 +245,32 @@
                                         @if($canEdit && $isDraft)
                                                     <button type="button" class="btn btn-sm btn-warning  btn-large"
                                                         data-id="{{ $stavka->id }}"
-                                                        data-item='@json($stavka->toArray())'
+                                                        data-item='@json([
+                                                            'id' => $stavka->id,
+                                                            'sifra_ugovaranja' => $stavka->sifra_ugovaranja,
+                                                            'grupa_radova_id' => $stavka->grupa_radova_id,
+                                                            'grupaRadova' => $stavka->grupaRadova ? ['id' => $stavka->grupaRadova->id, 'sifra' => $stavka->grupaRadova->sifra, 'naziv' => $stavka->grupaRadova->naziv] : null,
+                                                            'vrsta_radova_id' => $stavka->vrsta_radova_id,
+                                                            'vrstaRadova' => $stavka->vrstaRadova ? ['id' => $stavka->vrstaRadova->id, 'sifra' => $stavka->vrstaRadova->sifra, 'naziv' => $stavka->vrstaRadova->naziv] : null,
+                                                            'pozicija_radova_id' => $stavka->pozicija_radova_id,
+                                                            'pozicijaRadova' => $stavka->pozicijaRadova ? ['id' => $stavka->pozicijaRadova->id, 'sifra' => $stavka->pozicijaRadova->sifra, 'naziv' => $stavka->pozicijaRadova->naziv] : null,
+                                                            'podpozicija_radova_id' => $stavka->podpozicija_radova_id,
+                                                            'podpozicijaRadova' => $stavka->podpozicijaRadova ? ['id' => $stavka->podpozicijaRadova->id, 'naziv' => $stavka->podpozicijaRadova->naziv] : null,
+                                                            'opis_radova' => $stavka->opis_radova,
+                                                            'napomene' => $stavka->napomene,
+                                                            'pocetak_ir' => $stavka->pocetak_ir ? $stavka->pocetak_ir->format('Y-m-d H:i:s') : null,
+                                                            'kraj_ir' => $stavka->kraj_ir ? $stavka->kraj_ir->format('Y-m-d H:i:s') : null,
+                                                            'realni_pocetak' => $stavka->realni_pocetak ? $stavka->realni_pocetak->format('Y-m-d H:i:s') : null,
+                                                            'realni_kraj' => $stavka->realni_kraj ? $stavka->realni_kraj->format('Y-m-d H:i:s') : null,
+                                                            'status_aktivnosti' => $stavka->status_aktivnosti,
+                                                            'planirana_vrednost_radova' => $stavka->planirana_vrednost_radova,
+                                                        ])'
+                                                        data-opis="{{ e($stavka->opis_radova) }}"
+                                                        data-pocetak="{{ $stavka->pocetak_ir ? $stavka->pocetak_ir->format('Y-m-d') : '' }}"
+                                                        data-kraj="{{ $stavka->kraj_ir ? $stavka->kraj_ir->format('Y-m-d') : '' }}"
+                                                        data-vrsta-id="{{ $stavka->vrsta_radova_id }}"
+                                                        data-vrsta-sifra="{{ $stavka->vrstaRadova->sifra ?? '' }}"
+                                                        data-vrsta-naziv="{{ $stavka->vrstaRadova->naziv ?? '' }}"
                                                         onclick="editStavkaFromDataset(this)">
                                                 <i class="bi bi-pencil"></i>IZMENI
                                             </button>
@@ -516,6 +541,27 @@ function editStavkaFromDataset(el) {
         if (raw) {
             try { data = JSON.parse(raw); } catch(e) { console.error('parse data-item', e); }
         }
+        // Fallback to individual data-* attributes if JSON is missing or incomplete
+        try {
+            const ensure = (key) => (data && data[key] !== undefined && data[key] !== null && data[key] !== '') || false;
+            if (!data || Object.keys(data).length === 0) {
+                data = {};
+            }
+            if (!ensure('opis_radova')) data.opis_radova = el.getAttribute('data-opis') || data.opis_radova || '';
+            if (!ensure('pocetak_ir')) data.pocetak_ir = el.getAttribute('data-pocetak') || data.pocetak_ir || null;
+            if (!ensure('kraj_ir')) data.kraj_ir = el.getAttribute('data-kraj') || data.kraj_ir || null;
+            if (!ensure('vrsta_radova_id')) data.vrsta_radova_id = el.getAttribute('data-vrsta-id') || data.vrsta_radova_id || null;
+            if (!ensure('vrstaRadova') && el.getAttribute('data-vrsta-id')) {
+                data.vrstaRadova = data.vrstaRadova || {
+                    id: el.getAttribute('data-vrsta-id') || null,
+                    sifra: el.getAttribute('data-vrsta-sifra') || '',
+                    naziv: el.getAttribute('data-vrsta-naziv') || ''
+                };
+            }
+        } catch (e) {
+            console.error('fallback data-item attributes error', e);
+        }
+
         return editStavka(id, data);
     } catch (e) {
         console.error('editStavkaFromDataset error', e);
@@ -586,31 +632,6 @@ function editStavka(id, data) {
         setVal('edit_grupa_radova_id', data?.grupa_radova_id ?? '');
         // Populate vrste and pozicije using helper functions
         populateVrste('edit_', data?.vrsta_radova_id ?? null);
-
-        // Fallback: if the selected vrsta is not present in the populated options,
-        // append an option using relation data from the dataset so the selected value is visible.
-        try {
-            const editVrstaSel = document.getElementById('edit_vrsta_radova_id');
-            if (editVrstaSel && data?.vrsta_radova_id) {
-                const found = Array.from(editVrstaSel.options).some(o => String(o.value) === String(data.vrsta_radova_id));
-                if (!found) {
-                    let label = 'ID ' + String(data.vrsta_radova_id);
-                    if (data.vrstaRadova && data.vrstaRadova.sifra) {
-                        label = (data.vrstaRadova.sifra || '') + ' - ' + (data.vrstaRadova.naziv || '');
-                    } else if (data.vrsta_radova && data.vrsta_radova.sifra) {
-                        label = (data.vrsta_radova.sifra || '') + ' - ' + (data.vrsta_radova.naziv || '');
-                    }
-                    const opt = document.createElement('option');
-                    opt.value = data.vrsta_radova_id;
-                    opt.text = label;
-                    opt.selected = true;
-                    editVrstaSel.appendChild(opt);
-                }
-            }
-        } catch (e) {
-            console.error('populate vrsta fallback error', e);
-        }
-
         populatePozicije('edit_', data?.pozicija_radova_id ?? null);
         setVal('edit_podpozicija_radova_id', data?.podpozicija_radova_id ?? '');
         setVal('edit_opis_radova', data?.opis_radova ?? '');
