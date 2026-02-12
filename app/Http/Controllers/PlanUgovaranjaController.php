@@ -82,7 +82,7 @@ class PlanUgovaranjaController extends Controller
     /**
      * Delete a plan ugovaranja item
      */
-    public function destroy($id)
+    public function deleteStavka($id)
     {
         // permission check: only admin, Koordinator projekta or Rukovodilac radova na gradilištu AG
         if (!auth()->user()->hasAnyRole(['admin', 'Koordinator projekta', 'Rukovodilac radova na gradilištu AG'])) {
