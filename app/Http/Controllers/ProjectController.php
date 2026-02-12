@@ -544,7 +544,9 @@ class ProjectController extends Controller
                     // broj fajlova i last modified (samo trenutni nivo) — obezbedi da nema error-a
                     $folderFiles = collect($disk->files($folderPath, false) ?: []);
                     $fileCount = $folderFiles->count();
-                    // (recursive total count removed to avoid heavy Drive/API calls)
+                    // total files including subfolders
+                    $totalFiles = $this->getAllFilesRecursively($disk, $project, $folderPath);
+                    $totalFileCount = $totalFiles->count();
 
                     $lastModifiedTs = $folderFiles->map(fn($f) => $disk->lastModified($f) ?? 0)->max();
                     $lastModified = $lastModifiedTs ? \Carbon\Carbon::createFromTimestamp($lastModifiedTs) : null;
@@ -574,6 +576,7 @@ class ProjectController extends Controller
                         'roles' => $folder?->roles ?? collect(),
                         'alarms' => $folder?->alarms ?? collect(),
                         'file_count' => $fileCount,
+                        'total_file_count' => $totalFileCount,
                         'last_modified' => $lastModified,
                         // <-- obavezno documents ključ (može biti prazan niz)
                         'documents' => $documentsForFolder,
