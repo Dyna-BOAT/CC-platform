@@ -174,8 +174,8 @@
                     @csrf
                     @method('DELETE')
                     <button type="submit" class="btn btn-sm btn-danger">Obriši</button>
-                </form> -->
-            @endif
+                </form> 
+            @endif-->
             <!-- <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#uploadModal{{ $index }}">
                 Upload fajlova
             </button> -->
