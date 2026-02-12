@@ -247,8 +247,9 @@
                                                         data-id="{{ $stavka->id }}"
                                                         data-item='@json($stavka->toArray())'
                                                         data-opis="{{ e($stavka->opis_radova) }}"
-                                                        data-pocetak="{{ $stavka->pocetak_ir ? $stavka->pocetak_ir->format('Y-m-d') : '' }}"
-                                                        data-kraj="{{ $stavka->kraj_ir ? $stavka->kraj_ir->format('Y-m-d') : '' }}"
+                                                        data-pocetak="{{ $stavka->pocetak_ir }}"
+                                                        data-kraj="{{ $stavka->kraj_ir }}"
+                                                        data-status="{{ $stavka->status_aktivnosti }}" data-sifra-ugovaranja="{{ $stavka->sifra_ugovaranja }}" data-grupa-id="{{ $stavka->grupa_radova_id }}" data-grupa-sifra="{{ $stavka->grupaRadova->sifra ?? '' }}" data-grupa-naziv="{{ $stavka->grupaRadova->naziv ?? '' }}"
                                                         data-vrsta-id="{{ $stavka->vrsta_radova_id }}"
                                                         data-vrsta-sifra="{{ $stavka->vrstaRadova->sifra ?? '' }}"
                                                         data-vrsta-naziv="{{ $stavka->vrstaRadova->naziv ?? '' }}"
