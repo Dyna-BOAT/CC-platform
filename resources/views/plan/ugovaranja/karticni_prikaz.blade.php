@@ -104,7 +104,7 @@
                         <label class="form-check-label" for="exportCheck">Preuzmi Excel</label>
                     </div>
                     <button type="submit" class="btn btn-sm btn-warning btn-outline-dark ml-3">Sačuvaj izmene</button>
-                    <!-- <a href="{{ route('plan-ugovaranja.template', $project) }}" class="btn btn-sm btn-outline-primary ml-2">Izvoz šablona (Excel)</a> -->
+                    <!--  Izvoz šablona (Excel)  -->
 
                     <a href="{{ route('plan-ugovaranja.gantt-view', $project) }}" class="btn btn-sm btn-outline-dark ml-2">
                         📊 Gantt prikaz
