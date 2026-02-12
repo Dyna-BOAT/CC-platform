@@ -165,15 +165,15 @@
             <button type="button" class="btn {{ $hasFiles ? 'btn-primary' : 'btn-warning' }} btn-sm btn-outline-dark" data-bs-toggle="modal" data-bs-target="#documentsModal{{ $item->id }}">
                 Dokumenta
             </button>
-            @if(auth()->user()->hasAnyRole([
-                'admin','Koordinator projekta','Rukovodilac radova na gradilištu AG']))
+            <!-- @if(auth()->user()->hasAnyRole([ -->
+                <!-- 'admin','Koordinator projekta','Rukovodilac radova na gradilištu AG']))
                 <form method="POST" action="{{ route('plan-ugovaranja.deleteStavka', $item->id) }}" 
                 style="display:inline; margin-left:6px;" 
                 onsubmit="return confirm('Obrisati stavku plana? Ova akcija je nepovratna.')">
                     @csrf
-                    <!-- @method('DELETE') -->
+                    @method('DELETE')
                     <button type="submit" class="btn btn-sm btn-danger">Obriši</button>
-                </form>
+                </form> -->
             @endif
             <!-- <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#uploadModal{{ $index }}">
                 Upload fajlova
