@@ -207,6 +207,15 @@
           </div>
           <div class="modal-body">
             {{-- Note: inputs are named under items[index] so they are included in the outer form submission --}}
+                @if($item->poslednjiUgovorPodizvodjac)
+                <div class="mb-3">
+                    <label class="form-label"><small>Poslednji ugovor podizvođača</small></label><br />
+                    <a href="https://drive.google.com/file/d/{{ $item->poslednjiUgovorPodizvodjac->google_file_id }}/view" target="_blank" class="text-decoration-none">
+                        <i class="bi bi-file-earmark-pdf"></i> Pogledaj poslednji ugovor
+                    </a>
+                    <br><small class="text-muted">Uploadovan: {{ $item->poslednjiUgovorPodizvodjac->created_at->format('d.m.Y') }}</small>
+                </div>
+                @endif
             <div class="row g-3">
                 <div class="col-12">
                     <label class="form-label"><small>Sporazum o BZnR (upload fajla)</small></label>
