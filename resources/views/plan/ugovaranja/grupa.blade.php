@@ -166,6 +166,9 @@
             <button type="button" class="btn {{ $hasFiles ? 'btn-primary' : 'btn-warning' }} btn-sm btn-outline-dark" data-bs-toggle="modal" data-bs-target="#documentsModal{{ $item->id }}">
                 Dokumenta
             </button>
+            <button type="button" class="btn btn-secondary btn-sm btn-outline-dark ms-2" data-bs-toggle="modal" data-bs-target="#uploadContractModal{{ $item->id }}">
+                Ugovor & Sporazumi
+            </button>
           
             <!-- <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#uploadModal{{ $index }}">
                 Upload fajlova
@@ -193,3 +196,86 @@
             </small>
         </td>
     </tr>
+
+    <!-- Upload Contract Modal -->
+    <div class="modal fade" id="uploadContractModal{{ $item->id }}" tabindex="-1" aria-labelledby="uploadContractModalLabel{{ $item->id }}" aria-hidden="true">
+      <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title" id="uploadContractModalLabel{{ $item->id }}">Upload ugovora i pratećih dokumenata</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            {{-- Note: inputs are named under items[index] so they are included in the outer form submission --}}
+            <div class="row g-3">
+                <div class="col-12">
+                    <label class="form-label"><small>Sporazum o BZnR (upload fajla)</small></label>
+                    <input type="file" name="items[{{ $index }}][sporazum_bznr]" class="form-control">
+                </div>
+
+                <div class="col-12">
+                    <label class="form-label"><small>Uputstvo za upravljanje - upload fajla (otpad)</small></label>
+                    <input type="file" name="items[{{ $index }}][uputstvo_upravljanje_otpadom]" class="form-control">
+                </div>
+
+                <div class="col-12">
+                    <label class="form-label"><small>Tip garancije / instrumenta</small></label>
+                    <div>
+                        <div class="form-check form-check-inline">
+                            <input class="form-check-input guarantee-type" type="radio" name="items[{{ $index }}][garancija][type]" id="garancija_bank{{ $item->id }}" value="bankarska_garancija">
+                            <label class="form-check-label" for="garancija_bank{{ $item->id }}">Bankarska garancija</label>
+                        </div>
+                        <div class="form-check form-check-inline">
+                            <input class="form-check-input guarantee-type" type="radio" name="items[{{ $index }}][garancija][type]" id="garancija_menica{{ $item->id }}" value="menica">
+                            <label class="form-check-label" for="garancija_menica{{ $item->id }}">Menična</label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-12 guarantee-subfields" style="display:none;">
+                    <label class="form-label"><small>Podpolja garancije / instrumenta</small></label>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="items[{{ $index }}][garancija][avans]" id="gar_avans{{ $item->id }}" value="1">
+                        <label class="form-check-label" for="gar_avans{{ $item->id }}">Avans</label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="items[{{ $index }}][garancija][dobro_izvrsenje_posla]" id="gar_dobro{{ $item->id }}" value="1">
+                        <label class="form-check-label" for="gar_dobro{{ $item->id }}">Dobro izvršenje posla</label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="items[{{ $index }}][garancija][garancija_otklanjanje_nedostataka]" id="gar_garant{{ $item->id }}" value="1">
+                        <label class="form-check-label" for="gar_garant{{ $item->id }}">Garancija za otklanjanje nedostataka u garantnom roku</label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="items[{{ $index }}][garancija][depozit]" id="gar_depozit{{ $item->id }}" value="1">
+                        <label class="form-check-label" for="gar_depozit{{ $item->id }}">Depozit</label>
+                    </div>
+                </div>
+
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
+            <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Dodaj i sačuvaj (Sačuvaj na vrhu stranice)</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+    (function(){
+        // Toggle display of guarantee subfields inside modal
+        var bank = document.getElementById('garancija_bank{{ $item->id }}');
+        var menica = document.getElementById('garancija_menica{{ $item->id }}');
+        var sub = document.querySelector('#uploadContractModal{{ $item->id }} .guarantee-subfields');
+        function toggle() {
+            if (!sub) return;
+            if ((bank && bank.checked) || (menica && menica.checked)) sub.style.display = '';
+            else sub.style.display = 'none';
+        }
+        if (bank) bank.addEventListener('change', toggle);
+        if (menica) menica.addEventListener('change', toggle);
+        // initial
+        setTimeout(toggle, 50);
+    })();
+    </script>
