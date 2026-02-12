@@ -123,14 +123,11 @@
                 </div>
 
                 {{-- Kooperant --}}
-                <div class="col-md-4">
+                <div class="col-md-4 position-relative">
                     <label class="form-label mb-1"><small>Kooperant</small></label>
-                    <select name="kooperant_id" id="kooperantSelect" class="form-control" required>
-                        <option value="">Kooperant (iz plana ugovaranja)</option>
-                        @foreach($kooperanti as $k)
-                        <option value="{{ $k->id }}">{{ $k->naziv }}</option>
-                        @endforeach
-                    </select>
+                    <input id="kooperantSearch" type="text" class="form-control" placeholder="Pretraga kooperanta" autocomplete="off">
+                    <input id="kooperantId" type="hidden" name="kooperant_id">
+                    <div id="kooperantSuggestions" class="list-group position-absolute" style="z-index:99; width:100%; max-height:240px; overflow:auto; display:none"></div>
                 </div>
 
                 {{-- Dinamički dropdown za Grupa/Vrsta/Pozicija --}}
@@ -225,14 +222,34 @@
 
  <script>
 document.addEventListener('DOMContentLoaded', function() {
-    const kooperantSelect = document.getElementById('kooperantSelect');
+    const kooperantSearch = document.getElementById('kooperantSearch');
+    const kooperantIdInput = document.getElementById('kooperantId');
+    const suggestionsBox = document.getElementById('kooperantSuggestions');
     const grupaSelect = document.getElementById('grupaRadovaSelect');
     const vrstaSelect = document.getElementById('vrstaRadovaSelect');
     const pozicijaSelect = document.getElementById('pozicijaRadovaSelect');
 
-    kooperantSelect.addEventListener('change', function() {
-        const kooperantId = this.value;
-        console.log('Izabrani kooperant ID:', kooperantId);
+    // Recalculate percentage from ukupnoPoFakturi and selected pozicija dataset.ugovorena
+    function recalcProcenat() {
+        const ukInput = document.getElementById('ukupnoPoFakturi');
+        const procInput = document.getElementById('procenatIzvedenih');
+        const pozSel = document.getElementById('pozicijaRadovaSelect');
+        if (!ukInput || !procInput || !pozSel) return;
+
+        const uk = parseFloat(ukInput.value) || 0;
+        const contractStr = pozSel.selectedOptions[0]?.dataset?.ugovorena;
+        const contract = contractStr ? parseFloat(contractStr) : 0;
+
+        if (contract > 0 && uk > 0) {
+            const pct = (uk / contract) * 100;
+            procInput.value = pct.toFixed(2);
+        } else {
+            procInput.value = '';
+        }
+    }
+
+    // Fetch categories for a kooperant and populate selects
+    function fetchCategories(kooperantId) {
         // Clear previous options
         [grupaSelect, vrstaSelect, pozicijaSelect].forEach(sel => {
             sel.innerHTML = `<option value="">-- Izaberi --</option>`;
@@ -261,42 +278,73 @@ document.addEventListener('DOMContentLoaded', function() {
                     opt.value = p.id;
                     opt.textContent = p.naziv;
                     opt.dataset.vrsta = p.vrsta_radova_id; // za chaining
-                    // Attempt to store contracted/ugovorena vrednost on the option if provided by the API
                     if (p.ugovorena_vrednost !== undefined) opt.dataset.ugovorena = p.ugovorena_vrednost;
                     else if (p.ugovorena !== undefined) opt.dataset.ugovorena = p.ugovorena;
                     else if (p.vrednost_ugovora !== undefined) opt.dataset.ugovorena = p.vrednost_ugovora;
                     pozicijaSelect.appendChild(opt);
                 });
 
-                // Aktiviraj chaining
+                // Activate chaining and percent calculation
                 chainSelect('grupaRadovaSelect','vrstaRadovaSelect','grupa');
                 chainSelect('vrstaRadovaSelect','pozicijaRadovaSelect','vrsta');
 
-                // Recalculate percentage when position or invoice amount changes
-                function recalcProcenat() {
-                    const ukInput = document.getElementById('ukupnoPoFakturi');
-                    const procInput = document.getElementById('procenatIzvedenih');
-                    const pozSel = document.getElementById('pozicijaRadovaSelect');
-                    if (!ukInput || !procInput || !pozSel) return;
-
-                    const uk = parseFloat(ukInput.value) || 0;
-                    const contractStr = pozSel.selectedOptions[0]?.dataset?.ugovorena;
-                    const contract = contractStr ? parseFloat(contractStr) : 0;
-
-                    if (contract > 0 && uk > 0) {
-                        const pct = (uk / contract) * 100;
-                        procInput.value = pct.toFixed(2);
-                    } else {
-                        procInput.value = '';
-                    }
-                }
-
-                // Wire events
+                document.getElementById('ukupnoPoFakturi')?.removeEventListener('input', recalcProcenat);
                 document.getElementById('ukupnoPoFakturi')?.addEventListener('input', recalcProcenat);
+                document.getElementById('pozicijaRadovaSelect')?.removeEventListener('change', recalcProcenat);
                 document.getElementById('pozicijaRadovaSelect')?.addEventListener('change', recalcProcenat);
-                // initial calculation in case fields are prefilled
                 recalcProcenat();
-            });
+            }).catch(err => console.error(err));
+    }
+
+    // Debounced search for kooperanti
+    let kooperantTimer = null;
+    kooperantSearch.addEventListener('input', function() {
+        const q = this.value.trim();
+        kooperantIdInput.value = '';
+        if (kooperantTimer) clearTimeout(kooperantTimer);
+        if (!q) {
+            suggestionsBox.style.display = 'none';
+            suggestionsBox.innerHTML = '';
+            return;
+        }
+        kooperantTimer = setTimeout(() => {
+            fetch(`/partners/search?q=${encodeURIComponent(q)}`)
+                .then(r => r.json())
+                .then(list => {
+                    suggestionsBox.innerHTML = '';
+                    if (!Array.isArray(list) || list.length === 0) {
+                        suggestionsBox.style.display = 'none';
+                        return;
+                    }
+                    list.forEach(item => {
+                        const el = document.createElement('button');
+                        el.type = 'button';
+                        el.className = 'list-group-item list-group-item-action';
+                        el.textContent = item.naziv || item.name || item.title || '';
+                        el.dataset.id = item.id;
+                        el.addEventListener('click', () => {
+                            kooperantSearch.value = el.textContent;
+                            kooperantIdInput.value = el.dataset.id;
+                            suggestionsBox.style.display = 'none';
+                            suggestionsBox.innerHTML = '';
+                            // fetch categories for selected kooperant
+                            fetchCategories(el.dataset.id);
+                        });
+                        suggestionsBox.appendChild(el);
+                    });
+                    suggestionsBox.style.display = 'block';
+                }).catch(err => {
+                    console.error(err);
+                    suggestionsBox.style.display = 'none';
+                });
+        }, 250);
+    });
+
+    // Hide suggestions when clicking outside
+    document.addEventListener('click', function(e) {
+        if (!document.getElementById('kooperantSearch')?.contains(e.target) && !suggestionsBox.contains(e.target)) {
+            suggestionsBox.style.display = 'none';
+        }
     });
 
     // Funkcija za chained dropdown
