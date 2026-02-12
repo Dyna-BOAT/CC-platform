@@ -245,26 +245,7 @@
                                         @if($canEdit && $isDraft)
                                                     <button type="button" class="btn btn-sm btn-warning  btn-large"
                                                         data-id="{{ $stavka->id }}"
-                                                        data-item='@json([
-                                                            'id' => $stavka->id,
-                                                            'sifra_ugovaranja' => $stavka->sifra_ugovaranja,
-                                                            'grupa_radova_id' => $stavka->grupa_radova_id,
-                                                            'grupaRadova' => $stavka->grupaRadova ? ['id' => $stavka->grupaRadova->id, 'sifra' => $stavka->grupaRadova->sifra, 'naziv' => $stavka->grupaRadova->naziv] : null,
-                                                            'vrsta_radova_id' => $stavka->vrsta_radova_id,
-                                                            'vrstaRadova' => $stavka->vrstaRadova ? ['id' => $stavka->vrstaRadova->id, 'sifra' => $stavka->vrstaRadova->sifra, 'naziv' => $stavka->vrstaRadova->naziv] : null,
-                                                            'pozicija_radova_id' => $stavka->pozicija_radova_id,
-                                                            'pozicijaRadova' => $stavka->pozicijaRadova ? ['id' => $stavka->pozicijaRadova->id, 'sifra' => $stavka->pozicijaRadova->sifra, 'naziv' => $stavka->pozicijaRadova->naziv] : null,
-                                                            'podpozicija_radova_id' => $stavka->podpozicija_radova_id,
-                                                            'podpozicijaRadova' => $stavka->podpozicijaRadova ? ['id' => $stavka->podpozicijaRadova->id, 'naziv' => $stavka->podpozicijaRadova->naziv] : null,
-                                                            'opis_radova' => $stavka->opis_radova,
-                                                            'napomene' => $stavka->napomene,
-                                                            'pocetak_ir' => $stavka->pocetak_ir ? $stavka->pocetak_ir->format('Y-m-d H:i:s') : null,
-                                                            'kraj_ir' => $stavka->kraj_ir ? $stavka->kraj_ir->format('Y-m-d H:i:s') : null,
-                                                            'realni_pocetak' => $stavka->realni_pocetak ? $stavka->realni_pocetak->format('Y-m-d H:i:s') : null,
-                                                            'realni_kraj' => $stavka->realni_kraj ? $stavka->realni_kraj->format('Y-m-d H:i:s') : null,
-                                                            'status_aktivnosti' => $stavka->status_aktivnosti,
-                                                            'planirana_vrednost_radova' => $stavka->planirana_vrednost_radova,
-                                                        ])'
+                                                        data-item='@json($stavka->toArray())'
                                                         data-opis="{{ e($stavka->opis_radova) }}"
                                                         data-pocetak="{{ $stavka->pocetak_ir ? $stavka->pocetak_ir->format('Y-m-d') : '' }}"
                                                         data-kraj="{{ $stavka->kraj_ir ? $stavka->kraj_ir->format('Y-m-d') : '' }}"
