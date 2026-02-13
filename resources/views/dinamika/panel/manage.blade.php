@@ -278,32 +278,7 @@
                                         @endif
                                     </td>
                                 </tr>
-                                    
-                                <!-- Per-row edit modals (server-side prefill) -->
-                                @foreach($dinamikaStavke as $stavka)
-                                    <div class="modal fade" id="editStavkaModal-{{ $stavka->id }}" tabindex="-1">
-                                        <div class="modal-dialog modal-lg">
-                                            <form method="POST" action="{{ route('dinamika.update', [$project->id, $stavka->id]) }}" class="edit-stavka-form">
-                                                @csrf
-                                                @method('PUT')
-                                                <input type="hidden" name="verzija_br" value="{{ $stavka->verzija_br }}">
-                                                <div class="modal-content">
-                                                    <div class="modal-header bg-warning">
-                                                        <h5 class="modal-title">Izmeni stavku dinamike</h5>
-                                                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                                                    </div>
-                                                    <div class="modal-body">
-                                                        @include('dinamika.panel.form', ['edit' => true, 'prefix' => 'edit_'. $stavka->id . '_', 'stavka' => $stavka])
-                                                    </div>
-                                                    <div class="modal-footer">
-                                                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
-                                                        <button type="submit" class="btn btn-warning">Ažuriraj</button>
-                                                    </div>
-                                                </div>
-                                            </form>
-                                        </div>
-                                    </div>
-                                @endforeach
+                            @endforeach
                         </tbody>
                         <!-- <tfoot class="table-light">
                             <tr>
@@ -314,6 +289,33 @@
                         </tfoot> -->
                     </table>
                 </div>
+
+                <!-- Per-row edit modals (server-side prefill) -->
+                @foreach($dinamikaStavke as $stavka)
+                    <div class="modal fade" id="editStavkaModal-{{ $stavka->id }}" tabindex="-1">
+                        <div class="modal-dialog modal-lg">
+                            <form method="POST" action="{{ route('dinamika.update', [$project->id, $stavka->id]) }}" class="edit-stavka-form">
+                                @csrf
+                                @method('PUT')
+                                <input type="hidden" name="verzija_br" value="{{ $stavka->verzija_br }}">
+                                <div class="modal-content">
+                                    <div class="modal-header bg-warning">
+                                        <h5 class="modal-title">Izmeni stavku dinamike</h5>
+                                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                    </div>
+                                    <div class="modal-body">
+                                        @include('dinamika.panel.form', ['edit' => true, 'prefix' => 'edit_'. $stavka->id . '_', 'stavka' => $stavka])
+                                    </div>
+                                    <div class="modal-footer">
+                                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
+                                        <button type="submit" class="btn btn-warning">Ažuriraj</button>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                @endforeach
+
             @else
                 <div class="alert alert-info">
                     <i class="bi bi-info-circle"></i> Nema stavki dinamike za verziju {{ $verzija }}. 
