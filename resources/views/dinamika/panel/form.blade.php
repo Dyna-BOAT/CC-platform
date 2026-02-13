@@ -1,6 +1,7 @@
 @php
     // allow callers to pass a custom prefix (e.g. 'edit_12_')
-    $pfx = isset($prefix) ? $prefix : ((isset($edit) && $edit) ? 'edit_' : '');
+    // ensure $pfx is always defined (may be passed in or derived from $prefix)
+    $pfx = isset($pfx) ? $pfx : (isset($prefix) ? $prefix : ((isset($edit) && $edit) ? 'edit_' : ''));
     // avoid referencing possibly-undefined $stavka directly
     $stavkaLocal = isset($stavka) ? $stavka : null;
 
