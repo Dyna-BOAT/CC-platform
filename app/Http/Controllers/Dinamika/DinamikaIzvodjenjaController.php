@@ -64,6 +64,32 @@ class DinamikaIzvodjenjaController extends Controller
         // requested version via query param or default to latest
         $verzija = (int) $request->query('verzija', $latestVersion ?: 0);
 
+        // If user requested to create the first version via ?verzija=1&create=true
+        if ($verzija === 1 && $request->query('create') == 'true') {
+            $exists = DinamikaIzvodjenja::where('project_id', $projectId)
+                ->where('verzija_br', 1)
+                ->exists();
+            if (! $exists) {
+                // create a lightweight placeholder item to establish version 1 as draft
+                DinamikaIzvodjenja::create([
+                    'project_id' => $projectId,
+                    'user_id' => auth()->id(),
+                    'sifra_ugovaranja' => null,
+                    'opis_radova' => '(privremena stavka – slobodno obrišite)',
+                    'verzija_br' => 1,
+                    'status_verzije' => 'draft',
+                ]);
+                // refresh versions and latestVersion after creation
+                $versions = DinamikaIzvodjenja::where('project_id', $projectId)
+                    ->orderBy('verzija_br', 'desc')
+                    ->pluck('verzija_br')
+                    ->unique()
+                    ->values()
+                    ->all();
+                $latestVersion = !empty($versions) ? max($versions) : 0;
+            }
+        }
+
         $dinamikaStavke = collect();
         $versionInfo = null;
         $isDraft = false;
@@ -165,6 +191,68 @@ class DinamikaIzvodjenjaController extends Controller
         return redirect()
             ->route('dinamika.manage', ['project' => $projectId, 'verzija' => $dinamika->verzija_br])
             ->with('success', 'Stavka dinamike uspešno ažurirana!');
+    }
+
+    /**
+     * Store a new dinamika item
+     */
+    public function store(Request $request, $projectId)
+    {
+        if (!$this->canEdit()) {
+            abort(403, 'Nemate dozvolu za dodavanje stavki dinamike.');
+        }
+
+        // Normalize localized numeric inputs before validation
+        if ($request->filled('planirana_vrednost_radova')) {
+            $v = $request->input('planirana_vrednost_radova');
+            if (is_string($v)) {
+                $v = trim($v);
+                $v = str_replace(["\xc2\xa0", ' '], '', $v);
+                $v = str_replace('.', '', $v);
+                $v = str_replace(',', '.', $v);
+            }
+            $request->merge(['planirana_vrednost_radova' => $v]);
+        }
+
+        $request->validate([
+            'sifra_ugovaranja' => 'nullable|string|max:255',
+            'grupa_radova_id' => 'required|exists:grupa_radovas,id',
+            'vrsta_radova_id' => 'nullable|exists:vrsta_radovas,id',
+            'pozicija_radova_id' => 'nullable|exists:pozicija_radovas,id',
+            'podpozicija_radova_id' => 'nullable|exists:podpozicija_radovas,id',
+            'opis_radova' => 'nullable|string',
+            'napomene' => 'nullable|string',
+            'pocetak_ir' => 'nullable|date',
+            'kraj_ir' => 'nullable|date',
+            'realni_pocetak' => 'nullable|date',
+            'realni_kraj' => 'nullable|date',
+            'status_aktivnosti' => 'nullable|string|max:255',
+            'planirana_vrednost_radova' => 'nullable|numeric',
+            'verzija_br' => 'required|integer|min:1'
+        ]);
+
+        $din = DinamikaIzvodjenja::create([
+            'project_id' => $projectId,
+            'user_id' => auth()->id(),
+            'sifra_ugovaranja' => $request->sifra_ugovaranja,
+            'grupa_radova_id' => $request->grupa_radova_id,
+            'vrsta_radova_id' => $request->vrsta_radova_id,
+            'pozicija_radova_id' => $request->pozicija_radova_id,
+            'podpozicija_radova_id' => $request->podpozicija_radova_id,
+            'opis_radova' => $request->opis_radova,
+            'napomene' => $request->napomene,
+            'pocetak_ir' => $request->pocetak_ir,
+            'kraj_ir' => $request->kraj_ir,
+            'realni_pocetak' => $request->realni_pocetak,
+            'realni_kraj' => $request->realni_kraj,
+            'status_aktivnosti' => $request->status_aktivnosti,
+            'planirana_vrednost_radova' => $request->planirana_vrednost_radova,
+            'verzija_br' => $request->verzija_br,
+            'status_verzije' => 'draft',
+        ]);
+
+        return redirect()->route('dinamika.manage', ['project' => $projectId, 'verzija' => $din->verzija_br])
+            ->with('success', 'Stavka dinamike je dodata.');
     }
 
     /**
