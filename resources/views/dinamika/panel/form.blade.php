@@ -3,13 +3,13 @@
     // ensure $pfx is always defined (may be passed in or derived from $prefix)
     $pfx = isset($pfx) ? $pfx : (isset($prefix) ? $prefix : ((isset($edit) && $edit) ? 'edit_' : ''));
     // avoid referencing possibly-undefined $stavka directly
-    $stavkaLocal = isset($stavka) ? $stavka : null;
+    $stavka = isset($stavka) ? $stavka : null;
 
-    $get = function($key, $default = '') use ($pfx, $stavkaLocal) {
+    $get = function($key, $default = '') use ($pfx, $stavka) {
         $full = $pfx . $key;
         $old = old($full);
         if ($old !== null) return $old;
-        if (!empty($stavkaLocal) && isset($stavkaLocal->{$key})) return $stavkaLocal->{$key};
+        if (!empty($stavka) && isset($stavka->{$key})) return $stavka->{$key};
         return $default;
     };
 
@@ -33,21 +33,21 @@ endphp
         <label for="{{ $pfx }}status_aktivnosti" class="form-label">Status aktivnosti</label>
         <select class="form-select" id="{{ $pfx }}status_aktivnosti" name="status_aktivnosti">
             <option value="">Izaberi...</option>
-            <option value="planirano" {{ (string)$get('status_aktivnosti')==='planirano' ? 'selected' : '' }}>Planirano</option>
-            <option value="u_toku" {{ (string)$get('status_aktivnosti')==='u_toku' ? 'selected' : '' }}>U toku</option>
-            <option value="zavrseno" {{ (string)$get('status_aktivnosti')==='zavrseno' ? 'selected' : '' }}>Završeno</option>
-            <option value="odlozeno" {{ (string)$get('status_aktivnosti')==='odlozeno' ? 'selected' : '' }}>Odloženo</option>
+            <option value="planirano" {{ (string)$stavka('status_aktivnosti')==='planirano' ? 'selected' : '' }}>Planirano</option>
+            <option value="u_toku" {{ (string)$stavka('status_aktivnosti')==='u_toku' ? 'selected' : '' }}>U toku</option>
+            <option value="zavrseno" {{ (string)$stavka('status_aktivnosti')==='zavrseno' ? 'selected' : '' }}>Završeno</option>
+            <option value="odlozeno" {{ (string)$stavka('status_aktivnosti')==='odlozeno' ? 'selected' : '' }}>Odloženo</option>
         </select>
     </div>
 
     <div class="col-md-6">
-        <label for="{{ $pfx }}jedinica_mere" class="form-label">Jedinica mere</label>
+        <label for="jedinica_mere" class="form-label">Jedinica mere</label>
         <input type="text"
                class="form-control"
-               id="{{ $pfx }}jedinica_mere"
+               id="jedinica_mere"
                name="jedinica_mere"
                placeholder="npr. m, m2, m3, kom"
-               value="{{ $get('jedinica_mere') }}">
+               value="{{ $stavka->jedinica_mere }}">
     </div>
 
     <div class="col-md-6">
