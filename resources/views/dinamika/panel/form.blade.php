@@ -1,4 +1,4 @@
-@php
+<!-- @php
     $prefix = isset($edit) && $edit ? 'edit_' : '';
 @endphp
 
@@ -110,7 +110,7 @@
                name="realni_kraj">
     </div>
 
-    <!-- <div class="col-md-12">
+    <div class="col-md-12">
         <label for="{{ $stavka_id }}planirana_vrednost_radova" class="form-label">Planirana vrednost radova</label>
         <input type="text"
                inputmode="decimal"
@@ -118,4 +118,4 @@
                id="{{ $stavka_id }}planirana_vrednost_radova"
                name="planirana_vrednost_radova">
     </div> -->
-</div>
+

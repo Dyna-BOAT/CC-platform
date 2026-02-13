@@ -7,17 +7,17 @@
         <div>
             <h3><i class="bi bi-calendar-check"></i> Dinamika izvođenja</h3>
             <p class="text-muted mb-0">
-                Projekat: <strong>{{ $project->name }}</strong> 
+                Projekat: <strong>{{ $project->name }}</strong>
                 @if($project->zavodni_broj)
-                    | Zavodni broj: {{ $project->zavodni_broj }}
+                | Zavodni broj: {{ $project->zavodni_broj }}
                 @endif
             </p>
         </div>
         <div class="d-flex gap-2">
-            <a href="{{ route('uputstvo.import-dinamike') }}" 
-                class="btn btn-sm btn-warning btn-outline-dark" 
+            <a href="{{ route('uputstvo.import-dinamike') }}"
+                class="btn btn-sm btn-warning btn-outline-dark"
                 target="_blank"
-                data-bs-toggle="tooltip" 
+                data-bs-toggle="tooltip"
                 title="Uputstvo za importovanje dinamike kroz Excel">
                 <span style="font-size: 1.5em; text-shadow: 0 0 2px rgba(0,0,0,0.8);">📖</span> Uputstvo<span style="font-size: 1em;"> ↗</span>
             </a>
@@ -25,79 +25,79 @@
     </div>
 
     @if(session('success'))
-        <div class="alert alert-success alert-dismissible fade show">
-            {{ session('success') }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
+    <div class="alert alert-success alert-dismissible fade show">
+        {{ session('success') }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
     @endif
 
     @if(session('error'))
-        <div class="alert alert-danger alert-dismissible fade show">
-            {{ session('error') }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
+    <div class="alert alert-danger alert-dismissible fade show">
+        {{ session('error') }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
     @endif
 
     @if(!$canEdit)
-        <div class="alert alert-warning">
-            <i class="bi bi-eye"></i> <strong>Režim pregleda:</strong> Imate dozvolu samo za pregled dinamike. Izmene mogu vršiti samo Admin i Koordinator projekta.
-        </div>
+    <div class="alert alert-warning">
+        <i class="bi bi-eye"></i> <strong>Režim pregleda:</strong> Imate dozvolu samo za pregled dinamike. Izmene mogu vršiti samo Admin i Koordinator projekta.
+    </div>
     @endif
 
     @if($isDraft && $canEdit && $verzija > 0)
-        <div class="alert alert-info border-primary">
-            <div class="d-flex justify-content-between align-items-start">
-                <div class="flex-grow-1">
-                    <i class="bi bi-pencil-square"></i> <strong>DRAFT Režim - Verzija {{ $verzija }}</strong>
-                    <p class="mb-0 mt-1">Ova verzija je u draft režimu. Možete dodavati i menjati stavke. Kliknite "Potvrdi verziju" kada završite izmene.</p>
-                </div>
-                <button type="button" class="btn btn-warning btn-outline-dark ms-3" 
-                data-bs-toggle="modal" data-bs-target="#confirmVersionModal">
-                     Potvrdi verziju
-                </button>
+    <div class="alert alert-info border-primary">
+        <div class="d-flex justify-content-between align-items-start">
+            <div class="flex-grow-1">
+                <i class="bi bi-pencil-square"></i> <strong>DRAFT Režim - Verzija {{ $verzija }}</strong>
+                <p class="mb-0 mt-1">Ova verzija je u draft režimu. Možete dodavati i menjati stavke. Kliknite "Potvrdi verziju" kada završite izmene.</p>
             </div>
+            <button type="button" class="btn btn-warning btn-outline-dark ms-3"
+                data-bs-toggle="modal" data-bs-target="#confirmVersionModal">
+                Potvrdi verziju
+            </button>
         </div>
+    </div>
 
-        <!-- Confirm Version Modal -->
-        <div class="modal fade" id="confirmVersionModal" tabindex="-1">
-            <div class="modal-dialog">
-                <form method="POST" action="{{ route('dinamika.confirmVersion', [$project->id, $verzija]) }}">
-                    @csrf
-                    <div class="modal-content">
-                        <div class="modal-header bg-success text-white">
-                            <h5 class="modal-title">Potvrdi verziju {{ $verzija }}</h5>
-                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-                        </div>
-                        <div class="modal-body">
-                            <p>Da li ste sigurni da želite da potvrdite verziju <strong>{{ $verzija }}</strong>?</p>
-                            <p class="text-muted">Nakon potvrde, verzija postaje finalna i ne može se više menjati.</p>
-                            <div class="alert alert-info mt-3">
-                                <i class="bi bi-info-circle"></i> <strong>Obaveštenja će biti poslata:</strong>
-                                <ul class="mb-0 mt-2">
-                                    <li>Koordinatoru projekta</li>
-                                    <li>Planeru</li>
-                                    <li>Admin/Superadmin korisnicima</li>
-                                </ul>
-                            </div>
-                        </div>
-                        <div class="modal-footer">
-                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Odustani</button>
-                            <button type="submit" class="btn btn-success">Potvrdi verziju</button>
+    <!-- Confirm Version Modal -->
+    <div class="modal fade" id="confirmVersionModal" tabindex="-1">
+        <div class="modal-dialog">
+            <form method="POST" action="{{ route('dinamika.confirmVersion', [$project->id, $verzija]) }}">
+                @csrf
+                <div class="modal-content">
+                    <div class="modal-header bg-success text-white">
+                        <h5 class="modal-title">Potvrdi verziju {{ $verzija }}</h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p>Da li ste sigurni da želite da potvrdite verziju <strong>{{ $verzija }}</strong>?</p>
+                        <p class="text-muted">Nakon potvrde, verzija postaje finalna i ne može se više menjati.</p>
+                        <div class="alert alert-info mt-3">
+                            <i class="bi bi-info-circle"></i> <strong>Obaveštenja će biti poslata:</strong>
+                            <ul class="mb-0 mt-2">
+                                <li>Koordinatoru projekta</li>
+                                <li>Planeru</li>
+                                <li>Admin/Superadmin korisnicima</li>
+                            </ul>
                         </div>
                     </div>
-                </form>
-            </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Odustani</button>
+                        <button type="submit" class="btn btn-success">Potvrdi verziju</button>
+                    </div>
+                </div>
+            </form>
         </div>
+    </div>
     @elseif(!$isDraft && $verzija > 0)
-        <div class="alert alert-success">
-            <i class="bi bi-check-circle-fill"></i> <strong>Potvrđena verzija {{ $verzija }}</strong>
-            @if($dinamikaStavke->first() && $dinamikaStavke->first()->potvrdjena_verzija_at)
-                - Potvrđena {{ $dinamikaStavke->first()->potvrdjena_verzija_at->format('d.m.Y H:i') }}
-                @if($dinamikaStavke->first()->potvrdioUser)
-                    od strane {{ $dinamikaStavke->first()->potvrdioUser->name }}
-                @endif
-            @endif
-        </div>
+    <div class="alert alert-success">
+        <i class="bi bi-check-circle-fill"></i> <strong>Potvrđena verzija {{ $verzija }}</strong>
+        @if($dinamikaStavke->first() && $dinamikaStavke->first()->potvrdjena_verzija_at)
+        - Potvrđena {{ $dinamikaStavke->first()->potvrdjena_verzija_at->format('d.m.Y H:i') }}
+        @if($dinamikaStavke->first()->potvrdioUser)
+        od strane {{ $dinamikaStavke->first()->potvrdioUser->name }}
+        @endif
+        @endif
+    </div>
     @endif
 
     <!-- Version Management -->
@@ -108,14 +108,14 @@
                     <label class="mb-0"><strong>Verzija dinamike:</strong></label>
                     <select class="form-select form-select-sm mt-1" id="verzijaSelect">
                         @forelse($versions as $v)
-                            <option value="{{ $v }}" {{ $v == $verzija ? 'selected' : '' }}>
-                                Verzija {{ $v }} {{ $v == $latestVersion ? '(Poslednja)' : '' }}
-                            </option>
+                        <option value="{{ $v }}" {{ $v == $verzija ? 'selected' : '' }}>
+                            Verzija {{ $v }} {{ $v == $latestVersion ? '(Poslednja)' : '' }}
+                        </option>
                         @empty
-                            <option value="1">Verzija 1 (Nova)</option>
+                        <option value="1">Verzija 1 (Nova)</option>
                         @endforelse
                     </select>
-                    
+
                     @if($versionInfo && ($versionInfo->import_date || $versionInfo->import_file_name))
                     <div class="mt-2 small text-muted">
                         @if($versionInfo->import_date)
@@ -123,13 +123,13 @@
                         @endif
                         @if($versionInfo->import_file_name)
                         <div class="d-flex align-items-center gap-1">
-                            <i class="bi bi-file-earmark-excel"></i> 
+                            <i class="bi bi-file-earmark-excel"></i>
                             <span>{{ Str::limit($versionInfo->import_file_name, 40) }}</span>
                             @if($versionInfo->import_file_google_id)
-                            <a href="https://drive.google.com/file/d/{{ $versionInfo->import_file_google_id }}/view" 
-                               target="_blank" 
-                               class="btn btn-sm btn-link p-0"
-                               title="Pogledaj fajl na Google Drive">
+                            <a href="https://drive.google.com/file/d/{{ $versionInfo->import_file_google_id }}/view"
+                                target="_blank"
+                                class="btn btn-sm btn-link p-0"
+                                title="Pogledaj fajl na Google Drive">
                                 <i class="bi bi-box-arrow-up-right"></i>
                             </a>
                             @endif
@@ -140,26 +140,26 @@
                 </div>
                 <div class="col-md-8 text-end">
                     @if($canEdit && $verzija > 0 && !$isDraft)
-                        @if($dinamikaStavke->count() > 0)
-                            <button type="button" class="btn btn-sm btn-warning btn-outline-dark" data-bs-toggle="modal" data-bs-target="#newVersionModal">
-                                <i class="bi bi-files"></i> Kreiraj novu verziju
-                            </button>
-                        @endif
+                    @if($dinamikaStavke->count() > 0)
+                    <button type="button" class="btn btn-sm btn-warning btn-outline-dark" data-bs-toggle="modal" data-bs-target="#newVersionModal">
+                        <i class="bi bi-files"></i> Kreiraj novu verziju
+                    </button>
+                    @endif
                     @endif
                     @if($dinamikaStavke->count() > 0)
-                        <a href="{{ route('dinamika.export', [$project->id, $verzija]) }}" 
-                           class="btn btn-sm btn-success">
-                            <i class="bi bi-file-earmark-excel"></i> Preuzmi Excel
-                        </a>
+                    <a href="{{ route('dinamika.export', [$project->id, $verzija]) }}"
+                        class="btn btn-sm btn-success">
+                        <i class="bi bi-file-earmark-excel"></i> Preuzmi Excel
+                    </a>
                     @endif
                     @if($canEdit && $isDraft && $verzija > 0)
-                        <button type="button" class="btn btn-sm btn-warning btn-outline-dark" data-bs-toggle="modal" data-bs-target="#addStavkaModal">
-                             Dodaj stavku
-                        </button>
+                    <button type="button" class="btn btn-sm btn-warning btn-outline-dark" data-bs-toggle="modal" data-bs-target="#addStavkaModal">
+                        Dodaj stavku
+                    </button>
                     @elseif($canEdit && $verzija == 0)
-                        <button type="button" class="btn btn-sm btn-warning btn-outline-dark" onclick="createFirstVersion()">
-                            Kreiraj prvu verziju
-                        </button>
+                    <button type="button" class="btn btn-sm btn-warning btn-outline-dark" onclick="createFirstVersion()">
+                        Kreiraj prvu verziju
+                    </button>
                     @endif
                 </div>
             </div>
@@ -170,161 +170,283 @@
     <div class="card shadow-sm">
         <div class="card-body">
             @if($dinamikaStavke->count() > 0)
-                <div class="table-responsive">
-                    <table class="table table-sm table-bordered table-hover">
-                        <thead class="table-light">
-                            <tr>
-                                <th style="width: 100px;">Šifra ugov.</th>
-                                <th>Grupa radova</th>
-                                <th>Vrsta radova</th>
-                                <th>Pozicija radova</th>
-                                <th>Podpozicija</th>
-                                <th>Opis radova</th>
-                                <th>Početak IR</th>
-                                <th>Kraj IR</th>
-                                <th>Status</th>
-                                <!-- <th>Vrednost</th> -->
-                                <th style="width: 100px;">Akcije</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach($dinamikaStavke as $stavka)
-                                <tr>
-                                    <td>
-                                        @if($stavka->sifra_ugovaranja)
-                                            <a href="{{ route('plan-ugovaranja-projekta', $project->id) }}?sifra={{ $stavka->sifra_ugovaranja }}" 
-                                               class="text-decoration-none fw-bold">
-                                                {{ $stavka->sifra_ugovaranja }}
-                                            </a>
-                                        @else
-                                            <span class="text-muted">-</span>
-                                        @endif
-                                    </td>
-                                    <td>
-                                        @if($stavka->grupaRadova)
-                                            <small class="text-muted">{{ $stavka->grupaRadova->sifra }}</small><br>
-                                            {{ $stavka->grupaRadova->naziv }}
-                                        @else
-                                            <span class="text-muted">-</span>
-                                        @endif
-                                    </td>
-                                    <td>
-                                        @if($stavka->vrstaRadova)
-                                            <small class="text-muted">{{ $stavka->vrstaRadova->sifra }}</small><br>
-                                            {{ $stavka->vrstaRadova->naziv }}
-                                        @else
-                                            <span class="text-muted">-</span>
-                                        @endif
-                                    </td>
-                                    <td>
-                                        @if($stavka->pozicijaRadova)
-                                            <small class="text-muted">{{ $stavka->pozicijaRadova->sifra }}</small><br>
-                                            {{ Str::limit($stavka->pozicijaRadova->naziv, 50) }}
-                                        @else
-                                            <span class="text-muted">-</span>
-                                        @endif
-                                    </td>
-                                    <td>{{ $stavka->podpozicijaRadova->naziv ?? '-' }}</td>
-                                    <td>{{ Str::limit($stavka->opis_radova, 60) }}</td>
-                                    <td>{{ $stavka->pocetak_ir ? \Carbon\Carbon::parse($stavka->pocetak_ir)->format('d.m.Y') : '-' }}</td>
-                                    <td>{{ $stavka->kraj_ir ? \Carbon\Carbon::parse($stavka->kraj_ir)->format('d.m.Y') : '-' }}</td>
-                                    <td>
-                                        <span class="badge bg-{{ $stavka->status_aktivnosti === 'zavrseno' ? 'success' : ($stavka->status_aktivnosti === 'u_toku' ? 'warning' : 'secondary') }}">
-                                            {{ $stavka->status_aktivnosti ?? 'planirano' }}
-                                        </span>
-                                    </td>
-                                    <!-- <td class="text-end">
+            <div class="table-responsive">
+                <table class="table table-sm table-bordered table-hover">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width: 100px;">Šifra ugov.</th>
+                            <th>Grupa radova</th>
+                            <th>Vrsta radova</th>
+                            <th>Pozicija radova</th>
+                            <th>Podpozicija</th>
+                            <th>Opis radova</th>
+                            <th>Početak IR</th>
+                            <th>Kraj IR</th>
+                            <th>Status</th>
+                            <!-- <th>Vrednost</th> -->
+                            <th style="width: 100px;">Akcije</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach($dinamikaStavke as $stavka)
+                        <tr>
+                            <td>
+                                @if($stavka->sifra_ugovaranja)
+                                <a href="{{ route('plan-ugovaranja-projekta', $project->id) }}?sifra={{ $stavka->sifra_ugovaranja }}"
+                                    class="text-decoration-none fw-bold">
+                                    {{ $stavka->sifra_ugovaranja }}
+                                </a>
+                                @else
+                                <span class="text-muted">-</span>
+                                @endif
+                            </td>
+                            <td>
+                                @if($stavka->grupaRadova)
+                                <small class="text-muted">{{ $stavka->grupaRadova->sifra }}</small><br>
+                                {{ $stavka->grupaRadova->naziv }}
+                                @else
+                                <span class="text-muted">-</span>
+                                @endif
+                            </td>
+                            <td>
+                                @if($stavka->vrstaRadova)
+                                <small class="text-muted">{{ $stavka->vrstaRadova->sifra }}</small><br>
+                                {{ $stavka->vrstaRadova->naziv }}
+                                @else
+                                <span class="text-muted">-</span>
+                                @endif
+                            </td>
+                            <td>
+                                @if($stavka->pozicijaRadova)
+                                <small class="text-muted">{{ $stavka->pozicijaRadova->sifra }}</small><br>
+                                {{ Str::limit($stavka->pozicijaRadova->naziv, 50) }}
+                                @else
+                                <span class="text-muted">-</span>
+                                @endif
+                            </td>
+                            <td>{{ $stavka->podpozicijaRadova->naziv ?? '-' }}</td>
+                            <td>{{ Str::limit($stavka->opis_radova, 60) }}</td>
+                            <td>{{ $stavka->pocetak_ir ? \Carbon\Carbon::parse($stavka->pocetak_ir)->format('d.m.Y') : '-' }}</td>
+                            <td>{{ $stavka->kraj_ir ? \Carbon\Carbon::parse($stavka->kraj_ir)->format('d.m.Y') : '-' }}</td>
+                            <td>
+                                <span class="badge bg-{{ $stavka->status_aktivnosti === 'zavrseno' ? 'success' : ($stavka->status_aktivnosti === 'u_toku' ? 'warning' : 'secondary') }}">
+                                    {{ $stavka->status_aktivnosti ?? 'planirano' }}
+                                </span>
+                            </td>
+                            <!-- <td class="text-end">
                                         @if($stavka->planirana_vrednost_radova)
                                             {{ number_format($stavka->planirana_vrednost_radova, 2, ',', '.') }}
                                         @else
                                             -
                                         @endif
                                     </td> -->
-                                    <td class="text-center">{{ $stavka->status_aktivnosti }}-{{ $stavka->pocetak_ir }}
-                                        @if($canEdit && $isDraft)
-                                                    <button type="button" class="btn btn-sm btn-warning  btn-large"
-                                                                data-id="{{ $stavka->id }}"
-                                                                data-item='@json($stavka->toArray())'
-                                                                data-opis="{{ e($stavka->opis_radova) }}"
-                                                                data-pocetak="{{ $stavka->pocetak_ir ? $stavka->pocetak_ir->format('Y-m-d') : '' }}"
-                                                                data-kraj="{{ $stavka->kraj_ir ? $stavka->kraj_ir->format('Y-m-d') : '' }}"
-                                                                data-status="{{ $stavka->status_aktivnosti }}" 
-                                                                data-sifra-ugovaranja="{{ $stavka->sifra_ugovaranja }}" 
-                                                                data-grupa-id="{{ $stavka->grupa_radova_id }}" 
-                                                                data-grupa-sifra="{{ $stavka->grupaRadova->sifra ?? '' }}" 
-                                                                data-grupa-naziv="{{ $stavka->grupaRadova->naziv ?? '' }}"
-                                                                data-vrsta-id="{{ $stavka->vrsta_radova_id }}"
-                                                                data-vrsta-sifra="{{ $stavka->vrstaRadova->sifra ?? '' }}"
-                                                                data-vrsta-naziv="{{ $stavka->vrstaRadova->naziv ?? '' }}"
-                                                                data-jedinica_mere="{{ $stavka->jedinica_mere ?? '' }}"
-                                                                data-kolicina="{{ $stavka->kolicina ?? '' }}"
-                                                                data-bs-toggle="modal"
-                                                                data-bs-target="#editStavkaModal-{{ $stavka->id }}">
-                                                <i class="bi bi-pencil"></i>IZMENI
-                                            </button>
-                                            <form method="POST" action="{{ route('dinamika.destroy', [$project->id, $stavka->id]) }}" 
-                                                  style="display:inline;" 
-                                                  onsubmit="return confirm('Da li ste sigurni da želite da obrišete ovu stavku?');">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="btn btn-sm btn-danger btn-large">
-                                                    <i class="bi bi-trash"></i>OBRIŠI
-                                                </button>
-                                            </form>
-                                        @elseif(!$isDraft)
-                                            <span class="badge bg-success">Potvrđeno</span>
-                                        @else
-                                            <span class="text-muted small">Samo pregled</span>
-                                        @endif
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                        <!-- <tfoot class="table-light">
+                            <td class="text-center">{{ $stavka->status_aktivnosti }}-{{ $stavka->pocetak_ir }}
+                                @if($canEdit && $isDraft)
+                                <button type="button" class="btn btn-sm btn-warning  btn-large"
+                                    data-id="{{ $stavka->id }}"
+                                    data-item='@json($stavka->toArray())'
+                                    data-opis="{{ e($stavka->opis_radova) }}"
+                                    data-pocetak="{{ $stavka->pocetak_ir ? $stavka->pocetak_ir->format('Y-m-d') : '' }}"
+                                    data-kraj="{{ $stavka->kraj_ir ? $stavka->kraj_ir->format('Y-m-d') : '' }}"
+                                    data-status="{{ $stavka->status_aktivnosti }}"
+                                    data-sifra-ugovaranja="{{ $stavka->sifra_ugovaranja }}"
+                                    data-grupa-id="{{ $stavka->grupa_radova_id }}"
+                                    data-grupa-sifra="{{ $stavka->grupaRadova->sifra ?? '' }}"
+                                    data-grupa-naziv="{{ $stavka->grupaRadova->naziv ?? '' }}"
+                                    data-vrsta-id="{{ $stavka->vrsta_radova_id }}"
+                                    data-vrsta-sifra="{{ $stavka->vrstaRadova->sifra ?? '' }}"
+                                    data-vrsta-naziv="{{ $stavka->vrstaRadova->naziv ?? '' }}"
+                                    data-jedinica_mere="{{ $stavka->jedinica_mere ?? '' }}"
+                                    data-kolicina="{{ $stavka->kolicina ?? '' }}"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#editStavkaModal-{{ $stavka->id }}">
+                                    <i class="bi bi-pencil"></i>IZMENI
+                                </button>
+                                <form method="POST" action="{{ route('dinamika.destroy', [$project->id, $stavka->id]) }}"
+                                    style="display:inline;"
+                                    onsubmit="return confirm('Da li ste sigurni da želite da obrišete ovu stavku?');">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="btn btn-sm btn-danger btn-large">
+                                        <i class="bi bi-trash"></i>OBRIŠI
+                                    </button>
+                                </form>
+                                @elseif(!$isDraft)
+                                <span class="badge bg-success">Potvrđeno</span>
+                                @else
+                                <span class="text-muted small">Samo pregled</span>
+                                @endif
+                            </td>
+                        </tr>
+                        @endforeach
+                    </tbody>
+                    <!-- <tfoot class="table-light">
                             <tr>
                                 <td colspan="9" class="text-end"><strong>Ukupno:</strong></td>
                                 <td class="text-end"><strong>{{ number_format($dinamikaStavke->sum('planirana_vrednost_radova'), 2, ',', '.') }}</strong></td>
                                 <td></td>
                             </tr>
                         </tfoot> -->
-                    </table>
-                </div>
+                </table>
+            </div>
 
-                <!-- Per-row edit modals (server-side prefill) -->
-                @foreach($dinamikaStavke as $stavka)
-                    <div class="modal fade" id="editStavkaModal-{{ $stavka->id }}" tabindex="-1">
-                        <div class="modal-dialog modal-lg">
-                            <form method="POST" action="{{ route('dinamika.update', [$project->id, $stavka->id]) }}" class="edit-stavka-form">
-                                @csrf
-                                @method('PUT')
-                                <input type="hidden" name="verzija_br" value="{{ $stavka->verzija_br }}">
-                                <div class="modal-content">
-                                    <div class="modal-header bg-warning">
-                                        <h5 class="modal-title">Izmeni stavku dinamike</h5>
-                                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            <!-- Per-row edit modals (server-side prefill) -->
+            @foreach($dinamikaStavke as $stavka)
+            <div class="modal fade" id="editStavkaModal-{{ $stavka->id }}" tabindex="-1">
+                <div class="modal-dialog modal-lg">
+                    <form method="POST" action="{{ route('dinamika.update', [$project->id, $stavka->id]) }}" class="edit-stavka-form">
+                        @csrf
+                        @method('PUT')
+                        <input type="hidden" name="verzija_br" value="{{ $stavka->verzija_br }}">
+                        <div class="modal-content">
+                            <div class="modal-header bg-warning">
+                                <h5 class="modal-title">Izmeni stavku dinamike</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body">
+                                <!-- @include('dinamika.panel.form', ['edit' => true, 'stavka_id' => $stavka->id . '_', 'stavka' => $stavka]) -->
+                                @php
+                                $prefix = isset($edit) && $edit ? 'edit_' : '';
+                                @endphp
+
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <label for="{{ $stavka_id }}sifra_ugovaranja" class="form-label">Šifra ugovaranja</label>
+                                        <input type="text"
+                                            class="form-control"
+                                            id="{{ $stavka_id }}sifra_ugovaranja"
+                                            name="sifra_ugovaranja">
                                     </div>
-                                    <div class="modal-body">
-                                        @include('dinamika.panel.form', ['edit' => true, 'stavka_id' => $stavka->id . '_', 'stavka' => $stavka])
+
+                                    <div class="col-md-6">
+                                        <label for="{{ $stavka_id }}status_aktivnosti" class="form-label">Status aktivnosti</label>
+                                        <select class="form-select" id="{{ $stavka_id }}status_aktivnosti" name="status_aktivnosti">
+                                            <option value="">Izaberi...</option>
+                                            <option value="planirano">Planirano</option>
+                                            <option value="u_toku">U toku</option>
+                                            <option value="zavrseno">Završeno</option>
+                                            <option value="odlozeno">Odloženo</option>
+                                        </select>
                                     </div>
-                                    <div class="modal-footer">
-                                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
-                                        <button type="submit" class="btn btn-warning">Ažuriraj</button>
+
+                                    <div class="col-md-6">
+                                        <label for="{{ $stavka_id }}grupa_radova_id" class="form-label">Grupa radova <span class="text-danger">*</span></label>
+                                        <select class="form-select" id="{{ $stavka_id }}grupa_radova_id" name="grupa_radova_id" required>
+                                            <option value="">Izaberi grupu...</option>
+                                            @foreach($grupe as $grupa)
+                                            <option value="{{ $grupa->id }}">{{ $grupa->sifra }} - {{ $grupa->naziv }}</option>
+                                            @endforeach
+                                        </select>
                                     </div>
+
+                                    <div class="col-md-6">
+                                        <label for="{{ $stavka_id }}vrsta_radova_id" class="form-label">Vrsta radova</label>
+                                        <select class="form-select" id="{{ $stavka_id }}vrsta_radova_id" name="vrsta_radova_id">
+                                            <option value="">Izaberi vrstu...</option>
+                                            @foreach($vrste as $vrsta)
+                                            <option value="{{ $vrsta->id }}">{{ $vrsta->sifra }} - {{ $vrsta->naziv }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <label for="{{ $stavka_id }}pozicija_radova_id" class="form-label">Pozicija radova</label>
+                                        <select class="form-select" id="{{ $stavka_id }}pozicija_radova_id" name="pozicija_radova_id">
+                                            <option value="">Izaberi poziciju...</option>
+                                            @foreach($pozicije as $pozicija)
+                                            <option value="{{ $pozicija->id }}">{{ $pozicija->sifra }} - {{ $pozicija->naziv }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <label for="{{ $stavka_id }}podpozicija_radova_id" class="form-label">Podpozicija radova</label>
+                                        <select class="form-select" id="{{ $stavka_id }}podpozicija_radova_id" name="podpozicija_radova_id" readonly>
+                                            <option value="">Izaberi podpoziciju...</option>
+                                            @foreach($podpozicije as $podpozicija)
+                                            <option value="{{ $podpozicija->id }}">{{ $podpozicija->naziv }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+
+                                    <div class="col-12">
+                                        <label for="{{ $stavka_id }}opis_radova" class="form-label">Opis radova</label>
+                                        <textarea class="form-control"
+                                            id="{{ $stavka_id }}opis_radova"
+                                            name="opis_radova"
+                                            rows="3"></textarea>
+                                    </div>
+
+                                    <div class="col-12">
+                                        <label for="{{ $stavka_id }}napomene" class="form-label">Napomene</label>
+                                        <textarea class="form-control"
+                                            id="{{ $stavka_id }}napomene"
+                                            name="napomene"
+                                            rows="2"></textarea>
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <label for="{{ $stavka->pocetak_ir }}" class="form-label">Početak IR</label>
+                                        <input type="date"
+                                            class="form-control"
+                                            id="{{ $stavka->pocetak_ir }}"
+                                            name="pocetak_ir">
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <label for="{{ $stavka->kraj_ir }}" class="form-label">Kraj IR</label>
+                                        <input type="date"
+                                            class="form-control"
+                                            id="{{ $stavka->kraj_ir }}"
+                                            name="kraj_ir">
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <label for="{{ $stavka->realni_pocetak }}" class="form-label">Realni početak</label>
+                                        <input type="date"
+                                            class="form-control"
+                                            id="{{ $stavka->realni_pocetak }}"
+                                            name="realni_pocetak">
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <label for="{{ $stavka->realni_kraj }}" class="form-label">Realni kraj</label>
+                                        <input type="date"
+                                            class="form-control"
+                                            id="{{ $stavka->realni_kraj }}"
+                                            name="realni_kraj">
+                                    </div>
+
+                                    <!-- <div class="col-md-12">
+        <label for="{{ $stavka_id }}planirana_vrednost_radova" class="form-label">Planirana vrednost radova</label>
+        <input type="text"
+               inputmode="decimal"
+               class="form-control localized-number"
+               id="{{ $stavka_id }}planirana_vrednost_radova"
+               name="planirana_vrednost_radova">
+    </div> -->
                                 </div>
-                            </form>
+
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
+                                <button type="submit" class="btn btn-warning">Ažuriraj</button>
+                            </div>
                         </div>
-                    </div>
-                @endforeach
+                    </form>
+                </div>
+            </div>
+            @endforeach
 
             @else
-                <div class="alert alert-info">
-                    <i class="bi bi-info-circle"></i> Nema stavki dinamike za verziju {{ $verzija }}. 
-                    @if($canEdit && $verzija > 0)
-                        Kliknite "Dodaj stavku" da započnete.
-                    @elseif($canEdit && $verzija == 0)
-                        Kliknite "Kreiraj prvu verziju" da započnete.
-                    @endif
-                </div>
+            <div class="alert alert-info">
+                <i class="bi bi-info-circle"></i> Nema stavki dinamike za verziju {{ $verzija }}.
+                @if($canEdit && $verzija > 0)
+                Kliknite "Dodaj stavku" da započnete.
+                @elseif($canEdit && $verzija == 0)
+                Kliknite "Kreiraj prvu verziju" da započnete.
+                @endif
+            </div>
             @endif
         </div>
     </div>
@@ -391,328 +513,361 @@
 
 @push('scripts')
 <script>
-// Localized number helpers: format for display (thousands '.' and decimal ',')
-function parseLocalizedToPlain(val) {
-    if (val === null || val === undefined) return '';
-    val = String(val).trim();
-    if (val === '') return '';
-    // remove non-breaking spaces and regular spaces
-    val = val.replace(/\u00A0/g, '').replace(/\s/g, '');
-    // If value contains both '.' and ',' assume '.' is thousands and ',' is decimal
-    // Replace thousands separators and convert decimal comma to dot
-    val = val.replace(/\./g, '').replace(/,/g, '.');
-    // Remove any non-digit except dot and minus
-    val = val.replace(/[^0-9\.\-]/g, '');
-    return val;
-}
+    // Localized number helpers: format for display (thousands '.' and decimal ',')
+    function parseLocalizedToPlain(val) {
+        if (val === null || val === undefined) return '';
+        val = String(val).trim();
+        if (val === '') return '';
+        // remove non-breaking spaces and regular spaces
+        val = val.replace(/\u00A0/g, '').replace(/\s/g, '');
+        // If value contains both '.' and ',' assume '.' is thousands and ',' is decimal
+        // Replace thousands separators and convert decimal comma to dot
+        val = val.replace(/\./g, '').replace(/,/g, '.');
+        // Remove any non-digit except dot and minus
+        val = val.replace(/[^0-9\.\-]/g, '');
+        return val;
+    }
 
-function formatPlainToLocalized(val) {
-    if (val === null || val === undefined || val === '') return '';
-    let n = Number(parseLocalizedToPlain(val));
-    if (isNaN(n)) return val;
-    // Use de-DE style which uses '.' thousands and ',' decimal
-    return n.toLocaleString('de-DE', {minimumFractionDigits: 2, maximumFractionDigits: 2});
-}
-
-document.addEventListener('DOMContentLoaded', function() {
-    // format any localized-number inputs that have initial numeric values
-    document.querySelectorAll('.localized-number').forEach(function(el) {
-        if (el.value && el.value !== '') {
-            el.value = formatPlainToLocalized(el.value);
-        }
-
-        // on focus - remove formatting for easier editing
-        el.addEventListener('focus', function() {
-            const plain = parseLocalizedToPlain(el.value);
-            el.value = plain;
+    function formatPlainToLocalized(val) {
+        if (val === null || val === undefined || val === '') return '';
+        let n = Number(parseLocalizedToPlain(val));
+        if (isNaN(n)) return val;
+        // Use de-DE style which uses '.' thousands and ',' decimal
+        return n.toLocaleString('de-DE', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
         });
+    }
 
-        // on blur - format nicely
-        el.addEventListener('blur', function() {
-            el.value = formatPlainToLocalized(el.value);
-        });
-    });
-
-    // Kategorije data for dynamic selects
-    const vrsteData = {!! json_encode($vrste->map(function($v){ return ['id'=>$v->id,'grupa_radova_id'=>$v->grupa_radova_id,'sifra'=>$v->sifra,'naziv'=>$v->naziv]; })) !!};
-    const pozicijeData = {!! json_encode($pozicije->map(function($p){ return ['id'=>$p->id,'vrsta_radova_id'=>$p->vrsta_radova_id,'sifra'=>$p->sifra,'naziv'=>$p->naziv]; })) !!};
-
-    function populateVrste(prefix, selectedId) {
-        const sel = document.getElementById(prefix + 'vrsta_radova_id');
-        const grupaId = document.getElementById(prefix + 'grupa_radova_id').value || '';
-        if (!sel) return;
-        sel.innerHTML = '<option value="">Izaberi vrstu...</option>';
-        vrsteData.forEach(function(v) {
-            if (!grupaId || String(v.grupa_radova_id) === String(grupaId)) {
-                const opt = document.createElement('option');
-                opt.value = v.id;
-                opt.text = v.sifra + ' - ' + v.naziv;
-                if (selectedId && String(selectedId) === String(v.id)) opt.selected = true;
-                sel.appendChild(opt);
+    document.addEventListener('DOMContentLoaded', function() {
+        // format any localized-number inputs that have initial numeric values
+        document.querySelectorAll('.localized-number').forEach(function(el) {
+            if (el.value && el.value !== '') {
+                el.value = formatPlainToLocalized(el.value);
             }
-        });
-        // trigger change to populate pozicije
-        const evt = new Event('change'); sel.dispatchEvent(evt);
-    }
 
-    function populatePozicije(prefix, selectedId) {
-        const sel = document.getElementById(prefix + 'pozicija_radova_id');
-        const vrstaId = document.getElementById(prefix + 'vrsta_radova_id').value || '';
-        if (!sel) return;
-        sel.innerHTML = '<option value="">Izaberi poziciju...</option>';
-        pozicijeData.forEach(function(p) {
-            if (!vrstaId || String(p.vrsta_radova_id) === String(vrstaId)) {
-                const opt = document.createElement('option');
-                opt.value = p.id;
-                opt.text = p.sifra + ' - ' + p.naziv;
-                if (selectedId && String(selectedId) === String(p.id)) opt.selected = true;
-                sel.appendChild(opt);
-            }
-        });
-    }
+            // on focus - remove formatting for easier editing
+            el.addEventListener('focus', function() {
+                const plain = parseLocalizedToPlain(el.value);
+                el.value = plain;
+            });
 
-    // Attach change handlers for add form (no prefix)
-    const addGrupa = document.getElementById('grupa_radova_id');
-    if (addGrupa) {
-        addGrupa.addEventListener('change', function() { populateVrste('', null); });
-    }
-    const addVrsta = document.getElementById('vrsta_radova_id');
-    if (addVrsta) {
-        addVrsta.addEventListener('change', function() { populatePozicije('', null); });
-    }
-
-    // Attach change handlers for any edit-prefixed forms (prefix like 'edit_{id}_')
-    document.querySelectorAll('select[id$="_grupa_radova_id"]').forEach(function(el) {
-        if (!el.id.startsWith('edit_')) return;
-        const prefix = el.id.replace('_grupa_radova_id', '');
-        el.addEventListener('change', function() { populateVrste(prefix, null); });
-        // initialize vrste and pozicije for this prefix using existing selected values
-        const selectedVrsta = document.getElementById(prefix + 'vrsta_radova_id') ? document.getElementById(prefix + 'vrsta_radova_id').value : null;
-        populateVrste(prefix, selectedVrsta || null);
-        const selectedPozicija = document.getElementById(prefix + 'pozicija_radova_id') ? document.getElementById(prefix + 'pozicija_radova_id').value : null;
-        populatePozicije(prefix, selectedPozicija || null);
-    });
-
-    document.querySelectorAll('select[id$="_vrsta_radova_id"]').forEach(function(el) {
-        if (!el.id.startsWith('edit_')) return;
-        const prefix = el.id.replace('_vrsta_radova_id', '');
-        el.addEventListener('change', function() { populatePozicije(prefix, null); });
-    });
-
-    // Initialize add form lists
-    if (document.getElementById('grupa_radova_id')) populateVrste('', null);
-    if (document.getElementById('vrsta_radova_id')) populatePozicije('', null);
-
-    // Ensure forms normalize localized inputs before submit
-    // Add form inside add modal
-    const addForm = document.querySelector('#addStavkaModal form');
-    if (addForm) {
-        addForm.addEventListener('submit', function() {
-            addForm.querySelectorAll('.localized-number').forEach(function(i) {
-                i.value = parseLocalizedToPlain(i.value);
+            // on blur - format nicely
+            el.addEventListener('blur', function() {
+                el.value = formatPlainToLocalized(el.value);
             });
         });
-    }
 
-    // Normalize localized inputs for all per-row edit forms
-    document.querySelectorAll('.edit-stavka-form').forEach(function(form) {
-        form.addEventListener('submit', function() {
-            form.querySelectorAll('.localized-number').forEach(function(i) {
-                i.value = parseLocalizedToPlain(i.value);
-            });
-        });
-    });
-});
+        // Kategorije data for dynamic selects
+        const vrsteData = { !!json_encode($vrste->map(function($v) {
+                return ['id' => $v->id, 'grupa_radova_id' => $v->grupa_radova_id, 'sifra' => $v-> sifra, 'naziv' => $v-> naziv];
+            })) !! };
+        const pozicijeData = { !!json_encode($pozicije-> map(function($p) {
+                return ['id' => $p->id, 'vrsta_radova_id' => $p->vrsta_radova_id, 'sifra' => $p-> sifra, 'naziv' => $p-> naziv];
+            })) !! };
 
-document.getElementById('verzijaSelect').addEventListener('change', function() {
-    window.location.href = '{{ route("dinamika.manage", $project->id) }}?verzija=' + this.value;
-});
-
-function createFirstVersion() {
-    if(confirm('Da li želite da kreirate verziju 1 dinamike izvođenja?')) {
-        window.location.href = '{{ route("dinamika.manage", $project->id) }}?verzija=1&create=true';
-    }
-}
-
-function editStavkaFromDataset(el) {
-    try {
-        const id = el.getAttribute('data-id');
-        const raw = el.getAttribute('data-item');
-        let data = {};
-        if (raw) {
-            try { data = JSON.parse(raw); } catch(e) { console.error('parse data-item', e); }
-        }
-        // Fallback to individual data-* attributes if JSON is missing or incomplete
-        try {
-            const ensure = (key) => (data && data[key] !== undefined && data[key] !== null && data[key] !== '') || false;
-            if (!data || Object.keys(data).length === 0) {
-                data = {};
-            }
-            if (!ensure('opis_radova')) data.opis_radova = el.getAttribute('data-opis') || data.opis_radova || '';
-            if (!ensure('pocetak_ir')) data.pocetak_ir = el.getAttribute('data-pocetak') || data.pocetak_ir || null;
-            if (!ensure('kraj_ir')) data.kraj_ir = el.getAttribute('data-kraj') || data.kraj_ir || null;
-            if (!ensure('vrsta_radova_id')) data.vrsta_radova_id = el.getAttribute('data-vrsta-id') || data.vrsta_radova_id || null;
-            if (!ensure('vrstaRadova') && el.getAttribute('data-vrsta-id')) {
-                data.vrstaRadova = data.vrstaRadova || {
-                    id: el.getAttribute('data-vrsta-id') || null,
-                    sifra: el.getAttribute('data-vrsta-sifra') || '',
-                    naziv: el.getAttribute('data-vrsta-naziv') || ''
-                };
-            }
-        } catch (e) {
-            console.error('fallback data-item attributes error', e);
-        }
-
-        return editStavka(id, data);
-    } catch (e) {
-        console.error('editStavkaFromDataset error', e);
-    }
-}
-
-function editStavka(id, data) {
-    try {
-        const form = document.getElementById('editForm');
-        if (form) form.action = '{{ route("dinamika.update", [$project->id, "ID"]) }}'.replace('ID', id);
-
-        // Helper function to format date for input[type="date"]
-        function formatDate(dateString) {
-            if (!dateString) return '';
-            // If input is an object (e.g., serialized Carbon) try to extract 'date'
-            if (typeof dateString === 'object' && dateString !== null) {
-                if (dateString.date) dateString = dateString.date;
-                else if (dateString.original) dateString = dateString.original;
-                else dateString = String(dateString);
-            }
-
-            dateString = String(dateString).trim();
-            if (!dateString) return '';
-
-            // If already YYYY-MM-DD
-            const isoDateMatch = dateString.match(/^\d{4}-\d{2}-\d{2}/);
-            if (isoDateMatch) return isoDateMatch[0];
-
-            // If contains space (e.g. '2024-08-01 00:00:00') take first token
-            if (dateString.indexOf(' ') !== -1) {
-                const parts = dateString.split(' ');
-                if (/^\d{4}-\d{2}-\d{2}$/.test(parts[0])) return parts[0];
-            }
-
-            // If contains 'T' (ISO datetime)
-            if (dateString.indexOf('T') !== -1) {
-                const parts = dateString.split('T');
-                if (/^\d{4}-\d{2}-\d{2}$/.test(parts[0])) return parts[0];
-            }
-
-            // Handle dd.mm.yyyy or d.m.Y formats
-            const dm = dateString.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})/);
-            if (dm) {
-                const d = dm[1].padStart(2, '0');
-                const m = dm[2].padStart(2, '0');
-                return `${dm[3]}-${m}-${d}`;
-            }
-
-            // Fallback to Date parsing
-            const date = new Date(dateString);
-            if (isNaN(date.getTime())) return '';
-            return date.toISOString().split('T')[0];
-        }
-
-        // Ensure data is an object
-        if (typeof data === 'string') {
-            try {
-                data = JSON.parse(data);
-            } catch (e) {
-                data = {};
-            }
-        }
-
-        // Populate form fields defensively
-        const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val ?? ''; };
-
-        setVal('edit_sifra_ugovaranja', data?.sifra_ugovaranja ?? '');
-        setVal('edit_grupa_radova_id', data?.grupa_radova_id ?? '');
-        // Populate vrste and pozicije using helper functions
-        populateVrste('edit_', data?.vrsta_radova_id ?? null);
-        populatePozicije('edit_', data?.pozicija_radova_id ?? null);
-        setVal('edit_podpozicija_radova_id', data?.podpozicija_radova_id ?? '');
-        setVal('edit_opis_radova', data?.opis_radova ?? '');
-        setVal('edit_napomene', data?.napomene ?? '');
-        setVal('edit_pocetak_ir', formatDate(data?.pocetak_ir));
-        setVal('edit_kraj_ir', formatDate(data?.kraj_ir));
-        setVal('edit_realni_pocetak', formatDate(data?.realni_pocetak));
-        setVal('edit_realni_kraj', formatDate(data?.realni_kraj));
-        setVal('edit_status_aktivnosti', data?.status_aktivnosti ?? '');
-
-        // Format the numeric value for display
-        const editValEl = document.getElementById('edit_planirana_vrednost_radova');
-        if (editValEl) {
-            editValEl.value = formatPlainToLocalized(data?.planirana_vrednost_radova ?? '');
-        }
-        // jedinica mere and kolicina
-        setVal('edit_jedinica_mere', data?.jedinica_mere ?? '');
-        const editKolicinaEl = document.getElementById('edit_kolicina');
-        if (editKolicinaEl) {
-            editKolicinaEl.value = formatPlainToLocalized(data?.kolicina ?? '');
-        }
-    } catch (err) {
-        console.error('editStavka error:', err);
-    } finally {
-        // Make specified fields readonly/disabled and mirror disabled values for form submit
-        try {
-            const readOnlyIds = ['edit_grupa_radova_id','edit_vrsta_radova_id','edit_pozicija_radova_id','edit_podpozicija_radova_id','edit_sifra_ugovaranja'];
-            // remove previous mirror inputs
-            const form = document.getElementById('editForm');
-            if (form) {
-                form.querySelectorAll('.readonly-mirror').forEach(el => el.remove());
-            }
-
-            readOnlyIds.forEach(function(fid){
-                const el = document.getElementById(fid);
-                if (!el) return;
-                if (el.tagName === 'SELECT' || el.tagName === 'INPUT' && el.type === 'file') {
-                    // disable selects (cannot be readonly). create mirror hidden input so value is submitted
-                    el.disabled = true;
-                    if (form) {
-                        const hidden = document.createElement('input');
-                        hidden.type = 'hidden';
-                        hidden.name = el.name || ('mirror_' + fid);
-                        hidden.value = el.value || '';
-                        hidden.className = 'readonly-mirror';
-                        form.appendChild(hidden);
-                    }
-                } else {
-                    // set readonly for normal inputs/textarea
-                    try { el.readOnly = true; } catch(e){}
+        function populateVrste(prefix, selectedId) {
+            const sel = document.getElementById(prefix + 'vrsta_radova_id');
+            const grupaId = document.getElementById(prefix + 'grupa_radova_id').value || '';
+            if (!sel) return;
+            sel.innerHTML = '<option value="">Izaberi vrstu...</option>';
+            vrsteData.forEach(function(v) {
+                if (!grupaId || String(v.grupa_radova_id) === String(grupaId)) {
+                    const opt = document.createElement('option');
+                    opt.value = v.id;
+                    opt.text = v.sifra + ' - ' + v.naziv;
+                    if (selectedId && String(selectedId) === String(v.id)) opt.selected = true;
+                    sel.appendChild(opt);
                 }
             });
-
-            // Ensure when modal closes we re-enable and remove mirrors
-            const modalEl = document.getElementById('editStavkaModal');
-            if (modalEl) {
-                modalEl.addEventListener('hidden.bs.modal', function() {
-                    // re-enable elements and remove mirrors
-                    const form = document.getElementById('editForm');
-                    readOnlyIds.forEach(function(fid){
-                        const el = document.getElementById(fid);
-                        if (!el) return;
-                        if (el.tagName === 'SELECT' || el.tagName === 'INPUT' && el.type === 'file') {
-                            el.disabled = false;
-                        } else {
-                            try { el.readOnly = false; } catch(e){}
-                        }
-                    });
-                    if (form) form.querySelectorAll('.readonly-mirror').forEach(el => el.remove());
-                }, { once: true });
-            }
-
-        } catch (e) {
-            console.error('readOnly setup error', e);
+            // trigger change to populate pozicije
+            const evt = new Event('change');
+            sel.dispatchEvent(evt);
         }
 
-        // Always attempt to show modal so user can edit manually
-        try { new bootstrap.Modal(document.getElementById('editStavkaModal')).show(); } catch (e) { console.error(e); }
+        function populatePozicije(prefix, selectedId) {
+            const sel = document.getElementById(prefix + 'pozicija_radova_id');
+            const vrstaId = document.getElementById(prefix + 'vrsta_radova_id').value || '';
+            if (!sel) return;
+            sel.innerHTML = '<option value="">Izaberi poziciju...</option>';
+            pozicijeData.forEach(function(p) {
+                if (!vrstaId || String(p.vrsta_radova_id) === String(vrstaId)) {
+                    const opt = document.createElement('option');
+                    opt.value = p.id;
+                    opt.text = p.sifra + ' - ' + p.naziv;
+                    if (selectedId && String(selectedId) === String(p.id)) opt.selected = true;
+                    sel.appendChild(opt);
+                }
+            });
+        }
+
+        // Attach change handlers for add form (no prefix)
+        const addGrupa = document.getElementById('grupa_radova_id');
+        if (addGrupa) {
+            addGrupa.addEventListener('change', function() {
+                populateVrste('', null);
+            });
+        }
+        const addVrsta = document.getElementById('vrsta_radova_id');
+        if (addVrsta) {
+            addVrsta.addEventListener('change', function() {
+                populatePozicije('', null);
+            });
+        }
+
+        // Attach change handlers for any edit-prefixed forms (prefix like 'edit_{id}_')
+        document.querySelectorAll('select[id$="_grupa_radova_id"]').forEach(function(el) {
+            if (!el.id.startsWith('edit_')) return;
+            const prefix = el.id.replace('_grupa_radova_id', '');
+            el.addEventListener('change', function() {
+                populateVrste(prefix, null);
+            });
+            // initialize vrste and pozicije for this prefix using existing selected values
+            const selectedVrsta = document.getElementById(prefix + 'vrsta_radova_id') ? document.getElementById(prefix + 'vrsta_radova_id').value : null;
+            populateVrste(prefix, selectedVrsta || null);
+            const selectedPozicija = document.getElementById(prefix + 'pozicija_radova_id') ? document.getElementById(prefix + 'pozicija_radova_id').value : null;
+            populatePozicije(prefix, selectedPozicija || null);
+        });
+
+        document.querySelectorAll('select[id$="_vrsta_radova_id"]').forEach(function(el) {
+            if (!el.id.startsWith('edit_')) return;
+            const prefix = el.id.replace('_vrsta_radova_id', '');
+            el.addEventListener('change', function() {
+                populatePozicije(prefix, null);
+            });
+        });
+
+        // Initialize add form lists
+        if (document.getElementById('grupa_radova_id')) populateVrste('', null);
+        if (document.getElementById('vrsta_radova_id')) populatePozicije('', null);
+
+        // Ensure forms normalize localized inputs before submit
+        // Add form inside add modal
+        const addForm = document.querySelector('#addStavkaModal form');
+        if (addForm) {
+            addForm.addEventListener('submit', function() {
+                addForm.querySelectorAll('.localized-number').forEach(function(i) {
+                    i.value = parseLocalizedToPlain(i.value);
+                });
+            });
+        }
+
+        // Normalize localized inputs for all per-row edit forms
+        document.querySelectorAll('.edit-stavka-form').forEach(function(form) {
+            form.addEventListener('submit', function() {
+                form.querySelectorAll('.localized-number').forEach(function(i) {
+                    i.value = parseLocalizedToPlain(i.value);
+                });
+            });
+        });
+    });
+
+    document.getElementById('verzijaSelect').addEventListener('change', function() {
+        window.location.href = '{{ route("dinamika.manage", $project->id) }}?verzija=' + this.value;
+    });
+
+    function createFirstVersion() {
+        if (confirm('Da li želite da kreirate verziju 1 dinamike izvođenja?')) {
+            window.location.href = '{{ route("dinamika.manage", $project->id) }}?verzija=1&create=true';
+        }
     }
-}
+
+    function editStavkaFromDataset(el) {
+        try {
+            const id = el.getAttribute('data-id');
+            const raw = el.getAttribute('data-item');
+            let data = {};
+            if (raw) {
+                try {
+                    data = JSON.parse(raw);
+                } catch (e) {
+                    console.error('parse data-item', e);
+                }
+            }
+            // Fallback to individual data-* attributes if JSON is missing or incomplete
+            try {
+                const ensure = (key) => (data && data[key] !== undefined && data[key] !== null && data[key] !== '') || false;
+                if (!data || Object.keys(data).length === 0) {
+                    data = {};
+                }
+                if (!ensure('opis_radova')) data.opis_radova = el.getAttribute('data-opis') || data.opis_radova || '';
+                if (!ensure('pocetak_ir')) data.pocetak_ir = el.getAttribute('data-pocetak') || data.pocetak_ir || null;
+                if (!ensure('kraj_ir')) data.kraj_ir = el.getAttribute('data-kraj') || data.kraj_ir || null;
+                if (!ensure('vrsta_radova_id')) data.vrsta_radova_id = el.getAttribute('data-vrsta-id') || data.vrsta_radova_id || null;
+                if (!ensure('vrstaRadova') && el.getAttribute('data-vrsta-id')) {
+                    data.vrstaRadova = data.vrstaRadova || {
+                        id: el.getAttribute('data-vrsta-id') || null,
+                        sifra: el.getAttribute('data-vrsta-sifra') || '',
+                        naziv: el.getAttribute('data-vrsta-naziv') || ''
+                    };
+                }
+            } catch (e) {
+                console.error('fallback data-item attributes error', e);
+            }
+
+            return editStavka(id, data);
+        } catch (e) {
+            console.error('editStavkaFromDataset error', e);
+        }
+    }
+
+    function editStavka(id, data) {
+        try {
+            const form = document.getElementById('editForm');
+            if (form) form.action = '{{ route("dinamika.update", [$project->id, "ID"]) }}'.replace('ID', id);
+
+            // Helper function to format date for input[type="date"]
+            function formatDate(dateString) {
+                if (!dateString) return '';
+                // If input is an object (e.g., serialized Carbon) try to extract 'date'
+                if (typeof dateString === 'object' && dateString !== null) {
+                    if (dateString.date) dateString = dateString.date;
+                    else if (dateString.original) dateString = dateString.original;
+                    else dateString = String(dateString);
+                }
+
+                dateString = String(dateString).trim();
+                if (!dateString) return '';
+
+                // If already YYYY-MM-DD
+                const isoDateMatch = dateString.match(/^\d{4}-\d{2}-\d{2}/);
+                if (isoDateMatch) return isoDateMatch[0];
+
+                // If contains space (e.g. '2024-08-01 00:00:00') take first token
+                if (dateString.indexOf(' ') !== -1) {
+                    const parts = dateString.split(' ');
+                    if (/^\d{4}-\d{2}-\d{2}$/.test(parts[0])) return parts[0];
+                }
+
+                // If contains 'T' (ISO datetime)
+                if (dateString.indexOf('T') !== -1) {
+                    const parts = dateString.split('T');
+                    if (/^\d{4}-\d{2}-\d{2}$/.test(parts[0])) return parts[0];
+                }
+
+                // Handle dd.mm.yyyy or d.m.Y formats
+                const dm = dateString.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})/);
+                if (dm) {
+                    const d = dm[1].padStart(2, '0');
+                    const m = dm[2].padStart(2, '0');
+                    return `${dm[3]}-${m}-${d}`;
+                }
+
+                // Fallback to Date parsing
+                const date = new Date(dateString);
+                if (isNaN(date.getTime())) return '';
+                return date.toISOString().split('T')[0];
+            }
+
+            // Ensure data is an object
+            if (typeof data === 'string') {
+                try {
+                    data = JSON.parse(data);
+                } catch (e) {
+                    data = {};
+                }
+            }
+
+            // Populate form fields defensively
+            const setVal = (id, val) => {
+                const el = document.getElementById(id);
+                if (el) el.value = val ?? '';
+            };
+
+            setVal('edit_sifra_ugovaranja', data?.sifra_ugovaranja ?? '');
+            setVal('edit_grupa_radova_id', data?.grupa_radova_id ?? '');
+            // Populate vrste and pozicije using helper functions
+            populateVrste('edit_', data?.vrsta_radova_id ?? null);
+            populatePozicije('edit_', data?.pozicija_radova_id ?? null);
+            setVal('edit_podpozicija_radova_id', data?.podpozicija_radova_id ?? '');
+            setVal('edit_opis_radova', data?.opis_radova ?? '');
+            setVal('edit_napomene', data?.napomene ?? '');
+            setVal('edit_pocetak_ir', formatDate(data?.pocetak_ir));
+            setVal('edit_kraj_ir', formatDate(data?.kraj_ir));
+            setVal('edit_realni_pocetak', formatDate(data?.realni_pocetak));
+            setVal('edit_realni_kraj', formatDate(data?.realni_kraj));
+            setVal('edit_status_aktivnosti', data?.status_aktivnosti ?? '');
+
+            // Format the numeric value for display
+            const editValEl = document.getElementById('edit_planirana_vrednost_radova');
+            if (editValEl) {
+                editValEl.value = formatPlainToLocalized(data?.planirana_vrednost_radova ?? '');
+            }
+            // jedinica mere and kolicina
+            setVal('edit_jedinica_mere', data?.jedinica_mere ?? '');
+            const editKolicinaEl = document.getElementById('edit_kolicina');
+            if (editKolicinaEl) {
+                editKolicinaEl.value = formatPlainToLocalized(data?.kolicina ?? '');
+            }
+        } catch (err) {
+            console.error('editStavka error:', err);
+        } finally {
+            // Make specified fields readonly/disabled and mirror disabled values for form submit
+            try {
+                const readOnlyIds = ['edit_grupa_radova_id', 'edit_vrsta_radova_id', 'edit_pozicija_radova_id', 'edit_podpozicija_radova_id', 'edit_sifra_ugovaranja'];
+                // remove previous mirror inputs
+                const form = document.getElementById('editForm');
+                if (form) {
+                    form.querySelectorAll('.readonly-mirror').forEach(el => el.remove());
+                }
+
+                readOnlyIds.forEach(function(fid) {
+                    const el = document.getElementById(fid);
+                    if (!el) return;
+                    if (el.tagName === 'SELECT' || el.tagName === 'INPUT' && el.type === 'file') {
+                        // disable selects (cannot be readonly). create mirror hidden input so value is submitted
+                        el.disabled = true;
+                        if (form) {
+                            const hidden = document.createElement('input');
+                            hidden.type = 'hidden';
+                            hidden.name = el.name || ('mirror_' + fid);
+                            hidden.value = el.value || '';
+                            hidden.className = 'readonly-mirror';
+                            form.appendChild(hidden);
+                        }
+                    } else {
+                        // set readonly for normal inputs/textarea
+                        try {
+                            el.readOnly = true;
+                        } catch (e) {}
+                    }
+                });
+
+                // Ensure when modal closes we re-enable and remove mirrors
+                const modalEl = document.getElementById('editStavkaModal');
+                if (modalEl) {
+                    modalEl.addEventListener('hidden.bs.modal', function() {
+                        // re-enable elements and remove mirrors
+                        const form = document.getElementById('editForm');
+                        readOnlyIds.forEach(function(fid) {
+                            const el = document.getElementById(fid);
+                            if (!el) return;
+                            if (el.tagName === 'SELECT' || el.tagName === 'INPUT' && el.type === 'file') {
+                                el.disabled = false;
+                            } else {
+                                try {
+                                    el.readOnly = false;
+                                } catch (e) {}
+                            }
+                        });
+                        if (form) form.querySelectorAll('.readonly-mirror').forEach(el => el.remove());
+                    }, {
+                        once: true
+                    });
+                }
+
+            } catch (e) {
+                console.error('readOnly setup error', e);
+            }
+
+            // Always attempt to show modal so user can edit manually
+            try {
+                new bootstrap.Modal(document.getElementById('editStavkaModal')).show();
+            } catch (e) {
+                console.error(e);
+            }
+        }
+    }
 </script>
 @endpush
 
