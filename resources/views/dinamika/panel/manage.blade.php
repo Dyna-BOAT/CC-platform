@@ -304,7 +304,7 @@
                                         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                                     </div>
                                     <div class="modal-body">
-                                        @include('dinamika.panel.form', ['edit' => true, 'prefix' => 'edit_'. $stavka->id . '_', 'stavka' => $stavka])
+                                        @include('dinamika.panel.form', ['edit' => true, 'stavka_id' => $stavka->id . '_', 'stavka' => $stavka])
                                     </div>
                                     <div class="modal-footer">
                                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
