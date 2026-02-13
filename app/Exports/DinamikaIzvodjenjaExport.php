@@ -41,42 +41,42 @@ class DinamikaIzvodjenjaExport implements FromCollection, WithHeadings, WithMapp
     public function headings(): array
     {
         return [
-            'Šifra ugovaranja',
-            'Grupa radova',
-            'Vrsta radova',
-            'Pozicija radova',
-            'Podpozicija radova',
-            'Opis radova',
-            'Napomene',
-            'Početak IR',
-            'Kraj IR',
-            'Realni početak',
-            'Realni kraj',
-            'Status aktivnosti',
-            'Planirana vrednost radova',
-            'Uneo',
-            'Datum unosa'
+            'sifra_ugovaranja',
+            'sifra',
+            'opis_aktivnosti',
+            'planirani_pocetak',
+            'planirani_kraj',
+            'datum_ugovaranja',
+            'datum_pocetka_radova',
+            'datum_kraja_radova',
+            'cena',
+            'napomene'
         ];
     }
 
     public function map($dinamika): array
     {
         return [
+            // sifra_ugovaranja
             $dinamika->sifra_ugovaranja,
-            $dinamika->grupaRadova ? $dinamika->grupaRadova->sifra . ' - ' . $dinamika->grupaRadova->naziv : '',
-            $dinamika->vrstaRadova ? $dinamika->vrstaRadova->sifra . ' - ' . $dinamika->vrstaRadova->naziv : '',
-            $dinamika->pozicijaRadova ? $dinamika->pozicijaRadova->sifra . ' - ' . $dinamika->pozicijaRadova->naziv : '',
-            $dinamika->podpozicijaRadova ? $dinamika->podpozicijaRadova->naziv : '',
+            // sifra
+            $dinamika->sifra ?? '',
+            // opis_aktivnosti
             $dinamika->opis_radova,
+            // planirani_pocetak (YYYY-MM-DD)
+            $dinamika->pocetak_ir ? \Carbon\Carbon::parse($dinamika->pocetak_ir)->format('Y-m-d') : '',
+            // planirani_kraj
+            $dinamika->kraj_ir ? \Carbon\Carbon::parse($dinamika->kraj_ir)->format('Y-m-d') : '',
+            // datum_ugovaranja -> potpisivanje_ugovora
+            $dinamika->potpisivanje_ugovora ? \Carbon\Carbon::parse($dinamika->potpisivanje_ugovora)->format('Y-m-d') : '',
+            // datum_pocetka_radova -> realni_pocetak
+            $dinamika->realni_pocetak ? \Carbon\Carbon::parse($dinamika->realni_pocetak)->format('Y-m-d') : '',
+            // datum_kraja_radova -> realni_kraj
+            $dinamika->realni_kraj ? \Carbon\Carbon::parse($dinamika->realni_kraj)->format('Y-m-d') : '',
+            // cena (numeric, dot decimal)
+            $dinamika->planirana_vrednost_radova !== null ? number_format($dinamika->planirana_vrednost_radova, 2, '.', '') : '',
+            // napomene
             $dinamika->napomene,
-            $dinamika->pocetak_ir ? \Carbon\Carbon::parse($dinamika->pocetak_ir)->format('d.m.Y') : '',
-            $dinamika->kraj_ir ? \Carbon\Carbon::parse($dinamika->kraj_ir)->format('d.m.Y') : '',
-            $dinamika->realni_pocetak ? \Carbon\Carbon::parse($dinamika->realni_pocetak)->format('d.m.Y') : '',
-            $dinamika->realni_kraj ? \Carbon\Carbon::parse($dinamika->realni_kraj)->format('d.m.Y') : '',
-            $dinamika->status_aktivnosti,
-            $dinamika->planirana_vrednost_radova ? number_format($dinamika->planirana_vrednost_radova, 2, ',', '.') : '',
-            $dinamika->user ? $dinamika->user->name : '',
-            $dinamika->created_at->format('d.m.Y H:i')
         ];
     }
 
