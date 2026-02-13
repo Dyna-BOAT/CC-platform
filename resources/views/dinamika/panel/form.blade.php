@@ -20,7 +20,7 @@ endphp
 
 <div class="row g-3">
     <div class="col-md-6">
-        {{ $savka->sifra_ugovaranja }}
+        {{ $stavka->sifra_ugovaranja }}
         <label for="{{ $stavka }}sifra_ugovaranja" class="form-label">Šifra ugovaranja</label>
         <input type="text" 
                class="form-control" 
