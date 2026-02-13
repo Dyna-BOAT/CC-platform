@@ -148,8 +148,7 @@
                     @endif
                     @if($dinamikaStavke->count() > 0)
                         <a href="{{ route('dinamika.export', [$project->id, $verzija]) }}" 
-                           class="btn btn-sm btn-success"
-                           >
+                           class="btn btn-sm btn-success">
                             <i class="bi bi-file-earmark-excel"></i> Preuzmi Excel
                         </a>
                     @endif
@@ -632,6 +631,12 @@ function editStavka(id, data) {
         const editValEl = document.getElementById('edit_planirana_vrednost_radova');
         if (editValEl) {
             editValEl.value = formatPlainToLocalized(data?.planirana_vrednost_radova ?? '');
+        }
+        // jedinica mere and kolicina
+        setVal('edit_jedinica_mere', data?.jedinica_mere ?? '');
+        const editKolicinaEl = document.getElementById('edit_kolicina');
+        if (editKolicinaEl) {
+            editKolicinaEl.value = formatPlainToLocalized(data?.kolicina ?? '');
         }
     } catch (err) {
         console.error('editStavka error:', err);

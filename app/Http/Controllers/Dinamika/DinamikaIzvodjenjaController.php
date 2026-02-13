@@ -155,6 +155,30 @@ class DinamikaIzvodjenjaController extends Controller
             $request->merge(['planirana_vrednost_radova' => $v]);
         }
 
+        // Normalize kolicina
+        if ($request->filled('kolicina')) {
+            $k = $request->input('kolicina');
+            if (is_string($k)) {
+                $k = trim($k);
+                $k = str_replace(["\xc2\xa0", ' '], '', $k);
+                $k = str_replace('.', '', $k);
+                $k = str_replace(',', '.', $k);
+            }
+            $request->merge(['kolicina' => $k]);
+        }
+
+        // Normalize kolicina
+        if ($request->filled('kolicina')) {
+            $k = $request->input('kolicina');
+            if (is_string($k)) {
+                $k = trim($k);
+                $k = str_replace(["\xc2\xa0", ' '], '', $k);
+                $k = str_replace('.', '', $k);
+                $k = str_replace(',', '.', $k);
+            }
+            $request->merge(['kolicina' => $k]);
+        }
+
         $request->validate([
             'sifra_ugovaranja' => 'nullable|string|max:255',
             'grupa_radova_id' => 'required|exists:grupa_radovas,id',
@@ -169,6 +193,8 @@ class DinamikaIzvodjenjaController extends Controller
             'realni_kraj' => 'nullable|date',
             'status_aktivnosti' => 'nullable|string|max:255',
             'planirana_vrednost_radova' => 'nullable|numeric',
+            'jedinica_mere' => 'nullable|string|max:50',
+            'kolicina' => 'nullable|numeric',
         ]);
 
         $dinamika->update([
@@ -185,6 +211,8 @@ class DinamikaIzvodjenjaController extends Controller
             'realni_kraj' => $request->realni_kraj,
             'status_aktivnosti' => $request->status_aktivnosti,
             'planirana_vrednost_radova' => $request->planirana_vrednost_radova,
+            'jedinica_mere' => $request->jedinica_mere,
+            'kolicina' => $request->kolicina,
             'updated_by' => auth()->id(),
         ]);
 
@@ -228,6 +256,8 @@ class DinamikaIzvodjenjaController extends Controller
             'realni_kraj' => 'nullable|date',
             'status_aktivnosti' => 'nullable|string|max:255',
             'planirana_vrednost_radova' => 'nullable|numeric',
+            'jedinica_mere' => 'nullable|string|max:50',
+            'kolicina' => 'nullable|numeric',
             'verzija_br' => 'required|integer|min:1'
         ]);
 
@@ -247,6 +277,8 @@ class DinamikaIzvodjenjaController extends Controller
             'realni_kraj' => $request->realni_kraj,
             'status_aktivnosti' => $request->status_aktivnosti,
             'planirana_vrednost_radova' => $request->planirana_vrednost_radova,
+            'jedinica_mere' => $request->jedinica_mere,
+            'kolicina' => $request->kolicina,
             'verzija_br' => $request->verzija_br,
             'status_verzije' => 'draft',
         ]);

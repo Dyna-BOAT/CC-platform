@@ -39,10 +39,13 @@ class DinamikaIzvodjenja extends Model
         'import_file_name',
         'import_file_google_id',
         'import_date',
+        'jedinica_mere',
+        'kolicina',
     ];
 
     protected $casts = [
         'planirana_vrednost_radova' => 'decimal:2',
+        'kolicina' => 'decimal:3',
         'updated_by' => 'integer',
         'pocetak_ir' => 'date',
         'kraj_ir' => 'date',
@@ -121,6 +124,11 @@ class DinamikaIzvodjenja extends Model
     public function setPlaniranaVrednostRadovaAttribute($value)
     {
         $this->attributes['planirana_vrednost_radova'] = $this->parseLocalizedNumber($value);
+    }
+
+    public function setKolicinaAttribute($value)
+    {
+        $this->attributes['kolicina'] = $this->parseLocalizedNumber($value);
     }
     
 }

@@ -23,6 +23,24 @@
     </div>
 
     <div class="col-md-6">
+        <label for="{{ $prefix }}jedinica_mere" class="form-label">Jedinica mere</label>
+        <input type="text"
+               class="form-control"
+               id="{{ $prefix }}jedinica_mere"
+               name="jedinica_mere"
+               placeholder="npr. m, m2, m3, kom">
+    </div>
+
+    <div class="col-md-6">
+        <label for="{{ $prefix }}kolicina" class="form-label">Količina</label>
+        <input type="text"
+               inputmode="decimal"
+               class="form-control localized-number"
+               id="{{ $prefix }}kolicina"
+               name="kolicina">
+    </div>
+
+    <div class="col-md-6">
         <label for="{{ $prefix }}grupa_radova_id" class="form-label">Grupa radova <span class="text-danger">*</span></label>
         <select class="form-select" id="{{ $prefix }}grupa_radova_id" name="grupa_radova_id" required>
             <option value="">Izaberi grupu...</option>
