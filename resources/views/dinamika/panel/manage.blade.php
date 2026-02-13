@@ -241,15 +241,19 @@
                                             -
                                         @endif
                                     </td> -->
-                                    <td class="text-center">
+                                    <td class="text-center">{{ $stavka->status_aktivnosti }}-{{ $stavka->pocetak_ir }}
                                         @if($canEdit && $isDraft)
                                                     <button type="button" class="btn btn-sm btn-warning  btn-large"
                                                         data-id="{{ $stavka->id }}"
                                                         data-item='@json($stavka->toArray())'
-                                                        data-opis="{{ e($stavka->opis_radova) }}"
+                                                        data-opis="{{ $stavka->opis_radova }}"
                                                         data-pocetak="{{ $stavka->pocetak_ir }}"
                                                         data-kraj="{{ $stavka->kraj_ir }}"
-                                                        data-status="{{ $stavka->status_aktivnosti }}" data-sifra-ugovaranja="{{ $stavka->sifra_ugovaranja }}" data-grupa-id="{{ $stavka->grupa_radova_id }}" data-grupa-sifra="{{ $stavka->grupaRadova->sifra ?? '' }}" data-grupa-naziv="{{ $stavka->grupaRadova->naziv ?? '' }}"
+                                                        data-status="{{ $stavka->status_aktivnosti }}" 
+                                                        data-sifra-ugovaranja="{{ $stavka->sifra_ugovaranja }}" 
+                                                        data-grupa-id="{{ $stavka->grupa_radova_id }}" 
+                                                        data-grupa-sifra="{{ $stavka->grupaRadova->sifra ?? '' }}" 
+                                                        data-grupa-naziv="{{ $stavka->grupaRadova->naziv ?? '' }}"
                                                         data-vrsta-id="{{ $stavka->vrsta_radova_id }}"
                                                         data-vrsta-sifra="{{ $stavka->vrstaRadova->sifra ?? '' }}"
                                                         data-vrsta-naziv="{{ $stavka->vrstaRadova->naziv ?? '' }}"
