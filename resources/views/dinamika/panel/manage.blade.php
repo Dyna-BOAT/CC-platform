@@ -307,6 +307,8 @@
                                 <!-- @include('dinamika.panel.form', ['edit' => true, 'stavka_id' => $stavka->id . '_', 'stavka' => $stavka]) -->
                                 @php
                                 $prefix = isset($edit) && $edit ? 'edit_' : '';
+                                // per-row unique prefix (e.g. edit_123_)
+                                $stavka_id = $prefix . $stavka->id . '_';
                                 @endphp
 
                                 <div class="row g-3">
@@ -386,35 +388,39 @@
                                     </div>
 
                                     <div class="col-md-6">
-                                        <label for="{{ $stavka->pocetak_ir }}" class="form-label">Početak IR</label>
+                                        <label for="{{ $stavka_id }}pocetak_ir" class="form-label">Početak IR</label>
                                         <input type="date"
                                             class="form-control"
-                                            id="{{ $stavka->pocetak_ir }}"
-                                            name="pocetak_ir">
+                                            id="{{ $stavka_id }}pocetak_ir"
+                                            name="pocetak_ir"
+                                            value="{{ $stavka->pocetak_ir ? $stavka->pocetak_ir->format('Y-m-d') : '' }}">
                                     </div>
 
                                     <div class="col-md-6">
-                                        <label for="{{ $stavka->kraj_ir }}" class="form-label">Kraj IR</label>
+                                        <label for="{{ $stavka_id }}kraj_ir" class="form-label">Kraj IR</label>
                                         <input type="date"
                                             class="form-control"
-                                            id="{{ $stavka->kraj_ir }}"
-                                            name="kraj_ir">
+                                            id="{{ $stavka_id }}kraj_ir"
+                                            name="kraj_ir"
+                                            value="{{ $stavka->kraj_ir ? $stavka->kraj_ir->format('Y-m-d') : '' }}">
                                     </div>
 
                                     <div class="col-md-6">
-                                        <label for="{{ $stavka->realni_pocetak }}" class="form-label">Realni početak</label>
+                                        <label for="{{ $stavka_id }}realni_pocetak" class="form-label">Realni početak</label>
                                         <input type="date"
                                             class="form-control"
-                                            id="{{ $stavka->realni_pocetak }}"
-                                            name="realni_pocetak">
+                                            id="{{ $stavka_id }}realni_pocetak"
+                                            name="realni_pocetak"
+                                            value="{{ $stavka->realni_pocetak ? $stavka->realni_pocetak->format('Y-m-d') : '' }}">
                                     </div>
 
                                     <div class="col-md-6">
-                                        <label for="{{ $stavka->realni_kraj }}" class="form-label">Realni kraj</label>
+                                        <label for="{{ $stavka_id }}realni_kraj" class="form-label">Realni kraj</label>
                                         <input type="date"
                                             class="form-control"
-                                            id="{{ $stavka->realni_kraj }}"
-                                            name="realni_kraj">
+                                            id="{{ $stavka_id }}realni_kraj"
+                                            name="realni_kraj"
+                                            value="{{ $stavka->realni_kraj ? $stavka->realni_kraj->format('Y-m-d') : '' }}">
                                     </div>
 
                                     <!-- <div class="col-md-12">
