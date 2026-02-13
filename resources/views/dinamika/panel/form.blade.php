@@ -1,15 +1,17 @@
 @php
     // allow callers to pass a custom prefix (e.g. 'edit_12_')
-    $prefix = $prefix ?? (isset($edit) && $edit ? 'edit_' : '');
-    $get = function($key, $default = '') use ($prefix, $stavka) {
-        // key passed without prefix
+    $prefix = isset($prefix) ? $prefix : ((isset($edit) && $edit) ? 'edit_' : '');
+    // avoid referencing possibly-undefined $stavka directly
+    $stavkaLocal = isset($stavka) ? $stavka : null;
+
+    $get = function($key, $default = '') use ($prefix, $stavkaLocal) {
         $full = $prefix . $key;
-        // prefer old input, then $stavka property if present, else default
         $old = old($full);
         if ($old !== null) return $old;
-        if (!empty($stavka) && isset($stavka->{$key})) return $stavka->{$key};
+        if (!empty($stavkaLocal) && isset($stavkaLocal->{$key})) return $stavkaLocal->{$key};
         return $default;
     };
+
     $sel = function($key, $value) use ($get) {
         return (string) $get($key, '') === (string) $value ? 'selected' : '';
     };
