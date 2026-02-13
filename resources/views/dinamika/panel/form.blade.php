@@ -1,6 +1,19 @@
 @php
-    $prefix = isset($edit) && $edit ? 'edit_' : '';
-@endphp
+    // allow callers to pass a custom prefix (e.g. 'edit_12_')
+    $prefix = $prefix ?? (isset($edit) && $edit ? 'edit_' : '');
+    $get = function($key, $default = '') use ($prefix, $stavka) {
+        // key passed without prefix
+        $full = $prefix . $key;
+        // prefer old input, then $stavka property if present, else default
+        $old = old($full);
+        if ($old !== null) return $old;
+        if (!empty($stavka) && isset($stavka->{$key})) return $stavka->{$key};
+        return $default;
+    };
+    $sel = function($key, $value) use ($get) {
+        return (string) $get($key, '') === (string) $value ? 'selected' : '';
+    };
+endphp
 
 <div class="row g-3">
     <div class="col-md-6">
@@ -8,17 +21,18 @@
         <input type="text" 
                class="form-control" 
                id="{{ $prefix }}sifra_ugovaranja" 
-               name="sifra_ugovaranja">
+               name="sifra_ugovaranja"
+               value="{{ $get('sifra_ugovaranja') }}">
     </div>
 
     <div class="col-md-6">
         <label for="{{ $prefix }}status_aktivnosti" class="form-label">Status aktivnosti</label>
         <select class="form-select" id="{{ $prefix }}status_aktivnosti" name="status_aktivnosti">
             <option value="">Izaberi...</option>
-            <option value="planirano">Planirano</option>
-            <option value="u_toku">U toku</option>
-            <option value="zavrseno">Završeno</option>
-            <option value="odlozeno">Odloženo</option>
+            <option value="planirano" {{ (string)$get('status_aktivnosti')==='planirano' ? 'selected' : '' }}>Planirano</option>
+            <option value="u_toku" {{ (string)$get('status_aktivnosti')==='u_toku' ? 'selected' : '' }}>U toku</option>
+            <option value="zavrseno" {{ (string)$get('status_aktivnosti')==='zavrseno' ? 'selected' : '' }}>Završeno</option>
+            <option value="odlozeno" {{ (string)$get('status_aktivnosti')==='odlozeno' ? 'selected' : '' }}>Odloženo</option>
         </select>
     </div>
 
@@ -28,7 +42,8 @@
                class="form-control"
                id="{{ $prefix }}jedinica_mere"
                name="jedinica_mere"
-               placeholder="npr. m, m2, m3, kom">
+               placeholder="npr. m, m2, m3, kom"
+               value="{{ $get('jedinica_mere') }}">
     </div>
 
     <div class="col-md-6">
@@ -37,25 +52,24 @@
                inputmode="decimal"
                class="form-control localized-number"
                id="{{ $prefix }}kolicina"
-               name="kolicina">
+               name="kolicina"
+               value="{{ $get('kolicina') }}">
     </div>
-
     <div class="col-md-6">
         <label for="{{ $prefix }}grupa_radova_id" class="form-label">Grupa radova <span class="text-danger">*</span></label>
         <select class="form-select" id="{{ $prefix }}grupa_radova_id" name="grupa_radova_id" required>
             <option value="">Izaberi grupu...</option>
             @foreach($grupe as $grupa)
-                <option value="{{ $grupa->id }}">{{ $grupa->sifra }} - {{ $grupa->naziv }}</option>
+                <option value="{{ $grupa->id }}" {{ $sel('grupa_radova_id', $grupa->id) }}>{{ $grupa->sifra }} - {{ $grupa->naziv }}</option>
             @endforeach
         </select>
     </div>
-
     <div class="col-md-6">
         <label for="{{ $prefix }}vrsta_radova_id" class="form-label">Vrsta radova</label>
         <select class="form-select" id="{{ $prefix }}vrsta_radova_id" name="vrsta_radova_id">
             <option value="">Izaberi vrstu...</option>
             @foreach($vrste as $vrsta)
-                <option value="{{ $vrsta->id }}">{{ $vrsta->sifra }} - {{ $vrsta->naziv }}</option>
+                <option value="{{ $vrsta->id }}" {{ $sel('vrsta_radova_id', $vrsta->id) }}>{{ $vrsta->sifra }} - {{ $vrsta->naziv }}</option>
             @endforeach
         </select>
     </div>
@@ -65,7 +79,7 @@
         <select class="form-select" id="{{ $prefix }}pozicija_radova_id" name="pozicija_radova_id">
             <option value="">Izaberi poziciju...</option>
             @foreach($pozicije as $pozicija)
-                <option value="{{ $pozicija->id }}">{{ $pozicija->sifra }} - {{ $pozicija->naziv }}</option>
+                <option value="{{ $pozicija->id }}" {{ $sel('pozicija_radova_id', $pozicija->id) }}>{{ $pozicija->sifra }} - {{ $pozicija->naziv }}</option>
             @endforeach
         </select>
     </div>
@@ -75,7 +89,7 @@
         <select class="form-select" id="{{ $prefix }}podpozicija_radova_id" name="podpozicija_radova_id" readonly>
             <option value="">Izaberi podpoziciju...</option>
             @foreach($podpozicije as $podpozicija)
-                <option value="{{ $podpozicija->id }}">{{ $podpozicija->naziv }}</option>
+                <option value="{{ $podpozicija->id }}" {{ $sel('podpozicija_radova_id', $podpozicija->id) }}>{{ $podpozicija->naziv }}</option>
             @endforeach
         </select>
     </div>
@@ -85,7 +99,7 @@
         <textarea class="form-control" 
                   id="{{ $prefix }}opis_radova" 
                   name="opis_radova" 
-                  rows="3"></textarea>
+                  rows="3">{{ $get('opis_radova') }}</textarea>
     </div>
 
     <div class="col-12">
@@ -93,7 +107,7 @@
         <textarea class="form-control" 
                   id="{{ $prefix }}napomene" 
                   name="napomene" 
-                  rows="2"></textarea>
+                  rows="2">{{ $get('napomene') }}</textarea>
     </div>
 
     <div class="col-md-6">
@@ -101,7 +115,8 @@
         <input type="date" 
                class="form-control" 
                id="{{ $prefix }}pocetak_ir" 
-               name="pocetak_ir">
+               name="pocetak_ir"
+               value="{{ $get('pocetak_ir') }}">
     </div>
 
     <div class="col-md-6">
@@ -109,7 +124,8 @@
         <input type="date" 
                class="form-control" 
                id="{{ $prefix }}kraj_ir" 
-               name="kraj_ir">
+               name="kraj_ir"
+               value="{{ $get('kraj_ir') }}">
     </div>
 
     <div class="col-md-6">
@@ -117,7 +133,8 @@
         <input type="date" 
                class="form-control" 
                id="{{ $prefix }}realni_pocetak" 
-               name="realni_pocetak">
+               name="realni_pocetak"
+               value="{{ $get('realni_pocetak') }}">
     </div>
 
     <div class="col-md-6">
@@ -125,7 +142,8 @@
         <input type="date" 
                class="form-control" 
                id="{{ $prefix }}realni_kraj" 
-               name="realni_kraj">
+               name="realni_kraj"
+               value="{{ $get('realni_kraj') }}">
     </div>
 
     <!-- <div class="col-md-12">

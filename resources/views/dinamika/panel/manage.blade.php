@@ -243,20 +243,23 @@
                                     <td class="text-center">{{ $stavka->status_aktivnosti }}-{{ $stavka->pocetak_ir }}
                                         @if($canEdit && $isDraft)
                                                     <button type="button" class="btn btn-sm btn-warning  btn-large"
-                                                        data-id="{{ $stavka->id }}"
-                                                        data-item='@json($stavka->toArray())'
-                                                        data-opis="{{ $stavka->opis_radova }}"
-                                                        data-pocetak="{{ $stavka->pocetak_ir }}"
-                                                        data-kraj="{{ $stavka->kraj_ir }}"
-                                                        data-status="{{ $stavka->status_aktivnosti }}" 
-                                                        data-sifra-ugovaranja="{{ $stavka->sifra_ugovaranja }}" 
-                                                        data-grupa-id="{{ $stavka->grupa_radova_id }}" 
-                                                        data-grupa-sifra="{{ $stavka->grupaRadova->sifra ?? '' }}" 
-                                                        data-grupa-naziv="{{ $stavka->grupaRadova->naziv ?? '' }}"
-                                                        data-vrsta-id="{{ $stavka->vrsta_radova_id }}"
-                                                        data-vrsta-sifra="{{ $stavka->vrstaRadova->sifra ?? '' }}"
-                                                        data-vrsta-naziv="{{ $stavka->vrstaRadova->naziv ?? '' }}"
-                                                        onclick="editStavkaFromDataset(this)">
+                                                                data-id="{{ $stavka->id }}"
+                                                                data-item='@json($stavka->toArray())'
+                                                                data-opis="{{ e($stavka->opis_radova) }}"
+                                                                data-pocetak="{{ $stavka->pocetak_ir ? $stavka->pocetak_ir->format('Y-m-d') : '' }}"
+                                                                data-kraj="{{ $stavka->kraj_ir ? $stavka->kraj_ir->format('Y-m-d') : '' }}"
+                                                                data-status="{{ $stavka->status_aktivnosti }}" 
+                                                                data-sifra-ugovaranja="{{ $stavka->sifra_ugovaranja }}" 
+                                                                data-grupa-id="{{ $stavka->grupa_radova_id }}" 
+                                                                data-grupa-sifra="{{ $stavka->grupaRadova->sifra ?? '' }}" 
+                                                                data-grupa-naziv="{{ $stavka->grupaRadova->naziv ?? '' }}"
+                                                                data-vrsta-id="{{ $stavka->vrsta_radova_id }}"
+                                                                data-vrsta-sifra="{{ $stavka->vrstaRadova->sifra ?? '' }}"
+                                                                data-vrsta-naziv="{{ $stavka->vrstaRadova->naziv ?? '' }}"
+                                                                data-jedinica_mere="{{ $stavka->jedinica_mere ?? '' }}"
+                                                                data-kolicina="{{ $stavka->kolicina ?? '' }}"
+                                                                data-bs-toggle="modal"
+                                                                data-bs-target="#editStavkaModal-{{ $stavka->id }}">
                                                 <i class="bi bi-pencil"></i>IZMENI
                                             </button>
                                             <form method="POST" action="{{ route('dinamika.destroy', [$project->id, $stavka->id]) }}" 
@@ -275,7 +278,32 @@
                                         @endif
                                     </td>
                                 </tr>
-                            @endforeach
+                                    
+                                <!-- Per-row edit modals (server-side prefill) -->
+                                @foreach($dinamikaStavke as $stavka)
+                                    <div class="modal fade" id="editStavkaModal-{{ $stavka->id }}" tabindex="-1">
+                                        <div class="modal-dialog modal-lg">
+                                            <form method="POST" action="{{ route('dinamika.update', [$project->id, $stavka->id]) }}" class="edit-stavka-form">
+                                                @csrf
+                                                @method('PUT')
+                                                <input type="hidden" name="verzija_br" value="{{ $stavka->verzija_br }}">
+                                                <div class="modal-content">
+                                                    <div class="modal-header bg-warning">
+                                                        <h5 class="modal-title">Izmeni stavku dinamike</h5>
+                                                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                                    </div>
+                                                    <div class="modal-body">
+                                                        @include('dinamika.panel.form', ['edit' => true, 'prefix' => 'edit_'. $stavka->id . '_', 'stavka' => $stavka])
+                                                    </div>
+                                                    <div class="modal-footer">
+                                                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
+                                                        <button type="submit" class="btn btn-warning">Ažuriraj</button>
+                                                    </div>
+                                                </div>
+                                            </form>
+                                        </div>
+                                    </div>
+                                @endforeach
                         </tbody>
                         <!-- <tfoot class="table-light">
                             <tr>
@@ -323,28 +351,7 @@
     </div>
 </div>
 
-<!-- Edit Stavka Modal -->
-<div class="modal fade" id="editStavkaModal" tabindex="-1">
-    <div class="modal-dialog modal-lg">
-        <form method="POST" id="editForm">
-            @csrf
-            @method('PUT')
-            <div class="modal-content">
-                <div class="modal-header bg-warning">
-                    <h5 class="modal-title">Izmeni stavku dinamike</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    @include('dinamika.panel.form', ['edit' => true])
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
-                    <button type="submit" class="btn btn-warning">Ažuriraj</button>
-                </div>
-            </div>
-        </form>
-    </div>
-</div>
+<!-- shared edit modal removed: using per-row server-rendered edit modals -->
 
 <!-- New Version Modal -->
 <div class="modal fade" id="newVersionModal" tabindex="-1">
@@ -472,15 +479,23 @@ document.addEventListener('DOMContentLoaded', function() {
         addVrsta.addEventListener('change', function() { populatePozicije('', null); });
     }
 
-    // Attach change handlers for edit form (prefix = 'edit_')
-    const editGrupa = document.getElementById('edit_grupa_radova_id');
-    if (editGrupa) {
-        editGrupa.addEventListener('change', function() { populateVrste('edit_', null); });
-    }
-    const editVrsta = document.getElementById('edit_vrsta_radova_id');
-    if (editVrsta) {
-        editVrsta.addEventListener('change', function() { populatePozicije('edit_', null); });
-    }
+    // Attach change handlers for any edit-prefixed forms (prefix like 'edit_{id}_')
+    document.querySelectorAll('select[id$="_grupa_radova_id"]').forEach(function(el) {
+        if (!el.id.startsWith('edit_')) return;
+        const prefix = el.id.replace('_grupa_radova_id', '');
+        el.addEventListener('change', function() { populateVrste(prefix, null); });
+        // initialize vrste and pozicije for this prefix using existing selected values
+        const selectedVrsta = document.getElementById(prefix + 'vrsta_radova_id') ? document.getElementById(prefix + 'vrsta_radova_id').value : null;
+        populateVrste(prefix, selectedVrsta || null);
+        const selectedPozicija = document.getElementById(prefix + 'pozicija_radova_id') ? document.getElementById(prefix + 'pozicija_radova_id').value : null;
+        populatePozicije(prefix, selectedPozicija || null);
+    });
+
+    document.querySelectorAll('select[id$="_vrsta_radova_id"]').forEach(function(el) {
+        if (!el.id.startsWith('edit_')) return;
+        const prefix = el.id.replace('_vrsta_radova_id', '');
+        el.addEventListener('change', function() { populatePozicije(prefix, null); });
+    });
 
     // Initialize add form lists
     if (document.getElementById('grupa_radova_id')) populateVrste('', null);
@@ -497,15 +512,14 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // Edit form (id=editForm)
-    const editForm = document.getElementById('editForm');
-    if (editForm) {
-        editForm.addEventListener('submit', function() {
-            editForm.querySelectorAll('.localized-number').forEach(function(i) {
+    // Normalize localized inputs for all per-row edit forms
+    document.querySelectorAll('.edit-stavka-form').forEach(function(form) {
+        form.addEventListener('submit', function() {
+            form.querySelectorAll('.localized-number').forEach(function(i) {
                 i.value = parseLocalizedToPlain(i.value);
             });
         });
-    }
+    });
 });
 
 document.getElementById('verzijaSelect').addEventListener('change', function() {
