@@ -20,12 +20,13 @@ endphp
 
 <div class="row g-3">
     <div class="col-md-6">
-        <label for="{{ $pfx }}sifra_ugovaranja" class="form-label">Šifra ugovaranja</label>
+        {{ $savka->sifra_ugovaranja }}
+        <label for="{{ $stavka }}sifra_ugovaranja" class="form-label">Šifra ugovaranja</label>
         <input type="text" 
                class="form-control" 
-               id="{{ $pfx }}sifra_ugovaranja" 
+               id="{{ $stavka }}sifra_ugovaranja" 
                name="sifra_ugovaranja"
-               value="{{ $get('sifra_ugovaranja') }}">
+               value="{{ $stavka('sifra_ugovaranja') }}">
     </div>
 
     <div class="col-md-6">
