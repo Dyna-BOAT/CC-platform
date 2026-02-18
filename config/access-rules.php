@@ -152,6 +152,8 @@ return [
                 '1.0 Administracija',
                 '1.01 Prijave',
                 '1.02 Rešenja',
+                'Rešenja OIR',
+                'Rešenja OP',
                 '1.03 Imenovanja',
                 'Podizvođači',
                 'Dobavljači',
