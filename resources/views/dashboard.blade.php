@@ -98,7 +98,7 @@
             @endif -->
 
             {{-- Nabavke --}}
-            @if(Auth::user()->hasRole([
+            <!-- @if(Auth::user()->hasRole([
                 'Rukovodilac službe tehnicke pripreme', 
                 'Rukovodilac radova na gradilištu AG',
                 'superadmin', 'admin','izvrsni', 
@@ -109,7 +109,7 @@
                 <a href="{{ route('nabavke.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     Nabavke
                 </a><br />
-            @endif
+            @endif -->
 
             {{-- Poslovni partneri --}}
             @if(Auth::user()->hasRole([
