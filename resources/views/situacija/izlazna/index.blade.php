@@ -135,7 +135,13 @@
                     <label class="form-label mb-1"><small>Poveži stavke dinamike (višestruko)</small></label>
                     <select name="dinamika_items[]" class="form-control" multiple size="6">
                         @foreach($dinamikaItems as $d)
-                        <option value="{{ $d->id }}">{{ $d->sifra }}-{{ $d->opis_radova }}</option>
+                        <option value="{{ $d->id }}">
+                            {{ $d->sifra }} -
+                            @if($d->grupaRadova?->sifra){{ $d->grupaRadova->sifra }}@endif
+                            @if($d->vrstaRadova?->sifra) / {{ $d->vrstaRadova->sifra }}@endif
+                            @if($d->pozicijaRadova?->sifra) / {{ $d->pozicijaRadova->sifra }}@endif
+                            - {{ $d->opis_radova }}
+                        </option>
                         @endforeach
                     </select>
                     <small class="text-muted">Odaberite jednu ili više stavki iz poslednje dinamike izvođenja.</small>

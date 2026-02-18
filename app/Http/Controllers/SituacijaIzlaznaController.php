@@ -30,10 +30,19 @@ class SituacijaIzlaznaController extends Controller
 
         $dinamikaItems = collect();
         if ($latestVersion) {
-            $dinamikaItems = DinamikaIzvodjenja::where('project_id', $project->id)
+            $dinamikaItems = DinamikaIzvodjenja::with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova'])
+                ->where('project_id', $project->id)
                 ->where('verzija_br', $latestVersion)
                 ->orderBy('sifra')
-                ->get(['id', 'sifra', 'sifra_ugovaranja', 'opis_radova']);
+                ->get([
+                    'id',
+                    'sifra',
+                    'sifra_ugovaranja',
+                    'opis_radova',
+                    'grupa_radova_id',
+                    'vrsta_radova_id',
+                    'pozicija_radova_id',
+                ]);
         }
 
         // Get kategorije samo iz ugovora

@@ -1,0 +1,73 @@
+@startuml
+title Dinamika izvođenja ⇄ Plan ugovaranja — vrednosti i kategorije
+skinparam componentStyle rectangle
+
+package "Tender / Contracting" {
+  component "Approved Offers" as Offers
+  component "Offer Items" as OfferItem <<artifact>>
+  component "Contracts (prime)" as Contracts
+  component "Contract Items / Subcontracts" as ContractItem <<artifact>>
+}
+
+package "Financials / Billing" {
+  component "Invoices / Situacije (izlazna/ulazna)" as Invoices
+}
+
+package "Planning & Delivery" {
+  component "Plan Ugovaranja (PlanItem)" as Plan
+  component "Dinamika Izvođenja (stavke)" as Dinamika
+}
+
+package "Lookups / Categories" {
+  component "GrupaRadova / Vrsta / Pozicija" as Categories
+}
+
+' Data flows
+Offers --> Plan : contribute to
+Contracts --> Plan : update contract values
+
+' Matching & linking
+Dinamika --> Plan : may link via `plan_ugovaranja_id`
+Dinamika --> Categories : has `grupa_radova_id`, `vrsta_radova_id`, `pozicija_radova_id`
+Plan --> Categories : has same category keys
+
+' Detailed matching keys
+OfferItem --> Plan : match by `sifra_ugovaranja` or by category keys
+ContractItem --> Plan : contributes confirmed contract amounts to `Plan.vrednost_radova`
+
+' Invoices influence performed value
+Invoices --> Dinamika : recorded per group/position
+Invoices --> Plan : aggregated to compute performed %
+
+' Invoices / Payments mapping
+component "Invoice Items / Situacije" as InvoiceItem <<artifact>>
+InvoiceItem --> Plan : aggregate `vrednost` by `plan_ugovaranja_id` OR category keys
+InvoiceItem --> Dinamika : may be linked via `grupa_radova_id`/`pozicija_radova_id`
+
+' Imports & versioning
+component "Excel Import / Export" as Import
+Import --> Dinamika : import planirana datuma & vrednosti
+Dinamika --> Import : export (for reporting)
+
+' Calculation note
+note right of Plan
+  - `Plan.vrednost_radova` = sum of linked approved offers + confirmed contract amounts
+  - `Situacije.vrednost` (invoices/payments) are recorded per group/position
+  - Performed percent: $\mathrm{procenat\_izvedeno} = \min\left(100, \dfrac{\sum\mathrm{Situacije.vrednost}}{\mathrm{Plan.vrednost\_radova}} \times 100\right)$
+end note
+
+note left of Dinamika
+  - Dinamika items have versions (imported or manual)
+  - Draft vs confirmed: only confirmed versions may trigger plan sync
+  - Fields: `sifra_ugovaranja`, `opis_radova`, `pocetak_ir`, `kraj_ir`, `jedinica_mere`, `kolicina`, `planirana_vrednost_radova`
+end note
+
+' High-level interactions
+Offers --> Dinamika : may reference `sifra_ugovaranja`
+Contracts --> Dinamika : subcontract contracts update `jedinica_mere`/`kolicina`/values
+
+' Visual grouping
+Offers -down-> Contracts
+Invoices -down-> (performed aggregation)
+
+@enduml
