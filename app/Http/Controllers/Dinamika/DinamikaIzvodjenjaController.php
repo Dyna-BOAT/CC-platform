@@ -125,6 +125,15 @@ class DinamikaIzvodjenjaController extends Controller
     }
 
     /**
+     * Index - redirect to projects list (placeholder)
+     */
+    public function index(Request $request)
+    {
+        // There is no global dinamika dashboard; redirect users to projects list
+        return redirect()->route('projects.index');
+    }
+
+    /**
      * Uif (!$this->canEdit()) {
 
      * Update an existing dinamika item

@@ -71,7 +71,7 @@
             @endif
 
             {{-- Dinamika izvođenja --}}
-            @php
+            <!-- @php
                 $canAccessDinamika = false;
 
                 // Direktori i admini uvek mogu
@@ -95,7 +95,7 @@
                 <a href="{{ route('dinamika.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     <i class="bi bi-calendar-check"></i> Dinamika izvođenja
                 </a><br />
-            @endif
+            @endif -->
 
             {{-- Nabavke --}}
             @if(Auth::user()->hasRole([
