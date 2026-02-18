@@ -56,21 +56,21 @@
                                     <p><strong>Folder za svu opštu, ugovornu, pravnu i finansijsku dokumentaciju projekta.</strong></p>
                                     <p class="text-muted">Obuhvata dokumenta koja važe tokom celog projekta, nezavisno od faze izvođenja.</p>
 
-                                    <ul>1.01 Prijave</ul>
+                                    <ul><li>1.01 Prijave</li></ul>
                                     <hr>
-                                    <ul>1.02 Rešenja</ul>
+                                    <ul><li>1.02 Rešenja</li></ul>
                                     <hr>
-                                    <ul>1.03 Imenovanja</ul>
+                                    <ul><li>1.03 Imenovanja</li></ul>
                                     <hr>
-                                    <ul>1.04 Ugovori</ul>
+                                    <ul><li>1.04 Ugovori</li></ul>
                                     <hr>
-                                    <ul>1.05 Primopredaja</ul>
+                                    <ul><li>1.05 Primopredaja</li></ul>
                                     <hr>
-                                    <ul>1.06 Dozvole</ul>
+                                    <ul><li>1.06 Dozvole</li></ul>
                                     <hr>
-                                    <ul>1.07 QMS</ul>
+                                    <ul><li>1.07 QMS</li></ul>
                                     <hr>
-                                    <ul>1.08 OLGK</ul>
+                                    <ul><li>1.08 OLGK</li></ul>
                                     <hr>
                                     <ul>
                                         <p><b>Napomena:</b>Rukovodioci radova na gradilištu da najkasnije do 25. u mesecu, za tekući mesec, postave Građevinske knjige na SC portal.</p>
@@ -81,13 +81,13 @@
                                         <p>Klikom na dugme „Dodaj dokument“ izvršiti upload Građevinskih knjiga.</p>
                                     </ul>
                                     <hr>
-                                    <ul>1.09 Situacije</ul>
+                                    <ul><li>1.09 Situacije</li></ul>
                                     <hr>
-                                    <ul>1.10 Ponude</ul>
+                                    <ul><li>1.10 Ponude</li></ul>
                                     <hr>
-                                    <ul>1.11 Otpremnice materijala _ Prebaciti iz Administracije u Nabavke </ul>
+                                    <ul><li>1.11 Otpremnice materijala _ Prebaciti iz Administracije u Nabavke</li></ul>
                                     <hr>
-                                    <ul>1.12 Računi</ul>
+                                    <ul><li>1.12 Računi</li></ul>
                                 </div>
                             </div>
                         </div>
@@ -142,27 +142,27 @@
                                     <p>Od idejnog rešenja do izvedenog stanja.</p>
                                     <p class="text-muted">Svaka faza ima jasno definisan podfolder radi kontrole verzija i izmena.</p>
 
-                                    <ul>3.01 PGD</ul>
+                                    <ul><li>3.01 PGD</li></ul>
                                     <hr>
-                                    <ul>3.02 Tender</ul>
+                                    <ul><li>3.02 Tender</li></ul>
                                     <hr>
-                                    <ul>3.03 Tehnička dok</ul>
+                                    <ul><li>3.03 Tehnička dok</li></ul>
                                     <hr>
-                                    <ul>3.04 PZI</ul>
+                                    <ul><li>3.04 PZI</li></ul>
                                     <hr>
-                                    <ul>3.05 Izvođenje</ul>
+                                    <ul><li>3.05 Izvođenje</li></ul>
                                     <hr>
-                                    <ul>3.06 Izmene</ul>
+                                    <ul><li>3.06 Izmene</li></ul>
                                     <hr>
-                                    <ul>3.07 PIO</ul>
+                                    <ul><li>3.07 PIO</li></ul>
                                     <hr>
-                                    <ul>3.08 Elaborati</ul>
+                                    <ul><li>3.08 Elaborati</li></ul>
                                     <hr>
-                                    <ul>3.09 3D modeli</ul>
+                                    <ul><li>3.09 3D modeli</li></ul>
                                     <hr>
-                                    <ul>3.10 IDP</ul>
+                                    <ul><li>3.10 IDP</li></ul>
                                     <hr>
-                                    <ul>3.11 Uslovi javnih institucija</ul>
+                                    <ul><li>3.11 Uslovi javnih institucija</li></ul>
                                 </div>
                             </div>
                         </div>
@@ -179,31 +179,31 @@
                                     <p><strong>Folder za dokumentaciju nastalu tokom realizacije radova na gradilištu.</strong></p>
                                     <p class="text-muted">Obuhvata tehničku, organizacionu, finansijsku i izveštajnu dokumentaciju izvođenja.</p>
 
-                                    <ul>4.01 OLGK kooperanata</ul>
+                                    <ul><li>4.01 OLGK kooperanata</li></ul>
                                     <hr>
-                                    <ul>4.02 Računi kooperanata</ul>
+                                    <ul><li>4.02 Računi kooperanata</li></ul>
                                     <hr>
-                                    <ul>4.03 Situacije kooperanata</ul>
+                                    <ul><li>4.03 Situacije kooperanata</li></ul>
                                     <hr>
-                                    <ul>4.04 Upravljanje otpadom</ul>
+                                    <ul><li>4.04 Upravljanje otpadom</li></ul>
                                     <hr>
-                                    <ul>4.05 Upravljanje kvalitetom</ul>
+                                    <ul><li>4.05 Upravljanje kvalitetom</li></ul>
                                     <hr>
-                                    <ul>4.05.01 Ček liste</ul>
+                                    <ul><li>4.05.01 Ček liste</li></ul>
                                     <hr>
-                                    <ul>4.05.01 NCR</ul>
+                                    <ul><li>4.05.01 NCR</li></ul>
                                     <hr>
-                                    <ul>4.06 Nabavka</ul>
+                                    <ul><li>4.06 Nabavka</li></ul>
                                     <hr>
-                                    <ul>4.07 Dinamički planovi</ul>
+                                    <ul><li>4.07 Dinamički planovi</li></ul>
                                     <hr>
-                                    <ul>4.08 Izveštavanje</ul>
+                                    <ul><li>4.08 Izveštavanje</li></ul>
                                     <hr>
-                                    <ul>4.08.01 Dnevni izveštaji</ul>
+                                    <ul><li>4.08.01 Dnevni izveštaji</li></ul>
                                     <hr>
-                                    <ul>4.08.02 Nedeljni izveštaji</ul>
+                                    <ul><li>4.08.02 Nedeljni izveštaji</li></ul>
                                     <hr>
-                                    <ul>4.09 Fotodokumentacija</ul>
+                                    <ul><li>4.09 Fotodokumentacija</li></ul>
 
                                     <!-- Šabloni i obrasci za preuzimanje (izvođenje) -->
                                     <div class="mt-4">
@@ -338,25 +338,25 @@
                                     <p><strong>Folder za dokumentaciju iz oblasti bezbednosti i zdravlja na radu.</strong></p>
                                     <p class="text-muted">Sadrži planove, prijave, izveštaje, nalaze i zapisnike inspekcija.</p>
 
-                                    <ul>5.01 PPM</ul>
+                                    <ul><li>5.01 PPM</li></ul>
                                     <hr>
-                                    <ul>5.02 Elaborat</ul>
+                                    <ul><li>5.02 Elaborat</li></ul>
                                     <hr>
-                                    <ul>5.03 Prijava radova</ul>
+                                    <ul><li>5.03 Prijava radova</li></ul>
                                     <hr>
-                                    <ul>5.04 Stručni nalazi</ul>
+                                    <ul><li>5.04 Stručni nalazi</li></ul>
                                     <hr>
-                                    <ul>5.05 SC Dokumentacija</ul>
+                                    <ul><li>5.05 SC Dokumentacija</li></ul>
                                     <hr>
-                                    <ul>5.06 Plan BZnR</ul>
+                                    <ul><li>5.06 Plan BZnR</li></ul>
                                     <hr>
-                                    <ul>5.07 Izveštaji</ul>
+                                    <ul><li>5.07 Izveštaji</li></ul>
                                     <hr>
-                                    <ul>5.08 Inspekcijski nadzor</ul>
+                                    <ul><li>5.08 Inspekcijski nadzor</li></ul>
                                     <hr>
-                                    <ul>5.09 Podizvođači</ul>
+                                    <ul><li>5.09 Podizvođači</li></ul>
                                     <hr>
-                                    <ul>5.10 Nedeljni izveštaj</ul>
+                                    <ul><li>5.10 Nedeljni izveštaj</li></ul>
                                 </div>
                             </div>
                         </div>
