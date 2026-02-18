@@ -793,16 +793,27 @@ class PlanUgovaranjaController extends Controller
 
         // Dodaj procenat izvedenih radova i dinamika verzije za svaki plan item
         foreach ($planItems as $item) {
-            // Pronađi situacije za ovu grupu radova
-            $situacije = \App\Models\SituacijaUlazna::where('project_id', $project->id)
+            // Izračun procenata izvedenih radova zasnovan na ukupnoj ugovorenoj vrednosti stavke.
+            // Skupljamo sumu 'vrednost' iz SituacijaIzlazna za odgovarajuću grupu radova
+            // i delimo sa `vrednost_radova` iz plana ugovaranja.
+            $situacijeVrednost = \App\Models\SituacijaIzlazna::where('project_id', $project->id)
                 ->where('grupa_radova_id', $item->grupa_radova_id)
-                ->get();
-            
-            // Izračunaj ukupan procenat (zbir svih procenata iz situacija)
-            $ukupanProcenat = $situacije->sum('procenat_izvedenih_radova');
-            
+                ->sum('vrednost');
+
+            $planVrednost = (float) ($item->vrednost_radova ?? 0);
+
+            if ($planVrednost > 0) {
+                $procenat = ($situacijeVrednost / $planVrednost) * 100.0;
+            } else {
+                // Fallback: ako nema ugovorene vrednosti, pogodnije je koristiti brojčani procenat iz situacija
+                $situacije = \App\Models\SituacijaUlazna::where('project_id', $project->id)
+                    ->where('grupa_radova_id', $item->grupa_radova_id)
+                    ->get();
+                $procenat = $situacije->sum('procenat_izvedenih_radova');
+            }
+
             // Ograniči na 100%
-            $item->procenat_izvedeno = min($ukupanProcenat, 100);
+            $item->procenat_izvedeno = min($procenat, 100);
             
             // Dodaj poslednju importovanu verziju (planirani datumi) i realnu verziju
             $poslednjaImportovanaVerzija = \App\Models\DinamikaIzvodjenja::where('plan_ugovaranja_id', $item->id)
