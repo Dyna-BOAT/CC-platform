@@ -49,7 +49,7 @@
                         </div>
                         <div class="text-muted small">Unesite nove stavke u poslednjem redu nakon što kliknete "Dodaj novu stavku"</div>
                     </div>
-                    <form method="GET" action="{{ route('plan.nabavka.index') }}" class="mb-3">
+                    <form method="GET" action="{{ route('plan-nabavka.project.show', $projectId) }}" class="mb-3">
                         <div class="row g-2">
                             <div class="col-auto">
                                 <input type="text" name="grupa" value="{{ request('grupa') }}" class="form-control form-control-sm" placeholder="Grupa radova">
@@ -58,13 +58,13 @@
                                 <select name="status" class="form-select form-select-sm">
                                     <option value="">Svi statusi</option>
                                     <option value="Planirano" {{ request('status')=='Planirano' ? 'selected' : '' }}>Planirano</option>
-                                    <option value="podizvodjac ugovoreno" {{ request('status')=='podizvodjac ugovoreno' ? 'selected' : '' }}>Podizvođač - Ugovoreno</option>
+                                    <option value="Podizvodjac ugovoreno" {{ request('status')=='podizvodjac ugovoreno' ? 'selected' : '' }}>Podizvođač - Ugovoreno</option>
                                     <!-- dodaj ostale statuse koje koristiš -->
                                 </select>
                             </div>
                             <div class="col-auto">
                                 <button class="btn btn-sm btn-primary">Filtriraj</button>
-                                <a href="{{ route('plan.nabavka.index') }}" class="btn btn-sm btn-secondary">Reset</a>
+                                <a href="{{ route('plan-nabavka.project.show', $projectId) }}" class="btn btn-sm btn-secondary">Reset</a>
                             </div>
                         </div>
                     </form>
