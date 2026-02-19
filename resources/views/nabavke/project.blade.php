@@ -49,6 +49,10 @@
                     </select>
                 </div>
                 <div class="col-auto">
+                    <label class="form-label small mb-0">Datum isporuke:</label>
+                    <input type="date" name="datum_isporuke" value="{{ request('datum_isporuke') }}" class="form-control form-control-sm">
+                </div>
+                <div class="col-auto">
                     <button class="btn btn-sm btn-primary">Filtriraj</button>
                     <a href="{{ route('plan-nabavka.project.show', $projectId) }}" class="btn btn-sm btn-secondary">Reset</a>
                 </div>
