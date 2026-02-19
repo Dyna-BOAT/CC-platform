@@ -49,8 +49,12 @@
                     </select>
                 </div>
                 <div class="col-auto">
-                    <label class="form-label small mb-0">Datum isporuke:</label>
-                    <input type="date" name="datum_isporuke" value="{{ request('datum_isporuke') }}" class="form-control form-control-sm">
+                    <label class="form-label small mb-0">Datum isporuke od:</label>
+                    <input type="date" name="datum_isporuke_od" value="{{ request('datum_isporuke_od') }}" class="form-control form-control-sm">
+                </div>
+                <div class="col-auto">
+                    <label class="form-label small mb-0">Datum isporuke do:</label>
+                    <input type="date" name="datum_isporuke_do" value="{{ request('datum_isporuke_do') }}" class="form-control form-control-sm">
                 </div>
                 <div class="col-auto">
                     <button class="btn btn-sm btn-primary">Filtriraj</button>
