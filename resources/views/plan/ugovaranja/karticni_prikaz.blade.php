@@ -184,7 +184,7 @@
                                                     <input type="hidden" name="type" value="ponuda">
                                                     <div class="mb-2">
                                                         <label class="form-label mb-1"><small>Vrednost ponude</small></label>
-                                                        <select name="currency" class="form-select form-select-sm mb-1" style="width:auto;">
+                                                        <select name="currency_ponuda" class="form-select form-select-sm mb-1" style="width:auto;">
                                                             <option value="RSD" {{ $item->ponuda_currency == 'RSD' ? 'selected' : '' }}>RSD</option>
                                                             <option value="EUR" {{ $item->ponuda_currency == 'EUR' ? 'selected' : '' }}>EUR</option>
                                                         </select>
@@ -264,11 +264,15 @@
                                                         @csrf
                                                         <input type="hidden" name="type" value="odobrena_ponuda">
                                                         <div class="mb-2">
-                                                            <label class="form-label mb-1"><small>Vrednost odobrene ponude (RSD)</small></label>
+                                                            <label class="form-label mb-1"><small>Vrednost odobrene ponude</small></label>
+                                                            <select name="currency_ponuda" class="form-select form-select-sm mb-1" style="width:auto;">
+                                                                <option value="RSD" {{ $item->ponuda_currency == 'RSD' ? 'selected' : '' }}>RSD</option>
+                                                                <option value="EUR" {{ $item->ponuda_currency == 'EUR' ? 'selected' : '' }}>EUR</option>
+                                                            </select>
                                                             <input type="number" step="0.01" name="value" class="form-control form-control-sm" placeholder="npr. 1500000.00" value="{{ $item->vrednost_radova }}">
                                                         </div>
                                                         <div class="input-group">
-                                                            <input type="file" name="document" class="form-control" required>
+                                                            <input type="file" name="documents[]" class="form-control" multiple required>
                                                             <button type="submit" class="btn btn-primary">Upload</button>
                                                         </div>
                                                     </form>
@@ -343,11 +347,11 @@
                                         <div class="modal-body">
                                             <div class="mb-3">
                                                 <label>Odobrena ponuda</label>
-                                                <input type="file" name="odobrena_ponuda" class="form-control">
+                                                <input type="file" name="odobrena_ponuda[]" class="form-control" multiple>
                                             </div>
                                             <div class="mb-3">
                                                 <label>Analiza</label>
-                                                <input type="file" name="analiza" class="form-control">
+                                                <input type="file" name="analiza[]" class="form-control" multiple>
                                             </div>
                                         </div>
                                         <div class="modal-footer">

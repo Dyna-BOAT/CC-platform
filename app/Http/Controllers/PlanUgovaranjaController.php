@@ -22,7 +22,7 @@ class PlanUgovaranjaController extends Controller
     public function uploadFiles(Request $request, PlanUgovaranja $plan)
     {
         $googleAuthController = new GoogleAuthController();
-        
+
         if ($request->hasFile('odobrena_ponuda')) {
             $file = $request->file('odobrena_ponuda');
             if ($file instanceof \Illuminate\Http\UploadedFile) {
@@ -37,7 +37,7 @@ class PlanUgovaranjaController extends Controller
                     null,
                     '1.0 Administracija/1.10 Ponude/1.10.1 Odobrene ponude/Podizvođači'
                 );
-                
+
                 // Izvlači ID iz Google Drive objekta ako je objekat
                 $googleFileId = is_object($ugovor) ? $ugovor->id : $ugovor;
                 $plan->files()->updateOrCreate(
@@ -61,7 +61,7 @@ class PlanUgovaranjaController extends Controller
                     null,
                     '1.0 Administracija/1.10 Ponude/1.10.3 Analiza ponuda/Podizvođači'
                 );
-                
+
                 // Izvlači ID iz Google Drive povratne vrednosti (array | object | string)
                 if (is_array($analiza)) {
                     $googleFileId = $analiza['id'] ?? null;
@@ -188,7 +188,7 @@ class PlanUgovaranjaController extends Controller
                 ->orderBy('created_at', 'desc')
                 ->get();
 
-            $missingItems = $missingHistory->map(function($h) {
+            $missingItems = $missingHistory->map(function ($h) {
                 $plan = PlanUgovaranja::find($h->plan_ugovaranja_id);
                 return [
                     'plan_id' => $h->plan_ugovaranja_id,
@@ -236,7 +236,7 @@ class PlanUgovaranjaController extends Controller
             $planIds = $dinRows->pluck('plan_ugovaranja_id')->filter()->unique()->values()->all();
             $sifras = $dinRows->pluck('sifra')->filter()->unique()->values()->all();
 
-            $planQuery->where(function($q) use ($planIds, $sifras) {
+            $planQuery->where(function ($q) use ($planIds, $sifras) {
                 if (!empty($planIds)) {
                     $q->whereIn('id', $planIds);
                 }
@@ -453,10 +453,10 @@ class PlanUgovaranjaController extends Controller
                     'has_file' => 'YES'
                 ]);
             }
-            
+
             // Ako postoji plan_id, update postojećeg plana; inače preskačemo jer nema dovoljno podataka
             $planId = $itemData['plan_id'] ?? null;
-            
+
             // Za update postojećeg plana, plan_id mora postojati
             if (is_null($planId)) {
                 // Za novi plan, mora postojati grupa_radova
@@ -475,7 +475,7 @@ class PlanUgovaranjaController extends Controller
                     $oldKooperant = $plan->kooperant;
                     $plan->update($itemData);
                     $newKooperant = $plan->kooperant;
-                    
+
                     if ($oldKooperant != $newKooperant) {
                         try {
                             $project = Project::find($projectId);
@@ -531,7 +531,7 @@ class PlanUgovaranjaController extends Controller
                 if (!auth()->user()->hasAnyRole(['Rukovodilac pravne službe', 'admin'])) {
                     return redirect()->back()->with('error', 'Nemate dozvolu za upload ovog dokumenta!');
                 }
-                
+
                 $timestamp = now()->format('Ymd_His');
                 $fileName = $timestamp . '_' . $ugovorFile->getClientOriginalName();
 
@@ -559,13 +559,13 @@ class PlanUgovaranjaController extends Controller
                     if ($kooperantName) {
                         // Pokušaj pronaći partnera - prvo tačno poklapanje, zatim LIKE
                         $partner = PoslovniPartner::where('naziv', $kooperantName)->first();
-                        
+
                         if (!$partner) {
                             // Ako nema tačnog poklapanja, pokušaj LIKE pretragu
                             $partner = PoslovniPartner::where('naziv', 'like', "%{$kooperantName}%")->first();
                         }
-                        
-                            if ($partner) {
+
+                        if ($partner) {
                             $ugovorRecord = UgovorPodizvodjac::updateOrCreate(
                                 [
                                     'plan_ugovaranja_id' => $plan->id,
@@ -658,93 +658,162 @@ class PlanUgovaranjaController extends Controller
         return response()->json(['success' => true]);
     }
 
+    // Upload odobrene ponude, analiza ponuda i ponuda (ulazna) - svi fajlovi se čuvaju u PlanUgovaranjaFile tabeli sa tipom koji razlikuje kategoriju dokumenta
     public function uploadDocument(Request $request, $planId)
     {
         $request->validate([
-            'document' => 'required|file|max:51200', // 50MB max
             'type' => 'required|in:ponuda,odobrena_ponuda,analiza'
         ]);
 
         $plan = PlanUgovaranja::findOrFail($planId);
-        $file = $request->file('document');
-        
-        // Generate unique filename
-        $timestamp = now()->format('Ymd_His');
-        $originalName = $file->getClientOriginalName();
-        $filename = $timestamp . '_' . $originalName;
-        
-        // Upload to Google Drive - različite putanje za različite tipove dokumenata
+
+        // prikupi fajlove iz više mogućih input imena (documents[], odobrena_ponuda[], document)
+        $files = [];
+        if ($request->hasFile('documents')) {
+            $files = $request->file('documents');
+        } elseif ($request->hasFile('odobrena_ponuda')) {
+            $tmp = $request->file('odobrena_ponuda');
+            $files = is_array($tmp) ? $tmp : [$tmp];
+        } elseif ($request->hasFile('document')) {
+            $tmp = $request->file('document');
+            $files = is_array($tmp) ? $tmp : [$tmp];
+        } else {
+            return redirect()->back()->with('error', 'Nije poslat nijedan fajl za upload.');
+        }
+
+        $currency = $request->input('currency_ponuda', 'EUR');
+        $value = $request->input('value', null);
+
         $googleAuthController = new GoogleAuthController();
-        
-        // Odredi putanju upload-a na osnovu tipa dokumenta
-        $uploadPath = match($request->type) {
+
+        $uploadPath = match ($request->type) {
             'ponuda' => '1.0 Administracija/1.10 Ponude/1.10.2 Ulazne ponude/Podizvođači',
             'odobrena_ponuda' => '1.0 Administracija/1.10 Ponude/1.10.1 Odobrene ponude/Podizvođači',
             'analiza' => '1.0 Administracija/1.10 Ponude/1.10.3 Analiza ponuda/Podizvođači',
             default => '1.0 Administracija/1.04 Ugovori/Podizvođači'
         };
-        
-        $driveFile = $googleAuthController->upload(
-            Project::find($plan->project_id),
-            new Request(),
-            $file,
-            $filename,
-            null,
-            $uploadPath
-        );
-        
-        // Extract Google Drive ID from return value (array | object | string)
-        if (is_array($driveFile)) {
-            $googleFileId = $driveFile['id'] ?? null;
-        } elseif (is_object($driveFile)) {
-            $googleFileId = $driveFile->id ?? null;
-        } else {
-            $googleFileId = $driveFile;
-        }
-        
-        // Create or update database record (samo jedan fajl za odobrena_ponuda)
-        if ($request->type === 'odobrena_ponuda') {
-            \App\Models\PlanUgovaranjaFile::updateOrCreate(
-                [
-                    'plan_ugovaranja_id' => $planId,
-                    'type' => $request->type
-                ],
-                [
-                    'filename' => $originalName,
-                    'google_file_id' => $googleFileId,
-                    'value' => $request->value
-                ]
+
+        foreach ($files as $file) {
+            if (!($file instanceof \Illuminate\Http\UploadedFile)) continue;
+
+            $timestamp = now()->format('Ymd_His');
+            $originalName = $file->getClientOriginalName();
+            $filename = $timestamp . '_' . $originalName;
+
+            $driveRes = $googleAuthController->upload(
+                Project::find($plan->project_id),
+                new Request(),
+                $file,
+                $filename,
+                null,
+                $uploadPath
             );
-        } else {
-            // Za ponuda i analiza može biti više fajlova
+
+            if (is_array($driveRes)) {
+                $googleFileId = $driveRes['id'] ?? null;
+            } elseif (is_object($driveRes)) {
+                $googleFileId = $driveRes->id ?? null;
+            } else {
+                $googleFileId = $driveRes;
+            }
+
+            // kreiraj zapis po fajlu (odobrena_ponuda više fajlova dozvoljeno)
             \App\Models\PlanUgovaranjaFile::create([
                 'plan_ugovaranja_id' => $planId,
                 'type' => $request->type,
                 'filename' => $originalName,
                 'google_file_id' => $googleFileId,
-                'value' => $request->value
+                'value' => $value,
+                'currency' => $request->type === 'ponuda' || $request->type === 'odobrena_ponuda' ? $currency : null,
             ]);
         }
 
-        return redirect()->back()->with('success', 'Dokument je uspešno uploadovan na Google Drive!');
+        return redirect()->back()->with('success', 'Dokument(i) su uspešno uploadovani na Google Drive!');
     }
+    // public function uploadDocument(Request $request, $planId)
+    // {
+    //     $request->validate([
+    //         'document' => 'required|file|max:51200', // 50MB max
+    //         'type' => 'required|in:ponuda,odobrena_ponuda,analiza'
+    //     ]);
+
+    //     $plan = PlanUgovaranja::findOrFail($planId);
+    //     $file = $request->file('document');
+
+
+    //     $timestamp = now()->format('Ymd_His');
+    //     $originalName = $file->getClientOriginalName();
+    //     $filename = $timestamp . '_' . $originalName;
+
+
+    //     $googleAuthController = new GoogleAuthController();
+
+
+    //     $uploadPath = match($request->type) {
+    //         'ponuda' => '1.0 Administracija/1.10 Ponude/1.10.2 Ulazne ponude/Podizvođači',
+    //         'odobrena_ponuda' => '1.0 Administracija/1.10 Ponude/1.10.1 Odobrene ponude/Podizvođači',
+    //         'analiza' => '1.0 Administracija/1.10 Ponude/1.10.3 Analiza ponuda/Podizvođači',
+    //         default => '1.0 Administracija/1.04 Ugovori/Podizvođači'
+    //     };
+
+    //     $driveFile = $googleAuthController->upload(
+    //         Project::find($plan->project_id),
+    //         new Request(),
+    //         $file,
+    //         $filename,
+    //         null,
+    //         $uploadPath
+    //     );
+
+    //      if (is_array($driveFile)) {
+    //         $googleFileId = $driveFile['id'] ?? null;
+    //     } elseif (is_object($driveFile)) {
+    //         $googleFileId = $driveFile->id ?? null;
+    //     } else {
+    //         $googleFileId = $driveFile;
+    //     }
+
+    //      if ($request->type === 'odobrena_ponuda') {
+    //         \App\Models\PlanUgovaranjaFile::updateOrCreate(
+    //             [
+    //                 'plan_ugovaranja_id' => $planId,
+    //                 'type' => $request->type
+    //             ],
+    //             [
+    //                 'filename' => $originalName,
+    //                 'google_file_id' => $googleFileId,
+    //                 'value' => $request->value
+    //             ]
+    //         );
+    //     } else {
+    //          \App\Models\PlanUgovaranjaFile::create([
+    //             'plan_ugovaranja_id' => $planId,
+    //             'type' => $request->type,
+    //             'filename' => $originalName,
+    //             'google_file_id' => $googleFileId,
+    //             'value' => $request->value
+    //         ]);
+    //     }
+
+    //     return redirect()->back()->with('success', 'Dokument je uspešno uploadovan na Google Drive!');
+    // }
 
     public function downloadDocument($fileId)
     {
         $file = \App\Models\PlanUgovaranjaFile::findOrFail($fileId);
-        
+
         // Redirect to Google Drive view link
         if ($file->google_file_id) {
             return redirect()->away('https://drive.google.com/file/d/' . $file->google_file_id . '/view');
         }
-        
+
         return redirect()->back()->with('error', 'Fajl nije pronađen na Google Drive!');
     }
 
     public function deleteDocument($fileId)
     {
         $file = \App\Models\PlanUgovaranjaFile::findOrFail($fileId);
-        
+
         // Delete from Google Drive
         if ($file->google_file_id) {
             try {
@@ -756,7 +825,7 @@ class PlanUgovaranjaController extends Controller
                 \Log::error('Google Drive delete failed: ' . $e->getMessage());
             }
         }
-        
+
         // Delete database record
         $file->delete();
 
@@ -769,7 +838,7 @@ class PlanUgovaranjaController extends Controller
     public function timelineHistory($planId)
     {
         $plan = PlanUgovaranja::with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova'])->findOrFail($planId);
-        
+
         // Dobij sve izmene sortirane po vremenu kreiranja (od najstarije do najnovije)
         $history = $plan->history()->orderBy('created_at', 'asc')->get();
 
@@ -783,7 +852,7 @@ class PlanUgovaranjaController extends Controller
     {
         // Dobavi ugovor investitora za bazne datume
         $ugovor = $project->ugovorInvestitora()->first();
-        
+
         $planItems = PlanUgovaranja::with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'history'])
             ->where('project_id', $project->id)
             ->whereNotNull('pocetak_ir')
@@ -814,7 +883,7 @@ class PlanUgovaranjaController extends Controller
 
             // Ograniči na 100%
             $item->procenat_izvedeno = min($procenat, 100);
-            
+
             // Dodaj poslednju importovanu verziju (planirani datumi) i realnu verziju
             $poslednjaImportovanaVerzija = \App\Models\DinamikaIzvodjenja::where('plan_ugovaranja_id', $item->id)
                 ->whereNotNull('import_file_name') // Samo importovane verzije
@@ -822,7 +891,7 @@ class PlanUgovaranjaController extends Controller
                 ->whereNotNull('kraj_ir')
                 ->orderBy('verzija_br', 'desc')
                 ->first();
-            
+
             $item->planirana_verzija = null;
             if ($poslednjaImportovanaVerzija) {
                 $item->planirana_verzija = [
@@ -832,7 +901,7 @@ class PlanUgovaranjaController extends Controller
                     'import_file_name' => $poslednjaImportovanaVerzija->import_file_name,
                 ];
             }
-            
+
             // Dodaj realnu verziju (poslednja potvrđena verzija sa realnim datumima)
             $realnaVerzija = \App\Models\DinamikaIzvodjenja::where('plan_ugovaranja_id', $item->id)
                 ->where('status_verzije', 'confirmed')
@@ -840,7 +909,7 @@ class PlanUgovaranjaController extends Controller
                 ->whereNotNull('realni_kraj')
                 ->orderBy('verzija_br', 'desc')
                 ->first();
-            
+
             $item->realna_verzija = null;
             if ($realnaVerzija) {
                 $item->realna_verzija = [
@@ -877,7 +946,7 @@ class PlanUgovaranjaController extends Controller
                 if (!$minDate || $planPocetak < $minDate) $minDate = $planPocetak;
                 if (!$maxDate || $planKraj > $maxDate) $maxDate = $planKraj;
             }
-            
+
             // Proveri realnu verziju
             if ($item->realna_verzija) {
                 $realniPocetak = \Carbon\Carbon::parse($item->realna_verzija['realni_pocetak']);
@@ -896,7 +965,7 @@ class PlanUgovaranjaController extends Controller
     public function analizaPokrivanja(Project $project)
     {
         $ugovor = $project->ugovorInvestitora()->with(['grupeRadova', 'poslovniPartner'])->first();
-        
+
         if (!$ugovor) {
             return redirect()->back()->with('error', 'Projekat nema ugovor sa investitorom.');
         }
