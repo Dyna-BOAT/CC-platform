@@ -45,7 +45,7 @@
                 @php
                     $partners = \App\Models\PoslovniPartner::whereIn('tip', ['dobavljac','podizvodjac'])->orderBy('naziv')->get();
                 @endphp
-                <div class="table-scroll-wrapper w-100">
+                <div class="table w-100">
                     <div class="d-flex justify-content-between align-items-center mb-2">
                         <div>
                             <button type="button" id="toggleNewPlanRow" class="btn btn-sm btn-outline-primary">Dodaj novu stavku</button>
