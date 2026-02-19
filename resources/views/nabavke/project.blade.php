@@ -92,7 +92,7 @@
                                 </td>
                                 <td>
                                     <select name="plans[{{ $plan->id }}][status]" class="form-control">
-                                        @foreach(['Poruceno','Planirano','Isporuceno','Otkazano'] as $status)
+                                        @foreach(['Poruceno','Planirano','Isporuceno','Otkazano', 'podizvodjac'] as $status)
                                         <option value="{{ $status }}" {{ $plan->status == $status ? 'selected' : '' }}>{{ $status }}</option>
                                         @endforeach
                                     </select>
