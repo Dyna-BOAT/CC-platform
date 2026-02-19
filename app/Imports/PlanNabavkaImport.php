@@ -59,9 +59,10 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow
         if (!$value) return null;
 
         // uklanja sve razmake, zamena zareza i tačke
-        $clean = str_replace(['.', ','], ['', '.'], $value);
+        // $clean = str_replace(['.', ','], ['', '.'], $value);
 
-        return (float) $clean;
+        // return (float) $clean;
+        return (float) $value;
     }
 
     public function model(array $row)
