@@ -39,7 +39,7 @@ class PlanNabavkaController extends Controller
             $query->where('grupa_radova', 'like', '%' . $request->input('grupa') . '%');
         }
         if ($request->filled('datum_isporuke')) {
-             $query->whereDate('datum_isporuke', $request->input('datum_isporuke'));
+             $query->whereDate('datum_isporuke', '>=', $request->input('datum_isporuke'));
         }
 
         // Optional filter: status (exact match)
