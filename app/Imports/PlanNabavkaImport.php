@@ -62,7 +62,7 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow
         // $clean = str_replace(['.', ','], ['', '.'], $value);
 
         // return (float) $clean;
-        return (float) $value;
+        return $value;
     }
 
     public function model(array $row)
