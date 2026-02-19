@@ -142,7 +142,7 @@
             </div>
         </td>
         <td>
-            <small>Nominovani Kooperant</small>
+            <small>Odobren Kooperant</small>
             <div>
                 <input type="text"
                     name="items[{{ $index }}][kooperant]"
