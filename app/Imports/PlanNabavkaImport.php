@@ -58,25 +58,66 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow
     {
         if ($value === null || $value === '') return null;
 
-        // Ako je već broj, samo cast-uj
         if (is_int($value) || is_float($value)) {
             return (float) $value;
         }
 
         $s = trim((string) $value);
-        // ukloni uobičajene razmake i NBSP
-        $s = str_replace(["\xc2\xa0", ' '], '', $s);
+        $s = str_replace(["\xc2\xa0", ' '], '', $s); // remove NBSP and spaces
 
-        // Ako sadrži i tačku i zarez, pretpostavimo da je tačka separator hiljada, zarez decimalni
-        if (strpos($s, ',') !== false && strpos($s, '.') !== false) {
-            $s = str_replace('.', '', $s); // ukloni thousands separator
-            $s = str_replace(',', '.', $s); // decimalni
-        } else {
-            // inače zarez tretiraj kao decimalnu tačku
-            $s = str_replace(',', '.', $s);
+        $hasComma = strpos($s, ',') !== false;
+        $hasDot = strpos($s, '.') !== false;
+
+        if ($hasComma && $hasDot) {
+            // decide by last separator position
+            $lastComma = strrpos($s, ',');
+            $lastDot = strrpos($s, '.');
+
+            if ($lastDot > $lastComma) {
+                // dot is decimal -> remove commas (thousands)
+                $s = str_replace(',', '', $s);
+            } else {
+                // comma is decimal -> remove dots (thousands) and replace comma with dot
+                $s = str_replace('.', '', $s);
+                $s = str_replace(',', '.', $s);
+            }
+        } elseif ($hasComma || $hasDot) {
+            $sep = $hasComma ? ',' : '.';
+            $count = substr_count($s, $sep);
+
+            if ($count > 1) {
+                // multiple occurrences -> thousands separators, remove all
+                $s = str_replace($sep, '', $s);
+            } else {
+                // single occurrence -> inspect part after last sep
+                $lastPos = strrpos($s, $sep);
+                $after = substr($s, $lastPos + 1);
+                $afterLen = strlen($after);
+
+                if ($afterLen === 2) {
+                    // very likely decimal (e.g. 594.70 or 594,70)
+                    if ($sep === ',') $s = str_replace(',', '.', $s);
+                } elseif ($afterLen === 3) {
+                    // ambiguous: treat as thousands if digits before are more than 3
+                    $before = substr($s, 0, $lastPos);
+                    $digitsBefore = preg_replace('/\D/', '', $before);
+                    if (strlen($digitsBefore) > 3) {
+                        $s = str_replace($sep, '', $s);
+                    } else {
+                        if ($sep === ',') $s = str_replace(',', '.', $s);
+                    }
+                } else {
+                    // other lengths: if shorter than 3 -> decimal, else thousands
+                    if ($afterLen < 3) {
+                        if ($sep === ',') $s = str_replace(',', '.', $s);
+                    } else {
+                        $s = str_replace($sep, '', $s);
+                    }
+                }
+            }
         }
 
-        // ostavi samo cifre, tačku i minus
+        // keep only digits, dot and minus
         $s = preg_replace('/[^0-9\.\-]/', '', $s);
 
         if ($s === '' || $s === '.' || $s === '-') return null;
