@@ -268,6 +268,7 @@ td{
 td, th {
     min-width: 150px;
     white-space: nowrap;
+    padding: 0 !important;
 }
 .table th:first-child,
 .table td:first-child {
