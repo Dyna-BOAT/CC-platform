@@ -36,9 +36,6 @@
 
     <div class="tab-content">
         <div class="tab-pane fade show active" id="osnovno" role="tabpanel" aria-labelledby="tab-osnovno">
-
-           
-
             <form method="POST" action="{{ route('plan_nabavkas.update', $projectId) }}">
                 @csrf
                 @method('PUT')
@@ -52,7 +49,25 @@
                         </div>
                         <div class="text-muted small">Unesite nove stavke u poslednjem redu nakon što kliknete "Dodaj novu stavku"</div>
                     </div>
-
+                    <form method="GET" action="{{ route('plan.nabavka.index') }}" class="mb-3">
+                        <div class="row g-2">
+                            <div class="col-auto">
+                                <input type="text" name="grupa" value="{{ request('grupa') }}" class="form-control form-control-sm" placeholder="Grupa radova">
+                            </div>
+                            <div class="col-auto">
+                                <select name="status" class="form-select form-select-sm">
+                                    <option value="">Svi statusi</option>
+                                    <option value="Planirano" {{ request('status')=='Planirano' ? 'selected' : '' }}>Planirano</option>
+                                    <option value="podizvodjac ugovoreno" {{ request('status')=='podizvodjac ugovoreno' ? 'selected' : '' }}>Podizvođač - Ugovoreno</option>
+                                    <!-- dodaj ostale statuse koje koristiš -->
+                                </select>
+                            </div>
+                            <div class="col-auto">
+                                <button class="btn btn-sm btn-primary">Filtriraj</button>
+                                <a href="{{ route('plan.nabavka.index') }}" class="btn btn-sm btn-secondary">Reset</a>
+                            </div>
+                        </div>
+                    </form>
                     <div class="table-scroll-wrapper w-100">
                     <table class="table table-bordered table-striped mb-0">
                         <thead>
@@ -124,7 +139,6 @@
                                 </td>
                             </tr>
                             @endforeach
-
                                 <tr class="table-success">
                                       <td><input type="text" name="new[grupa_radova]" class="form-control"></td>
                                       <td><input type="text" name="new[pozicija_predmera]" class="form-control"></td>

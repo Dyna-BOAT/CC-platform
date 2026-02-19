@@ -14,26 +14,40 @@ use Illuminate\Support\Facades\Storage;
 class PlanNabavkaController extends Controller
 {
 
-    public function showByProject($projectId)
+    public function showByProject(Request $request, $projectId)
     {
         $project = Project::findOrFail($projectId);
         // Do not load full rows here; the frontend will fetch minimal data for the first tab via AJAX
-        $plans = PlanNabavka::where('project_id', $projectId)
-        ->select([
-            'id',
-            'grupa_radova',
-            'pozicija',
-            'jedinica_mere',
-            'kolicina',
-            'datum_isporuke',
-            'datum_ugovaranja',
-            'status',
-            'napomena',
-            'poslovni_partner_id',
-        ])
-        ->with(['partner:id,name'])
-            // ->orderBy('pozicija')
-            ->paginate(10);
+        $query = PlanNabavka::where('project_id', $projectId)
+            ->select([
+                'id',
+                'grupa_radova',
+                'pozicija',
+                'jedinica_mere',
+                'kolicina',
+                'datum_isporuke',
+                'datum_ugovaranja',
+                'status',
+                'napomena',
+                'poslovni_partner_id',
+            ])
+            ->with(['partner:id,name']);
+        // ->orderBy('pozicija')
+        // ->paginate(10);
+        // Optional filter: grupa radova (partial match)
+        if ($request->filled('grupa')) {
+            $query->where('grupa_radova', 'like', '%' . $request->input('grupa') . '%');
+        }
+
+        // Optional filter: status (exact match)
+        if ($request->filled('status')) {
+            $query->where('status', $request->input('status'));
+        }
+
+        $plans = $query
+            ->orderBy('pozicija')
+            ->paginate(10)
+            ->appends($request->only(['grupa', 'status']));
 
         return view('nabavke.project', compact('plans', 'project', 'projectId'));
     }
@@ -94,7 +108,7 @@ class PlanNabavkaController extends Controller
         $request->validate([
             'file' => 'required|file',
         ]);
-        
+
         $file = $request->file('file');
         // dd($file);
 
@@ -113,7 +127,7 @@ class PlanNabavkaController extends Controller
 
         return back()->with('success', 'Fajl je importovan.');
     }
-    
+
     /**
      * Approve a plan item by assigning an already-approved offer to it and updating status.
      */
