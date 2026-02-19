@@ -56,13 +56,33 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow
     // Konverzija broja sa zarezom u float
     protected function parseNumber($value): ?float
     {
-        if (!$value) return null;
+        if ($value === null || $value === '') return null;
 
-        // uklanja sve razmake, zamena zareza i tačke
-        // $clean = str_replace(['.', ','], ['', '.'], $value);
+        // Ako je već broj, samo cast-uj
+        if (is_int($value) || is_float($value)) {
+            return (float) $value;
+        }
 
-        // return (float) $clean;
-        return $value;
+        $s = trim((string) $value);
+        // ukloni uobičajene razmake i NBSP
+        $s = str_replace(["\xc2\xa0", ' '], '', $s);
+
+        // Ako sadrži i tačku i zarez, pretpostavimo da je tačka separator hiljada, zarez decimalni
+        if (strpos($s, ',') !== false && strpos($s, '.') !== false) {
+            $s = str_replace('.', '', $s); // ukloni thousands separator
+            $s = str_replace(',', '.', $s); // decimalni
+        } else {
+            // inače zarez tretiraj kao decimalnu tačku
+            $s = str_replace(',', '.', $s);
+        }
+
+        // ostavi samo cifre, tačku i minus
+        $s = preg_replace('/[^0-9\.\-]/', '', $s);
+
+        if ($s === '' || $s === '.' || $s === '-') return null;
+        if (!is_numeric($s)) return null;
+
+        return (float) $s;
     }
 
     public function model(array $row)
@@ -117,7 +137,7 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow
             'datum_isporuke' => $this->parseDate($datumIsporuke),
             'ostalo_za_uplatu' => 0,
         ];
-// die(dd($data));
+        // die(dd($data));
         // $data = [];
         // foreach ($possible as $col => $val) {
         //     if (Schema::hasColumn('plan_nabavkas', $col)) {
@@ -151,5 +171,4 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow
             Log::error('PlanNabavkaImport failed to upsert', ['error' => $th->getMessage(), 'row' => $row]);
         }
     }
-
 }
