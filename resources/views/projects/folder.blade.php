@@ -106,7 +106,7 @@
                             <div class="modal fade" id="renameModal-{{ $id }}" tabindex="-1" aria-labelledby="renameModalLabel-{{ $id }}" aria-hidden="true">
                             <div class="modal-dialog modal-dialog-centered">
                                 <div class="modal-content p-3">
-                                <form action="{{ route('projects.drive.rename', ['project' => $project->id, 'file' => $id]) }}" method="POST">
+                                <form action="{{ route('folder.drive.rename', ['project' => $project->id, 'file' => $id]) }}" method="POST">
                                     @csrf
                                     <div class="modal-header">
                                     <h5 class="modal-title" id="renameModalLabel-{{ $id }}">Preimenuj fajl</h5>
