@@ -97,6 +97,23 @@
         });
     </script>
 
+    <script>
+        // Disable Bootstrap tooltips globally by removing the attributes
+        // (removes both Bootstrap init trigger and native title tooltip)
+        function disableTooltips() {
+            document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function(el){
+                el.removeAttribute('data-bs-toggle');
+                el.removeAttribute('title');
+            });
+        }
+
+        // Run immediately and also on DOMContentLoaded to ensure removal
+        try { disableTooltips(); } catch(e){}
+        document.addEventListener('DOMContentLoaded', disableTooltips);
+        // Run again shortly after to catch scripts that may add attributes
+        setTimeout(disableTooltips, 150);
+    </script>
+
     @stack('scripts')
 </body>
 
