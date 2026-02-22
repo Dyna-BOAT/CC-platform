@@ -208,7 +208,7 @@ class GoogleAuthController extends Controller
         }
 
         if (!$fileName) {
-            $fileName = now()->format('Ymd_His') . '_' . $uploadedFile->getClientOriginalName();
+            $fileName = $uploadedFile->getClientOriginalName();
         }
 
         $mimeType = $uploadedFile->getMimeType();
@@ -263,6 +263,30 @@ class GoogleAuthController extends Controller
             'name' => $file->name ?? null,
             'webViewLink' => $file->webViewLink ?? null,
         ];
+    }
+
+    /**
+     * Vraća Google Drive service za projekat (za rename, delete itd.).
+     */
+    public function getDriveServiceForProject(Project $project): Google_Service_Drive
+    {
+        $client = new Google_Client();
+        $client->setClientId($project->google_client_id);
+        $client->setClientSecret($project->google_client_secret);
+        if (!$project->google_refresh_token) {
+            abort(400, 'Google Drive nije autorizovan za ovaj projekat.');
+        }
+        $client->setAccessToken([
+            'access_token' => $project->google_access_token ?? '',
+            'refresh_token' => $project->google_refresh_token,
+        ]);
+        if ($client->isAccessTokenExpired()) {
+            $newToken = $client->fetchAccessTokenWithRefreshToken($project->google_refresh_token);
+            $project->google_access_token = $newToken['access_token'] ?? $project->google_access_token;
+            $project->save();
+            $client->setAccessToken($newToken);
+        }
+        return new Google_Service_Drive($client);
     }
 
     // ======== DRIVE UPLOAD ========

@@ -70,15 +70,16 @@
                 <a href="{{ route('projects.communication-plan', $project->id) }}" class="btn btn-outline-dark btn-sm"><small>Matrica komunikacije</small></a>
                 @if(auth()->user()->hasAnyRole(['admin','superadmin', 'direktor', 'izvrsni direktor', 'tehnicki direktor']))
                 <a href="{{ route('finances.finansijskiPresek', $project->id) }}" class="btn btn-outline-success btn-sm"><small>Finansije</small></a>
+                    @if($project->tender)
+                        @php
+                        $approvedPonuda = $project->tender->ponuda->where('prihvacena', 'da')->first();
+                        @endphp
+                            @if($approvedPonuda)
+                            <a href="{{ route('tender.folder', ['tender' => $project->tender, 'path' => 'Tenderi/'.$project->tender->name.'/Tenderske Ponude/Ponuda_' . $approvedPonuda->verzija_br ]) }}" class="btn btn-outline-dark btn-sm"><small>Tenderska Dokumentacija</small></a>
+                            @endif
+                    @endif
                 @endif
-                @if($project->tender)
-                @php
-                $approvedPonuda = $project->tender->ponuda->where('prihvacena', 'da')->first();
-                @endphp
-                @if($approvedPonuda)
-                <a href="{{ route('tender.folder', ['tender' => $project->tender, 'path' => 'Tenderi/'.$project->tender->name.'/Tenderske Ponude/Ponuda_' . $approvedPonuda->verzija_br ]) }}" class="btn btn-outline-dark btn-sm"><small>Tenderska Dokumentacija</small></a>
-                @endif
-                @endif
+               
                 <a href="{{ route('projects.folder', ['project' => $project, 'path' => '' ]) }}" class="btn btn-sm btn-light btn-outline-dark"><small>Dokumentacija</small></a>
                 @endif
                 <a href="javascript:history.back()" class="btn btn-secondary btn-sm mr-10" style="float:right; margin-right:15px; margin-top:-60px;"><small>← Nazad</small></a><br />
