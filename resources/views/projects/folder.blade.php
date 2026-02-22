@@ -92,8 +92,33 @@
                     </td>
 
                     <td class="text-end">
+
                         @if(auth()->user()->hasRole(['superadmin', 'admin']))
-                            <form method="POST" action="{{ route('delete.folder') }}" class="d-inline">
+                        <!-- Rename modal for file {{ $docId }} -->
+                        <div class="modal fade" id="renameModal-{{ $docId }}" tabindex="-1" aria-labelledby="renameModalLabel-{{ $docId }}" aria-hidden="true">
+                        <div class="modal-dialog modal-dialog-centered">
+                            <div class="modal-content p-3">
+                            <form action="{{ route('projects.drive.rename', ['project' => $project->id, 'file' => $docId]) }}" method="POST">
+                                @csrf
+                                <div class="modal-header">
+                                <h5 class="modal-title" id="renameModalLabel-{{ $docId }}">Preimenuj fajl</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
+                                </div>
+                                <div class="modal-body">
+                                <div class="mb-3">
+                                    <label for="new_name_{{ $docId }}" class="form-label">Novi naziv</label>
+                                    <input id="new_name_{{ $docId }}" name="new_name" type="text" class="form-control" value="{{ $document['name'] ?? '' }}" required>
+                                </div>
+                                </div>
+                                <div class="modal-footer">
+                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Otkaži</button>
+                                <button type="submit" class="btn btn-primary">Sačuvaj</button>
+                                </div>
+                            </form>
+                            </div>
+                        </div>
+                        </div>
+                        <form method="POST" action="{{ route('delete.folder') }}" class="d-inline">
                                 @csrf
                                 <input type="hidden" name="folder_name" value="{{ $folder['name'] }}">
                                 <input type="hidden" name="project_id" value="{{ $project->id }}">
