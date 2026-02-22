@@ -104,7 +104,7 @@
                         $renameRoute = $id ? route('projects.drive.rename', ['project' => $project->id, 'file' => $id]) : null;
                         @endphp
                             <button type="button" class="btn btn-sm btn-outline-secondary me-2"
-                                    data-bs-toggle="modal" data-bs-target="#renameModal-{{ $id }}" title="Preimenuj dokument">
+                                    data-bs-toggle="modal" data-bs-target="#renameModal-{{ $id }}" title="Preimenuj fajl">
                                 ✏️
                             </button>
 
@@ -118,7 +118,7 @@
                                 @endif
                                     @csrf
                                     <div class="modal-header">
-                                    <h5 class="modal-title" id="renameModalLabel-{{ $id }}">Preimenuj dokument</h5>
+                                    <h5 class="modal-title" id="renameModalLabel-{{ $id }}">Preimenuj fajl</h5>
                                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
                                     </div>
                                     <div class="modal-body">
