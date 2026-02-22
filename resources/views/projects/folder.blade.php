@@ -98,7 +98,14 @@
                         @endphp
                         @if(auth()->user()->hasRole(['superadmin', 'admin']))
                         <!-- Rename modal for file   -->
-                           <button type="button" class="btn btn-sm btn-outline-secondary me-2"
+                        @php
+    $id = $docId ?? ($document['id'] ?? ($document->id ?? null));
+    $name = $document['name'] ?? ($document->name ?? '');
+    $renameRoute = $id ? route('projects.drive.rename', ['project' => $project->id, 'file' => $id]) : null;
+                        @endphp
+
+                        @if($id && auth()->user()->hasRole(['superadmin','admin']))
+                            <button type="button" class="btn btn-sm btn-outline-secondary me-2"
                                     data-bs-toggle="modal" data-bs-target="#renameModal-{{ $id }}" title="Preimenuj fajl">
                                 ✏️
                             </button>
@@ -106,7 +113,11 @@
                             <div class="modal fade" id="renameModal-{{ $id }}" tabindex="-1" aria-labelledby="renameModalLabel-{{ $id }}" aria-hidden="true">
                             <div class="modal-dialog modal-dialog-centered">
                                 <div class="modal-content p-3">
-                                <form action="{{ route('projects.drive.rename', ['project' => $project->id, 'file' => $id]) }}" method="POST">
+                                @if($renameRoute)
+                                    <form action="{{ $renameRoute }}" method="POST">
+                                @else
+                                    <form action="#" method="POST">
+                                @endif
                                     @csrf
                                     <div class="modal-header">
                                     <h5 class="modal-title" id="renameModalLabel-{{ $id }}">Preimenuj fajl</h5>
@@ -120,12 +131,12 @@
                                     </div>
                                     <div class="modal-footer">
                                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Otkaži</button>
-                                    <button type="submit" class="btn btn-primary">Sačuvaj</button>
+                                    <button type="submit" class="btn btn-primary" {{ $renameRoute ? '' : 'disabled' }}>Sačuvaj</button>
                                     </div>
                                 </form>
                                 </div>
                             </div>
-                            </div>
+                            </div> 
                         <form method="POST" action="{{ route('delete.folder') }}" class="d-inline">
                                 @csrf
                                 <input type="hidden" name="folder_name" value="{{ $folder['name'] }}">
