@@ -258,7 +258,11 @@ class GoogleAuthController extends Controller
 
         Cache::forget("project:{$project->id}:folder:" . ($currentPath ?: 'root'));
 
-        return $file;
+        return [
+            'id' => $file->id,
+            'name' => $file->name ?? null,
+            'webViewLink' => $file->webViewLink ?? null,
+        ];
     }
 
     // ======== DRIVE UPLOAD ========

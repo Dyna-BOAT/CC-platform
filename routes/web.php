@@ -348,7 +348,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/structure/create/{project}', [CreateDriveStructureController::class, 'create'])->name('structure.create');
 
 
-    Route::post('/projects/{project}/upload', [GoogleAuthController::class, 'upload'])
+    Route::post('/projects/{project}/upload', [GoogleAuthController::class, 'uploadForm'])
         ->name('google.upload');
     
     Route::post('/projects/{project}/upload-form', [GoogleAuthController::class, 'uploadForm'])->name('google.uploadForm');
