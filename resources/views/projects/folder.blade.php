@@ -99,12 +99,10 @@
                         @if(auth()->user()->hasRole(['superadmin', 'admin']))
                         <!-- Rename modal for file   -->
                         @php
-    $id = $docId ?? ($document['id'] ?? ($document->id ?? null));
-    $name = $document['name'] ?? ($document->name ?? '');
-    $renameRoute = $id ? route('projects.drive.rename', ['project' => $project->id, 'file' => $id]) : null;
+                        $id = $docId ?? ($document['id'] ?? ($document->id ?? null));
+                        $name = $document['name'] ?? ($document->name ?? '');
+                        $renameRoute = $id ? route('projects.drive.rename', ['project' => $project->id, 'file' => $id]) : null;
                         @endphp
-
-                        @if($id && auth()->user()->hasRole(['superadmin','admin']))
                             <button type="button" class="btn btn-sm btn-outline-secondary me-2"
                                     data-bs-toggle="modal" data-bs-target="#renameModal-{{ $id }}" title="Preimenuj fajl">
                                 ✏️
