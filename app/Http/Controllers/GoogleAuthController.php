@@ -205,7 +205,7 @@ class GoogleAuthController extends Controller
         }
 
         if (!$fileName) {
-            $fileName = now()->format('Ymd_His') . '_' . $uploadedFile->getClientOriginalName();
+            $fileName = $uploadedFile->getClientOriginalName();
         }
 
         $mimeType = $uploadedFile->getMimeType();

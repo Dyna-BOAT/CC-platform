@@ -350,6 +350,8 @@ Route::middleware('auth')->group(function () {
 
     Route::post('/projects/{project}/upload', [GoogleAuthController::class, 'upload'])
         ->name('google.upload');
+    
+    Route::post('/projects/{project}/upload-form', [GoogleAuthController::class, 'uploadForm'])->name('google.uploadForm');
 
     Route::get('/finansije/{project}', [FinanceController::class, 'finansijskiPresek'])
         ->name('finances.finansijskiPresek')
