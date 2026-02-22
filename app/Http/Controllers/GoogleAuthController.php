@@ -66,7 +66,10 @@ class GoogleAuthController extends Controller
         $redirect = config('services.google.redirect') ?: route('google.callbackUser');
         $client->setRedirectUri($redirect);
         // include a state to help verify callback belongs to this session
-        try { $client->setState(session()->getId()); } catch (	hrowable $e) {}
+        try {
+            $client->setState(session()->getId());
+        } catch (hrowable $e) {
+        }
         $client->addScope('https://www.googleapis.com/auth/gmail.send');
         $client->setAccessType('offline');
         $client->setPrompt('consent');
@@ -164,7 +167,7 @@ class GoogleAuthController extends Controller
         return redirect()->route('tenders.index')->with('success', 'Tender uspešno autorizovan na Google Drive.');
     }
 
-    // ======== DRIVE UPLOAD ========
+     // ======== DRIVE UPLOAD ========
     public function upload(Project $project, Request $request, $uploadedFile = null, $fileName = null, $client = null, $path = null)
     {
         $currentPath = $path ?? ($request ? urldecode(Str::after($request->current_path, 'folder/')) : '');
@@ -205,7 +208,7 @@ class GoogleAuthController extends Controller
         }
 
         if (!$fileName) {
-            $fileName = $uploadedFile->getClientOriginalName();
+            $fileName = now()->format('Ymd_His') . '_' . $uploadedFile->getClientOriginalName();
         }
 
         $mimeType = $uploadedFile->getMimeType();
@@ -255,12 +258,119 @@ class GoogleAuthController extends Controller
 
         Cache::forget("project:{$project->id}:folder:" . ($currentPath ?: 'root'));
 
-        // Return a simple array instead of raw Google Drive object to avoid
-        // returning non-serializable objects directly as HTTP responses.
-        return [
-            'id' => $file->id,
-            'webViewLink' => $file->webViewLink ?? null,
-        ];
+        return $file;
+    }
+
+    // ======== DRIVE UPLOAD ========
+    // public function upload(Project $project, Request $request, $uploadedFile = null, $fileName = null, $client = null, $path = null)
+    // {
+    //     $currentPath = $path ?? ($request ? urldecode(Str::after($request->current_path, 'folder/')) : '');
+    //     $client = $client ?? new Google_Client();
+    //     $client->setClientId($project->google_client_id);
+    //     $client->setClientSecret($project->google_client_secret);
+
+    //     if (!$project->google_refresh_token) {
+    //         abort(400, 'Google Drive nije autorizovan za ovaj projekat.');
+    //     }
+
+    //     $client->setAccessToken([
+    //         'access_token' => $project->google_access_token ?? '',
+    //         'refresh_token' => $project->google_refresh_token,
+    //     ]);
+
+    //     if ($client->isAccessTokenExpired()) {
+    //         $newToken = $client->fetchAccessTokenWithRefreshToken($project->google_refresh_token);
+    //         $project->google_access_token = $newToken['access_token'] ?? $project->google_access_token;
+    //         $project->save();
+    //         $client->setAccessToken($newToken);
+    //     }
+
+    //     $service = new Google_Service_Drive($client);
+
+    //     $parents = [];
+    //     if ($currentPath) {
+    //         $folderId = $this->getOrCreateFolder($service, $currentPath, $project->google_folder_id ?? 'root');
+    //         $parents[] = $folderId;
+    //     }
+
+    //     if (!$uploadedFile && $request && $request->hasFile('file')) {
+    //         $uploadedFile = $request->file('file');
+    //     }
+
+    //     if (!$uploadedFile) {
+    //         abort(400, 'No file provided for upload.');
+    //     }
+
+    //     if (!$fileName) {
+    //         $fileName = $uploadedFile->getClientOriginalName();
+    //     }
+
+    //     $mimeType = $uploadedFile->getMimeType();
+    //     $content = file_get_contents($uploadedFile->getRealPath());
+
+    //     $fileMetadata = new \Google\Service\Drive\DriveFile([
+    //         'name' => $fileName,
+    //         'parents' => $parents ?: null,
+    //     ]);
+
+    //     $file = $service->files->create($fileMetadata, [
+    //         'data' => $content,
+    //         'mimeType' => $mimeType,
+    //         'uploadType' => 'multipart',
+    //         'fields' => 'id, webViewLink'
+    //     ]);
+
+    //     try {
+    //         $permission = new \Google\Service\Drive\Permission([
+    //             'type' => 'anyone',
+    //             'role' => 'reader',
+    //         ]);
+    //         $service->permissions->create($file->id, $permission);
+    //     } catch (\Exception $e) {
+    //         \Log::warning('Failed to set public permission on Google Drive file: ' . $e->getMessage());
+    //     }
+
+    //     $structureFolder = StructureFolder::firstOrCreate(
+    //         ['name' => basename($currentPath)],
+    //         ['path' => $currentPath]
+    //     );
+
+    //     $projectFolder = ProjectFolder::firstOrCreate([
+    //         'project_id' => $project->id,
+    //         'folder_name' => $currentPath ?: 'root',
+    //         'structure_folder_id' => $structureFolder->id,
+    //         'google_folder_id' => $parents[0] ?? $project->google_folder_id,
+    //     ]);
+
+    //     $storeFile = new \App\Models\File();
+    //     $storeFile->name = $fileName;
+    //     $storeFile->google_file_id = $file->id;
+    //     $storeFile->google_folder_file_id = $file->id;
+    //     $storeFile->mime_type = $mimeType;
+    //     $storeFile->project_fodler_id = $projectFolder->id;
+    //     $storeFile->save();
+
+    //     Cache::forget("project:{$project->id}:folder:" . ($currentPath ?: 'root'));
+
+    //     // Return a simple array instead of raw Google Drive object to avoid
+    //     // returning non-serializable objects directly as HTTP responses.
+    //     return [
+    //         'id' => $file->id,
+    //         'webViewLink' => $file->webViewLink ?? null,
+    //     ];
+    // }
+
+    public function uploadForm(Project $project, Request $request)
+    {
+        $result = $this->upload($project, $request);
+
+        if ($request->ajax() || $request->wantsJson() || $request->header('X-Requested-With') === 'XMLHttpRequest') {
+            return response()->json($result);
+        }
+
+        return redirect()->back()
+            ->with('success', 'Fajl je uspešno otpremljen.')
+            ->with('google_file_link', $result['webViewLink'] ?? null);
     }
 
     // ======== POMOĆNA FUNKCIJA ========
