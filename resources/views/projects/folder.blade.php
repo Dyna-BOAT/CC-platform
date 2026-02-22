@@ -97,7 +97,7 @@
                             $name = $document['name'] ?? ($document->name ?? '');
                         @endphp
                         @if(auth()->user()->hasRole(['superadmin', 'admin']))
-                        <!-- Rename modal for file {{ $docId }} -->
+                        <!-- Rename modal for file   -->
                            <button type="button" class="btn btn-sm btn-outline-secondary me-2"
                                     data-bs-toggle="modal" data-bs-target="#renameModal-{{ $id }}" title="Preimenuj fajl">
                                 ✏️
