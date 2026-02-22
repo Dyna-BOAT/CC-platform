@@ -98,20 +98,52 @@
     </script>
 
     <script>
-        // Disable Bootstrap tooltips globally by removing the attributes
-        // (removes both Bootstrap init trigger and native title tooltip)
-        function disableTooltips() {
-            document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function(el){
+        // Disable Bootstrap tooltips globally by removing the attributes and
+        // observing the DOM for changes so attributes added later are removed too.
+        function disableTooltipsOnce(root = document) {
+            root.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function(el){
                 el.removeAttribute('data-bs-toggle');
+            });
+            // remove native title tooltips as well
+            root.querySelectorAll('[title]').forEach(function(el){
+                // keep data-title if needed for accessibility, but remove browser tooltip
+                el.dataset.title = el.getAttribute('title');
                 el.removeAttribute('title');
             });
         }
 
-        // Run immediately and also on DOMContentLoaded to ensure removal
-        try { disableTooltips(); } catch(e){}
-        document.addEventListener('DOMContentLoaded', disableTooltips);
-        // Run again shortly after to catch scripts that may add attributes
-        setTimeout(disableTooltips, 150);
+        try { disableTooltipsOnce(); } catch(e){}
+
+        document.addEventListener('DOMContentLoaded', function(){
+            try { disableTooltipsOnce(); } catch(e){}
+        });
+
+        // MutationObserver to catch dynamic additions/attribute changes
+        (function(){
+            const observer = new MutationObserver(function(mutations){
+                mutations.forEach(function(m){
+                    if (m.type === 'childList') {
+                        m.addedNodes && m.addedNodes.forEach(function(node){
+                            if (node.nodeType === 1) disableTooltipsOnce(node);
+                        });
+                    }
+                    if (m.type === 'attributes') {
+                        const target = m.target;
+                        if (target && target.getAttribute && (target.hasAttribute('data-bs-toggle') || target.hasAttribute('title'))) {
+                            disableTooltipsOnce(target);
+                        }
+                    }
+                });
+            });
+            observer.observe(document.documentElement || document.body, {
+                childList: true,
+                subtree: true,
+                attributes: true,
+                attributeFilter: ['data-bs-toggle','title']
+            });
+            // stop observing after a short period to avoid long-term overhead
+            setTimeout(() => observer.disconnect(), 30000);
+        })();
     </script>
 
     @stack('scripts')
