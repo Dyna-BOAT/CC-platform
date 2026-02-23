@@ -99,6 +99,7 @@ class PlanUgovaranjaController extends Controller
      */
     public function deleteStavka($id)
     {
+        dd("Delete stavka with ID: $id");
         // permission check: only admin, Koordinator projekta or Rukovodilac radova na gradilištu AG
         if (!auth()->user()->hasAnyRole(['admin', 'Koordinator projekta', 'Project Manager', 'Rukovodilac radova na gradilištu AG'])) {
             abort(403, 'Nemate dozvolu za brisanje plana.');
