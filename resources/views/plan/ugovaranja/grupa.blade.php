@@ -280,6 +280,36 @@
     </div>
 
     <script>
+        window.confirmDelete = function(btn) {
+            const url = btn?.dataset?.deleteUrl;
+            if (!url) return;
+            if (!confirm('Obrisati stavku plana? Ova akcija je nepovratna.')) return;
+            const tokenMeta = document.querySelector('meta[name="csrf-token"]');
+            const token = tokenMeta ? tokenMeta.getAttribute('content') : '';
+
+            fetch(url, {
+                method: 'DELETE',
+                headers: {
+                    'X-CSRF-TOKEN': token,
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Accept': 'application/json'
+                }
+            })
+            .then(async res => {
+                if (res.ok) {
+                    // if server returned json {success:true} or redirect, reload
+                    try { const j = await res.json(); } catch(e){/* ignore */ }
+                    window.location.reload();
+                } else {
+                    let msg = 'Greška pri brisanju stavke.';
+                    try { const j = await res.json(); msg = j?.error || msg; } catch(e){ }
+                    alert(msg);
+                }
+            })
+            .catch(() => {
+                alert('Greška pri brisanju stavke (mreža). Pokušajte ponovo.');
+            });
+        };
     (function(){
         // Toggle display of guarantee subfields inside modal
         var bank = document.getElementById('garancija_bank{{ $item->id }}');
