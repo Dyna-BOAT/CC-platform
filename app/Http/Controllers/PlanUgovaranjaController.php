@@ -99,30 +99,69 @@ class PlanUgovaranjaController extends Controller
      */
     public function deleteStavka($id)
     {
-        dd("Delete stavka with ID: $id");
-        // permission check: only admin, Koordinator projekta or Rukovodilac radova na gradilištu AG
-        if (!auth()->user()->hasAnyRole(['admin', 'Koordinator projekta', 'Project Manager', 'Rukovodilac radova na gradilištu AG'])) {
+        // permission check
+        if (!auth()->user()->hasAnyRole(['admin', 'Koordinator projekta', 'Rukovodilac radova na gradilištu AG'])) {
             abort(403, 'Nemate dozvolu za brisanje plana.');
         }
 
-        $plan = PlanUgovaranja::find($id);
+        $plan = PlanUgovaranja::with('files')->find($id);
         if (!$plan) {
-            return redirect()->back()->with('error', 'Stavka plana ne postoji.');
+            return request()->ajax()
+                ? response()->json(['error' => 'Stavka ne postoji.'], 404)
+                : redirect()->back()->with('error', 'Stavka plana ne postoji.');
         }
 
         try {
-            // create deletion log
-        
-            // delete associated files records (do not attempt to delete Drive files here)
-            $plan->files()->delete();
-            $plan->children()->update(['parent_id' => null]);
-            $plan->delete();
+            DB::transaction(function () use ($plan) {
+                // snapshot za log
+                $logData = $plan->toArray();
+                $logData['files'] = $plan->files->map(function ($f) {
+                    return [
+                        'id' => $f->id,
+                        'filename' => $f->filename,
+                        'google_file_id' => $f->google_file_id,
+                        'type' => $f->type,
+                        'value' => $f->value,
+                        'currency' => $f->currency ?? null,
+                        'created_at' => $f->created_at?->toDateTimeString(),
+                    ];
+                })->toArray();
+
+                $payload = [
+                    'project_id' => $plan->project_id,
+                    'plan_ugovaranja_id' => $plan->id,
+                    'deleted_by' => auth()->id(),
+                    'deleted_at' => now()->toDateTimeString(),
+                    'data' => $logData,
+                ];
+
+                // log u kanal plan_deletions (podesite kanal u config/logging.php ako nije)
+                if (config('logging.channels.plan_deletions')) {
+                    Log::channel('plan_deletions')->info('PlanUgovaranja deleted', $payload);
+                } else {
+                    Log::info('PlanUgovaranja deleted', $payload);
+                }
+
+                // brišemo samo zapise fajlova iz baze (ne brišemo Drive fajlove)
+                $plan->files()->delete();
+
+                // brišemo stavku
+                $plan->delete();
+            });
+
+            if (request()->ajax()) {
+                return response()->json(['success' => true]);
+            }
             return redirect()->back()->with('success', 'Stavka plana uspešno obrisana.');
         } catch (\Throwable $e) {
-            \Log::error('Failed deleting plan ugovaranja: ' . $e->getMessage());
+            Log::error('Failed deleting plan ugovaranja: ' . $e->getMessage(), ['exception' => $e]);
+            if (request()->ajax()) {
+                return response()->json(['error' => 'Greška pri brisanju stavke.'], 500);
+            }
             return redirect()->back()->with('error', 'Greška pri brisanju stavke plana.');
         }
     }
+
     public function planUgovaranjaExport(Request $request, $projectName)
     {
         $logo = $request->input('logo');
