@@ -143,7 +143,7 @@ class PlanUgovaranjaController extends Controller
                 }
 
                 // brišemo samo zapise fajlova iz baze (ne brišemo Drive fajlove)
-                $plan->files()->delete();
+                // $plan->files()->delete();
 
                 // brišemo stavku
                 $plan->delete();
@@ -152,12 +152,14 @@ class PlanUgovaranjaController extends Controller
             if (request()->ajax()) {
                 return response()->json(['success' => true]);
             }
+
             return redirect()->back()->with('success', 'Stavka plana uspešno obrisana.');
         } catch (\Throwable $e) {
             Log::error('Failed deleting plan ugovaranja: ' . $e->getMessage(), ['exception' => $e]);
             if (request()->ajax()) {
                 return response()->json(['error' => 'Greška pri brisanju stavke.'], 500);
             }
+
             return redirect()->back()->with('error', 'Greška pri brisanju stavke plana.');
         }
     }
