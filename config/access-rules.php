@@ -185,7 +185,7 @@ return [
                 '2.01.06 Transmitali ( TRM )',
                 '2.01.07 Dopisi',
                 '2.01.08 Tehnička dokumentacija ( TD )',
-                '2.02 ULAZ',
+                '2.02. ULAZ',
                 '2.02.01 Obaveštenja',
                 '2.02.02 Odgovori',
                 '2.02.03 Dopisi',
