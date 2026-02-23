@@ -244,7 +244,7 @@
                                                     <div class="alert alert-info">
                                                         <strong>Odobrena ponuda na Google Drive:</strong><br>
                                                         @if($odobrenaPonuda->value)
-                                                            <p class="mb-2"><strong>Vrednost:</strong> {{ number_format($odobrenaPonuda->value, 2, ',', '.') }} RSD</p>
+                                                            <p class="mb-2"><strong>Vrednost:</strong> {{ number_format($odobrenaPonuda->value, 2, ',', '.') }}/p>
                                                         @endif
                                                         <a href="https://drive.google.com/file/d/{{ $odobrenaPonuda->google_file_id }}/view" target="_blank" class="btn btn-warning btn-sm mt-2">
                                                             📄 Otvori dokument na Drive

@@ -57,9 +57,8 @@
                 <tr>
                     <td>
                         <a href="{{ route('projects.folder', ['project' => $project, 'path' => $folder['path']]) }}"
-                            class="text-decoration-none fw-semibold"
-                            data-bs-toggle="tooltip"
-                            title="Otvori folder '{{ $folder['name'] }}'">
+                            class="text-decoration-none fw-semibold uputstvo-tooltip"
+                            data-uputstvo-key="{{ $folder['name'] }}">
                             📁 {{ $folder['name'] }}
                         </a><br>
                         <small class="text-muted">
@@ -332,8 +331,58 @@
     @push('scripts')
     <script>
         document.addEventListener('DOMContentLoaded', function() {
-            const tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
-            tooltipTriggerList.map(el => new bootstrap.Tooltip(el));
+            // Initialize guidance tooltips for folder links using uputstvo content
+            const uputstvoUrl = '{{ route('uputstvo.organizacija-dokumentacije') }}';
+
+            function mapKeyToSectionId(key) {
+                if (!key) return null;
+                key = key.toString().toLowerCase();
+                if (key.includes('1.0') || key.includes('administracija') || key.startsWith('1')) return 'admin';
+                if (key.includes('2.0') || key.includes('komunikacija') || key.startsWith('2')) return 'komunikacija';
+                if (key.includes('3.0') || key.includes('projektovanje') || key.startsWith('3')) return 'projektovanje';
+                if (key.includes('4.0') || key.includes('izvodjenje') || key.startsWith('4')) return 'izvodjenje';
+                return null;
+            }
+
+            // cache fetched sections
+            const sectionCache = {};
+
+            async function ensureSection(sectionId) {
+                if (!sectionId) return null;
+                if (sectionCache[sectionId]) return sectionCache[sectionId];
+                try {
+                    const res = await fetch(uputstvoUrl, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+                    const text = await res.text();
+                    const parser = new DOMParser();
+                    const doc = parser.parseFromString(text, 'text/html');
+                    const el = doc.getElementById(sectionId);
+                    if (!el) {
+                        sectionCache[sectionId] = null;
+                        return null;
+                    }
+                    const body = el.querySelector('.accordion-body');
+                    const summary = body ? (body.querySelector('p') ? body.querySelector('p').innerText.trim() : body.innerText.trim()) : el.innerText.trim();
+                    sectionCache[sectionId] = summary;
+                    return summary;
+                } catch (e) {
+                    console.error('Failed fetching uputstvo:', e);
+                    sectionCache[sectionId] = null;
+                    return null;
+                }
+            }
+
+            document.querySelectorAll('.uputstvo-tooltip').forEach(async function(el) {
+                const key = el.dataset.uputstvoKey || el.textContent || '';
+                const sectionId = mapKeyToSectionId(key);
+                const content = await ensureSection(sectionId);
+                if (content) {
+                    try {
+                        new bootstrap.Tooltip(el, { title: content, placement: 'top', trigger: 'hover focus' });
+                    } catch (e) {
+                        console.warn('Tooltip init failed', e);
+                    }
+                }
+            });
         });
         const fileInput = document.getElementById('file');
         const fileNameSpan = document.getElementById('fileName');
