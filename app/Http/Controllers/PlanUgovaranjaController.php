@@ -110,6 +110,8 @@ class PlanUgovaranjaController extends Controller
         }
 
         try {
+            // create deletion log
+        
             // delete associated files records (do not attempt to delete Drive files here)
             $plan->files()->delete();
             $plan->children()->update(['parent_id' => null]);
