@@ -199,7 +199,7 @@
                     class="btn btn-danger btn-sm ms-2"
                     data-delete-url="{{ route('plan-ugovaranja.deleteStavka', $item->id) }}"
                     onclick="confirmDelete(this)">
-                🗑️ Obriši stavku
+                🗑️ Obriši stavku id {{ $item->id }}
             </button>
             @endif
         </td>
