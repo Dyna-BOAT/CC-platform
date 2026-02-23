@@ -184,7 +184,7 @@
                                                     <input type="hidden" name="type" value="ponuda">
                                                     <div class="mb-2">
                                                         <label class="form-label mb-1"><small>Vrednost ponude</small></label>
-                                                        <select name="currency_ponuda" class="form-select form-select-sm mb-1" style="width:auto;">
+                                                        <select name="currency_ponuda" class="form-select form-select-sm mb-1" style="width:120px;">
                                                             <option value="RSD" {{ $item->ponuda_currency == 'RSD' ? 'selected' : '' }}>RSD</option>
                                                             <option value="EUR" {{ $item->ponuda_currency == 'EUR' ? 'selected' : '' }}>EUR</option>
                                                         </select>
@@ -199,7 +199,7 @@
                                                     <thead>
                                                         <tr>
                                                             <th>Naziv fajla</th>
-                                                            <th>Vrednost (RSD)</th>
+                                                            <th>Vrednost</th>
                                                             <th>Datum</th>
                                                             <th style="width:100px;">Akcije</th>
                                                         </tr>
@@ -248,7 +248,7 @@
                                                             <form action="{{ route('plan-ugovaranja.update-document-currency', $file->id) }}" method="POST" class="d-inline-flex align-items-center">
                                                                 @csrf
                                                                 @method('PATCH')
-                                                                <select name="currency" class="form-select form-select-sm me-2" style="width:100px;">
+                                                                <select name="currency" class="form-select form-select-sm me-2" style="width:120px;">
                                                                     <option value="RSD" {{ $file->currency === 'RSD' ? 'selected' : '' }}>RSD</option>
                                                                     <option value="EUR" {{ $file->currency === 'EUR' ? 'selected' : '' }}>EUR</option>
                                                                 </select>
@@ -284,7 +284,7 @@
                                                         <input type="hidden" name="type" value="odobrena_ponuda">
                                                         <div class="mb-2">
                                                             <label class="form-label mb-1"><small>Vrednost odobrene ponude</small></label>
-                                                            <select name="currency_ponuda" class="form-select form-select-sm mb-1" style="width:auto;">
+                                                            <select name="currency_ponuda" class="form-select form-select-sm mb-1" style="width:120px;">
                                                                 <option value="RSD" {{ $item->ponuda_currency == 'RSD' ? 'selected' : '' }}>RSD</option>
                                                                 <option value="EUR" {{ $item->ponuda_currency == 'EUR' ? 'selected' : '' }}>EUR</option>
                                                             </select>
