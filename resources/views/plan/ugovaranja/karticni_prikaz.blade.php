@@ -237,48 +237,53 @@
                                                 <h6>Odobrena Ponuda Dokumenta</h6>
                                                 @php
                                                     $odobrenaPonuda = $item->files->where('type', 'odobrena_ponuda')->sortByDesc('created_at');
+                                                    $hasUploaded = $odobrenaPonuda->contains(function($f) { return !empty($f->google_file_id); });
                                                 @endphp
-                                                
-                                                 @foreach($odobrenaPonuda as $file)
-                                                    @if($file->google_file_id)
-                                                    <!-- Prikaži link ka Google Drive fajlu -->
-                                                     <tr>
-                                                        <td>{{ $file->filename }}</td>
-                                                        <td>
-                                                            <form action="{{ route('plan-ugovaranja.update-document-currency', $file->id) }}" method="POST" class="d-inline-flex align-items-center">
-                                                                @csrf
-                                                                @method('PATCH')
-                                                                <select name="currency" class="form-select form-select-sm me-2" style="width:120px;">
-                                                                    <option value="RSD" {{ $file->currency === 'RSD' ? 'selected' : '' }}>RSD</option>
-                                                                    <option value="EUR" {{ $file->currency === 'EUR' ? 'selected' : '' }}>EUR</option>
-                                                                </select>
-                                                                <button type="submit" class="btn btn-sm btn-outline-primary">Sačuvaj</button>
-                                                            </form>
-                                                        </td>
-                                                        <td>{{ $file->value ? number_format($file->value, 2, ',', '.') : '-' }}</td>
-                                                        <td>{{ $file->created_at->format('d.m.Y H:i') }}</td>
-                                                        <td>
-                                                            <a href="{{ route('plan-ugovaranja.download-document', $file->id) }}" class="btn btn-sm btn-success">Otvoriti</a>
-                                                            <form action="{{ route('plan-ugovaranja.delete-document', $file->id) }}" method="POST" style="display:inline;" onsubmit="return confirm('Obrisati fajl?')">
-                                                                @csrf
-                                                                @method('DELETE')
-                                                                <button type="submit" class="btn btn-sm btn-danger">🗑️</button>
-                                                            </form>
-                                                        </td>
-                                                    </tr>
-                                                    <!-- <div class="alert alert-info">
-                                                        <strong>Odobrena ponuda na Google Drive:</strong><br>
-                                                        @if($file->value)
-                                                            <p class="mb-2"><strong>Vrednost:</strong> {{ number_format($file->value, 2, ',', '.') }}/p>
-                                                        @endif
-                                                        <a href="https://drive.google.com/file/d/{{ $file->google_file_id }}/view" target="_blank" class="btn btn-warning btn-sm mt-2">
-                                                            📄 Otvori dokument na Drive
-                                                        </a>
-                                                        <p class="mb-0 mt-2"><small>Fajl: {{ $file->filename }} | Uploadovan: {{ $file->created_at->format('d.m.Y H:i') }}</small></p>
-                                                    </div> -->
-                                                   
+
+                                                @if($hasUploaded)
+                                                    <table class="table table-sm table-bordered">
+                                                        <thead>
+                                                            <tr>
+                                                                <th>Naziv fajla</th>
+                                                                <th>Valuta</th>
+                                                                <th>Vrednost</th>
+                                                                <th>Datum</th>
+                                                                <th style="width:120px;">Akcije</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            @foreach($odobrenaPonuda as $file)
+                                                                @if($file->google_file_id)
+                                                                    <tr>
+                                                                        <td>{{ $file->filename }}</td>
+                                                                        <td>
+                                                                            <form action="{{ route('plan-ugovaranja.update-document-currency', $file->id) }}" method="POST" class="d-inline-flex align-items-center">
+                                                                                @csrf
+                                                                                @method('PATCH')
+                                                                                <select name="currency" class="form-select form-select-sm me-2" style="width:120px;">
+                                                                                    <option value="RSD" {{ $file->currency === 'RSD' ? 'selected' : '' }}>RSD</option>
+                                                                                    <option value="EUR" {{ $file->currency === 'EUR' ? 'selected' : '' }}>EUR</option>
+                                                                                </select>
+                                                                                <button type="submit" class="btn btn-sm btn-outline-primary">Sačuvaj</button>
+                                                                            </form>
+                                                                        </td>
+                                                                        <td>{{ $file->value ? number_format($file->value, 2, ',', '.') : '-' }}</td>
+                                                                        <td>{{ $file->created_at->format('d.m.Y H:i') }}</td>
+                                                                        <td>
+                                                                            <a href="{{ route('plan-ugovaranja.download-document', $file->id) }}" class="btn btn-sm btn-success">Otvoriti</a>
+                                                                            <form action="{{ route('plan-ugovaranja.delete-document', $file->id) }}" method="POST" style="display:inline;" onsubmit="return confirm('Obrisati fajl?')">
+                                                                                @csrf
+                                                                                @method('DELETE')
+                                                                                <button type="submit" class="btn btn-sm btn-danger">🗑️</button>
+                                                                            </form>
+                                                                        </td>
+                                                                    </tr>
+                                                                @endif
+                                                            @endforeach
+                                                        </tbody>
+                                                    </table>
                                                 @else
-                                                    <!-- Upload forma -->
+                                                    <!-- Upload forma (prikazano samo ako nema uploadovanih odobrenih ponuda) -->
                                                     <form action="{{ route('plan-ugovaranja.upload-document', $item->id) }}" method="POST" enctype="multipart/form-data" class="mb-3">
                                                         @csrf
                                                         <input type="hidden" name="type" value="odobrena_ponuda">
@@ -297,7 +302,6 @@
                                                     </form>
                                                     <p class="text-muted"><small>Nema uploadovane odobrene ponude.</small></p>
                                                 @endif
-                                                @endforeach
                                             </div>
 
                                             <!-- Analiza Tab -->
