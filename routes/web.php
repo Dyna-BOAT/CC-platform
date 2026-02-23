@@ -289,6 +289,8 @@ Route::middleware('auth')->group(function () {
     Route::delete('/plan-ugovaranja/{project}/{stavka}', [PlanUgovaranjaController::class, 'deleteStavka'])->name('plan-ugovaranja.deleteStavka'); Route::get('/plan-ugovaranja/template', [PlanUgovaranjaController::class, 'downloadTemplate'])
         ->name('plan-ugovaranja.deleteStavka');
 
+    Route::patch('/plan-ugovaranja/document/{file}/currency', [PlanUgovaranjaController::class, 'updateDocumentCurrency'])->name('plan-ugovaranja.update-document-currency');
+
     Route::get('/lista-projekata', [ProjectController::class, 'index'])->name('projects.index');
 
     Route::get('/lista-tendera', [TenderController::class, 'index'])->name('tenders.index');

@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Exports\PlanUgovaranjaExport;
-use App\Http\Controllers\Document\PoslovniPartneriController;
 use App\Models\ListaPonuda;
 use App\Models\PlanUgovaranja;
 use App\Models\DinamikaIzvodjenja;
@@ -19,6 +18,22 @@ use Maatwebsite\Excel\Facades\Excel;
 
 class PlanUgovaranjaController extends Controller
 {
+    public function updateDocumentCurrency(Request $request, $fileId)
+    {
+        $request->validate([
+            'currency' => 'required|in:RSD,EUR'
+        ]);
+
+        $file = \App\Models\PlanUgovaranjaFile::findOrFail($fileId);
+        $file->currency = $request->input('currency');
+        $file->save();
+
+        if ($request->ajax()) {
+            return response()->json(['success' => true, 'currency' => $file->currency]);
+        }
+
+        return redirect()->back()->with('success', 'Valuta fajla uspešno ažurirana.');
+    }
     public function uploadFiles(Request $request, PlanUgovaranja $plan)
     {
         $googleAuthController = new GoogleAuthController();
