@@ -303,6 +303,7 @@
                                                     </form>
                                                     <p class="text-muted"><small>Nema uploadovane odobrene ponude.</small></p>
                                                 @endif
+                                                @endforeach
                                             </div>
 
                                             <!-- Analiza Tab -->
