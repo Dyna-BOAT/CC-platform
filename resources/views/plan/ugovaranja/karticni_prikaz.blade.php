@@ -276,13 +276,7 @@
                                                         </a>
                                                         <p class="mb-0 mt-2"><small>Fajl: {{ $file->filename }} | Uploadovan: {{ $file->created_at->format('d.m.Y H:i') }}</small></p>
                                                     </div> -->
-                                                    <!-- <form action="{{ route('plan-ugovaranja.delete-document', $odobrenaPonuda->id) }}" method="POST" onsubmit="return confirm('Obrisati fajl?')">
-                                                        @csrf
-                                                        @method('DELETE')
-                                                        <button type="submit" class="btn btn-danger btn-sm">
-                                                            🗑️ Obriši dokument
-                                                        </button>
-                                                    </form> -->
+                                                   
                                                 @else
                                                     <!-- Upload forma -->
                                                     <form action="{{ route('plan-ugovaranja.upload-document', $item->id) }}" method="POST" enctype="multipart/form-data" class="mb-3">
