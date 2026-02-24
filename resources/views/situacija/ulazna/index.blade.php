@@ -47,11 +47,11 @@
                     @endforeach
                 </select>
             </div>
-            <div class="col-md-2 position-relative">
+                <div class="col-md-2 position-relative">
             {{-- Kooperant --}}
                 <label class="form-label mb-1"><small>Kooperant</small></label>
                 <input id="kooperantSearch" type="text" class="form-control" placeholder="Pretraga kooperanta" autocomplete="off">
-                <input id="kooperantId" type="hidden" name="kooperant_id">
+                <input id="filterKooperantId" type="hidden" name="kooperant_id">
                 <div id="kooperantSuggestions" class="list-group position-absolute" style="z-index:99; width:100%; max-height:240px; overflow:auto; display:none"></div>
             </div>
             <div class="col-md-2">
@@ -124,9 +124,8 @@
                 {{-- Kooperant --}}
                 <div class="col-md-4 position-relative">
                     <label class="form-label mb-1"><small>Kooperant</small></label>
-                    <!-- <input id="kooperantSearch" type="text" class="form-control" placeholder="Pretraga kooperanta" autocomplete="off"> -->
-                    <input id="kooperantId" type="text" name="kooperant_id">
-                    <!-- <div id="kooperantSuggestions" class="list-group position-absolute" style="z-index:99; width:100%; max-height:240px; overflow:auto; display:none"></div> -->
+                    <input id="kooperantName" type="text" class="form-control" placeholder="Izaberite kooperanta preko filtera" autocomplete="off">
+                    <input id="kooperantIdForm" type="hidden" name="kooperant_id">
                 </div>
 
                 {{-- Dinamički dropdown za Grupa/Vrsta/Pozicija --}}
@@ -222,7 +221,9 @@
  <script>
 document.addEventListener('DOMContentLoaded', function() {
     const kooperantSearch = document.getElementById('kooperantSearch');
-    const kooperantIdInput = document.getElementById('kooperantId');
+    const kooperantFilterIdInput = document.getElementById('filterKooperantId');
+    const kooperantNameInput = document.getElementById('kooperantName');
+    const kooperantIdFormInput = document.getElementById('kooperantIdForm');
     const suggestionsBox = document.getElementById('kooperantSuggestions');
     const grupaSelect = document.getElementById('grupaRadovaSelect');
     const vrstaSelect = document.getElementById('vrstaRadovaSelect');
@@ -322,12 +323,18 @@ document.addEventListener('DOMContentLoaded', function() {
                         el.textContent = item.naziv || item.name || item.title || '';
                         el.dataset.id = item.id;
                         el.addEventListener('click', () => {
-                            kooperantSearch.value = el.textContent;
-                            kooperantIdInput.value = el.dataset.id;
+                            const name = el.textContent;
+                            const id = el.dataset.id;
+                            // set filter inputs
+                            kooperantSearch.value = name;
+                            if (kooperantFilterIdInput) kooperantFilterIdInput.value = id;
+                            // set Nova ulazna faktura form inputs (visible name + hidden id)
+                            if (kooperantNameInput) kooperantNameInput.value = name;
+                            if (kooperantIdFormInput) kooperantIdFormInput.value = id;
                             suggestionsBox.style.display = 'none';
                             suggestionsBox.innerHTML = '';
                             // fetch categories for selected kooperant
-                            fetchCategories(el.dataset.id);
+                            fetchCategories(id);
                         });
                         suggestionsBox.appendChild(el);
                     });
