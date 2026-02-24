@@ -251,162 +251,163 @@
                                     <hr>
                                     <ul>
                                         <li>4.05.02 NCR</li>
-                                        <hr>
+                                    </ul>
+                                    <hr>
+                                    <ul>
+                                        <li>4.06 Nabavka</li>
+                                    </ul>
+                                    <hr>
+                                    <ul>
+                                        <li>4.07.0 Dinamički plan</li>
                                         <ul>
-                                            <li>4.07.0 Dinamički plan</li>
-                                            <ul>
-                                                <li>4.07.1 Dvonedeljni</li>
-                                            </ul>
-                                            <ul>
-                                                <li>4.07.2 Mesečni</li>
-                                            </ul>
-                                            <ul>
-                                                <li>4.07.3 Importi za Plan ugovaranja - <span>pr. naziv fajla PRJ_Dinamicki_plan_JJ_2026_02_20_v01 pri čemu su oznake JJ inicijali</span>
-                                                </li>
-                                            </ul>
+                                            <li>4.07.1 Dvonedeljni</li>
                                         </ul>
-                                        <hr>
                                         <ul>
-                                            <li>4.06 Nabavka</li>
+                                            <li>4.07.2 Mesečni</li>
                                         </ul>
-                                        <hr>
                                         <ul>
-                                            <li>4.07 Dinamički planovi</li>
+                                            <li>4.07.3 Importi za Plan ugovaranja - <span>pr. naziv fajla PRJ_Dinamicki_plan_JJ_2026_02_20_v01 pri čemu su oznake JJ inicijali</span>
+                                            </li>
                                         </ul>
-                                        <hr>
-                                        <ul>
-                                            <li>4.08 Izveštavanje</li>
-                                        </ul>
-                                        <hr>
-                                        <ul>
-                                            <li>4.08.01 Dnevni izveštaji</li>
-                                        </ul>
-                                        <hr>
-                                        <ul>
-                                            <li>4.08.02 Nedeljni izveštaji</li>
-                                        </ul>
-                                        <hr>
-                                        <ul>
-                                            <li>4.09 Fotodokumentacija</li>
-                                        </ul>
+                                    </ul>
+                                    <hr>
+                                    <ul>
+                                        <li>4.07 Dinamički planovi</li>
+                                    </ul>
+                                    <hr>
+                                    <ul>
+                                        <li>4.08 Izveštavanje</li>
+                                    </ul>
+                                    <hr>
+                                    <ul>
+                                        <li>4.08.01 Dnevni izveštaji</li>
+                                    </ul>
+                                    <hr>
+                                    <ul>
+                                        <li>4.08.02 Nedeljni izveštaji</li>
+                                    </ul>
+                                    <hr>
+                                    <ul>
+                                        <li>4.09 Fotodokumentacija</li>
+                                    </ul>
 
-                                        <!-- Šabloni i obrasci za preuzimanje (izvođenje) -->
-                                        <div class="mt-4">
-                                            <h6 class="mb-2"><i class="bi bi-download"></i> Šabloni i obrasci</h6>
-                                            <ul class="list-group">
-                                                <li class="list-group-item">
-                                                    <a href="{{ asset('sabloniIzvodjenje/' . rawurlencode('Propratno pismo primer.docx')) }}" download class="text-decoration-none">
-                                                        <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Propratno pismo primer.docx
-                                                    </a>
-                                                </li>
-                                                <li class="list-group-item">
-                                                    <a href="{{ asset('sabloniIzvodjenje/' . rawurlencode('Zahtev za odobrenje materijala MAR obrazac.xlsx')) }}" download class="text-decoration-none">
-                                                        <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Zahtev za odobrenje materijala MAR obrazac
-                                                    </a>
-                                                </li>
+                                    <!-- Šabloni i obrasci za preuzimanje (izvođenje) -->
+                                    <div class="mt-4">
+                                        <h6 class="mb-2"><i class="bi bi-download"></i> Šabloni i obrasci</h6>
+                                        <ul class="list-group">
+                                            <li class="list-group-item">
+                                                <a href="{{ asset('sabloniIzvodjenje/' . rawurlencode('Propratno pismo primer.docx')) }}" download class="text-decoration-none">
+                                                    <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Propratno pismo primer.docx
+                                                </a>
+                                            </li>
+                                            <li class="list-group-item">
+                                                <a href="{{ asset('sabloniIzvodjenje/' . rawurlencode('Zahtev za odobrenje materijala MAR obrazac.xlsx')) }}" download class="text-decoration-none">
+                                                    <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Zahtev za odobrenje materijala MAR obrazac
+                                                </a>
+                                            </li>
 
-                                                <!-- Izveštaji -->
-                                                <li class="list-group-item">
-                                                    <a href="{{ asset('sabloniIzvodjenje/' . rawurlencode('Procenat izvrsenja prilog izvestajima.xlsx')) }}" download class="text-decoration-none">
-                                                        <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Procenat izvrsenja prilog izvestajima
-                                                    </a>
-                                                </li>
-                                                <li class="list-group-item">
-                                                    <a href="{{ asset('sabloniIzvodjenje/izvestaji/' . rawurlencode('Prilog 07_DI.OB.48 Dnevni izvestaj.docx')) }}" download class="text-decoration-none">
-                                                        <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Prilog 07 Dnevni izveštaj
-                                                    </a>
-                                                </li>
-                                                <li class="list-group-item">
-                                                    <a href="{{ asset('sabloniIzvodjenje/izvestaji/' . rawurlencode('Prilog 08 _DI.OB.49 Nedeljni izvestaj.docx')) }}" download class="text-decoration-none">
-                                                        <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Prilog 08 Nedeljni izveštaj
-                                                    </a>
-                                                </li>
-                                                <li class="list-group-item">
-                                                    <a href="{{ asset('sabloniIzvodjenje/izvestaji/' . rawurlencode('Prilog 09_DI.OB.50 MESECNI IZVESTAJ_model.docx')) }}" download class="text-decoration-none">
-                                                        <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Prilog 09 Mesečni izveštaj
-                                                    </a>
-                                                </li>
+                                            <!-- Izveštaji -->
+                                            <li class="list-group-item">
+                                                <a href="{{ asset('sabloniIzvodjenje/' . rawurlencode('Procenat izvrsenja prilog izvestajima.xlsx')) }}" download class="text-decoration-none">
+                                                    <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Procenat izvrsenja prilog izvestajima
+                                                </a>
+                                            </li>
+                                            <li class="list-group-item">
+                                                <a href="{{ asset('sabloniIzvodjenje/izvestaji/' . rawurlencode('Prilog 07_DI.OB.48 Dnevni izvestaj.docx')) }}" download class="text-decoration-none">
+                                                    <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Prilog 07 Dnevni izveštaj
+                                                </a>
+                                            </li>
+                                            <li class="list-group-item">
+                                                <a href="{{ asset('sabloniIzvodjenje/izvestaji/' . rawurlencode('Prilog 08 _DI.OB.49 Nedeljni izvestaj.docx')) }}" download class="text-decoration-none">
+                                                    <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Prilog 08 Nedeljni izveštaj
+                                                </a>
+                                            </li>
+                                            <li class="list-group-item">
+                                                <a href="{{ asset('sabloniIzvodjenje/izvestaji/' . rawurlencode('Prilog 09_DI.OB.50 MESECNI IZVESTAJ_model.docx')) }}" download class="text-decoration-none">
+                                                    <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Prilog 09 Mesečni izveštaj
+                                                </a>
+                                            </li>
 
-                                                <!-- Ček liste -->
-                                                <li class="list-group-item">
-                                                    <a href="{{ asset('sabloniIzvodjenje/cekListaGradilista/' . rawurlencode('Prilog 18_DI.OB.59 Check lista SC gradilista.xlsx')) }}" download class="text-decoration-none">
-                                                        <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Prilog 18 Check lista gradilišta
-                                                    </a>
-                                                </li>
+                                            <!-- Ček liste -->
+                                            <li class="list-group-item">
+                                                <a href="{{ asset('sabloniIzvodjenje/cekListaGradilista/' . rawurlencode('Prilog 18_DI.OB.59 Check lista SC gradilista.xlsx')) }}" download class="text-decoration-none">
+                                                    <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Prilog 18 Check lista gradilišta
+                                                </a>
+                                            </li>
 
-                                                <!-- Kontrola kvaliteta -->
-                                                <li class="list-group-item">
-                                                    <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.07 Kontrola kvaliteta celicne konstrukcije rev03.doc')) }}" download class="text-decoration-none">
-                                                        <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.07 Kontrola kvaliteta čelične konstrukcije
-                                                    </a>
-                                                </li>
-                                                <li class="list-group-item">
-                                                    <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.08 Kontrola kvaliteta betonske konstrukcije.doc')) }}" download class="text-decoration-none">
-                                                        <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.08 Kontrola kvaliteta betonske konstrukcije
-                                                    </a>
-                                                </li>
-                                                <li class="list-group-item">
-                                                    <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.09 Kontrola kvaliteta spoljne instalacije vodovoda.doc')) }}" download class="text-decoration-none">
-                                                        <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.09 Kontrola kvaliteta vodovod
-                                                    </a>
-                                                </li>
-                                                <li class="list-group-item">
-                                                    <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.10 Kontrola kvaliteta spoljne instalacije kanalizacije.doc')) }}" download class="text-decoration-none">
-                                                        <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.10 Kontrola kvaliteta kanalizacija
-                                                    </a>
-                                                </li>
-                                                <li class="list-group-item">
-                                                    <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.11 Kontrola kvaliteta energetske  instalacije_osvetljenje.docx')) }}" download class="text-decoration-none">
-                                                        <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.11 Kontrola kvaliteta energetske instalacije
-                                                    </a>
-                                                </li>
-                                                <li class="list-group-item">
-                                                    <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.12 Kontrola kvaliteta elektricne instalacije_Strukturni kablovski sistem i optika.docx')) }}" download class="text-decoration-none">
-                                                        <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.12 Kontrola kvaliteta električne instalacije
-                                                    </a>
-                                                </li>
-                                                <li class="list-group-item">
-                                                    <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.13 Kontrola kvaliteta elektricne instalacije_Kontrola pristupa, cctv, protivprovala ozvučenje.docx')) }}" download class="text-decoration-none">
-                                                        <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.13 Kontrola kvaliteta električne instalacije (pristup/CCTV)
-                                                    </a>
-                                                </li>
-                                                <li class="list-group-item">
-                                                    <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.14 Kontrola kvaliteta elektricne instalacije_dojava požara dojava gasa.docx')) }}" download class="text-decoration-none">
-                                                        <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.14 Kontrola kvaliteta (dojava požara/gasa)
-                                                    </a>
-                                                </li>
-                                                <li class="list-group-item">
-                                                    <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.15 Kontrola kvaliteta termotehnickeinstalacije_pumpe, bojleri, klimatizacija visokogradnja.docx')) }}" download class="text-decoration-none">
-                                                        <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.15 Kontrola kvaliteta termotehničke instalacije
-                                                    </a>
-                                                </li>
-                                                <li class="list-group-item">
-                                                    <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.16 Zapisnik o kontrolisanju skrivenih radova_Temelji.doc')) }}" download class="text-decoration-none">
-                                                        <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.16 Zapisnik (temelji)
-                                                    </a>
-                                                </li>
-                                                <li class="list-group-item">
-                                                    <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.17 Zapisnik o kontrolisanju skrivenih radova_Vodovodne instalacije.doc')) }}" download class="text-decoration-none">
-                                                        <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.17 Zapisnik (vodovodne instalacije)
-                                                    </a>
-                                                </li>
-                                                <li class="list-group-item">
-                                                    <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.18 Zapisnik o kontrolisanju skrivenih radova_Kanalizacione instalacije.doc')) }}" download class="text-decoration-none">
-                                                        <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.18 Zapisnik (kanalizacione instalacije)
-                                                    </a>
-                                                </li>
-                                                <li class="list-group-item">
-                                                    <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.54 Kontrola kvaliteta za zemljane radove.doc')) }}" download class="text-decoration-none">
-                                                        <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.54 Kontrola kvaliteta zemljani radovi
-                                                    </a>
-                                                </li>
-                                                <li class="list-group-item">
-                                                    <a href="{{ asset('sabloniIzvodjenje/' . rawurlencode('Preispitivanje izmena u procesu izgradnje objekta.docx')) }}" download class="text-decoration-none">
-                                                        <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Preispitivanje izmena u procesu izgradnje objekta
-                                                    </a>
-                                                </li>
-                                            </ul>
-                                        </div>
+                                            <!-- Kontrola kvaliteta -->
+                                            <li class="list-group-item">
+                                                <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.07 Kontrola kvaliteta celicne konstrukcije rev03.doc')) }}" download class="text-decoration-none">
+                                                    <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.07 Kontrola kvaliteta čelične konstrukcije
+                                                </a>
+                                            </li>
+                                            <li class="list-group-item">
+                                                <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.08 Kontrola kvaliteta betonske konstrukcije.doc')) }}" download class="text-decoration-none">
+                                                    <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.08 Kontrola kvaliteta betonske konstrukcije
+                                                </a>
+                                            </li>
+                                            <li class="list-group-item">
+                                                <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.09 Kontrola kvaliteta spoljne instalacije vodovoda.doc')) }}" download class="text-decoration-none">
+                                                    <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.09 Kontrola kvaliteta vodovod
+                                                </a>
+                                            </li>
+                                            <li class="list-group-item">
+                                                <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.10 Kontrola kvaliteta spoljne instalacije kanalizacije.doc')) }}" download class="text-decoration-none">
+                                                    <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.10 Kontrola kvaliteta kanalizacija
+                                                </a>
+                                            </li>
+                                            <li class="list-group-item">
+                                                <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.11 Kontrola kvaliteta energetske  instalacije_osvetljenje.docx')) }}" download class="text-decoration-none">
+                                                    <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.11 Kontrola kvaliteta energetske instalacije
+                                                </a>
+                                            </li>
+                                            <li class="list-group-item">
+                                                <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.12 Kontrola kvaliteta elektricne instalacije_Strukturni kablovski sistem i optika.docx')) }}" download class="text-decoration-none">
+                                                    <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.12 Kontrola kvaliteta električne instalacije
+                                                </a>
+                                            </li>
+                                            <li class="list-group-item">
+                                                <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.13 Kontrola kvaliteta elektricne instalacije_Kontrola pristupa, cctv, protivprovala ozvučenje.docx')) }}" download class="text-decoration-none">
+                                                    <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.13 Kontrola kvaliteta električne instalacije (pristup/CCTV)
+                                                </a>
+                                            </li>
+                                            <li class="list-group-item">
+                                                <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.14 Kontrola kvaliteta elektricne instalacije_dojava požara dojava gasa.docx')) }}" download class="text-decoration-none">
+                                                    <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.14 Kontrola kvaliteta (dojava požara/gasa)
+                                                </a>
+                                            </li>
+                                            <li class="list-group-item">
+                                                <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.15 Kontrola kvaliteta termotehnickeinstalacije_pumpe, bojleri, klimatizacija visokogradnja.docx')) }}" download class="text-decoration-none">
+                                                    <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.15 Kontrola kvaliteta termotehničke instalacije
+                                                </a>
+                                            </li>
+                                            <li class="list-group-item">
+                                                <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.16 Zapisnik o kontrolisanju skrivenih radova_Temelji.doc')) }}" download class="text-decoration-none">
+                                                    <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.16 Zapisnik (temelji)
+                                                </a>
+                                            </li>
+                                            <li class="list-group-item">
+                                                <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.17 Zapisnik o kontrolisanju skrivenih radova_Vodovodne instalacije.doc')) }}" download class="text-decoration-none">
+                                                    <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.17 Zapisnik (vodovodne instalacije)
+                                                </a>
+                                            </li>
+                                            <li class="list-group-item">
+                                                <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.18 Zapisnik o kontrolisanju skrivenih radova_Kanalizacione instalacije.doc')) }}" download class="text-decoration-none">
+                                                    <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.18 Zapisnik (kanalizacione instalacije)
+                                                </a>
+                                            </li>
+                                            <li class="list-group-item">
+                                                <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.54 Kontrola kvaliteta za zemljane radove.doc')) }}" download class="text-decoration-none">
+                                                    <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.54 Kontrola kvaliteta zemljani radovi
+                                                </a>
+                                            </li>
+                                            <li class="list-group-item">
+                                                <a href="{{ asset('sabloniIzvodjenje/' . rawurlencode('Preispitivanje izmena u procesu izgradnje objekta.docx')) }}" download class="text-decoration-none">
+                                                    <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Preispitivanje izmena u procesu izgradnje objekta
+                                                </a>
+                                            </li>
+                                        </ul>
+                                    </div>
                                 </div>
                             </div>
                         </div>
