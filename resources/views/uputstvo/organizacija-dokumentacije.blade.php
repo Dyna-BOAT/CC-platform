@@ -56,21 +56,37 @@
                                     <p><strong>Folder za svu opštu, ugovornu, pravnu i finansijsku dokumentaciju projekta.</strong></p>
                                     <p class="text-muted">Obuhvata dokumenta koja važe tokom celog projekta, nezavisno od faze izvođenja.</p>
 
-                                    <ul><li>1.01 Prijave</li></ul>
+                                    <ul>
+                                        <li>1.01 Prijave</li>
+                                    </ul>
                                     <hr>
-                                    <ul><li>1.02 Rešenja</li></ul>
+                                    <ul>
+                                        <li>1.02 Rešenja</li>
+                                    </ul>
                                     <hr>
-                                    <ul><li>1.03 Imenovanja</li></ul>
+                                    <ul>
+                                        <li>1.03 Imenovanja</li>
+                                    </ul>
                                     <hr>
-                                    <ul><li>1.04 Ugovori</li></ul>
+                                    <ul>
+                                        <li>1.04 Ugovori</li>
+                                    </ul>
                                     <hr>
-                                    <ul><li>1.05 Primopredaja</li></ul>
+                                    <ul>
+                                        <li>1.05 Primopredaja</li>
+                                    </ul>
                                     <hr>
-                                    <ul><li>1.06 Dozvole</li></ul>
+                                    <ul>
+                                        <li>1.06 Dozvole</li>
+                                    </ul>
                                     <hr>
-                                    <ul><li>1.07 QMS</li></ul>
+                                    <ul>
+                                        <li>1.07 QMS</li>
+                                    </ul>
                                     <hr>
-                                    <ul><li>1.08 OLGK</li></ul>
+                                    <ul>
+                                        <li>1.08 OLGK</li>
+                                    </ul>
                                     <hr>
                                     <ul>
                                         <p><b>Napomena:</b>Rukovodioci radova na gradilištu da najkasnije do 25. u mesecu, za tekući mesec, postave Građevinske knjige na SC portal.</p>
@@ -81,13 +97,21 @@
                                         <p>Klikom na dugme „Dodaj dokument“ izvršiti upload Građevinskih knjiga.</p>
                                     </ul>
                                     <hr>
-                                    <ul><li>1.09 Situacije</li></ul>
+                                    <ul>
+                                        <li>1.09 Situacije</li>
+                                    </ul>
                                     <hr>
-                                    <ul><li>1.10 Ponude</li></ul>
+                                    <ul>
+                                        <li>1.10 Ponude</li>
+                                    </ul>
                                     <hr>
-                                    <ul><li>1.11 Otpremnice materijala _ Prebaciti iz Administracije u Nabavke</li></ul>
+                                    <ul>
+                                        <li>1.11 Otpremnice materijala _ Prebaciti iz Administracije u Nabavke</li>
+                                    </ul>
                                     <hr>
-                                    <ul><li>1.12 Računi</li></ul>
+                                    <ul>
+                                        <li>1.12 Računi</li>
+                                    </ul>
                                 </div>
                             </div>
                         </div>
@@ -142,27 +166,49 @@
                                     <p>Od idejnog rešenja do izvedenog stanja.</p>
                                     <p class="text-muted">Svaka faza ima jasno definisan podfolder radi kontrole verzija i izmena.</p>
 
-                                    <ul><li>3.01 PGD</li></ul>
+                                    <ul>
+                                        <li>3.01 PGD</li>
+                                    </ul>
                                     <hr>
-                                    <ul><li>3.02 Tender</li></ul>
+                                    <ul>
+                                        <li>3.02 Tender</li>
+                                    </ul>
                                     <hr>
-                                    <ul><li>3.03 Tehnička dok</li></ul>
+                                    <ul>
+                                        <li>3.03 Tehnička dok</li>
+                                    </ul>
                                     <hr>
-                                    <ul><li>3.04 PZI</li></ul>
+                                    <ul>
+                                        <li>3.04 PZI</li>
+                                    </ul>
                                     <hr>
-                                    <ul><li>3.05 Izvođenje</li></ul>
+                                    <ul>
+                                        <li>3.05 Izvođenje</li>
+                                    </ul>
                                     <hr>
-                                    <ul><li>3.06 Izmene</li></ul>
+                                    <ul>
+                                        <li>3.06 Izmene</li>
+                                    </ul>
                                     <hr>
-                                    <ul><li>3.07 PIO</li></ul>
+                                    <ul>
+                                        <li>3.07 PIO</li>
+                                    </ul>
                                     <hr>
-                                    <ul><li>3.08 Elaborati</li></ul>
+                                    <ul>
+                                        <li>3.08 Elaborati</li>
+                                    </ul>
                                     <hr>
-                                    <ul><li>3.09 3D modeli</li></ul>
+                                    <ul>
+                                        <li>3.09 3D modeli</li>
+                                    </ul>
                                     <hr>
-                                    <ul><li>3.10 IDP</li></ul>
+                                    <ul>
+                                        <li>3.10 IDP</li>
+                                    </ul>
                                     <hr>
-                                    <ul><li>3.11 Uslovi javnih institucija</li></ul>
+                                    <ul>
+                                        <li>3.11 Uslovi javnih institucija</li>
+                                    </ul>
                                 </div>
                             </div>
                         </div>
@@ -179,155 +225,188 @@
                                     <p><strong>Folder za dokumentaciju nastalu tokom realizacije radova na gradilištu.</strong></p>
                                     <p class="text-muted">Obuhvata tehničku, organizacionu, finansijsku i izveštajnu dokumentaciju izvođenja.</p>
 
-                                    <ul><li>4.01 OLGK kooperanata</li></ul>
-                                    <hr>
-                                    <ul><li>4.02 Računi kooperanata</li></ul>
-                                    <hr>
-                                    <ul><li>4.03 Situacije kooperanata</li></ul>
-                                    <hr>
-                                    <ul><li>4.04 Upravljanje otpadom</li></ul>
-                                    <hr>
-                                    <ul><li>4.05 Upravljanje kvalitetom</li></ul>
-                                    <hr>
-                                    <ul><li>4.05.01 Ček liste</li></ul>
-                                    <hr>
-                                    <ul><li>4.05.01 NCR</li>
-                                    <hr>
-                                    <ul><li>4.07.0 Dinamički plan</li><ul>
-                                    <ul><li>4.07.1 Dvonedeljni</li><ul>
-                                    <ul><li>4.07.2 Mesečni</li><ul>
-                                        <ul><li>4.07.3 Importi za Plan ugovaranja - <span>pr. naziv fajla PRJ_Dinamicki_plan_JJ_2026_02_20_v01 pri čemu su oznake JJ inicijali</span></li><ul>
+                                    <ul>
+                                        <li>4.01 OLGK kooperanata</li>
                                     </ul>
                                     <hr>
-                                    <ul><li>4.06 Nabavka</li></ul>
+                                    <ul>
+                                        <li>4.02 Računi kooperanata</li>
+                                    </ul>
                                     <hr>
-                                    <ul><li>4.07 Dinamički planovi</li></ul>
+                                    <ul>
+                                        <li>4.03 Situacije kooperanata</li>
+                                    </ul>
                                     <hr>
-                                    <ul><li>4.08 Izveštavanje</li></ul>
+                                    <ul>
+                                        <li>4.04 Upravljanje otpadom</li>
+                                    </ul>
                                     <hr>
-                                    <ul><li>4.08.01 Dnevni izveštaji</li></ul>
+                                    <ul>
+                                        <li>4.05 Upravljanje kvalitetom</li>
+                                    </ul>
                                     <hr>
-                                    <ul><li>4.08.02 Nedeljni izveštaji</li></ul>
+                                    <ul>
+                                        <li>4.05.01 Ček liste</li>
+                                    </ul>
                                     <hr>
-                                    <ul><li>4.09 Fotodokumentacija</li></ul>
-
-                                    <!-- Šabloni i obrasci za preuzimanje (izvođenje) -->
-                                    <div class="mt-4">
-                                        <h6 class="mb-2"><i class="bi bi-download"></i> Šabloni i obrasci</h6>
-                                        <ul class="list-group">
-                                            <li class="list-group-item">
-                                                <a href="{{ asset('sabloniIzvodjenje/' . rawurlencode('Propratno pismo primer.docx')) }}" download class="text-decoration-none">
-                                                    <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Propratno pismo primer.docx
-                                                </a>
-                                            </li>
-                                            <li class="list-group-item">
-                                                <a href="{{ asset('sabloniIzvodjenje/' . rawurlencode('Zahtev za odobrenje materijala MAR obrazac.xlsx')) }}" download class="text-decoration-none">
-                                                    <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Zahtev za odobrenje materijala MAR obrazac
-                                                </a>
-                                            </li>
-
-                                            <!-- Izveštaji -->
-                                            <li class="list-group-item">
-                                                <a href="{{ asset('sabloniIzvodjenje/' . rawurlencode('Procenat izvrsenja prilog izvestajima.xlsx')) }}" download class="text-decoration-none">
-                                                    <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Procenat izvrsenja prilog izvestajima
-                                                </a>
-                                            </li>
-                                            <li class="list-group-item">
-                                                <a href="{{ asset('sabloniIzvodjenje/izvestaji/' . rawurlencode('Prilog 07_DI.OB.48 Dnevni izvestaj.docx')) }}" download class="text-decoration-none">
-                                                    <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Prilog 07 Dnevni izveštaj
-                                                </a>
-                                            </li>
-                                            <li class="list-group-item">
-                                                <a href="{{ asset('sabloniIzvodjenje/izvestaji/' . rawurlencode('Prilog 08 _DI.OB.49 Nedeljni izvestaj.docx')) }}" download class="text-decoration-none">
-                                                    <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Prilog 08 Nedeljni izveštaj
-                                                </a>
-                                            </li>
-                                            <li class="list-group-item">
-                                                <a href="{{ asset('sabloniIzvodjenje/izvestaji/' . rawurlencode('Prilog 09_DI.OB.50 MESECNI IZVESTAJ_model.docx')) }}" download class="text-decoration-none">
-                                                    <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Prilog 09 Mesečni izveštaj
-                                                </a>
-                                            </li>
-
-                                            <!-- Ček liste -->
-                                            <li class="list-group-item">
-                                                <a href="{{ asset('sabloniIzvodjenje/cekListaGradilista/' . rawurlencode('Prilog 18_DI.OB.59 Check lista SC gradilista.xlsx')) }}" download class="text-decoration-none">
-                                                    <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Prilog 18 Check lista gradilišta
-                                                </a>
-                                            </li>
-
-                                            <!-- Kontrola kvaliteta -->
-                                            <li class="list-group-item">
-                                                <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.07 Kontrola kvaliteta celicne konstrukcije rev03.doc')) }}" download class="text-decoration-none">
-                                                    <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.07 Kontrola kvaliteta čelične konstrukcije
-                                                </a>
-                                            </li>
-                                            <li class="list-group-item">
-                                                <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.08 Kontrola kvaliteta betonske konstrukcije.doc')) }}" download class="text-decoration-none">
-                                                    <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.08 Kontrola kvaliteta betonske konstrukcije
-                                                </a>
-                                            </li>
-                                            <li class="list-group-item">
-                                                <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.09 Kontrola kvaliteta spoljne instalacije vodovoda.doc')) }}" download class="text-decoration-none">
-                                                    <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.09 Kontrola kvaliteta vodovod
-                                                </a>
-                                            </li>
-                                            <li class="list-group-item">
-                                                <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.10 Kontrola kvaliteta spoljne instalacije kanalizacije.doc')) }}" download class="text-decoration-none">
-                                                    <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.10 Kontrola kvaliteta kanalizacija
-                                                </a>
-                                            </li>
-                                            <li class="list-group-item">
-                                                <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.11 Kontrola kvaliteta energetske  instalacije_osvetljenje.docx')) }}" download class="text-decoration-none">
-                                                    <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.11 Kontrola kvaliteta energetske instalacije
-                                                </a>
-                                            </li>
-                                            <li class="list-group-item">
-                                                <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.12 Kontrola kvaliteta elektricne instalacije_Strukturni kablovski sistem i optika.docx')) }}" download class="text-decoration-none">
-                                                    <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.12 Kontrola kvaliteta električne instalacije
-                                                </a>
-                                            </li>
-                                            <li class="list-group-item">
-                                                <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.13 Kontrola kvaliteta elektricne instalacije_Kontrola pristupa, cctv, protivprovala ozvučenje.docx')) }}" download class="text-decoration-none">
-                                                    <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.13 Kontrola kvaliteta električne instalacije (pristup/CCTV)
-                                                </a>
-                                            </li>
-                                            <li class="list-group-item">
-                                                <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.14 Kontrola kvaliteta elektricne instalacije_dojava požara dojava gasa.docx')) }}" download class="text-decoration-none">
-                                                    <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.14 Kontrola kvaliteta (dojava požara/gasa)
-                                                </a>
-                                            </li>
-                                            <li class="list-group-item">
-                                                <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.15 Kontrola kvaliteta termotehnickeinstalacije_pumpe, bojleri, klimatizacija visokogradnja.docx')) }}" download class="text-decoration-none">
-                                                    <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.15 Kontrola kvaliteta termotehničke instalacije
-                                                </a>
-                                            </li>
-                                            <li class="list-group-item">
-                                                <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.16 Zapisnik o kontrolisanju skrivenih radova_Temelji.doc')) }}" download class="text-decoration-none">
-                                                    <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.16 Zapisnik (temelji)
-                                                </a>
-                                            </li>
-                                            <li class="list-group-item">
-                                                <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.17 Zapisnik o kontrolisanju skrivenih radova_Vodovodne instalacije.doc')) }}" download class="text-decoration-none">
-                                                    <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.17 Zapisnik (vodovodne instalacije)
-                                                </a>
-                                            </li>
-                                            <li class="list-group-item">
-                                                <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.18 Zapisnik o kontrolisanju skrivenih radova_Kanalizacione instalacije.doc')) }}" download class="text-decoration-none">
-                                                    <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.18 Zapisnik (kanalizacione instalacije)
-                                                </a>
-                                            </li>
-                                            <li class="list-group-item">
-                                                <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.54 Kontrola kvaliteta za zemljane radove.doc')) }}" download class="text-decoration-none">
-                                                    <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.54 Kontrola kvaliteta zemljani radovi
-                                                </a>
-                                            </li>
-                                            <li class="list-group-item">
-                                                <a href="{{ asset('sabloniIzvodjenje/' . rawurlencode('Preispitivanje izmena u procesu izgradnje objekta.docx')) }}" download class="text-decoration-none">
-                                                    <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Preispitivanje izmena u procesu izgradnje objekta
-                                                </a>
-                                            </li>
+                                    <ul>
+                                        <li>4.05.02 NCR</li>
+                                        <hr>
+                                        <ul>
+                                            <li>4.07.0 Dinamički plan</li>
+                                            <ul>
+                                                <li>4.07.1 Dvonedeljni</li>
+                                            </ul>
+                                            <ul>
+                                                <li>4.07.2 Mesečni</li>
+                                            </ul>
+                                            <ul>
+                                                <li>4.07.3 Importi za Plan ugovaranja - <span>pr. naziv fajla PRJ_Dinamicki_plan_JJ_2026_02_20_v01 pri čemu su oznake JJ inicijali</span>
+                                                </li>
+                                            </ul>
                                         </ul>
-                                    </div>
+                                        <hr>
+                                        <ul>
+                                            <li>4.06 Nabavka</li>
+                                        </ul>
+                                        <hr>
+                                        <ul>
+                                            <li>4.07 Dinamički planovi</li>
+                                        </ul>
+                                        <hr>
+                                        <ul>
+                                            <li>4.08 Izveštavanje</li>
+                                        </ul>
+                                        <hr>
+                                        <ul>
+                                            <li>4.08.01 Dnevni izveštaji</li>
+                                        </ul>
+                                        <hr>
+                                        <ul>
+                                            <li>4.08.02 Nedeljni izveštaji</li>
+                                        </ul>
+                                        <hr>
+                                        <ul>
+                                            <li>4.09 Fotodokumentacija</li>
+                                        </ul>
+
+                                        <!-- Šabloni i obrasci za preuzimanje (izvođenje) -->
+                                        <div class="mt-4">
+                                            <h6 class="mb-2"><i class="bi bi-download"></i> Šabloni i obrasci</h6>
+                                            <ul class="list-group">
+                                                <li class="list-group-item">
+                                                    <a href="{{ asset('sabloniIzvodjenje/' . rawurlencode('Propratno pismo primer.docx')) }}" download class="text-decoration-none">
+                                                        <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Propratno pismo primer.docx
+                                                    </a>
+                                                </li>
+                                                <li class="list-group-item">
+                                                    <a href="{{ asset('sabloniIzvodjenje/' . rawurlencode('Zahtev za odobrenje materijala MAR obrazac.xlsx')) }}" download class="text-decoration-none">
+                                                        <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Zahtev za odobrenje materijala MAR obrazac
+                                                    </a>
+                                                </li>
+
+                                                <!-- Izveštaji -->
+                                                <li class="list-group-item">
+                                                    <a href="{{ asset('sabloniIzvodjenje/' . rawurlencode('Procenat izvrsenja prilog izvestajima.xlsx')) }}" download class="text-decoration-none">
+                                                        <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Procenat izvrsenja prilog izvestajima
+                                                    </a>
+                                                </li>
+                                                <li class="list-group-item">
+                                                    <a href="{{ asset('sabloniIzvodjenje/izvestaji/' . rawurlencode('Prilog 07_DI.OB.48 Dnevni izvestaj.docx')) }}" download class="text-decoration-none">
+                                                        <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Prilog 07 Dnevni izveštaj
+                                                    </a>
+                                                </li>
+                                                <li class="list-group-item">
+                                                    <a href="{{ asset('sabloniIzvodjenje/izvestaji/' . rawurlencode('Prilog 08 _DI.OB.49 Nedeljni izvestaj.docx')) }}" download class="text-decoration-none">
+                                                        <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Prilog 08 Nedeljni izveštaj
+                                                    </a>
+                                                </li>
+                                                <li class="list-group-item">
+                                                    <a href="{{ asset('sabloniIzvodjenje/izvestaji/' . rawurlencode('Prilog 09_DI.OB.50 MESECNI IZVESTAJ_model.docx')) }}" download class="text-decoration-none">
+                                                        <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Prilog 09 Mesečni izveštaj
+                                                    </a>
+                                                </li>
+
+                                                <!-- Ček liste -->
+                                                <li class="list-group-item">
+                                                    <a href="{{ asset('sabloniIzvodjenje/cekListaGradilista/' . rawurlencode('Prilog 18_DI.OB.59 Check lista SC gradilista.xlsx')) }}" download class="text-decoration-none">
+                                                        <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Prilog 18 Check lista gradilišta
+                                                    </a>
+                                                </li>
+
+                                                <!-- Kontrola kvaliteta -->
+                                                <li class="list-group-item">
+                                                    <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.07 Kontrola kvaliteta celicne konstrukcije rev03.doc')) }}" download class="text-decoration-none">
+                                                        <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.07 Kontrola kvaliteta čelične konstrukcije
+                                                    </a>
+                                                </li>
+                                                <li class="list-group-item">
+                                                    <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.08 Kontrola kvaliteta betonske konstrukcije.doc')) }}" download class="text-decoration-none">
+                                                        <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.08 Kontrola kvaliteta betonske konstrukcije
+                                                    </a>
+                                                </li>
+                                                <li class="list-group-item">
+                                                    <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.09 Kontrola kvaliteta spoljne instalacije vodovoda.doc')) }}" download class="text-decoration-none">
+                                                        <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.09 Kontrola kvaliteta vodovod
+                                                    </a>
+                                                </li>
+                                                <li class="list-group-item">
+                                                    <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.10 Kontrola kvaliteta spoljne instalacije kanalizacije.doc')) }}" download class="text-decoration-none">
+                                                        <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.10 Kontrola kvaliteta kanalizacija
+                                                    </a>
+                                                </li>
+                                                <li class="list-group-item">
+                                                    <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.11 Kontrola kvaliteta energetske  instalacije_osvetljenje.docx')) }}" download class="text-decoration-none">
+                                                        <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.11 Kontrola kvaliteta energetske instalacije
+                                                    </a>
+                                                </li>
+                                                <li class="list-group-item">
+                                                    <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.12 Kontrola kvaliteta elektricne instalacije_Strukturni kablovski sistem i optika.docx')) }}" download class="text-decoration-none">
+                                                        <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.12 Kontrola kvaliteta električne instalacije
+                                                    </a>
+                                                </li>
+                                                <li class="list-group-item">
+                                                    <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.13 Kontrola kvaliteta elektricne instalacije_Kontrola pristupa, cctv, protivprovala ozvučenje.docx')) }}" download class="text-decoration-none">
+                                                        <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.13 Kontrola kvaliteta električne instalacije (pristup/CCTV)
+                                                    </a>
+                                                </li>
+                                                <li class="list-group-item">
+                                                    <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.14 Kontrola kvaliteta elektricne instalacije_dojava požara dojava gasa.docx')) }}" download class="text-decoration-none">
+                                                        <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.14 Kontrola kvaliteta (dojava požara/gasa)
+                                                    </a>
+                                                </li>
+                                                <li class="list-group-item">
+                                                    <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.15 Kontrola kvaliteta termotehnickeinstalacije_pumpe, bojleri, klimatizacija visokogradnja.docx')) }}" download class="text-decoration-none">
+                                                        <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.15 Kontrola kvaliteta termotehničke instalacije
+                                                    </a>
+                                                </li>
+                                                <li class="list-group-item">
+                                                    <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.16 Zapisnik o kontrolisanju skrivenih radova_Temelji.doc')) }}" download class="text-decoration-none">
+                                                        <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.16 Zapisnik (temelji)
+                                                    </a>
+                                                </li>
+                                                <li class="list-group-item">
+                                                    <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.17 Zapisnik o kontrolisanju skrivenih radova_Vodovodne instalacije.doc')) }}" download class="text-decoration-none">
+                                                        <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.17 Zapisnik (vodovodne instalacije)
+                                                    </a>
+                                                </li>
+                                                <li class="list-group-item">
+                                                    <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.18 Zapisnik o kontrolisanju skrivenih radova_Kanalizacione instalacije.doc')) }}" download class="text-decoration-none">
+                                                        <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.18 Zapisnik (kanalizacione instalacije)
+                                                    </a>
+                                                </li>
+                                                <li class="list-group-item">
+                                                    <a href="{{ asset('sabloniIzvodjenje/kontrolaKvaliteta/' . rawurlencode('DI.OB.54 Kontrola kvaliteta za zemljane radove.doc')) }}" download class="text-decoration-none">
+                                                        <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — DI.OB.54 Kontrola kvaliteta zemljani radovi
+                                                    </a>
+                                                </li>
+                                                <li class="list-group-item">
+                                                    <a href="{{ asset('sabloniIzvodjenje/' . rawurlencode('Preispitivanje izmena u procesu izgradnje objekta.docx')) }}" download class="text-decoration-none">
+                                                        <i class="bi bi-file-earmark-arrow-down me-2"></i> Preuzmi dokument — Preispitivanje izmena u procesu izgradnje objekta
+                                                    </a>
+                                                </li>
+                                            </ul>
+                                        </div>
                                 </div>
                             </div>
                         </div>
@@ -344,25 +423,45 @@
                                     <p><strong>Folder za dokumentaciju iz oblasti bezbednosti i zdravlja na radu.</strong></p>
                                     <p class="text-muted">Sadrži planove, prijave, izveštaje, nalaze i zapisnike inspekcija.</p>
 
-                                    <ul><li>5.01 PPM</li></ul>
+                                    <ul>
+                                        <li>5.01 PPM</li>
+                                    </ul>
                                     <hr>
-                                    <ul><li>5.02 Elaborat</li></ul>
+                                    <ul>
+                                        <li>5.02 Elaborat</li>
+                                    </ul>
                                     <hr>
-                                    <ul><li>5.03 Prijava radova</li></ul>
+                                    <ul>
+                                        <li>5.03 Prijava radova</li>
+                                    </ul>
                                     <hr>
-                                    <ul><li>5.04 Stručni nalazi</li></ul>
+                                    <ul>
+                                        <li>5.04 Stručni nalazi</li>
+                                    </ul>
                                     <hr>
-                                    <ul><li>5.05 SC Dokumentacija</li></ul>
+                                    <ul>
+                                        <li>5.05 SC Dokumentacija</li>
+                                    </ul>
                                     <hr>
-                                    <ul><li>5.06 Plan BZnR</li></ul>
+                                    <ul>
+                                        <li>5.06 Plan BZnR</li>
+                                    </ul>
                                     <hr>
-                                    <ul><li>5.07 Izveštaji</li></ul>
+                                    <ul>
+                                        <li>5.07 Izveštaji</li>
+                                    </ul>
                                     <hr>
-                                    <ul><li>5.08 Inspekcijski nadzor</li></ul>
+                                    <ul>
+                                        <li>5.08 Inspekcijski nadzor</li>
+                                    </ul>
                                     <hr>
-                                    <ul><li>5.09 Podizvođači</li></ul>
+                                    <ul>
+                                        <li>5.09 Podizvođači</li>
+                                    </ul>
                                     <hr>
-                                    <ul><li>5.10 Nedeljni izveštaj</li></ul>
+                                    <ul>
+                                        <li>5.10 Nedeljni izveštaj</li>
+                                    </ul>
                                 </div>
                             </div>
                         </div>
