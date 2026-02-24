@@ -182,7 +182,7 @@
                             </div>
                         </div>
                         @endif
-                        @if(auth()->user()->hasRole(['superadmin', 'admin']))
+                        @if(auth()->user()->hasRole(['superadmin', 'admin', 'Menadžer gradilišne dokumentacije']))
                         <form method="POST" action="{{ route('delete.file') }}" class="ms-2">
                             @csrf
                             <input type="hidden" name="file_id" value="{{ $docId ?? '' }}">
