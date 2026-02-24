@@ -1,9 +1,12 @@
 1.0 Administracija
-1.0 Administracija/1.01 Prijave
-1.0 Administracija/1.02 Rešenja
-1.0 Administracija/1.02 Rešenja/OIR
+1.0 Administracija/1.01 Rešenja/OIR
+1.0 Administracija/1.02 Rešenja/OP
 1.0 Administracija/1.03 Rešenja/Imenovanja
 1.0 Administracija/1.04 Ugovori
+1.0 Administracija/1.04 Ugovori/Investitor
+1.0 Administracija/1.04 Ugovori/Podizvođači
+1.0 Administracija/1.04 Ugovori/Dobavljači
+1.0 Administracija/1.04 Ugovori/Saradnici
 1.0 Administracija/1.05 Primopredaja
 1.0 Administracija/1.06 Dozvole
 1.0 Administracija/1.07 QMS
@@ -44,18 +47,13 @@
 2.0 Komunikacija/2.03 Protokoli sa sastanaka ( MoM )
 2.0 Komunikacija/2.04 Matrica komunikacije
 2.0 Komunikacija/2.05 Organigram
+2.0 Komunikacija/2.05 Lista podizvođača
 3.0 Projektovanje
-3.0 Projektovanje/3.01 PGD
-3.0 Projektovanje/3.02 Tender
-3.0 Projektovanje/3.03 Tehnička dok
+3.0 Projektovanje/3.01 IDR
+3.0 Projektovanje/3.02 IDP
+3.0 Projektovanje/3.03 PGD
 3.0 Projektovanje/3.04 PZI
-3.0 Projektovanje/3.05 Izvođenje
-3.0 Projektovanje/3.06 Izmene
 3.0 Projektovanje/3.07 PIO
-3.0 Projektovanje/3.08 Elaborati
-3.0 Projektovanje/3.09 3D modeli
-3.0 Projektovanje/3.10 IDP
-3.0 Projektovanje/3.11 Uslovi javnih institucija
 4.0 Izvođenje
 4.0 Izvođenje/4.01 OLGK kooperanata
 4.0 Izvođenje/4.02 Računi kooperanata
@@ -110,3 +108,4 @@
 7.0 Primopredaja radova/7.02 Liste primedbi ( Snag )
 7.0 Primopredaja radova/7.03 Zapisnici otklanjanja primedbi ( Desnag )
 7.0 Primopredaja radova/7.04 Primopredajni zapisnici
+8.0 Radno

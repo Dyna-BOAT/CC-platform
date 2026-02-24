@@ -91,7 +91,7 @@
                     </td>
 
                     <td class="text-end">
-                        @if(auth()->user()->hasRole(['superadmin', 'admin']))
+                        @if(auth()->user()->hasRole(['superadmin', 'admin', 'Menadžer gradilišne dokumentacije']))
                         <form method="POST" action="{{ route('delete.folder') }}" class="d-inline">
                                 @csrf
                                 <input type="hidden" name="folder_name" value="{{ $folder['name'] }}">
@@ -149,7 +149,7 @@
                             ⬇️
                         </a>
                         @endif
-                        @if(auth()->user()->hasRole(['superadmin', 'admin']) && $docId)
+                        @if(auth()->user()->hasRole(['superadmin', 'admin', 'Menadžer gradilišne dokumentacije']) && $docId)
                         @php
                             $renameRoute = route('projects.drive.rename', ['project' => $project->id, 'file' => $docId]);
                         @endphp
