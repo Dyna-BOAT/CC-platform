@@ -64,7 +64,10 @@
                 @if(auth()->user()->hasAnyRole(['admin','superadmin', 'izvrsni direktor', 'tehnicki direktor', 'direktor', 'Project Manager', 'Koordinator projekta', 'Rukovodilac službe tehnicke pripreme', 'Rukovodilac službe nabavke', 'Rukovodilac radova na gradilištu AG', 'Plan i analiza']))
                     @if($project)
                     <a href="{{ route('plan-ugovaranja-projekta', $project->id) }}" class="btn btn-outline-dark btn-sm"><small>Plan (pod)ugovaranja</small></a>
-                    <a href="{{ route('dinamika.manage', $project->id) }}" class="btn btn-outline-dark btn-sm"><small>Dinamika izvođenja</small></a>
+                    @php
+                        $hasDinamika = \App\Models\DinamikaIzvodjenja::where('project_id', $project->id)->exists();
+                    @endphp
+                    <a href="{{ route('dinamika.manage', $project->id) }}" id="dinamikaLink" data-has-dinamika="{{ $hasDinamika ? '1' : '0' }}" class="btn btn-outline-dark btn-sm"><small>Dinamika izvođenja</small></a>
                     @endif
                 @endif
                 <a href="{{ route('projects.communication-plan', $project->id) }}" class="btn btn-outline-dark btn-sm"><small>Matrica komunikacije</small></a>
@@ -118,5 +121,19 @@
             </nav>
         </div>
     @endif
+</nav>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var link = document.getElementById('dinamikaLink');
+    if (!link) return;
+    link.addEventListener('click', function (e) {
+        if (link.dataset.hasDinamika === '0') {
+            e.preventDefault();
+            alert('Dinamicki plan nije unesen');
+        }
+    });
+});
+</script>
 
 </nav>
