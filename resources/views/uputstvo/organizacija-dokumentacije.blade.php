@@ -193,10 +193,11 @@
                                     <hr>
                                     <ul><li>4.05.01 NCR</li>
                                     <hr>
+                                    <ul><li>4.07.0 Dinamički plan</li><ul>
                                     <ul><li>4.07.1 Dvonedeljni</li><ul>
                                     <ul><li>4.07.2 Mesečni</li><ul>
-                                    <ul><li>4.07.3 Importi za Plan ugovaranja - <span>pr. naziv fajla PRJ_Dinamicki_plan_JJ_2026_02_20_v01 pri čemu su oznake JJ inicijali</span></li><ul>
-                                </ul>
+                                        <ul><li>4.07.3 Importi za Plan ugovaranja - <span>pr. naziv fajla PRJ_Dinamicki_plan_JJ_2026_02_20_v01 pri čemu su oznake JJ inicijali</span></li><ul>
+                                    </ul>
                                     <hr>
                                     <ul><li>4.06 Nabavka</li></ul>
                                     <hr>
