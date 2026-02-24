@@ -83,8 +83,8 @@
                     </select>
                 </div>
                 <div class="col-md-4">
-                    <label class="form-label mb-1"><small>Naziv situacije</small></label>
-                    <input type="text" name="naziv" class="form-control" placeholder="Naziv situacije" required>
+                    <label class="form-label mb-1"><small>Naziv</small></label>
+                    <input type="text" name="naziv" class="form-control" placeholder="Naziv" required>
                 </div>
 
                 <div class="col-md-2">
@@ -224,6 +224,8 @@ document.addEventListener('DOMContentLoaded', function() {
     const kooperantFilterIdInput = document.getElementById('filterKooperantId');
     const kooperantNameInput = document.getElementById('kooperantName');
     const kooperantIdFormInput = document.getElementById('kooperantIdForm');
+    // backward-compat: some scripts expect an element with id 'kooperantId'
+    const kooperantIdLegacy = document.getElementById('kooperantId');
     const suggestionsBox = document.getElementById('kooperantSuggestions');
     const grupaSelect = document.getElementById('grupaRadovaSelect');
     const vrstaSelect = document.getElementById('vrstaRadovaSelect');
@@ -331,6 +333,8 @@ document.addEventListener('DOMContentLoaded', function() {
                             // set Nova ulazna faktura form inputs (visible name + hidden id)
                             if (kooperantNameInput) kooperantNameInput.value = name;
                             if (kooperantIdFormInput) kooperantIdFormInput.value = id;
+                            // also set legacy element if present for other scripts
+                            if (kooperantIdLegacy) kooperantIdLegacy.value = id;
                             suggestionsBox.style.display = 'none';
                             suggestionsBox.innerHTML = '';
                             // fetch categories for selected kooperant
