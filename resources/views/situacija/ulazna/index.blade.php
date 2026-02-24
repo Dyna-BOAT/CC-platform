@@ -142,14 +142,12 @@
                         <option value="">Vrsta radova</option>
                     </select>
                 </div>
-
                 <div class="col-md-4">
                     <label class="form-label mb-1"><small>Pozicija radova</small></label>
                     <select name="pozicija_radova_id" id="pozicijaRadovaSelect" class="form-control">
                         <option value="">Pozicija radova</option>
                     </select>
                 </div>
-
                 <div class="col-md-4">
                     <label class="form-label mb-1"><small>Napomena/Opis</small></label>
                     <textarea name="opis" rows="2" class="form-control" placeholder="Napomena"></textarea>
