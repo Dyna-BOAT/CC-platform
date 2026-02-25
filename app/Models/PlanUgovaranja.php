@@ -193,6 +193,31 @@ class PlanUgovaranja extends Model
             return null;
         }
 
-        return self::create($data);
+        $model = self::create($data);
+        if ($model) {
+            Log::info('PlanUgovaranja created via createIfHasSifra', [
+                'id' => $model->id,
+                'project_id' => $model->project_id,
+                'sifra_ugovaranja' => $model->sifra_ugovaranja,
+            ]);
+        }
+        return $model;
+    }
+
+    protected static function booted()
+    {
+        parent::booted();
+
+        static::creating(function ($model) {
+            $sifra = isset($model->sifra_ugovaranja) ? trim((string)$model->sifra_ugovaranja) : '';
+            if ($sifra === '') {
+                Log::warning('Prevented PlanUgovaranja creation without sifra_ugovaranja', [
+                    'project_id' => $model->project_id ?? null,
+                    'attributes' => array_slice($model->getAttributes(), 0, 10),
+                ]);
+                return false; // cancel create
+            }
+            return true;
+        });
     }
 }

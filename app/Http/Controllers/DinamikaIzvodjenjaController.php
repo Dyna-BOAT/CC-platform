@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Support\Facades\Logč
 use App\Imports\DinamikaIzvodjenjaImport;
 use App\Models\DinamikaIzvodjenja;
 use App\Models\PlanUgovaranja;
@@ -270,24 +271,32 @@ class DinamikaIzvodjenjaController extends Controller
                     // - odobrena_ponuda_id (sačuvana relacija)
                     // - files (dokumenta - sačuvana relacija)
                 } else {
-                    PlanUgovaranja::create([
-                        'project_id' => $item->project_id,
-                        'sifra' => $item->sifra,
-                        'sifra_ugovaranja' => $item->sifra_ugovaranja,
-                        'grupa_radova_id' => $item->grupa_radova_id,
-                        'vrsta_radova_id' => $item->vrsta_radova_id,
-                        'pozicija_radova_id' => $item->pozicija_radova_id,
-                        'opis_radova' => $item->opis_radova,
-                        'pocetak_ir' => $item->pocetak_ir,
-                        'kraj_ir' => $item->kraj_ir,
-                        'potpisivanje_ugovora' => $item->potpisivanje_ugovora,
-                        'vrednost_radova' => $item->planirana_vrednost_radova,
-                        'napomene' => $item->napomene,
-                        // Plan dobija istu verziju kao dinamika
-                        'verzija_dinamike_br' => $novaVerzija,
-                        'user_id' => Auth::id(),
-                        'tender_id' => $request->tender_id ?? null,
-                    ]);
+                    $created = PlanUgovaranja::createIfHasSifra([
+'project_id' => $item->project_id,
+'sifra' => $item->sifra,
+'sifra_ugovaranja' => $item->sifra_ugovaranja,
+'grupa_radova_id' => $item->grupa_radova_id,
+'vrsta_radova_id' => $item->vrsta_radova_id,
+'pozicija_radova_id' => $item->pozicija_radova_id,
+'opis_radova' => $item->opis_radova,
+'pocetak_ir' => $item->pocetak_ir,
+'kraj_ir' => $item->kraj_ir,
+'potpisivanje_ugovora' => $item->potpisivanje_ugovora,
+'vrednost_radova' => $item->planirana_vrednost_radova,
+'napomene' => $item->napomene,
+'verzija_dinamike_br' => $novaVerzija,
+'user_id' => Auth::id(),
+'tender_id' => $request->tender_id ?? null,
+]);
+
+if (!$created) {
+Log::info('Dinamika import skipped PlanUgovaranja create - missing sifra_ugovaranja', [
+'project_id' => $item->project_id,
+'sifra' => $item->sifra ?? null,
+'napomene' => $item->napomene ?? null,
+'verzija' => $novaVerzija,
+]);
+}
                     // Za nove stavke nema istorije (nema "starih" vrednosti)
                 }
             } catch (Throwable $e) {
