@@ -527,7 +527,17 @@ class PlanUgovaranjaController extends Controller
 
             // Kreiranje ili update plana
             if (is_null($planId)) {
-                $plan = PlanUgovaranja::create($itemData);
+                // Enforce: do not create PlanUgovaranja from this form when sifra_ugovaranja is missing
+                $sifraUgov = isset($itemData['sifra_ugovaranja']) ? trim((string)$itemData['sifra_ugovaranja']) : '';
+                if ($sifraUgov === '') {
+                    \Log::info('Skipping PlanUgovaranja::create - missing sifra_ugovaranja', [
+                        'project_id' => $projectId,
+                        'item' => $itemData
+                    ]);
+                    continue;
+                }
+
+                $plan = PlanUgovaranja::createIfHasSifra($itemData);
             } else {
                 $plan = PlanUgovaranja::find($planId);
                 if ($plan) {

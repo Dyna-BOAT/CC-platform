@@ -6,6 +6,7 @@ use App\Models\Kategorije\GrupaRadova;
 use App\Models\Kategorije\PozicijaRadova;
 use App\Models\Kategorije\VrstaRadova;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Log;
 
 class PlanUgovaranja extends Model
 {
@@ -176,5 +177,22 @@ class PlanUgovaranja extends Model
     public function history()
     {
         return $this->hasMany(DinamikaIzvodjenjaHistory::class, 'plan_ugovaranja_id')->orderBy('created_at', 'desc');
+    }
+
+    /**
+     * Create a PlanUgovaranja only when `sifra_ugovaranja` is present.
+     * Returns the created model or null when creation was skipped.
+     */
+    public static function createIfHasSifra(array $data): ?self
+    {
+        $sifra = isset($data['sifra_ugovaranja']) ? trim((string)$data['sifra_ugovaranja']) : '';
+        if ($sifra === '') {
+            Log::info('PlanUgovaranja::createIfHasSifra skipped - missing sifra_ugovaranja', [
+                'data_preview' => array_slice($data, 0, 10)
+            ]);
+            return null;
+        }
+
+        return self::create($data);
     }
 }

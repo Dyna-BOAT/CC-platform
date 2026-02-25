@@ -601,6 +601,7 @@ class DinamikaIzvodjenjaController extends Controller
         $project = Project::findOrFail($projectId);
         $updatedCount = 0;
         $createdCount = 0;
+        $skippedCount = 0; // creation skipped to avoid automatic plan genesis from UI-driven dinamika
 
         // Get all dinamika items and group by composite key: sifra_ugovaranja + first token of napomene
         $allStavke = DinamikaIzvodjenja::where('project_id', $projectId)
@@ -692,33 +693,19 @@ class DinamikaIzvodjenjaController extends Controller
                 
                 $updatedCount++;
             } else {
-                // Create new plan
-                $newPlan = \App\Models\PlanUgovaranja::create([
+                // Creation of new PlanUgovaranja from dinamika is intentionally disabled.
+                // This prevents UI-driven version/confirm flows from auto-generating plans.
+                \Log::info("Skipping creation of PlanUgovaranja for sifra_ugovaranja {$sifraUgovaranja}", [
                     'project_id' => $projectId,
-                    'user_id' => auth()->id(),
-                    'grupa_radova_id' => $firstStavka->grupa_radova_id,
-                    'vrsta_radova_id' => $firstStavka->vrsta_radova_id,
-                    'pozicija_radova_id' => $firstStavka->pozicija_radova_id,
-                    'opis' => $firstStavka->opis_radova,
-                    'pocetak_ir' => $earliestStart,
-                    'kraj_ir' => $latestEnd,
+                    'verzija' => $verzija,
                     'napomene' => $napomene,
-                    'status' => 'nije_ugovoreno',
-                    'verzija_dinamike_br' => $verzija,
                 ]);
-                
-                // Link all dinamika items to this new plan
-                DinamikaIzvodjenja::where('project_id', $projectId)
-                    ->where('verzija_br', $verzija)
-                    ->where('sifra_ugovaranja', $sifraUgovaranja)
-                    ->update(['plan_ugovaranja_id' => $newPlan->id]);
-                
-                $createdCount++;
+                $skippedCount++;
             }
         }
 
-        \Log::info("Plan Ugovaranja sync: Updated {$updatedCount}, Created {$createdCount}");
-        return ['updated' => $updatedCount, 'created' => $createdCount];
+        \Log::info("Plan Ugovaranja sync: Updated {$updatedCount}, Created {$createdCount}, Skipped {$skippedCount}");
+        return ['updated' => $updatedCount, 'created' => $createdCount, 'skipped' => $skippedCount];
     }
 
     /**

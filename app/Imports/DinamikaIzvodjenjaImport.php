@@ -247,7 +247,7 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
                 $createdPlan = $found;
             } else {
                 $planData['napomene'] = $napomene;
-                $createdPlan = PlanUgovaranja::create($planData);
+                $createdPlan = PlanUgovaranja::createIfHasSifra($planData);
             }
         }
 
