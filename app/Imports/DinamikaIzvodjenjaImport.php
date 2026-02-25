@@ -239,26 +239,50 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
             if ($found) {
                 $verzija = $this->extra['verzija_br'] ?? 1;
 
-                // For version 1 imports we don't check napomene; prefer imported napomene if present
+                // Normalize existing napomene for comparison
+                $existingNapomene = trim((string)($found->napomene ?? ''));
+
+                // If importing version 1: allow updating plan fields as before (prefer imported napomene)
                 if ($verzija == 1) {
-                    $planData['napomene'] = $napomene ?: ($found->napomene ?? null);
+                    $planData['napomene'] = $napomene ?: $existingNapomene;
+                    $found->update($planData);
+                    $createdPlan = $found;
                 } else {
-                    // If napomene differ, log the difference but update the same plan
-                    $existingNapomene = trim((string)($found->napomene ?? ''));
-                    if ($napomene && $napomene !== $existingNapomene) {
-                        Log::info('Dinamika import: napomene differ for existing PlanUgovaranja', [
+                    // For subsequent versions: only update plan dates when identifiers match exactly
+                    $identicalSifra = (isset($row['sifra']) ? trim((string)$row['sifra']) : '') === trim((string)($found->sifra ?? ''));
+                    $identicalSifraUgov = ($sifra_ugovaranja === trim((string)($found->sifra_ugovaranja ?? '')));
+                    $identicalNapomene = ($napomene ? $napomene : '') === $existingNapomene;
+
+                    if ($identicalSifra && $identicalSifraUgov && $identicalNapomene) {
+                        $update = [];
+                        if ($potpisivanje_ugovora !== null) $update['potpisivanje_ugovora'] = $potpisivanje_ugovora;
+                        if ($pocetak_ir !== null) $update['pocetak_ir'] = $pocetak_ir;
+                        if ($kraj_ir !== null) $update['kraj_ir'] = $kraj_ir;
+                        // Do not change other plan fields (documents, sifra, napomene, vrednosti)
+                        if (!empty($update)) {
+                            // Also record the dynamic version on the plan if appropriate
+                            $update['verzija_dinamike_br'] = $verzija;
+                            $found->update($update);
+                            Log::info('Dinamika import: updated PlanUgovaranja dates for matching identifiers', [
+                                'project_id' => $this->extra['project_id'] ?? null,
+                                'plan_id' => $found->id,
+                                'sifra' => $found->sifra,
+                                'sifra_ugovaranja' => $found->sifra_ugovaranja,
+                                'verzija' => $verzija,
+                            ]);
+                        }
+                        $createdPlan = $found;
+                    } else {
+                        Log::info('Dinamika import skipped PlanUgovaranja update - identifiers differ', [
                             'project_id' => $this->extra['project_id'] ?? null,
+                            'sifra' => $row['sifra'] ?? null,
                             'sifra_ugovaranja' => $sifra_ugovaranja,
-                            'existing_napomene' => $existingNapomene,
                             'import_napomene' => $napomene,
+                            'existing_napomene' => $existingNapomene,
+                            'verzija' => $verzija,
                         ]);
                     }
-
-                    // Prefer to keep existing napomene if present; otherwise use imported napomene
-                    $planData['napomene'] = $existingNapomene ?: $napomene;
                 }
-                $found->update($planData);
-                $createdPlan = $found;
             } else {
                 $planData['napomene'] = $napomene;
                 $createdPlan = PlanUgovaranja::createIfHasSifra($planData);
