@@ -16,7 +16,7 @@
                 Nema podataka za prikaz. Plan ugovaranja nema definisane datume početka i kraja izvođenja radova.
             </div>
         @else
-            @php@php
+            @php
             $totalDays = $minDate && $maxDate ? $maxDate->diffInDays($minDate) + 1 : 1;
             $colors = ['#007bff', '#28a745', '#ffc107', '#dc3545', '#6f42c1', '#20c997', '#fd7e14', '#e83e8c'];
             $canSeeMoney = auth()->user()->hasAnyRole(['admin','Direktor','direktor']);
