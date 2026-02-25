@@ -220,7 +220,9 @@
                                         </td>
                                         <td>
                                             @if($item->vrednost_radova)
-                                                <strong style="color: #333;">{{ number_format($item->vrednost_radova, 2, ',', '.') }}</strong>
+                                                @if($canSeeMoney)
+                                                    <strong style="color: #333;">{{ number_format($item->vrednost_radova, 2, ',', '.') }}</strong>
+                                                @endif
                                             @else
                                                 <span class="text-muted">-</span>
                                             @endif
