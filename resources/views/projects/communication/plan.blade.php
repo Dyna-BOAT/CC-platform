@@ -13,7 +13,7 @@
             <table class="table">
                 <thead>
                     @if(auth()->user()->hasAnyRole(['admin','superadmin']))
-                        <form method="POST" action="{{ route('projects.communication-plan.store', $project->id) }}">
+                    <form method="POST" action="{{ route('projects.communication-plan.store', $project->id) }}">
                         @csrf
                         <tr>
                             <th>Firma <input type="text" name="company_name" value="" placehodler="naziv firme" class="form-control" /></th>
@@ -49,7 +49,7 @@
                     <tr>
                         <th>Pozicija na projektu</th>
                         <th>Ime i Prezime</th>
-                        <th>Email  </th>
+                        <th>Email </th>
                         <th>Telefon</th>
                     </tr>
                     @endif
@@ -63,7 +63,69 @@
                         <td>{{ $plan->name }}</td>
                         <td>{{ $plan->email }}</td>
                         <td>{{ $plan->phone }}</td>
+                        {{-- Actions (Edit / Delete) --}}
+                        <td>
+                            @if(auth()->user()->hasAnyRole(['admin','superadmin']))
+                            <!-- Edit button: opens modal -->
+                            <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editCommModal-{{ $plan->id }}">Izmeni</button>
+
+                            <!-- Delete form -->
+                            <form method="POST" action="{{ route('projects.communication-plan.destroy', ['project' => $project->id, 'communication_plan' => $plan->id]) }}" style="display:inline-block" onsubmit="return confirm('Da li ste sigurni da želite da obrišete unos?');">
+                                @csrf
+                                @method('DELETE')
+                                <button class="btn btn-sm btn-outline-danger">Obriši</button>
+                            </form>
+                            @endif
+                        </td>
                     </tr>
+
+                    <!-- Edit modal for this row -->
+                    @if(auth()->user()->hasAnyRole(['admin','superadmin']))
+                    <div class="modal fade" id="editCommModal-{{ $plan->id }}" tabindex="-1" aria-hidden="true">
+                        <div class="modal-dialog">
+                            <form method="POST" action="{{ route('projects.communication-plan.update', ['project' => $project->id, 'communication_plan' => $plan->id]) }}">
+                                @csrf
+                                @method('PUT')
+                                <div class="modal-content">
+                                    <div class="modal-header">
+                                        <h5 class="modal-title">Izmeni član tima</h5>
+                                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                    </div>
+                                    <div class="modal-body">
+                                        <div class="mb-2">
+                                            <label class="form-label">Firma</label>
+                                            <input name="company_name" class="form-control" value="{{ $plan->company_name }}">
+                                        </div>
+                                        <div class="mb-2">
+                                            <label class="form-label">Uloga</label>
+                                            <input name="contributor_role" class="form-control" value="{{ $plan->contributor_role }}">
+                                        </div>
+                                        <div class="mb-2">
+                                            <label class="form-label">Pozicija</label>
+                                            <input name="position" class="form-control" value="{{ $plan->position }}">
+                                        </div>
+                                        <div class="mb-2">
+                                            <label class="form-label">Ime i prezime</label>
+                                            <input name="name" class="form-control" value="{{ $plan->name }}">
+                                        </div>
+                                        <div class="mb-2">
+                                            <label class="form-label">Email</label>
+                                            <input name="email" class="form-control" value="{{ $plan->email }}">
+                                        </div>
+                                        <div class="mb-2">
+                                            <label class="form-label">Telefon</label>
+                                            <input name="phone" class="form-control" value="{{ $plan->phone }}">
+                                        </div>
+                                    </div>
+                                    <div class="modal-footer">
+                                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
+                                        <button type="submit" class="btn btn-primary">Sačuvaj</button>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                    @endif
                     @endforeach
                 </tbody>
             </table>
