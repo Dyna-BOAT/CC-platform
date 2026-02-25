@@ -3,6 +3,7 @@
 namespace App\Imports;
 
 use App\Models\DinamikaIzvodjenja;
+use App\Models\PlanUgovaranja;
 use App\Models\Kategorije\GrupaRadova;
 use App\Models\Kategorije\PodpozicijaRadova;
 use App\Models\Kategorije\PozicijaRadova;
@@ -10,6 +11,7 @@ use App\Models\Kategorije\VrstaRadova;
 use Carbon\Carbon;
 use Maatwebsite\Excel\Concerns\ToModel;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
+use Illuminate\Support\Facades\Log;
 
 class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
 {
@@ -22,10 +24,14 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
 
     public function model(array $row)
     {
-        // First column: sifra_ugovaranja (stored only in dinamika_izvodjenja)
-        // Second column: sifra (used to find kategorije for both dinamika and plan)
-        
-        if (empty($row['sifra'])) return null;
+        // First column: sifra_ugovaranja (used to create PlanUgovaranja)
+        // Second column: sifra (used to find kategorije for dinamika)
+
+        $sifra_ugovaranja_present = isset($row['sifra_ugovaranja']) && trim((string)$row['sifra_ugovaranja']) !== '';
+        $sifra_present = isset($row['sifra']) && trim((string)$row['sifra']) !== '';
+
+        // If neither identifier present, nothing to import
+        if (!$sifra_present && !$sifra_ugovaranja_present) return null;
 
         // Get sifra_ugovaranja from first column (if exists) and normalize it
         $sifra_ugovaranja = $row['sifra_ugovaranja'] ?? null;
@@ -37,6 +43,9 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
             $sifra_ugovaranja = preg_replace('/\s+/', ' ', $sifra_ugovaranja);
             if ($sifra_ugovaranja === '') $sifra_ugovaranja = null;
         }
+
+        // We'll create/update PlanUgovaranja later after we compute categories/dates/price
+        $createdPlan = null;
 
         // Use 'sifra' (second column) to find kategorije
         // Try to find in order: Podpozicija -> Pozicija -> Vrsta -> Grupa
@@ -86,7 +95,8 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
         }
         
         if (!$podpozicija_id && !$pozicija_id && !$vrsta_id && !$grupa_id) {
-            return null;
+            // If there's no kategori mapping but we created a Plan above, still create dinamika only when 'sifra' exists
+            if (!$sifra_present) return null;
         }
         
         // Format datuma iz Excela
@@ -184,11 +194,85 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
             $price = $price === '' ? null : (float)$price;
         }
 
+        // If row contains sifra_ugovaranja, create or update PlanUgovaranja entry
+        if ($sifra_ugovaranja_present) {
+            // normalize napomene (used to distinguish multiple plans with same sifra_ugovaranja)
+            $rawNapomene = $row['napomene'] ?? $row['opis_aktivnosti'] ?? null;
+            $napomene = is_string($rawNapomene) ? trim(preg_replace('/\s+/', ' ', $rawNapomene)) : null;
+
+            $planData = [
+                'project_id' => $this->extra['project_id'] ?? null,
+                'user_id' => $this->extra['user_id'] ?? null,
+                'grupa_radova_id' => $grupa_id,
+                'vrsta_radova_id' => $vrsta_id,
+                'pozicija_radova_id' => $pozicija_id,
+                'opis' => $row['opis_aktivnosti'] ?? null,
+                'status' => 'nije_ugovoreno',
+                'potpisivanje_ugovora' => $potpisivanje_ugovora,
+                'pocetak_ir' => $pocetak_ir,
+                'kraj_ir' => $kraj_ir,
+                'vrednost_radova' => $price,
+                'sifra' => $row['sifra'] ?? null,
+                'sifra_ugovaranja' => $sifra_ugovaranja,
+                'verzija_dinamike_br' => $this->extra['verzija_br'] ?? 1,
+            ];
+
+            // Find existing plan by project + sifra_ugovaranja (ignore napomene when matching)
+            $found = PlanUgovaranja::where('project_id', $this->extra['project_id'] ?? null)
+                ->where('sifra_ugovaranja', $sifra_ugovaranja)
+                ->first();
+
+            if ($found) {
+                    $verzija = $this->extra['verzija_br'] ?? 1;
+
+                    // For version 1 imports we don't check napomene; prefer imported napomene if present
+                    if ($verzija == 1) {
+                        $planData['napomene'] = $napomene ?: ($found->napomene ?? null);
+                    } else {
+                        // If napomene differ, log the difference but update the same plan
+                        $existingNapomene = trim((string)($found->napomene ?? ''));
+                        if ($napomene && $napomene !== $existingNapomene) {
+                            Log::info('Dinamika import: napomene differ for existing PlanUgovaranja', [
+                                'project_id' => $this->extra['project_id'] ?? null,
+                                'sifra_ugovaranja' => $sifra_ugovaranja,
+                                'existing_napomene' => $existingNapomene,
+                                'import_napomene' => $napomene,
+                            ]);
+                        }
+
+                        // Prefer to keep existing napomene if present; otherwise use imported napomene
+                        $planData['napomene'] = $existingNapomene ?: $napomene;
+                    }
+                $found->update($planData);
+                $createdPlan = $found;
+            } else {
+                $planData['napomene'] = $napomene;
+                $createdPlan = PlanUgovaranja::create($planData);
+            }
+        }
+
+        // Determine plan_ugovaranja_id: prefer extra, else plan created above (by sifra_ugovaranja), else try to find by sifra_ugovaranja
+        $planUgovaranjaId = $this->extra['plan_ugovaranja_id'] ?? null;
+        if (!$planUgovaranjaId && isset($createdPlan) && $createdPlan instanceof PlanUgovaranja) {
+            $planUgovaranjaId = $createdPlan->id;
+        }
+        if (!$planUgovaranjaId && $sifra_ugovaranja) {
+            $foundPlan = PlanUgovaranja::where('project_id', $this->extra['project_id'] ?? null)
+                ->where('sifra_ugovaranja', $sifra_ugovaranja)
+                ->first();
+            if ($foundPlan) $planUgovaranjaId = $foundPlan->id;
+        }
+
+        // Only create Dinamika if row has 'sifra' (user requirement)
+        if (!$sifra_present) {
+            return null;
+        }
+
         return DinamikaIzvodjenja::create([
             'project_id' => $this->extra['project_id'] ?? null,
             'tender_id' => $this->extra['tender_id'] ?? null,
             'user_id' => $this->extra['user_id'] ?? null,
-            'plan_ugovaranja_id' => $this->extra['plan_ugovaranja_id'] ?? null,
+            'plan_ugovaranja_id' => $planUgovaranjaId,
             'sifra' => $row['sifra'] ?? null,
             'sifra_ugovaranja' => $sifra_ugovaranja,
             'grupa_radova_id' => $grupa_id,
