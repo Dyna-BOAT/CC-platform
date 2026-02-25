@@ -16,9 +16,10 @@
                 Nema podataka za prikaz. Plan ugovaranja nema definisane datume početka i kraja izvođenja radova.
             </div>
         @else
-            @php
-                $totalDays = $minDate && $maxDate ? $maxDate->diffInDays($minDate) + 1 : 1;
-                $colors = ['#007bff', '#28a745', '#ffc107', '#dc3545', '#6f42c1', '#20c997', '#fd7e14', '#e83e8c'];
+            @php@php
+            $totalDays = $minDate && $maxDate ? $maxDate->diffInDays($minDate) + 1 : 1;
+            $colors = ['#007bff', '#28a745', '#ffc107', '#dc3545', '#6f42c1', '#20c997', '#fd7e14', '#e83e8c'];
+            $canSeeMoney = auth()->user()->hasAnyRole(['admin','Direktor','direktor']);
             @endphp
 
             <!-- Informacije o projektu -->
@@ -94,8 +95,8 @@
                                         <td colspan="7" style="position: sticky; left: 0; background: #e3f2fd; z-index: 5; color: #333;">
                                             <strong style="color: #333;">📋 UGOVORENA BAZNA LINIJA</strong><br>
                                             <small style="color: #555;">Planirani datumi iz ugovora sa investitorom
-                                                @if(auth()->user()->hasAnyRole(['admin','Direktor','direktor']) && $ugovor && $ugovor->vrednost_ugovora)
-                                                    | <strong>Ukupna vrednost: {{ number_format($ugovor->vrednost_ugovora, 2, ',', '.') }} {{ $ugovor->valuta ?? 'RSD' }}</strong>
+                                                @if($canSeeMoney && $ugovor && $ugovor->vrednost_ugovora)
+                                                | <strong>Ukupna vrednost: {{ number_format($ugovor->vrednost_ugovora, 2, ',', '.') }} {{ $ugovor->valuta ?? 'RSD' }}</strong>
                                                 @endif
                                             </small>
                                         </td>
@@ -168,16 +169,22 @@
                                         <td style="position: sticky; left: 0; background: white; z-index: 5; color: #333;">
                                             <strong style="color: #333;">{{ $item->grupaRadova->naziv ?? 'N/A' }}</strong><br>
                                             <small style="color: #555;">
+                                                @php
+                                                $dinamikaVrednost = $item->dinamike->sum(function($d){ return $d->planirana_vrednost_radova ?? $d->vrednost_radova ?? 0; });
+                                                $odobrenaVrednost = optional($item->odobrenaPonuda)->vrednost_radova ?? null;
+                                                @endphp
                                                 <small>Vrednost radova iz ponude: 
-                                                     @if(auth()->user()->hasAnyRole(['admin','Direktor','direktor']))
-                                                        @if($item->vrednost_radova)
-                                                            <strong style="color: #333;">{{ number_format($item->vrednost_radova, 2, ',', '.') }}</strong>
-                                                        @else
-                                                            <span class="text-muted">-</span>
-                                                        @endif
-                                                    @else
-                                                        <span class="text-muted">-</span>
-                                                    @endif
+                                                    @if($canSeeMoney) @if($item->vrednost_radova) 
+                                                    <div><strong>Plan: {{ number_format($item->vrednost_radova, 2, ',', '.') }}</strong></div>
+                                                     @endif @if($dinamikaVrednost) 
+                                                     <div><small>Dinamika: {{ number_format($dinamikaVrednost, 2, ',', '.') }}</small></div> 
+                                                     @endif @if($odobrenaVrednost) 
+                                                     <div><small>Odobrena ponuda: {{ number_format($odobrenaVrednost, 2, ',', '.') }}</small></div>
+                                                    @endif 
+                                                    @if(!$item->vrednost_radova && !$dinamikaVrednost && !$odobrenaVrednost) 
+                                                    <span class="text-muted">-</span> @endif 
+                                                    @else <span class="text-muted">-</span>
+                                                    @endif 
                                                 </small>
                                                 @if($item->pozicijaRadova)
                                                     - {{ $item->pozicijaRadova->naziv }}
