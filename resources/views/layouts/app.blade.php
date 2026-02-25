@@ -43,7 +43,7 @@
         @endisset
 
         <main class="flex-fill">
-            <div class="container py-4">
+            <div class="container py-4" style="width: 100% !important;">
                 @isset($slot)
                 {{ $slot }}
                 @else

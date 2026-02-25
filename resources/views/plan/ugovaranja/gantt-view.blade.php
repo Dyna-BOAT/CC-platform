@@ -2,7 +2,7 @@
 @include('layouts.navigation')
 @section('content')
 
-<div style="margin-left: 50px; margin-right:30px !important;" class="row">
+<div style="margin-left: 50px; margin-right:30px !important; width: 100% !important;" class="row">
     <div class="col-12">
         <div class="d-flex justify-content-between align-items-center mb-4">
             <h2 style="color: #333;">📊 Linearni prikaz plana ugovaranja - {{ $project->name }}</h2>
