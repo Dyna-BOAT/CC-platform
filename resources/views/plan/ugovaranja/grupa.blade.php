@@ -1,7 +1,7 @@
 <tr class="card-row grupaRadovaContainer" data-grupa="{{ strtolower($item->grupaRadova->naziv ?? '') }}" data-kooperant="{{ strtolower($item->kooperant ?? '') }}" data-status="{{ strtolower($item->status ?? 'nije_ugovoreno') }}">
     <input type="text" name="project_id" value="{{ $project->id }}" hidden />
     <input type="text" name="items[{{ $index }}][plan_id]" value="{{ $item->id }}" hidden />
-    <td rowspan="4" class="text-center align-middle">{{ $item->sifra }}</td>
+    <td rowspan="4" class="text-center align-middle">{{ $item->sifra_ugovaranja }}</td>
     <td>
         <small>Grupa radova</small>
         <input type="text" name="items[{{ $index }}][grupa_radova]" class="form-control form-control-sm" 
