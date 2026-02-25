@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Support\Facades\Logč
+use Illuminate\Support\Facades\Log;
 use App\Imports\DinamikaIzvodjenjaImport;
 use App\Models\DinamikaIzvodjenja;
 use App\Models\PlanUgovaranja;
