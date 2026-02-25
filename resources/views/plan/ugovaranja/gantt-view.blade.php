@@ -75,7 +75,7 @@
                                     <th style="width: 250px; position: sticky; left: 0; background: #f8f9fa; z-index: 11;">Aktivnost</th>
                                     <th style="width: 150px;">Kooperant</th>
                                     <th style="width: 120px;">Status</th>
-                                    <th style="width: 120px;">Cena (RSD)</th>
+                                    <th style="width: 120px;">Vrednost I/P</th>
                                     <th style="width: 100px;">Početak</th>
                                     <th style="width: 100px;">Kraj</th>
                                     <th style="width: 100px;">Realni početak</th>
