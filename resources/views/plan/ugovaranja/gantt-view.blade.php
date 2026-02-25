@@ -78,6 +78,8 @@
                                     <th style="width: 120px;">Cena (RSD)</th>
                                     <th style="width: 100px;">Početak</th>
                                     <th style="width: 100px;">Kraj</th>
+                                    <th style="width: 100px;">Realni početak</th>
+                                    <th style="width: 100px;">Realni kraj</th>
                                     <th style="width: 80px;">Trajanje</th>
                                     <th style="min-width: 800px;">Timeline</th>
                                 </tr>
@@ -225,6 +227,8 @@
                                         </td>
                                         <td>{{ $pocetakDate->format('d.m.Y') }}</td>
                                         <td>{{ $krajDate->format('d.m.Y') }}</td>
+                                        <td> @if($hasRealno) {{ $realniPocetak->format('d.m.Y') }} @else <span class="text-muted">-</span> @endif </td> 
+                                        <td> @if($hasRealno) {{ $realniKraj->format('d.m.Y') }} @else <span class="text-muted">-</span> @endif </td>
                                         <td class="text-center">
                                             <span>{{ $trajanje }}d</span>
                                             @if($odstupanjeKraja !== null)
