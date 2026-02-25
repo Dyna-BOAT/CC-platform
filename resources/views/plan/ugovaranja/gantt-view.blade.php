@@ -94,7 +94,7 @@
                                         <td colspan="7" style="position: sticky; left: 0; background: #e3f2fd; z-index: 5; color: #333;">
                                             <strong style="color: #333;">📋 UGOVORENA BAZNA LINIJA</strong><br>
                                             <small style="color: #555;">Planirani datumi iz ugovora sa investitorom
-                                                @if($ugovor && $ugovor->vrednost_ugovora)
+                                                @if(auth()->user()->hasAnyRole(['admin','Direktor','direktor']) && $ugovor && $ugovor->vrednost_ugovora)
                                                     | <strong>Ukupna vrednost: {{ number_format($ugovor->vrednost_ugovora, 2, ',', '.') }} {{ $ugovor->valuta ?? 'RSD' }}</strong>
                                                 @endif
                                             </small>
@@ -168,7 +168,17 @@
                                         <td style="position: sticky; left: 0; background: white; z-index: 5; color: #333;">
                                             <strong style="color: #333;">{{ $item->grupaRadova->naziv ?? 'N/A' }}</strong><br>
                                             <small style="color: #555;">
-                                                {{ $item->vrstaRadova->naziv ?? '' }}
+                                                <small>Vrednost radova iz ponude: 
+                                                     @if(auth()->user()->hasAnyRole(['admin','Direktor','direktor']))
+                                                        @if($item->vrednost_radova)
+                                                            <strong style="color: #333;">{{ number_format($item->vrednost_radova, 2, ',', '.') }}</strong>
+                                                        @else
+                                                            <span class="text-muted">-</span>
+                                                        @endif
+                                                    @else
+                                                        <span class="text-muted">-</span>
+                                                    @endif
+                                                </small>
                                                 @if($item->pozicijaRadova)
                                                     - {{ $item->pozicijaRadova->naziv }}
                                                 @endif
