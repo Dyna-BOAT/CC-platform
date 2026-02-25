@@ -249,11 +249,12 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
                     $createdPlan = $found;
                 } else {
                     // For subsequent versions: only update plan dates when identifiers match exactly
-                    $identicalSifra = (isset($row['sifra']) ? trim((string)$row['sifra']) : '') === trim((string)($found->sifra ?? ''));
-                    $identicalSifraUgov = ($sifra_ugovaranja === trim((string)($found->sifra_ugovaranja ?? '')));
+                    // Only update plan dates when this import row itself contains the matching sifra_ugovaranja
+                    $rowHasSifraUgov = $sifra_ugovaranja !== null && trim((string)$sifra_ugovaranja) !== '';
+                    $rowMatchesPlanSifraUgov = $rowHasSifraUgov && (trim((string)$sifra_ugovaranja) === trim((string)($found->sifra_ugovaranja ?? '')));
                     $identicalNapomene = ($napomene ? $napomene : '') === $existingNapomene;
 
-                    if ($identicalSifra && $identicalSifraUgov && $identicalNapomene) {
+                    if ($rowMatchesPlanSifraUgov && $identicalNapomene) {
                         $update = [];
                         if ($potpisivanje_ugovora !== null) $update['potpisivanje_ugovora'] = $potpisivanje_ugovora;
                         if ($pocetak_ir !== null) $update['pocetak_ir'] = $pocetak_ir;
