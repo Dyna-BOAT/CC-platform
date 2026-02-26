@@ -160,8 +160,8 @@
                     <div class="card bg-light">
                         <div class="card-body">
                             <p class="mb-2"><strong>Primer tabela:</strong></p>
-                            <div class="badge bg-warning">Unosi se sifra_ugovaranja koja odgovara grupi radova, ili nekog drugoj podkategoriji radova koja odgovara odobrenoj ponudi.</div>
-                            <div class="badge bg-warning">Ažuriranje dokumenta za unos podataka treba da zadrži isti redosled, nove stavke se dodaju na kraju.</div>
+                            <div class="badge bg-danger">Unosi se sifra_ugovaranja koja odgovara grupi radova, ili nekog drugoj podkategoriji radova koja odgovara odobrenoj ponudi.</div>
+                            <hr><div class="badge bg-danger">Ažuriranje dokumenta za unos podataka treba da zadrži isti redosled, nove stavke se dodaju na kraju.</div>
                             <div class="table-responsive">
                                 <table class="table table-sm table-bordered" style="font-size: 0.85em;">
                                     <thead class="table-secondary">
@@ -518,7 +518,7 @@
 
             <!-- 6.0 Saveti -->
             <div class="card mb-4 shadow-sm border-warning">
-                <div class="card-header bg-warning">
+                <div class="card-header bg-danger">
                     <h4 class="mb-0\"><i class="bi bi-lightbulb"></i> 6. Saveti za efikasan rad</h4>
                 </div>
                 <div class="card-body">
