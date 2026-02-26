@@ -28,7 +28,7 @@
                             <li>Brzo kreiranje kompleksnih planova podugovaranja sa mnogo aktivnosti</li>
                             <li>Draft plana nabavke, grupisanih aktivnosti po grpi radova - u toku razvoja</li>
                             <li>Mogućnost prilagođavanja u Excel-u pre importa</li>
-                            <li>Automatsko povezivanje sa kategorizacijom radova (šifre)</li>
+                            <li>Povezivanje grupa radova sa pod kategorijama radova radi brze pretrage dinamike i praćenja (šifre)</li>
                             <li>Import planiranog i realnog datuma, cena i napomena u jednom koraku</li>
                         </ul>
                     </div>
@@ -149,9 +149,9 @@
                             <li>Prvi red <strong>MORA</strong> biti zaglavlje sa tačnim nazivima kolona</li>
                             <li>Kolona <code>sifra</code> je <strong>obavezna</strong> - bez nje red se ne importuje ni u Dinamiku ni na Plan Ugovaranja.</li>
                             <li>sifra_ugovaranja treba biti relevantna sifri radova</li>
-                            <li>sifra_ugovaranja 1.0.0. treba biti relevantna sifri radova tj odgovarajucoj podkategoriji radova</li>
+                            <li>sifra_ugovaranja 1.0.0. treba biti relevantna šifri radova tj odgovarajućoj podkategoriji radova</li>
                             <li>Šifre moraju postojati u sistemu (kategorije radova)</li>
-                            <li>Redosled kolona mora biti isti kao u tabeli iznad</li>
+                            <li>Redosled kolona treba biti isti kao u tabeli iznad</li>
                         </ul>
                     </div>
 
@@ -159,9 +159,9 @@
                     <h5 class="text-success mt-4"><i class="bi bi-example"></i> 2.2 Primer Excel tabele</h5>
                     <div class="card bg-light">
                         <div class="card-body">
-                            <p class="mb-2"><strong>Primer pravilno formatirana tabela:</strong></p>
-                            <div class="badge bg-danger">Unosi se sifra_ugovaranja koja odgovara grupi radova, ili nekog drugoj podkategoriji radova koja odgovara odobrenoj ponudi.</div>
-                            <div class="badge bg-danger">Ažuriranje dokumenta za unos podataka treba da zadrži isti redosled, nove stavke se dodaju na kraju.</div>
+                            <p class="mb-2"><strong>Primer tabela:</strong></p>
+                            <div class="badge bg-warning">Unosi se sifra_ugovaranja koja odgovara grupi radova, ili nekog drugoj podkategoriji radova koja odgovara odobrenoj ponudi.</div>
+                            <div class="badge bg-warning">Ažuriranje dokumenta za unos podataka treba da zadrži isti redosled, nove stavke se dodaju na kraju.</div>
                             <div class="table-responsive">
                                 <table class="table table-sm table-bordered" style="font-size: 0.85em;">
                                     <thead class="table-secondary">
@@ -263,7 +263,10 @@
                                 <ul>
                                     <li>Mora odgovarati šifri iz kategorije radova (Grupa → Vrsta → Pozicija → Podpozicija)</li>
                                     <li>Ako šifra ne postoji, red se preskače tj. ne upisuje</li>
-                                    <li>Primer: <code>1.1.1.</code>, <code>1.2.4.</code></li>
+                                    <li>Primer grupa radova: <code>1.0.0.</code></li>
+                                    <li>Primer vrsta radova: <code>4.2.0.</code></li>
+                                    <li>Primer pozicija radova: <code>4.2.1.</code></li>
+                                    <li>Primer podpozicija radova: <code>4.2.1.1.</code></li>
                                 </ul>
                             </li>
                         </ul>
@@ -330,17 +333,14 @@
                                 <li class="list-group-item">
                                     <strong>Pripremi Excel fajl</strong>
                                     <ul class="mt-2">
-                                        <li>Preuzmi pripremljeni template ili otvori novi Excel</li>
-                                        <li>Kreiraj tabelu sa kolonama iz odeljka 2.1</li>
-                                        <li>Popuni podatke</li>
+                                        <li>Preuzmi pripremljeni template Excel</li>
+                                        <li>Kopirati cele kolone iz dinamike izvođenja</li>
+                                        <li>Dopuniti podatke</li>
                                         <li>Sačuvaj kao <code>.xlsx</code> ili <code>.xls</code></li>
                                     </ul>
                                     <div class="mt-3">
                                         <a href="{{ route('dinamika.export-template') }}" class="btn btn-sm btn-success" target="_blank">
                                             <i class="bi bi-file-earmark-excel"></i> Preuzmi Excel Template
-                                        </a>
-                                        <a href="#preuzmiExcel" class="btn btn-sm btn-outline-secondary">
-                                            <i class="bi bi-arrow-down"></i> Idi na sekciju za preuzimanje
                                         </a>
                                     </div>
                                 </li>
@@ -381,7 +381,7 @@
                             <li>Da li su sve aktivnosti uvežene</li>
                             <li>Da li su datumi ispravno interpretirani</li>
                             <li>Da li su šifre tačno povezane sa kategorijama</li>
-                            <li>Da li je kolona <code>sifra_ugovaranja</code> ispravno povezala stavke</li>
+                            <!-- <li>Da li je kolona <code>sifra_ugovaranja</code> ispravno povezala stavke</li> -->
                         </ul>
                     </div>
                 </div>
@@ -486,7 +486,7 @@
                 <div class="card-body">
                     <ul class="list-group list-group-flush">
                         <li class="list-group-item">
-                            <i class="bi bi-check-circle text-success"></i> <strong>Pripremi šifre unapred</strong> - pre izrade Excel tabele, proveri koje šifre postoje u sistemu
+                            <i class="bi bi-check-circle text-success"></i> <strong>Pripremi šifre unapred</strong> - pre izrade Excel tabele, proveri koje šifre ne/postoje u sistemu
                             <div class="mt-2">
                                 <a href="{{ route('uputstvo.kreiranje-kategorija') }}" class="btn btn-sm btn-outline-primary" target="_blank">
                                     <i class="bi bi-book"></i> Pogledaj uputstvo za kreiranje kategorija <span style="font-size: 0.9em;"> ↗</span>
@@ -528,7 +528,7 @@
                     <a href="{{ route('dinamika.export-template') }}" class="btn btn-primary" target="_blank">
                         <i class="bi bi-file-earmark-excel"></i> Preuzmi Template
                     </a>
-                    <p class="text-muted mt-3 mb-0 small">Za dodatna pitanja, obratite se rukovodiocu projekta ili administratoru portala.</p>
+                    <p class="text-muted mt-3 mb-0 small">Za dodatna pitanja, obratite se Koordinatoru projekta ili administratoru portala.</p>
                 </div>
             </div>
         </div>
