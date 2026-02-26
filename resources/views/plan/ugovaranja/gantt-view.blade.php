@@ -75,7 +75,7 @@
                                     <th style="width: 250px; position: sticky; left: 0; background: #f8f9fa; z-index: 11;">Aktivnost</th>
                                     <th style="width: 150px;">Kooperant</th>
                                     <th style="width: 120px;">Status</th>
-                                    <th style="width: 120px;">Vrednost I/P</th>
+                                    <th style="width: 120px;">Vrednost PU</th>
                                     <th style="width: 100px;">Početak</th>
                                     <th style="width: 100px;">Kraj</th>
                                     <th style="width: 100px;">Realni početak</th>
@@ -219,9 +219,15 @@
                                             </span>
                                         </td>
                                         <td>
-                                            @if($item->vrednost_radova)
-                                                @if($canSeeMoney)
-                                                    <strong style="color: #333;">{{ number_format($item->vrednost_radova, 2, ',', '.') }}</strong>
+                                            @php
+                                                $ugovorPod = $item->poslednjiUgovorPodizvodjac ?? null;
+                                                $ugovorenaVrednost = $ugovorPod->vrednost ?? null;
+                                            @endphp
+                                            @if($canSeeMoney)
+                                                @if($ugovorenaVrednost)
+                                                    <strong style="color: #333;">{{ number_format($ugovorenaVrednost, 2, ',', '.') }}</strong>
+                                                @else
+                                                    <span class="text-muted">nije unesen ugovor</span>
                                                 @endif
                                             @else
                                                 <span class="text-muted">-</span>
@@ -383,6 +389,26 @@
                                 <span><small class="text-muted">Odstupanje u danima<br>(negativno = ranije, pozitivno = kasnije)</small></span>
                             </div>
                         </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Ukupna ugovorena vrednost podizvođača -->
+            @php
+                $totalUgovoreno = $planItems->sum(function($it) { return optional($it->poslednjiUgovorPodizvodjac)->vrednost ?? 0; });
+                $currency = $ugovor->valuta ?? 'RSD';
+            @endphp
+            <div class="card mt-3 mb-4">
+                <div class="card-body d-flex justify-content-between align-items-center">
+                    <div>
+                        <strong>Ukupna ugovorena vrednost podizvođača:</strong>
+                    </div>
+                    <div>
+                        @if($canSeeMoney)
+                            <strong style="font-size:1.05rem;">{{ number_format($totalUgovoreno, 2, ',', '.') }} {{ $currency }}</strong>
+                        @else
+                            <span class="text-muted">-</span>
+                        @endif
                     </div>
                 </div>
             </div>
