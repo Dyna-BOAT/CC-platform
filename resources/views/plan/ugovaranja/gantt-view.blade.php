@@ -1,20 +1,17 @@
 @extends('layouts.app')
 @include('layouts.navigation')
 @section('content')
-                                <tr>
-                                    <th style="width: 250px; position: sticky; left: 0; background: #f8f9fa; z-index: 11;">Aktivnost</th>
-                                    <th style="width: 150px;">Kooperant</th>
-                                    <th style="width: 120px;">Status</th>
-                                    @if($canSeeMoney)
-                                        <th style="width: 120px;">Vrednost I/P</th>
-                                    @endif
-                                    <th style="width: 100px;">Početak</th>
-                                    <th style="width: 100px;">Kraj</th>
-                                    <th style="width: 100px;">Realni početak</th>
-                                    <th style="width: 100px;">Realni kraj</th>
-                                    <th style="width: 80px;">Trajanje</th>
-                                    <th style="min-width: 800px;">Timeline</th>
-                                </tr>
+<div style="margin-left: 50px; margin-right:30px !important; width: 100% !important;" class="row">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2 style="color: #333;">📊 Linearni prikaz plana ugovaranja - {{ $project->name }}</h2>
+            <a href="{{ route('plan-ugovaranja-projekta', $project) }}" class="btn btn-secondary">
+                ← Nazad na plan
+            </a>
+        </div>
+
+        @if($planItems->isEmpty())
+            <div class="alert alert-warning">
                 Nema podataka za prikaz. Plan ugovaranja nema definisane datume početka i kraja izvođenja radova.
             </div>
         @else
