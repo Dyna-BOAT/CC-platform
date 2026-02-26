@@ -1,18 +1,20 @@
 @extends('layouts.app')
 @include('layouts.navigation')
 @section('content')
-
-<div style="margin-left: 50px; margin-right:30px !important; width: 100% !important;" class="row">
-    <div class="col-12">
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <h2 style="color: #333;">📊 Linearni prikaz plana ugovaranja - {{ $project->name }}</h2>
-            <a href="{{ route('plan-ugovaranja-projekta', $project) }}" class="btn btn-secondary">
-                ← Nazad na plan
-            </a>
-        </div>
-
-        @if($planItems->isEmpty())
-            <div class="alert alert-warning">
+                                <tr>
+                                    <th style="width: 250px; position: sticky; left: 0; background: #f8f9fa; z-index: 11;">Aktivnost</th>
+                                    <th style="width: 150px;">Kooperant</th>
+                                    <th style="width: 120px;">Status</th>
+                                    @if($canSeeMoney)
+                                        <th style="width: 120px;">Vrednost I/P</th>
+                                    @endif
+                                    <th style="width: 100px;">Početak</th>
+                                    <th style="width: 100px;">Kraj</th>
+                                    <th style="width: 100px;">Realni početak</th>
+                                    <th style="width: 100px;">Realni kraj</th>
+                                    <th style="width: 80px;">Trajanje</th>
+                                    <th style="min-width: 800px;">Timeline</th>
+                                </tr>
                 Nema podataka za prikaz. Plan ugovaranja nema definisane datume početka i kraja izvođenja radova.
             </div>
         @else
@@ -92,9 +94,11 @@
                                         $ugovorTrajanje = $ugovorKraj->diffInDays($ugovorPocetak);
                                         $ugovorLeftPercent = ($ugovorPocetak->diffInDays($minDate) / $totalDays) * 100;
                                         $ugovorWidthPercent = ($ugovorTrajanje / $totalDays) * 100;
+                                        $leftColspan = $canSeeMoney ? 7 : 6;
+                                        $spacerColspan = $canSeeMoney ? 8 : 7;
                                     @endphp
                                     <tr style="background-color: #e3f2fd;">
-                                        <td colspan="7" style="position: sticky; left: 0; background: #e3f2fd; z-index: 5; color: #333;">
+                                        <td colspan="{{ $leftColspan }}" style="position: sticky; left: 0; background: #e3f2fd; z-index: 5; color: #333;">
                                             <strong style="color: #333;">📋 UGOVORENA BAZNA LINIJA</strong><br>
                                             <small style="color: #555;">Planirani datumi iz ugovora sa investitorom
                                                 @if($canSeeMoney && $ugovor && $ugovor->vrednost_ugovora)
@@ -115,7 +119,7 @@
                                         </td>
                                     </tr>
                                     <tr style="height: 10px; background: #f0f0f0;">
-                                        <td colspan="8" style="padding: 0;"></td>
+                                        <td colspan="{{ $spacerColspan }}" style="padding: 0;"></td>
                                     </tr>
                                 @endif
                                 
@@ -218,21 +222,19 @@
                                                 <i class="fas fa-{{ $status['icon'] }}"></i> {{ $status['label'] }}
                                             </span>
                                         </td>
-                                        <td>
-                                            @php
-                                                $ugovorPod = $item->poslednjiUgovorPodizvodjac ?? null;
-                                                $ugovorenaVrednost = $ugovorPod->vrednost ?? null;
-                                            @endphp
-                                            @if($canSeeMoney)
+                                        @if($canSeeMoney)
+                                            <td>
+                                                @php
+                                                    $ugovorPod = $item->poslednjiUgovorPodizvodjac ?? null;
+                                                    $ugovorenaVrednost = $ugovorPod->vrednost ?? null;
+                                                @endphp
                                                 @if($ugovorenaVrednost)
                                                     <strong style="color: #333;">{{ number_format($ugovorenaVrednost, 2, ',', '.') }}</strong>
                                                 @else
                                                     <span class="text-muted">nije unesen ugovor</span>
                                                 @endif
-                                            @else
-                                                <span class="text-muted">-</span>
-                                            @endif
-                                        </td>
+                                            </td>
+                                        @endif
                                         <td>{{ $pocetakDate->format('d.m.Y') }}</td>
                                         <td>{{ $krajDate->format('d.m.Y') }}</td>
                                         <td> @if($hasRealno) {{ $realniPocetak->format('d.m.Y') }} @else <span class="text-muted">-</span> @endif </td> 
@@ -405,7 +407,11 @@
                     </div>
                     <div>
                         @if($canSeeMoney)
-                            <strong style="font-size:1.05rem;">{{ number_format($totalUgovoreno, 2, ',', '.') }} {{ $currency }}</strong>
+                            @if($totalUgovoreno > 0)
+                                <strong style="font-size:1.05rem;">{{ number_format($totalUgovoreno, 2, ',', '.') }} {{ $currency }}</strong>
+                            @else
+                                <span class="text-muted">nije unesen ugovor</span>
+                            @endif
                         @else
                             <span class="text-muted">-</span>
                         @endif
