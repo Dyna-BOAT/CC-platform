@@ -231,9 +231,11 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
                 'verzija_dinamike_br' => $this->extra['verzija_br'] ?? 1,
             ];
 
-            // Find existing plan by project + sifra_ugovaranja (ignore napomene when matching)
+            // Find existing plan by project + sifra_ugovaranja + napomene (one row -> one plan)
+            $normalizedNap = $napomene ? trim((string)$napomene) : '';
             $found = PlanUgovaranja::where('project_id', $this->extra['project_id'] ?? null)
                 ->where('sifra_ugovaranja', $sifra_ugovaranja)
+                ->whereRaw("TRIM(IFNULL(napomene, '')) = ?", [$normalizedNap])
                 ->first();
 
             if ($found) {
