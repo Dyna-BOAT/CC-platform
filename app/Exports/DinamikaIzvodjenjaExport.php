@@ -44,6 +44,8 @@ class DinamikaIzvodjenjaExport implements FromCollection, WithHeadings, WithMapp
             'sifra_ugovaranja',
             'sifra',
             'opis_aktivnosti',
+            'kolicina',
+            'jedinica_mere',
             'planirani_pocetak',
             'planirani_kraj',
             'datum_ugovaranja',
@@ -64,6 +66,8 @@ class DinamikaIzvodjenjaExport implements FromCollection, WithHeadings, WithMapp
             // opis_aktivnosti
             $dinamika->opis_radova,
             // planirani_pocetak (YYYY-MM-DD)
+            $dinamika->kolicina ?? '',
+            $dinamika->jedinica_mere ?? '',
             $dinamika->pocetak_ir ? \Carbon\Carbon::parse($dinamika->pocetak_ir)->format('Y-m-d') : '',
             // planirani_kraj
             $dinamika->kraj_ir ? \Carbon\Carbon::parse($dinamika->kraj_ir)->format('Y-m-d') : '',

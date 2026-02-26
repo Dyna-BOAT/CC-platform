@@ -262,23 +262,16 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
                     $identicalNapomene = ($napomene ? $napomene : '') === $existingNapomene;
 
                     if ($rowMatchesPlanSifraUgov && $identicalNapomene) {
-                        $update = [];
-                        if ($potpisivanje_ugovora !== null) $update['potpisivanje_ugovora'] = $potpisivanje_ugovora;
-                        if ($pocetak_ir !== null) $update['pocetak_ir'] = $pocetak_ir;
-                        if ($kraj_ir !== null) $update['kraj_ir'] = $kraj_ir;
-                        // Do not change other plan fields (documents, sifra, napomene, vrednosti)
-                        if (!empty($update)) {
-                            // Also record the dynamic version on the plan if appropriate
-                            $update['verzija_dinamike_br'] = $verzija;
-                            $found->update($update);
-                            Log::info('Dinamika import: updated PlanUgovaranja dates for matching identifiers', [
-                                'project_id' => $this->extra['project_id'] ?? null,
-                                'plan_id' => $found->id,
-                                'sifra' => $found->sifra,
-                                'sifra_ugovaranja' => $found->sifra_ugovaranja,
-                                'verzija' => $verzija,
-                            ]);
-                        }
+                        // For subsequent imports we do NOT overwrite plan's planned dates.
+                        // Only record the dinamika version on the plan to keep it in sync.
+                        $found->update(['verzija_dinamike_br' => $verzija]);
+                        Log::info('Dinamika import: recorded PlanUgovaranja verzija for matching identifiers', [
+                            'project_id' => $this->extra['project_id'] ?? null,
+                            'plan_id' => $found->id,
+                            'sifra' => $found->sifra,
+                            'sifra_ugovaranja' => $found->sifra_ugovaranja,
+                            'verzija' => $verzija,
+                        ]);
                         $createdPlan = $found;
                     } else {
                         Log::info('Dinamika import skipped PlanUgovaranja update - identifiers differ', [
@@ -303,8 +296,11 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
             $planUgovaranjaId = $createdPlan->id;
         }
         if (!$planUgovaranjaId && $sifra_ugovaranja) {
+            $rawNapomene = $row['napomene'] ?? $row['opis_aktivnosti'] ?? null;
+            $normalizedNap = is_string($rawNapomene) ? trim(preg_replace('/\s+/', ' ', $rawNapomene)) : '';
             $foundPlan = PlanUgovaranja::where('project_id', $this->extra['project_id'] ?? null)
                 ->where('sifra_ugovaranja', $sifra_ugovaranja)
+                ->whereRaw("TRIM(IFNULL(napomene, '')) = ?", [$normalizedNap])
                 ->first();
             if ($foundPlan) $planUgovaranjaId = $foundPlan->id;
         }
@@ -327,6 +323,14 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
 
         $jedinica_mere = $getCell($row, ['jedinica_mere', 'jedinica mere', 'jm', 'unit', 'j. mere']);
         $jedinica_mere = $jedinica_mere !== null ? trim((string)$jedinica_mere) : null;
+
+        Log::info('Dinamika import: creating Dinamika row', [
+            'project_id' => $this->extra['project_id'] ?? null,
+            'sifra' => $row['sifra'] ?? null,
+            'sifra_ugovaranja' => $sifra_ugovaranja,
+            'plan_ugovaranja_id' => $planUgovaranjaId,
+            'verzija_br' => $this->extra['verzija_br'] ?? 1,
+        ]);
 
         return DinamikaIzvodjenja::create([
             'project_id' => $this->extra['project_id'] ?? null,
