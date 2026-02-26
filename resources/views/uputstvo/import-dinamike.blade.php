@@ -281,6 +281,8 @@
 
                     <h5 class="text-dark mt-4"><i class="bi bi-calendar"></i> 3.2 Datumi</h5>
                     <div class="alert alert-light border">
+                        <p class="text-danger"><strong>Obavezno:</strong> Datum mora biti u jednom od podržanih formata (videti ispod). Ako koristite tekstualni format, striktno koristite <code>D.M.YYYY</code> (npr. <code>01.05.2026</code> ili <code>1.5.2026</code>). Neprepoznat format može prouzrokovati da datum ne bude uvezen.</p>
+                        <hr>
                         <p><strong>Podržana dva formata:</strong></p>
                         <ol>
                             <li><strong>Tekstualni format:</strong> <code>D.M.YYYY</code>
@@ -501,7 +503,7 @@
                             </div>
                         </li>
                         <li class="list-group-item">
-                            <i class="bi bi-check-circle text-success"></i> <strong>Testiraj sa malim fajlom</strong> - pre importa velikog plana, testiraj sa nekoliko redova
+                            <i class="bi bi-check-circle text-success"></i> <strong>Proveri pre upload-a</strong> - uvek proveri Excel tabelu pre upload-a da izbegneš greške
                         </li>
                         <!-- <li class="list-group-item">
                             <i class="bi bi-check-circle text-success"></i> <strong>Sačuvaj backup</strong> - uvek čuvaj originalnu Excel tabelu kao backup
