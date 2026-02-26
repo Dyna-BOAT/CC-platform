@@ -242,8 +242,13 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
                 // Normalize existing napomene for comparison
                 $existingNapomene = trim((string)($found->napomene ?? ''));
 
-                // If importing version 1: allow updating plan fields as before (prefer imported napomene)
-                if ($verzija == 1) {
+                // If caller prefers imported plan data, apply planData unconditionally (limited to plan fields)
+                if (!empty($this->extra['prefer_imported_plan_data'])) {
+                    $planData['napomene'] = $napomene ?: $existingNapomene;
+                    $found->update($planData);
+                    $createdPlan = $found;
+                } elseif ($verzija == 1) {
+                    // For importing version 1: allow updating plan fields as before (prefer imported napomene)
                     $planData['napomene'] = $napomene ?: $existingNapomene;
                     $found->update($planData);
                     $createdPlan = $found;

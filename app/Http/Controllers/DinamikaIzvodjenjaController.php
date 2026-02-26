@@ -151,6 +151,8 @@ class DinamikaIzvodjenjaController extends Controller
                 'import_file_name' => $fileName,
                 'import_file_google_id' => $fileId,
                 'import_date' => now(),
+                // Prefer plan values from the imported row when present
+                'prefer_imported_plan_data' => true,
             ]), $request->file('file'));
         } catch (\Maatwebsite\Excel\Excel $th) {
 
