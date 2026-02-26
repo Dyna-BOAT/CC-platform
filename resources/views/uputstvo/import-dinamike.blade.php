@@ -236,7 +236,6 @@
                                             <td></td>
                                             <td></td>
                                         </tr>
-                                        <tr>
                                             <td>4.0.0.</td>
                                             <td>4.0.0.</td>
                                             <td>Suvomontažni radovi</td>
@@ -248,18 +247,7 @@
                                             <td></td>
                                             <td></td>
                                             <td></td>
-                                        <tr>
-                                            <td>4.0.0.</td>
-                                            <td>4.0.0.</td>
-                                            <td>Suvomontažni radovi</td>
-                                            <td></td>
-                                            <td></td>
-                                            <td>5.5.2026</td>
-                                            <td>10.5.2026</td>
-                                            <td>1.5.2026</td>
-                                            <td></td>
-                                            <td></td>
-                                            <td>Објекат 1</td>
+                                            <td>Objekat 1</td>
                                         </tr>
                                         <tr>
                                             <td>4.0.0.</td>
@@ -272,7 +260,8 @@
                                             <td></td>
                                             <td></td>
                                             <td></td>
-                                            <td>Објекат 2</td>
+                                            <td></td>
+                                            <td>Objekat 2</td>
                                         </tr>
                                     </tbody>
                                 </table>
