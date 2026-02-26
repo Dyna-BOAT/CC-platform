@@ -162,6 +162,15 @@ class DinamikaIzvodjenjaController extends Controller
         $dinamika = DinamikaIzvodjenja::where('project_id', $request->project_id)
             ->where('verzija_br', $novaVerzija)
             ->get();
+
+        // Process rows where the row itself represents the plan (sifra == sifra_ugovaranja)
+        // before other category rows. This ensures that when multiple dinamika rows exist
+        // for the same sifra_ugovaranja, the plan is updated from the exact import row.
+        $dinamika = $dinamika->sortByDesc(function ($d) {
+            $s = trim((string)($d->sifra ?? ''));
+            $su = trim((string)($d->sifra_ugovaranja ?? ''));
+            return ($s !== '' && $su !== '' && $s === $su) ? 1 : 0;
+        })->values();
         // dd($dinamika);
 
         foreach ($dinamika as $item) {
