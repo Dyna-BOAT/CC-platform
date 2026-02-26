@@ -72,8 +72,8 @@ class DinamikaTemplateExport implements FromArray, WithHeadings, WithStyles, Wit
             'planirani_pocetak',
             'planirani_kraj',
             'datum_ugovaranja',
-            'datum_pocetka_radova',
-            'datum_kraja_radova',
+            'realni_pocetak',
+            'realni_kraj',
             'cena',
             'napomene'
         ];
@@ -112,8 +112,8 @@ class DinamikaTemplateExport implements FromArray, WithHeadings, WithStyles, Wit
             'F' => 15,  // planirani_pocetak
             'G' => 12,  // planirani_kraj
             'H' => 15,  // datum_ugovaranja
-            'I' => 15,  // realni_pocetak_radova
-            'J' => 15,  // realni_kraj_radova
+            'I' => 15,  // realni_pocetak
+            'J' => 15,  // realni_kraj
             'K' => 15,  // cena
             'L' => 35,  // napomene
         ];
