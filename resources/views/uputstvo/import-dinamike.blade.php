@@ -160,6 +160,7 @@
                     <div class="card bg-light">
                         <div class="card-body">
                             <p class="mb-2"><strong>Primer pravilno formatirana tabela:</strong></p>
+                            <div class="blockquote">Kada Jedan podizvođač dobio celu jednu celu grupu radova.</div>
                             <div class="table-responsive">
                                 <table class="table table-sm table-bordered" style="font-size: 0.85em;">
                                     <thead class="table-secondary">
@@ -180,7 +181,21 @@
                                     </thead>
                                     <tbody>
                                         <tr>
-                                            <td>1.1.0.</td>
+                                            <td>1.0.0.</td>
+                                            <td>1.0.0.</td>
+                                            <td>Geodetski radovi</td>
+                                            <td></td>
+                                            <td></td>
+                                            <td>1.5.2026</td>
+                                            <td>7.5.2026</td>
+                                            <td></td>
+                                            <td></td>
+                                            <td></td>
+                                            <td>50000</td>
+                                            <td></td>
+                                        </tr>
+                                        <tr>
+                                            <td></td>
                                             <td>1.1.0.</td>
                                             <td>Geodetski radovi</td>
                                             <td></td>
@@ -445,7 +460,7 @@
                                     <p><strong>Rešenje:</strong></p>
                                     <ul>
                                         <li>Proveri da je prvi red zaglavlje sa tačnim nazivima</li>
-                                        <li>Nazivi moraju biti tačno: <code>sifra_ugovaranja, sifra, opis_aktivnosti, planirani_pocetak, planirani_kraj, datum_ugovaranja, datum_pocetka_radova, datum_kraja_radova, cena, napomene</code></li>
+                                        <li>Nazivi moraju biti tačno: <code>sifra_ugovaranja, sifra, opis_aktivnosti, planirani_pocetak, planirani_kraj, datum_ugovaranja, realni, datum_kraja_radova, cena, napomene</code></li>
                                         <li>Redosled mora biti isti kao u uputstvu</li>
                                         <li>Proveri da nema dodatnih razmaka u nazivima kolona</li>
                                     </ul>
