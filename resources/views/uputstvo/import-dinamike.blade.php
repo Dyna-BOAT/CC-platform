@@ -160,7 +160,8 @@
                     <div class="card bg-light">
                         <div class="card-body">
                             <p class="mb-2"><strong>Primer pravilno formatirana tabela:</strong></p>
-                            <div class="blockquote">Kada Jedan podizvođač dobio celu jednu celu grupu radova.</div>
+                            <div class="badge bg-danger">Unosi se sifra_ugovaranja koja odgovara grupi radova, ili nekog drugoj podkategoriji radova koja odgovara odobrenoj ponudi.</div>
+                            <div class="badge bg-danger">Ažuriranje dokumenta za unos podataka treba da zadrži isti redosled, nove stavke se dodaju na kraju.</div>
                             <div class="table-responsive">
                                 <table class="table table-sm table-bordered" style="font-size: 0.85em;">
                                     <thead class="table-secondary">
@@ -191,20 +192,6 @@
                                             <td></td>
                                             <td></td>
                                             <td></td>
-                                            <td>50000</td>
-                                            <td></td>
-                                        </tr>
-                                        <tr>
-                                            <td></td>
-                                            <td>1.1.0.</td>
-                                            <td>Geodetski radovi</td>
-                                            <td></td>
-                                            <td></td>
-                                            <td>1.5.2026</td>
-                                            <td>7.5.2026</td>
-                                            <td>15.4.2026</td>
-                                            <td>2.5.2026</td>
-                                            <td>6.5.2026</td>
                                             <td>50000</td>
                                             <td></td>
                                         </tr>
