@@ -178,15 +178,7 @@ class DinamikaIzvodjenjaController extends Controller
                 }
 
                 if (!$plan) {
-                    $plan = PlanUgovaranja::where('project_id', $item->project_id)
-                        ->where('grupa_radova_id', $item->grupa_radova_id)
-                        ->where('vrsta_radova_id', $item->vrsta_radova_id)
-                        ->where('pozicija_radova_id', $item->pozicija_radova_id)
-                        ->first();
-                }
-
-                // Try sifra_ugovaranja + napomena token if still not found
-                if (!$plan) {
+                    // Prefer exact sifra_ugovaranja match (same row that contained sifra_ugovaranja)
                     $napToken = '';
                     if (!empty($item->napomene)) {
                         $napToken = trim(strtolower(explode(',', $item->napomene, 2)[0] ?? ''));
@@ -205,6 +197,15 @@ class DinamikaIzvodjenjaController extends Controller
                         }
 
                         $plan = $planQuery->first();
+                    }
+
+                    // If still not found, fall back to categoria (grupa/vrsta/pozicija) matching
+                    if (!$plan) {
+                        $plan = PlanUgovaranja::where('project_id', $item->project_id)
+                            ->where('grupa_radova_id', $item->grupa_radova_id)
+                            ->where('vrsta_radova_id', $item->vrsta_radova_id)
+                            ->where('pozicija_radova_id', $item->pozicija_radova_id)
+                            ->first();
                     }
                 }
 
