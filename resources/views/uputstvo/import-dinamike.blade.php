@@ -207,7 +207,7 @@
                                             <td>2.5.2026</td>
                                             <td>4.5.2026</td>
                                             <td>25000</td>
-                                            <td>Rano ujutro</td>
+                                            <td></td>
                                         </tr>
                                         <tr>
                                             <td></td>
@@ -235,6 +235,44 @@
                                             <td></td>
                                             <td></td>
                                             <td></td>
+                                        </tr>
+                                        <tr>
+                                            <td>4.0.0.</td>
+                                            <td>4.0.0.</td>
+                                            <td>Suvomontažni radovi</td>
+                                            <td></td>
+                                            <td></td>
+                                            <td>5.5.2026</td>
+                                            <td>10.5.2026</td>
+                                            <td>1.5.2026</td>
+                                            <td></td>
+                                            <td></td>
+                                            <td></td>
+                                        <tr>
+                                            <td>4.0.0.</td>
+                                            <td>4.0.0.</td>
+                                            <td>Suvomontažni radovi</td>
+                                            <td></td>
+                                            <td></td>
+                                            <td>5.5.2026</td>
+                                            <td>10.5.2026</td>
+                                            <td>1.5.2026</td>
+                                            <td></td>
+                                            <td></td>
+                                            <td>Објекат 1</td>
+                                        </tr>
+                                        <tr>
+                                            <td>4.0.0.</td>
+                                            <td>4.0.0.</td>
+                                            <td>Suvomontažni radovi</td>
+                                            <td></td>
+                                            <td></td>
+                                            <td>5.6.2026</td>
+                                            <td>10.7.2026</td>
+                                            <td></td>
+                                            <td></td>
+                                            <td></td>
+                                            <td>Објекат 2</td>
                                         </tr>
                                     </tbody>
                                 </table>
