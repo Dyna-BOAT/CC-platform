@@ -20,6 +20,8 @@ class DinamikaTemplateExport implements FromArray, WithHeadings, WithStyles, Wit
                 '1.1.0.',                      // sifra_ugovaranja
                 '1.1.0.',                      // sifra
                 'Geodetski radovi',            // opis_aktivnosti
+                '',                             // kolicina
+                '',                             // jedinica_mere
                 '1.5.2026',                    // planirani_pocetak
                 '7.5.2026',                    // planirani_kraj
                 '15.4.2026',                   // datum_ugovaranja
@@ -32,6 +34,8 @@ class DinamikaTemplateExport implements FromArray, WithHeadings, WithStyles, Wit
                 '',
                 '1.1.1.',
                 'Snimanje građevinskih osa',
+                '',                             // kolicina
+                '',                             // jedinica_mere
                 '2.5.2026',
                 '4.5.2026',
                 '',
@@ -44,6 +48,8 @@ class DinamikaTemplateExport implements FromArray, WithHeadings, WithStyles, Wit
                 '',
                 '1.1.2.',
                 'Elaborat',
+                '',                             // kolicina
+                '',                             // jedinica_mere
                 '3.5.2026',
                 '6.5.2026',
                 '',
@@ -61,6 +67,8 @@ class DinamikaTemplateExport implements FromArray, WithHeadings, WithStyles, Wit
             'sifra_ugovaranja',
             'sifra',
             'opis_aktivnosti',
+            'kolicina',
+            'jedinica_mere',
             'planirani_pocetak',
             'planirani_kraj',
             'datum_ugovaranja',
@@ -98,13 +106,16 @@ class DinamikaTemplateExport implements FromArray, WithHeadings, WithStyles, Wit
         return [
             'A' => 20,  // sifra_ugovaranja
             'B' => 15,  // sifra
-            'C' => 35,  // activity
-            'D' => 15,  // start
-            'E' => 15,  // finish
-            'F' => 15,  // contract
-            'G' => 12,  // duration
-            'H' => 15,  // cost
-            'I' => 30,  // napomene
+            'C' => 35,  // opis_aktivnosti
+            'D' => 15,  // kolicina
+            'E' => 10,  // jedinica_mere
+            'F' => 15,  // planirani_pocetak
+            'G' => 12,  // planirani_kraj
+            'H' => 15,  // datum_ugovaranja
+            'I' => 15,  // realni_pocetak_radova
+            'J' => 15,  // realni_kraj_radova
+            'K' => 15,  // cena
+            'L' => 35,  // napomene
         ];
     }
 }

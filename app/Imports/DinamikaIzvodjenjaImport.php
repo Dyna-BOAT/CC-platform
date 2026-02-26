@@ -316,8 +316,15 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
                     'row_sample' => array_slice($row, 0, 10)
                 ]);
             }
+            
             return null;
         }
+
+        $rawKolicina = $getCell($row, ['kolicina', 'količina', 'kol', 'quantity']);
+        $kolicina = $rawKolicina !== null ? $rawKolicina : null;
+
+        $jedinica_mere = $getCell($row, ['jedinica_mere', 'jedinica mere', 'jm', 'unit', 'j. mere']);
+        $jedinica_mere = $jedinica_mere !== null ? trim((string)$jedinica_mere) : null;
 
         return DinamikaIzvodjenja::create([
             'project_id' => $this->extra['project_id'] ?? null,
@@ -331,6 +338,8 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
             'pozicija_radova_id' => $pozicija_id,
             'podpozicija_radova_id' => $podpozicija_id,
             'opis_radova' => $row['opis_aktivnosti'] ?? null,
+            'kolicina' => $kolicina,
+            'jedinica_mere' => $jedinica_mere,
             'pocetak_ir' => $pocetak_ir,  // Planirani početak
             'kraj_ir' => $kraj_ir,  // Planirani kraj
             'potpisivanje_ugovora' => $potpisivanje_ugovora,  // Datum potpisivanja ugovora

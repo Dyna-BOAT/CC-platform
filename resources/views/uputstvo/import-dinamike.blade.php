@@ -25,10 +25,11 @@
                     <div class="alert alert-info">
                         <i class="bi bi-lightbulb"></i> <strong>Prednosti:</strong>
                         <ul class="mb-0 mt-2">
-                            <li>Brzo kreiranje kompleksnih planova sa mnogo aktivnosti</li>
+                            <li>Brzo kreiranje kompleksnih planova podugovaranja sa mnogo aktivnosti</li>
+                            <li>Draft plana nabavke, grupisanih aktivnosti po grpi radova - u toku razvoja</li>
                             <li>Mogućnost prilagođavanja u Excel-u pre importa</li>
                             <li>Automatsko povezivanje sa kategorizacijom radova (šifre)</li>
-                            <li>Import datuma, cena i napomena u jednom koraku</li>
+                            <li>Import planiranog i realnog datuma, cena i napomena u jednom koraku</li>
                         </ul>
                     </div>
                 </div>
@@ -78,52 +79,65 @@
                                 </tr>
                                 <tr>
                                     <td>4</td>
+                                    <td><code>kolicina</code></td>
+                                    <td><span class="badge bg-warning">Opciono</span></td>
+                                    <td>Količina</td>
+                                    <td><code>100</code></td>
+                                </tr>
+                                <tr>
+                                    <td>5</td>
+                                    <td><code>jedinica mere</code></td>
+                                    <td><span class="badge bg-warning">Jedinica mere</span></td>
+                                    
+                                </tr>
+                                <tr>
+                                    <td>6</td>
                                     <td><code>planirani_pocetak</code></td>
                                     <td><span class="badge bg-warning">Opciono</span></td>
                                     <td>Planirani datum početka izvođenja radova</td>
                                     <td><code>1.5.2026</code> ili <code>45047</code></td>
                                 </tr>
                                 <tr>
-                                    <td>5</td>
+                                    <td>7</td>
                                     <td><code>planirani_kraj</code></td>
                                     <td><span class="badge bg-warning">Opciono</span></td>
                                     <td>Planirani datum završetka izvođenja radova</td>
                                     <td><code>7.5.2026</code> ili <code>45053</code></td>
                                 </tr>
                                 <tr>
-                                    <td>6</td>
+                                    <td>8</td>
                                     <td><code>datum_ugovaranja</code></td>
                                     <td><span class="badge bg-warning">Opciono</span></td>
                                     <td>Datum potpisivanja ugovora</td>
                                     <td><code>15.4.2026</code> ili <code>45031</code></td>
                                 </tr>
                                 <tr>
-                                    <td>7</td>
-                                    <td><code>datum_pocetka_radova</code></td>
+                                    <td>9</td>
+                                    <td><code>realni_pocetak</code></td>
                                     <td><span class="badge bg-warning">Opciono</span></td>
                                     <td>Realni datum početka radova (evidentira se u dinamici)</td>
                                     <td><code>20.4.2026</code> ili <code>45036</code></td>
                                 </tr>
                                 <tr>
-                                    <td>8</td>
-                                    <td><code>datum_kraja_radova</code></td>
+                                    <td>10</td>
+                                    <td><code>realni_kraj</code></td>
                                     <td><span class="badge bg-warning">Opciono</span></td>
                                     <td>Realni datum kraja radova (evidentira se u dinamici)</td>
                                     <td><code>10.5.2026</code> ili <code>45056</code></td>
                                 </tr>
                                 <tr>
-                                    <td>9</td>
+                                    <td>11</td>
                                     <td><code>cena</code></td>
                                     <td><span class="badge bg-warning">Opciono</span></td>
                                     <td>Planirana cena radova iz tenderske ponude</td>
                                     <td><code>150000</code></td>
                                 </tr>
                                 <tr>
-                                    <td>10</td>
-                                    <td><code>Napomene</code></td>
-                                    <td><span class="badge bg-warning">Opciono</span></td>
-                                    <td>Dodatne napomene o aktivnosti</td>
-                                    <td><code>Zavisi od vremena</code></td>
+                                    <td>12</td>
+                                    <td><code>napomene</code></td>
+                                    <td><span class="badge bg-warning">Obavezno</span></td>
+                                    <td>U slučaju da za istu kategoriju radova postoji više izvožača, faza ili objekata.</td>
+                                    <td>PRIMER: <code>Objekat A</code><br><code>Od ose A-B</code><br><code>1 podizvođač</code><br><code>2 podizvođač</code></td>
                                 </tr>
                             </tbody>
                         </table>
@@ -133,7 +147,9 @@
                         <i class="bi bi-exclamation-triangle"></i> <strong>Važno:</strong>
                         <ul class="mb-0">
                             <li>Prvi red <strong>MORA</strong> biti zaglavlje sa tačnim nazivima kolona</li>
-                            <li>Kolona <code>sifra</code> je <strong>obavezna</strong> - bez nje red se ne importuje</li>
+                            <li>Kolona <code>sifra</code> je <strong>obavezna</strong> - bez nje red se ne importuje ni u Dinamiku ni na Plan Ugovaranja.</li>
+                            <li>sifra_ugovaranja treba biti relevantna sifri radova</li>
+                            <li>sifra_ugovaranja 1.0.0. treba biti relevantna sifri radova tj odgovarajucoj podkategoriji radova</li>
                             <li>Šifre moraju postojati u sistemu (kategorije radova)</li>
                             <li>Redosled kolona mora biti isti kao u tabeli iznad</li>
                         </ul>
@@ -151,11 +167,13 @@
                                             <th>sifra_ugovaranja</th>
                                             <th>sifra</th>
                                             <th>opis_aktivnosti</th>
+                                            <th>kolicina</th>
+                                            <th>jedinica mere</th>
                                             <th>planirani_pocetak</th>
                                             <th>planirani_kraj</th>
                                             <th>datum_ugovaranja</th>
-                                            <th>datum_pocetka_radova</th>
-                                            <th>datum_kraja_radova</th>
+                                            <th>realni_pocetak</th>
+                                            <th>realni_kraj</th>
                                             <th>cena</th>
                                             <th>napomene</th>
                                         </tr>
@@ -165,6 +183,8 @@
                                             <td>1.1.0.</td>
                                             <td>1.1.0.</td>
                                             <td>Geodetski radovi</td>
+                                            <td></td>
+                                            <td></td>
                                             <td>1.5.2026</td>
                                             <td>7.5.2026</td>
                                             <td>15.4.2026</td>
@@ -177,6 +197,8 @@
                                             <td></td>
                                             <td>1.1.1.</td>
                                             <td>Snimanje građevinskih osa</td>
+                                            <td></td>
+                                            <td></td>
                                             <td>2.5.2026</td>
                                             <td>4.5.2026</td>
                                             <td></td>
@@ -189,6 +211,8 @@
                                             <td></td>
                                             <td>1.1.2.</td>
                                             <td>Elaborat</td>
+                                            <td></td>
+                                            <td></td>
                                             <td>3.5.2026</td>
                                             <td>6.5.2026</td>
                                             <td></td>
@@ -201,6 +225,8 @@
                                             <td>1.2.0.</td>
                                             <td>1.2.0.</td>
                                             <td>Formiranje gradilišta</td>
+                                            <td></td>
+                                            <td></td>
                                             <td>5.5.2026</td>
                                             <td>10.5.2026</td>
                                             <td>1.5.2026</td>
@@ -225,7 +251,7 @@
                     <h5 class="text-dark mt-3"><i class="bi bi-hash"></i> 3.1 Šifre</h5>
                     <div class="alert alert-light border">
                         <ul class="mb-0">
-                            <li><strong>sifra_ugovaranja</strong> - opciona, koristi se za grupisanje aktivnosti u plan ugovaranja
+                            <li><strong>sifra_ugovaranja</strong> - opciona, koristi se za Plan ugovaranja
                                 <ul>
                                     <li>Ako je prazna, aktivnosti neće biti grupisane</li>
                                     <li>Primer: <code>1.1.0.</code>, <code>3.4.1.</code></li>
@@ -233,8 +259,8 @@
                             </li>
                             <li><strong>sifra</strong> - obavezna, mora postojati u sistemu
                                 <ul>
-                                    <li>Mora odgovarati šifri iz kategorije radova (Grupa → Vrsta → Pozicija)</li>
-                                    <li>Ako šifra ne postoji, red se preskače</li>
+                                    <li>Mora odgovarati šifri iz kategorije radova (Grupa → Vrsta → Pozicija → Podpozicija)</li>
+                                    <li>Ako šifra ne postoji, red se preskače tj. ne upisuje</li>
                                     <li>Primer: <code>1.1.1.</code>, <code>1.2.4.</code></li>
                                 </ul>
                             </li>
