@@ -165,6 +165,52 @@ class DinamikaIzvodjenjaController extends Controller
         // dd($dinamika);
 
         foreach ($dinamika as $item) {
+            // If this dinamika row itself represents the plan (its `sifra` equals `sifra_ugovaranja`),
+            // prefer updating/creating the plan from this row directly. This avoids picking dates
+            // from other category rows when multiple rows exist for the same sifra_ugovaranja.
+            try {
+                if (!empty($item->sifra) && !empty($item->sifra_ugovaranja) && trim($item->sifra) === trim($item->sifra_ugovaranja)) {
+                    $plan = PlanUgovaranja::where('project_id', $item->project_id)
+                        ->where('sifra_ugovaranja', $item->sifra_ugovaranja)
+                        ->first();
+
+                    if ($plan) {
+                        // Save history
+                        \App\Models\DinamikaIzvodjenjaHistory::create([
+                            'plan_ugovaranja_id' => $plan->id,
+                            'verzija_br' => $novaVerzija,
+                            'pocetak_ir_old' => $plan->pocetak_ir,
+                            'kraj_ir_old' => $plan->kraj_ir,
+                            'opis_radova_old' => $plan->opis_radova,
+                            'vrednost_radova_old' => $plan->vrednost_radova,
+                            'napomene_old' => $plan->napomene,
+                            'pocetak_ir_new' => $item->pocetak_ir,
+                            'kraj_ir_new' => $item->kraj_ir,
+                            'opis_radova_new' => $item->opis_radova,
+                            'vrednost_radova_new' => $item->planirana_vrednost_radova,
+                            'napomene_new' => $item->napomene,
+                            'change_type' => 'import',
+                            'user_id' => Auth::id(),
+                        ]);
+
+                        $updateData = [];
+                        if ($item->pocetak_ir) $updateData['pocetak_ir'] = $item->pocetak_ir;
+                        if ($item->kraj_ir) $updateData['kraj_ir'] = $item->kraj_ir;
+                        if ($item->opis_radova) $updateData['opis_radova'] = $item->opis_radova;
+                        if ($item->planirana_vrednost_radova) $updateData['vrednost_radova'] = $item->planirana_vrednost_radova;
+                        if ($item->napomene) $updateData['napomene'] = $item->napomene;
+                        $updateData['verzija_dinamike_br'] = $novaVerzija;
+
+                        $plan->update($updateData);
+                        continue; // processed this item
+                    } else {
+                        // If plan not found, fall through to normal matching/creation logic
+                    }
+                }
+            } catch (Throwable $e) {
+                // If any error occurs here, fall back to the existing matching logic below
+                Log::warning('Dinamika import: early plan-match failed', ['error' => $e->getMessage(), 'item_id' => $item->id ?? null]);
+            }
             try {
                 // Matching priority:
                 // 1) plan_ugovaranja_id saved on dinamika
