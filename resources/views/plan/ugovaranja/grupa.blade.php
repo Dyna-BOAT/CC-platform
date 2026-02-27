@@ -109,7 +109,7 @@
                 title="Zamenite postojeći"
                 class="form-control form-control-sm mt-2">
                 <div class="mt-2 d-flex gap-2">
-                    <button type="button" class="btn btn-success btn-sm btn-upload-ugovor">Potvrdi</button>
+                    <!-- <button type="button" class="btn btn-success btn-sm btn-upload-ugovor">Potvrdi</button> -->
                     <span class="upload-status text-muted small" style="align-self:center;">&nbsp;</span>
                 </div>
             @endif
@@ -230,13 +230,33 @@
                 @endif
             <div class="row g-3">
                 <div class="col-12">
-                    <label class="form-label"><small>Sporazum o BZnR (upload fajla)</small></label>
-                    <input type="file" name="items[{{ $index }}][sporazum_bznr]" class="form-control">
+                    <label class="form-label"><small>Sporazum o BZnR</small></label>
+                    @php $hasSporazum = $item->files->where('type','sporazum_bznr')->isNotEmpty(); @endphp
+                    <div>
+                        <div class="form-check form-check-inline">
+                            <input class="form-check-input" type="radio" name="items[{{ $index }}][sporazum_bznr_present]" id="sporazum_yes{{ $item->id }}" value="1" {{ $hasSporazum ? 'checked' : '' }}>
+                            <label class="form-check-label" for="sporazum_yes{{ $item->id }}">Da</label>
+                        </div>
+                        <div class="form-check form-check-inline">
+                            <input class="form-check-input" type="radio" name="items[{{ $index }}][sporazum_bznr_present]" id="sporazum_no{{ $item->id }}" value="0" {{ !$hasSporazum ? 'checked' : '' }}>
+                            <label class="form-check-label" for="sporazum_no{{ $item->id }}">Ne</label>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="col-12">
-                    <label class="form-label"><small>Uputstvo za upravljanje - upload fajla (otpad)</small></label>
-                    <input type="file" name="items[{{ $index }}][uputstvo_upravljanje_otpadom]" class="form-control">
+                    <label class="form-label"><small>Uputstvo za upravljanje (otpad)</small></label>
+                    @php $hasUputstvo = $item->files->where('type','uputstvo_upravljanje_otpadom')->isNotEmpty(); @endphp
+                    <div>
+                        <div class="form-check form-check-inline">
+                            <input class="form-check-input" type="radio" name="items[{{ $index }}][uputstvo_upravljanje_otpadom_present]" id="uputstvo_yes{{ $item->id }}" value="1" {{ $hasUputstvo ? 'checked' : '' }}>
+                            <label class="form-check-label" for="uputstvo_yes{{ $item->id }}">Da</label>
+                        </div>
+                        <div class="form-check form-check-inline">
+                            <input class="form-check-input" type="radio" name="items[{{ $index }}][uputstvo_upravljanje_otpadom_present]" id="uputstvo_no{{ $item->id }}" value="0" {{ !$hasUputstvo ? 'checked' : '' }}>
+                            <label class="form-check-label" for="uputstvo_no{{ $item->id }}">Ne</label>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="col-12">
@@ -330,72 +350,72 @@
         setTimeout(toggle, 50);
     })();
     // Inline upload handlers for "Potvrdi" buttons — sends a minimal items payload to store()
-document.addEventListener('DOMContentLoaded', function(){
-    document.querySelectorAll('.btn-upload-ugovor').forEach(function(btn){
-        btn.addEventListener('click', async function(){
-            const td = btn.closest('td');
-            const input = td.querySelector('input[type=file]');
-            const status = td.querySelector('.upload-status');
-            if (!input || !input.files || input.files.length === 0) {
-                alert('Odaberite fajl pre potvrde.');
-                return;
-            }
-            const file = input.files[0];
-            const row = btn.closest('tr.card-row');
-            const planIdInput = row ? row.querySelector(\"input[name*='[plan_id]']\") : null;
-            const planId = planIdInput ? planIdInput.value : null;
-            if (!planId) {
-                alert('Plan ID nije pronađen. Sačuvajte stavku pre upload-a.');
-                return;
-            }
+// document.addEventListener('DOMContentLoaded', function(){
+//     document.querySelectorAll('.btn-upload-ugovor').forEach(function(btn){
+//         btn.addEventListener('click', async function(){
+//             const td = btn.closest('td');
+//             const input = td.querySelector('input[type=file]');
+//             const status = td.querySelector('.upload-status');
+//             if (!input || !input.files || input.files.length === 0) {
+//                 alert('Odaberite fajl pre potvrde.');
+//                 return;
+//             }
+//             const file = input.files[0];
+//             const row = btn.closest('tr.card-row');
+//             const planIdInput = row ? row.querySelector(\"input[name*='[plan_id]']\") : null;
+//             const planId = planIdInput ? planIdInput.value : null;
+//             if (!planId) {
+//                 alert('Plan ID nije pronađen. Sačuvajte stavku pre upload-a.');
+//                 return;
+//             }
 
-            const formData = new FormData();
-            formData.append('project_id', '{{ $project->id ?? '' }}');
-            formData.append('items[0][plan_id]', planId);
-            formData.append('items[0][ugovor]', file);
+//             const formData = new FormData();
+//             formData.append('project_id', '{{ $project->id ?? '' }}');
+//             formData.append('items[0][plan_id]', planId);
+//             formData.append('items[0][ugovor]', file);
 
-            const koop = row ? row.querySelector(\"input[name*='[kooperant]']\") : null;
-            if (koop && koop.value) formData.append('items[0][kooperant]', koop.value);
-            const vred = row ? row.querySelector(\"input[name*='[vrednost_radova]']\") : null;
-            if (vred && vred.value) formData.append('items[0][vrednost_radova]', vred.value);
+//             const koop = row ? row.querySelector(\"input[name*='[kooperant]']\") : null;
+//             if (koop && koop.value) formData.append('items[0][kooperant]', koop.value);
+//             const vred = row ? row.querySelector(\"input[name*='[vrednost_radova]']\") : null;
+//             if (vred && vred.value) formData.append('items[0][vrednost_radova]', vred.value);
 
-            const tokenMeta = document.querySelector('meta[name=\"csrf-token\"]');
-            if (tokenMeta) formData.append('_token', tokenMeta.getAttribute('content'));
+//             const tokenMeta = document.querySelector('meta[name=\"csrf-token\"]');
+//             if (tokenMeta) formData.append('_token', tokenMeta.getAttribute('content'));
 
-            btn.disabled = true;
-            const origText = btn.innerText;
-            btn.innerText = 'Učitavanje...';
-            if (status) status.textContent = 'Učitavanje...';
+//             btn.disabled = true;
+//             const origText = btn.innerText;
+//             btn.innerText = 'Učitavanje...';
+//             if (status) status.textContent = 'Učitavanje...';
 
-                try {
-                    const res = await fetch('{{ route('plan-ugovaranja.store') }}', {
-                        method: 'POST',
-                        headers: { 'X-Requested-With': 'XMLHttpRequest' },
-                        body: formData,
-                        credentials: 'same-origin'
-                    });
+//                 try {
+//                     const res = await fetch('{{ route('plan-ugovaranja.store') }}', {
+//                         method: 'POST',
+//                         headers: { 'X-Requested-With': 'XMLHttpRequest' },
+//                         body: formData,
+//                         credentials: 'same-origin'
+//                     });
 
-                    const ct = res.headers.get('content-type') || '';
-                    let data = null;
-                    if (ct.includes('application/json')) data = await res.json();
+//                     const ct = res.headers.get('content-type') || '';
+//                     let data = null;
+//                     if (ct.includes('application/json')) data = await res.json();
 
-                    if (res.ok) {
-                        if (status) status.textContent = 'Uspelo';
-                        window.location.reload();
-                    } else {
-                        const msg = (data && (data.error || data.message)) || 'Greška pri uploadu.';
-                        alert(msg);
-                        if (status) status.textContent = 'Greška';
-                    }
-                    } catch (err) {
-                        console.error(err);
-                        alert('Greška pri slanju zahteva. Proverite konekciju.');
-                        if (status) status.textContent = 'Greška';
-                    } finally {
-                        btn.disabled = false;
-                        btn.innerText = origText;
-                    }
-                });
-            });
-        });
+//                     if (res.ok) {
+//                         if (status) status.textContent = 'Uspelo';
+//                         window.location.reload();
+//                     } else {
+//                         const msg = (data && (data.error || data.message)) || 'Greška pri uploadu.';
+//                         alert(msg);
+//                         if (status) status.textContent = 'Greška';
+//                     }
+//                     } catch (err) {
+//                         console.error(err);
+//                         alert('Greška pri slanju zahteva. Proverite konekciju.');
+//                         if (status) status.textContent = 'Greška';
+//                     } finally {
+//                         btn.disabled = false;
+//                         btn.innerText = origText;
+//                     }
+//                 });
+//             });
+//         });
     </script>

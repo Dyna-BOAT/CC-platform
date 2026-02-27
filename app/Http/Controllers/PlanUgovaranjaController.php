@@ -564,6 +564,13 @@ class PlanUgovaranjaController extends Controller
 
             if (!$plan) continue;
 
+            // Persist presence flags from UI radios (Yes/No) as booleans
+            $flags = [
+                'sporazum_bznr_present' => isset($itemData['sporazum_bznr_present']) ? boolval($itemData['sporazum_bznr_present']) : ($plan->sporazum_bznr_present ?? false),
+                'uputstvo_upravljanje_otpadom_present' => isset($itemData['uputstvo_upravljanje_otpadom_present']) ? boolval($itemData['uputstvo_upravljanje_otpadom_present']) : ($plan->uputstvo_upravljanje_otpadom_present ?? false),
+            ];
+            $plan->update($flags);
+
             $googleAuthController = new GoogleAuthController();
 
             // Upload predloga ugovaranja
