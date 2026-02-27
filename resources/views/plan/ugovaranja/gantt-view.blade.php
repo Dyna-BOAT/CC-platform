@@ -228,7 +228,7 @@
                                                 @if($ugovorenaVrednost)
                                                     <strong style="color: #333;">{{ number_format($ugovorenaVrednost, 2, ',', '.') }}</strong>
                                                 @else
-                                                    <span class="text-muted">nije unesen ugovor</span>
+                                                    <span class="text-muted">nije unesena ugovorna vrednost</span>
                                                 @endif
                                             </td>
                                         @endif

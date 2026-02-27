@@ -597,7 +597,8 @@ class PlanUgovaranjaController extends Controller
             $ugovorFile = $request->file("items.$index.ugovor");
             if ($ugovorFile instanceof \Illuminate\Http\UploadedFile) {
                 // Provera autorizacije
-                if (!auth()->user()->hasAnyRole(['Rukovodilac pravne službe', 'admin'])) {
+                // Allow both legacy role names and the 'Pravnik' role used in views
+                if (!auth()->user()->hasAnyRole(['Pravnik', 'Rukovodilac pravne službe', 'admin'])) {
                     return redirect()->back()->with('error', 'Nemate dozvolu za upload ovog dokumenta!');
                 }
 
