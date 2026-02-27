@@ -439,7 +439,34 @@
                 @endif
     </div>
 </div>
+<div id="fixedSaveBar" style="display:none; position:fixed; left:0; right:0; bottom:0; background:rgba(255,255,255,0.98); border-top:1px solid #ddd; z-index:1060; box-shadow:0 -4px 12px rgba(0,0,0,0.05);">
+    <div class="container d-flex justify-content-end p-2">
+        <button id="fixedSaveBtn" type="button" class="btn btn-warning btn-outline-dark">Sačuvaj izmene</button>
+    </div>
+</div>
 
+<script>
+(function(){
+    const bar = document.getElementById('fixedSaveBar');
+    const btn = document.getElementById('fixedSaveBtn');
+    const form = document.getElementById('planUgovForm');
+    if (!bar || !btn || !form) return;
+
+    function evaluate() {
+        const show = window.scrollY > 250 || (window.innerHeight + window.scrollY) < (document.body.offsetHeight - 200);
+        bar.style.display = show ? 'block' : 'none';
+    }
+    window.addEventListener('scroll', evaluate, { passive: true });
+    window.addEventListener('resize', evaluate);
+    setTimeout(evaluate, 100);
+
+    btn.addEventListener('click', function(){
+        const submitBtn = form.querySelector('button[type="submit"]');
+        if (submitBtn) submitBtn.disabled = true;
+        form.submit();
+    });
+})();
+</script>
 <script>
     $(document).ready(function() {
         $('.nominovaniKooperantSearch').each(function() {
@@ -590,4 +617,5 @@ document.addEventListener('DOMContentLoaded', function () {
 
 @include('includes.scripts.komitentSearch')
 @endpush
+
 @endsection

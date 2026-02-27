@@ -222,10 +222,18 @@
                                         @if($canSeeMoney)
                                             <td>
                                                 @php
+                                                    // Prefer vrednost from an approved offer (ListaPonuda.finalna = 'yes') linked to this plan
+                                                    $approvedValue = \App\Models\ListaPonuda::where('project_id', $project->id)
+                                                        ->where('plan_ugovaranja_id', $item->id)
+                                                        ->where('finalna', 'yes')
+                                                        ->value('vrednost_radova');
+                                                    // Fallback to last uploaded contract value
                                                     $ugovorPod = $item->poslednjiUgovorPodizvodjac ?? null;
                                                     $ugovorenaVrednost = $ugovorPod->vrednost ?? null;
                                                 @endphp
-                                                @if($ugovorenaVrednost)
+                                                @if($approvedValue)
+                                                    <strong style="color: #333;">{{ number_format($approvedValue, 2, ',', '.') }}</strong>
+                                                @elseif($ugovorenaVrednost)
                                                     <strong style="color: #333;">{{ number_format($ugovorenaVrednost, 2, ',', '.') }}</strong>
                                                 @else
                                                     <span class="text-muted">nije unesena ugovorna vrednost</span>
