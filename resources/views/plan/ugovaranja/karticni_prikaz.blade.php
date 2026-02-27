@@ -439,7 +439,7 @@
                 @endif
     </div>
 </div>
-<div id="fixedSaveBar" style="display:none; position:fixed; left:0; right:0; bottom:0; background:rgba(255,255,255,0.98); border-top:1px solid #ddd; z-index:1060; box-shadow:0 -4px 12px rgba(0,0,0,0.05);">
+<div id="fixedSaveBar" style="display:block; position:fixed; left:0; right:0; bottom:0; background:rgba(255,255,255,0.98); border-top:1px solid #ddd; z-index:1060; box-shadow:0 -4px 12px rgba(0,0,0,0.05);">
     <div class="container d-flex justify-content-end p-2">
         <button id="fixedSaveBtn" type="button" class="btn btn-warning btn-outline-dark">Sačuvaj izmene</button>
     </div>
