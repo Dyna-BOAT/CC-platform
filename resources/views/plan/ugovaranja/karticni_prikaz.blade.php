@@ -439,47 +439,7 @@
                 @endif
     </div>
 </div>
-<div id="fixedSaveBar" style="display:block; position:fixed; left:0; right:0; bottom:0; background:rgba(255,255,255,0.98); border-top:1px solid #ddd; z-index:1060; box-shadow:0 -4px 12px rgba(0,0,0,0.05);">
-    <div class="container d-flex justify-content-end p-2">
-        <button id="fixedSaveBtn" type="button" class="btn btn-warning btn-outline-dark">Sačuvaj izmene</button>
-    </div>
-</div>
 
-<style>
-    .brake { margin-top: 10px; }
-    #templateRow { border: 2px solid #000; }
-    .card-row td { border-top: 3px solid #dee2e6; }
-    .card-row:first-child td { background-color: #f8f9fa; }
-    .card-row:nth-of-type(4n) td { border-bottom: 10px solid darkgrey !important; padding-bottom: 10px; }
-    .card-row small { font-size: 1rem; }
-    #filtersContainer { background-color: lightgrey; padding: 10px; margin-bottom: 5px; }
-    #idPlanUgovaranjaTable { margin-bottom: 0px !important; }
-    .fixed-controls { position: fixed; top: 70%; right: 10px; transform: translateY(-50%); z-index: 1000; width: 300px; }
-</style>
-@push('scripts')
-@include('includes.scrollTop')
-<script>
-(function(){
-    const bar = document.getElementById('fixedSaveBar');
-    const btn = document.getElementById('fixedSaveBtn');
-    const form = document.getElementById('planUgovForm');
-    if (!bar || !btn || !form) return;
-
-    function evaluate() {
-        const show = window.scrollY > 250 || (window.innerHeight + window.scrollY) < (document.body.offsetHeight - 200);
-        bar.style.display = show ? 'block' : 'none';
-    }
-    window.addEventListener('scroll', evaluate, { passive: true });
-    window.addEventListener('resize', evaluate);
-    setTimeout(evaluate, 100);
-
-    btn.addEventListener('click', function(){
-        const submitBtn = form.querySelector('button[type="submit"]');
-        if (submitBtn) submitBtn.disabled = true;
-        form.submit();
-    });
-})();
-</script>
 <script>
     $(document).ready(function() {
         $('.nominovaniKooperantSearch').each(function() {
@@ -540,7 +500,40 @@
         });
     });
 </script>
+
+<style>
+    .brake { margin-top: 10px; }
+    #templateRow { border: 2px solid #000; }
+    .card-row td { border-top: 3px solid #dee2e6; }
+    .card-row:first-child td { background-color: #f8f9fa; }
+    .card-row:nth-of-type(4n) td { border-bottom: 10px solid darkgrey !important; padding-bottom: 10px; }
+    .card-row small { font-size: 1rem; }
+    #filtersContainer { background-color: lightgrey; padding: 10px; margin-bottom: 5px; }
+    #idPlanUgovaranjaTable { margin-bottom: 0px !important; }
+    .fixed-controls { position: fixed; top: 70%; right: 10px; transform: translateY(-50%); z-index: 1000; width: 300px; }
+    #mainSaveBtn.fixed-save{
+    position: fixed !important;
+    right: 20px;
+    bottom: 14px;
+    z-index: 1060;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.12);
+    transform: translateY(0);
+    }
+</style>
+@push('scripts')
+@include('includes.scrollTop')
 <script>
+    document.addEventListener('DOMContentLoaded', function(){
+  const btn = document.getElementById('mainSaveBtn');
+  if (!btn) return;
+  function check() {
+    const show = window.scrollY > 250 || (window.innerHeight + window.scrollY) < (document.body.offsetHeight - 200);
+    btn.classList.toggle('fixed-save', show);
+  }
+  window.addEventListener('scroll', check, {passive:true});
+  window.addEventListener('resize', check);
+  setTimeout(check,100);
+});
 document.addEventListener('DOMContentLoaded', function () {
 
     const filterGrupa = document.getElementById('filterGrupa');
@@ -616,5 +609,4 @@ document.addEventListener('DOMContentLoaded', function () {
 
 @include('includes.scripts.komitentSearch')
 @endpush
-
 @endsection
