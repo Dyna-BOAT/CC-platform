@@ -108,6 +108,10 @@
                 data-bs-toggle="tooltip"
                 title="Zamenite postojeći"
                 class="form-control form-control-sm mt-2">
+                <div class="mt-2 d-flex gap-2">
+                    <button type="button" class="btn btn-success btn-sm btn-upload-ugovor">Potvrdi</button>
+                    <span class="upload-status text-muted small" style="align-self:center;">&nbsp;</span>
+                </div>
             @endif
         </td>
     </tr>
@@ -325,4 +329,73 @@
         // initial
         setTimeout(toggle, 50);
     })();
+    // Inline upload handlers for "Potvrdi" buttons — sends a minimal items payload to store()
+document.addEventListener('DOMContentLoaded', function(){
+    document.querySelectorAll('.btn-upload-ugovor').forEach(function(btn){
+        btn.addEventListener('click', async function(){
+            const td = btn.closest('td');
+            const input = td.querySelector('input[type=file]');
+            const status = td.querySelector('.upload-status');
+            if (!input || !input.files || input.files.length === 0) {
+                alert('Odaberite fajl pre potvrde.');
+                return;
+            }
+            const file = input.files[0];
+            const row = btn.closest('tr.card-row');
+            const planIdInput = row ? row.querySelector(\"input[name*='[plan_id]']\") : null;
+            const planId = planIdInput ? planIdInput.value : null;
+            if (!planId) {
+                alert('Plan ID nije pronađen. Sačuvajte stavku pre upload-a.');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('project_id', '{{ $project->id ?? '' }}');
+            formData.append('items[0][plan_id]', planId);
+            formData.append('items[0][ugovor]', file);
+
+            const koop = row ? row.querySelector(\"input[name*='[kooperant]']\") : null;
+            if (koop && koop.value) formData.append('items[0][kooperant]', koop.value);
+            const vred = row ? row.querySelector(\"input[name*='[vrednost_radova]']\") : null;
+            if (vred && vred.value) formData.append('items[0][vrednost_radova]', vred.value);
+
+            const tokenMeta = document.querySelector('meta[name=\"csrf-token\"]');
+            if (tokenMeta) formData.append('_token', tokenMeta.getAttribute('content'));
+
+            btn.disabled = true;
+            const origText = btn.innerText;
+            btn.innerText = 'Učitavanje...';
+            if (status) status.textContent = 'Učitavanje...';
+
+                try {
+                    const res = await fetch('{{ route('plan-ugovaranja.store') }}', {
+                        method: 'POST',
+                        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                        body: formData,
+                        credentials: 'same-origin'
+                    });
+
+                    const ct = res.headers.get('content-type') || '';
+                    let data = null;
+                    if (ct.includes('application/json')) data = await res.json();
+
+                    if (res.ok) {
+                        if (status) status.textContent = 'Uspelo';
+                        window.location.reload();
+                    } else {
+                        const msg = (data && (data.error || data.message)) || 'Greška pri uploadu.';
+                        alert(msg);
+                        if (status) status.textContent = 'Greška';
+                    }
+                    } catch (err) {
+                        console.error(err);
+                        alert('Greška pri slanju zahteva. Proverite konekciju.');
+                        if (status) status.textContent = 'Greška';
+                    } finally {
+                        btn.disabled = false;
+                        btn.innerText = origText;
+                    }
+                });
+            });
+        });
     </script>
