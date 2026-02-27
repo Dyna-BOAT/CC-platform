@@ -513,7 +513,7 @@
     .fixed-controls { position: fixed; top: 70%; right: 10px; transform: translateY(-50%); z-index: 1000; width: 300px; }
     #mainSaveBtn.fixed-save{
     position: fixed !important;
-    right: 20px;
+    right: 100px;
     bottom: 14px;
     z-index: 1060;
     box-shadow: 0 6px 20px rgba(0,0,0,0.12);
