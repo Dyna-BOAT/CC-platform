@@ -523,17 +523,6 @@
 @push('scripts')
 @include('includes.scrollTop')
 <script>
-    document.addEventListener('DOMContentLoaded', function(){
-  const btn = document.getElementById('mainSaveBtn');
-  if (!btn) return;
-  function check() {
-    const show = window.scrollY > 250 || (window.innerHeight + window.scrollY) < (document.body.offsetHeight - 200);
-    btn.classList.toggle('fixed-save', show);
-  }
-  window.addEventListener('scroll', check, {passive:true});
-  window.addEventListener('resize', check);
-  setTimeout(check,100);
-});
 document.addEventListener('DOMContentLoaded', function () {
 
     const filterGrupa = document.getElementById('filterGrupa');
@@ -604,6 +593,17 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     };
 
+});
+    document.addEventListener('DOMContentLoaded', function(){
+  const btn = document.getElementById('mainSaveBtn');
+  if (!btn) return;
+  function check() {
+    const show = window.scrollY > 250 || (window.innerHeight + window.scrollY) < (document.body.offsetHeight - 200);
+    btn.classList.toggle('fixed-save', show);
+  }
+  window.addEventListener('scroll', check, {passive:true});
+  window.addEventListener('resize', check);
+  setTimeout(check,100);
 });
 </script>
 
