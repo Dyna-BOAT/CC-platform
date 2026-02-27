@@ -14,6 +14,14 @@ class UgovorPodizvodjac extends Model
         'poslovni_partner_id',
         'google_file_id',
         'vrednost',
+        'bznr',
+        'otpad',
+    ];
+
+    protected $casts = [
+        'vrednost' => 'decimal:2',
+        'bznr' => 'boolean',
+        'otpad' => 'boolean',
     ];
 
     public function planUgovaranja() {

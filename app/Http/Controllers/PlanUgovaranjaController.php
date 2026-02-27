@@ -651,6 +651,10 @@ class PlanUgovaranjaController extends Controller
                                 [
                                     'google_file_id' => $ugovorId,
                                     'vrednost' => $itemData['vrednost_radova'] ?? 0,
+                                    // Persist presence flags on the ugovor record (nullable if not provided)
+                                    // map modal flags to existing ugovor_podizvodjacs columns
+                                    'bznr' => array_key_exists('sporazum_bznr_present', $itemData) ? boolval($itemData['sporazum_bznr_present']) : null,
+                                    'otpad' => array_key_exists('uputstvo_upravljanje_otpadom_present', $itemData) ? boolval($itemData['uputstvo_upravljanje_otpadom_present']) : null,
                                 ]
                             );
                             Log::info("Ugovor uspešno sačuvan", [
