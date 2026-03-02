@@ -231,8 +231,8 @@
                                                     $ugovorPod = $item->poslednjiUgovorPodizvodjac ?? null;
                                                     $ugovorenaVrednost = $ugovorPod->vrednost ?? null;
                                                 @endphp
-                                                @if($approvedValue)
-                                                    <strong style="color: #333;">{{ number_format($approvedValue, 2, ',', '.') }}</strong>
+                                                @if($item->vrednost_radova)
+                                                    <strong style="color: #333;">{{ number_format($item->vrednost_radova, 2, ',', '.') }}</strong>
                                                 @elseif($ugovorenaVrednost)
                                                     <strong style="color: #333;">{{ number_format($ugovorenaVrednost, 2, ',', '.') }}</strong>
                                                 @else
