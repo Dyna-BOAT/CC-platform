@@ -158,125 +158,57 @@ class CreateFolderController extends Controller
                 return back()->with('error', 'Folder nije pronađen u strukturi.');
             }
 
-            $projectFolder = ProjectFolder::where('project_id', $project->id)
-                ->where('structure_folder_id', $structure->id)
-                ->first();
+            // Pure path-based Drive lookup (no DB writes). Traverse the path on Drive
+            // and rename the folder if found. Do NOT create missing folders or update
+            // ProjectFolder mapping when operating in "pure path" mode.
+            try {
+                $googleAuth = app()->make(GoogleAuthController::class);
+                $drive = $googleAuth->getDriveServiceForProject($project);
 
-            Log::debug('renameFolder projectFolder', ['project_folder_id' => $projectFolder?->id ?? null, 'google_folder_id' => $projectFolder->google_folder_id ?? null]);
-
-                        // Attempt to ensure we have a Google Drive folder id (find or create on Drive) and rename there if possible
-            $googleFolderId = $projectFolder->google_folder_id ?? null;
-
-            if (empty($googleFolderId)) {
-                try {
-                    $googleAuth = app()->make(GoogleAuthController::class);
-                    $drive = $googleAuth->getDriveServiceForProject($project);
-
-                    Log::debug('renameFolder attempting drive lookup/create', ['oldPath' => $oldPath, 'project_id' => $project->id, 'parent_google_root' => $project->google_folder_id ?? 'root']);
-
-                    if ($drive) {
-                        $segments = array_filter(explode('/', $oldPath), fn($s) => strlen(trim($s)) > 0);
-                        $parentId = $project->google_folder_id ?? 'root';
-
-                        foreach ($segments as $seg) {
-                            $q = sprintf("name = '%s' and mimeType = 'application/vnd.google-apps.folder' and '%s' in parents and trashed = false", addslashes($seg), $parentId);
-                            $resp = $drive->files->listFiles(['q' => $q, 'fields' => 'files(id,name)']);
-                            $files = $resp->getFiles();
-                            $file = $files[0] ?? null;
-
-                            if ($file) {
-                                $parentId = $file->getId();
-                            } else {
-                                $meta = new DriveFile();
-                                $meta->setName($seg);
-                                $meta->setMimeType('application/vnd.google-apps.folder');
-                                $meta->setParents([$parentId]);
-                                $created = $drive->files->create($meta, ['fields' => 'id']);
-                                $parentId = $created->id;
-                            }
-                        }
-
-                        $googleFolderId = $parentId;
-
-                        Log::debug('renameFolder created/mapped google id', ['googleFolderId' => $googleFolderId]);
-
-                        $projectFolder = ProjectFolder::updateOrCreate(
-                            ['project_id' => $project->id, 'structure_folder_id' => $structure->id],
-                            ['google_folder_id' => $googleFolderId, 'folder_name' => $structure->name]
-                        );
-                    }
-                } catch (Exception $e) {
-                    Log::warning('Drive lookup/create failed for rename', ['error' => $e->getMessage(), 'oldPath' => $oldPath]);
-                    Log::debug('renameFolder drive exception', ['exception' => $e]);
+                if (! $drive) {
+                    Log::warning('Drive service not available for renameFolder (path-based)', ['project_id' => $project->id]);
+                    return back()->with('error', 'Google Drive nije dostupan za ovaj projekat.');
                 }
-            }
 
-            if ($googleFolderId) {
+                $segments = array_filter(explode('/', $oldPath), fn($s) => strlen(trim($s)) > 0);
+                $parentId = $project->google_folder_id ?? 'root';
+                $found = true;
+
+                foreach ($segments as $seg) {
+                    $q = sprintf("name = '%s' and mimeType = 'application/vnd.google-apps.folder' and '%s' in parents and trashed = false", addslashes($seg), $parentId);
+                    $resp = $drive->files->listFiles(['q' => $q, 'fields' => 'files(id,name)']);
+                    $files = $resp->getFiles();
+                    $file = $files[0] ?? null;
+
+                    if ($file) {
+                        $parentId = $file->getId();
+                    } else {
+                        // If any segment is missing on Drive, abort (pure path mode)
+                        $found = false;
+                        Log::warning('renameFolder path segment not found on Drive', ['segment' => $seg, 'parent' => $parentId, 'oldPath' => $oldPath]);
+                        break;
+                    }
+                }
+
+                if (! $found) {
+                    return back()->with('error', 'Nije pronađen odgovarajući Google folder za dati path: ' . $oldPath);
+                }
+
+                $googleFolderId = $parentId;
+
+                // Perform rename on Drive
                 try {
-                    $googleAuth = app()->make(GoogleAuthController::class);
-                    $drive = $googleAuth->getDriveServiceForProject($project);
-
-                    Log::debug('renameFolder performing drive rename', ['googleFolderId' => $googleFolderId, 'newName' => $newName]);
-
                     $fileMetadata = new DriveFile();
                     $fileMetadata->setName($newName);
-                    $drive->files->update($googleFolderId, $fileMetadata, ['fields' => 'id, name']);
+                    $drive->files->update($googleFolderId, $fileMetadata, ['fields' => 'id,name']);
+                    Log::info('renameFolder path-based success', ['project_id' => $project->id, 'oldPath' => $oldPath, 'newPath' => $newPath, 'googleFolderId' => $googleFolderId]);
                 } catch (Exception $e) {
-                    Log::warning('Drive rename failed', ['error' => $e->getMessage(), 'googleFolderId' => $googleFolderId]);
-                    Log::debug('renameFolder drive rename exception', ['exception' => $e]);
+                    Log::warning('Drive rename failed (path-based)', ['error' => $e->getMessage(), 'googleFolderId' => $googleFolderId]);
+                    return back()->with('error', 'Greška pri promeni imena foldera na Google Drive: ' . $e->getMessage());
                 }
-            }             $googleFolderId = $projectFolder->google_folder_id ?? null;
-
-            if (empty($googleFolderId)) {
-                try {
-                    $googleAuth = app()->make(GoogleAuthController::class);
-                    $drive = $googleAuth->getDriveServiceForProject($project);
-
-                    if ($drive) {
-                        $segments = array_filter(explode('/', $oldPath), fn($s) => strlen(trim($s)) > 0);
-                        $parentId = $project->google_folder_id ?? 'root';
-
-                        foreach ($segments as $seg) {
-                            $q = sprintf("name = '%s' and mimeType = 'application/vnd.google-apps.folder' and '%s' in parents and trashed = false", addslashes($seg), $parentId);
-                            $resp = $drive->files->listFiles(['q' => $q, 'fields' => 'files(id,name)']);
-                            $files = $resp->getFiles();
-                            $file = $files[0] ?? null;
-
-                            if ($file) {
-                                $parentId = $file->getId();
-                            } else {
-                                $meta = new DriveFile();
-                                $meta->setName($seg);
-                                $meta->setMimeType('application/vnd.google-apps.folder');
-                                $meta->setParents([$parentId]);
-                                $created = $drive->files->create($meta, ['fields' => 'id']);
-                                $parentId = $created->id;
-                            }
-                        }
-
-                        $googleFolderId = $parentId;
-
-                        $projectFolder = ProjectFolder::updateOrCreate(
-                            ['project_id' => $project->id, 'structure_folder_id' => $structure->id],
-                            ['google_folder_id' => $googleFolderId, 'folder_name' => $structure->name]
-                        );
-                    }
-                } catch (Exception $e) {
-                    Log::warning('Drive lookup/create failed for rename', ['error' => $e->getMessage(), 'oldPath' => $oldPath]);
-                }
-            }
-
-            if ($googleFolderId) {
-                try {
-                    $googleAuth = app()->make(GoogleAuthController::class);
-                    $drive = $googleAuth->getDriveServiceForProject($project);
-
-                    $fileMetadata = new DriveFile();
-                    $fileMetadata->setName($newName);
-                    $drive->files->update($googleFolderId, $fileMetadata, ['fields' => 'id, name']);
-                } catch (Exception $e) {
-                    Log::warning('Drive rename failed', ['error' => $e->getMessage(), 'googleFolderId' => $googleFolderId]);
-                }
+            } catch (Exception $e) {
+                Log::warning('Drive path-based lookup failed', ['error' => $e->getMessage(), 'oldPath' => $oldPath]);
+                return back()->with('error', 'Greška pri traženju foldera na Google Drive.');
             }
 
             // Update structure folder path and name and all descendants paths
