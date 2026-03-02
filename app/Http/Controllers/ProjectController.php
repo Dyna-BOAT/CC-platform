@@ -9,14 +9,17 @@ use App\Models\Konto;
 use App\Models\Project;
 use App\Models\ProjectFolder;
 use App\Models\FolderRole;
+use App\Models\StructureFolder;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 use Spatie\Permission\Models\Role;
 use Illuminate\Support\Facades\DB;
 use Google\Exception;
+use Google\Service\Drive\DriveFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class ProjectController extends Controller
 {
@@ -496,6 +499,12 @@ class ProjectController extends Controller
         $dbFolders = $project->folders()->with(['roles', 'alarms', 'structureFolder'])->get();
 
         $currentPath = trim($path, '/');
+        // Ensure Google Drive mapping exists for this path (create if missing)
+        try {
+            $this->getOrCreateGoogleFolderId($project, $currentPath);
+        } catch (Throwable $e) {
+            Log::warning('Failed ensuring google folder id for path', ['project_id' => $project->id, 'path' => $currentPath, 'error' => $e->getMessage()]);
+        }
 
         $cacheKey = "project:{$project->id}:folder:" . ($currentPath ?: 'root');
 
@@ -578,6 +587,8 @@ class ProjectController extends Controller
                         'last_modified' => $lastModified,
                         // <-- obavezno documents ključ (može biti prazan niz)
                         'documents' => $documentsForFolder,
+                        // ensure view has google_folder_id key to avoid undefined index
+                        'google_folder_id' => $folder?->google_folder_id ?? '',
                     ];
                 })
                 ->filter(function ($folder) use ($project) {
@@ -876,5 +887,81 @@ class ProjectController extends Controller
         }
 
         return $allFiles;
+    }
+     protected function getOrCreateGoogleFolderId(Project $project, string $path, bool $create = true): ?string
+    {
+        $path = trim($path, '/');
+
+        if ($path === '') {
+            return $project->google_folder_id ?? null;
+        }
+
+        $structure = StructureFolder::where('path', $path)->first();
+        if (! $structure) {
+            return null;
+        }
+
+        $projectFolder = ProjectFolder::where('project_id', $project->id)
+            ->where('structure_folder_id', $structure->id)
+            ->first();
+
+        $googleId = $projectFolder->google_folder_id ?? null;
+        if ($googleId) {
+            return $googleId;
+        }
+
+        if (! $create) {
+            return null;
+        }
+
+        try {
+            // Use existing Google auth helper to get Drive service
+            $googleAuth = app()->make(GoogleAuthController::class);
+            $drive = $googleAuth->getDriveServiceForProject($project);
+            if (! $drive) {
+                Log::warning('Drive service not available for project', ['project_id' => $project->id]);
+                return null;
+            }
+
+            $segments = array_filter(explode('/', $path), fn($s) => strlen(trim($s)) > 0);
+            $parentId = $project->google_folder_id ?? 'root';
+
+            foreach ($segments as $seg) {
+                $q = sprintf(
+                    "name = '%s' and mimeType = 'application/vnd.google-apps.folder' and '%s' in parents and trashed = false",
+                    addslashes($seg),
+                    $parentId
+                );
+
+                $resp = $drive->files->listFiles(['q' => $q, 'fields' => 'files(id,name)']);
+                $files = $resp->getFiles();
+                $file = $files[0] ?? null;
+
+                if ($file) {
+                    $parentId = $file->getId();
+                } else {
+                    $meta = new DriveFile();
+                    $meta->setName($seg);
+                    $meta->setMimeType('application/vnd.google-apps.folder');
+                    $meta->setParents([$parentId]);
+                    $created = $drive->files->create($meta, ['fields' => 'id']);
+                    $parentId = $created->id;
+                }
+            }
+
+            $googleId = $parentId;
+
+            ProjectFolder::updateOrCreate(
+                ['project_id' => $project->id, 'structure_folder_id' => $structure->id],
+                ['google_folder_id' => $googleId, 'folder_name' => $structure->name]
+            );
+
+            Log::debug('Mapped google folder id', ['project_id' => $project->id, 'path' => $path, 'google_id' => $googleId]);
+
+            return $googleId;
+        } catch (Exception $e) {
+            Log::warning('getOrCreateGoogleFolderId failed', ['error' => $e->getMessage(), 'project_id' => $project->id, 'path' => $path]);
+            return null;
+        }
     }
 }
