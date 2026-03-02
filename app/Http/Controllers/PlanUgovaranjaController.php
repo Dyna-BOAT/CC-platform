@@ -284,6 +284,17 @@ class PlanUgovaranjaController extends Controller
             $planQuery->where('status', $status);
         }
 
+        // FILTER po vrsti radova / opis (matches relation `vrstaRadova->naziv` or plan opis)
+        if ($request->filled('vrsta_opis')) {
+            $qtxt = $request->vrsta_opis;
+            $planQuery->where(function ($q) use ($qtxt) {
+                $q->whereHas('vrstaRadova', function ($q2) use ($qtxt) {
+                    $q2->where('naziv', 'like', "%{$qtxt}%");
+                })
+                ->orWhere('opis', 'like', "%{$qtxt}%");
+            });
+        }
+
         // Dobij filtrirane podatke
         // If a specific dinamika version is selected, limit plans to those present in that version
         if (!empty($selectedVerzija)) {
