@@ -222,7 +222,7 @@
                             @csrf
                             <input type="hidden" name="file_id" value="{{ $docId ?? '' }}">
                             <input type="hidden" name="project_id" value="{{ $project->id }}">
-                            <input type="hidden" name="current_path" value="{{ $folder['path'] }}">
+                            <input type="hidden" name="current_path" value="{{ $folder['path'] ?? url()->current() }}">
                             <button type="submit" class="btn btn-sm btn-outline-danger"
                                 data-bs-toggle="tooltip" title="Obriši dokument"
                                 onclick="return confirm('Da li ste sigurni da želite da obrišete fajl {{ $document['name'] }}?');">
@@ -275,7 +275,7 @@
                 </div>
 
                 <div>
-                    <input type="text" name="current_path" id="currentPathDokument" class="form-control" value="{{ $folder['path'] }}" hidden />
+                    <input type="text" name="current_path" id="currentPathDokument" class="form-control" value="{{ $folder['path'] ?? url()->current() }}" hidden />
                 </div>
             </form>
         </div>
