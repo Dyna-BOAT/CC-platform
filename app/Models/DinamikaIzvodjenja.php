@@ -31,7 +31,8 @@ class DinamikaIzvodjenja extends Model
         'realni_pocetak',
         'realni_kraj',
         'status_aktivnosti',
-        'planirana_vrednost_radova',
+        'planirana_vrednost_radova', //cena izlazne ponude
+        'vrednost_radova_izlazna_ponuda',
         'verzija_br',
         'status_verzije',
         'potvrdjena_verzija_at',
@@ -46,6 +47,7 @@ class DinamikaIzvodjenja extends Model
     protected $casts = [
         'planirana_vrednost_radova' => 'decimal:2',
         'kolicina' => 'decimal:3',
+        'vrednost_radova_izlazna_ponuda' => 'decimal:2',
         'updated_by' => 'integer',
         'pocetak_ir' => 'date',
         'kraj_ir' => 'date',
@@ -129,6 +131,11 @@ class DinamikaIzvodjenja extends Model
     public function setKolicinaAttribute($value)
     {
         $this->attributes['kolicina'] = $this->parseLocalizedNumber($value);
+    }
+
+    public function setVrednostRadovaIzlaznaPonudaAttribute($value)
+    {
+        $this->attributes['vrednost_radova_izlazna_ponuda'] = $this->parseLocalizedNumber($value);
     }
     
 }

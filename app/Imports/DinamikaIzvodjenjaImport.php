@@ -208,6 +208,18 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
             $price = $price === '' ? null : (float)$price;
         }
 
+        // Try to read an "izlazna ponuda" price from common header names
+        $rawIzlazna = $getCell($row, ['vrednost_izlazna_ponuda', 'izlazna_ponuda', 'vrednost_ponude', 'ponuda', 'izlazna', 'vrednost_izlazne_ponude']);
+        $izlaznaPrice = $rawIzlazna ?? null;
+        if (is_string($izlaznaPrice)) {
+            $izlaznaPrice = trim($izlaznaPrice);
+            $izlaznaPrice = str_replace(["\xc2\xa0", ' '], '', $izlaznaPrice);
+            $izlaznaPrice = str_replace('.', '', $izlaznaPrice);
+            $izlaznaPrice = str_replace(',', '.', $izlaznaPrice);
+            $izlaznaPrice = preg_replace('/[^0-9.\-]/', '', $izlaznaPrice);
+            $izlaznaPrice = $izlaznaPrice === '' ? null : (float)$izlaznaPrice;
+        }
+
         // If row contains sifra_ugovaranja, create or update PlanUgovaranja entry
         if ($sifra_ugovaranja_present) {
             // normalize napomene (used to distinguish multiple plans with same sifra_ugovaranja)
@@ -353,6 +365,7 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
             'realni_kraj' => $realni_kraj,  // Datum kraja radova
             'napomene' => $row['napomene'] ?? null,
             'planirana_vrednost_radova' => $price,
+            'vrednost_radova_izlazna_ponuda' => $izlaznaPrice ?? null,
             'verzija_br' => $this->extra['verzija_br'] ?? 1,
             'import_file_name' => $this->extra['import_file_name'] ?? null,
             'import_file_google_id' => $this->extra['import_file_google_id'] ?? null,
