@@ -111,4 +111,74 @@ class CreateFolderController extends Controller
             return back()->with('error', 'Greška pri brisanju foldera: ' . $e->getMessage());
         }
     }
+
+    public function renameFolder(Request $request)
+    {
+        $request->validate([
+            'folder_name' => 'required|string',
+            'new_name' => 'required|string|max:255',
+        ]);
+
+        $folderName = $request->input('folder_name');
+        $newName = trim($request->input('new_name'));
+        $currentPath = $request->input('current_path', '');
+
+        if (strpos($currentPath, 'folder/') !== false) {
+            $currentPath = urldecode(\\Illuminate\\Support\\Str::after($currentPath, 'folder/'));
+        } else {
+            $currentPath = '';
+        }
+        $currentPath = trim($currentPath, '/');
+
+        $project = Project::find($request->project_id);
+        if (! $project) return back()->with('error', 'Projekat nije pronađen.');
+
+        try {
+            $oldPath = $currentPath ? trim($currentPath . '/' . $folderName, '/') : $folderName;
+            $newPath = $currentPath ? trim($currentPath . '/' . $newName, '/') : $newName;
+
+            // Find the structure folder and project folder mapping
+            $structure = \\App\\Models\\StructureFolder::where('path', $oldPath)->first();
+            if (! $structure) {
+                return back()->with('error', 'Folder nije pronađen u strukturi.');
+            }
+
+            $projectFolder = \\App\\Models\\ProjectFolder::where('project_id', $project->id)
+                ->where('structure_folder_id', $structure->id)
+                ->first();
+
+            // If we have a Google Drive folder id, rename it via Drive API
+            if ($projectFolder && $projectFolder->google_folder_id) {
+                $googleAuth = app()->make(\\App\\Http\\Controllers\\GoogleAuthController::class);
+                $drive = $googleAuth->getDriveServiceForProject($project);
+
+                $fileMetadata = new \\Google\\Service\\Drive\\DriveFile();
+                $fileMetadata->setName($newName);
+                $drive->files->update($projectFolder->google_folder_id, $fileMetadata, ['fields' => 'id, name']);
+            }
+
+            // Update structure folder path and name and all descendants paths
+            $oldPrefix = $oldPath;
+            $newPrefix = $newPath;
+
+            // Update the target structure folder
+            $structure->name = $newName;
+            $structure->path = $newPath;
+            $structure->save();
+
+            // Update any descendant structure folders paths that start with old prefix
+            \\App\\Models\\StructureFolder::where('path', 'like', $oldPrefix . '/%')->get()->each(function ($sub) use ($oldPrefix, $newPrefix) {
+                $sub->path = preg_replace('#^' . preg_quote($oldPrefix, '#') . '#', $newPrefix, $sub->path);
+                $sub->save();
+            });
+
+            // Clear cache for this project folder listing
+            \\Illuminate\\Support\\Facades\\Cache::forget("project:{$project->id}:folder:" . ($currentPath ?: 'root'));
+
+            return back()->with('success', 'Folder uspešno preimenovan.');
+        } catch (\\Exception $e) {
+            \\Log::error('Greška pri preimenovanju foldera: ' . $e->getMessage(), ['exception' => $e]);
+            return back()->with('error', 'Greška pri preimenovanju foldera: ' . $e->getMessage());
+        }
+    }
 }

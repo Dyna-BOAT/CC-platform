@@ -246,6 +246,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/create-folder', [CreateFolderController::class, 'createFolder'])->name('create.folder');
 
     Route::post('/delete-folder', [CreateFolderController::class, 'deleteFolder'])->name('delete.folder');
+    Route::post('/rename-folder', [CreateFolderController::class, 'renameFolder'])->name('rename.folder');
 
     Route::post('/delete-fIle', [DeleteFileController::class, 'deleteFile'])->name('delete.file');
 

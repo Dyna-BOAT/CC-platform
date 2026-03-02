@@ -106,6 +106,39 @@
                             </form>
                         @endif
 
+                        @if(auth()->user()->hasRole(['superadmin', 'admin', 'Menadžer gradilišne dokumentacije']))
+                        <!-- Rename folder -->
+                        <button type="button" class="btn btn-sm btn-outline-secondary ms-2" data-bs-toggle="modal" data-bs-target="#renameFolderModal-{{ md5($folder['path']) }}" title="Preimenuj folder">
+                            ✏️
+                        </button>
+                        <div class="modal fade" id="renameFolderModal-{{ md5($folder['path']) }}" tabindex="-1" aria-labelledby="renameFolderLabel-{{ md5($folder['path']) }}" aria-hidden="true">
+                            <div class="modal-dialog modal-dialog-centered">
+                                <div class="modal-content p-3">
+                                    <form action="{{ route('rename.folder') }}" method="POST">
+                                        @csrf
+                                        <input type="hidden" name="folder_name" value="{{ $folder['name'] }}">
+                                        <input type="hidden" name="project_id" value="{{ $project->id }}">
+                                        <input type="hidden" name="current_path" value="{{ url()->current() }}">
+                                        <div class="modal-header">
+                                            <h5 class="modal-title" id="renameFolderLabel-{{ md5($folder['path']) }}">Preimenuj folder</h5>
+                                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
+                                        </div>
+                                        <div class="modal-body">
+                                            <div class="mb-3">
+                                                <label for="new_folder_name_{{ md5($folder['path']) }}" class="form-label">Novi naziv</label>
+                                                <input id="new_folder_name_{{ md5($folder['path']) }}" name="new_name" type="text" class="form-control" value="{{ $folder['name'] }}" required>
+                                            </div>
+                                        </div>
+                                        <div class="modal-footer">
+                                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Otkaži</button>
+                                            <button type="submit" class="btn btn-primary">Sačuvaj</button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                        @endif
+
                         @include('projects.partials.alarm-modal', [
                             'project' => $project,
                             'folderName' => $folder['name'],
