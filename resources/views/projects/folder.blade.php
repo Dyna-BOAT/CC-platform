@@ -310,7 +310,7 @@
                     <label for="folder_name" class="p-2 block text-sm font-medium text-gray-700">Naziv foldera:</label>
                     <input type="text" name="folder_name" id="folderName" class="form-control" />
                     <input type="hidden" name="project_id" id="projectId" class="form-control" value="{{ $project->id }}" />
-                    <input type="hidden" name="current_path" id="currentPathFolder" class="form-control" value="{{ $folder['path'] }}" />
+                    <input type="hidden" name="current_path" id="currentPathFolder" class="form-control" value="{{ $folder['path'] ?? '' }}" />
                 </div>
 
                 <div class="mb-3">
