@@ -113,8 +113,7 @@
                         </button>
                         <div class="modal fade" id="renameFolderModal-{{ md5($folder['path']) }}" tabindex="-1" aria-labelledby="renameFolderLabel-{{ md5($folder['path']) }}" aria-hidden="true">
                             <div class="modal-dialog modal-dialog-centered">
-                                <div class="modal-content p-3">
-                                    {{  dd($folder) }}
+                                <div class="modal-content p-3"> 
                                     <form action="{{ route('rename.folder') }}" method="POST">
                                         @csrf
                                         <input type="hidden" name="folder_name" value="{{ $folder['name'] }}">
