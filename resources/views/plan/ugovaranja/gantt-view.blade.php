@@ -173,16 +173,16 @@
                                             <strong style="color: #333;">{{ $item->grupaRadova->naziv ?? 'N/A' }}</strong><br>
                                             <small style="color: #555;">
                                                 @php
-                                                $dinamikaVrednost = $item->dinamike->sum(function($d){ return $d->planirana_vrednost_radova ?? $d->vrednost_radova ?? 0; });
+                                                $dinamikaVrednost = $item->dinamike->sum(function($d){ return $d->planirana_vrednost_radova ?? 0; });
                                                 $odobrenaVrednost = optional($item->odobrenaPonuda)->vrednost_radova ?? null;
                                                 @endphp
                                                 <small>Vrednost radova iz ponude: 
-                                                    @if($canSeeMoney) @if($item->vrednost_radova) 
-                                                    <div><strong>Plan: {{ number_format($item->vrednost_radova, 2, ',', '.') }}</strong></div>
-                                                     @endif @if($dinamikaVrednost) 
-                                                     <div><small>Dinamika: {{ number_format($dinamikaVrednost, 2, ',', '.') }}</small></div> 
-                                                     @endif @if($odobrenaVrednost) 
-                                                     <div><small>Odobrena ponuda: {{ number_format($odobrenaVrednost, 2, ',', '.') }}</small></div>
+                                                    @if($canSeeMoney) 
+                                                    @if($dinamikaVrednost) 
+                                                    <div><small>Dinamika: {{ number_format($dinamikaVrednost, 2, ',', '.') }}</small></div> 
+                                                    @endif 
+                                                    @if($odobrenaVrednost) 
+                                                    <div><small>Odobrena ponuda: {{ number_format($odobrenaVrednost, 2, ',', '.') }}</small></div>
                                                     @endif 
                                                     @if(!$item->vrednost_radova && !$dinamikaVrednost && !$odobrenaVrednost) 
                                                     <span class="text-muted">-</span> @endif 
