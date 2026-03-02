@@ -96,7 +96,7 @@
                                 @csrf
                                 <input type="hidden" name="folder_name" value="{{ $folder['name'] }}">
                                 <input type="hidden" name="project_id" value="{{ $project->id }}">
-                                <input type="hidden" name="current_path" value="{{ url()->current() }}">
+                                <input type="hidden" name="current_path" value="{{ $folder['path'] }}">
                                 <button type="submit" class="btn btn-sm btn-outline-danger"
                                     data-bs-toggle="tooltip"
                                     title="Obriši folder"
@@ -118,7 +118,7 @@
                                         @csrf
                                         <input type="hidden" name="folder_name" value="{{ $folder['name'] }}">
                                         <input type="hidden" name="project_id" value="{{ $project->id }}">
-                                        <input type="hidden" name="current_path" value="{{ url()->current() }}">
+                                        <input type="hidden" name="current_path" value="{{ $folder['path'] }}">
                                         <div class="modal-header">
                                             <h5 class="modal-title" id="renameFolderLabel-{{ md5($folder['path']) }}">Preimenuj folder</h5>
                                             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
@@ -220,7 +220,7 @@
                             @csrf
                             <input type="hidden" name="file_id" value="{{ $docId ?? '' }}">
                             <input type="hidden" name="project_id" value="{{ $project->id }}">
-                            <input type="hidden" name="current_path" value="{{ url()->current() }}">
+                            <input type="hidden" name="current_path" value="{{ $folder['path'] }}">
                             <button type="submit" class="btn btn-sm btn-outline-danger"
                                 data-bs-toggle="tooltip" title="Obriši dokument"
                                 onclick="return confirm('Da li ste sigurni da želite da obrišete fajl {{ $document['name'] }}?');">
@@ -267,13 +267,13 @@
                         @enderror
                     </div>
 
-                    <input type="hidden" name="current_path" value="{{ url()->current() }}">
+                    <input type="hidden" name="current_path" value="{{ $folder['path'] }}">
 
                     <button type="submit" class="btn btn-secondary">Sačuvaj</button>
                 </div>
 
                 <div>
-                    <input type="text" name="current_path" id="currentPathDokument" class="form-control" value="{{ url()->current() }}" hidden />
+                    <input type="text" name="current_path" id="currentPathDokument" class="form-control" value="{{ $folder['path'] }}" hidden />
                 </div>
             </form>
         </div>
@@ -308,7 +308,7 @@
                     <label for="folder_name" class="p-2 block text-sm font-medium text-gray-700">Naziv foldera:</label>
                     <input type="text" name="folder_name" id="folderName" class="form-control" />
                     <input type="hidden" name="project_id" id="projectId" class="form-control" value="{{ $project->id }}" />
-                    <input type="hidden" name="current_path" id="currentPathFolder" class="form-control" value="{{ url()->current() }}" />
+                    <input type="hidden" name="current_path" id="currentPathFolder" class="form-control" value="{{ $folder['path'] }}" />
                 </div>
 
                 <div class="mb-3">
@@ -573,3 +573,4 @@
     </script>
     @endpush
 @endsection
+
