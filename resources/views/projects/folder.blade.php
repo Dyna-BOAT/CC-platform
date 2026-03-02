@@ -96,7 +96,7 @@
                                 @csrf
                                 <input type="hidden" name="folder_name" value="{{ $folder['name'] }}">
                                 <input type="hidden" name="project_id" value="{{ $project->id }}">
-                                <input type="hidden" name="current_path" value="{{ $folder['path'] }}">
+                                <input type="hidden" name="current_path" value="{{ $folder['path'] ?? url()->current() }}">
                                 <button type="submit" class="btn btn-sm btn-outline-danger"
                                     data-bs-toggle="tooltip"
                                     title="Obriši folder"
@@ -119,7 +119,7 @@
                                         <input type="hidden" name="folder_name" value="{{ $folder['name'] }}">
                                         <input type="hidden" name="project_id" value="{{ $project->id }}">
                                         <input type="hidden" name="current_path" value="{{ $folder['path'] }}">
-                                        <input type="hidden" name="google_folder_id" value="{{ $folder['google_folder_id'] }}">
+                                        <input type="hidden" name="google_folder_id" value="{{ $folder['google_folder_id'] ?? '' }}">
                                         <div class="modal-header">
                                             <h5 class="modal-title" id="renameFolderLabel-{{ md5($folder['path']) }}">Preimenuj folder</h5>
                                             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
@@ -269,7 +269,7 @@
                         @enderror
                     </div>
 
-                    <input type="hidden" name="current_path" value="{{ $folder['path'] }}">
+                    <input type="hidden" name="current_path" value="{{ $folder['path'] ?? url()->current() }}">
 
                     <button type="submit" class="btn btn-secondary">Sačuvaj</button>
                 </div>
