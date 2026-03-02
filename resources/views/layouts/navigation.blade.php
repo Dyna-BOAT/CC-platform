@@ -61,7 +61,7 @@
                 if(request()->segment(6)) $segments[] = ['name' => request()->segment(6), 'path' => request()->segment(4) . '/' . request()->segment(5) . '/' . request()->segment(6)];
                 @endphp
                 @isset($project)
-                @if(auth()->user()->hasAnyRole(['admin','superadmin', 'izvrsni direktor', 'tehnicki direktor', 'direktor', 'Project Manager', 'Koordinator projekta', 'Rukovodilac službe tehnicke pripreme', 'Rukovodilac službe nabavke', 'Rukovodilac radova na gradilištu AG', 'Plan i analiza']))
+                @if(auth()->user()->hasAnyRole(['admin','superadmin', 'Direktor', 'Izvrsni direktor', 'Project Manager', 'Koordinator projekta', 'Rukovodilac službe tehnicke pripreme', 'Rukovodilac službe nabavke', 'Rukovodilac radova na gradilištu AG', 'Plan i analiza', 'Menadžer gradilišne dokumentacije']))
                     @if($project)
                     <a href="{{ route('plan-ugovaranja-projekta', $project->id) }}" class="btn btn-outline-dark btn-sm"><small>Plan (pod)ugovaranja</small></a>
                     @php
@@ -92,7 +92,6 @@
                 |
                 <a href="
                         @if(isset($project))
-                        
                             {{ route('projects.folder', ['project' => $project, 'path' => $seg['path'] ]) }}
                         @elseif(isset($tender) && $seg['path'] == 'Tenderi')
                             {{ route('tender.folder', ['tender' => $tender, 'path' => $seg['path'] ]) }}
