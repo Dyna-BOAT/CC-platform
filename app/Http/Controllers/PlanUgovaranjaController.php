@@ -525,6 +525,19 @@ class PlanUgovaranjaController extends Controller
             $itemData['project_id'] = $projectId;
             $itemData['user_id'] = $itemData['user_id'] ?? auth()->id();
 
+            // Extract modal flags and remove them from $itemData so we don't try
+            // to persist unknown columns on the `plan_ugovaranjas` table.
+            $flagSporazum = null;
+            $flagUputstvo = null;
+            if (array_key_exists('sporazum_bznr_present', $itemData)) {
+                $flagSporazum = boolval($itemData['sporazum_bznr_present']);
+                unset($itemData['sporazum_bznr_present']);
+            }
+            if (array_key_exists('uputstvo_upravljanje_otpadom_present', $itemData)) {
+                $flagUputstvo = boolval($itemData['uputstvo_upravljanje_otpadom_present']);
+                unset($itemData['uputstvo_upravljanje_otpadom_present']);
+            }
+
             // Kreiranje ili update plana
             if (is_null($planId)) {
                 // Enforce: do not create PlanUgovaranja from this form when sifra_ugovaranja is missing
@@ -564,12 +577,8 @@ class PlanUgovaranjaController extends Controller
 
             if (!$plan) continue;
 
-            // Persist presence flags from UI radios (Yes/No) as booleans
-            $flags = [
-                'sporazum_bznr_present' => isset($itemData['sporazum_bznr_present']) ? boolval($itemData['sporazum_bznr_present']) : ($plan->sporazum_bznr_present ?? false),
-                'uputstvo_upravljanje_otpadom_present' => isset($itemData['uputstvo_upravljanje_otpadom_present']) ? boolval($itemData['uputstvo_upravljanje_otpadom_present']) : ($plan->uputstvo_upravljanje_otpadom_present ?? false),
-            ];
-            $plan->update($flags);
+            // Do NOT update PlanUgovaranja with these flags (no DB columns).
+            // We'll persist them on the UgovorPodizvodjac record when saving the ugovor.
 
             $googleAuthController = new GoogleAuthController();
 
@@ -652,9 +661,8 @@ class PlanUgovaranjaController extends Controller
                                     'google_file_id' => $ugovorId,
                                     'vrednost' => $itemData['vrednost_radova'] ?? 0,
                                     // Persist presence flags on the ugovor record (nullable if not provided)
-                                    // map modal flags to existing ugovor_podizvodjacs columns
-                                    'bznr' => array_key_exists('sporazum_bznr_present', $itemData) ? boolval($itemData['sporazum_bznr_present']) : null,
-                                    'otpad' => array_key_exists('uputstvo_upravljanje_otpadom_present', $itemData) ? boolval($itemData['uputstvo_upravljanje_otpadom_present']) : null,
+                                    'bznr' => $flagSporazum !== null ? $flagSporazum : null,
+                                    'otpad' => $flagUputstvo !== null ? $flagUputstvo : null,
                                 ]
                             );
                             Log::info("Ugovor uspešno sačuvan", [

@@ -42,9 +42,7 @@ class PlanUgovaranja extends Model
         'napomene',
         'odobreni_kooperanti',
 
-        // Flags set from UI (Yes/No) instead of file uploads
-        'sporazum_bznr_present',
-        'uputstvo_upravljanje_otpadom_present',
+        // (document presence flags are stored on UgovorPodizvodjac as `bznr` and `otpad`)
 
         'sifra',
         'sifra_ugovaranja',
@@ -58,8 +56,7 @@ class PlanUgovaranja extends Model
 
     protected $casts = [
         'vrednost_radova' => 'decimal:2',
-        'sporazum_bznr_present' => 'boolean',
-        'uputstvo_upravljanje_otpadom_present' => 'boolean',
+        // document presence is kept on UgovorPodizvodjac; no casts here
     ];
 
     // public function dinamika()
