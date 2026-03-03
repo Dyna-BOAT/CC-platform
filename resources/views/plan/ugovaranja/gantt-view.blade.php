@@ -114,6 +114,7 @@
                                                 </div>
                                             </div>
                                         </td>
+                                        <td></td>
                                     </tr>
                                     <tr style="height: 10px; background: #f0f0f0;">
                                         <td colspan="{{ $spacerColspan }}" style="padding: 0;"></td>

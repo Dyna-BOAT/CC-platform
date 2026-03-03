@@ -29,6 +29,12 @@ class UgovorPodizvodjac extends Model
         'vrednost' => 'decimal:2',
         'bznr' => 'boolean',
         'otpad' => 'boolean',
+        'bankarska_garancija' => 'boolean',
+        'menica' => 'boolean',
+        'avans' => 'boolean',
+        'dobro_izvrsenje_posla' => 'boolean',
+        'garancija_garantni_rok' => 'boolean',
+        'depozit' => 'boolean',
     ];
 
     public function planUgovaranja() {
