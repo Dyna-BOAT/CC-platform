@@ -602,17 +602,35 @@ document.addEventListener('DOMContentLoaded', function () {
             e.preventDefault();
             if (saveBtn) { saveBtn.disabled = true; saveBtn.innerText = 'Sačuvaj...'; }
             try {
-                // copy modal non-file inputs into the form as hidden inputs (to avoid duplicate FormData entries)
+                // copy modal non-file inputs into the form as hidden inputs (handle radios/checkboxes properly)
+                function setHidden(name, value) {
+                    const existing = mainForm.querySelector('[name="' + name + '"]');
+                    if (existing) {
+                        try { existing.value = value; } catch(e){}
+                    } else {
+                        const hidden = document.createElement('input');
+                        hidden.type = 'hidden'; hidden.name = name; hidden.value = value;
+                        mainForm.appendChild(hidden);
+                    }
+                }
+
                 document.querySelectorAll('.modal').forEach(function(modal){
-                    modal.querySelectorAll('input[name^="items"], select[name^="items"], textarea[name^="items"]').forEach(function(inp){
-                        if (inp.type === 'file') return; // handle files later
-                        const existing = mainForm.querySelector('[name="' + inp.name + '"]');
-                        if (existing) {
-                            try { existing.value = inp.value; } catch(e){}
+                    const elems = modal.querySelectorAll('input[name^="items"], select[name^="items"], textarea[name^="items"]');
+                    const names = new Set(); elems.forEach(function(el){ names.add(el.name); });
+                    names.forEach(function(name){
+                        const group = modal.querySelectorAll('[name="' + name + '"]');
+                        if (!group || group.length === 0) return;
+                        const first = group[0];
+                        if (first.type === 'checkbox') {
+                            // single checkbox name -> include 1 or 0
+                            const checked = Array.from(group).some(g => g.checked);
+                            setHidden(name, checked ? '1' : '0');
+                        } else if (first.type === 'radio') {
+                            const checked = modal.querySelector('[name="' + name + '"]:checked');
+                            setHidden(name, checked ? checked.value : '0');
                         } else {
-                            const hidden = document.createElement('input');
-                            hidden.type = 'hidden'; hidden.name = inp.name; hidden.value = inp.value || '';
-                            mainForm.appendChild(hidden);
+                            // text/select/textarea - take first value
+                            setHidden(name, first.value || '');
                         }
                     });
                 });
