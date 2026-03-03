@@ -515,13 +515,17 @@ class PlanUgovaranjaController extends Controller
         $projectId = $request->project_id;
 
         foreach ($items as $index => $itemData) {
-            // Debug: Log itemData za svaki upload fajla
-            if ($request->hasFile("items.$index.ugovor")) {
-                Log::info("Upload ugovora za index $index", [
-                    'plan_id' => $itemData['plan_id'] ?? 'NULL',
-                    'kooperant' => $itemData['kooperant'] ?? 'NULL',
-                    'has_file' => 'YES'
+            // Debug: Log incoming item payload and whether ugovor file arrived
+            try {
+                Log::info('PlanUgovaranja.store incoming item', [
+                    'index' => $index,
+                    'plan_id' => $itemData['plan_id'] ?? null,
+                    'kooperant' => $itemData['kooperant'] ?? null,
+                    'has_file' => $request->hasFile("items.$index.ugovor") ? true : false,
+                    'raw_item' => $itemData,
                 ]);
+            } catch (\Throwable $e) {
+                Log::warning('Failed to log incoming item for PlanUgovaranja.store: ' . $e->getMessage());
             }
 
             // Ako postoji plan_id, update postojećeg plana; inače preskačemo jer nema dovoljno podataka
