@@ -231,7 +231,7 @@
             <div class="row g-3">
                 <div class="col-12">
                     <label class="form-label"><small>Sporazum o BZnR</small></label>
-                    @php $hasSporazum = $item->files->where('type','sporazum_bznr')->isNotEmpty(); @endphp
+                    @php $hasSporazum = (bool) optional($item->poslednjiUgovorPodizvodjac)->bznr; @endphp
                     <div>
                         <div class="form-check form-check-inline">
                             <input class="form-check-input" type="radio" name="items[{{ $index }}][sporazum_bznr_present]" id="sporazum_yes{{ $item->id }}" value="1" {{ $hasSporazum ? 'checked' : '' }}>
@@ -246,7 +246,7 @@
 
                 <div class="col-12">
                     <label class="form-label"><small>Uputstvo za upravljanje (otpad)</small></label>
-                    @php $hasUputstvo = $item->files->where('type','uputstvo_upravljanje_otpadom')->isNotEmpty(); @endphp
+                    @php $hasUputstvo = (bool) optional($item->poslednjiUgovorPodizvodjac)->otpad; @endphp
                     <div>
                         <div class="form-check form-check-inline">
                             <input class="form-check-input" type="radio" name="items[{{ $index }}][uputstvo_upravljanje_otpadom_present]" id="uputstvo_yes{{ $item->id }}" value="1" {{ $hasUputstvo ? 'checked' : '' }}>
