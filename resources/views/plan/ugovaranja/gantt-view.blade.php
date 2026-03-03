@@ -220,6 +220,7 @@
                                                 <i class="fas fa-{{ $status['icon'] }}"></i> {{ $status['label'] }}
                                             </span>
                                         </td>
+                                        <td></td>
                                         @if($canSeeMoney)
                                             <td>
                                                 @php
