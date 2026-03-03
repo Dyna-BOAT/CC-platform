@@ -89,7 +89,7 @@
             <div class="alert alert-success">{{ session('success') }}</div>
         @endif
 
-        <form method="POST" action="{{ route('plan-ugovaranja.store') }}" enctype="multipart/form-data">
+        <form id="planMainForm" method="POST" action="{{ route('plan-ugovaranja.store') }}" enctype="multipart/form-data">
             @csrf
             {{-- Hidden fields required for export/template generation --}}
             <input type="hidden" name="logo" value="{{ asset('images/SC_logo_crna_slova.png') }}">
@@ -593,6 +593,71 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     };
 
+
+    <script>
+    document.addEventListener('DOMContentLoaded', function(){
+        const mainForm = document.getElementById('planMainForm');
+        if (!mainForm) return;
+        const saveBtn = document.getElementById('mainSaveBtn');
+
+        mainForm.addEventListener('submit', async function(e){
+            // intercept submission to include modal inputs (which are rendered after the form)
+            e.preventDefault();
+            if (saveBtn) { saveBtn.disabled = true; saveBtn.innerText = 'Sačuvavanje...'; }
+            try {
+                // copy modal non-file inputs into the form as hidden inputs (to avoid duplicate FormData entries)
+                document.querySelectorAll('.modal').forEach(function(modal){
+                    modal.querySelectorAll('input[name^="items"], select[name^="items"], textarea[name^="items"]').forEach(function(inp){
+                        if (inp.type === 'file') return; // handle files later
+                        const existing = mainForm.querySelector('[name="' + inp.name + '"]');
+                        if (existing) {
+                            try { existing.value = inp.value; } catch(e){}
+                        } else {
+                            const hidden = document.createElement('input');
+                            hidden.type = 'hidden'; hidden.name = inp.name; hidden.value = inp.value || '';
+                            mainForm.appendChild(hidden);
+                        }
+                    });
+                });
+
+                // build FormData from form (includes newly added hidden inputs and any file inputs inside form)
+                const fd = new FormData(mainForm);
+
+                // append files from modal file inputs that are not inside the form
+                document.querySelectorAll('.modal').forEach(function(modal){
+                    modal.querySelectorAll('input[type="file"][name^="items"]').forEach(function(finput){
+                        // if a file input with same name exists inside the form, skip (it's already included)
+                        const name = finput.name;
+                        const inForm = mainForm.querySelector('[name="' + name + '"]');
+                        if (inForm && inForm.tagName.toLowerCase() === 'input' && inForm.type === 'file') return;
+                        if (finput.files && finput.files.length > 0) {
+                            for (let i=0;i<finput.files.length;i++) fd.append(name, finput.files[i]);
+                        }
+                    });
+                });
+
+                // send via fetch as multipart/form-data
+                fd.append('_ajax', '1');
+                const res = await fetch(mainForm.action, { method: 'POST', credentials: 'same-origin', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+                if (!res.ok) {
+                    // try to parse error
+                    let msg = 'Greška pri čuvanju.';
+                    try { const j = await res.json(); msg = j?.error || j?.message || msg; } catch(e){}
+                    alert(msg);
+                } else {
+                    // try to parse json then reload
+                    try { await res.json(); } catch(e){}
+                    window.location.reload();
+                }
+            } catch(err) {
+                console.error(err);
+                alert('Greška pri slanju podataka. Proverite konzolu.');
+            } finally {
+                if (saveBtn) { saveBtn.disabled = false; saveBtn.innerText = 'Sačuvaj izmene'; }
+            }
+        });
+    });
+    </script>
 });
     document.addEventListener('DOMContentLoaded', function(){
   const btn = document.getElementById('mainSaveBtn');

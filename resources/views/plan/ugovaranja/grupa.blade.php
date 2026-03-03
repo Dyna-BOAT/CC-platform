@@ -316,16 +316,16 @@
                 </div>
 
                 <div class="col-12 mt-2" id="ugovor_upload_field_{{ $item->id }}">
-                    <input type="file" id="modalUgFile{{ $item->id }}" class="form-control">
+                    <input type="file" name="items[{{ $index }}][ugovor]" id="modalUgFile{{ $item->id }}" class="form-control">
                 </div>
                 <div class="col-12 mt-2" id="ugovor_drive_field_{{ $item->id }}" style="display:none;">
                     <div class="input-group">
-                        <input type="text" id="modalUgDriveId{{ $item->id }}" placeholder="Unesite Google file id (bez cele URL)" class="form-control">
+                        <input type="text" name="items[{{ $index }}][ugovor_drive_id]" id="modalUgDriveId{{ $item->id }}" placeholder="Unesite Google file id (bez cele URL)" class="form-control">
                         <button type="button" class="btn btn-outline-secondary btn-sm btn-pick-drive" data-item-id="{{ $item->id }}">Pick</button>
                     </div>
                 </div>
                 <div class="col-12 mt-2" id="ugovor_url_field_{{ $item->id }}" style="display:none;">
-                    <input type="url" id="modalUgUrl{{ $item->id }}" placeholder="https://..." class="form-control">
+                    <input type="url" name="items[{{ $index }}][ugovor_url]" id="modalUgUrl{{ $item->id }}" placeholder="https://..." class="form-control">
                 </div>
             </div>
 
@@ -598,4 +598,87 @@
 //                 });
 //             });
 //         });
+    </script>
+
+    <script>
+    // Delegated fallback: handle modal Upload / Confirm actions if other handlers didn't attach
+    document.addEventListener('click', async function(e){
+        const uploadBtn = e.target.closest('.btn-upload-ugovor-modal');
+        const confirmBtn = e.target.closest('.btn-confirm-contract-modal');
+        if (!uploadBtn && !confirmBtn) return;
+
+        e.preventDefault();
+        const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+
+        if (uploadBtn) {
+            // reuse existing upload logic: trigger click on the element's handler if present, else run fallback
+            try { uploadBtn.disabled = true; uploadBtn.innerText = 'Učitavanje...'; } catch(e){}
+            const itemId = uploadBtn.dataset.itemId;
+            const modal = document.getElementById('uploadContractModal' + itemId);
+            if (!modal) return alert('Modal nije pronađen.');
+            const sel = modal.querySelector('input[name^="items"][name$="[ugovor_source]"]:checked') || modal.querySelector('input.ugovor-source:checked');
+            const source = sel ? sel.value : 'upload';
+            const fd = new FormData(); fd.append('_token', csrf); fd.append('type','ugovor');
+            modal.querySelectorAll('input[name^="items"][type!="file"], select[name^="items"], textarea[name^="items"]').forEach(i=>fd.append(i.name, i.value));
+
+            if (source === 'upload') {
+                const fileInput = document.getElementById('modalUgFile' + itemId);
+                if (!fileInput || !fileInput.files || fileInput.files.length === 0) { alert('Odaberite fajl za upload.'); uploadBtn.disabled=false; uploadBtn.innerText='Upload ugovor'; return; }
+                for (let i=0;i<fileInput.files.length;i++) fd.append('documents[]', fileInput.files[i]);
+            } else if (source === 'drive') {
+                const driveId = document.getElementById('modalUgDriveId' + itemId)?.value; if (!driveId) { alert('Unesite Drive ID.'); uploadBtn.disabled=false; uploadBtn.innerText='Upload ugovor'; return; } fd.append('drive_file_id', driveId);
+            } else if (source === 'url') {
+                const urlVal = document.getElementById('modalUgUrl' + itemId)?.value; if (!urlVal) { alert('Unesite URL.'); uploadBtn.disabled=false; uploadBtn.innerText='Upload ugovor'; return; } fd.append('file_url', urlVal);
+            }
+            fd.append('_ajax','1');
+            try {
+                const res = await fetch('{{ route('plan.files.upload', ['__ID__']) }}'.replace('__ID__', itemId), { method: 'POST', credentials: 'same-origin', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+                if (!res.ok) throw new Error('Upload failed');
+                await res.json().catch(()=>{});
+                window.location.reload();
+            } catch(err){ console.error(err); alert('Greška pri uploadu.'); } finally { try{ uploadBtn.disabled=false; uploadBtn.innerText='Upload ugovor'; } catch(e){} }
+            return;
+        }
+
+        if (confirmBtn) {
+            try { confirmBtn.disabled = true; confirmBtn.innerText = 'Sačuvavanje...'; } catch(e){}
+            const planIndex = confirmBtn.dataset.planIndex;
+            const itemId = confirmBtn.dataset.itemId;
+            const modal = document.getElementById('uploadContractModal' + itemId);
+            if (!modal) return alert('Modal nije pronađen.');
+
+            const selectedSource = modal.querySelector('input[name="items[' + planIndex + '][ugovor_source]"]:checked')?.value || modal.querySelector('input.ugovor-source:checked')?.value || 'upload';
+
+            try {
+                // perform upload if needed
+                if (selectedSource !== 'none') {
+                    const fd = new FormData(); fd.append('_token', csrf); fd.append('type','ugovor');
+                    modal.querySelectorAll('input[name^="items"][type!="file"], select[name^="items"], textarea[name^="items"]').forEach(i=>fd.append(i.name, i.value));
+                    if (selectedSource === 'upload') {
+                        const fileInput = document.getElementById('modalUgFile' + itemId);
+                        if (fileInput && fileInput.files && fileInput.files.length>0) for (let i=0;i<fileInput.files.length;i++) fd.append('documents[]', fileInput.files[i]);
+                    } else if (selectedSource === 'drive') {
+                        const driveId = document.getElementById('modalUgDriveId' + itemId)?.value; if (driveId) fd.append('drive_file_id', driveId);
+                    } else if (selectedSource === 'url') {
+                        const urlVal = document.getElementById('modalUgUrl' + itemId)?.value; if (urlVal) fd.append('file_url', urlVal);
+                    }
+                    fd.append('_ajax','1');
+                    const upRes = await fetch('{{ route('plan.files.upload', ['__ID__']) }}'.replace('__ID__', itemId), { method: 'POST', credentials: 'same-origin', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+                    if (!upRes.ok) throw new Error('Upload failed');
+                    await upRes.json().catch(()=>{});
+                }
+
+                // save modal fields
+                const saveFd = new FormData(); saveFd.append('_token', csrf); saveFd.append('items[' + planIndex + '][modal_confirmed]', '1');
+                modal.querySelectorAll('input[name^="items"][type!="file"], select[name^="items"], textarea[name^="items"]').forEach(i=>saveFd.append(i.name, i.value));
+                saveFd.append('_ajax','1');
+                const saveRes = await fetch('{{ route('plan-ugovaranja.store') }}', { method: 'POST', credentials: 'same-origin', body: saveFd, headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+                if (!saveRes.ok) throw new Error('Save failed');
+                await saveRes.json().catch(()=>{});
+
+                try { var bs = bootstrap.Modal.getInstance(modal); if (bs) bs.hide(); } catch(e){}
+                window.location.reload();
+            } catch(err) { console.error(err); alert('Greška pri čuvanju.'); } finally { try{ confirmBtn.disabled=false; confirmBtn.innerText='Dodaj i sačuvaj (Sačuvaj na vrhu stranice)'; } catch(e){} }
+        }
+    });
     </script>
