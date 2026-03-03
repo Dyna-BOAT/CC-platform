@@ -549,6 +549,29 @@ class PlanUgovaranjaController extends Controller
                 unset($itemData['uputstvo_upravljanje_otpadom_present']);
             }
 
+            // Extract garancija (instrument) subfields from modal (nested array)
+            $garancijaType = null;
+            $gar_avans = null;
+            $gar_dobro = null;
+            $gar_garant = null;
+            $gar_depozit = null;
+            $gar_menica = null;
+            if (array_key_exists('garancija', $itemData) && is_array($itemData['garancija'])) {
+                $g = $itemData['garancija'];
+                $garancijaType = $g['type'] ?? null;
+                $gar_avans = isset($g['avans']) ? boolval($g['avans']) : false;
+                $gar_dobro = isset($g['dobro_izvrsenje_posla']) ? boolval($g['dobro_izvrsenje_posla']) : false;
+                $gar_garant = isset($g['garancija_otklanjanje_nedostataka']) ? boolval($g['garancija_otklanjanje_nedostataka']) : false;
+                $gar_depozit = isset($g['depozit']) ? boolval($g['depozit']) : false;
+                // map type to bankarska_garancija / menica
+                $gar_menica = ($garancijaType === 'menica');
+                $gar_bank = ($garancijaType === 'bankarska_garancija');
+                // remove nested garancija so we don't try to persist it on PlanUgovaranja
+                unset($itemData['garancija']);
+            } else {
+                $gar_bank = null; $gar_menica = null;
+            }
+
             // Kreiranje ili update plana
             if (is_null($planId)) {
                 // Enforce: do not create PlanUgovaranja from this form when sifra_ugovaranja is missing
@@ -674,6 +697,13 @@ class PlanUgovaranjaController extends Controller
                                     // Persist presence flags on the ugovor record (nullable if not provided)
                                     'bznr' => $flagSporazum !== null ? $flagSporazum : null,
                                     'otpad' => $flagUputstvo !== null ? $flagUputstvo : null,
+                                    // Guarantee/instrument fields
+                                    'bankarska_garancija' => $gar_bank !== null ? $gar_bank : null,
+                                    'menica' => $gar_menica !== null ? $gar_menica : null,
+                                    'avans' => $gar_avans !== null ? $gar_avans : null,
+                                    'dobro_izvrsenje_posla' => $gar_dobro !== null ? $gar_dobro : null,
+                                    'garancija_garantni_rok' => $gar_garant !== null ? $gar_garant : null,
+                                    'depozit' => $gar_depozit !== null ? $gar_depozit : null,
                                 ]
                             );
                             Log::info("Ugovor uspešno sačuvan", [

@@ -16,6 +16,13 @@ class UgovorPodizvodjac extends Model
         'vrednost',
         'bznr',
         'otpad',
+        'bankarska_garancija',
+        'menica',
+        'avans',
+        'dobro_izvrsenje_posla',
+        'garancija_garantni_rok',
+        'depozit'
+
     ];
 
     protected $casts = [
