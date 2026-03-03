@@ -592,9 +592,6 @@ document.addEventListener('DOMContentLoaded', function () {
             window.location.reload();
         });
     };
-
-
-    <script>
     document.addEventListener('DOMContentLoaded', function(){
         const mainForm = document.getElementById('planMainForm');
         if (!mainForm) return;
@@ -603,7 +600,7 @@ document.addEventListener('DOMContentLoaded', function () {
         mainForm.addEventListener('submit', async function(e){
             // intercept submission to include modal inputs (which are rendered after the form)
             e.preventDefault();
-            if (saveBtn) { saveBtn.disabled = true; saveBtn.innerText = 'Sačuvavanje...'; }
+            if (saveBtn) { saveBtn.disabled = true; saveBtn.innerText = 'Sačuvaj...'; }
             try {
                 // copy modal non-file inputs into the form as hidden inputs (to avoid duplicate FormData entries)
                 document.querySelectorAll('.modal').forEach(function(modal){
@@ -657,7 +654,7 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         });
     });
-    </script>
+   
 });
     document.addEventListener('DOMContentLoaded', function(){
   const btn = document.getElementById('mainSaveBtn');
