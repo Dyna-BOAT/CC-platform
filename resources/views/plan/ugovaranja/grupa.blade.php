@@ -259,15 +259,24 @@
                     </div>
                 </div>
 
+                @php
+                    $lastUgov = optional($item->poslednjiUgovorPodizvodjac);
+                    $gar_bank_checked = $lastUgov && $lastUgov->bankarska_garancija ? 'checked' : '';
+                    $gar_menica_checked = $lastUgov && $lastUgov->menica ? 'checked' : '';
+                    $gar_avans_checked = $lastUgov && $lastUgov->avans ? 'checked' : '';
+                    $gar_dobro_checked = $lastUgov && $lastUgov->dobro_izvrsenje_posla ? 'checked' : '';
+                    $gar_garant_checked = $lastUgov && $lastUgov->garancija_garantni_rok ? 'checked' : '';
+                    $gar_depozit_checked = $lastUgov && $lastUgov->depozit ? 'checked' : '';
+                @endphp
                 <div class="col-12">
                     <label class="form-label"><small>Tip garancije / instrumenta</small></label>
                     <div>
                         <div class="form-check form-check-inline">
-                            <input class="form-check-input guarantee-type" type="radio" name="items[{{ $index }}][garancija][type]" id="garancija_bank{{ $item->id }}" value="bankarska_garancija">
+                            <input class="form-check-input guarantee-type" type="radio" name="items[{{ $index }}][garancija][type]" id="garancija_bank{{ $item->id }}" value="bankarska_garancija" {{ $gar_bank_checked }}>
                             <label class="form-check-label" for="garancija_bank{{ $item->id }}">Bankarska garancija</label>
                         </div>
                         <div class="form-check form-check-inline">
-                            <input class="form-check-input guarantee-type" type="radio" name="items[{{ $index }}][garancija][type]" id="garancija_menica{{ $item->id }}" value="menica">
+                            <input class="form-check-input guarantee-type" type="radio" name="items[{{ $index }}][garancija][type]" id="garancija_menica{{ $item->id }}" value="menica" {{ $gar_menica_checked }}>
                             <label class="form-check-label" for="garancija_menica{{ $item->id }}">Menična</label>
                         </div>
                     </div>
@@ -276,19 +285,19 @@
                 <div class="col-12 guarantee-subfields" style="display:none;">
                     <label class="form-label"><small>Podpolja garancije / instrumenta</small></label>
                     <div class="form-check">
-                        <input class="form-check-input" type="checkbox" name="items[{{ $index }}][garancija][avans]" id="gar_avans{{ $item->id }}" value="1">
+                        <input class="form-check-input" type="checkbox" name="items[{{ $index }}][garancija][avans]" id="gar_avans{{ $item->id }}" value="1" {{ $gar_avans_checked }}>
                         <label class="form-check-label" for="gar_avans{{ $item->id }}">Avans</label>
                     </div>
                     <div class="form-check">
-                        <input class="form-check-input" type="checkbox" name="items[{{ $index }}][garancija][dobro_izvrsenje_posla]" id="gar_dobro{{ $item->id }}" value="1">
+                        <input class="form-check-input" type="checkbox" name="items[{{ $index }}][garancija][dobro_izvrsenje_posla]" id="gar_dobro{{ $item->id }}" value="1" {{ $gar_dobro_checked }}>
                         <label class="form-check-label" for="gar_dobro{{ $item->id }}">Dobro izvršenje posla</label>
                     </div>
                     <div class="form-check">
-                        <input class="form-check-input" type="checkbox" name="items[{{ $index }}][garancija][garancija_otklanjanje_nedostataka]" id="gar_garant{{ $item->id }}" value="1">
+                        <input class="form-check-input" type="checkbox" name="items[{{ $index }}][garancija][garancija_otklanjanje_nedostataka]" id="gar_garant{{ $item->id }}" value="1" {{ $gar_garant_checked }}>
                         <label class="form-check-label" for="gar_garant{{ $item->id }}">Garancija za otklanjanje nedostataka u garantnom roku</label>
                     </div>
                     <div class="form-check">
-                        <input class="form-check-input" type="checkbox" name="items[{{ $index }}][garancija][depozit]" id="gar_depozit{{ $item->id }}" value="1">
+                        <input class="form-check-input" type="checkbox" name="items[{{ $index }}][garancija][depozit]" id="gar_depozit{{ $item->id }}" value="1" {{ $gar_depozit_checked }}>
                         <label class="form-check-label" for="gar_depozit{{ $item->id }}">Depozit</label>
                     </div>
                 </div>
