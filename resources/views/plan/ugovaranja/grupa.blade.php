@@ -298,7 +298,7 @@
             <!-- Izvor dokumenta za Ugovor (upload / Drive ID / URL) -->
             <div class="row g-3 px-3 pb-3">
                 <div class="col-12">
-                    <label class="form-label"><small>Izvor dokumenta za Ugovor</small></label>
+                    <label class="form-label"><small>Izbor dokumenta za Ugovor</small></label>
                     <div class="d-flex gap-3">
                         <div class="form-check form-check-inline">
                             <input class="form-check-input ugovor-source" type="radio" name="items[{{ $index }}][ugovor_source]" id="ugovor_src_upload{{ $item->id }}" value="upload" checked>
@@ -384,47 +384,80 @@
         // initial
         setTimeout(toggle, 50);
     })();
-    // Handler for modal "Dodaj i sačuvaj" to persist modal fields and trigger top Save
+    // Handler for modal "Dodaj i sačuvaj" to upload (if any) and save modal fields via AJAX
     document.addEventListener('DOMContentLoaded', function(){
         document.querySelectorAll('.btn-confirm-contract-modal').forEach(function(btn){
-            btn.addEventListener('click', function(e){
+            btn.addEventListener('click', async function(e){
                 const planIndex = btn.dataset.planIndex;
                 const itemId = btn.dataset.itemId;
-                // find modal element
                 const modalEl = document.getElementById('uploadContractModal' + itemId);
                 if (!modalEl) return;
-                // collect values are already in inputs named under items[planIndex]
-                // ensure a small marker to indicate confirmed from modal
-                const outerForm = document.querySelector('form[action="{{ route('plan-ugovaranja.store') }}"]');
-                if (!outerForm) {
-                    // fallback: try to find first form on page
-                    outerForm = document.querySelector('form');
-                }
-                if (outerForm) {
-                    // add or update hidden input items[planIndex][modal_confirmed]=1
-                    const hiddenName = 'items[' + planIndex + '][modal_confirmed]';
-                    let existing = outerForm.querySelector('input[name="' + hiddenName + '"]');
-                    if (!existing) {
-                        existing = document.createElement('input');
-                        existing.type = 'hidden';
-                        existing.name = hiddenName;
-                        existing.value = '1';
-                        outerForm.appendChild(existing);
-                    } else {
-                        existing.value = '1';
+
+                // collect modal-scoped inputs (those named under items[planIndex])
+                const fdForSave = new FormData();
+                // include csrf
+                fdForSave.append('_token', document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '');
+                // add modal_confirmed flag
+                fdForSave.append('items[' + planIndex + '][modal_confirmed]', '1');
+
+                // collect all inputs/selects/textareas within modal that start with items[
+                modalEl.querySelectorAll('input[name^="items"][type!="file"], select[name^="items"], textarea[name^="items"]').forEach(function(inp){
+                    fdForSave.append(inp.name, inp.value);
+                });
+
+                // Determine if there's a file/drive/url selected — if so, perform the upload first
+                const selectedSource = modalEl.querySelector('input[name="items[' + planIndex + '][ugovor_source]"]:checked')?.value || modalEl.querySelector('input.ugovor-source:checked')?.value || 'upload';
+
+                try {
+                    if (selectedSource === 'upload') {
+                        const fileInput = document.getElementById('modalUgFile' + itemId);
+                        if (fileInput && fileInput.files && fileInput.files.length > 0) {
+                            // upload files via existing endpoint
+                            const fd = new FormData();
+                            fd.append('_token', document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '');
+                            fd.append('type', 'ugovor');
+                            // include modal fields as context
+                            modalEl.querySelectorAll('input[name^="items"][type!="file"], select[name^="items"], textarea[name^="items"]').forEach(function(inp){ fd.append(inp.name, inp.value); });
+                            for (let i=0;i<fileInput.files.length;i++) fd.append('documents[]', fileInput.files[i]);
+                            fd.append('_ajax', '1');
+                            const uploadRes = await fetch('{{ route('plan.files.upload', ['__ID__']) }}'.replace('__ID__', itemId), { method: 'POST', credentials: 'same-origin', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+                            if (!uploadRes.ok) throw new Error('Upload failed');
+                            await uploadRes.json().catch(()=>{});
+                        }
+                    } else if (selectedSource === 'drive') {
+                        const driveId = document.getElementById('modalUgDriveId' + itemId)?.value;
+                        if (driveId) {
+                            const fd = new FormData(); fd.append('_token', document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''); fd.append('type','ugovor'); fd.append('drive_file_id', driveId);
+                            modalEl.querySelectorAll('input[name^="items"], select[name^="items"], textarea[name^="items"]').forEach(function(inp){ if (inp.type !== 'file') fd.append(inp.name, inp.value); });
+                            fd.append('_ajax','1');
+                            const uploadRes = await fetch('{{ route('plan.files.upload', ['__ID__']) }}'.replace('__ID__', itemId), { method: 'POST', credentials: 'same-origin', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+                            if (!uploadRes.ok) throw new Error('Upload failed');
+                            await uploadRes.json().catch(()=>{});
+                        }
+                    } else if (selectedSource === 'url') {
+                        const urlVal = document.getElementById('modalUgUrl' + itemId)?.value;
+                        if (urlVal) {
+                            const fd = new FormData(); fd.append('_token', document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''); fd.append('type','ugovor'); fd.append('file_url', urlVal);
+                            modalEl.querySelectorAll('input[name^="items"], select[name^="items"], textarea[name^="items"]').forEach(function(inp){ if (inp.type !== 'file') fd.append(inp.name, inp.value); });
+                            fd.append('_ajax','1');
+                            const uploadRes = await fetch('{{ route('plan.files.upload', ['__ID__']) }}'.replace('__ID__', itemId), { method: 'POST', credentials: 'same-origin', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+                            if (!uploadRes.ok) throw new Error('Upload failed');
+                            await uploadRes.json().catch(()=>{});
+                        }
                     }
 
-                    // close modal
+                    // After successful upload (or if no upload needed), save modal fields via AJAX to main store
+                    fdForSave.append('_ajax', '1');
+                    const saveRes = await fetch('{{ route('plan-ugovaranja.store') }}', { method: 'POST', credentials: 'same-origin', body: fdForSave, headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+                    if (!saveRes.ok) throw new Error('Save failed');
+                    await saveRes.json().catch(()=>{});
+
+                    // close modal and reload to show changes
                     try { var bs = bootstrap.Modal.getInstance(modalEl); if (bs) bs.hide(); } catch(err){}
-
-                    // trigger top save button
-                    const mainSave = document.getElementById('mainSaveBtn');
-                    if (mainSave) {
-                        mainSave.click();
-                    } else {
-                        // fallback submit
-                        outerForm.submit();
-                    }
+                    window.location.reload();
+                } catch (err) {
+                    console.error(err);
+                    alert('Greška pri čuvanju/modalu. Pokušajte ponovo.');
                 }
             });
         });
