@@ -294,11 +294,46 @@
                 </div>
 
             </div>
-          </div>
-          <div class="modal-footer">
-            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
-            <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Dodaj i sačuvaj (Sačuvaj na vrhu stranice)</button>
-          </div>
+            </div>
+            <!-- Izvor dokumenta za Ugovor (upload / Drive ID / URL) -->
+            <div class="row g-3 px-3 pb-3">
+                <div class="col-12">
+                    <label class="form-label"><small>Izvor dokumenta za Ugovor</small></label>
+                    <div class="d-flex gap-3">
+                        <div class="form-check form-check-inline">
+                            <input class="form-check-input ugovor-source" type="radio" name="items[{{ $index }}][ugovor_source]" id="ugovor_src_upload{{ $item->id }}" value="upload" checked>
+                            <label class="form-check-label" for="ugovor_src_upload{{ $item->id }}">Upload sa računara</label>
+                        </div>
+                        <div class="form-check form-check-inline">
+                            <input class="form-check-input ugovor-source" type="radio" name="items[{{ $index }}][ugovor_source]" id="ugovor_src_drive{{ $item->id }}" value="drive">
+                            <label class="form-check-label" for="ugovor_src_drive{{ $item->id }}">Sa Google Drive (ID)</label>
+                        </div>
+                        <div class="form-check form-check-inline">
+                            <input class="form-check-input ugovor-source" type="radio" name="items[{{ $index }}][ugovor_source]" id="ugovor_src_url{{ $item->id }}" value="url">
+                            <label class="form-check-label" for="ugovor_src_url{{ $item->id }}">Unesite URL</label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-12 mt-2" id="ugovor_upload_field_{{ $item->id }}">
+                    <input type="file" id="modalUgFile{{ $item->id }}" class="form-control">
+                </div>
+                <div class="col-12 mt-2" id="ugovor_drive_field_{{ $item->id }}" style="display:none;">
+                    <div class="input-group">
+                        <input type="text" id="modalUgDriveId{{ $item->id }}" placeholder="Unesite Google file id (bez cele URL)" class="form-control">
+                        <button type="button" class="btn btn-outline-secondary btn-sm btn-pick-drive" data-item-id="{{ $item->id }}">Pick</button>
+                    </div>
+                </div>
+                <div class="col-12 mt-2" id="ugovor_url_field_{{ $item->id }}" style="display:none;">
+                    <input type="url" id="modalUgUrl{{ $item->id }}" placeholder="https://..." class="form-control">
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
+                <button type="button" class="btn btn-success btn-upload-ugovor-modal" data-item-id="{{ $item->id }}">Upload ugovor</button>
+                <button type="button" class="btn btn-primary btn-confirm-contract-modal" data-plan-index="{{ $index }}" data-item-id="{{ $item->id }}">Dodaj i sačuvaj (Sačuvaj na vrhu stranice)</button>
+            </div>
         </div>
       </div>
     </div>
@@ -349,6 +384,118 @@
         // initial
         setTimeout(toggle, 50);
     })();
+    // Handler for modal "Dodaj i sačuvaj" to persist modal fields and trigger top Save
+    document.addEventListener('DOMContentLoaded', function(){
+        document.querySelectorAll('.btn-confirm-contract-modal').forEach(function(btn){
+            btn.addEventListener('click', function(e){
+                const planIndex = btn.dataset.planIndex;
+                const itemId = btn.dataset.itemId;
+                // find modal element
+                const modalEl = document.getElementById('uploadContractModal' + itemId);
+                if (!modalEl) return;
+                // collect values are already in inputs named under items[planIndex]
+                // ensure a small marker to indicate confirmed from modal
+                const outerForm = document.querySelector('form[action="{{ route('plan-ugovaranja.store') }}"]');
+                if (!outerForm) {
+                    // fallback: try to find first form on page
+                    outerForm = document.querySelector('form');
+                }
+                if (outerForm) {
+                    // add or update hidden input items[planIndex][modal_confirmed]=1
+                    const hiddenName = 'items[' + planIndex + '][modal_confirmed]';
+                    let existing = outerForm.querySelector('input[name="' + hiddenName + '"]');
+                    if (!existing) {
+                        existing = document.createElement('input');
+                        existing.type = 'hidden';
+                        existing.name = hiddenName;
+                        existing.value = '1';
+                        outerForm.appendChild(existing);
+                    } else {
+                        existing.value = '1';
+                    }
+
+                    // close modal
+                    try { var bs = bootstrap.Modal.getInstance(modalEl); if (bs) bs.hide(); } catch(err){}
+
+                    // trigger top save button
+                    const mainSave = document.getElementById('mainSaveBtn');
+                    if (mainSave) {
+                        mainSave.click();
+                    } else {
+                        // fallback submit
+                        outerForm.submit();
+                    }
+                }
+            });
+        });
+    });
+    // Modal upload handlers (upload / drive id / url)
+    document.addEventListener('DOMContentLoaded', function(){
+        // show/hide fields based on selected source
+        document.querySelectorAll('#uploadContractModal{{ $item->id }} .ugovor-source').forEach(function(rad){
+            rad.addEventListener('change', function(e){
+                const suffix = '{{ $item->id }}';
+                const uploadEl = document.getElementById('ugovor_upload_field_' + suffix);
+                const driveEl = document.getElementById('ugovor_drive_field_' + suffix);
+                const urlEl = document.getElementById('ugovor_url_field_' + suffix);
+                if (!uploadEl || !driveEl || !urlEl) return;
+                if (e.target.value === 'upload') { uploadEl.style.display=''; driveEl.style.display='none'; urlEl.style.display='none'; }
+                if (e.target.value === 'drive') { uploadEl.style.display='none'; driveEl.style.display=''; urlEl.style.display='none'; }
+                if (e.target.value === 'url') { uploadEl.style.display='none'; driveEl.style.display='none'; urlEl.style.display=''; }
+            });
+        });
+
+        document.querySelectorAll('.btn-upload-ugovor-modal').forEach(function(btn){
+            btn.addEventListener('click', async function(){
+                const itemId = btn.dataset.itemId;
+                const modal = document.getElementById('uploadContractModal' + itemId);
+                if (!modal) return;
+                // find selected source
+                const sel = modal.querySelector('input[name="items[{{ $index }}][ugovor_source]"]:checked') || modal.querySelector('input.ugovor-source:checked');
+                const source = sel ? sel.value : 'upload';
+                const fd = new FormData();
+                fd.append('_token', document.querySelector('meta[name="csrf-token"]').getAttribute('content'));
+                fd.append('type', 'ugovor');
+
+                // include modal inputs under items[...] so backend can map
+                modal.querySelectorAll('input[name^="items"][type!="file"], select[name^="items"], textarea[name^="items"]').forEach(function(inp){
+                    fd.append(inp.name, inp.value);
+                });
+
+                if (source === 'upload') {
+                    const fileInput = document.getElementById('modalUgFile' + itemId);
+                    if (!fileInput || !fileInput.files || fileInput.files.length === 0) { alert('Odaberite fajl za upload.'); return; }
+                    for (let i=0;i<fileInput.files.length;i++) fd.append('documents[]', fileInput.files[i]);
+                } else if (source === 'drive') {
+                    const driveId = document.getElementById('modalUgDriveId' + itemId)?.value;
+                    if (!driveId) { alert('Unesite Google file id.'); return; }
+                    fd.append('drive_file_id', driveId);
+                } else if (source === 'url') {
+                    const urlVal = document.getElementById('modalUgUrl' + itemId)?.value;
+                    if (!urlVal) { alert('Unesite URL.'); return; }
+                    fd.append('file_url', urlVal);
+                }
+
+                fd.append('_ajax', '1');
+
+                btn.disabled = true; const orig = btn.innerHTML; btn.innerHTML = 'Učitavanje...';
+                try {
+                    const res = await fetch('{{ route('plan.files.upload', ['__ID__']) }}'.replace('__ID__', itemId), {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        body: fd,
+                        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                    });
+                    if (!res.ok) throw new Error('Upload failed');
+                    await res.json().catch(()=>{});
+                    window.location.reload();
+                } catch (err) {
+                    console.error(err);
+                    alert('Greška pri uploadu ugovora.');
+                } finally { btn.disabled = false; btn.innerHTML = orig; }
+            });
+        });
+    });
     // Inline upload handlers for "Potvrdi" buttons — sends a minimal items payload to store()
 // document.addEventListener('DOMContentLoaded', function(){
 //     document.querySelectorAll('.btn-upload-ugovor').forEach(function(btn){
