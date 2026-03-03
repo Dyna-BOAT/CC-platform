@@ -331,8 +331,6 @@
 
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
-                <button type="button" class="btn btn-success btn-upload-ugovor-modal" data-item-id="{{ $item->id }}">Upload ugovor</button>
-                <button type="button" class="btn btn-primary btn-confirm-contract-modal" data-plan-index="{{ $index }}" data-item-id="{{ $item->id }}">Dodaj i sačuvaj (Sačuvaj na vrhu stranice)</button>
             </div>
         </div>
       </div>
