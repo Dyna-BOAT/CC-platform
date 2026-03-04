@@ -507,7 +507,7 @@ Route::delete('partner/{partner}/kategorije/{kategorija}', [PoslovniPartnerContr
 //     Route::post('{tender}/create-folder', [TenderController::class, 'createFolder'])->name('create.folder'); 
 // });
 Route::prefix('admin/kategorije')->group(function () {
-    Route::get('/', [KategorijeRadovaController::class, 'index'])->name('kategorije.index');
+    // Route::get('/', [KategorijeRadovaController::class, 'index'])->name('kategorije.index');
 
     Route::post('/grupa', [KategorijeController::class, 'storeGrupa'])->name('kategorije.grupa.store');
     Route::post('/vrsta', [KategorijeController::class, 'storeVrsta'])->name('kategorije.vrsta.store');
