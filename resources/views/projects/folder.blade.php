@@ -96,7 +96,7 @@
                                 @csrf
                                 <input type="hidden" name="folder_name" value="{{ $folder['name'] }}">
                                 <input type="hidden" name="project_id" value="{{ $project->id }}">
-                                <input type="hidden" name="current_path" value="{{ $folder['path'] ?? url()->current() }}">
+                                <input type="hidden" name="current_path" value="{{ url()->current() }}">
                                 <button type="submit" class="btn btn-sm btn-outline-danger"
                                     data-bs-toggle="tooltip"
                                     title="Obriši folder"
