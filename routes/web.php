@@ -288,8 +288,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/plan-ugovaranja/export/', [PlanUgovaranjaController::class, 'planUgovaranjaExport'])
         ->name('plan-ugovaranja.export');
 
-    Route::delete('/plan-ugovaranja/{project}/{stavka}', [PlanUgovaranjaController::class, 'deleteStavka'])->name('plan-ugovaranja.deleteStavka'); Route::get('/plan-ugovaranja/template', [PlanUgovaranjaController::class, 'downloadTemplate'])
-        ->name('plan-ugovaranja.deleteStavka');
+    // Route::delete('/plan-ugovaranja/{project}/{stavka}', [PlanUgovaranjaController::class, 'deleteStavka'])->name('plan-ugovaranja.deleteStavka'); Route::get('/plan-ugovaranja/template', [PlanUgovaranjaController::class, 'downloadTemplate'])
+    //     ->name('plan-ugovaranja.deleteStavka');
 
     Route::patch('/plan-ugovaranja/document/{file}/currency', [PlanUgovaranjaController::class, 'updateDocumentCurrency'])->name('plan-ugovaranja.update-document-currency');
 
