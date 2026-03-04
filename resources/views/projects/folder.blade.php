@@ -118,7 +118,7 @@
                                         @csrf
                                         <input type="hidden" name="folder_name" value="{{ $folder['name'] }}">
                                         <input type="hidden" name="project_id" value="{{ $project->id }}">
-                                        <input type="hidden" name="current_path" value="{{ url() }}">
+                                        <input type="hidden" name="current_path" value="{{ url()->current() }}">
                                         <input type="hidden" name="google_folder_id" value="{{ $folder['google_folder_id'] ?? '' }}">
                                         <div class="modal-header">
                                             <h5 class="modal-title" id="renameFolderLabel-{{ $folder['name'] }}">Preimenuj folder</h5>
