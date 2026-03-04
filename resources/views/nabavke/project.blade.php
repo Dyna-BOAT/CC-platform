@@ -132,12 +132,20 @@
                                         </select>
                                     </td>
                                     <td>
+                                        <!-- <form action="{{ route('plan-nabavka.approve', $plan->id) }}" method="POST" class="d-inline">
+                                            @csrf
+                                            <button class="btn btn-sm btn-success" type="submit">Odobri</button>
+                                        </form> -->
+                                        <button class="btn btn-sm btn-info me-1" type="button" onclick="openInvoiceModal({{ $plan->id }});">Dodaj račun</button>
+
+                                        <button class="btn btn-sm btn-primary me-1" type="button" onclick="updateSinglePlan({{ $plan->id }});">Izmeni</button>
+
                                         <form action="{{ route('plan-nabavka.approve', $plan->id) }}" method="POST" class="d-inline">
                                             @csrf
                                             <button class="btn btn-sm btn-success" type="submit">Odobri</button>
                                         </form>
 
-                                        @if(auth()->user() && auth()->user()->hasRole('admin'))
+                                        @if(auth()->user() && auth()->user()->hasRole('admin', 'Koordinator projekta'))
                                         <form action="{{ route('plan-nabavka.destroy', $plan->id) }}" method="POST" class="d-inline ms-1" onsubmit="return confirm('Da li ste sigurni da želite obrisati ovu stavku?');">
                                             @csrf
                                             @method('DELETE')
@@ -174,6 +182,41 @@
                                 </tr>
                             </tbody>
                         </table>
+                        <!-- Invoice modal -->
+                        <div class="modal fade" id="invoiceModal" tabindex="-1" aria-hidden="true">
+                        <div class="modal-dialog">
+                            <form id="invoiceForm" method="POST" enctype="multipart/form-data" class="modal-content">
+                            @csrf
+                            <input type="hidden" name="plan_nabavka_id" id="invoice_plan_id" value="">
+                            <div class="modal-header">
+                                <h5 class="modal-title">Dodaj račun za stavku</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
+                            </div>
+                            <div class="modal-body">
+                                <div class="mb-2">
+                                <label class="form-label small">Iznos</label>
+                                <input type="text" name="vrednost" class="form-control" id="invoice_vrednost">
+                                </div>
+                                <div class="mb-2">
+                                <label class="form-label small">Datum</label>
+                                <input type="date" name="datum_izdavanja" class="form-control">
+                                </div>
+                                <div class="mb-2">
+                                <label class="form-label small">Fajl (PDF)</label>
+                                <input type="file" name="file" accept=".pdf,.jpg,.png,.jpeg" class="form-control">
+                                </div>
+                                <div class="mb-2">
+                                <label class="form-label small">Napomena</label>
+                                <textarea name="napomena" class="form-control" rows="2"></textarea>
+                                </div>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Otkaži</button>
+                                <button type="submit" class="btn btn-primary">Sačuvaj račun</button>
+                            </div>
+                            </form>
+                        </div>
+                        </div>
                     </div>
                     <button type="submit" class="btn btn-warning btn-outline-dark mt-3">Sačuvaj izmene</button>
             </form>
@@ -309,6 +352,83 @@
     }
 </style>
 <script>
+    document.addEventListener('DOMContentLoaded', function() {
+    const csrfToken = '{{ csrf_token() }}';
+    const projectId = '{{ $projectId }}';
+    const invoiceModalEl = document.getElementById('invoiceModal');
+    let invoiceModal;
+    if (invoiceModalEl) invoiceModal = new bootstrap.Modal(invoiceModalEl);
+
+    window.openInvoiceModal = function(planId) {
+        document.getElementById('invoice_plan_id').value = planId;
+        if (invoiceModal) invoiceModal.show();
+    };
+
+    // handle invoice submit
+    const invoiceForm = document.getElementById('invoiceForm');
+    if (invoiceForm) {
+        invoiceForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            const fd = new FormData(invoiceForm);
+            // include project id in URL
+            fetch("{{ url('/situacija-izlazna') }}/" + projectId, {
+                method: 'POST',
+                headers: { 'X-CSRF-TOKEN': csrfToken },
+                body: fd
+            }).then(r => {
+                if (!r.ok) throw new Error('Greška pri dodavanju računa');
+                return r.json().catch(()=>null);
+            }).then(() => {
+                if (invoiceModal) invoiceModal.hide();
+                alert('Račun dodat.');
+            }).catch(err => {
+                console.error(err);
+                alert('Greška pri dodavanju računa.');
+            });
+        });
+    }
+
+    // update single plan via existing bulk update endpoint (send only one plan)
+    window.updateSinglePlan = function(planId) {
+        // gather inputs for this row
+        const selectors = {
+            grupa: `input[name="plans[${planId}][grupa_radova]"]`,
+            pozicija: `input[name="plans[${planId}][pozicija]"]`,
+            jedinica: `input[name="plans[${planId}][jedinica_mere]"]`,
+            kolicina: `input[name="plans[${planId}][proverene_kolicine]"]`,
+            datum_isporuke: `input[name="plans[${planId}][datum_isporuke]"]`,
+            datum_ugovaranja: `input[name="plans[${planId}][datum_ugovaranja]"]`,
+            status: `select[name="plans[${planId}][status]"]`,
+            napomena: `input[name="plans[${planId}][napomena]"]`,
+            partner: `select[name="plans[${planId}][poslovni_partner_id]"]`
+        };
+        const data = new URLSearchParams();
+        data.append('_method', 'PUT');
+        data.append('_token', csrfToken);
+        // package single plan under plans[ID][...]
+        Object.keys(selectors).forEach(key => {
+            const el = document.querySelector(selectors[key]);
+            if (!el) return;
+            data.append(`plans[${planId}][${key === 'kolicina' ? 'proverene_kolicine' : key}]`, el.value);
+        });
+
+        fetch("{{ route('plan_nabavkas.update', $projectId) }}", {
+            method: 'POST',
+            headers: { 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
+            body: data
+        }).then(resp => {
+            if (!resp.ok) throw new Error('Network response was not ok');
+            return resp.json().catch(()=>null);
+        }).then(json => {
+            alert('Stavka je ažurirana.');
+            // optionally reload row or page:
+            // location.reload();
+        }).catch(err => {
+            console.error(err);
+            alert('Greška pri ažuriranju stavke.');
+        });
+    };
+});
     document.addEventListener('DOMContentLoaded', function() {
         // initialize select2 for poslovni partner selects (searchable dropdown)
         if (window.jQuery && typeof jQuery().select2 === 'function') {
