@@ -66,8 +66,10 @@ class CommunicationPlanController extends Controller
     /**
      * Update a CommunicationPlan entry.
      */
-    public function update(Request $request, CommunicationPlan $communicationPlan)
+    public function update(Request $request, $project, $communication_plan)
     {
+        $communicationPlan = CommunicationPlan::findOrFail($communication_plan);
+
         // permission: allow owner or admin
         if (auth()->id() !== $communicationPlan->user_id && !auth()->user()->hasRole('admin')) {
             abort(403, 'Nemate dozvolu za uređivanje.');
@@ -92,8 +94,10 @@ class CommunicationPlanController extends Controller
     /**
      * Soft-delete a CommunicationPlan entry.
      */
-    public function destroy(Request $request, CommunicationPlan $communicationPlan)
+    public function destroy(Request $request, $project, $communication_plan)
     {
+        $communicationPlan = CommunicationPlan::findOrFail($communication_plan);
+
         // permission: allow owner or admin
         if (auth()->id() !== $communicationPlan->user_id && !auth()->user()->hasRole('admin')) {
             abort(403, 'Nemate dozvolu za brisanje.');
@@ -104,7 +108,6 @@ class CommunicationPlanController extends Controller
             if ($request->ajax()) return response()->json(['success' => true]);
             return back()->with('success', 'Plan komunikacije obrisan.');
         } catch (\Throwable $e) {
-            
             if ($request->ajax()) return response()->json(['error' => 'Greška pri brisanju.'], 500);
             return back()->with('error', 'Greška pri brisanju plana komunikacije.');
         }

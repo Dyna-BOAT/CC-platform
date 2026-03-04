@@ -70,7 +70,7 @@
                             <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editCommModal-{{ $plan->id }}">Izmeni</button>
 
                             <!-- Delete form -->
-                            <form method="POST" action="{{ route('projects.communication-plan.destroy', ['project' => $project->id, 'communication_plan' => $plan->id]) }}" style="display:inline-block" onsubmit="return confirm('Da li ste sigurni da želite da obrišete unos?');">
+                            <form method="POST" action="{{ route('projects.communication-plan.destroy', ['project' => $project->id, 'communication_plan' => $plan->id]) }}" class="comm-delete-form" style="display:inline-block" onsubmit="return confirm('Da li ste sigurni da želite da obrišete unos?');">
                                 @csrf
                                 @method('DELETE')
                                 <button class="btn btn-sm btn-outline-danger">Obriši</button>
@@ -83,7 +83,7 @@
                     @if(auth()->user()->hasAnyRole(['admin','superadmin']))
                     <div class="modal fade" id="editCommModal-{{ $plan->id }}" tabindex="-1" aria-hidden="true">
                         <div class="modal-dialog">
-                            <form method="POST" action="{{ route('projects.communication-plan.update', ['project' => $project->id, 'communication_plan' => $plan->id]) }}">
+                            <form method="POST" action="{{ route('projects.communication-plan.update', ['project' => $project->id, 'communication_plan' => $plan->id]) }}" class="comm-edit-form">
                                 @csrf
                                 @method('PUT')
                                 <div class="modal-content">
@@ -131,4 +131,87 @@
             </table>
         </div>
     </div>
-    @endsection
+
+                    <script>
+                    document.addEventListener('DOMContentLoaded', function(){
+                        const csrf = document.querySelector('meta[name="csrf-token"]') ? document.querySelector('meta[name="csrf-token"]').getAttribute('content') : '';
+
+                        // Edit (update) forms via AJAX
+                        document.querySelectorAll('form.comm-edit-form').forEach(form => {
+                            form.addEventListener('submit', async function(e){
+                                e.preventDefault();
+                                const url = form.action;
+                                const fd = new FormData(form);
+                                try {
+                                    const res = await fetch(url, {
+                                        method: 'POST', // use POST with method spoofing in form
+                                        headers: {
+                                            'X-CSRF-TOKEN': csrf,
+                                            'X-Requested-With': 'XMLHttpRequest'
+                                        },
+                                        body: fd
+                                    });
+                                    const data = await res.json();
+                                    if (res.ok && data.success) {
+                                        // locate trigger button and table row
+                                        const modal = form.closest('.modal');
+                                        const modalId = modal ? modal.id : null;
+                                        if (modalId) {
+                                            const trigger = document.querySelector('[data-bs-target="#' + modalId + '"]');
+                                            if (trigger) {
+                                                const tr = trigger.closest('tr');
+                                                if (tr && data.communicationPlan) {
+                                                    tr.children[0].textContent = data.communicationPlan.company_name || '';
+                                                    tr.children[1].textContent = data.communicationPlan.contributor_role || '';
+                                                    tr.children[2].textContent = data.communicationPlan.position || '';
+                                                    tr.children[3].textContent = data.communicationPlan.name || '';
+                                                    tr.children[4].textContent = data.communicationPlan.email || '';
+                                                    tr.children[5].textContent = data.communicationPlan.phone || '';
+                                                }
+                                            }
+                                        }
+                                        // close modal
+                                        if (modal) {
+                                            try { bootstrap.Modal.getInstance(modal).hide(); } catch(e) { /* ignore */ }
+                                        }
+                                    } else {
+                                        alert((data && data.error) ? data.error : 'Greška pri ažuriranju.');
+                                    }
+                                } catch (err) {
+                                    console.error(err);
+                                    alert('Greška pri mreži.');
+                                }
+                            });
+                        });
+
+                        // Delete via AJAX
+                        document.querySelectorAll('form.comm-delete-form').forEach(form => {
+                            form.addEventListener('submit', async function(e){
+                                e.preventDefault();
+                                if (!confirm('Da li ste sigurni da želite da obrišete unos?')) return;
+                                const url = form.action;
+                                try {
+                                    const res = await fetch(url, {
+                                        method: 'DELETE',
+                                        headers: {
+                                            'X-CSRF-TOKEN': csrf,
+                                            'X-Requested-With': 'XMLHttpRequest'
+                                        }
+                                    });
+                                    const data = await res.json();
+                                    if (res.ok && data.success) {
+                                        const tr = form.closest('tr');
+                                        if (tr) tr.remove();
+                                    } else {
+                                        alert((data && data.error) ? data.error : 'Greška pri brisanju.');
+                                    }
+                                } catch (err) {
+                                    console.error(err);
+                                    alert('Greška pri mreži.');
+                                }
+                            });
+                        });
+                    });
+                    </script>
+
+                    @endsection
