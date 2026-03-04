@@ -125,8 +125,7 @@
                                         <input type="hidden" name="current_path" value="{{ url()->current() }}">
                                         <input type="hidden" name="google_folder_id" value="{{ $folder['google_folder_id'] ?? '' }}">
                                         <div class="modal-header">
-                                                <h5 class="modal-title" id="renameFolderLabel-{{ md5($folder['path']) }}">Preimenuj folder</h5>
-                                                    <h5 class="modal-title" id="renameFolderLabel-{{ $folderSafeId }}">Preimenuj folder</h5>
+                                            <h5 class="modal-title" id="renameFolderLabel-{{ $folderSafeId }}">Preimenuj folder {{ $folder['name'] }}</h5>
                                             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
                                         </div>
                                         <div class="modal-body">
