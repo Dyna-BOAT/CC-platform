@@ -54,6 +54,9 @@
         <table class="table table-hover align-middle">
             <tbody>
                 @foreach($rootFolders as $folder)
+                    @php
+                        $folderSafeId = \Illuminate\Support\Str::slug($folder['name'] ?? 'folder') . '-' . substr(md5($folder['path'] ?? ($folder['name'] ?? '')), 0, 6);
+                    @endphp
                 <tr>
                     <td>
                         <a href="{{ route('projects.folder', ['project' => $project, 'path' => $folder['path']]) }}"
@@ -109,9 +112,10 @@
                         @if(auth()->user()->hasRole(['superadmin', 'admin', 'Menadžer gradilišne dokumentacije', 'Koordinator projekta', '']))
                         <!-- Rename folder -->
                         <button type="button" class="btn btn-sm btn-outline-secondary ms-2" data-bs-toggle="modal" data-bs-target="#renameFolderModal-{{ $folder['name'] }}" title="Preimenuj folder">
-                            ✏️
+                            <button type="button" class="btn btn-sm btn-outline-secondary ms-2" data-bs-toggle="modal" data-bs-target="#renameFolderModal-{{ $folderSafeId }}" title="Preimenuj folder">
+                                ✏️
                         </button>
-                        <div class="modal fade" id="renameFolderModal-{{ $folder['name'] }}" tabindex="-1" aria-labelledby="renameFolderLabel-{{ $folder['name'] }}" aria-hidden="true">
+                            <div class="modal fade" id="renameFolderModal-{{ $folderSafeId }}" tabindex="-1" aria-labelledby="renameFolderLabel-{{ $folderSafeId }}" aria-hidden="true">
                             <div class="modal-dialog modal-dialog-centered">
                                 <div class="modal-content p-3"> 
                                     <form action="{{ route('rename.folder') }}" method="POST">
@@ -121,14 +125,15 @@
                                         <input type="hidden" name="current_path" value="{{ url()->current() }}">
                                         <input type="hidden" name="google_folder_id" value="{{ $folder['google_folder_id'] ?? '' }}">
                                         <div class="modal-header">
-                                            <h5 class="modal-title" id="renameFolderLabel-{{ $folder['name'] }}">Preimenuj folder</h5>
+                                                <h5 class="modal-title" id="renameFolderLabel-{{ md5($folder['path']) }}">Preimenuj folder</h5>
+                                                    <h5 class="modal-title" id="renameFolderLabel-{{ $folderSafeId }}">Preimenuj folder</h5>
                                             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
                                         </div>
                                         <div class="modal-body">
                                            
                                             <div class="mb-3">
-                                                <label for="new_folder_name_{{ $folder['name'] }}" class="form-label">Novi naziv</label>
-                                                <input id="new_folder_name_{{ $folder['name'] }}" name="new_name" type="text" class="form-control" value="{{ $folder['name'] }}" required>
+                                                        <label for="new_folder_name_{{ $folderSafeId }}" class="form-label">Novi naziv</label>
+                                                        <input id="new_folder_name_{{ $folderSafeId }}" name="new_name" type="text" class="form-control" value="{{ $folder['name'] }}" required>
                                             </div>
                                         </div>
                                         <div class="modal-footer">
