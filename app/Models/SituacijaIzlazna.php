@@ -7,6 +7,7 @@ use \App\Traits\ParsesLocalizedNumbers;
 
 class SituacijaIzlazna extends Model
 {
+    use ParsesLocalizedNumbers;
     protected $table = 'situacija_izlazna';
 
     protected $fillable = [
