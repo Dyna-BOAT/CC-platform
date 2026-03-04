@@ -42,7 +42,7 @@ use App\Http\Controllers\TenderController;
 use App\Http\Controllers\UgovorInvestitorController;
 use App\Http\Controllers\UserController;
 
-// Route::resource('projects', ProjectController::class);
+Route::resource('projects', ProjectController::class);
 
 // Route::resource('tenders', TenderController::class);
 
