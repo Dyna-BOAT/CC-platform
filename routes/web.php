@@ -277,7 +277,7 @@ Route::middleware('auth')->group(function () {
 
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
-    Route::get('/projects', [ProjectController::class, 'index'])->name('projects.index');
+    // Route::get('/projects', [ProjectController::class, 'index'])->name('projects.index');
 
     Route::get('/project/izabrani-partneri/{project}', [PoslovniPartneriController::class, 'index'])
         ->name('projects.izabrani-partneri.index');
