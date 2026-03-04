@@ -131,6 +131,7 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow
         // die(dd($row));
         Log::debug('PlanNabavkaImport processing row', $row);
         // Dohvatanje vrednosti iz redova Excel-a
+        $pozicija = $this->getVal($row, ['pozicija_predmera', 'pozicija']);
         $grupa = $this->getVal($row, ['grupa_radova']);
         $pozicija = $this->getVal($row, ['pozicija']);
         $jedinica = $this->getVal($row, ['jedinica_mere']);

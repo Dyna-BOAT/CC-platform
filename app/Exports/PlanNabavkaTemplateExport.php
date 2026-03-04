@@ -15,6 +15,7 @@ class PlanNabavkaTemplateExport implements FromArray, WithHeadings
     public function headings(): array
     {
         return [
+            'Pozicija predmera',
             'Grupa radova',
             'Pozicija',
             'jedinica mere',
