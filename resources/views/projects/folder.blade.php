@@ -111,7 +111,7 @@
                         <button type="button" class="btn btn-sm btn-outline-secondary ms-2" data-bs-toggle="modal" data-bs-target="#renameFolderModal-{{ ($folder['name']) }}" title="Preimenuj folder">
                             ✏️
                         </button>
-                        <div class="modal fade" id="renameFolderModal-{{ $folder['name'] }}" tabindex="-1" aria-labelledby="renameFolderLabel-{{ $folder['path'] }}" aria-hidden="true">
+                        <div class="modal fade" id="renameFolderModal-{{ $folder['name'] }}" tabindex="-1" aria-labelledby="renameFolderLabel-{{ $folder['name'] }}" aria-hidden="true">
                             <div class="modal-dialog modal-dialog-centered">
                                 <div class="modal-content p-3"> 
                                     <form action="{{ route('rename.folder') }}" method="POST">
