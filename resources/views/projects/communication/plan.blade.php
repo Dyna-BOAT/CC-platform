@@ -12,7 +12,7 @@
             <!-- Primer tabele sa članovima tima -->
             <table class="table">
                 <thead>
-                    @if(auth()->user()->hasAnyRole(['admin','superadmin', 'koordinator projekta']))
+                    @if(auth()->user()->hasAnyRole(['admin','superadmin', 'Koordinator projekta']))
                     <form method="POST" action="{{ route('projects.communication-plan.store', $project->id) }}">
                         @csrf
                         <tr>
@@ -65,7 +65,7 @@
                         <td>{{ $plan->phone }}</td>
                         {{-- Actions (Edit / Delete) --}}
                         <td>
-                            @if(auth()->user()->hasAnyRole(['admin','superadmin']))
+                            @if(auth()->user()->hasAnyRole(['admin','superadmin', 'Koordinator projekta']))
                             <!-- Edit button: opens modal -->
                             <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editCommModal-{{ $plan->id }}">Izmeni</button>
 
@@ -80,7 +80,7 @@
                     </tr>
 
                     <!-- Edit modal for this row -->
-                    @if(auth()->user()->hasAnyRole(['admin','superadmin']))
+                    @if(auth()->user()->hasAnyRole(['admin','superadmin', 'Koordinator projekta']))
                     <div class="modal fade" id="editCommModal-{{ $plan->id }}" tabindex="-1" aria-hidden="true">
                         <div class="modal-dialog">
                             <form method="POST" action="{{ route('projects.communication-plan.update', ['project' => $project->id, 'communication_plan' => $plan->id]) }}" class="comm-edit-form">
