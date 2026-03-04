@@ -12,7 +12,7 @@
             <!-- Primer tabele sa članovima tima -->
             <table class="table">
                 <thead>
-                    @if(auth()->user()->hasAnyRole(['admin','superadmin']))
+                    @if(auth()->user()->hasAnyRole(['admin','superadmin', 'koordinator projekta']))
                     <form method="POST" action="{{ route('projects.communication-plan.store', $project->id) }}">
                         @csrf
                         <tr>
