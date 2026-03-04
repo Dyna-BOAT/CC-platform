@@ -41,8 +41,7 @@ class PlanUgovaranjaController extends Controller
         if ($request->hasFile('odobrena_ponuda')) {
             $file = $request->file('odobrena_ponuda');
             if ($file instanceof \Illuminate\Http\UploadedFile) {
-                $timestamp = now()->format('Ymd_His');
-                $fileName = $timestamp . '_' . $file->getClientOriginalName();
+                $fileName = $file->getClientOriginalName();
 
                 $ugovor = $googleAuthController->upload(
                     Project::find($plan->project_id),
@@ -65,8 +64,7 @@ class PlanUgovaranjaController extends Controller
         if ($request->hasFile('analiza')) {
             $file = $request->file('analiza');
             if ($file instanceof \Illuminate\Http\UploadedFile) {
-                $timestamp = now()->format('Ymd_His');
-                $fileName = $timestamp . '_' . $file->getClientOriginalName();
+                $fileName =  $file->getClientOriginalName();
 
                 $analiza = $googleAuthController->upload(
                     Project::find($plan->project_id),
@@ -694,8 +692,7 @@ class PlanUgovaranjaController extends Controller
             // Upload predloga ugovaranja
             $predlogFile = $request->file("items.$index.predlog_ugovaranja");
             if ($predlogFile instanceof \Illuminate\Http\UploadedFile) {
-                $timestamp = now()->format('Ymd_His');
-                $fileName = $timestamp . '_' . $predlogFile->getClientOriginalName();
+                $fileName = $predlogFile->getClientOriginalName();
 
                 $predlog = $googleAuthController->upload(
                     Project::find($projectId),
@@ -727,8 +724,7 @@ class PlanUgovaranjaController extends Controller
                     return redirect()->back()->with('error', 'Nemate dozvolu za upload ovog dokumenta!');
                 }
 
-                $timestamp = now()->format('Ymd_His');
-                $fileName = $timestamp . '_' . $ugovorFile->getClientOriginalName();
+                $fileName = $ugovorFile->getClientOriginalName();
 
                 try {
                     $ugovor = $googleAuthController->upload(
@@ -901,9 +897,8 @@ class PlanUgovaranjaController extends Controller
         foreach ($files as $file) {
             if (!($file instanceof \Illuminate\Http\UploadedFile)) continue;
 
-            $timestamp = now()->format('Ymd_His');
             $originalName = $file->getClientOriginalName();
-            $filename = $timestamp . '_' . $originalName;
+            $filename = $originalName;
 
             $driveRes = $googleAuthController->upload(
                 Project::find($plan->project_id),
