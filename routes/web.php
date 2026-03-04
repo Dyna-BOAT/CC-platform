@@ -42,11 +42,11 @@ use App\Http\Controllers\TenderController;
 use App\Http\Controllers\UgovorInvestitorController;
 use App\Http\Controllers\UserController;
 
-Route::resource('projects', ProjectController::class);
+// Route::resource('projects', ProjectController::class);
 
-Route::resource('tenders', TenderController::class);
+// Route::resource('tenders', TenderController::class);
 
-Route::resource('lista-upita-ponuda', ListaPonudaController::class);
+// Route::resource('lista-upita-ponuda', ListaPonudaController::class);
 
 // Route::resource('projects.communication-plan', CommunicationPlanController::class);
 
@@ -277,7 +277,6 @@ Route::middleware('auth')->group(function () {
 
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
-    // Route::get('/projects', [ProjectController::class, 'index'])->name('projects.index');
 
     Route::get('/project/izabrani-partneri/{project}', [PoslovniPartneriController::class, 'index'])
         ->name('projects.izabrani-partneri.index');
