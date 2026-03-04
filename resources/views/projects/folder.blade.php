@@ -108,27 +108,27 @@
 
                         @if(auth()->user()->hasRole(['superadmin', 'admin', 'Menadžer gradilišne dokumentacije', 'Koordinator projekta']))
                         <!-- Rename folder -->
-                        <button type="button" class="btn btn-sm btn-outline-secondary ms-2" data-bs-toggle="modal" data-bs-target="#renameFolderModal-{{ md5($folder['path']) }}" title="Preimenuj folder">
+                        <button type="button" class="btn btn-sm btn-outline-secondary ms-2" data-bs-toggle="modal" data-bs-target="#renameFolderModal-{{ ($folder['name']) }}" title="Preimenuj folder">
                             ✏️
                         </button>
-                        <div class="modal fade" id="renameFolderModal-{{ md5($folder['path']) }}" tabindex="-1" aria-labelledby="renameFolderLabel-{{ md5($folder['path']) }}" aria-hidden="true">
+                        <div class="modal fade" id="renameFolderModal-{{ $folder['name'] }}" tabindex="-1" aria-labelledby="renameFolderLabel-{{ md5($folder['path']) }}" aria-hidden="true">
                             <div class="modal-dialog modal-dialog-centered">
                                 <div class="modal-content p-3"> 
                                     <form action="{{ route('rename.folder') }}" method="POST">
                                         @csrf
                                         <input type="hidden" name="folder_name" value="{{ $folder['name'] }}">
                                         <input type="hidden" name="project_id" value="{{ $project->id }}">
-                                        <input type="hidden" name="current_path" value="{{ $folder['path'] }}">
+                                        <input type="hidden" name="current_path" value="{{ url() }}">
                                         <input type="hidden" name="google_folder_id" value="{{ $folder['google_folder_id'] ?? '' }}">
                                         <div class="modal-header">
-                                            <h5 class="modal-title" id="renameFolderLabel-{{ md5($folder['path']) }}">Preimenuj folder</h5>
+                                            <h5 class="modal-title" id="renameFolderLabel-{{ $folder['name'] }}">Preimenuj folder</h5>
                                             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
                                         </div>
                                         <div class="modal-body">
                                            
                                             <div class="mb-3">
-                                                <label for="new_folder_name_{{ md5($folder['path']) }}" class="form-label">Novi naziv</label>
-                                                <input id="new_folder_name_{{ md5($folder['path']) }}" name="new_name" type="text" class="form-control" value="{{ $folder['name'] }}" required>
+                                                <label for="new_folder_name_{{ $folder['name'] }}" class="form-label">Novi naziv</label>
+                                                <input id="new_folder_name_{{ $folder['name'] }}" name="new_name" type="text" class="form-control" value="{{ $folder['name'] }}" required>
                                             </div>
                                         </div>
                                         <div class="modal-footer">
@@ -184,7 +184,7 @@
                             ⬇️
                         </a>
                         @endif
-                        @if(auth()->user()->hasRole(['superadmin', 'admin', 'Menadžer gradilišne dokumentacije']) && $docId)
+                        @if(auth()->user()->hasRole(['superadmin', 'admin', 'Menadžer gradilišne dokumentacije', 'Koordinator projekta', 'Pravnik']) && $docId)
                         @php
                             $renameRoute = route('projects.drive.rename', ['project' => $project->id, 'file' => $docId]);
                         @endphp
@@ -222,7 +222,7 @@
                             @csrf
                             <input type="hidden" name="file_id" value="{{ $docId ?? '' }}">
                             <input type="hidden" name="project_id" value="{{ $project->id }}">
-                            <input type="hidden" name="current_path" value="{{ $folder['path'] ?? url()->current() }}">
+                            <input type="hidden" name="current_path" value="{{ url()->current() }}">
                             <button type="submit" class="btn btn-sm btn-outline-danger"
                                 data-bs-toggle="tooltip" title="Obriši dokument"
                                 onclick="return confirm('Da li ste sigurni da želite da obrišete fajl {{ $document['name'] }}?');">
