@@ -44,11 +44,11 @@ use App\Http\Controllers\UserController;
 
 Route::resource('projects', ProjectController::class);
 
-// Route::resource('tenders', TenderController::class);
+Route::resource('tenders', TenderController::class);
 
 // Route::resource('lista-upita-ponuda', ListaPonudaController::class);
 
-// Route::resource('projects.communication-plan', CommunicationPlanController::class);
+Route::resource('projects.communication-plan', CommunicationPlanController::class);
 
 
 // Route::get('/google/auth/{project}', [GoogleAuthController::class, 'redirect'])->name('google.auth');
