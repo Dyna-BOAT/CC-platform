@@ -347,7 +347,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/kontos/import', [KontoController::class, 'importForm'])->name('kontos.importForm');
     Route::post('/kontos/import', [KontoController::class, 'import'])->name('kontos.import');
 
-    Route::get('/structure/create', [CreateDriveStructureController::class, 'create'])->name('structure.create');
+    // Route::get('/structure/create', [CreateDriveStructureController::class, 'create'])->name('structure.create');
     Route::post('/structure/create/{project}', [CreateDriveStructureController::class, 'create'])->name('structure.create');
 
 
