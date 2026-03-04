@@ -230,7 +230,7 @@ Route::middleware('auth')->group(function () {
         ->middleware('role:admin');
 
     Route::post('tenderski-tim/{tenderId}', [CommunicationPlanController::class, 'store'])->name('tenderski-tim.store');
-    Route::put('tenderski-tim/{tenderId}', [CommunicationPlanController::class, 'store'])->name('tenderski-tim.store');
+    Route::put('tenderski-tim/{tenderId}', [CommunicationPlanController::class, 'store'])->name('tenderski-tim.update');
     // Explicit nested routes for updating and deleting communication plan entries (authenticated)
     Route::put('/projects/{project}/communication-plan/{communication_plan}', [CommunicationPlanController::class, 'update'])
         ->name('projects.communication-plan.update');
