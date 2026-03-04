@@ -164,6 +164,77 @@ class PlanUgovaranjaController extends Controller
         }
     }
 
+    /**
+     * Soft-delete a plan item (mark deleted_at).
+     */
+    public function softDeleteStavka($id)
+    {
+        if (!auth()->user()->hasAnyRole(['admin', 'Koordinator projekta', 'Rukovodilac radova na gradilištu AG'])) {
+            abort(403, 'Nemate dozvolu za brisanje plana.');
+        }
+
+        $plan = PlanUgovaranja::find($id);
+        if (!$plan) {
+            return request()->ajax()
+                ? response()->json(['error' => 'Stavka ne postoji.'], 404)
+                : redirect()->back()->with('error', 'Stavka plana ne postoji.');
+        }
+
+        try {
+            $plan->delete(); // with SoftDeletes on model this will set deleted_at
+
+            if (request()->ajax()) {
+                return response()->json(['success' => true]);
+            }
+
+            return redirect()->back()->with('success', 'Stavka plana uspješno obrisana (soft delete).');
+        } catch (\Throwable $e) {
+            Log::error('Failed soft-deleting plan ugovaranja: ' . $e->getMessage(), ['exception' => $e]);
+            if (request()->ajax()) {
+                return response()->json(['error' => 'Greška pri brisanju stavke.'], 500);
+            }
+            return redirect()->back()->with('error', 'Greška pri brisanju stavke plana.');
+        }
+    }
+
+    /**
+     * Update a single plan item (partial update via AJAX or form).
+     */
+    public function updateStavka(Request $request, $id)
+    {
+        if (!auth()->user()->can('update', PlanUgovaranja::class) && !auth()->user()->hasAnyRole(['admin', 'Koordinator projekta'])) {
+            abort(403, 'Nemate dozvolu za ažuriranje plana.');
+        }
+
+        $plan = PlanUgovaranja::find($id);
+        if (!$plan) {
+            return request()->ajax()
+                ? response()->json(['error' => 'Stavka ne postoji.'], 404)
+                : redirect()->back()->with('error', 'Stavka plana ne postoji.');
+        }
+
+        $allowed = [
+            'status', 'kooperant', 'pocetak_ir', 'kraj_ir', 'potpisivanje_ugovora', 'vrednost_radova', 'napomene', 'nominovani_kooperanti'
+        ];
+
+        $data = array_intersect_key($request->only($allowed), array_flip($allowed));
+
+        try {
+            $plan->update($data);
+
+            if ($request->ajax()) {
+                return response()->json(['success' => true, 'plan' => $plan]);
+            }
+            return redirect()->back()->with('success', 'Stavka ažurirana.');
+        } catch (\Throwable $e) {
+            Log::error('Failed updating plan stavka: ' . $e->getMessage(), ['exception' => $e]);
+            if ($request->ajax()) {
+                return response()->json(['error' => 'Greška pri ažuriranju stavke.'], 500);
+            }
+            return redirect()->back()->with('error', 'Greška pri ažuriranju stavke.');
+        }
+    }
+
     public function planUgovaranjaExport(Request $request, $projectName)
     {
         $logo = $request->input('logo');

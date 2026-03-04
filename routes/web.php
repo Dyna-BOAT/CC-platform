@@ -231,11 +231,12 @@ Route::middleware('auth')->group(function () {
 
     Route::post('tenderski-tim/{tenderId}', [CommunicationPlanController::class, 'store'])->name('tenderski-tim.store');
     Route::put('tenderski-tim/{tenderId}', [CommunicationPlanController::class, 'store'])->name('tenderski-tim.store');
-    // Route::delete('/projects/communication-plan/{id}', [CommunicationPlanController::class, 'destroy'])
-    //     ->name('projects.communication-plan.destroy');
+    // Explicit nested routes for updating and deleting communication plan entries (authenticated)
+    Route::put('/projects/{project}/communication-plan/{communication_plan}', [CommunicationPlanController::class, 'update'])
+        ->name('projects.communication-plan.update');
 
-    // Route::put('/projects/communication-plan/{id}', [CommunicationPlanController::class, 'update'])
-    //     ->name('projects.communication-plan.update');
+    Route::delete('/projects/{project}/communication-plan/{communication_plan}', [CommunicationPlanController::class, 'destroy'])
+        ->name('projects.communication-plan.destroy');
 
     Route::resource('plan-ugovaranja', PlanUgovaranjaController::class);
 

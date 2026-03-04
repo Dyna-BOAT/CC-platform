@@ -62,4 +62,51 @@ class CommunicationPlanController extends Controller
 
         return back()->with('success', 'Podaci su uspešno sačuvani.');
     }
+
+    /**
+     * Update a CommunicationPlan entry.
+     */
+    public function update(Request $request, CommunicationPlan $communicationPlan)
+    {
+        // permission: allow owner or admin
+        if (auth()->id() !== $communicationPlan->user_id && !auth()->user()->hasRole('admin')) {
+            abort(403, 'Nemate dozvolu za uređivanje.');
+        }
+
+        $data = $request->validate([
+            'company_name' => 'nullable|string|max:255',
+            'contributor_role' => 'nullable|string|max:255',
+            'position' => 'nullable|string|max:255',
+            'name' => 'nullable|string|max:255',
+            'phone' => 'nullable|string|max:50',
+            'email' => 'nullable|email|max:255',
+        ]);
+
+        $communicationPlan->update($data);
+
+        if ($request->ajax()) return response()->json(['success' => true, 'communicationPlan' => $communicationPlan]);
+
+        return back()->with('success', 'Plan komunikacije je ažuriran.');
+    }
+
+    /**
+     * Soft-delete a CommunicationPlan entry.
+     */
+    public function destroy(Request $request, CommunicationPlan $communicationPlan)
+    {
+        // permission: allow owner or admin
+        if (auth()->id() !== $communicationPlan->user_id && !auth()->user()->hasRole('admin')) {
+            abort(403, 'Nemate dozvolu za brisanje.');
+        }
+
+        try {
+            $communicationPlan->delete();
+            if ($request->ajax()) return response()->json(['success' => true]);
+            return back()->with('success', 'Plan komunikacije obrisan.');
+        } catch (\Throwable $e) {
+            
+            if ($request->ajax()) return response()->json(['error' => 'Greška pri brisanju.'], 500);
+            return back()->with('error', 'Greška pri brisanju plana komunikacije.');
+        }
+    }
 }

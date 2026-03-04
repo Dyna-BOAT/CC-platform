@@ -638,6 +638,39 @@ document.addEventListener('DOMContentLoaded', function () {
                 // build FormData from form (includes newly added hidden inputs and any file inputs inside form)
                 const fd = new FormData(mainForm);
 
+                // Debug: ensure that if a modal has a file, the corresponding kooperant is set
+                let missingKooperant = null;
+                document.querySelectorAll('.modal').forEach(function(modal){
+                    modal.querySelectorAll('input[type="file"][name^="items"]').forEach(function(finput){
+                        const name = finput.name; // e.g. items[0][ugovor]
+                        const matches = name.match(/items\[(\d+)\]\[ugovor\]/);
+                        if (matches) {
+                            const idx = matches[1];
+                            if (finput.files && finput.files.length > 0) {
+                                const kooperantInput = document.querySelector('[name="items[' + idx + '][kooperant]"]');
+                                const kooperantVal = kooperantInput ? kooperantInput.value.trim() : '';
+                                if (!kooperantVal) missingKooperant = idx;
+                            }
+                        }
+                    });
+                });
+                if (missingKooperant !== null) {
+                    alert('Polje Kooperant mora biti popunjeno za stavku sa fajlom (index ' + missingKooperant + '). Popunite kooperanta pa pokušajte ponovo.');
+                    if (saveBtn) { saveBtn.disabled = false; saveBtn.innerText = 'Sačuvaj izmene'; }
+                    return;
+                }
+
+                // Debug: log FormData keys and file entries to console to diagnose missing fields
+                try {
+                    for (const pair of fd.entries()) {
+                        if (pair[1] instanceof File) {
+                            console.log('FD', pair[0], 'FILE', pair[1].name);
+                        } else {
+                            console.log('FD', pair[0], pair[1]);
+                        }
+                    }
+                } catch(e) { console.warn('Could not enumerate FormData entries', e); }
+
                 // append files from modal file inputs that are not inside the form
                 document.querySelectorAll('.modal').forEach(function(modal){
                     modal.querySelectorAll('input[type="file"][name^="items"]').forEach(function(finput){

@@ -6,11 +6,12 @@ use App\Models\Kategorije\GrupaRadova;
 use App\Models\Kategorije\PozicijaRadova;
 use App\Models\Kategorije\VrstaRadova;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\Log;
 
 class PlanUgovaranja extends Model
 {
-    use \App\Traits\ParsesLocalizedNumbers;
+    use \App\Traits\ParsesLocalizedNumbers, SoftDeletes;
     public $fillable = [
         'project_id',
         'user_id',
