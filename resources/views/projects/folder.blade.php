@@ -111,7 +111,7 @@
 
                         @if(auth()->user()->hasRole(['superadmin', 'admin', 'Menadžer gradilišne dokumentacije', 'Koordinator projekta', '']))
                         <!-- Rename folder -->
-                        <button type="button" class="btn btn-sm btn-outline-secondary ms-2" data-bs-toggle="modal" data-bs-target="#renameFolderModal-{{ $folder['name'] }}" title="Preimenuj folder">
+                        <!-- <button type="button" class="btn btn-sm btn-outline-secondary ms-2" data-bs-toggle="modal" data-bs-target="#renameFolderModal-{{ $folder['name'] }}" title="Preimenuj folder"> -->
                             <button type="button" class="btn btn-sm btn-outline-secondary ms-2" data-bs-toggle="modal" data-bs-target="#renameFolderModal-{{ $folderSafeId }}" title="Preimenuj folder">
                                 ✏️
                         </button>
