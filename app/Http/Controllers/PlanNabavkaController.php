@@ -78,7 +78,7 @@ class PlanNabavkaController extends Controller
                 'napomena',
                 'poslovni_partner_id',
             ])
-            ->with(['partner:id,name'])
+            ->with(['partner:id,naziv'])
             // ->orderBy('pozicija_predmera')
             ->paginate(10);
 
