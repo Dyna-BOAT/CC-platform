@@ -44,7 +44,7 @@ use App\Http\Controllers\UserController;
 
 // Route::resource('projects', ProjectController::class);
 
-// Route::resource('tenders', TenderController::class);
+Route::resource('tenders', TenderController::class);
 
 //  Route::resource('lista-upita-ponuda', ListaPonudaController::class);
 
