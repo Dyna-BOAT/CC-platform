@@ -41,6 +41,7 @@ use App\Http\Controllers\SituacijaIzlaznaController;
 use App\Http\Controllers\TenderController;
 use App\Http\Controllers\UgovorInvestitorController;
 use App\Http\Controllers\UserController;
+use App\Http\NabavkeController as HttpNabavkeController;
 
 // Route::resource('projects', ProjectController::class);
 
@@ -222,10 +223,10 @@ Route::middleware('auth')->group(function () {
     Route::post('plan-nabavka/{project}/import', [PlanNabavkaController::class, 'import'])->name('plan-nabavka.import');
     Route::post('plan-nabavka/{project}', [PlanNabavkaController::class, 'update'])->name('plan_nabavkas.update');
 
-    Route::get('nabavke/nalog', [NabavkeController::class, 'nalogForm'])
+    Route::get('nabavke/nalog', [HttpNabavkeController::class, 'nalogForm'])
         ->name('nabavke.nalog.form');
 
-    Route::post('nabavke/nalog/export', [NabavkeController::class, 'exportNalog'])
+    Route::post('nabavke/nalog/export', [HttpNabavkeController::class, 'exportNalog'])
         ->name('nabavke.nalog.export');
     // Route::put('plan-nabavka/{project}', [PlanNabavkaController::class, 'update'])->name('plan-nabavkas.update');
     // AJAX endpoint to fetch minimal items for first tab
