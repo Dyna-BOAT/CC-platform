@@ -30,6 +30,7 @@
                     <th>Dokument</th>
                     <th>Opis</th>
                     <th>Naziv konta</th>
+                    <th>Status</th>
                 </tr>
             </thead>
             <tbody>
@@ -41,7 +42,56 @@
                     <td>{{ $row->dokument }}</td>
                     <td>{{ \Illuminate\Support\Str::limit($row->opis ?? '', 100) }}</td>
                     <td>{{ $row->naziv_konta }}</td>
+                    <td>{{ $row->status }}</td>
+                                        <td>
+                                                <button class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#racunModal{{ $row->id }}">Dodaj račun</button>
+                                        </td>
                 </tr>
+                                <!-- Racun modal -->
+                                <div class="modal fade" id="racunModal{{ $row->id }}" tabindex="-1" aria-hidden="true">
+                                    <div class="modal-dialog">
+                                        <div class="modal-content">
+                                            <div class="modal-header">
+                                                <h5 class="modal-title">Dodaj račun za nalog {{ $row->nalog }}</h5>
+                                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                            </div>
+                                            <form method="POST" action="{{ route('nabavke.nalog.racun.store', $row->id) }}">
+                                                @csrf
+                                                <div class="modal-body">
+                                                    <div class="mb-2">
+                                                        <label class="form-label">Broj računa</label>
+                                                        <input type="text" name="broj_racuna" class="form-control" required>
+                                                    </div>
+                                                    <div class="mb-2">
+                                                        <label class="form-label">Datum računa</label>
+                                                        <input type="date" name="datum_racuna" class="form-control">
+                                                    </div>
+                                                    <div class="mb-2">
+                                                        <label class="form-label">Iznos</label>
+                                                        <input type="number" step="0.01" name="iznos" class="form-control">
+                                                    </div>
+                                                    <div class="mb-2">
+                                                        <label class="form-label">Dobavljač</label>
+                                                        <input type="text" name="dobavljac" class="form-control">
+                                                    </div>
+                                                    <div class="mb-2">
+                                                        <label class="form-label">Status</label>
+                                                        <select name="status" class="form-select">
+                                                            <option value="Poruceno">Poručeno</option>
+                                                            <option value="U toku">U toku</option>
+                                                            <option value="Isporuceno">Isporučeno</option>
+                                                            <option value="Otkazano">Otkazano</option>
+                                                        </select>
+                                                    </div>
+                                                </div>
+                                                <div class="modal-footer">
+                                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
+                                                    <button type="submit" class="btn btn-primary">Sačuvaj račun</button>
+                                                </div>
+                                            </form>
+                                        </div>
+                                    </div>
+                                </div>
                 @empty
                 <tr><td colspan="6">Nema rezultata.</td></tr>
                 @endforelse

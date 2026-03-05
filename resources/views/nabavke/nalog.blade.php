@@ -45,6 +45,16 @@
     </select>
   </div>
 
+  <div class="mb-3">
+    <label class="form-label">Status naloga</label>
+    <select name="status" class="form-select">
+      <option value="Poruceno">Poručeno</option>
+      <option value="U toku">U toku</option>
+      <option value="Isporuceno">Isporučeno</option>
+      <option value="Otkazano">Otkazano</option>
+    </select>
+  </div>
+
   <div class="table-responsive mb-3">
     <table class="table table-bordered" id="nalogTable">
       <thead>

@@ -18,10 +18,16 @@ class Nalog extends Model
         'dokument',
         'naziv_konta',
         'opis',
+        'status',
         'created_by',
     ];
 
     protected $casts = [
         'datum_naloga' => 'date',
     ];
+
+    public function racuni()
+    {
+        return $this->hasMany(RacunNaloga::class, 'nalog_id');
+    }
 }

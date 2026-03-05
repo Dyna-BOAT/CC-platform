@@ -74,6 +74,7 @@ class NabavkeController extends Controller
                 'dokument' => $request->input('category'),
                 'naziv_konta' => $rows[0][1] ?? null,
                 'opis' => json_encode($items, JSON_UNESCAPED_UNICODE),
+                'status' => $request->input('status', 'Poruceno'),
                 'created_by' => auth()->id() ?? null,
             ];
 
@@ -94,6 +95,42 @@ class NabavkeController extends Controller
         }
 
         return Excel::download(new NalogExport($rows), $fileName);
+    }
+
+    /**
+     * Store invoice (račun) for a nalog and optionally update its status
+     */
+    public function storeRacun(Request $request, $nalogId)
+    {
+        $request->validate([
+            'broj_racuna' => 'required|string',
+            'datum_racuna' => 'nullable|date',
+            'iznos' => 'nullable|numeric',
+            'dobavljac' => 'nullable|string',
+            'status' => 'nullable|string',
+        ]);
+
+        $nalog = \App\Models\Nalog::find($nalogId);
+        if (!$nalog) {
+            return back()->with('error', 'Nalog nije pronađen.');
+        }
+
+        $data = $request->only(['broj_racuna','datum_racuna','iznos','dobavljac']);
+        $data['nalog_id'] = $nalog->id;
+        $data['created_by'] = auth()->id() ?? null;
+
+        try {
+            \App\Models\RacunNaloga::create($data);
+
+            if ($request->filled('status')) {
+                $nalog->status = $request->input('status');
+                $nalog->save();
+            }
+        } catch (\Exception $e) {
+            return back()->with('error', 'Greška pri čuvanju računa: ' . $e->getMessage());
+        }
+
+        return redirect()->route('nabavke.nalozi')->with('success', 'Račun sačuvan i nalog ažuriran.');
     }
 
     /**
