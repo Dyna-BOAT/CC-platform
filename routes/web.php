@@ -319,6 +319,9 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/projects/{project}/plan-komunikacije', [ProjectController::class, 'communicationPlan'])->name('projects.communication-plan');
 
+    // Store communication plan entry for a project
+    Route::post('/projects/{project}/communication-plan', [CommunicationPlanController::class, 'store'])
+        ->name('projects.communication-plan.store');
     // Project Access Management (Google Drive Permissions)
     Route::get('/projects/{project}/access', [ProjectAccessController::class, 'listProjectUsers'])->name('projects.access');
     Route::post('/projects/{project}/access/add', [ProjectAccessController::class, 'addUserToProject'])->name('projects.access.add');

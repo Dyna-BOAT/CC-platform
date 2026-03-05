@@ -15,6 +15,8 @@ class Nalog extends Model
         'nalog',
         'datum_naloga',
         'projekat',
+        'project_id',
+        'category',
         'dokument',
         'naziv_konta',
         'opis',
@@ -29,5 +31,10 @@ class Nalog extends Model
     public function racuni()
     {
         return $this->hasMany(RacunNaloga::class, 'nalog_id');
+    }
+
+    public function project()
+    {
+        return $this->belongsTo(\App\Models\Project::class, 'project_id');
     }
 }
