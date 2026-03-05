@@ -200,15 +200,6 @@
             </small>
             <div class="badge bg-danger ms-2">
                  {{ $item->id }}
-            </div>
-            <!-- @if(auth()->user()->hasAnyRole(['admin','Koordinator projekta','Rukovodilac radova na gradilištu AG']))
-            <button type="button"
-                    class="btn btn-danger btn-sm ms-2"
-                    data-delete-url="{{ route('plan-ugovaranja.deleteStavka', $item->id) }}"
-                    onclick="confirmDelete(this)">
-                🗑️ Obriši stavku id {{ $item->id }}
-            </button>
-            @endif -->
         </td>
     </tr>
 
