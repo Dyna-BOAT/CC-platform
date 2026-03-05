@@ -138,7 +138,7 @@
                                         </form> -->
                                         <button class="btn btn-sm btn-info me-1" type="button" onclick="openInvoiceModal({{ $plan->id }});">Dodaj račun</button>
 
-                                        <button class="btn btn-sm btn-primary me-1" type="button" onclick="updateSinglePlan({{ $plan->id }});">Izmeni</button>
+                                        <button class="btn btn-sm btn-primary btn-izmeni" data-id="{{ $plan->id }}" data-url="{{ route('plan-nabavka.item.update', $plan->id) }}">Izmeni</button>
 
                                         <form action="{{ route('plan-nabavka.approve', $plan->id) }}" method="POST" class="d-inline">
                                             @csrf
@@ -352,6 +352,18 @@
     }
 </style>
 <script>
+    document.addEventListener('click', async (e) => 
+    { if (!e.target.closest || !e.target.classList.contains('btn-izmeni')) return; 
+    const btn = e.target; const url = btn.getAttribute('data-url'); 
+    if (!url) return alert('Nije podešen endpoint za izmenu.'); 
+    const row = btn.closest('tr'); 
+    const inputs = row.querySelectorAll('input[name], select[name], textarea[name]'); 
+    const payload = {}; 
+    inputs.forEach(i => { let val = i.type === 'checkbox' ? i.checked : i.value; payload[i.name] = val; }); 
+    const tokenMeta = document.querySelector('meta[name=\"csrf-token\"]'); 
+    const csrf = tokenMeta ? tokenMeta.getAttribute('content') : null; 
+    btn.disabled = true; 
+    try { const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(csrf ? {'X-CSRF-TOKEN': csrf} : {}) }, body: JSON.stringify(payload) }); const data = await res.json(); if (!res.ok) { const msg = (data && data.message) ? data.message : 'Greška pri čuvanju'; alert(msg); } else { alert('Sačuvano.'); if (data.plan) { /* update fields if needed */ } } } catch (err) { console.error(err); alert('Greška pri konekciji.'); } finally { btn.disabled = false; } }); 
     document.addEventListener('DOMContentLoaded', function() {
     const csrfToken = '{{ csrf_token() }}';
     const projectId = '{{ $projectId }}';
