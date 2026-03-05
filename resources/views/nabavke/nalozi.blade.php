@@ -28,7 +28,7 @@
                     <th>Nalog</th>
                     <th>Datum naloga</th>
                     <th>Dokument</th>
-                    <th>Poslovni partner</th>
+                    <th>Opis</th>
                     <th>Naziv konta</th>
                 </tr>
             </thead>
@@ -39,7 +39,7 @@
                     <td>{{ $row->nalog }}</td>
                     <td>{{ optional($row->datum_naloga)->format('d.m.Y') }}</td>
                     <td>{{ $row->dokument }}</td>
-                    <td>{{ $row->poslovni_partner }}</td>
+                    <td>{{ \Illuminate\Support\Str::limit($row->opis ?? '', 100) }}</td>
                     <td>{{ $row->naziv_konta }}</td>
                 </tr>
                 @empty

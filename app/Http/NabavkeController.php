@@ -8,7 +8,7 @@ use App\Exports\NalogExport;
 use App\Http\Controllers\Controller;
 use App\Models\Project;
 use App\Models\PlanNabavka;
-use App\Models\Konto;
+use App\Models\Nalog;
 use Illuminate\Support\Str;
 
 class NabavkeController extends Controller
@@ -67,17 +67,18 @@ class NabavkeController extends Controller
         if ($request->has('save') && $request->input('save')) {
             $nalogCode = 'NALOG-' . ($project->id ?? 'project') . '-' . now()->format('YmdHis');
 
-            $kontoData = [
+            $nalogData = [
                 'nalog' => $nalogCode,
                 'datum_naloga' => now(),
                 'projekat' => $project->id ?? null,
                 'dokument' => $request->input('category'),
                 'naziv_konta' => $rows[0][1] ?? null,
                 'opis' => json_encode($items, JSON_UNESCAPED_UNICODE),
+                'created_by' => auth()->id() ?? null,
             ];
 
             try {
-                Konto::create($kontoData);
+                Nalog::create($nalogData);
             } catch (\Exception $e) {
                 if ($request->ajax() || $request->wantsJson()) {
                     return response()->json(['error' => 'Greška pri čuvanju naloga: ' . $e->getMessage()], 500);
@@ -104,15 +105,15 @@ class NabavkeController extends Controller
         $from = $request->query('from');
         $to = $request->query('to');
 
-        $query = Konto::query();
+        $query = Nalog::query();
 
         if ($q) {
             $like = '%' . Str::of($q)->trim() . '%';
             $query->where(function($qb) use ($like) {
                 $qb->where('nalog', 'like', $like)
                    ->orWhere('dokument', 'like', $like)
-                   ->orWhere('poslovni_partner', 'like', $like)
-                   ->orWhere('naziv_konta', 'like', $like);
+                   ->orWhere('naziv_konta', 'like', $like)
+                   ->orWhere('opis', 'like', $like);
             });
         }
 
