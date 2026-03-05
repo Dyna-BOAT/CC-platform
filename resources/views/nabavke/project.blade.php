@@ -352,19 +352,65 @@
     }
 </style>
 <script>
-    document.addEventListener('click', async (e) => 
-    { if (!e.target.closest || !e.target.classList.contains('btn-izmeni')) return; 
-    const btn = e.target; const url = btn.getAttribute('data-url'); 
-    if (!url) return alert('Nije podešen endpoint za izmenu.'); 
-    const row = btn.closest('tr'); 
-    const inputs = row.querySelectorAll('input[name], select[name], textarea[name]'); 
-    const payload = {}; 
-    inputs.forEach(i => { let val = i.type === 'checkbox' ? i.checked : i.value; payload[i.name] = val; }); 
-    const tokenMeta = document.querySelector('meta[name=\"csrf-token\"]'); 
-    const csrf = tokenMeta ? tokenMeta.getAttribute('content') : null; 
-    btn.disabled = true; 
-    try { const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(csrf ? {'X-CSRF-TOKEN': csrf} : {}) }, body: JSON.stringify(payload) }); const data = await res.json(); if (!res.ok) { const msg = (data && data.message) ? data.message : 'Greška pri čuvanju'; alert(msg); } else { alert('Sačuvano.'); if (data.plan) { /* update fields if needed */ } } } catch (err) { console.error(err); alert('Greška pri konekciji.'); } finally { btn.disabled = false; } }); 
-    document.addEventListener('DOMContentLoaded', function() {
+  
+  document.addEventListener('click', async (e) => {
+    const btn = e.target.closest && e.target.closest('.btn-izmeni');
+    if (!btn) return;
+
+    const url = btn.getAttribute('data-url');
+    if (!url) return alert('Nije podešen endpoint za izmenu.');
+
+    const row = btn.closest('tr');
+    const inputs = row.querySelectorAll('input[name], select[name], textarea[name]');
+    const payload = {};
+
+    inputs.forEach(i => {
+        const name = i.name || '';
+        const m = name.match(/\[([^\]]+)\](?!.*\[)/);
+        const field = m ? m[1] : name;
+
+        let val;
+        if (i.type === 'checkbox') val = i.checked ? 1 : 0;
+        else val = i.value;
+
+        if (i.classList && i.classList.contains('localized-number') && typeof val === 'string') {
+            val = val.replace(/\u00A0/g, '').replace(/\s/g, '');
+            val = val.replace(/\./g, '').replace(/,/g, '.');
+        }
+
+        payload[field] = val;
+    });
+
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+
+    btn.disabled = true;
+    try {
+        const res = await fetch(url, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                ...(csrf ? {'X-CSRF-TOKEN': csrf} : {})
+            },
+            body: JSON.stringify(payload)
+        });
+
+        const data = await res.json().catch(() => null);
+        if (!res.ok) {
+            const msg = data && data.message ? data.message : 'Greška pri čuvanju';
+            alert(msg);
+        } else {
+            alert('Sačuvano.');
+            // optionally update row with returned data (data.plan)
+        }
+    } catch (err) {
+        console.error(err);
+        alert('Greška pri konekciji.');
+    } finally {
+        btn.disabled = false;
+    }
+});
+  
+  document.addEventListener('DOMContentLoaded', function() {
     const csrfToken = '{{ csrf_token() }}';
     const projectId = '{{ $projectId }}';
     const invoiceModalEl = document.getElementById('invoiceModal');

@@ -40,12 +40,12 @@ class PlanNabavkaController extends Controller
         }
 
         if ($request->filled('datum_isporuke_od')) {
-             $query->whereDate('datum_isporuke', '>=', $request->input('datum_isporuke_od'));
+            $query->whereDate('datum_isporuke', '>=', $request->input('datum_isporuke_od'));
         }
         if ($request->filled('datum_isporuke_do')) {
-             $query->whereDate('datum_isporuke', '<=', $request->input('datum_isporuke_do'));
+            $query->whereDate('datum_isporuke', '<=', $request->input('datum_isporuke_do'));
         }
-   
+
 
         // Optional filter: status (exact match)
         if ($request->filled('status')) {
@@ -157,6 +157,34 @@ class PlanNabavkaController extends Controller
         $plan->save();
 
         return back()->with('success', 'Stavka je odobrena i dobavljač je dodeljen.');
+    }
+    public function updateItem(Request $request, PlanNabavka $plan)
+    {
+        $data = $request->validate([
+            'grupa_radova' => 'nullable|string|max:255',
+            'pozicija' => 'nullable|string|max:255',
+            'pozicija_predmera' => 'nullable|string|max:255',
+            'jedinica_mere' => 'nullable|string|max:50',
+            'proverene_kolicine' => 'nullable',
+            'datum_isporuke' => 'nullable|date',
+            'datum_ugovaranja' => 'nullable|date',
+            'status' => 'nullable|string|max:100',
+            'napomena' => 'nullable|string',
+            'poslovni_partner_id' => 'nullable|integer|exists:poslovni_partneri,id',
+        ]);
+
+        if (isset($data['proverene_kolicine']) && is_string($data['proverene_kolicine'])) {
+            $v = $data['proverene_kolicine'];
+            $v = str_replace("\xc2\xa0", '', $v);
+            $v = str_replace(' ', '', $v);
+            $v = str_replace('.', '', $v);
+            $v = str_replace(',', '.', $v);
+            $data['proverene_kolicine'] = is_numeric($v) ? $v : null;
+        }
+
+        $plan->update($data);
+
+        return response()->json(['success' => true, 'plan' => $plan]);
     }
     public function index()
     {

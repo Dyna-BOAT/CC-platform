@@ -46,7 +46,7 @@ Route::resource('projects', ProjectController::class);
 
 Route::resource('tenders', TenderController::class);
 
- Route::resource('lista-upita-ponuda', ListaPonudaController::class);
+//  Route::resource('lista-upita-ponuda', ListaPonudaController::class);
 
 // Route::resource('projects.communication-plan', CommunicationPlanController::class);
 
@@ -228,6 +228,8 @@ Route::middleware('auth')->group(function () {
     Route::delete('plan-nabavka/{plan}', [PlanNabavkaController::class, 'destroy'])
         ->name('plan-nabavka.destroy')
         ->middleware('role:admin');
+    Route::post('plan-nabavka/item/{plan}', [PlanNabavkaController::class, 'updateItem'])
+    ->name('plan-nabavka.item.update');
 
     Route::post('tenderski-tim/{tenderId}', [CommunicationPlanController::class, 'store'])->name('tenderski-tim.store');
     Route::put('tenderski-tim/{tenderId}', [CommunicationPlanController::class, 'store'])->name('tenderski-tim.update');
