@@ -221,6 +221,12 @@ Route::middleware('auth')->group(function () {
     Route::get('plan-nabavka/{project}/template', [PlanNabavkaController::class, 'downloadTemplate'])->name('plan-nabavka.template.download');
     Route::post('plan-nabavka/{project}/import', [PlanNabavkaController::class, 'import'])->name('plan-nabavka.import');
     Route::post('plan-nabavka/{project}', [PlanNabavkaController::class, 'update'])->name('plan_nabavkas.update');
+
+    Route::get('nabavke/nalog', [NabavkeController::class, 'nalogForm'])
+        ->name('nabavke.nalog.form');
+
+    Route::post('nabavke/nalog/export', [NabavkeController::class, 'exportNalog'])
+        ->name('nabavke.nalog.export');
     // Route::put('plan-nabavka/{project}', [PlanNabavkaController::class, 'update'])->name('plan-nabavkas.update');
     // AJAX endpoint to fetch minimal items for first tab
     Route::get('plan-nabavka/{project}/items', [PlanNabavkaController::class, 'items'])->name('plan-nabavka.items');
@@ -228,7 +234,7 @@ Route::middleware('auth')->group(function () {
     Route::delete('plan-nabavka/{plan}', [PlanNabavkaController::class, 'destroy'])
         ->name('plan-nabavka.destroy');
     Route::post('plan-nabavka/item/{plan}', [PlanNabavkaController::class, 'updateItem'])
-    ->name('plan-nabavka.item.update');
+        ->name('plan-nabavka.item.update');
 
     Route::post('tenderski-tim/{tenderId}', [CommunicationPlanController::class, 'store'])->name('tenderski-tim.store');
     Route::put('tenderski-tim/{tenderId}', [CommunicationPlanController::class, 'store'])->name('tenderski-tim.update');
@@ -354,7 +360,7 @@ Route::middleware('auth')->group(function () {
 
     Route::post('/projects/{project}/upload', [GoogleAuthController::class, 'uploadForm'])
         ->name('google.upload');
-    
+
     Route::post('/projects/{project}/upload-form', [GoogleAuthController::class, 'uploadForm'])->name('google.uploadForm');
     Route::post('/projects/{project}/drive-file/{file}/rename', [\App\Http\Controllers\DriveFileController::class, 'rename'])->name('projects.drive.rename');
 
