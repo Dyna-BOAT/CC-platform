@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Maatwebsite\Excel\Facades\Excel;
 use App\Exports\PlanNabavkaTemplateExport;
 use App\Imports\PlanNabavkaImport;
+use App\Models\PoslovniPartner;
 use Illuminate\Support\Facades\Storage;
 
 class PlanNabavkaController extends Controller
@@ -95,7 +96,7 @@ class PlanNabavkaController extends Controller
                 'status' => $item->status,
                 'napomena' => $item->napomena ?? $item->opis_materijala,
                 'poslovni_partner_id' => $item->poslovni_partner_id,
-                'poslovni_partner_name' => $item->partner?->naziv,
+                'poslovni_partner_name' => $item->poslovni_partner_id ? PoslovniPartner::find($item->poslovni_partner_id)->naziv : null,
             ];
         });
 
