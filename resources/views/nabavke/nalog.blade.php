@@ -33,7 +33,7 @@
   </div>
 </div>
 
-<form id="nalogForm" method="POST" action="{{ route('nabavke.nalog.export') }}">
+<form id="nalogForm" class="container" method="POST" action="{{ route('nabavke.nalog.export') }}">
   @csrf
   <input type="hidden" name="project_id" id="project_id_input">
   <div class="mb-3">
