@@ -1,5 +1,7 @@
 <?php
 
+namespace App\Http;
+
 use Illuminate\Http\Request;
 use Maatwebsite\Excel\Facades\Excel;
 use App\Exports\NalogExport;
@@ -27,6 +29,7 @@ class NabavkeController extends Controller
             'Transport',
             'Mehanizacija',
         ];
+
         return view('nabavke.nalog', compact('projects', 'categories'));
     }
 
@@ -58,6 +61,7 @@ class NabavkeController extends Controller
         }
 
         $fileName = 'nalog_' . ($project->id ?? 'project') . '_' . now()->format('Ymd_His') . '.xlsx';
+        
         return Excel::download(new NalogExport($rows), $fileName);
     }
 }
