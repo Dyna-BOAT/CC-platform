@@ -3,8 +3,15 @@
 
 @section('content')
 <div class="container">
-    <h1>Nabavke</h1>
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h1 class="mb-0">Nabavke</h1>
+        <div>
+            <a href="{{ route('nabavke.nalog.form') }}" class="btn btn-primary">Nalog</a>
+        </div>
+    </div>
+
     <p>Plan nabavki pristupa se preko Liste projekata za sada. Treba omogućiti dodavanje i menjanje stavki plana. Kao i poseban panel za sortiranje objedinjenih porudzbenica.</p>
     <p>Lista Dobavljača, UNOS i IZMENA. Sadrži filtere za: odobrene, neodobrene, ocenjene, mesto i druge. Pristupa se iz Kontrolnog panela.</p>
     <p>Lista Podizvođača, UNOS i IZMENA. Sadrži filtere za: odobrene, neodobrene, ocenjene, mesto i druge. Pristupa se iz Kontrolnog panela.</p>
 </div>
+@endsection
