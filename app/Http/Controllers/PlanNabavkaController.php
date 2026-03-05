@@ -95,7 +95,7 @@ class PlanNabavkaController extends Controller
                 'status' => $item->status,
                 'napomena' => $item->napomena ?? $item->opis_materijala,
                 'poslovni_partner_id' => $item->poslovni_partner_id,
-                'poslovni_partner_name' => $item->partner?->name,
+                'poslovni_partner_name' => $item->partner?->naziv,
             ];
         });
 
