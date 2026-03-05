@@ -31,8 +31,8 @@ class PlanNabavkaController extends Controller
                 'status',
                 'napomena',
                 'poslovni_partner_id',
-            ])
-            ->with(['partner:id,name']);
+            ]);
+            // ->with(['partner:id,name']);
         // ->orderBy('pozicija')
         // ->paginate(10);
         // Optional filter: grupa radova (partial match)
