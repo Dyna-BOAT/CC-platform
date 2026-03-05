@@ -352,7 +352,6 @@
     }
 </style>
 <script>
-  
   document.addEventListener('click', async (e) => {
     const btn = e.target.closest && e.target.closest('.btn-izmeni');
     if (!btn) return;
@@ -366,13 +365,13 @@
 
     inputs.forEach(i => {
         const name = i.name || '';
+        // extract last bracketed key from names like plans[123][field]
         const m = name.match(/\[([^\]]+)\](?!.*\[)/);
         const field = m ? m[1] : name;
 
-        let val;
-        if (i.type === 'checkbox') val = i.checked ? 1 : 0;
-        else val = i.value;
+        let val = (i.type === 'checkbox') ? (i.checked ? 1 : 0) : i.value;
 
+        // normalize localized-number values
         if (i.classList && i.classList.contains('localized-number') && typeof val === 'string') {
             val = val.replace(/\u00A0/g, '').replace(/\s/g, '');
             val = val.replace(/\./g, '').replace(/,/g, '.');
@@ -381,7 +380,7 @@
         payload[field] = val;
     });
 
-    const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 
     btn.disabled = true;
     try {
@@ -389,26 +388,35 @@
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
-                ...(csrf ? {'X-CSRF-TOKEN': csrf} : {})
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': csrf
             },
             body: JSON.stringify(payload)
         });
 
         const data = await res.json().catch(() => null);
-        if (!res.ok) {
-            const msg = data && data.message ? data.message : 'Greška pri čuvanju';
-            alert(msg);
-        } else {
-            alert('Sačuvano.');
-            // optionally update row with returned data (data.plan)
+
+            if (!res.ok) {
+                // show validation errors if present
+                if (data && data.errors) {
+                    const first = Object.values(data.errors)[0];
+                    alert(Array.isArray(first) ? first[0] : first);
+                } else if (data && data.message) {
+                    alert(data.message);
+                } else {
+                    alert('Greška pri čuvanju');
+                }
+            } else {
+                alert('Sačuvano.');
+                // optional: update row inputs from returned data.plan
+            }
+        } catch (err) {
+            console.error(err);
+            alert('Greška pri konekciji.');
+        } finally {
+            btn.disabled = false;
         }
-    } catch (err) {
-        console.error(err);
-        alert('Greška pri konekciji.');
-    } finally {
-        btn.disabled = false;
-    }
-});
+    });
   
   document.addEventListener('DOMContentLoaded', function() {
     const csrfToken = '{{ csrf_token() }}';
