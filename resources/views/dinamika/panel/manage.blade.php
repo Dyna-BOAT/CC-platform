@@ -545,6 +545,10 @@
         });
     }
 
+    // Global data for dynamic selects (available to functions outside DOMContentLoaded)
+    const VRSTE_DATA = {!! json_encode($vrste->map(function($v) { return ['id' => $v->id, 'grupa_radova_id' => $v->grupa_radova_id, 'sifra' => $v->sifra, 'naziv' => $v->naziv]; })) !!};
+    const POZICIJE_DATA = {!! json_encode($pozicije->map(function($p) { return ['id' => $p->id, 'vrsta_radova_id' => $p->vrsta_radova_id, 'sifra' => $p->sifra, 'naziv' => $p->naziv]; })) !!};
+
     document.addEventListener('DOMContentLoaded', function() {
         // format any localized-number inputs that have initial numeric values
         document.querySelectorAll('.localized-number').forEach(function(el) {
@@ -781,47 +785,77 @@
                 }
             }
 
-            // Build per-row prefix. server may render IDs either as 'edit_{id}_' or '{id}_'
-            let prefix = 'edit_' + id + '_';
-            // if element with this prefix doesn't exist, try fallback without 'edit_'
-            if (!document.getElementById(prefix + 'sifra_ugovaranja')) {
-                prefix = id + '_';
-            }
-
             // Find modal and form for this specific row
             const modalEl = document.getElementById('editStavkaModal-' + id);
             const formEl = modalEl ? modalEl.querySelector('form') : null;
 
-            const setVal = (localId, val) => {
-                const el = document.getElementById(prefix + localId);
-                if (el) el.value = val ?? '';
+            // Helper to find input/select within this modal form by name or id suffix
+            const findField = (name) => {
+                if (!formEl) return null;
+                let f = formEl.querySelector('[name="' + name + '"]');
+                if (f) return f;
+                // fallback to id ending with name (e.g., '123_grupa_radova_id')
+                f = formEl.querySelector('[id$="_' + name + '"]');
+                return f;
             };
 
-            setVal('sifra_ugovaranja', data?.sifra_ugovaranja ?? '');
-            setVal('grupa_radova_id', data?.grupa_radova_id ?? '');
-            // Populate vrste and pozicije using helper functions for this prefix
-            populateVrste(prefix, data?.vrsta_radova_id ?? null);
-            populatePozicije(prefix, data?.pozicija_radova_id ?? null);
-            setVal('podpozicija_radova_id', data?.podpozicija_radova_id ?? '');
-            setVal('opis_radova', data?.opis_radova ?? '');
-            setVal('napomene', data?.napomene ?? '');
-            setVal('pocetak_ir', formatDate(data?.pocetak_ir));
-            setVal('kraj_ir', formatDate(data?.kraj_ir));
-            setVal('realni_pocetak', formatDate(data?.realni_pocetak));
-            setVal('realni_kraj', formatDate(data?.realni_kraj));
-            setVal('status_aktivnosti', data?.status_aktivnosti ?? '');
+            // Set simple fields
+            const sifraEl = findField('sifra_ugovaranja'); if (sifraEl) sifraEl.value = data?.sifra_ugovaranja ?? '';
+            const statusEl = findField('status_aktivnosti'); if (statusEl) statusEl.value = data?.status_aktivnosti ?? '';
+            const opisEl = findField('opis_radova'); if (opisEl) opisEl.value = data?.opis_radova ?? '';
+            const napomeneEl = findField('napomene'); if (napomeneEl) napomeneEl.value = data?.napomene ?? '';
+            const realniPocEl = findField('realni_pocetak'); if (realniPocEl) realniPocEl.value = formatDate(data?.realni_pocetak);
+            const realniKrajEl = findField('realni_kraj'); if (realniKrajEl) realniKrajEl.value = formatDate(data?.realni_kraj);
+            const pocEl = findField('pocetak_ir'); if (pocEl) pocEl.value = formatDate(data?.pocetak_ir);
+            const krajEl = findField('kraj_ir'); if (krajEl) krajEl.value = formatDate(data?.kraj_ir);
 
-            // Format the numeric value for display (per-row id)
-            const editValEl = document.getElementById(prefix + 'planirana_vrednost_radova');
-            if (editValEl) {
-                editValEl.value = formatPlainToLocalized(data?.planirana_vrednost_radova ?? '');
+            // Grupa select (options are server-rendered but ensure value set)
+            const grupaSel = findField('grupa_radova_id');
+            if (grupaSel) {
+                grupaSel.value = data?.grupa_radova_id ?? '';
             }
-            // jedinica mere and kolicina
-            setVal('jedinica_mere', data?.jedinica_mere ?? '');
-            const editKolicinaEl = document.getElementById(prefix + 'kolicina');
-            if (editKolicinaEl) {
-                editKolicinaEl.value = formatPlainToLocalized(data?.kolicina ?? '');
+
+            // Populate vrsta select using global VRSTE_DATA filtered by grupa
+            const vrstaSel = findField('vrsta_radova_id');
+            if (vrstaSel) {
+                // rebuild options
+                vrstaSel.innerHTML = '<option value="">Izaberi vrstu...</option>';
+                VRSTE_DATA.forEach(function(v) {
+                    if (!grupaSel || !grupaSel.value || String(v.grupa_radova_id) === String(grupaSel.value)) {
+                        const opt = document.createElement('option');
+                        opt.value = v.id;
+                        opt.text = v.sifra + ' - ' + v.naziv;
+                        if (data?.vrsta_radova_id && String(data.vrsta_radova_id) === String(v.id)) opt.selected = true;
+                        vrstaSel.appendChild(opt);
+                    }
+                });
             }
+
+            // Populate pozicija select using POZICIJE_DATA filtered by vrsta
+            const pozicijaSel = findField('pozicija_radova_id');
+            if (pozicijaSel) {
+                pozicijaSel.innerHTML = '<option value="">Izaberi poziciju...</option>';
+                POZICIJE_DATA.forEach(function(p) {
+                    // determine vrsta filter value
+                    const vrVal = (vrstaSel && vrstaSel.value) ? vrstaSel.value : (data?.vrsta_radova_id || '');
+                    if (!vrVal || String(p.vrsta_radova_id) === String(vrVal)) {
+                        const opt = document.createElement('option');
+                        opt.value = p.id;
+                        opt.text = p.sifra + ' - ' + p.naziv;
+                        if (data?.pozicija_radova_id && String(data.pozicija_radova_id) === String(p.id)) opt.selected = true;
+                        pozicijaSel.appendChild(opt);
+                    }
+                });
+            }
+
+            // Podpozicija select
+            const podSel = findField('podpozicija_radova_id');
+            if (podSel) podSel.value = data?.podpozicija_radova_id ?? '';
+
+            // Numeric fields
+            const planVEl = findField('planirana_vrednost_radova'); if (planVEl) planVEl.value = formatPlainToLocalized(data?.planirana_vrednost_radova ?? '');
+            const jedinicaEl = findField('jedinica_mere'); if (jedinicaEl) jedinicaEl.value = data?.jedinica_mere ?? '';
+            const kolicinaEl = findField('kolicina'); if (kolicinaEl) kolicinaEl.value = formatPlainToLocalized(data?.kolicina ?? '');
         } catch (err) {
             console.error('editStavka error:', err);
         } finally {
