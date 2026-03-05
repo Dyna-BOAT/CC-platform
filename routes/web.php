@@ -236,6 +236,10 @@ Route::middleware('auth')->group(function () {
     // Store invoice (račun) for a nalog
     Route::post('nabavke/nalog/{nalog}/racun', [HttpNabavkeController::class, 'storeRacun'])
         ->name('nabavke.nalog.racun.store');
+
+    // Update nalog status (no invoice)
+    Route::patch('nabavke/nalog/{nalog}/status', [HttpNabavkeController::class, 'updateStatus'])
+        ->name('nabavke.nalog.status.update');
     // Route::put('plan-nabavka/{project}', [PlanNabavkaController::class, 'update'])->name('plan-nabavkas.update');
     // AJAX endpoint to fetch minimal items for first tab
     Route::get('plan-nabavka/{project}/items', [PlanNabavkaController::class, 'items'])->name('plan-nabavka.items');

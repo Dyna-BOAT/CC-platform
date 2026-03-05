@@ -43,8 +43,9 @@
                     <td>{{ \Illuminate\Support\Str::limit($row->opis ?? '', 100) }}</td>
                     <td>{{ $row->naziv_konta }}</td>
                     <td>{{ $row->status }}</td>
-                                        <td>
-                                                <button class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#racunModal{{ $row->id }}">Dodaj račun</button>
+                                        <td class="d-flex gap-2">
+                                            <button class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#racunModal{{ $row->id }}">Dodaj račun</button>
+                                            <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#statusModal{{ $row->id }}">Promeni status</button>
                                         </td>
                 </tr>
                                 <!-- Racun modal -->
@@ -54,6 +55,36 @@
                                             <div class="modal-header">
                                                 <h5 class="modal-title">Dodaj račun za nalog {{ $row->nalog }}</h5>
                                                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                            </div>
+                                            <!-- Status modal -->
+                                            <div class="modal fade" id="statusModal{{ $row->id }}" tabindex="-1" aria-hidden="true">
+                                                <div class="modal-dialog">
+                                                    <div class="modal-content">
+                                                        <div class="modal-header">
+                                                            <h5 class="modal-title">Promeni status za nalog {{ $row->nalog }}</h5>
+                                                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                                        </div>
+                                                        <form method="POST" action="{{ route('nabavke.nalog.status.update', $row->id) }}">
+                                                            @csrf
+                                                            @method('PATCH')
+                                                            <div class="modal-body">
+                                                                <div class="mb-2">
+                                                                    <label class="form-label">Status</label>
+                                                                    <select name="status" class="form-select">
+                                                                        <option value="Poruceno" {{ $row->status == 'Poruceno' ? 'selected' : '' }}>Poručeno</option>
+                                                                        <option value="U toku" {{ $row->status == 'U toku' ? 'selected' : '' }}>U toku</option>
+                                                                        <option value="Isporuceno" {{ $row->status == 'Isporuceno' ? 'selected' : '' }}>Isporučeno</option>
+                                                                        <option value="Otkazano" {{ $row->status == 'Otkazano' ? 'selected' : '' }}>Otkažano</option>
+                                                                    </select>
+                                                                </div>
+                                                            </div>
+                                                            <div class="modal-footer">
+                                                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
+                                                                <button type="submit" class="btn btn-primary">Sačuvaj status</button>
+                                                            </div>
+                                                        </form>
+                                                    </div>
+                                                </div>
                                             </div>
                                             <form method="POST" action="{{ route('nabavke.nalog.racun.store', $row->id) }}">
                                                 @csrf

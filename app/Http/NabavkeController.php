@@ -134,6 +134,30 @@ class NabavkeController extends Controller
     }
 
     /**
+     * Update only the status of a nalog (no invoice).
+     */
+    public function updateStatus(Request $request, $nalogId)
+    {
+        $request->validate([
+            'status' => 'required|string|in:Poruceno,U toku,Isporuceno,Otkazano',
+        ]);
+
+        $nalog = \App\Models\Nalog::find($nalogId);
+        if (!$nalog) {
+            return back()->with('error', 'Nalog nije pronađen.');
+        }
+
+        $nalog->status = $request->input('status');
+        $nalog->save();
+
+        if ($request->ajax() || $request->wantsJson()) {
+            return response()->json(['success' => true, 'status' => $nalog->status]);
+        }
+
+        return redirect()->route('nabavke.nalozi')->with('success', 'Status naloga ažuriran.');
+    }
+
+    /**
      * Search and list all 'nalog' entries (Konto model)
      */
     public function nalozi(Request $request)
