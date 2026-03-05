@@ -1,5 +1,5 @@
 @extends('layouts.app')
-
+@include('layouts.navigation')
 @section('content')
 <div class="container">
     <h3 class="mb-3">Pretraga naloga</h3>
