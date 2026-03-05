@@ -666,6 +666,13 @@
                 });
             });
         });
+
+        // Bind per-row edit buttons to populate modal before showing
+        document.querySelectorAll('button[data-bs-target^="#editStavkaModal-"]').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                try { editStavkaFromDataset(btn); } catch (e) { console.error('editStavkaFromDataset bind error', e); }
+            });
+        });
     });
 
     document.getElementById('verzijaSelect').addEventListener('change', function() {
