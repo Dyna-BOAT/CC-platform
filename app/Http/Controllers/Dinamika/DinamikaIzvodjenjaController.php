@@ -397,6 +397,9 @@ class DinamikaIzvodjenjaController extends Controller
                 'potvrdio_user_id' => auth()->id(),
             ]);
 
+        // whether to update Plan Ugovaranja (optional flag from form)
+        $updatePlanUgovaranja = $request->input('update_plan_ugovaranja', false);
+
         if ($updated > 0) {
             // NOTE: Plan Ugovaranja updates are performed only during Excel import.
             // Do NOT sync plans here to avoid unexpected changes from UI versioning.

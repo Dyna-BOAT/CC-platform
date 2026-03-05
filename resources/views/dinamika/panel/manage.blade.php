@@ -774,34 +774,40 @@
                 }
             }
 
-            // Populate form fields defensively
-            const setVal = (id, val) => {
-                const el = document.getElementById(id);
+            // Build per-row prefix (matches server-rendered IDs like 'edit_{id}_')
+            const prefix = 'edit_' + id + '_';
+
+            // Find modal and form for this specific row
+            const modalEl = document.getElementById('editStavkaModal-' + id);
+            const formEl = modalEl ? modalEl.querySelector('form') : null;
+
+            const setVal = (localId, val) => {
+                const el = document.getElementById(prefix + localId);
                 if (el) el.value = val ?? '';
             };
 
-            setVal('edit_sifra_ugovaranja', data?.sifra_ugovaranja ?? '');
-            setVal('edit_grupa_radova_id', data?.grupa_radova_id ?? '');
-            // Populate vrste and pozicije using helper functions
-            populateVrste('edit_', data?.vrsta_radova_id ?? null);
-            populatePozicije('edit_', data?.pozicija_radova_id ?? null);
-            setVal('edit_podpozicija_radova_id', data?.podpozicija_radova_id ?? '');
-            setVal('edit_opis_radova', data?.opis_radova ?? '');
-            setVal('edit_napomene', data?.napomene ?? '');
-            setVal('edit_pocetak_ir', formatDate(data?.pocetak_ir));
-            setVal('edit_kraj_ir', formatDate(data?.kraj_ir));
-            setVal('edit_realni_pocetak', formatDate(data?.realni_pocetak));
-            setVal('edit_realni_kraj', formatDate(data?.realni_kraj));
-            setVal('edit_status_aktivnosti', data?.status_aktivnosti ?? '');
+            setVal('sifra_ugovaranja', data?.sifra_ugovaranja ?? '');
+            setVal('grupa_radova_id', data?.grupa_radova_id ?? '');
+            // Populate vrste and pozicije using helper functions for this prefix
+            populateVrste(prefix, data?.vrsta_radova_id ?? null);
+            populatePozicije(prefix, data?.pozicija_radova_id ?? null);
+            setVal('podpozicija_radova_id', data?.podpozicija_radova_id ?? '');
+            setVal('opis_radova', data?.opis_radova ?? '');
+            setVal('napomene', data?.napomene ?? '');
+            setVal('pocetak_ir', formatDate(data?.pocetak_ir));
+            setVal('kraj_ir', formatDate(data?.kraj_ir));
+            setVal('realni_pocetak', formatDate(data?.realni_pocetak));
+            setVal('realni_kraj', formatDate(data?.realni_kraj));
+            setVal('status_aktivnosti', data?.status_aktivnosti ?? '');
 
-            // Format the numeric value for display
-            const editValEl = document.getElementById('edit_planirana_vrednost_radova');
+            // Format the numeric value for display (per-row id)
+            const editValEl = document.getElementById(prefix + 'planirana_vrednost_radova');
             if (editValEl) {
                 editValEl.value = formatPlainToLocalized(data?.planirana_vrednost_radova ?? '');
             }
             // jedinica mere and kolicina
-            setVal('edit_jedinica_mere', data?.jedinica_mere ?? '');
-            const editKolicinaEl = document.getElementById('edit_kolicina');
+            setVal('jedinica_mere', data?.jedinica_mere ?? '');
+            const editKolicinaEl = document.getElementById(prefix + 'kolicina');
             if (editKolicinaEl) {
                 editKolicinaEl.value = formatPlainToLocalized(data?.kolicina ?? '');
             }
@@ -810,26 +816,27 @@
         } finally {
             // Make specified fields readonly/disabled and mirror disabled values for form submit
             try {
-                const readOnlyIds = ['edit_grupa_radova_id', 'edit_vrsta_radova_id', 'edit_pozicija_radova_id', 'edit_podpozicija_radova_id', 'edit_sifra_ugovaranja'];
-                // remove previous mirror inputs
-                const form = document.getElementById('editForm');
-                if (form) {
-                    form.querySelectorAll('.readonly-mirror').forEach(el => el.remove());
+                const prefix = 'edit_' + id + '_';
+                const readOnlyIds = ['grupa_radova_id', 'vrsta_radova_id', 'pozicija_radova_id', 'podpozicija_radova_id', 'sifra_ugovaranja'];
+                // remove previous mirror inputs inside this modal's form
+                if (formEl) {
+                    formEl.querySelectorAll('.readonly-mirror').forEach(el => el.remove());
                 }
 
-                readOnlyIds.forEach(function(fid) {
+                readOnlyIds.forEach(function(localId) {
+                    const fid = prefix + localId;
                     const el = document.getElementById(fid);
                     if (!el) return;
-                    if (el.tagName === 'SELECT' || el.tagName === 'INPUT' && el.type === 'file') {
+                    if (el.tagName === 'SELECT' || (el.tagName === 'INPUT' && el.type === 'file')) {
                         // disable selects (cannot be readonly). create mirror hidden input so value is submitted
                         el.disabled = true;
-                        if (form) {
+                        if (formEl) {
                             const hidden = document.createElement('input');
                             hidden.type = 'hidden';
                             hidden.name = el.name || ('mirror_' + fid);
                             hidden.value = el.value || '';
                             hidden.className = 'readonly-mirror';
-                            form.appendChild(hidden);
+                            formEl.appendChild(hidden);
                         }
                     } else {
                         // set readonly for normal inputs/textarea
@@ -839,16 +846,15 @@
                     }
                 });
 
-                // Ensure when modal closes we re-enable and remove mirrors
-                const modalEl = document.getElementById('editStavkaModal');
+                // Ensure when modal closes we re-enable and remove mirrors for this modal
                 if (modalEl) {
                     modalEl.addEventListener('hidden.bs.modal', function() {
-                        // re-enable elements and remove mirrors
-                        const form = document.getElementById('editForm');
-                        readOnlyIds.forEach(function(fid) {
+                        if (!formEl) return;
+                        readOnlyIds.forEach(function(localId) {
+                            const fid = prefix + localId;
                             const el = document.getElementById(fid);
                             if (!el) return;
-                            if (el.tagName === 'SELECT' || el.tagName === 'INPUT' && el.type === 'file') {
+                            if (el.tagName === 'SELECT' || (el.tagName === 'INPUT' && el.type === 'file')) {
                                 el.disabled = false;
                             } else {
                                 try {
@@ -856,19 +862,17 @@
                                 } catch (e) {}
                             }
                         });
-                        if (form) form.querySelectorAll('.readonly-mirror').forEach(el => el.remove());
-                    }, {
-                        once: true
-                    });
+                        formEl.querySelectorAll('.readonly-mirror').forEach(el => el.remove());
+                    }, { once: true });
                 }
 
             } catch (e) {
                 console.error('readOnly setup error', e);
             }
 
-            // Always attempt to show modal so user can edit manually
+            // Show the specific modal for this row (if exists)
             try {
-                new bootstrap.Modal(document.getElementById('editStavkaModal')).show();
+                if (modalEl) new bootstrap.Modal(modalEl).show();
             } catch (e) {
                 console.error(e);
             }
