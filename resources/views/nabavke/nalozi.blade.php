@@ -31,6 +31,7 @@
                     <th>Opis</th>
                     <th>Naziv konta</th>
                     <th>Status</th>
+                    <th></th>
                 </tr>
             </thead>
             <tbody>
@@ -43,92 +44,97 @@
                     <td>{{ \Illuminate\Support\Str::limit($row->opis ?? '', 100) }}</td>
                     <td>{{ $row->naziv_konta }}</td>
                     <td>{{ $row->status }}</td>
-                                        <td class="d-flex gap-2">
-                                            <button class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#racunModal{{ $row->id }}">Dodaj račun</button>
-                                            <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#statusModal{{ $row->id }}">Promeni status</button>
-                                        </td>
+                    <td class="d-flex gap-2">
+                        <button class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#racunModal{{ $row->id }}">Dodaj račun</button>
+                        <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#statusModal{{ $row->id }}">Promeni status</button>
+                    </td>
                 </tr>
-                                <!-- Racun modal -->
-                                <div class="modal fade" id="racunModal{{ $row->id }}" tabindex="-1" aria-hidden="true">
-                                    <div class="modal-dialog">
-                                        <div class="modal-content">
-                                            <div class="modal-header">
-                                                <h5 class="modal-title">Dodaj račun za nalog {{ $row->nalog }}</h5>
-                                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                                            </div>
-                                            <!-- Status modal -->
-                                            <div class="modal fade" id="statusModal{{ $row->id }}" tabindex="-1" aria-hidden="true">
-                                                <div class="modal-dialog">
-                                                    <div class="modal-content">
-                                                        <div class="modal-header">
-                                                            <h5 class="modal-title">Promeni status za nalog {{ $row->nalog }}</h5>
-                                                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                                                        </div>
-                                                        <form method="POST" action="{{ route('nabavke.nalog.status.update', $row->id) }}">
-                                                            @csrf
-                                                            @method('PATCH')
-                                                            <div class="modal-body">
-                                                                <div class="mb-2">
-                                                                    <label class="form-label">Status</label>
-                                                                    <select name="status" class="form-select">
-                                                                        <option value="Poruceno" {{ $row->status == 'Poruceno' ? 'selected' : '' }}>Poručeno</option>
-                                                                        <option value="U toku" {{ $row->status == 'U toku' ? 'selected' : '' }}>U toku</option>
-                                                                        <option value="Isporuceno" {{ $row->status == 'Isporuceno' ? 'selected' : '' }}>Isporučeno</option>
-                                                                        <option value="Otkazano" {{ $row->status == 'Otkazano' ? 'selected' : '' }}>Otkažano</option>
-                                                                    </select>
-                                                                </div>
-                                                            </div>
-                                                            <div class="modal-footer">
-                                                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
-                                                                <button type="submit" class="btn btn-primary">Sačuvaj status</button>
-                                                            </div>
-                                                        </form>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                            <form method="POST" action="{{ route('nabavke.nalog.racun.store', $row->id) }}">
-                                                @csrf
-                                                <div class="modal-body">
-                                                    <div class="mb-2">
-                                                        <label class="form-label">Broj računa</label>
-                                                        <input type="text" name="broj_racuna" class="form-control" required>
-                                                    </div>
-                                                    <div class="mb-2">
-                                                        <label class="form-label">Datum računa</label>
-                                                        <input type="date" name="datum_racuna" class="form-control">
-                                                    </div>
-                                                    <div class="mb-2">
-                                                        <label class="form-label">Iznos</label>
-                                                        <input type="number" step="0.01" name="iznos" class="form-control">
-                                                    </div>
-                                                    <div class="mb-2">
-                                                        <label class="form-label">Dobavljač</label>
-                                                        <input type="text" name="dobavljac" class="form-control">
-                                                    </div>
-                                                    <div class="mb-2">
-                                                        <label class="form-label">Status</label>
-                                                        <select name="status" class="form-select">
-                                                            <option value="Poruceno">Poručeno</option>
-                                                            <option value="U toku">U toku</option>
-                                                            <option value="Isporuceno">Isporučeno</option>
-                                                            <option value="Otkazano">Otkazano</option>
-                                                        </select>
-                                                    </div>
-                                                </div>
-                                                <div class="modal-footer">
-                                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
-                                                    <button type="submit" class="btn btn-primary">Sačuvaj račun</button>
-                                                </div>
-                                            </form>
-                                        </div>
+                @push('modals')
+                <!-- Racun modal for {{ $row->nalog }} -->
+                <div class="modal fade" id="racunModal{{ $row->id }}" tabindex="-1" aria-hidden="true">
+                    <div class="modal-dialog">
+                        <div class="modal-content">
+                            <div class="modal-header">
+                                <h5 class="modal-title">Dodaj račun za nalog {{ $row->nalog }}</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                            </div>
+                            <form method="POST" action="{{ route('nabavke.nalog.racun.store', $row->id) }}">
+                                @csrf
+                                <div class="modal-body">
+                                    <div class="mb-2">
+                                        <label class="form-label">Broj računa</label>
+                                        <input type="text" name="broj_racuna" class="form-control" required>
+                                    </div>
+                                    <div class="mb-2">
+                                        <label class="form-label">Datum računa</label>
+                                        <input type="date" name="datum_racuna" class="form-control">
+                                    </div>
+                                    <div class="mb-2">
+                                        <label class="form-label">Iznos</label>
+                                        <input type="number" step="0.01" name="iznos" class="form-control">
+                                    </div>
+                                    <div class="mb-2">
+                                        <label class="form-label">Dobavljač</label>
+                                        <input type="text" name="dobavljac" class="form-control">
+                                    </div>
+                                    <div class="mb-2">
+                                        <label class="form-label">Status</label>
+                                        <select name="status" class="form-select">
+                                            <option value="Poruceno">Poručeno</option>
+                                            <option value="U toku">U toku</option>
+                                            <option value="Isporuceno">Isporučeno</option>
+                                            <option value="Otkazano">Otkazano</option>
+                                        </select>
                                     </div>
                                 </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
+                                    <button type="submit" class="btn btn-primary">Sačuvaj račun</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Status modal for {{ $row->nalog }} -->
+                <div class="modal fade" id="statusModal{{ $row->id }}" tabindex="-1" aria-hidden="true">
+                    <div class="modal-dialog">
+                        <div class="modal-content">
+                            <div class="modal-header">
+                                <h5 class="modal-title">Promeni status za nalog {{ $row->nalog }}</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                            </div>
+                            <form method="POST" action="{{ route('nabavke.nalog.status.update', $row->id) }}">
+                                @csrf
+                                @method('PATCH')
+                                <div class="modal-body">
+                                    <div class="mb-2">
+                                        <label class="form-label">Status</label>
+                                        <select name="status" class="form-select">
+                                            <option value="Poruceno" {{ $row->status == 'Poruceno' ? 'selected' : '' }}>Poručeno</option>
+                                            <option value="U toku" {{ $row->status == 'U toku' ? 'selected' : '' }}>U toku</option>
+                                            <option value="Isporuceno" {{ $row->status == 'Isporuceno' ? 'selected' : '' }}>Isporučeno</option>
+                                            <option value="Otkazano" {{ $row->status == 'Otkazano' ? 'selected' : '' }}>Otkažano</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
+                                    <button type="submit" class="btn btn-primary">Sačuvaj status</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                @endpush
                 @empty
-                <tr><td colspan="6">Nema rezultata.</td></tr>
+                <tr><td colspan="8">Nema rezultata.</td></tr>
                 @endforelse
             </tbody>
         </table>
     </div>
+
+    @stack('modals')
 
     <div class="d-flex justify-content-center">
         {{ $results->links() }}
