@@ -8,6 +8,8 @@ use App\Exports\NalogExport;
 use App\Http\Controllers\Controller;
 use App\Models\Project;
 use App\Models\PlanNabavka;
+use App\Models\Konto;
+use Illuminate\Support\Str;
 
 class NabavkeController extends Controller
 {
@@ -61,7 +63,68 @@ class NabavkeController extends Controller
         }
 
         $fileName = 'nalog_' . ($project->id ?? 'project') . '_' . now()->format('Ymd_His') . '.xlsx';
-        
+        // If requested to save to DB instead of exporting
+        if ($request->has('save') && $request->input('save')) {
+            $nalogCode = 'NALOG-' . ($project->id ?? 'project') . '-' . now()->format('YmdHis');
+
+            $kontoData = [
+                'nalog' => $nalogCode,
+                'datum_naloga' => now(),
+                'projekat' => $project->id ?? null,
+                'dokument' => $request->input('category'),
+                'naziv_konta' => $rows[0][1] ?? null,
+                'opis' => json_encode($items, JSON_UNESCAPED_UNICODE),
+            ];
+
+            try {
+                Konto::create($kontoData);
+            } catch (\Exception $e) {
+                if ($request->ajax() || $request->wantsJson()) {
+                    return response()->json(['error' => 'Greška pri čuvanju naloga: ' . $e->getMessage()], 500);
+                }
+                return back()->with('error', 'Greška pri čuvanju naloga.');
+            }
+
+            if ($request->ajax() || $request->wantsJson()) {
+                return response()->json(['success' => true, 'nalog' => $nalogCode]);
+            }
+
+            return redirect()->route('nabavke.nalozi')->with('success', 'Nalog sačuvan: ' . $nalogCode);
+        }
+
         return Excel::download(new NalogExport($rows), $fileName);
+    }
+
+    /**
+     * Search and list all 'nalog' entries (Konto model)
+     */
+    public function nalozi(Request $request)
+    {
+        $q = $request->query('q');
+        $from = $request->query('from');
+        $to = $request->query('to');
+
+        $query = Konto::query();
+
+        if ($q) {
+            $like = '%' . Str::of($q)->trim() . '%';
+            $query->where(function($qb) use ($like) {
+                $qb->where('nalog', 'like', $like)
+                   ->orWhere('dokument', 'like', $like)
+                   ->orWhere('poslovni_partner', 'like', $like)
+                   ->orWhere('naziv_konta', 'like', $like);
+            });
+        }
+
+        if ($from) {
+            $query->whereDate('datum_naloga', '>=', $from);
+        }
+        if ($to) {
+            $query->whereDate('datum_naloga', '<=', $to);
+        }
+
+        $results = $query->orderBy('datum_naloga', 'desc')->paginate(25)->withQueryString();
+
+        return view('nabavke.nalozi', compact('results', 'q', 'from', 'to'));
     }
 }

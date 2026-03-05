@@ -81,7 +81,8 @@
 
   <div>
     <button type="submit" class="btn btn-primary">Generiši Excel nalog</button>
-    <a href="{{ route('nabavke.nalog.form') }}" class="btn btn-secondary">Reset</a>
+    <button type="submit" name="save" value="1" class="btn btn-success ms-2">Sačuvaj nalog</button>
+    <a href="{{ route('nabavke.nalog.form') }}" class="btn btn-secondary ms-2">Reset</a>
   </div>
 </form>
 

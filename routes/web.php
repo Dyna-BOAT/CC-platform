@@ -228,6 +228,10 @@ Route::middleware('auth')->group(function () {
 
     Route::post('nabavke/nalog/export', [HttpNabavkeController::class, 'exportNalog'])
         ->name('nabavke.nalog.export');
+    
+    // Search page for all nalog entries
+    Route::get('nabavke/nalozi', [HttpNabavkeController::class, 'nalozi'])
+        ->name('nabavke.nalozi');
     // Route::put('plan-nabavka/{project}', [PlanNabavkaController::class, 'update'])->name('plan-nabavkas.update');
     // AJAX endpoint to fetch minimal items for first tab
     Route::get('plan-nabavka/{project}/items', [PlanNabavkaController::class, 'items'])->name('plan-nabavka.items');
