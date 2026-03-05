@@ -161,21 +161,22 @@ class PlanNabavkaController extends Controller
     public function updateItem(Request $request, PlanNabavka $plan)
     {
         $data = $request->validate([
-            'grupa_radova' => 'nullable|string|max:255',
-            'pozicija' => 'nullable|string|max:255',
-            'pozicija_predmera' => 'nullable|string|max:255',
-            'jedinica_mere' => 'nullable|string|max:50',
-            'proverene_kolicine' => 'nullable',
-            'datum_isporuke' => 'nullable|date',
-            'datum_ugovaranja' => 'nullable|date',
-            'status' => 'nullable|string|max:100',
-            'napomena' => 'nullable|string',
-            'poslovni_partner_id' => 'nullable|integer|exists:poslovni_partneri,id',
+            'grupa_radova'         => 'nullable|string|max:255',
+            'pozicija'             => 'nullable|string|max:255',
+            'pozicija_predmera'    => 'nullable|string|max:255',
+            'jedinica_mere'        => 'nullable|string|max:50',
+            'proverene_kolicine'   => 'nullable',
+            'datum_isporuke'       => 'nullable|date',
+            'datum_ugovaranja'     => 'nullable|date',
+            'status'               => 'nullable|string|max:100',
+            'napomena'             => 'nullable|string',
+            'poslovni_partner_id'  => 'nullable|integer|exists:poslovni_partners,id',
         ]);
 
-        if (isset($data['proverene_kolicine']) && is_string($data['proverene_kolicine'])) {
+        // Normalize localized number strings (e.g. "1.234,56" -> "1234.56")
+        if (!empty($data['proverene_kolicine']) && is_string($data['proverene_kolicine'])) {
             $v = $data['proverene_kolicine'];
-            $v = str_replace("\xc2\xa0", '', $v);
+            $v = str_replace("\xc2\xa0", '', $v); // non-breaking space
             $v = str_replace(' ', '', $v);
             $v = str_replace('.', '', $v);
             $v = str_replace(',', '.', $v);
@@ -184,7 +185,10 @@ class PlanNabavkaController extends Controller
 
         $plan->update($data);
 
-        return response()->json(['success' => true, 'plan' => $plan]);
+        return response()->json([
+            'success' => true,
+            'plan'    => $plan->fresh(),
+        ]);
     }
     public function index()
     {
