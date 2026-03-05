@@ -317,6 +317,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/projects/{project}/file/{fileId}', [FileProxyController::class, 'viewFile'])->name('projects.file.view');
     Route::get('/projects/{project}/file/{fileId}/download', [FileProxyController::class, 'downloadFile'])->name('projects.file.download');
 
+    Route::put('/projects/{project}', [\App\Http\Controllers\ProjectController::class, 'update'])
+    ->name('projects.update');
     Route::get('/projects/{project}/overview', [ProjectController::class, 'overview'])->name('projects.overview');
     // Route::get('/projects/{project}', [ProjectController::class, 'show'])->name('projects.show');
 
