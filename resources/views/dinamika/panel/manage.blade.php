@@ -781,8 +781,12 @@
                 }
             }
 
-            // Build per-row prefix (matches server-rendered IDs like 'edit_{id}_')
-            const prefix = 'edit_' + id + '_';
+            // Build per-row prefix. server may render IDs either as 'edit_{id}_' or '{id}_'
+            let prefix = 'edit_' + id + '_';
+            // if element with this prefix doesn't exist, try fallback without 'edit_'
+            if (!document.getElementById(prefix + 'sifra_ugovaranja')) {
+                prefix = id + '_';
+            }
 
             // Find modal and form for this specific row
             const modalEl = document.getElementById('editStavkaModal-' + id);
