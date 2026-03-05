@@ -226,8 +226,7 @@ Route::middleware('auth')->group(function () {
     Route::get('plan-nabavka/{project}/items', [PlanNabavkaController::class, 'items'])->name('plan-nabavka.items');
     Route::post('plan-nabavka/{plan}/approve', [PlanNabavkaController::class, 'approve'])->name('plan-nabavka.approve');
     Route::delete('plan-nabavka/{plan}', [PlanNabavkaController::class, 'destroy'])
-        ->name('plan-nabavka.destroy')
-        ->middleware('role:admin');
+        ->name('plan-nabavka.destroy');
     Route::post('plan-nabavka/item/{plan}', [PlanNabavkaController::class, 'updateItem'])
     ->name('plan-nabavka.item.update');
 
