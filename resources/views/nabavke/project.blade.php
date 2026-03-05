@@ -350,6 +350,18 @@
     .table thead th:first-child {
         z-index: 4;
     }
+    .select2-selection__clear[type="button"],
+    .select2-selection__rendered span {
+    display: inline-block;
+    vertical-align: middle;
+    box-shadow: 1px 1px 2px rgba(0,0,0,0.1);
+    }
+      .select2-selection__clear[type="button"] {
+        color: #888;
+        font-weight: 400;
+        cursor: pointer;
+        border: none;
+        background: transparent;}
 </style>
 <script>
   document.addEventListener('click', async (e) => {
