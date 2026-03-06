@@ -58,7 +58,7 @@
                         Otvori
                     </a>
                     @if(auth()->user()->hasAnyRole(['admin','superadmin', 'izvrsni direktor', 'tehnicki direktor', 'direktor', 'Project Manager', 'Rukovodilac pravne službe']))
-                        <a href="{{ route('plan.podugovaranja.index', $project->id) }}" class="btn btn-sm btn-info ms-2 col-md-3" style="float:left">
+                        <a href="{{ route('plan.podugovaranja.index', $project->id) }}" class="btn btn-warning btn-outline-dark btn-sm w-100" style="float:left">
                             Ažuriranje ugovaranja
                         </a>
                     @endif
