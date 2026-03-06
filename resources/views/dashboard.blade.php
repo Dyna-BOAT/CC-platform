@@ -46,6 +46,7 @@
                 'Plan i analiza','Rukovodilac sektora za MEP',
                 'Koordinator radova za HVAC',
                 'Koordinator radova za ViK',
+                'Istraživanje i razvoj',
             ]))
                 <a href="{{ route('projects.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     Lista projekata

@@ -122,7 +122,7 @@ class ProjectController extends Controller
 
         // Ako korisnik NIJE admin/superadmin/izvrsni direktor/tehnički direktor -> filter po communicationPlan
         // Lista uloga koje vide SVE projekte:
-        $rolesWithFullAccess = ['admin', 'superadmin', 'izvrsni direktor', 'tehnicki direktor', 'direktor', 'Direktor'];
+        $rolesWithFullAccess = ['admin', 'superadmin', 'izvrsni direktor', 'tehnicki direktor', 'direktor', 'Direktor', 'Istraživanje i razvoj'];
         
         if (!$user->hasAnyRole($rolesWithFullAccess)) {
             // Ostali korisnici vide samo projekte gde su u matrici komunikacije
