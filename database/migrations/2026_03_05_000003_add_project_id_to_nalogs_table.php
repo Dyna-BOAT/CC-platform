@@ -29,14 +29,12 @@ return new class extends Migration
         // add foreign key if projects table exists
         if (Schema::hasTable('projects')) {
             Schema::table('nalogs', function (Blueprint $table) {
-                // avoid adding the same foreign key twice
-                $sm = Schema::getConnection()->getDoctrineSchemaManager();
-                // best effort: attempt to add FK; if it fails, let migration continue
-                try {
-                    $table->foreign('project_id')->references('id')->on('projects')->onDelete('set null');
-                } catch (\Exception $e) {
-                    // ignore
-                }
+                    // best effort: attempt to add FK; if it fails, let migration continue
+                    try {
+                        $table->foreign('project_id')->references('id')->on('projects')->onDelete('set null');
+                    } catch (\Exception $e) {
+                        // ignore (avoids dependency on doctrine/dbal)
+                    }
             });
         }
     }
