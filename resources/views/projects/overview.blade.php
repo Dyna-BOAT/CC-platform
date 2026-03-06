@@ -46,6 +46,20 @@
             </div>
         </div>
         @endif
+        <!-- Ugovori -->
+        @if(auth()->user()->hasAnyRole(['admin','superadmin', 'izvrsni direktor', 'tehnicki direktor', 'direktor', 'Project Manager', 'Rukovodilac pravne službe']))
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title">📄 Ažuriranje Ugovaranja</h5>
+                    <p class="card-text text-muted">Pregled ugovora sa investitorom</p>
+                        <a href="{{ route('plan.podugovaranja.index', $project->id) }}" class="btn btn-sm btn-info ms-2 col-md-3" style="float:left">
+                            Ažuriranje ugovaranja
+                        </a>
+                </div>
+            </div>
+        </div>
+        @endif
 
         <!-- Plan ugovaranja -->
         @if(auth()->user()->hasAnyRole(['admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor', 'Koordinator projekta', 'Rukovodilac radova na gradilistu AG', 'Rukovodilac pravne službe', 'Rukovodilac službe tehničke pripreme']))
