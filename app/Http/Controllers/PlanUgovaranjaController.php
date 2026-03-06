@@ -442,6 +442,32 @@ class PlanUgovaranjaController extends Controller
             'versionInfo'
         ));
     }
+
+    /**
+     * Reusable helper: fetch dinamika stavke for a project and optional version.
+     * Returns a collection of DinamikaIzvodjenja with relations loaded.
+     */
+    public static function fetchDinamikaForProject(int $projectId, ?int $selectedVerzija = null)
+    {
+        // determine latest version if no explicit selected version
+        $latestVersion = DinamikaIzvodjenja::where('project_id', $projectId)->max('verzija_br');
+
+        if ($selectedVerzija) {
+            $targetVerzija = $selectedVerzija;
+        } else {
+            $targetVerzija = $latestVersion && $latestVersion > 0 ? $latestVersion : null;
+        }
+
+        $query = DinamikaIzvodjenja::with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova'])
+            ->where('project_id', $projectId)
+            ->orderBy('pocetak_ir');
+
+        if ($targetVerzija) {
+            $query->where('verzija_br', $targetVerzija);
+        }
+
+        return $query->get();
+    }
     // public function index(Project $project, Request $request)
     // {
     //     $project = Project::find($project->id);

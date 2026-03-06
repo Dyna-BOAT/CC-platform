@@ -173,6 +173,9 @@
             <button type="button" class="btn btn-secondary btn-sm btn-outline-dark ms-2" data-bs-toggle="modal" data-bs-target="#uploadContractModal{{ $item->id }}">
                 Ugovor & Sporazumi
             </button>
+            <button type="button" class="btn btn-info btn-sm btn-outline-dark ms-2" data-bs-toggle="modal" data-bs-target="#tagDinamikaModal{{ $item->id }}">
+                Taguj Dinamika
+            </button>
           
             <!-- <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#uploadModal{{ $index }}">
                 Upload fajlova
@@ -237,6 +240,57 @@
                         </div>
                     </div>
                 </div>
+                        <!-- Tag Dinamika Modal -->
+                        <div class="modal fade" id="tagDinamikaModal{{ $item->id }}" tabindex="-1" aria-hidden="true">
+                            <div class="modal-dialog modal-lg modal-dialog-centered">
+                                <div class="modal-content">
+                                    <div class="modal-header">
+                                        <h5 class="modal-title">Taguj Dinamika pozicije za stavku {{ $item->id }}</h5>
+                                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                    </div>
+                                    <div class="modal-body">
+                                        @if(isset($item->files) && $item->files->isNotEmpty())
+                                        <div class="mb-3">
+                                                <label class="form-label">Izaberi dokument</label>
+                                                <select id="tag_doc_select_{{ $item->id }}" class="form-select">
+                                                        <option value="">-- Izaberi dokument --</option>
+                                                        @foreach($item->ugovoriPodizvodjaca as $u)
+                                                            <option value="u:{{ $u->id }}">Ugovor — {{ optional($u->partner)->naziv ?? 'Partner #' . ($u->poslovni_partner_id ?? '') }}</option>
+                                                            @foreach($u->aneksi as $ax)
+                                                                <option value="a:{{ $ax->id }}">Aneks — {{ $ax->original_name ?? 'Aneks ' . $ax->id }}</option>
+                                                            @endforeach
+                                                        @endforeach
+                                                </select>
+                                        </div>
+                                        @else
+                                        <div class="alert alert-info">Nema dodatih dokumenata za ovu stavku. Uploadajte dokument prvo.</div>
+                                        @endif
+
+                                        @if(isset($dinamikaStavke) && $dinamikaStavke->count())
+                                        <div class="mb-3">
+                                                <label class="form-label">Izaberi pozicije iz dinamike</label>
+                                                <div style="max-height:300px; overflow:auto; border:1px solid #eee; padding:8px;">
+                                                        @foreach($dinamikaStavke as $ds)
+                                                        <div class="form-check">
+                                                                <input class="form-check-input tag-dinamika-checkbox" type="checkbox" value="{{ $ds->id }}" id="tag_ds_{{ $item->id }}_{{ $ds->id }}">
+                                                                <label class="form-check-label" for="tag_ds_{{ $item->id }}_{{ $ds->id }}">
+                                                                        {{ $ds->sifra_ugovaranja ?? '-' }} — {{ Str::limit($ds->opis_radova, 80) }}
+                                                                </label>
+                                                        </div>
+                                                        @endforeach
+                                                </div>
+                                        </div>
+                                        @else
+                                        <div class="alert alert-warning">Dinamika pozicije nisu dostupne na ovoj strani.</div>
+                                        @endif
+                                    </div>
+                                    <div class="modal-footer">
+                                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
+                                        <button type="button" class="btn btn-primary" id="tag_save_btn_{{ $item->id }}">Sačuvaj tagove</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
 
                 <div class="col-12">
                     <label class="form-label"><small>Uputstvo za upravljanje (otpad)</small></label>
@@ -299,7 +353,7 @@
             </div>
             </div>
             <!-- Izvor dokumenta za Ugovor (upload / Drive ID / URL) -->
-            <div class="row g-3 px-3 pb-3">
+            <!-- <div class="row g-3 px-3 pb-3">
                 <div class="col-12">
                     <label class="form-label"><small>Izbor dokumenta za Ugovor</small></label>
                     <div class="d-flex gap-3">
@@ -330,7 +384,7 @@
                 <div class="col-12 mt-2" id="ugovor_url_field_{{ $item->id }}" style="display:none;">
                     <input type="url" name="items[{{ $index }}][ugovor_url]" id="modalUgUrl{{ $item->id }}" placeholder="https://..." class="form-control">
                 </div>
-            </div>
+            </div> -->
 
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
@@ -481,6 +535,26 @@
 
         document.querySelectorAll('.btn-upload-ugovor-modal').forEach(function(btn){
             btn.addEventListener('click', async function(){
+        // Tag Dinamika save handler
+        document.getElementById('tag_save_btn_{{ $item->id }}')?.addEventListener('click', async function(){
+            const docSel = document.getElementById('tag_doc_select_{{ $item->id }}');
+            if (!docSel || !docSel.value) { alert('Izaberite dokument.'); return; }
+            const checkboxes = document.querySelectorAll('#tagDinamikaModal{{ $item->id }} .tag-dinamika-checkbox:checked');
+            const ids = Array.from(checkboxes).map(c => c.value);
+            if (ids.length === 0) { if (!confirm('Da li želite da sačuvate bez izabranih pozicija?')) return; }
+            const fd = new FormData();
+            fd.append('_token', document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')||'');
+            fd.append('document_id', docSel.value);
+            ids.forEach(i => fd.append('dinamika_ids[]', i));
+            try {
+                const res = await fetch('{{ route('plan.podugovaranja.tag', [$project->id]) }}', { method: 'POST', body: fd, credentials: 'same-origin' });
+                if (!res.ok) throw new Error('Server error');
+                // close modal and reload
+                const modalEl = document.getElementById('tagDinamikaModal{{ $item->id }}');
+                try { bootstrap.Modal.getInstance(modalEl)?.hide(); } catch(e){}
+                location.reload();
+            } catch (e) { console.error(e); alert('Greška pri čuvanju tagova.'); }
+        });
                 const itemId = btn.dataset.itemId;
                 const modal = document.getElementById('uploadContractModal' + itemId);
                 if (!modal) return;

@@ -39,17 +39,36 @@
 
                     @if($documents->count())
                     <hr />
-                    <h6>Postojeći dokumenti</h6>
+                    <h6>Postojeći ugovori i aneksi</h6>
                     <ul class="list-group list-group-flush">
                         @foreach($documents as $d)
-                        <li class="list-group-item d-flex justify-content-between align-items-center">
-                            <div>
-                                <strong>{{ $d->type }}</strong> — {{ $d->original_name }}<br>
-                                <small class="text-muted">{{ $d->created_at->format('d.m.Y H:i') }}</small>
-                            </div>
-                            <div class="d-flex gap-2">
-                                <a href="{{ Storage::disk($d->storage_disk)->url($d->path) }}" target="_blank" class="btn btn-sm btn-outline-secondary">Pogledaj</a>
-                                <button class="btn btn-sm btn-outline-primary btn-select-doc" data-id="{{ $d->id }}">Izaberi za tagovanje</button>
+                        <li class="list-group-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div>
+                                    <strong>Ugovor</strong> — {{ optional($d->partner)->naziv ?? 'Kooperant #' . ($d->poslovni_partner_id ?? '-') }}<br>
+                                    <small class="text-muted">{{ $d->created_at->format('d.m.Y H:i') }}</small>
+                                </div>
+                                <div class="d-flex gap-2">
+                                    @php
+                                        $planFile = null;
+                                        if ($d->plan_ugovaranja_id) {
+                                            $plan = \App\Models\PlanUgovaranja::find($d->plan_ugovaranja_id);
+                                            $planFile = $plan ? $plan->files()->where('type', 'ugovor')->latest()->first() : null;
+                                        }
+                                    @endphp
+                                    @if($planFile)
+                                        <a href="{{ Storage::disk($planFile->filename ? 'public' : 'public')->url($planFile->filename) }}" target="_blank" class="btn btn-sm btn-outline-secondary">Pogledaj ugovor</a>
+                                    @endif
+                                    @if($d->aneksi && $d->aneksi->count())
+                                        <div class="btn-group">
+                                            @foreach($d->aneksi as $ax)
+                                                <a href="{{ Storage::disk($ax->storage_disk)->url($ax->path) }}" target="_blank" class="btn btn-sm btn-outline-info">Aneks</a>
+                                                <button class="btn btn-sm btn-outline-primary btn-select-doc" data-id="a:{{ $ax->id }}">Izaberi aneks</button>
+                                            @endforeach
+                                        </div>
+                                    @endif
+                                    <button class="btn btn-sm btn-outline-primary btn-select-doc" data-id="u:{{ $d->id }}">Izaberi ugovor</button>
+                                </div>
                             </div>
                         </li>
                         @endforeach

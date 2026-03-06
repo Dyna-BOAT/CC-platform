@@ -44,4 +44,9 @@ class UgovorPodizvodjac extends Model
     public function partner() {
         return $this->belongsTo(PoslovniPartner::class, 'poslovni_partner_id');
     }
+
+    public function aneksi()
+    {
+        return $this->hasMany(AnexUgovorPodizvodjac::class, 'ugovor_podizvodjac_id');
+    }
 }
