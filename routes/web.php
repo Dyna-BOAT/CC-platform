@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\PlanPodugovaranjaController;
 use App\Http\Controllers\Admin\KategorijeController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
@@ -55,6 +56,13 @@ use App\Http\NabavkeController as HttpNabavkeController;
 // Route::get('/google/auth/{project}', [GoogleAuthController::class, 'redirect'])->name('google.auth');
 
 Route::post('/google/auth/{project}', [GoogleAuthController::class, 'redirectTender'])->name('google.tender');
+
+// Plan Podugovaranja upload and tagging endpoints
+Route::post('projects/{project}/plan-podugovaranja/upload', [PlanPodugovaranjaController::class, 'upload'])->name('plan.podugovaranja.upload');
+Route::post('projects/{project}/plan-podugovaranja/tag', [PlanPodugovaranjaController::class, 'tag'])->name('plan.podugovaranja.tag');
+
+// Azuriranje ugovaranja UI
+Route::get('projects/{project}/azuriranje-ugovaranja', [PlanPodugovaranjaController::class, 'index'])->name('plan.podugovaranja.index');
 
 // Route::get('/google/callback/', [GoogleAuthController::class, 'callback'])->name('google.callback');
 

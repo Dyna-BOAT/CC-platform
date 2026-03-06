@@ -8,6 +8,9 @@
         data-bs-target="#alarmModalDokument">
         Dodaj dokument
     </button>
+    <a href="{{ route('plan.podugovaranja.index', $project->id) }}" class="btn btn-sm btn-info ms-2 col-md-3" style="float:left">
+        Ažuriranje ugovaranja
+    </a>
 
     <form action="{{ route('structure.create', $project) }}" method="POST" enctype="multipart/form-data" class="space-y-4">
         @csrf
