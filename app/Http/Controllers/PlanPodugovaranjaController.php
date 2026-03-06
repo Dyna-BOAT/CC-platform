@@ -11,32 +11,39 @@ use App\Models\DinamikaIzvodjenja;
 use App\Models\Project;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class PlanPodugovaranjaController extends Controller
 {
     public function index(Request $request, $projectId)
     {
         $project = Project::findOrFail($projectId);
-        $planIds = PlanUgovaranja::where('project_id', $projectId)->pluck('id')->all();
+        $planIds = PlanUgovaranja::where(
+            'project_id', $projectId)
+            ->pluck('id')
+            ->all();
         $documents = UgovorPodizvodjac::whereIn('plan_ugovaranja_id', $planIds)->with('partner')->orderBy('created_at', 'desc')->get();
 
         // Fetch dinamika stavke using the canonical helper from PlanUgovaranjaController
         $dinamikaStavke = \App\Http\Controllers\PlanUgovaranjaController::fetchDinamikaForProject($projectId);
 
         // exclude already linked dinamika stavke for this project's uploaded documents
-        $linkedIds = DB::table('podugovaranja_dinamika')
-            ->join('ugovor_podizvodjacs', 'podugovaranja_dinamika.document_id', '=', 'ugovor_podizvodjacs.id')
-            ->whereIn('ugovor_podizvodjacs.plan_ugovaranja_id', $planIds)
-            ->pluck('podugovaranja_dinamika.dinamika_stavka_id')
-            ->unique()
-            ->filter()
-            ->values()
-            ->all();
+        $linkedIds = [];
+        if (Schema::hasTable('podugovaranja_dinamika')) {
+            $linkedIds = DB::table('podugovaranja_dinamika')
+                ->join('ugovor_podizvodjacs', 'podugovaranja_dinamika.document_id', '=', 'ugovor_podizvodjacs.id')
+                ->whereIn('ugovor_podizvodjacs.plan_ugovaranja_id', $planIds)
+                ->pluck('podugovaranja_dinamika.dinamika_stavka_id')
+                ->unique()
+                ->filter()
+                ->values()
+                ->all();
 
-        if (!empty($linkedIds)) {
-            $dinamikaStavke = $dinamikaStavke->filter(function ($d) use ($linkedIds) {
-                return !in_array($d->id, $linkedIds);
-            })->values();
+            if (!empty($linkedIds)) {
+                $dinamikaStavke = $dinamikaStavke->filter(function ($d) use ($linkedIds) {
+                    return !in_array($d->id, $linkedIds);
+                })->values();
+            }
         }
 
         return view('plan.ugovaranja.azuriranje', compact('project', 'documents', 'dinamikaStavke'));
@@ -121,6 +128,10 @@ class PlanPodugovaranjaController extends Controller
             'dinamika_ids' => 'required|array',
             'dinamika_ids.*' => 'integer'
         ]);
+
+        if (!Schema::hasTable('podugovaranja_dinamika')) {
+            return response()->json(['error' => 'Pivot table podugovaranja_dinamika does not exist. Run migrations.'], 500);
+        }
 
         $raw = $request->input('document_id');
 

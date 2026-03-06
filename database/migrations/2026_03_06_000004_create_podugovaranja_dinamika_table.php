@@ -13,6 +13,10 @@ return new class extends Migration {
             $table->unsignedBigInteger('dinamika_stavka_id');
             $table->timestamps();
 
+            // indexes for faster lookups
+            $table->index('document_id');
+            $table->index('dinamika_stavka_id');
+
             // foreign keys if referenced tables exist
             if (Schema::hasTable('ugovor_podizvodjacs')) {
                 $table->foreign('document_id')->references('id')->on('ugovor_podizvodjacs')->onDelete('cascade');
