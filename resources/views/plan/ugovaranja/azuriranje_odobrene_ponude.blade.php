@@ -182,6 +182,17 @@ document.addEventListener('DOMContentLoaded', function(){
         var n = document.querySelectorAll('.edit-dinamika-cb:checked').length;
         editCountEl.textContent = 'Izabrano: ' + n + ' stavki' + (n < 1 ? ' (potrebna bar 1)' : '');
         editSaveBtn.disabled = n < 1;
+        var analizaEdit = document.getElementById('editKategorijeAnaliza');
+        if (analizaEdit && n > 0) {
+            var sifre = [];
+            document.querySelectorAll('.edit-dinamika-cb:checked').forEach(function(cb){
+                var row = cb.closest('.edit-dinamika-row');
+                if (row) { var s = (row.getAttribute('data-sifra-ugovaranja') || '').trim(); if (s) sifre.push(s); }
+            });
+            var u = sifre.filter(function(s,i,a){ return a.indexOf(s) === i; });
+            analizaEdit.textContent = 'Kategorije u izboru: ' + (u.join(', ') || '—');
+            analizaEdit.style.display = 'block';
+        } else if (analizaEdit) { analizaEdit.style.display = 'none'; }
     }
     document.querySelectorAll('.edit-dinamika-cb').forEach(function(cb){ cb.addEventListener('change', updateEditCount); });
 
