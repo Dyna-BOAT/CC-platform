@@ -273,6 +273,7 @@ class PlanPodugovaranjaController extends Controller
             ->get();
 
         $linkedDinamikaByFile = [];
+        $linkedDinamikaDetailsByFile = [];
         if (Schema::hasTable('odobrena_ponuda_dinamika')) {
             foreach ($odobrenaFiles as $of) {
                 $ids = DB::table('odobrena_ponuda_dinamika')
@@ -280,12 +281,59 @@ class PlanPodugovaranjaController extends Controller
                     ->pluck('dinamika_stavka_id')
                     ->all();
                 $linkedDinamikaByFile[$of->id] = $ids;
+                $linkedDinamikaDetailsByFile[$of->id] = !empty($ids)
+                    ? DinamikaIzvodjenja::whereIn('id', $ids)->get(['id', 'sifra_ugovaranja', 'sifra', 'opis_radova'])
+                    : collect();
             }
         }
 
         return view('plan.ugovaranja.azuriranje_odobrene_ponude', compact(
-            'project', 'planStavke', 'dinamikaStavke', 'odobrenaFiles', 'linkedDinamikaByFile'
+            'project', 'planStavke', 'dinamikaStavke', 'odobrenaFiles', 'linkedDinamikaByFile', 'linkedDinamikaDetailsByFile'
         ));
+    }
+
+    /**
+     * Izmena veza postojeće odobrene ponude sa stavkama dinamike (dodaj ili zameni listu).
+     */
+    public function updateOdobrenaPonudaLinks(Request $request, $projectId)
+    {
+        $request->validate([
+            'odobrena_file_id' => 'required|integer',
+            'dinamika_ids' => 'required|array|min:1',
+            'dinamika_ids.*' => 'integer|exists:dinamika_izvodjenjas,id',
+        ]);
+
+        $file = PlanUgovaranjaFile::where('id', $request->odobrena_file_id')
+            ->where('type', 'odobrena_ponuda')
+            ->with('plan')
+            ->firstOrFail();
+
+        if (!$file->plan || (int) $file->plan->project_id !== (int) $projectId) {
+            return response()->json(['error' => 'Unauthorized or file not in project.'], 403);
+        }
+
+        $planId = $file->plan_ugovaranja_id;
+        $dinamikaIds = $request->input('dinamika_ids');
+
+        DinamikaIzvodjenja::where('project_id', $projectId)
+            ->whereIn('id', $dinamikaIds)
+            ->update(['plan_ugovaranja_id' => $planId]);
+
+        if (Schema::hasTable('odobrena_ponuda_dinamika')) {
+            DB::table('odobrena_ponuda_dinamika')->where('plan_ugovaranja_file_id', $file->id)->delete();
+            $rows = array_map(fn ($dinId) => [
+                'plan_ugovaranja_file_id' => $file->id,
+                'dinamika_stavka_id' => $dinId,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ], $dinamikaIds);
+            DB::table('odobrena_ponuda_dinamika')->insert($rows);
+        }
+
+        if ($request->wantsJson() || $request->ajax()) {
+            return response()->json(['success' => true]);
+        }
+        return redirect()->route('plan.odobrena-ponuda.index', $projectId)->with('success', 'Veze sa stavkama dinamike su sačuvane.');
     }
 
     /**

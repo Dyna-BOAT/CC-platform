@@ -7,7 +7,6 @@
         <h4>Ažuriranje odobrene ponude i dinamike izvođenja — {{ $project->name }}</h4>
         <div class="d-flex gap-2">
             <a href="{{ route('dinamika.manage', $project->id) }}" class="btn btn-sm btn-outline-secondary" target="_blank" rel="noopener noreferrer">Dinamika izvođenja (dodaj stavke)</a>
-            <a href="{{ route('plan.podugovaranja.index', $project->id) }}" class="btn btn-sm btn-outline-primary">Ažuriranje ugovaranja</a>
             <a href="{{ route('projects.show', $project->id) }}" class="btn btn-sm btn-secondary">Nazad na projekat</a>
         </div>
     </div>
@@ -117,6 +116,64 @@ document.addEventListener('DOMContentLoaded', function(){
             .then(function(r){ if (!r.ok) throw new Error('Upload failed'); return r; })
             .then(function(){ if (msg) msg.textContent = 'Uspešno.'; window.location.reload(); })
             .catch(function(err){ console.error(err); if (msg) msg.textContent = 'Greška.'; if (submitBtn) submitBtn.disabled = false; updateCount(); });
+    });
+
+    // Modal: Izmeni / dodaj stavke za postojeću odobrenu ponudu
+    var editModal = document.getElementById('editOdobrenaLinksModal');
+    var editModalLabel = document.getElementById('editModalDocLabel');
+    var editFileIdInput = document.getElementById('editOdobrenaFileId');
+    var editCountEl = document.getElementById('editDinamikaCount');
+    var editSaveBtn = document.getElementById('editOdobrenaSaveBtn');
+    var updateUrl = '{{ route("plan.odobrena-ponuda.update-links", $project->id) }}';
+    var csrfToken = document.querySelector('input[name="_token"]') ? document.querySelector('input[name="_token"]').value : '';
+
+    function updateEditCount(){
+        if (!editCountEl || !editSaveBtn) return;
+        var n = document.querySelectorAll('.edit-dinamika-cb:checked').length;
+        editCountEl.textContent = 'Izabrano: ' + n + ' stavki' + (n < 1 ? ' (potrebna bar 1)' : '');
+        editSaveBtn.disabled = n < 1;
+    }
+    document.querySelectorAll('.edit-dinamika-cb').forEach(function(cb){ cb.addEventListener('change', updateEditCount); });
+
+    document.querySelectorAll('.btn-edit-odobrena').forEach(function(btn){
+        btn.addEventListener('click', function(){
+            var fileId = this.getAttribute('data-file-id');
+            var linkedIds = (this.getAttribute('data-linked-ids') || '').split(',').filter(Boolean);
+            var label = this.getAttribute('data-label') || 'Dokument';
+            editFileIdInput.value = fileId;
+            editModalLabel.textContent = label;
+            document.querySelectorAll('.edit-dinamika-cb').forEach(function(cb){
+                cb.checked = linkedIds.indexOf(String(cb.value)) !== -1;
+            });
+            document.querySelectorAll('.edit-dinamika-row').forEach(function(r){ r.style.display = ''; });
+            if (document.getElementById('editDinamikaSearch')) document.getElementById('editDinamikaSearch').value = '';
+            updateEditCount();
+            if (editModal && window.bootstrap && bootstrap.Modal) new bootstrap.Modal(editModal).show();
+        });
+    });
+
+    document.getElementById('editDinamikaSearch').addEventListener('input', function(){
+        var q = this.value.trim().toLowerCase();
+        document.querySelectorAll('.edit-dinamika-row').forEach(function(r){
+            var s = (r.dataset.s || ''); var o = (r.dataset.o || '');
+            r.style.display = (!q || s.indexOf(q) !== -1 || o.indexOf(q) !== -1) ? '' : 'none';
+        });
+    });
+
+    editSaveBtn.addEventListener('click', function(){
+        var fileId = editFileIdInput.value;
+        if (!fileId) return;
+        var checked = Array.from(document.querySelectorAll('.edit-dinamika-cb:checked')).map(function(c){ return c.value; });
+        if (checked.length < 1) { alert('Izaberite bar jednu stavku dinamike.'); return; }
+        var fd = new FormData();
+        fd.append('_token', csrfToken);
+        fd.append('odobrena_file_id', fileId);
+        checked.forEach(function(i){ fd.append('dinamika_ids[]', i); });
+        editSaveBtn.disabled = true;
+        fetch(updateUrl, { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+            .then(function(r){ if (!r.ok) throw new Error('Save failed'); return r.json(); })
+            .then(function(){ window.location.reload(); })
+            .catch(function(err){ console.error(err); editSaveBtn.disabled = false; updateEditCount(); alert('Greška pri čuvanju.'); });
     });
 });
 </script>
