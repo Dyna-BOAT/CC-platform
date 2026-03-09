@@ -50,6 +50,7 @@ class UgovorPodizvodjac extends Model
     }
 
     public function partner()
+    {
         return $this->belongsTo(PoslovniPartner::class, 'poslovni_partner_id');
     }
 

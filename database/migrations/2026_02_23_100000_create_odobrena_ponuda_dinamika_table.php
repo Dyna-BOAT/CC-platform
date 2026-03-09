@@ -17,7 +17,7 @@ return new class extends Migration
             $table->unsignedBigInteger('dinamika_stavka_id');
             $table->timestamps();
 
-            $table->unique(['plan_ugovaranja_file_id', 'dinamika_stavka_id']);
+            $table->unique(['plan_ugovaranja_file_id', 'dinamika_stavka_id'], 'odobrena_dinamika_unique');
             $table->foreign('dinamika_stavka_id')->references('id')->on('dinamika_izvodjenjas')->onDelete('cascade');
         });
     }
