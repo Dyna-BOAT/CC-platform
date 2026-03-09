@@ -118,8 +118,17 @@ class PlanPodugovaranjaController extends Controller
                 }
             }
         } else {
+            $odobrenaFileId = $request->input('odobrena_ponuda_file_id');
+            $planIdFromOdobrena = null;
+            if ($odobrenaFileId) {
+                $of = PlanUgovaranjaFile::where('id', $odobrenaFileId)->where('type', 'odobrena_ponuda')->with('plan')->first();
+                if ($of && $of->plan && (int) $of->plan->project_id === (int) $projectId) {
+                    $planIdFromOdobrena = $of->plan_ugovaranja_id;
+                }
+            }
             $ugovor = UgovorPodizvodjac::create([
-                'plan_ugovaranja_id' => null,
+                'plan_ugovaranja_id' => $planIdFromOdobrena,
+                'odobrena_ponuda_file_id' => $odobrenaFileId,
                 'poslovni_partner_id' => $request->input('supplier_id'),
                 'google_file_id' => null,
                 'vrednost' => $request->input('vrednost') ?? 0,

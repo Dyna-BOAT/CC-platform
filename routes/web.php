@@ -60,6 +60,7 @@ Route::post('/google/auth/{project}', [GoogleAuthController::class, 'redirectTen
 // Plan Podugovaranja upload and tagging endpoints
 Route::post('projects/{project}/plan-podugovaranja/upload', [PlanPodugovaranjaController::class, 'upload'])->name('plan.podugovaranja.upload');
 Route::post('projects/{project}/plan-podugovaranja/tag', [PlanPodugovaranjaController::class, 'tag'])->name('plan.podugovaranja.tag');
+Route::post('projects/{project}/plan-podugovaranja/link-odobrena', [PlanPodugovaranjaController::class, 'linkOdobrenaPonuda'])->name('plan.podugovaranja.linkOdobrena');
 
 // Azuriranje ugovaranja UI
 Route::get('projects/{project}/azuriranje-ugovaranja', [PlanPodugovaranjaController::class, 'index'])->name('plan.podugovaranja.index');

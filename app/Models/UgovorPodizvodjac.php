@@ -11,6 +11,7 @@ class UgovorPodizvodjac extends Model
 
     protected $fillable = [
         'plan_ugovaranja_id',
+        'odobrena_ponuda_file_id',
         'poslovni_partner_id',
         'google_file_id',
         'vrednost',
@@ -37,11 +38,18 @@ class UgovorPodizvodjac extends Model
         'depozit' => 'boolean',
     ];
 
-    public function planUgovaranja() {
+    public function planUgovaranja()
+    {
         return $this->belongsTo(PlanUgovaranja::class);
     }
 
-    public function partner() {
+    /** Veza 1:1 sa dokumentom odobrene ponude (plan_ugovaranja_files, type=odobrena_ponuda). */
+    public function odobrenaPonudaFile()
+    {
+        return $this->belongsTo(PlanUgovaranjaFile::class, 'odobrena_ponuda_file_id');
+    }
+
+    public function partner()
         return $this->belongsTo(PoslovniPartner::class, 'poslovni_partner_id');
     }
 

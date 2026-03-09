@@ -62,20 +62,16 @@
                                     <strong>Ugovor</strong> — {{ optional($d->partner)->naziv ?? 'Kooperant #' . ($d->poslovni_partner_id ?? '-') }}<br>
                                     <small class="text-muted">{{ $d->created_at->format('d.m.Y H:i') }}</small>
                                 </div>
-                                <div class="d-flex flex-wrap gap-2 align-items-center">
-                                    @if($d->google_file_id)
-                                        <a href="https://drive.google.com/file/d/{{ $d->google_file_id }}/view" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary" title="Ugovor na Drive">Ugovor (Drive)</a>
-                                    @else
-                                        @php
-                                            $planFile = null;
-                                            if ($d->plan_ugovaranja_id) {
-                                                $plan = \App\Models\PlanUgovaranja::find($d->plan_ugovaranja_id);
-                                                $planFile = $plan ? $plan->files()->where('type', 'ugovor')->latest()->first() : null;
-                                            }
-                                        @endphp
-                                        @if($planFile)
-                                            <a href="{{ Storage::disk('public')->url($planFile->filename) }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary">Pogledaj ugovor</a>
-                                        @endif
+                                <div class="d-flex gap-2">
+                                    @php
+                                        $planFile = null;
+                                        if ($d->plan_ugovaranja_id) {
+                                            $plan = \App\Models\PlanUgovaranja::find($d->plan_ugovaranja_id);
+                                            $planFile = $plan ? $plan->files()->where('type', 'ugovor')->latest()->first() : null;
+                                        }
+                                    @endphp
+                                    @if($planFile)
+                                        <a href="{{ Storage::disk($planFile->filename ? 'public' : 'public')->url($planFile->filename) }}" target="_blank" class="btn btn-sm btn-outline-secondary">Pogledaj ugovor</a>
                                     @endif
                                     @if($d->aneksi && $d->aneksi->count())
                                         <div class="btn-group">
@@ -129,6 +125,53 @@
 <script>
 document.addEventListener('DOMContentLoaded', function(){
     let selectedDocId = null;
+    let selectedOdobrenaFileId = null;
+
+    // 1) Odobrena ponuda — izbor dokumenta i čuvanje veze sa stavkama dinamike
+    document.querySelectorAll('.btn-select-odobrena').forEach(function(b){
+        b.addEventListener('click', function(){
+            selectedOdobrenaFileId = this.dataset.id;
+            document.querySelectorAll('.btn-select-odobrena').forEach(x => x.classList.remove('btn-primary'));
+            this.classList.add('btn-primary');
+            var msg = document.getElementById('odobrenaSelectedMsg');
+            if (msg) msg.textContent = 'Izabran dokument (plan_id: ' + (this.dataset.planId || '-') + ')';
+            var btn = document.getElementById('linkOdobrenaBtn');
+            if (btn) btn.disabled = !selectedOdobrenaFileId;
+        });
+    });
+    var dinamikaSearchOdobrenaEl = document.getElementById('dinamikaSearchOdobrena');
+    if (dinamikaSearchOdobrenaEl) {
+        dinamikaSearchOdobrenaEl.addEventListener('input', function(){
+            var q = this.value.trim().toLowerCase();
+            document.querySelectorAll('.dinamika-row-odobrena').forEach(function(r){
+                var s = (r.dataset.s || ''); var o = (r.dataset.o || '');
+                r.style.display = (!q || s.indexOf(q) !== -1 || o.indexOf(q) !== -1) ? '' : 'none';
+            });
+        });
+    }
+    var linkOdobrenaBtn = document.getElementById('linkOdobrenaBtn');
+    if (linkOdobrenaBtn) {
+        linkOdobrenaBtn.addEventListener('click', async function(){
+            if (!selectedOdobrenaFileId) { alert('Izaberite dokument odobrene ponude.'); return; }
+            var checked = Array.from(document.querySelectorAll('.dinamika-checkbox-odobrena:checked')).map(function(c){ return c.value; });
+            if (checked.length === 0) { alert('Izaberite bar jednu stavku dinamike.'); return; }
+            var fd = new FormData();
+            fd.append('_token', document.querySelector('meta[name="csrf-token"]').getAttribute('content'));
+            fd.append('odobrena_file_id', selectedOdobrenaFileId);
+            checked.forEach(function(i){ fd.append('dinamika_ids[]', i); });
+            var msgEl = document.getElementById('linkOdobrenaMsg');
+            try {
+                if (msgEl) msgEl.textContent = 'Čuvanje...';
+                var res = await fetch('{{ route("plan.podugovaranja.linkOdobrena", [$project->id]) }}', { method: 'POST', body: fd, credentials: 'same-origin' });
+                if (!res.ok) throw new Error('Save failed');
+                if (msgEl) msgEl.textContent = 'Veza sačuvana';
+                setTimeout(function(){ location.reload(); }, 600);
+            } catch (e) {
+                console.error(e);
+                if (msgEl) msgEl.textContent = 'Greška pri čuvanju';
+            }
+        });
+    }
 
     // Kooperant: pretraga po nazivu, u formu se šalje id (supplier_id)
     var kooperantInput = document.getElementById('kooperant_search');

@@ -12,4 +12,10 @@ class PlanUgovaranjaFile extends Model
     {
         return $this->belongsTo(PlanUgovaranja::class, 'plan_ugovaranja_id');
     }
+
+    /** Veza 1:1: ovaj dokument odobrene ponude može imati najviše jedan ugovor podizvođač. */
+    public function ugovorPodizvodjac()
+    {
+        return $this->hasOne(UgovorPodizvodjac::class, 'odobrena_ponuda_file_id');
+    }
 }
