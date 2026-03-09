@@ -22,7 +22,10 @@ class PlanPodugovaranjaController extends Controller
             'project_id', $projectId)
             ->pluck('id')
             ->all();
-        $documents = UgovorPodizvodjac::whereIn('plan_ugovaranja_id', $planIds)->with('partner')->orderBy('created_at', 'desc')->get();
+        $documents = UgovorPodizvodjac::whereIn('plan_ugovaranja_id', $planIds)
+            ->with(['partner', 'aneksi', 'planUgovaranja'])
+            ->orderBy('created_at', 'desc')
+            ->get();
 
         // Fetch dinamika stavke using the canonical helper from PlanUgovaranjaController
         $dinamikaStavke = \App\Http\Controllers\PlanUgovaranjaController::fetchDinamikaForProject($projectId);
@@ -118,7 +121,13 @@ class PlanPodugovaranjaController extends Controller
             }
         }
 
-        return response()->json(['success' => true, 'document_id' => $created ? $created->id : null, 'path' => Storage::disk($disk)->url($path)]);
+        $docType = ($type === 'anex') ? 'anex' : 'ugovor';
+        return response()->json([
+            'success' => true,
+            'document_id' => $created ? $created->id : null,
+            'type' => $docType,
+            'path' => Storage::disk($disk)->url($path),
+        ]);
     }
 
     public function tag(Request $request, $projectId)

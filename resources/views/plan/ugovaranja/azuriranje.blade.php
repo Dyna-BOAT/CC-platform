@@ -149,7 +149,7 @@ document.addEventListener('DOMContentLoaded', function(){
     });
 
     document.getElementById('tagSelectedBtn').addEventListener('click', async function(){
-        if (!selectedDocId) { alert('Izaberite dokument ili upload-ujte novi'); return; }
+        if (!selectedDocId) { alert('Izaberite dokument (ugovor ili aneks) ili upload-ujte novi.'); return; }
         const checked = Array.from(document.querySelectorAll('.dinamika-checkbox:checked')).map(c=>c.value);
         const fd = new FormData(); fd.append('_token', document.querySelector('meta[name="csrf-token"]').getAttribute('content'));
         fd.append('document_id', selectedDocId);
