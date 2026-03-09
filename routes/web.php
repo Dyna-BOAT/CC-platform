@@ -46,7 +46,7 @@ use App\Http\NabavkeController as HttpNabavkeController;
 
 // Route::resource('projects', ProjectController::class);
 
-// Route::resource('tenders', TenderController::class);
+Route::resource('tenders', TenderController::class);
 
 //  Route::resource('lista-upita-ponuda', ListaPonudaController::class);
 
