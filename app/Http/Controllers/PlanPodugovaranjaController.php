@@ -303,7 +303,7 @@ class PlanPodugovaranjaController extends Controller
             'dinamika_ids.*' => 'integer|exists:dinamika_izvodjenjas,id',
         ]);
 
-        $file = PlanUgovaranjaFile::where('id', $request->odobrena_file_id')
+        $file = PlanUgovaranjaFile::where('id', $request->odobrena_file_id)
             ->where('type', 'odobrena_ponuda')
             ->with('plan')
             ->firstOrFail();
