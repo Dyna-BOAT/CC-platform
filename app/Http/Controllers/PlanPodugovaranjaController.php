@@ -23,7 +23,7 @@ class PlanPodugovaranjaController extends Controller
             ->pluck('id')
             ->all();
         $documents = UgovorPodizvodjac::whereIn('plan_ugovaranja_id', $planIds)
-            ->with(['partner', 'aneksi', 'planUgovaranja.grupaRadova'])
+            ->with(['partner', 'aneksi', 'planUgovaranja'])
             ->orderBy('created_at', 'desc')
             ->get();
 
@@ -161,39 +161,88 @@ class PlanPodugovaranjaController extends Controller
         }
 
         $raw = $request->input('document_id');
+        $dinamikaIds = $request->input('dinamika_ids');
+        $hasDocumentType = Schema::hasColumn('podugovaranja_dinamika', 'document_type');
 
         // parse prefixed id format 'u:123' (ugovor) or 'a:456' (anex)
-        $type = null; $id = null;
+        $docType = null;
+        $id = null;
         if (is_string($raw) && str_contains($raw, ':')) {
             [$prefix, $val] = explode(':', $raw, 2);
-            $type = $prefix;
-            $id = intval($val);
+            $docType = $prefix === 'a' ? 'anex' : 'ugovor';
+            $id = (int) $val;
         } elseif (is_numeric($raw)) {
-            $id = intval($raw);
+            $id = (int) $raw;
+            $docType = 'ugovor';
         }
 
-        if ($type === 'u' || $type === null) {
-            $ugovor = UgovorPodizvodjac::find($id);
-            if ($ugovor) {
-                DB::table('podugovaranja_dinamika')->where('document_id', $ugovor->id)->delete();
-                foreach ($request->input('dinamika_ids') as $dinId) {
-                    DB::table('podugovaranja_dinamika')->insert(['document_id' => $ugovor->id, 'dinamika_stavka_id' => $dinId]);
-                }
-                return response()->json(['success' => true]);
-            }
-        }
-
-        if ($type === 'a' || $type === null) {
+        $ugovor = null;
+        $documentId = $id;
+        if ($docType === 'anex') {
             $anex = AnexUgovorPodizvodjac::find($id);
-            if ($anex) {
-                DB::table('podugovaranja_dinamika')->where('document_id', $anex->id)->delete();
-                foreach ($request->input('dinamika_ids') as $dinId) {
-                    DB::table('podugovaranja_dinamika')->insert(['document_id' => $anex->id, 'dinamika_stavka_id' => $dinId]);
+            if (!$anex) {
+                return response()->json(['error' => 'Document not found'], 404);
+            }
+            $ugovor = $anex->ugovor ?? UgovorPodizvodjac::find($anex->ugovor_podizvodjac_id);
+        } else {
+            $ugovor = UgovorPodizvodjac::find($id);
+        }
+        if (!$ugovor) {
+            return response()->json(['error' => 'Document not found'], 404);
+        }
+
+        // Ako ugovor nema plan_ugovaranja_id, na osnovu izabranih stavki dinamike pronađi ili kreiraj plan
+        if (!$ugovor->plan_ugovaranja_id && !empty($dinamikaIds)) {
+            $stavke = DinamikaIzvodjenja::whereIn('id', $dinamikaIds)
+                ->where('project_id', $projectId)
+                ->get();
+            $plan = null;
+            foreach ($stavke as $s) {
+                if ($s->plan_ugovaranja_id) {
+                    $existing = PlanUgovaranja::where('id', $s->plan_ugovaranja_id)->where('project_id', $projectId)->first();
+                    if ($existing) {
+                        $plan = $existing;
+                        break;
+                    }
                 }
-                return response()->json(['success' => true]);
+            }
+            if (!$plan) {
+                $sifra = $stavke->map(fn ($s) => trim((string)($s->sifra_ugovaranja ?? '')))->filter()->first();
+                if ($sifra !== null && $sifra !== '') {
+                    $plan = PlanUgovaranja::where('project_id', $projectId)->where('sifra_ugovaranja', $sifra)->first();
+                    if (!$plan) {
+                        $plan = PlanUgovaranja::createIfHasSifra([
+                            'project_id' => $projectId,
+                            'sifra_ugovaranja' => $sifra,
+                        ]);
+                    }
+                }
+            }
+            if ($plan) {
+                $ugovor->update(['plan_ugovaranja_id' => $plan->id]);
             }
         }
 
-        return response()->json(['error' => 'Document not found'], 404);
+        // Obriši stare veze za ovaj dokument
+        $q = DB::table('podugovaranja_dinamika')->where('document_id', $documentId);
+        if ($hasDocumentType) {
+            $q->where('document_type', $docType ?? 'ugovor');
+        }
+        $q->delete();
+
+        // Ubaci nove veze
+        $rows = [];
+        foreach ($dinamikaIds as $dinId) {
+            $row = ['document_id' => $documentId, 'dinamika_stavka_id' => $dinId];
+            if ($hasDocumentType) {
+                $row['document_type'] = $docType ?? 'ugovor';
+            }
+            $rows[] = $row;
+        }
+        if (!empty($rows)) {
+            DB::table('podugovaranja_dinamika')->insert($rows);
+        }
+
+        return response()->json(['success' => true]);
     }
 }

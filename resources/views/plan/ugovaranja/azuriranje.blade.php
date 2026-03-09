@@ -62,16 +62,20 @@
                                     <strong>Ugovor</strong> — {{ optional($d->partner)->naziv ?? 'Kooperant #' . ($d->poslovni_partner_id ?? '-') }}<br>
                                     <small class="text-muted">{{ $d->created_at->format('d.m.Y H:i') }}</small>
                                 </div>
-                                <div class="d-flex gap-2">
-                                    @php
-                                        $planFile = null;
-                                        if ($d->plan_ugovaranja_id) {
-                                            $plan = \App\Models\PlanUgovaranja::find($d->plan_ugovaranja_id);
-                                            $planFile = $plan ? $plan->files()->where('type', 'ugovor')->latest()->first() : null;
-                                        }
-                                    @endphp
-                                    @if($planFile)
-                                        <a href="{{ Storage::disk($planFile->filename ? 'public' : 'public')->url($planFile->filename) }}" target="_blank" class="btn btn-sm btn-outline-secondary">Pogledaj ugovor</a>
+                                <div class="d-flex flex-wrap gap-2 align-items-center">
+                                    @if($d->google_file_id)
+                                        <a href="https://drive.google.com/file/d/{{ $d->google_file_id }}/view" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary" title="Ugovor na Drive">Ugovor (Drive)</a>
+                                    @else
+                                        @php
+                                            $planFile = null;
+                                            if ($d->plan_ugovaranja_id) {
+                                                $plan = \App\Models\PlanUgovaranja::find($d->plan_ugovaranja_id);
+                                                $planFile = $plan ? $plan->files()->where('type', 'ugovor')->latest()->first() : null;
+                                            }
+                                        @endphp
+                                        @if($planFile)
+                                            <a href="{{ Storage::disk('public')->url($planFile->filename) }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary">Pogledaj ugovor</a>
+                                        @endif
                                     @endif
                                     @if($d->aneksi && $d->aneksi->count())
                                         <div class="btn-group">
@@ -223,7 +227,6 @@ document.addEventListener('DOMContentLoaded', function(){
             document.getElementById('tagMsg').textContent = 'Greška pri čuvanju tagova';
         }
     });
-    }
 });
 </script>
 @endpush
