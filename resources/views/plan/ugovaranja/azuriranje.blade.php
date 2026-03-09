@@ -3,9 +3,12 @@
 
 @section('content')
 <div class="container py-4">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h4>Ažuriranje ugovaranja — {{ $project->name }}</h4>
-        <a href="{{ route('projects.show', $project->id) }}" class="btn btn-sm btn-secondary">Nazad na projekat</a>
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <h4 class="mb-0">Ažuriranje ugovaranja — {{ $project->name }}</h4>
+        <div class="d-flex gap-2">
+            <a href="{{ route('plan.odobrena-ponuda.index', $project->id) }}" class="btn btn-sm btn-outline-primary">Odobrena ponuda i dinamika</a>
+            <a href="{{ route('projects.show', $project->id) }}" class="btn btn-sm btn-secondary">Nazad na projekat</a>
+        </div>
     </div>
 
     <div class="row">

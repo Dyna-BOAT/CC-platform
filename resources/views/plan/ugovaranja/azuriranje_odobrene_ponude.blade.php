@@ -1,0 +1,124 @@
+@extends('layouts.app')
+@include('layouts.navigation')
+
+@section('content')
+<div class="container py-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h4>Ažuriranje odobrene ponude i dinamike izvođenja — {{ $project->name }}</h4>
+        <div class="d-flex gap-2">
+            <a href="{{ route('dinamika.manage', $project->id) }}" class="btn btn-sm btn-outline-secondary" target="_blank" rel="noopener noreferrer">Dinamika izvođenja (dodaj stavke)</a>
+            <a href="{{ route('plan.podugovaranja.index', $project->id) }}" class="btn btn-sm btn-outline-primary">Ažuriranje ugovaranja</a>
+            <a href="{{ route('projects.show', $project->id) }}" class="btn btn-sm btn-secondary">Nazad na projekat</a>
+        </div>
+    </div>
+    <p class="text-muted small mb-3">Pri uploadu odobrene ponude obavezno izaberite stavku plana ugovaranja i bar jednu stavku iz dinamike izvođenja. Ako vam nedostaju stavke u dinamici, otvorite <strong>Dinamika izvođenja</strong> i dodajte ih.</p>
+
+    <div class="row">
+        <div class="col-lg-5">
+            <div class="card mb-4">
+                <div class="card-body">
+                    <h5 class="card-title">Upload odobrene ponude</h5>
+                    <form id="uploadOdobrenaForm" enctype="multipart/form-data" action="{{ route('plan.odobrena-ponuda.upload', $project->id) }}" method="post">
+                        @csrf
+                        <div class="mb-3">
+                            <label class="form-label">Stavka plana ugovaranja <span class="text-danger">*</span></label>
+                            <select name="plan_id" id="plan_id" class="form-select" required>
+                                <option value="">— Izaberite stavku plana —</option>
+                                @foreach($planStavke as $ps)
+                                    <option value="{{ $ps->id }}">{{ $ps->sifra_ugovaranja ?? $ps->id }} — {{ optional($ps->grupaRadova)->naziv ?? optional($ps->grupaRadova)->sifra ?? 'Plan #' . $ps->id }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Datoteka odobrene ponude <span class="text-danger">*</span></label>
+                            <input type="file" name="file" class="form-control" required accept=".pdf,.doc,.docx,.xls,.xlsx,image/*" />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Stavke iz dinamike izvođenja <span class="text-danger">*</span></label>
+                            <p class="small text-muted">Obavezno izaberite bar jednu stavku. One će biti povezane sa ovom odobrenom ponudom i stavkom plana.</p>
+                            <input type="text" id="dinamikaSearch" class="form-control form-control-sm mb-2" placeholder="Pretraži po šifri ili opisu..." />
+                            <div style="max-height:320px; overflow:auto; border:1px solid #dee2e6; padding:8px; border-radius:6px;">
+                                @foreach($dinamikaStavke as $ds)
+                                    <div class="form-check dinamika-row" data-s="{{ strtolower($ds->sifra_ugovaranja ?? $ds->sifra ?? '') }}" data-o="{{ strtolower($ds->opis_radova ?? '') }}">
+                                        <input class="form-check-input dinamika-cb" type="checkbox" name="dinamika_ids[]" value="{{ $ds->id }}" id="d_{{ $ds->id }}">
+                                        <label class="form-check-label small" for="d_{{ $ds->id }}">{{ $ds->sifra_ugovaranja ?? $ds->sifra ?? '-' }} — {{ Str::limit($ds->opis_radova, 80) }}</label>
+                                    </div>
+                                @endforeach
+                            </div>
+                            <p id="dinamikaCount" class="small text-muted mt-1">Izabrano: 0 stavki (potrebna bar 1)</p>
+                        </div>
+                        <button type="submit" id="submitBtn" class="btn btn-primary" disabled>Upload i poveži sa dinamikom</button>
+                        <span id="uploadMsg" class="ms-2 text-muted small"></span>
+                    </form>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-7">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">Postojeće odobrene ponude</h5>
+                    @if($odobrenaFiles->count())
+                        <ul class="list-group list-group-flush">
+                            @foreach($odobrenaFiles as $of)
+                                <li class="list-group-item d-flex justify-content-between align-items-start flex-wrap">
+                                    <div>
+                                        <strong>{{ optional($of->plan)->sifra_ugovaranja ?? 'Plan #'.$of->plan_ugovaranja_id }}</strong>
+                                        — {{ $of->filename ? basename($of->filename) : 'Dokument' }}
+                                        @if(isset($linkedDinamikaByFile[$of->id]) && count($linkedDinamikaByFile[$of->id]))
+                                            <br><small class="text-muted">{{ count($linkedDinamikaByFile[$of->id]) }} stavki dinamike povezano</small>
+                                        @endif
+                                    </div>
+                                    @if($of->filename && Storage::disk('public')->exists($of->filename))
+                                        <a href="{{ Storage::disk('public')->url($of->filename) }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary">Pogledaj</a>
+                                    @endif
+                                </li>
+                            @endforeach
+                        </ul>
+                    @else
+                        <p class="text-muted mb-0">Nema uploadovanih odobrenih ponuda. Koristite formu levo da dodate prvu.</p>
+                    @endif
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function(){
+    var form = document.getElementById('uploadOdobrenaForm');
+    var submitBtn = document.getElementById('submitBtn');
+    var countEl = document.getElementById('dinamikaCount');
+    var checkboxes = document.querySelectorAll('.dinamika-cb');
+
+    function updateCount(){
+        var n = document.querySelectorAll('.dinamika-cb:checked').length;
+        if (countEl) countEl.textContent = 'Izabrano: ' + n + ' stavki' + (n < 1 ? ' (potrebna bar 1)' : '');
+        if (submitBtn) submitBtn.disabled = n < 1;
+    }
+    checkboxes.forEach(function(cb){ cb.addEventListener('change', updateCount); });
+    updateCount();
+
+    document.getElementById('dinamikaSearch').addEventListener('input', function(){
+        var q = this.value.trim().toLowerCase();
+        document.querySelectorAll('.dinamika-row').forEach(function(r){
+            var s = (r.dataset.s || ''); var o = (r.dataset.o || '');
+            r.style.display = (!q || s.indexOf(q) !== -1 || o.indexOf(q) !== -1) ? '' : 'none';
+        });
+    });
+
+    form.addEventListener('submit', function(e){
+        e.preventDefault();
+        var fd = new FormData(form);
+        var msg = document.getElementById('uploadMsg');
+        if (msg) msg.textContent = 'Upload...';
+        if (submitBtn) submitBtn.disabled = true;
+        fetch(form.action, { method: 'POST', body: fd, credentials: 'same-origin' })
+            .then(function(r){ if (!r.ok) throw new Error('Upload failed'); return r; })
+            .then(function(){ if (msg) msg.textContent = 'Uspešno.'; window.location.reload(); })
+            .catch(function(err){ console.error(err); if (msg) msg.textContent = 'Greška.'; if (submitBtn) submitBtn.disabled = false; updateCount(); });
+    });
+});
+</script>
+@endpush
+@endsection

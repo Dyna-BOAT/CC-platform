@@ -254,4 +254,86 @@ class PlanPodugovaranjaController extends Controller
 
         return response()->json(['success' => true]);
     }
+
+    /**
+     * Panel za ažuriranje odobrene ponude i dinamike izvođenja.
+     * Upload odobrene ponude sa obaveznim izborom stavki iz dinamike (ili kreiranjem novih).
+     */
+    public function indexOdobrenaPonuda(Request $request, $projectId)
+    {
+        $project = Project::findOrFail($projectId);
+        $planIds = PlanUgovaranja::where('project_id', $projectId)->pluck('id')->all();
+        $planStavke = PlanUgovaranja::where('project_id', $projectId)->with('grupaRadova')->orderBy('sifra_ugovaranja')->get();
+        $dinamikaStavke = \App\Http\Controllers\PlanUgovaranjaController::fetchDinamikaForProject($projectId);
+
+        $odobrenaFiles = PlanUgovaranjaFile::where('type', 'odobrena_ponuda')
+            ->whereIn('plan_ugovaranja_id', $planIds)
+            ->with('plan:id,project_id,sifra_ugovaranja')
+            ->orderBy('id', 'desc')
+            ->get();
+
+        $linkedDinamikaByFile = [];
+        if (Schema::hasTable('odobrena_ponuda_dinamika')) {
+            foreach ($odobrenaFiles as $of) {
+                $ids = DB::table('odobrena_ponuda_dinamika')
+                    ->where('plan_ugovaranja_file_id', $of->id)
+                    ->pluck('dinamika_stavka_id')
+                    ->all();
+                $linkedDinamikaByFile[$of->id] = $ids;
+            }
+        }
+
+        return view('plan.ugovaranja.azuriranje_odobrene_ponude', compact(
+            'project', 'planStavke', 'dinamikaStavke', 'odobrenaFiles', 'linkedDinamikaByFile'
+        ));
+    }
+
+    /**
+     * Upload odobrene ponude sa obaveznim plan_id i obaveznim izborom stavki dinamike.
+     */
+    public function uploadOdobrenaPonuda(Request $request, $projectId)
+    {
+        $request->validate([
+            'plan_id' => 'required|integer|exists:plan_ugovaranjas,id',
+            'file' => 'required|file|max:10240',
+            'dinamika_ids' => 'required|array|min:1',
+            'dinamika_ids.*' => 'integer|exists:dinamika_izvodjenjas,id',
+        ]);
+
+        $plan = PlanUgovaranja::where('id', $request->plan_id)->where('project_id', $projectId)->firstOrFail();
+        $file = $request->file('file');
+        $disk = 'public';
+        $path = $file->store("odobrene-ponude/{$projectId}", $disk);
+
+        $planFile = PlanUgovaranjaFile::create([
+            'plan_ugovaranja_id' => $plan->id,
+            'type' => 'odobrena_ponuda',
+            'filename' => $path,
+            'google_file_id' => null,
+        ]);
+
+        $dinamikaIds = $request->input('dinamika_ids');
+
+        DinamikaIzvodjenja::where('project_id', $projectId)
+            ->whereIn('id', $dinamikaIds)
+            ->update(['plan_ugovaranja_id' => $plan->id]);
+
+        if (Schema::hasTable('odobrena_ponuda_dinamika')) {
+            $rows = [];
+            foreach ($dinamikaIds as $dinId) {
+                $rows[] = [
+                    'plan_ugovaranja_file_id' => $planFile->id,
+                    'dinamika_stavka_id' => $dinId,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ];
+            }
+            DB::table('odobrena_ponuda_dinamika')->insert($rows);
+        }
+
+        if ($request->wantsJson()) {
+            return response()->json(['success' => true, 'file_id' => $planFile->id]);
+        }
+        return redirect()->route('plan.odobrena-ponuda.index', $projectId)->with('success', 'Odobrena ponuda je uploadovana i povezana sa stavkama dinamike.');
+    }
 }

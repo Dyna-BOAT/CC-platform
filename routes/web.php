@@ -65,6 +65,10 @@ Route::post('projects/{project}/plan-podugovaranja/link-odobrena', [PlanPodugova
 // Azuriranje ugovaranja UI
 Route::get('projects/{project}/azuriranje-ugovaranja', [PlanPodugovaranjaController::class, 'index'])->name('plan.podugovaranja.index');
 
+// Panel: ažuriranje odobrene ponude i dinamike (upload + obavezan izbor stavki dinamike)
+Route::get('projects/{project}/azuriranje-odobrene-ponude', [PlanPodugovaranjaController::class, 'indexOdobrenaPonuda'])->name('plan.odobrena-ponuda.index');
+Route::post('projects/{project}/azuriranje-odobrene-ponude/upload', [PlanPodugovaranjaController::class, 'uploadOdobrenaPonuda'])->name('plan.odobrena-ponuda.upload');
+
 // Route::get('/google/callback/', [GoogleAuthController::class, 'callback'])->name('google.callback');
 
 // Route::get('/google/redirect/{project}', [GoogleAuthController::class, 'redirect'])

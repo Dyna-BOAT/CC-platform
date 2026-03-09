@@ -74,6 +74,12 @@
                     <a href="{{ route('plan-ugovaranja-projekta', $project) }}" 
                     class="btn btn-outline-dark btn-sm">
                         <small>Plan (pod)ugovaranja</small></a>
+                    <a href="{{ route('plan.odobrena-ponuda.index', $project->id) }}" class="btn btn-outline-primary btn-sm">
+                        <small>Ažuriranje ponuda</small>
+                    </a>
+                    <a href="{{ route('plan.podugovaranja.index', $project->id) }}" class="btn btn-outline-primary btn-sm">
+                        <small>Ažuriranje podugovaranja</small>
+                    </a>
                     @endif
                     <!-- Ulazne i Izlazne Situacije - za Admin, Direktor, Izvršni, Operativni, Rukovodioci i Koordinatori -->
                     @if(auth()->user()->hasAnyRole([
