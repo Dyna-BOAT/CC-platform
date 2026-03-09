@@ -241,7 +241,7 @@
                     </div>
                 </div>
                         <!-- Tag Dinamika Modal -->
-                        <div class="modal fade" id="tagDinamikaModal{{ $item->id }}" tabindex="-1" aria-hidden="true">
+                        <!-- <div class="modal fade" id="tagDinamikaModal{{ $item->id }}" tabindex="-1" aria-hidden="true">
                             <div class="modal-dialog modal-lg modal-dialog-centered">
                                 <div class="modal-content">
                                     <div class="modal-header">
@@ -290,7 +290,7 @@
                                     </div>
                                 </div>
                             </div>
-                        </div>
+                        </div> -->
 
                 <div class="col-12">
                     <label class="form-label"><small>Uputstvo za upravljanje (otpad)</small></label>

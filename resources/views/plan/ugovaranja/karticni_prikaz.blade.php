@@ -185,8 +185,8 @@
                                                     <div class="mb-2">
                                                         <label class="form-label mb-1"><small>Vrednost ponude</small></label>
                                                         <select name="currency_ponuda" class="form-select form-select-sm mb-1" style="width:120px;">
-                                                            <option value="RSD" {{ $item->ponuda_currency == 'RSD' ? 'selected' : '' }}>RSD</option>
                                                             <option value="EUR" {{ $item->ponuda_currency == 'EUR' ? 'selected' : '' }}>EUR</option>
+                                                            <option value="RSD" {{ $item->ponuda_currency == 'RSD' ? 'selected' : '' }}>RSD</option>
                                                         </select>
                                                         <input type="number" step="0.01" name="value" class="form-control form-control-sm" placeholder="npr. 1500000.00" value="{{ $item->vrednost_radova }}">
                                                     </div>
@@ -261,8 +261,8 @@
                                                                                 @csrf
                                                                                 @method('PATCH')
                                                                                 <select name="currency" class="form-select form-select-sm me-2" style="width:120px;">
-                                                                                    <option value="RSD" {{ $file->currency === 'RSD' ? 'selected' : '' }}>RSD</option>
                                                                                     <option value="EUR" {{ $file->currency === 'EUR' ? 'selected' : '' }}>EUR</option>
+                                                                                    <option value="RSD" {{ $file->currency === 'RSD' ? 'selected' : '' }}>RSD</option>
                                                                                 </select>
                                                                                 <button type="submit" class="btn btn-sm btn-outline-primary">Sačuvaj</button>
                                                                             </form>
@@ -290,8 +290,8 @@
                                                         <div class="mb-2">
                                                             <label class="form-label mb-1"><small>Vrednost odobrene ponude</small></label>
                                                             <select name="currency_ponuda" class="form-select form-select-sm mb-1" style="width:120px;">
-                                                                <option value="RSD" {{ $item->ponuda_currency == 'RSD' ? 'selected' : '' }}>RSD</option>
                                                                 <option value="EUR" {{ $item->ponuda_currency == 'EUR' ? 'selected' : '' }}>EUR</option>
+                                                                <option value="RSD" {{ $item->ponuda_currency == 'RSD' ? 'selected' : '' }}>RSD</option>
                                                             </select>
                                                             <input type="number" step="0.01" name="value" class="form-control form-control-sm" placeholder="npr. 1500000.00" value="{{ $item->vrednost_radova }}">
                                                         </div>
