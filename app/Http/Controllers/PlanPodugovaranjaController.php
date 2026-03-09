@@ -274,6 +274,10 @@ class PlanPodugovaranjaController extends Controller
 
         $linkedDinamikaByFile = [];
         $linkedDinamikaDetailsByFile = [];
+        foreach ($odobrenaFiles as $of) {
+            $linkedDinamikaByFile[$of->id] = [];
+            $linkedDinamikaDetailsByFile[$of->id] = collect();
+        }
         if (Schema::hasTable('odobrena_ponuda_dinamika')) {
             foreach ($odobrenaFiles as $of) {
                 $ids = DB::table('odobrena_ponuda_dinamika')

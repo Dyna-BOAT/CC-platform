@@ -59,16 +59,30 @@
                     @if($odobrenaFiles->count())
                         <ul class="list-group list-group-flush">
                             @foreach($odobrenaFiles as $of)
-                                <li class="list-group-item d-flex justify-content-between align-items-start flex-wrap">
-                                    <div>
-                                        <strong>{{ optional($of->plan)->sifra_ugovaranja ?? 'Plan #'.$of->plan_ugovaranja_id }}</strong>
-                                        — {{ $of->filename ? basename($of->filename) : 'Dokument' }}
-                                        @if(isset($linkedDinamikaByFile[$of->id]) && count($linkedDinamikaByFile[$of->id]))
-                                            <br><small class="text-muted">{{ count($linkedDinamikaByFile[$of->id]) }} stavki dinamike povezano</small>
-                                        @endif
+                                <li class="list-group-item">
+                                    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+                                        <div class="flex-grow-1">
+                                            <strong>{{ optional($of->plan)->sifra_ugovaranja ?? 'Plan #'.$of->plan_ugovaranja_id }}</strong>
+                                            — {{ $of->filename ? basename($of->filename) : 'Dokument' }}
+                                            @if(isset($linkedDinamikaDetailsByFile[$of->id]) && $linkedDinamikaDetailsByFile[$of->id]->count())
+                                                <br><small class="text-muted">{{ $linkedDinamikaDetailsByFile[$of->id]->count() }} stavki dinamike</small>
+                                            @else
+                                                <br><small class="text-warning">Nema povezanih stavki — dodajte izborom ispod.</small>
+                                            @endif
+                                        </div>
+                                        <div class="d-flex gap-1">
+                                            <button type="button" class="btn btn-sm btn-outline-primary btn-edit-odobrena" data-file-id="{{ $of->id }}" data-linked-ids="{{ isset($linkedDinamikaByFile[$of->id]) ? implode(',', $linkedDinamikaByFile[$of->id]) : '' }}" data-label="{{ optional($of->plan)->sifra_ugovaranja ?? 'Plan #'.$of->plan_ugovaranja_id }} — {{ basename($of->filename ?? '') }}">Izmeni / Dodaj stavke</button>
+                                            @if($of->filename && Storage::disk('public')->exists($of->filename))
+                                                <a href="{{ Storage::disk('public')->url($of->filename) }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary">Pogledaj</a>
+                                            @endif
+                                        </div>
                                     </div>
-                                    @if($of->filename && Storage::disk('public')->exists($of->filename))
-                                        <a href="{{ Storage::disk('public')->url($of->filename) }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary">Pogledaj</a>
+                                    @if(isset($linkedDinamikaDetailsByFile[$of->id]) && $linkedDinamikaDetailsByFile[$of->id]->count())
+                                        <ul class="small text-muted mt-2 mb-0 ps-3">
+                                            @foreach($linkedDinamikaDetailsByFile[$of->id] as $ds)
+                                                <li>{{ $ds->sifra_ugovaranja ?? $ds->sifra ?? '-' }} — {{ Str::limit($ds->opis_radova, 60) }}</li>
+                                            @endforeach
+                                        </ul>
                                     @endif
                                 </li>
                             @endforeach
@@ -77,6 +91,40 @@
                         <p class="text-muted mb-0">Nema uploadovanih odobrenih ponuda. Koristite formu levo da dodate prvu.</p>
                     @endif
                 </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Izmeni / dodaj stavke dinamike za odobrenu ponudu -->
+<div class="modal fade" id="editOdobrenaLinksModal" tabindex="-1" aria-labelledby="editOdobrenaLinksModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="editOdobrenaLinksModalLabel">Izmeni veze sa stavkama dinamike</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted" id="editModalDocLabel">—</p>
+                <input type="hidden" name="odobrena_file_id" id="editOdobrenaFileId" value="">
+                <div class="mb-2">
+                    <input type="text" id="editDinamikaSearch" class="form-control form-control-sm" placeholder="Pretraži stavke dinamike..." />
+                </div>
+                <div style="max-height:320px; overflow:auto; border:1px solid #dee2e6; padding:8px; border-radius:6px;">
+                    <div id="editDinamikaList">
+                        @foreach($dinamikaStavke as $ds)
+                            <div class="form-check edit-dinamika-row" data-s="{{ strtolower($ds->sifra_ugovaranja ?? $ds->sifra ?? '') }}" data-o="{{ strtolower($ds->opis_radova ?? '') }}">
+                                <input class="form-check-input edit-dinamika-cb" type="checkbox" value="{{ $ds->id }}" id="edit_d_{{ $ds->id }}">
+                                <label class="form-check-label small" for="edit_d_{{ $ds->id }}">{{ $ds->sifra_ugovaranja ?? $ds->sifra ?? '-' }} — {{ Str::limit($ds->opis_radova, 70) }}</label>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+                <p id="editDinamikaCount" class="small text-muted mt-1">Izabrano: 0 stavki (potrebna bar 1)</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Otkaži</button>
+                <button type="button" id="editOdobrenaSaveBtn" class="btn btn-primary" disabled>Sačuvaj veze</button>
             </div>
         </div>
     </div>
