@@ -213,32 +213,78 @@
 
     <hr>
 
-    <h5>Ugovori kao Kooperant</h5>
-    @if($partner->ugovoriKooperant->count())
-    <table class="table table-sm table-bordered">
-        <thead>
-            <tr>
-                <th>ID</th>
-                <th>Projekt</th>
-                <th>Početak radova</th>
-                <th>Kraj radova</th>
-                <th>Vrednost radova</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach($partner->ugovoriKooperant as $plan)
-            <tr>
-                <td>{{ $plan->id }}</td>
-                <td>{{ $plan->planUgovaranja->project->name ?? '-' }}</td>
-                <td>{{ $plan->planUgovaranja->pocetak_ir ?? '-' }}</td>
-                <td>{{ $plan->planUgovaranja->kraj_ir ?? '-' }}</td>
-                <td>{{ number_format($plan->vrednost_radova ?? 0, 2, ',', '.') }}</td>
-            </tr>
-            @endforeach
-        </tbody>
-    </table>
+    <h5>Ugovori i aneksi kao Kooperant (podizvođač)</h5>
+    @if($ugovoriKooperanta->count())
+    <p class="text-muted small">Svi ugovori i aneksi (AnexUgovorPodizvodjac) vezani za ovog poslovnog partnera.</p>
+    <div class="table-responsive">
+        <table class="table table-sm table-bordered align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>Ugovor / Plan</th>
+                    <th>Projekat</th>
+                    <th>Šifra / grupa</th>
+                    <th>Period</th>
+                    <th>Vrednost</th>
+                    <th>Dokument</th>
+                    <th>Aneksi</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach($ugovoriKooperanta as $ugovor)
+                <tr>
+                    <td>
+                        <span class="fw-semibold">Ugovor #{{ $ugovor->id }}</span>
+                        <br><small class="text-muted">{{ $ugovor->created_at->format('d.m.Y H:i') }}</small>
+                    </td>
+                    <td>
+                        @if($ugovor->planUgovaranja && $ugovor->planUgovaranja->project)
+                            <a href="{{ route('projects.show', $ugovor->planUgovaranja->project->id) }}" class="text-decoration-none">{{ $ugovor->planUgovaranja->project->name }}</a>
+                        @else
+                            <span class="text-muted">—</span>
+                        @endif
+                    </td>
+                    <td>
+                        @if($ugovor->planUgovaranja)
+                            {{ $ugovor->planUgovaranja->sifra_ugovaranja ?? optional($ugovor->planUgovaranja->grupaRadova)->naziv ?? 'Plan #' . $ugovor->planUgovaranja->id }}
+                        @else
+                            <span class="text-muted">—</span>
+                        @endif
+                    </td>
+                    <td>
+                        @if($ugovor->planUgovaranja)
+                            {{ $ugovor->planUgovaranja->pocetak_ir ? \Carbon\Carbon::parse($ugovor->planUgovaranja->pocetak_ir)->format('d.m.Y') : '—' }}
+                            /
+                            {{ $ugovor->planUgovaranja->kraj_ir ? \Carbon\Carbon::parse($ugovor->planUgovaranja->kraj_ir)->format('d.m.Y') : '—' }}
+                        @else
+                            —
+                        @endif
+                    </td>
+                    <td>{{ $ugovor->vrednost ? number_format($ugovor->vrednost, 2, ',', '.') : '—' }}</td>
+                    <td>
+                        @if($ugovor->google_file_id)
+                            <a href="https://drive.google.com/file/d/{{ $ugovor->google_file_id }}/view" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary" title="Otvori ugovor na Drive">📄 Ugovor</a>
+                        @else
+                            <span class="text-muted small">—</span>
+                        @endif
+                    </td>
+                    <td>
+                        @if($ugovor->aneksi && $ugovor->aneksi->count())
+                            <div class="d-flex flex-column gap-1">
+                                @foreach($ugovor->aneksi as $anex)
+                                <a href="{{ Storage::disk($anex->storage_disk)->url($anex->path) }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary text-start" title="{{ $anex->original_name ?? 'Aneks' }}">📎 {{ Str::limit($anex->original_name ?? 'Aneks', 25) }}</a>
+                                @endforeach
+                            </div>
+                        @else
+                            <span class="text-muted small">—</span>
+                        @endif
+                    </td>
+                </tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
     @else
-    <p>Nema ugovora kao kooperant.</p>
+    <p class="text-muted">Nema ugovora ni aneksa kao kooperant. Ugovori i aneksi se dodaju u panelu „Ažuriranje ugovaranja” (po projektu).</p>
     @endif
 
     <hr>

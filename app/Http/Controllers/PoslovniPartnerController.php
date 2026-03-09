@@ -162,13 +162,15 @@ class PoslovniPartnerController extends Controller
             'kategorijeRadova.pozicijaRadova', 
             'kategorijeRadova.podpozicijaRadova',
             'planUgovaranja',
+            'ugovoriKooperant.planUgovaranja.grupaRadova',
             'ugovoriKooperant.planUgovaranja.project',
+            'ugovoriKooperant.aneksi',
             'kontakti'
         ]);
 
         $ponudeStats = $partner->ponudeStatistika();
         $ugovoreniPeriod = $partner->ugovoreniPeriod();
-        $ugovoriKooperanta = $partner->ugovoriKooperant()->with('planUgovaranja.project')->get();
+        $ugovoriKooperanta = $partner->ugovoriKooperant()->with(['planUgovaranja.project', 'planUgovaranja.grupaRadova', 'aneksi'])->orderBy('created_at', 'desc')->get();
 
         return view('partner.kartica', compact('partner', 'ponudeStats', 'ugovoreniPeriod', 'ugovoriKooperanta'));
     }

@@ -23,24 +23,42 @@ class PlanPodugovaranjaController extends Controller
             ->pluck('id')
             ->all();
         $documents = UgovorPodizvodjac::whereIn('plan_ugovaranja_id', $planIds)
-            ->with(['partner', 'aneksi', 'planUgovaranja'])
+            ->with(['partner', 'aneksi', 'planUgovaranja.grupaRadova'])
             ->orderBy('created_at', 'desc')
             ->get();
 
         // Fetch dinamika stavke using the canonical helper from PlanUgovaranjaController
         $dinamikaStavke = \App\Http\Controllers\PlanUgovaranjaController::fetchDinamikaForProject($projectId);
 
-        // exclude already linked dinamika stavke for this project's uploaded documents
+        // exclude already linked dinamika stavke (vezane za ugovore ili anekse ovog projekta)
         $linkedIds = [];
         if (Schema::hasTable('podugovaranja_dinamika')) {
-            $linkedIds = DB::table('podugovaranja_dinamika')
-                ->join('ugovor_podizvodjacs', 'podugovaranja_dinamika.document_id', '=', 'ugovor_podizvodjacs.id')
-                ->whereIn('ugovor_podizvodjacs.plan_ugovaranja_id', $planIds)
-                ->pluck('podugovaranja_dinamika.dinamika_stavka_id')
-                ->unique()
-                ->filter()
-                ->values()
-                ->all();
+            $ugovorIds = UgovorPodizvodjac::whereIn('plan_ugovaranja_id', $planIds)->pluck('id')->all();
+            $anexIds = AnexUgovorPodizvodjac::whereIn('ugovor_podizvodjac_id', $ugovorIds)->pluck('id')->all();
+
+            if (Schema::hasColumn('podugovaranja_dinamika', 'document_type')) {
+                $linkedIds = DB::table('podugovaranja_dinamika')
+                    ->where(function ($q) use ($ugovorIds, $anexIds) {
+                        $q->where(function ($q2) use ($ugovorIds) {
+                            $q2->where('document_type', 'ugovor')->whereIn('document_id', $ugovorIds);
+                        })->orWhere(function ($q2) use ($anexIds) {
+                            $q2->where('document_type', 'anex')->whereIn('document_id', $anexIds);
+                        });
+                    })
+                    ->pluck('dinamika_stavka_id')
+                    ->unique()
+                    ->values()
+                    ->all();
+            } else {
+                $linkedIds = DB::table('podugovaranja_dinamika')
+                    ->join('ugovor_podizvodjacs', 'podugovaranja_dinamika.document_id', '=', 'ugovor_podizvodjacs.id')
+                    ->whereIn('ugovor_podizvodjacs.plan_ugovaranja_id', $planIds)
+                    ->pluck('podugovaranja_dinamika.dinamika_stavka_id')
+                    ->unique()
+                    ->filter()
+                    ->values()
+                    ->all();
+            }
 
             if (!empty($linkedIds)) {
                 $dinamikaStavke = $dinamikaStavke->filter(function ($d) use ($linkedIds) {

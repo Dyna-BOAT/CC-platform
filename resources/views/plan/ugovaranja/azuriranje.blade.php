@@ -24,8 +24,22 @@
                             </select>
                         </div>
                         <div class="mb-2">
+                            <label class="form-label">Stavka plana ugovaranja (opciono)</label>
+                            <select name="plan_id" id="plan_id" class="form-select">
+                                <option value="">— Nije izabrano —</option>
+                                @isset($planStavke)
+                                    @foreach($planStavke as $ps)
+                                        <option value="{{ $ps->id }}">{{ $ps->sifra_ugovaranja ?? $ps->id }} — {{ optional($ps->grupaRadova)->naziv ?? optional($ps->grupaRadova)->sifra ?? 'Plan #' . $ps->id }}</option>
+                                    @endforeach
+                                @endisset
+                            </select>
+                            <small class="text-muted">Povežite ugovor/aneks sa stavkom plana da se prikaže na karticnom prikazu.</small>
+                        </div>
+                        <div class="mb-2">
                             <label class="form-label">Kooperant / Dobavljač (opciono)</label>
-                            <input name="supplier_id" class="form-control" placeholder="ID kooperanta" />
+                            <input type="hidden" name="supplier_id" id="supplier_id" value="" />
+                            <input type="text" id="kooperant_search" class="form-control" placeholder="Pretraži po nazivu..." autocomplete="off" />
+                            <div id="kooperant_dropdown" class="list-group position-absolute w-100 shadow-sm" style="z-index: 1050; max-height: 220px; overflow-y: auto; display: none;"></div>
                         </div>
                         <div class="mb-2">
                             <label class="form-label">Datoteka</label>
@@ -209,6 +223,7 @@ document.addEventListener('DOMContentLoaded', function(){
             document.getElementById('tagMsg').textContent = 'Greška pri čuvanju tagova';
         }
     });
+    }
 });
 </script>
 @endpush
