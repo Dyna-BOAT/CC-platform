@@ -342,6 +342,7 @@ class PlanPodugovaranjaController extends Controller
 
     /**
      * Upload odobrene ponude sa obaveznim plan_id i obaveznim izborom stavki dinamike.
+     * Fajl se šalje na Google Drive (ako je projekat autorizovan), inače se čuva lokalno.
      */
     public function uploadOdobrenaPonuda(Request $request, $projectId)
     {
@@ -352,16 +353,34 @@ class PlanPodugovaranjaController extends Controller
             'dinamika_ids.*' => 'integer|exists:dinamika_izvodjenjas,id',
         ]);
 
+        $project = Project::findOrFail($projectId);
         $plan = PlanUgovaranja::where('id', $request->plan_id)->where('project_id', $projectId)->firstOrFail();
         $file = $request->file('file');
-        $disk = 'public';
-        $path = $file->store("odobrene-ponude/{$projectId}", $disk);
+        $originalName = $file->getClientOriginalName();
+        $googleFileId = null;
+
+        if ($project->google_refresh_token) {
+            try {
+                $googleAuth = new GoogleAuthController();
+                $uploadPath = '1.0 Administracija/1.10 Ponude/1.10.1 Odobrene ponude/Podizvođači';
+                $driveRes = $googleAuth->upload($project, new Request(), $file, $originalName, null, $uploadPath);
+                if (is_array($driveRes) && !empty($driveRes['id'])) {
+                    $googleFileId = $driveRes['id'];
+                } elseif (is_object($driveRes) && isset($driveRes->id)) {
+                    $googleFileId = $driveRes->id;
+                }
+            } catch (\Throwable $e) {
+                \Log::warning('Odobrena ponuda: upload na Drive nije uspeo, čuvam lokalno: ' . $e->getMessage());
+            }
+        }
+
+        $filename = $googleFileId ? $originalName : $file->store("odobrene-ponude/{$projectId}", 'public');
 
         $planFile = PlanUgovaranjaFile::create([
             'plan_ugovaranja_id' => $plan->id,
             'type' => 'odobrena_ponuda',
-            'filename' => $path,
-            'google_file_id' => null,
+            'filename' => $filename,
+            'google_file_id' => $googleFileId,
         ]);
 
         $dinamikaIds = $request->input('dinamika_ids');

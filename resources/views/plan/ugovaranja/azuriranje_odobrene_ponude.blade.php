@@ -72,7 +72,9 @@
                                         </div>
                                         <div class="d-flex gap-1">
                                             <button type="button" class="btn btn-sm btn-outline-primary btn-edit-odobrena" data-file-id="{{ $of->id }}" data-linked-ids="{{ isset($linkedDinamikaByFile[$of->id]) ? implode(',', $linkedDinamikaByFile[$of->id]) : '' }}" data-label="{{ optional($of->plan)->sifra_ugovaranja ?? 'Plan #'.$of->plan_ugovaranja_id }} — {{ basename($of->filename ?? '') }}">Izmeni / Dodaj stavke</button>
-                                            @if($of->filename && Storage::disk('public')->exists($of->filename))
+                                            @if($of->google_file_id)
+                                                <a href="https://drive.google.com/file/d/{{ $of->google_file_id }}/view" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary" title="Otvori na Google Drive">Pogledaj (Drive)</a>
+                                            @elseif($of->filename && Storage::disk('public')->exists($of->filename))
                                                 <a href="{{ Storage::disk('public')->url($of->filename) }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary">Pogledaj</a>
                                             @endif
                                         </div>
