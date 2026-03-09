@@ -111,6 +111,50 @@
 <script>
 document.addEventListener('DOMContentLoaded', function(){
     let selectedDocId = null;
+
+    // Kooperant: pretraga po nazivu, u formu se šalje id (supplier_id)
+    var kooperantInput = document.getElementById('kooperant_search');
+    var supplierIdInput = document.getElementById('supplier_id');
+    var kooperantDropdown = document.getElementById('kooperant_dropdown');
+    var kooperantTimer = null;
+    if (kooperantInput && supplierIdInput && kooperantDropdown) {
+        kooperantInput.addEventListener('input', function() {
+            var q = this.value.trim();
+            kooperantDropdown.innerHTML = '';
+            kooperantDropdown.style.display = 'none';
+            if (kooperantTimer) clearTimeout(kooperantTimer);
+            if (q.length < 2) { supplierIdInput.value = ''; return; }
+            supplierIdInput.value = '';
+            kooperantTimer = setTimeout(function() {
+                fetch('{{ route("partners.search") }}?q=' + encodeURIComponent(q))
+                    .then(function(r) { return r.json(); })
+                    .then(function(data) {
+                        kooperantDropdown.innerHTML = '';
+                        if (!Array.isArray(data) || data.length === 0) return;
+                        data.forEach(function(item) {
+                            var a = document.createElement('a');
+                            a.href = '#';
+                            a.className = 'list-group-item list-group-item-action';
+                            a.textContent = item.naziv || '';
+                            a.dataset.id = item.id;
+                            a.dataset.naziv = item.naziv || '';
+                            a.addEventListener('click', function(e) {
+                                e.preventDefault();
+                                supplierIdInput.value = this.dataset.id;
+                                kooperantInput.value = this.dataset.naziv;
+                                kooperantDropdown.style.display = 'none';
+                            });
+                            kooperantDropdown.appendChild(a);
+                        });
+                        kooperantDropdown.style.display = 'block';
+                    }).catch(function() {});
+            }, 250);
+        });
+        document.addEventListener('click', function(e) {
+            if (!e.target.closest('#kooperant_dropdown') && e.target !== kooperantInput) kooperantDropdown.style.display = 'none';
+        });
+    }
+
     document.querySelectorAll('.btn-select-doc').forEach(function(b){
         b.addEventListener('click', function(){
             selectedDocId = this.dataset.id;
