@@ -32,11 +32,29 @@
                                 <option value="">— Nije izabrano —</option>
                                 @isset($planStavke)
                                     @foreach($planStavke as $ps)
-                                        <option value="{{ $ps->id }}">{{ $ps->sifra_ugovaranja ?? $ps->id }} — {{ optional($ps->grupaRadova)->naziv ?? optional($ps->grupaRadova)->sifra ?? 'Plan #' . $ps->id }}</option>
+                                        @php
+                                            $gr = optional($ps->grupaRadova)->naziv ?? optional($ps->grupaRadova)->sifra ?? '';
+                                            $vr = optional($ps->vrstaRadova)->naziv ?? optional($ps->vrstaRadova)->sifra ?? '';
+                                            $po = optional($ps->pozicijaRadova)->naziv ?? optional($ps->pozicijaRadova)->sifra ?? '';
+                                            $kategorije = array_filter([$gr, $vr, $po]);
+                                        @endphp
+                                        <option value="{{ $ps->id }}">{{ $ps->sifra_ugovaranja ?? $ps->id }} — {{ implode(' / ', $kategorije) ?: 'Plan #' . $ps->id }}</option>
                                     @endforeach
                                 @endisset
                             </select>
                             <small class="text-muted">Povežite ugovor/aneks sa stavkom plana da se prikaže na karticnom prikazu.</small>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">Odobrena ponuda (1:1 sa ugovorom)</label>
+                            <select name="odobrena_ponuda_file_id" id="odobrena_ponuda_file_id" class="form-select">
+                                <option value="">— Nije izabrano —</option>
+                                @isset($odobrenaPonudaFiles)
+                                    @foreach($odobrenaPonudaFiles as $of)
+                                        <option value="{{ $of->id }}" data-plan-id="{{ $of->plan_ugovaranja_id }}">{{ optional($of->plan)->sifra_ugovaranja ?? 'Plan #'.$of->plan_ugovaranja_id }} — {{ $of->filename ? basename($of->filename) : 'Dokument #'.$of->id }}</option>
+                                    @endforeach
+                                @endisset
+                            </select>
+                            <small class="text-muted">Opciono: povežite ovaj ugovor sa jednom odobrenom ponudom (veza 1:1).</small>
                         </div>
                         <div class="mb-2">
                             <label class="form-label">Kooperant / Dobavljač (opciono)</label>

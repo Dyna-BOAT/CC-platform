@@ -67,7 +67,22 @@ class PlanPodugovaranjaController extends Controller
             }
         }
 
-        return view('plan.ugovaranja.azuriranje', compact('project', 'documents', 'dinamikaStavke'));
+        $planStavke = PlanUgovaranja::where('project_id', $projectId)
+            ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova'])
+            ->orderBy('sifra_ugovaranja')
+            ->get();
+        $odobrenaPonudaFiles = PlanUgovaranjaFile::where('type', 'odobrena_ponuda')
+            ->whereIn('plan_ugovaranja_id', $planIds)
+            ->with(['plan:id,project_id,sifra_ugovaranja,grupa_radova_id,vrsta_radova_id,pozicija_radova_id', 'plan.grupaRadova', 'plan.vrstaRadova', 'plan.pozicijaRadova'])
+            ->orderBy('id', 'desc')
+            ->get();
+        $ponudaFiles = PlanUgovaranjaFile::where('type', 'ponuda')
+            ->whereIn('plan_ugovaranja_id', $planIds)
+            ->with(['plan:id,project_id,sifra_ugovaranja,grupa_radova_id,vrsta_radova_id,pozicija_radova_id', 'plan.grupaRadova', 'plan.vrstaRadova', 'plan.pozicijaRadova'])
+            ->orderBy('created_at', 'desc')
+            ->get();
+
+        return view('plan.ugovaranja.azuriranje', compact('project', 'documents', 'dinamikaStavke', 'planStavke', 'odobrenaPonudaFiles', 'ponudaFiles'));
     }
 
     public function upload(Request $request, $projectId)
@@ -342,7 +357,6 @@ class PlanPodugovaranjaController extends Controller
 
     /**
      * Upload odobrene ponude sa obaveznim plan_id i obaveznim izborom stavki dinamike.
-     * Fajl se šalje na Google Drive (ako je projekat autorizovan), inače se čuva lokalno.
      */
     public function uploadOdobrenaPonuda(Request $request, $projectId)
     {
@@ -353,34 +367,16 @@ class PlanPodugovaranjaController extends Controller
             'dinamika_ids.*' => 'integer|exists:dinamika_izvodjenjas,id',
         ]);
 
-        $project = Project::findOrFail($projectId);
         $plan = PlanUgovaranja::where('id', $request->plan_id)->where('project_id', $projectId)->firstOrFail();
         $file = $request->file('file');
-        $originalName = $file->getClientOriginalName();
-        $googleFileId = null;
-
-        if ($project->google_refresh_token) {
-            try {
-                $googleAuth = new GoogleAuthController();
-                $uploadPath = '1.0 Administracija/1.10 Ponude/1.10.1 Odobrene ponude/Podizvođači';
-                $driveRes = $googleAuth->upload($project, new Request(), $file, $originalName, null, $uploadPath);
-                if (is_array($driveRes) && !empty($driveRes['id'])) {
-                    $googleFileId = $driveRes['id'];
-                } elseif (is_object($driveRes) && isset($driveRes->id)) {
-                    $googleFileId = $driveRes->id;
-                }
-            } catch (\Throwable $e) {
-                \Log::warning('Odobrena ponuda: upload na Drive nije uspeo, čuvam lokalno: ' . $e->getMessage());
-            }
-        }
-
-        $filename = $googleFileId ? $originalName : $file->store("odobrene-ponude/{$projectId}", 'public');
+        $disk = 'public';
+        $path = $file->store("odobrene-ponude/{$projectId}", $disk);
 
         $planFile = PlanUgovaranjaFile::create([
             'plan_ugovaranja_id' => $plan->id,
             'type' => 'odobrena_ponuda',
-            'filename' => $filename,
-            'google_file_id' => $googleFileId,
+            'filename' => $path,
+            'google_file_id' => null,
         ]);
 
         $dinamikaIds = $request->input('dinamika_ids');
