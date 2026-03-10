@@ -78,7 +78,7 @@
                             {{ $anex->created_at->format('d.m.Y') }}
                         </h6>
                         <div class="btn-group btn-group-sm">
-                            <a href="{{ route('anex-ugovor-investitor', $project->id) }}" 
+                            <a href="{{ route('anex-ugovor-investitor', [$project->id, 'anex_id' => $anex->id]) }}" 
                                class="btn btn-outline-secondary">
                                 <i class="bi bi-pencil"></i> Izmeni
                             </a>

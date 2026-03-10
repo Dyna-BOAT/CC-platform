@@ -9,6 +9,7 @@
         @csrf
         <input type="hidden" name="project_id" value="{{ $project->id }}">
         <input type="hidden" name="ugovor_investitor_id" value="{{ $ugovor->id ?? '' }}">
+        <input type="hidden" name="anex_id" value="{{ $anex->id ?? '' }}">
 
         <div class="row g-4">
             {{-- LEVA KOLONA: Osnovni podaci i dokument --}}
@@ -61,7 +62,7 @@
                     <div class="mb-2">
                         <label>Dokument (PDF)</label>
                         @if(!empty($anex->ugovor_dokument_id))
-                            <a href="https://drive.google.com/file/d/{{ $anex->ugovor_dokument_id }}/view" target="_blank" rel="noopener noreferrer">📄 Pogledaj postojeći dokument</a>
+                            <a href="{{ route('google.file', $anex->ugovor_dokument_id) }}" target="_blank">📄 Pogledaj postojeći dokument</a>
                         @endif
                         <input type="file" name="anekso_ugovor[dokument]" class="form-control" accept=".pdf">
                     </div>

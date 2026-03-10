@@ -10,7 +10,7 @@ use Illuminate\Http\Request;
 
 class AnexUgovorInvestitorController extends Controller
 {
-    public function edit($projectId)
+    public function edit(Request $request, $projectId)
     {
         $project = Project::with([
             'ugovorInvestitora.poslovniPartner',
@@ -18,12 +18,14 @@ class AnexUgovorInvestitorController extends Controller
 
         $ugovor = $project->ugovorInvestitora->first() ?? null;
 
-        // Jedan aneks po projektu: učitaj postojeći ili pripremi prazan za prikaz
-        $anex = AnexUgovorInvestitor::where('project_id', $projectId)
-            ->with('grupeRadova')
-            ->first();
-
-        if (!$anex) {
+        // Ako je prosleđen konkretan anex_id, otvori taj aneks za izmenu.
+        // Ako NIJE prosleđen, otvara se forma za novi aneks (prazan).
+        $anexId = $request->query('anex_id');
+        if ($anexId) {
+            $anex = AnexUgovorInvestitor::with('grupeRadova')
+                ->where('project_id', $projectId)
+                ->findOrFail($anexId);
+        } else {
             $anex = new AnexUgovorInvestitor(['project_id' => $projectId]);
             $anex->setRelation('grupeRadova', collect());
         }
@@ -41,15 +43,14 @@ class AnexUgovorInvestitorController extends Controller
         $anexId = $request->input('anex_id');
         $data = $request->input('anekso_ugovor', []);
 
-        // Izmena postojećeg aneksa ili kreiranje novog (po project_id)
+        // Izmena postojećeg aneksa ili kreiranje novog
         if (!empty($anexId)) {
             $anex = AnexUgovorInvestitor::where('id', $anexId)
                 ->where('project_id', $project->id)
                 ->firstOrFail();
         } else {
-            $anex = AnexUgovorInvestitor::firstOrNew([
-                'project_id' => $project->id,
-            ]);
+            $anex = new AnexUgovorInvestitor();
+            $anex->project_id = $project->id;
         }
 
         $anex->ugovor_investitor_id = $ugovorId ?: $anex->ugovor_investitor_id;
