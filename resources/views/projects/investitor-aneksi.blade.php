@@ -14,7 +14,7 @@
             <a href="{{ route('ugovor-investitor.lista', $project->id) }}" class="btn btn-sm btn-outline-secondary">
                 <i class="bi bi-arrow-left"></i> Nazad na listu ugovora
             </a>
-            <a href="{{ route('anex-ugovor-investitor', $project->id) }}" 
+            <a href="{{ route('anex-ugovor-investitor.create', $project->id) }}" 
                class="btn btn-primary">
                 <i class="bi bi-plus-circle"></i> Dodaj novi aneks
             </a>
@@ -30,7 +30,7 @@
             <div class="row">
                 <div class="col-md-3">
                     <small class="text-muted">Vrednost ugovora</small>
-                    <p class="mb-0"><strong>{{ number_format($ugovor->vrednost_ugovora ?? 0, 2, ',', '.') }} {{ $ugovor->valuta ?? 'RSD' }}</strong></p>
+                    <p class="mb-0"><strong>{{ number_format($ugovor->vrednost_ugovora ?? 0, 2, ',', '.') }} {{ $ugovor->valuta_placanja ?? 'RSD' }}</strong></p>
                 </div>
                 <div class="col-md-3">
                     <small class="text-muted">Period</small>
@@ -78,7 +78,7 @@
                             {{ $anex->created_at->format('d.m.Y') }}
                         </h6>
                         <div class="btn-group btn-group-sm">
-                            <a href="{{ route('anex-ugovor-investitor', [$project->id, 'anex_id' => $anex->id]) }}" 
+                            <a href="{{ route('anex-ugovor-investitor.edit', [$project->id, $anex->id]) }}" 
                                class="btn btn-outline-secondary">
                                 <i class="bi bi-pencil"></i> Izmeni
                             </a>
@@ -93,7 +93,7 @@
                             <div class="row">
                                 <div class="col-6">
                                     <small class="text-muted">Vrednost</small>
-                                    <p class="mb-0"><strong>{{ number_format($anex->vrednost_ugovora ?? 0, 2, ',', '.') }} {{ $anex->valuta ?? 'RSD' }}</strong></p>
+                                    <p class="mb-0"><strong>{{ number_format($anex->vrednost_ugovora ?? 0, 2, ',', '.') }} {{ $anex->valuta_placanja ?? 'RSD' }}</strong></p>
                                 </div>
                                 <div class="col-6">
                                     <small class="text-muted">Period</small>
@@ -135,7 +135,7 @@
     @else
         <div class="alert alert-info">
             <i class="bi bi-info-circle"></i> Još nema aneksa za ovaj ugovor.
-            <a href="{{ route('anex-ugovor-investitor', $project->id) }}" class="alert-link">
+            <a href="{{ route('anex-ugovor-investitor.create', $project->id) }}" class="alert-link">
                 Dodajte prvi aneks
             </a>
         </div>

@@ -518,7 +518,9 @@ Route::get('/ajax/vrste-radova/{grupaId}', [KategorijeRadovaController::class, '
 Route::get('/ajax/pozicije-radova/{vrstaId}', [KategorijeRadovaController::class, 'searchPozicije']);
 Route::get('/ajax/podpozicije-radova/{pozicijaId}', [KategorijeRadovaController::class, 'searchPodpozicije']);
 
-Route::get('/anex-ugovor-investitor/{projectId}', [AnexUgovorInvestitorController::class, 'edit'])->name('anex-ugovor-investitor');
+Route::get('/anex-ugovor-investitor/{projectId}/create', [AnexUgovorInvestitorController::class, 'create'])->name('anex-ugovor-investitor.create');
+Route::get('/anex-ugovor-investitor/{projectId}/edit/{anex}', [AnexUgovorInvestitorController::class, 'edit'])->name('anex-ugovor-investitor.edit');
+Route::get('/anex-ugovor-investitor/{projectId}', [AnexUgovorInvestitorController::class, 'create'])->name('anex-ugovor-investitor'); // backwards: otvara formu za novi
 Route::post('/anex-ugovor-investitor-post', [AnexUgovorInvestitorController::class, 'update'])->name('anex-ugovor-investitor.update');
 
 Route::middleware(['auth'])->group(function () {

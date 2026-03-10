@@ -9,7 +9,6 @@
         @csrf
         <input type="hidden" name="project_id" value="{{ $project->id }}">
         <input type="hidden" name="ugovor_investitor_id" value="{{ $ugovor->id ?? '' }}">
-        <input type="hidden" name="anex_id" value="{{ $anex->id ?? '' }}">
 
         <div class="row g-4">
             {{-- LEVA KOLONA: Osnovni podaci i dokument --}}
@@ -104,7 +103,7 @@
         </div>
 
         <div class="mt-4">
-            <button type="submit" class="btn btn-primary">Sačuvaj aneks</button>
+            <button type="submit" class="btn btn-primary">{{ isset($isEdit) && $isEdit ? 'Sačuvaj izmene' : 'Dodaj aneks' }}</button>
         </div>
     </form>
 </div>

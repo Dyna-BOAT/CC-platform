@@ -57,7 +57,7 @@
                     <div class="card-body">
                         <div class="row">
                             <div class="col-md-6">
-                                <p class="mb-1"><strong>Vrednost ugovora:</strong> {{ number_format($ugovor->vrednost_ugovora ?? 0, 2, ',', '.') }} {{ $ugovor->valuta ?? 'RSD' }}</p>
+                                <p class="mb-1"><strong>Vrednost ugovora:</strong> {{ number_format($ugovor->vrednost_ugovora ?? 0, 2, ',', '.') }} {{ $ugovor->valuta_placanja }}</p>
                                 <p class="mb-1"><strong>Period:</strong> 
                                     {{ $ugovor->pocetak?->format('d.m.Y') ?? 'N/A' }} - 
                                     {{ $ugovor->kraj?->format('d.m.Y') ?? 'N/A' }}
@@ -95,7 +95,7 @@
                                     @foreach($ugovor->anexi as $anex)
                                     <tr>
                                         <td>{{ $anex->created_at->format('d.m.Y') }}</td>
-                                        <td>{{ number_format($anex->vrednost_ugovora ?? 0, 2, ',', '.') }} {{ $anex->valuta ?? 'RSD' }}</td>
+                                        <td>{{ number_format($anex->vrednost_ugovora ?? 0, 2, ',', '.') }} {{ $anex->valuta_placanja ?? 'RSD' }}</td>
                                         <td>
                                             {{ $anex->pocetak?->format('d.m.Y') ?? '' }} - 
                                             {{ $anex->kraj?->format('d.m.Y') ?? '' }}

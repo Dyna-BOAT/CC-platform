@@ -10,30 +10,32 @@ use Illuminate\Http\Request;
 
 class AnexUgovorInvestitorController extends Controller
 {
-    public function edit(Request $request, $projectId)
+    /** Forma za dodavanje novog aneksa (prazna). */
+    public function create($projectId)
     {
-        $project = Project::with([
-            'ugovorInvestitora.poslovniPartner',
-        ])->findOrFail($projectId);
-
+        $project = Project::with(['ugovorInvestitora.poslovniPartner'])->findOrFail($projectId);
         $ugovor = $project->ugovorInvestitora->first() ?? null;
-
-        // Ako je prosleđen konkretan anex_id, otvori taj aneks za izmenu.
-        // Ako NIJE prosleđen, otvara se forma za novi aneks (prazan).
-        $anexId = $request->query('anex_id');
-        if ($anexId) {
-            $anex = AnexUgovorInvestitor::with('grupeRadova')
-                ->where('project_id', $projectId)
-                ->findOrFail($anexId);
-        } else {
-            $anex = new AnexUgovorInvestitor(['project_id' => $projectId]);
-            $anex->setRelation('grupeRadova', collect());
-        }
-
+        $anex = new AnexUgovorInvestitor(['project_id' => $projectId]);
+        $anex->setRelation('grupeRadova', collect());
         $grupe = GrupaRadova::all();
         $vrste = VrstaRadova::all();
+        $isEdit = false;
+        return view('projects.anex', compact('project', 'ugovor', 'anex', 'grupe', 'vrste', 'isEdit'));
+    }
 
-        return view('projects.anex', compact('project', 'ugovor', 'anex', 'grupe', 'vrste'));
+    /** Forma za izmenu postojećeg aneksa. */
+    public function edit($projectId, AnexUgovorInvestitor $anex)
+    {
+        $project = Project::with(['ugovorInvestitora.poslovniPartner'])->findOrFail($projectId);
+        if ($anex->project_id != (int) $projectId) {
+            abort(404);
+        }
+        $anex->load('grupeRadova');
+        $ugovor = $project->ugovorInvestitora->first() ?? null;
+        $grupe = GrupaRadova::all();
+        $vrste = VrstaRadova::all();
+        $isEdit = true;
+        return view('projects.anex', compact('project', 'ugovor', 'anex', 'grupe', 'vrste', 'isEdit'));
     }
 
     public function update(Request $request)
