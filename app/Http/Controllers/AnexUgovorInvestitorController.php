@@ -65,7 +65,7 @@ class AnexUgovorInvestitorController extends Controller
         $anex->valuta_placanja = $data['valuta_placanja'] ?? null;
         $anex->save();
 
-        // Upload dokumenta ako je poslat novi fajl
+        // Novi fajl: zamenjuje postojeći dokument na ovom aneksu (ne kreira novi aneks)
         if ($request->hasFile('anekso_ugovor.dokument')) {
             $file = $request->file('anekso_ugovor.dokument');
             $googleController = new \App\Http\Controllers\GoogleAuthController();

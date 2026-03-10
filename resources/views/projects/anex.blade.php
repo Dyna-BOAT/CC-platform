@@ -61,7 +61,10 @@
                     <div class="mb-2">
                         <label>Dokument (PDF)</label>
                         @if(!empty($anex->ugovor_dokument_id))
-                            <a href="https://drive.google.com/file/d/{{ $anex->ugovor_dokument_id }}/view" target="_blank" rel="noopener noreferrer">📄 Pogledaj postojeći dokument</a>
+                            <p class="small text-muted mb-1">
+                                <a href="https://drive.google.com/file/d/{{ $anex->ugovor_dokument_id }}/view" target="_blank" rel="noopener noreferrer">📄 Pogledaj postojeći dokument</a>
+                            </p>
+                            <p class="small text-secondary mb-1">Izaberite novi fajl da <strong>zamenite</strong> postojeći dokument (aneks ostaje isti).</p>
                         @endif
                         <input type="file" name="anekso_ugovor[dokument]" class="form-control" accept=".pdf">
                     </div>
