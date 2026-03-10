@@ -188,6 +188,30 @@
             </form>
         </div>
     </div>
+    
+    <!-- Modal: Upload saglasnosti za odabrani dokument -->
+    <div class="modal fade" id="uploadSaglasnostModal" tabindex="-1" aria-labelledby="uploadSaglasnostLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <form id="formUploadSaglasnost" action="" method="POST" enctype="multipart/form-data" class="modal-content">
+                @csrf
+                <div class="modal-header">
+                    <h5 class="modal-title" id="uploadSaglasnostLabel">Upload saglasnosti</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="small text-muted mb-2" id="saglasnostDocLabel">—</p>
+                    <div class="mb-3">
+                        <label class="form-label">Fajl saglasnosti</label>
+                        <input type="file" name="saglasnost_file" class="form-control" required accept=".pdf,.doc,.docx,.xls,.xlsx,image/*">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Otkaži</button>
+                    <button type="submit" class="btn btn-success">Upload</button>
+                </div>
+            </form>
+        </div>
+    </div>
     @endif
     @endforeach
     @endif
@@ -213,29 +237,6 @@
     }
 </style>
 
-<!-- Modal: Upload saglasnosti za odabrani dokument -->
-<div class="modal fade" id="uploadSaglasnostModal" tabindex="-1" aria-labelledby="uploadSaglasnostLabel" aria-hidden="true">
-    <div class="modal-dialog">
-        <form id="formUploadSaglasnost" action="" method="POST" enctype="multipart/form-data" class="modal-content">
-            @csrf
-            <div class="modal-header">
-                <h5 class="modal-title" id="uploadSaglasnostLabel">Upload saglasnosti</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
-            </div>
-            <div class="modal-body">
-                <p class="small text-muted mb-2" id="saglasnostDocLabel">—</p>
-                <div class="mb-3">
-                    <label class="form-label">Fajl saglasnosti</label>
-                    <input type="file" name="saglasnost_file" class="form-control" required accept=".pdf,.doc,.docx,.xls,.xlsx,image/*">
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Otkaži</button>
-                <button type="submit" class="btn btn-success">Upload</button>
-            </div>
-        </form>
-    </div>
-</div>
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
