@@ -98,9 +98,9 @@
                         <label>Valuta</label>
                         <select name="ugovor[valuta]" class="form-control">
                             <option value="">-- Izaberi --</option>
-                            <option value="RSD" {{ ($ugovor?->valuta ?? '') == 'RSD' ? 'selected' : '' }}>RSD</option>
-                            <option value="EUR" {{ ($ugovor?->valuta ?? '') == 'EUR' ? 'selected' : '' }}>EUR</option>
-                            <option value="USD" {{ ($ugovor?->valuta ?? '') == 'USD' ? 'selected' : '' }}>USD</option>
+                            <option value="RSD" {{ ($ugovor?->valuta_placanja ?? '') == 'RSD' ? 'selected' : '' }}>RSD</option>
+                            <option value="EUR" {{ ($ugovor?->valuta_placanja ?? '') == 'EUR' ? 'selected' : '' }}>EUR</option>
+                            <option value="USD" {{ ($ugovor?->valuta_placanja ?? '') == 'USD' ? 'selected' : '' }}>USD</option>
                         </select>
                     </div>
 
