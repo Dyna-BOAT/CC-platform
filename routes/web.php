@@ -490,6 +490,10 @@ Route::put('ponude/setFinal', [ListaPonudaController::class, 'setFinal'])->name(
 Route::post('/posalji-upit/{tender}', [ListaPonudaController::class, 'sendUpite'])
     ->name('upit.sendMail');
 
+// Slanje upita za ponudu sa nivoa projekta (projekat → povezani tender)
+Route::get('/projects/{project}/send-upit-ponuda', [ListaPonudaController::class, 'sendUpitForProject'])
+    ->name('projects.sendUpitPonuda');
+
 Route::get('/vrste-radova/search', [NabavkeController::class, 'getOsnovnaVrstaRadova'])->name('vrste-radova.search');
 
 Route::get('/odobrena-ponuda/{tender}', [PlanUgovaranjaController::class, 'linkPonuda'])->name('odobrena.ponuda');

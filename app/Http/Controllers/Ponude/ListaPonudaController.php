@@ -11,6 +11,7 @@ use App\Models\PartnerKategorijeRadova;
 use App\Models\PonudaDokument;
 use App\Models\PoslovniPartner;
 use App\Models\Tender;
+use App\Models\Project;
 use App\Models\TenderDocument;
 use App\Services\MailService;
 use Illuminate\Http\Request;
@@ -158,6 +159,20 @@ class ListaPonudaController extends Controller
             'osnovne_vrste_radova',
             'documentsByFolder'
         ));
+    }
+
+    /**
+     * Otvori formu za slanje upita za ponudu na nivou projekta
+     * (koristi isti ekran kao za tender, ali tender se uzima sa projekta).
+     */
+    public function sendUpitForProject(Request $request, $projectId)
+    {
+        $project = Project::findOrFail($projectId);
+        if (!$project->tender_id) {
+            abort(404, 'Ovaj projekat nema povezan tender za slanje upita.');
+        }
+
+        return $this->sendUpitPage($request, $project->tender_id);
     }
     public function sendUpite(Request $request, $tenderId)
     {

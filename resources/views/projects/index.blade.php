@@ -120,6 +120,12 @@
                     <!-- Dokumentacija -->
                     <a href="{{ route('projects.show', $project) }}" class="btn btn-outline-dark btn-sm"><small>Dokumentacija</small></a>
 
+                    @if($project->tender_id)
+                    <a href="{{ route('projects.sendUpitPonuda', $project->id) }}" class="btn btn-outline-dark btn-sm">
+                        <small>Slanje upita za ponudu</small>
+                    </a>
+                    @endif
+
                     <!-- Admin dugmići -->
                     @if(auth()->user()->hasAnyRole(['admin','superadmin']))
                     <button class="btn btn-outline-dark btn-sm" data-bs-toggle="modal" data-bs-target="#editProjectModal{{ $project->id }}">
