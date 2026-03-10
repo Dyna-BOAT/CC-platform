@@ -33,6 +33,7 @@ class GoogleAuthController extends Controller
 
         $client->setClientId($clientId);
         $client->setClientSecret($clientSecret);
+        // Callback specifičan za projekat (isti format kao ranije)
         $client->setRedirectUri(route('google.project.callback', $project));
         $client->setAccessType('offline');
         $client->setPrompt('consent');
@@ -55,6 +56,7 @@ class GoogleAuthController extends Controller
 
         $client->setClientId($clientId);
         $client->setClientSecret($clientSecret);
+        // Mora da bude isti redirect URI kao u authorizeProject
         $client->setRedirectUri(route('google.project.callback', $project));
 
         $code = $request->query('code');
