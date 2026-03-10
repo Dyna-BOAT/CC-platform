@@ -45,17 +45,17 @@
 
                     <div class="mb-2">
                         <label>Početak</label>
-                        <input type="text" name="anekso_ugovor[pocetak]" value="{{ isset($anex->pocetak) ? $anex->pocetak?->format('Y-m-d') :'' }}" class="form-control">
+                        <input type="date" name="anekso_ugovor[pocetak]" value="{{ isset($anex->pocetak) ? $anex->pocetak?->format('Y-m-d') :'' }}" class="form-control">
                     </div>
 
                     <div class="mb-2">
                         <label>Kraj</label>
-                        <input type="text" name="anekso_ugovor[kraj]" value="{{ isset($anex->kraj) ? $anex->kraj?->format('Y-m-d') : '' }}" class="form-control">
+                        <input type="date" name="anekso_ugovor[kraj]" value="{{ isset($anex->kraj) ? $anex->kraj?->format('Y-m-d') : '' }}" class="form-control">
                     </div>
 
                     <div class="mb-2">
                         <label>Valuta plaćanja</label>
-                        <input type="text" name="anekso_ugovor[valuta_placanja]" value="{{ isset($anex->valuta_placanja) ? $anex->valuta_placanja?->format('Y-m-d') : '' }}" class="form-control">
+                        <input type="text" name="anekso_ugovor[valuta_placanja]" value="{{ $anex->valuta_placanja ?? '' }}" class="form-control">
                     </div>
 
                     <div class="mb-2">
@@ -189,14 +189,7 @@ document.querySelectorAll('.grupa-radova-card').forEach(card => {
     setupGrupaFilter(card);
 });
 
-// Initialize Flatpickr datepickers with Serbian locale
-flatpickr("input[type='text'][name*='pocetak'], input[type='text'][name*='kraj'], input[type='text'][name*='valuta_placanja']", {
-    locale: "sr",
-    dateFormat: "d.m.Y",
-    altInput: true,
-    altFormat: "d.m.Y",
-    allowInput: true
-});
+// Početak/Kraj su type="date", valuta_placanja je tekst — Flatpickr nije potreban
 </script>
 @endpush
 
