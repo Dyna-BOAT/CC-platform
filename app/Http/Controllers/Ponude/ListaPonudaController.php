@@ -271,6 +271,44 @@ class ListaPonudaController extends Controller
         }
         // Ako postoji podpozicija relacija u ListaPonuda, dodati ovde sync
 
+        // Čuvanje fajlova upita na tender Drive u folderu sa nazivom projekta
+        $tender = Tender::findOrFail($tenderId);
+        $projectName = null;
+        if ($request->filled('project_id')) {
+            $project = Project::find($request->project_id);
+            $projectName = $project ? $project->name : null;
+        }
+        if (!$projectName && $tender->relationLoaded('projects')) {
+            $projectName = optional($tender->projects->first())->name;
+        }
+        if (!$projectName) {
+            $projectName = optional(Project::where('tender_id', $tenderId)->first())->name ?? 'Upiti';
+        }
+        $folderPath = 'Tenderi/' . ($tender->name ?? 'Tender' . $tenderId) . '/Upiti za ponudu/' . \Illuminate\Support\Str::slug($projectName);
+        $upitFiles = $request->file('dokumenti_upit', []);
+        if (!is_array($upitFiles)) {
+            $upitFiles = $upitFiles ? [$upitFiles] : [];
+        }
+        if (count($upitFiles) > 0) {
+            try {
+                $tenderStorage = new TenderStorage();
+                foreach ($upitFiles as $file) {
+                    if (!$file || !$file->isValid()) continue;
+                    $uploaded = $tenderStorage->uploadFile($folderPath, $file);
+                    TenderDocument::create([
+                        'tender_id' => $tenderId,
+                        'folder_id' => $uploaded['folder_id'],
+                        'file_id' => $uploaded['file_id'],
+                        'name' => $uploaded['name'],
+                        'path' => $folderPath,
+                        'link' => 'https://drive.google.com/file/d/' . $uploaded['file_id'] . '/view',
+                    ]);
+                }
+            } catch (\Throwable $e) {
+                \Log::warning('Upit: upload fajlova na tender Drive nije uspeo: ' . $e->getMessage());
+            }
+        }
+
         // Email body sa dokumentacijom
         $docs = TenderDocument::whereIn('id', $request->existing_docs ?? [])->get();
         $emailBody = $request->email_body;

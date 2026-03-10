@@ -35,6 +35,9 @@
     <form method="POST" action="{{ route('upit.sendMail', $tender) }}" enctype="multipart/form-data">
         @csrf
         <input type="hidden" name="user_id" value="{{ auth()->user()->id }}">
+        @if(isset($project) && $project)
+        <input type="hidden" name="project_id" value="{{ $project->id }}">
+        @endif
         <div class="row mb-3">
             <div class="col-3" style="background-color: lightgrey; padding: 3px; border-radius: 5px; margin: 3px; text-align:center;">
                 <label>Materijal</label>
