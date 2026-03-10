@@ -61,7 +61,7 @@
                     <div class="mb-2">
                         <label>Dokument (PDF)</label>
                         @if(!empty($anex->ugovor_dokument_id))
-                            <a href="{{ route('google.file', $anex->ugovor_dokument_id) }}" target="_blank">📄 Pogledaj postojeći dokument</a>
+                            <a href="ttps://drive.google.com/file/d{{ $anex->ugovor_dokument_id) }}" target="_blank">📄 Pogledaj postojeći dokument</a>
                         @endif
                         <input type="file" name="anekso_ugovor[dokument]" class="form-control" accept=".pdf">
                     </div>
