@@ -64,7 +64,7 @@
                         <tr>
                             <th>Ponudjač</th>
                             <th>Datum</th>
-                            <th>Fajlovi (checkbox levo = analiza, desno = odobrena)</th>
+                            <th>Fajlovi — levo: uračunato u izlaznu ponudu; desno: odobrena ponuda (saglasnost)</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -77,26 +77,36 @@
                                 <ul class="list-unstyled m-0 p-0">
                                     @foreach($ponuda->documents as $doc)
                                     <li class="d-flex justify-content-between align-items-center mb-1 {{ $ponuda->analizaFiles->isNotEmpty() ? 'analyzed' : '' }} {{ $ponuda->finalna === 'yes' ? 'approved' : '' }}">
-                                        <div class="d-flex align-items-center gap-2">
-                                            <!-- Checkbox za analizu -->
-                                            <input type="checkbox" class="form-check-input analiza-checkbox"
-                                                name="analiza_files[]" value="{{ $doc->id }}"
-                                                data-ponuda="{{ $ponuda->id }}">
+                                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                                            <!-- Checkbox: uračunato u izlaznu ponudu -->
+                                            <input type="checkbox" class="form-check-input uracunato-checkbox"
+                                                name="uracunato_documents[]" value="{{ $doc->id }}"
+                                                {{ $doc->uracunato_u_izlaznu_ponudu ? 'checked' : '' }}
+                                                id="uracunato_{{ $doc->id }}">
+                                            <label class="form-check-label small text-muted mb-0 me-2" for="uracunato_{{ $doc->id }}">Uračunato</label>
 
                                             <!-- Naziv fajla sa linkom -->
                                             <a href="https://drive.google.com/file/d/{{ $doc->google_file_id }}/view" target="_blank">
                                                 {{ $doc->filename }}
                                             </a>
-                                            <span class="badge bg-info badge-analiziran" style="display: none;">Analiziran</span>
                                             @if($doc->approved)
-                                            <span class="badge bg-success">Odobren</span>
+                                            <span class="badge bg-success">Odobrena</span>
                                             @endif
                                         </div>
 
-                                        <!-- Checkbox za odobrenje -->
-                                        <input type="radio" class="form-check-input odobrena-checkbox"
-                                            name="odobrena_document" value="{{ $doc->id }}"
-                                            {{ $currentOdobrena == $doc->id ? 'checked' : '' }}>
+                                        <div class="d-flex align-items-center gap-2">
+                                            <!-- Radio: odobrena ponuda (za nju se vezuje saglasnost) -->
+                                            <input type="radio" class="form-check-input odobrena-checkbox"
+                                                name="odobrena_document" value="{{ $doc->id }}"
+                                                {{ $currentOdobrena == $doc->id ? 'checked' : '' }}
+                                                id="odobrena_{{ $doc->id }}">
+                                            <label class="form-check-label small mb-0" for="odobrena_{{ $doc->id }}">Odobrena</label>
+                                            @if($doc->saglasnost_google_file_id)
+                                            <a href="https://drive.google.com/file/d/{{ $doc->saglasnost_google_file_id }}/view" target="_blank" class="btn btn-sm btn-outline-success">Saglasnost</a>
+                                            @else
+                                            <button type="button" class="btn btn-sm btn-outline-secondary btn-upload-saglasnost" data-doc-id="{{ $doc->id }}" data-doc-filename="{{ $doc->filename }}">Upload saglasnosti</button>
+                                            @endif
+                                        </div>
                                     </li>
                                     @endforeach
                                 </ul>
@@ -190,7 +200,7 @@
         vertical-align: middle;
     }
 
-    .analiza-checkbox,
+    .uracunato-checkbox,
     .odobrena-checkbox {
         transform: scale(1);
         margin: 0 2px;
@@ -198,26 +208,47 @@
         border: 1px solid grey;
     }
 
-    .analiza-checkbox:checked {
-        accent-color: #0dcaf0;
-    }
-
     .odobrena-checkbox:checked {
-        accent-color: grey;
+        accent-color: #198754;
     }
 </style>
 
+<!-- Modal: Upload saglasnosti za odabrani dokument -->
+<div class="modal fade" id="uploadSaglasnostModal" tabindex="-1" aria-labelledby="uploadSaglasnostLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <form id="formUploadSaglasnost" action="" method="POST" enctype="multipart/form-data" class="modal-content">
+            @csrf
+            <div class="modal-header">
+                <h5 class="modal-title" id="uploadSaglasnostLabel">Upload saglasnosti</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted mb-2" id="saglasnostDocLabel">—</p>
+                <div class="mb-3">
+                    <label class="form-label">Fajl saglasnosti</label>
+                    <input type="file" name="saglasnost_file" class="form-control" required accept=".pdf,.doc,.docx,.xls,.xlsx,image/*">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Otkaži</button>
+                <button type="submit" class="btn btn-success">Upload</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    document.querySelectorAll('.analiza-checkbox').forEach(function(checkbox) {
-        checkbox.addEventListener('change', function() {
-            var li = this.closest('li');
-            var badge = li.querySelector('.badge-analiziran');
-            if (this.checked) {
-                badge.style.display = 'inline';
-            } else {
-                badge.style.display = 'none';
-            }
+    var uploadUrl = '{{ url("analiza-ponuda/saglasnost") }}';
+    document.querySelectorAll('.btn-upload-saglasnost').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            var docId = this.getAttribute('data-doc-id');
+            var label = this.getAttribute('data-doc-filename') || 'Dokument #' + docId;
+            var form = document.getElementById('formUploadSaglasnost');
+            form.action = uploadUrl + '/' + docId;
+            document.getElementById('saglasnostDocLabel').textContent = 'Dokument: ' + label;
+            var modal = new bootstrap.Modal(document.getElementById('uploadSaglasnostModal'));
+            modal.show();
         });
     });
 });

@@ -18,11 +18,16 @@ class PonudaDokument extends Model
         'poslovni_partner_id',
         'path',
         'tender_id',
+        'uracunato_u_izlaznu_ponudu',
+        'saglasnost_google_file_id',
+        'saglasnost_filename',
     ];
 
     protected $casts = [
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
+        'approved' => 'boolean',
+        'uracunato_u_izlaznu_ponudu' => 'boolean',
     ];
 
     // Veza ka ponudi podugovaranja

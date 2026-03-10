@@ -120,24 +120,31 @@ class AnalizaPonudaController extends Controller
 
     public function linkAnalizaPonuda(Request $request, $tenderId, $grupaRadova = null)
     {
-        $documentIds = $request->input('analiza_files', []);
+        $uracunatoIds = $request->input('uracunato_documents', []);
+        $uracunatoIds = is_array($uracunatoIds) ? array_map('intval', $uracunatoIds) : [];
+
         $odobrenaDocumentId = $request->input('odobrena_document');
-        if ($odobrenaDocumentId == 0) {
+        if ($odobrenaDocumentId == 0 || $odobrenaDocumentId === '') {
             $odobrenaDocumentId = null;
+        } else {
+            $odobrenaDocumentId = (int) $odobrenaDocumentId;
         }
 
-        // Link analiza to ponude
-        $ponudeIds = \App\Models\PonudaDokument::whereIn('id', $documentIds)->pluck('lista_ponuda_id')->unique();
-        $analizaFiles = AnalizaFile::where('tender_id', $tenderId)
-            ->when($grupaRadova, fn($q) => $q->where('grupa_radova_id', $grupaRadova), fn($q) => $q->whereNull('grupa_radova_id'))
-            ->get();
-        foreach ($analizaFiles as $analizaFile) {
-            $analizaFile->ponude()->sync($ponudeIds);
+        // Uračunato u izlaznu ponudu: za sve dokumente u ovoj grupi postavi vrednost
+        $documentsInGrupa = \App\Models\PonudaDokument::whereHas('ponuda', function ($q) use ($tenderId, $grupaRadova) {
+            $q->where('tender_id', $tenderId)
+                ->where('grupa_radova_id', $grupaRadova == 0 ? null : $grupaRadova);
+        })->pluck('id');
+
+        \App\Models\PonudaDokument::whereIn('id', $documentsInGrupa)->update(['uracunato_u_izlaznu_ponudu' => false]);
+        if (!empty($uracunatoIds)) {
+            \App\Models\PonudaDokument::whereIn('id', $uracunatoIds)
+                ->whereIn('id', $documentsInGrupa)
+                ->update(['uracunato_u_izlaznu_ponudu' => true]);
         }
 
-        // Handle odobrenje
+        // Odobrena ponuda (i veza saglasnosti)
         if ($odobrenaDocumentId) {
-            // Find the plan for the grupa
             $plan = \App\Models\PlanUgovaranja::whereHas('project', fn($q) => $q->where('tender_id', $tenderId))
                 ->where('grupa_radova_id', $grupaRadova == 0 ? null : $grupaRadova)
                 ->first();
@@ -146,20 +153,16 @@ class AnalizaPonudaController extends Controller
                 $plan->update(['odobrena_document_id' => $odobrenaDocumentId]);
             }
 
-            // Reset finalna for ponude in the grupa
             $ponudeInGrupa = ListaPonuda::where('tender_id', $tenderId)
                 ->where('grupa_radova_id', $grupaRadova == 0 ? null : $grupaRadova)
                 ->pluck('id');
 
             ListaPonuda::whereIn('id', $ponudeInGrupa)->update(['finalna' => 'ne', 'odobrio_user_id' => null]);
-
-            // Reset approved for documents in the grupa
-            \App\Models\PonudaDokument::whereHas('ponuda', function($q) use ($tenderId, $grupaRadova) {
+            \App\Models\PonudaDokument::whereHas('ponuda', function ($q) use ($tenderId, $grupaRadova) {
                 $q->where('tender_id', $tenderId)
-                  ->where('grupa_radova_id', $grupaRadova == 0 ? null : $grupaRadova);
+                    ->where('grupa_radova_id', $grupaRadova == 0 ? null : $grupaRadova);
             })->update(['approved' => false]);
 
-            // Set approved
             \App\Models\PonudaDokument::where('id', $odobrenaDocumentId)->update(['approved' => true]);
             $document = \App\Models\PonudaDokument::find($odobrenaDocumentId);
             if ($document) {
@@ -167,6 +170,34 @@ class AnalizaPonudaController extends Controller
             }
         }
 
-        return back()->with('success', 'Analiza i odobrenje sačuvani.');
+        return back()->with('success', 'Uračunato i odobrenje sačuvani.');
+    }
+
+    public function uploadSaglasnost(Request $request, $ponudaDokumentId)
+    {
+        $request->validate([
+            'saglasnost_file' => 'required|file|max:51200',
+        ]);
+
+        $document = \App\Models\PonudaDokument::with('ponuda')->findOrFail($ponudaDokumentId);
+        $tenderId = $document->ponuda->tender_id ?? null;
+        if (!$tenderId) {
+            return back()->with('error', 'Dokument nije povezan sa tenderom.');
+        }
+
+        $tenderStorage = new \App\Http\Adapter\TenderStorage();
+        $file = $request->file('saglasnost_file');
+        $uploaded = $tenderStorage->uploadFilesToPonuda([$file], 'Saglasnosti');
+
+        if (empty($uploaded)) {
+            return back()->with('error', 'Upload saglasnosti nije uspeo.');
+        }
+
+        $document->update([
+            'saglasnost_google_file_id' => $uploaded[0]['file_id'],
+            'saglasnost_filename' => $uploaded[0]['name'],
+        ]);
+
+        return back()->with('success', 'Saglasnost uspešno uploadovana.');
     }
 }
