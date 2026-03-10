@@ -30,7 +30,7 @@
             <div class="row">
                 <div class="col-md-3">
                     <small class="text-muted">Vrednost ugovora</small>
-                    <p class="mb-0"><strong>{{ number_format($ugovor->vrednost_ugovora ?? 0, 2, ',', '.') }} {{ $ugovor->valuta_placanja ?? 'RSD' }}</strong></p>
+                    <p class="mb-0"><strong>{{ number_format($ugovor->vrednost_ugovora ?? 0, 2, ',', '.') }} {{ $ugovor->valuta ?? 'RSD' }}</strong></p>
                 </div>
                 <div class="col-md-3">
                     <small class="text-muted">Period</small>

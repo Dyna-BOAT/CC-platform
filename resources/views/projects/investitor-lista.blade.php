@@ -57,7 +57,7 @@
                     <div class="card-body">
                         <div class="row">
                             <div class="col-md-6">
-                                <p class="mb-1"><strong>Vrednost ugovora:</strong> {{ number_format($ugovor->vrednost_ugovora ?? 0, 2, ',', '.') }} {{ $ugovor->valuta_placanja }}</p>
+                                <p class="mb-1"><strong>Vrednost ugovora:</strong> {{ number_format($ugovor->vrednost ?? 0, 2, ',', '.') }} {{ $ugovor->valuta_placanja }}</p>
                                 <p class="mb-1"><strong>Period:</strong> 
                                     {{ $ugovor->pocetak?->format('d.m.Y') ?? 'N/A' }} - 
                                     {{ $ugovor->kraj?->format('d.m.Y') ?? 'N/A' }}
@@ -69,7 +69,7 @@
                                 <p class="text-muted">{{ Str::limit($ugovor->predmet_ugovora ?? 'N/A', 150) }}</p>
                                 
                                 @if($ugovor->ugovor_dokument_google_file_id)
-                                    <a href="https://drive.google.com/file/d/{{ $ugovor->ugovor_dokument_google_file_id }}/view" 
+                                    <a href="ttps://drive.google.com/file/d{{ $ugovor->ugovor_dokument_google_file_id }}/view" 
                                        target="_blank" class="btn btn-sm btn-outline-primary">
                                         <i class="bi bi-file-pdf"></i> Pogledaj dokument
                                     </a>
