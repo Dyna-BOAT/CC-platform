@@ -57,7 +57,7 @@
                     <div class="card-body">
                         <div class="row">
                             <div class="col-md-6">
-                                <p class="mb-1"><strong>Vrednost ugovora:</strong> {{ number_format($ugovor->vrednost ?? 0, 2, ',', '.') }} {{ $ugovor->valuta_placanja }}</p>
+                                <p class="mb-1"><strong>Vrednost ugovora:</strong> {{ number_format($ugovor->vrednost_ugovora ?? 0, 2, ',', '.') }} {{ $ugovor->valuta }}</p>
                                 <p class="mb-1"><strong>Period:</strong> 
                                     {{ $ugovor->pocetak?->format('d.m.Y') ?? 'N/A' }} - 
                                     {{ $ugovor->kraj?->format('d.m.Y') ?? 'N/A' }}
