@@ -22,8 +22,17 @@ class GoogleAuthController extends Controller
     public function authorizeProject(Project $project)
     {
         $client = new Google_Client();
-        $client->setClientId($project->google_client_id);
-        $client->setClientSecret($project->google_client_secret);
+        $clientId = $project->google_client_id ?: config('services.google.client_id');
+        $clientSecret = $project->google_client_secret ?: config('services.google.client_secret');
+
+        if (empty($clientId) || empty($clientSecret)) {
+            return redirect()
+                ->route('projects.index')
+                ->with('error', 'Nisu podešeni Google OAuth podaci (client id/secret) ni na projektu ni u konfiguraciji aplikacije.');
+        }
+
+        $client->setClientId($clientId);
+        $client->setClientSecret($clientSecret);
         $client->setRedirectUri(route('google.project.callback', $project));
         $client->setAccessType('offline');
         $client->setPrompt('consent');
@@ -35,8 +44,17 @@ class GoogleAuthController extends Controller
     public function projectCallback(Request $request, Project $project)
     {
         $client = new Google_Client();
-        $client->setClientId($project->google_client_id);
-        $client->setClientSecret($project->google_client_secret);
+        $clientId = $project->google_client_id ?: config('services.google.client_id');
+        $clientSecret = $project->google_client_secret ?: config('services.google.client_secret');
+
+        if (empty($clientId) || empty($clientSecret)) {
+            return redirect()
+                ->route('projects.index')
+                ->with('error', 'Nisu podešeni Google OAuth podaci (client id/secret) ni na projektu ni u konfiguraciji aplikacije.');
+        }
+
+        $client->setClientId($clientId);
+        $client->setClientSecret($clientSecret);
         $client->setRedirectUri(route('google.project.callback', $project));
 
         $code = $request->query('code');
