@@ -43,10 +43,11 @@ class AnexUgovorInvestitorController extends Controller
         $project = Project::findOrFail($request->project_id);
         $ugovorId = $request->input('ugovor_investitor_id');
         $anexId = $request->input('anex_id');
+        $anexId = $anexId !== null && $anexId !== '' ? (int) $anexId : null;
         $data = $request->input('anekso_ugovor', []);
 
-        // Izmena postojećeg aneksa ili kreiranje novog
-        if (!empty($anexId)) {
+        // Izmena postojećeg aneksa (kad je poslat anex_id) ili kreiranje novog
+        if ($anexId > 0) {
             $anex = AnexUgovorInvestitor::where('id', $anexId)
                 ->where('project_id', $project->id)
                 ->firstOrFail();

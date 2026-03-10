@@ -9,6 +9,9 @@
         @csrf
         <input type="hidden" name="project_id" value="{{ $project->id }}">
         <input type="hidden" name="ugovor_investitor_id" value="{{ $ugovor->id ?? '' }}">
+        @if(!empty($anex->id))
+        <input type="hidden" name="anex_id" value="{{ $anex->id }}">
+        @endif
 
         <div class="row g-4">
             {{-- LEVA KOLONA: Osnovni podaci i dokument --}}
