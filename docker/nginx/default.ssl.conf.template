@@ -1,5 +1,5 @@
-# FINALNA VERZIJA: uključiti nakon dobijanja SSL certifikata
-# Preimenuj ovaj fajl u default.conf nakon što certbot završi
+# FINALNA VERZIJA: kopirati u conf.d/default.conf nakon dobijanja SSL certifikata
+# cp docker/nginx/default.ssl.conf.template docker/nginx/conf.d/default.conf
 
 # HTTP server – port 80
 server {
