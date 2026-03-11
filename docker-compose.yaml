@@ -22,10 +22,20 @@ services:
     volumes:
       - .:/var/www/html:ro
       - ./docker/nginx/conf.d:/etc/nginx/conf.d
-      - /etc/letsencrypt:/etc/letsencrypt:ro
+      - /etc/letsencrypt:/etc/letsencrypt
+      - ./certbot-webroot:/var/www/certbot
     networks:
       - app-network
     user: "root"
+
+  certbot:
+    image: certbot/certbot:latest
+    container_name: certbot
+    volumes:
+      - /etc/letsencrypt:/etc/letsencrypt
+      - ./certbot-webroot:/var/www/certbot
+    networks:
+      - app-network
 
   mysql:
     image: mysql:8.0
