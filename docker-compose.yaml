@@ -22,20 +22,12 @@ services:
     volumes:
       - .:/var/www/html:ro
       - ./docker/nginx/conf.d:/etc/nginx/conf.d
-      - /etc/letsencrypt:/etc/letsencrypt
-      - ./certbot-webroot:/var/www/certbot
+      - /home/marijana/fullchain.pem:/etc/letsencrypt/live/structuraportal.com/fullchain.pem:ro
+      - /home/marijana/privkey.pem:/etc/letsencrypt/live/structuraportal.com/privkey.pem:ro
+      - /etc/letsencrypt/options-ssl-nginx.conf:/etc/letsencrypt/options-ssl-nginx.conf:ro
     networks:
       - app-network
     user: "root"
-
-  certbot:
-    image: certbot/certbot:latest
-    container_name: certbot
-    volumes:
-      - /etc/letsencrypt:/etc/letsencrypt
-      - ./certbot-webroot:/var/www/certbot
-    networks:
-      - app-network
 
   mysql:
     image: mysql:8.0
