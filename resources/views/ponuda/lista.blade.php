@@ -62,6 +62,7 @@
                 <!-- <td>{{ $ponuda->id }}</td> -->
                 <td>{{ $ponuda->poslovniPartner->naziv ?? '-' }}</td>
                 <td>{{ $ponuda->created_at->format('d.m.Y') ?? '-' }}</td>
+                <td>{{ $ponuda->vrednost_radova ? number_format($ponuda->vrednost_radova, 2, ',', '.') : '-' }}</td>
                 <td>
                     @if($ponuda->finalna == 'yes')
                     <span class="badge bg-success">Prihvaćen</span>
@@ -137,6 +138,10 @@
                                     <input type="hidden" name="poslovni_partner_id" value="{{ $ponuda->poslovni_partner_id }}">
                                     <input type="hidden" name="lista_ponuda_id" id="listaPonudaId">
                                     <input type="hidden" name="tender_id" value="{{ $tender->id }}">
+                                    <div class="mb-3">
+                                        <label for="vrednost_radova" class="form-label">Vrednost ponude</label>
+                                        <input type="text" name="vrednost_radova" class="form-control" placeholder="npr. 1.250.000,00">
+                                    </div>
                                     <div class="mb-3">
                                         <label for="files" class="form-label">Izaberi dokumente</label>
                                         <input type="file" name="files[]" id="files" class="form-control" multiple required>

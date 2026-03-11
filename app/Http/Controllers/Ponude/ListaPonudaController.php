@@ -52,11 +52,9 @@ class ListaPonudaController extends Controller
 
     public function upload(Request $request)
     {
-        // dd($request);
         $userId = Auth::id();
-        // dd($userId);
         $ponudaId = $request->lista_ponuda_id;
-        $files = $request->file('files'); // array fajlova
+        $files = $request->file('files');
         $tenderStorage = new \App\Http\Adapter\TenderStorage();
 
         $uploadedFiles = $tenderStorage->uploadFilesToPonuda($files);
@@ -67,14 +65,23 @@ class ListaPonudaController extends Controller
                 'lista_ponuda_id' => $ponudaId,
                 'filename' => $file['name'],
                 'google_file_id' => $file['file_id'],
-                'path' => $file['file_id'],  // možeš držati file_id kao path
+                'path' => $file['file_id'],
                 'poslovni_partner_name' => $request->poslovni_partner_name ?? '1',
                 'poslovni_partner_id' => $request->poslovni_partner_id ?? '1',
                 'tender_id' => $request->tender_id,
             ]);
         }
 
-        return back()->with('success', 'Fajlovi uspešno uploadovani u Tenderi/test/ponude!');
+        // Sačuvaj vrednost ponude na ListaPonuda zapisu
+        if ($ponudaId && $request->filled('vrednost_radova')) {
+            $ponuda = ListaPonuda::find($ponudaId);
+            if ($ponuda) {
+                $ponuda->vrednost_radova = $request->vrednost_radova;
+                $ponuda->save();
+            }
+        }
+
+        return back()->with('success', 'Fajlovi uspešno uploadovani!');
     }
 
     public function update(Request $request, ListaPonuda $ponuda)
