@@ -1,16 +1,14 @@
 #!/bin/bash
 # SSL certifikat obnova za structuraportal.com
-# Koristi certbot kontejner za renew i nginx reload nakon toga.
 #
 # Korišćenje:
 #   Prvo izdavanje:  ./ssl-renew.sh --issue
 #   Obnova:          ./ssl-renew.sh
-#   Cron (auto):     0 3 * * 1 /path/to/ssl-renew.sh >> /var/log/ssl-renew.log 2>&1
+#   Cron (auto):     0 3 * * 1 /putanja/do/collision/ssl-renew.sh >> /var/log/ssl-renew.log 2>&1
 
 set -e
 COMPOSE="docker compose"
 
-# Proveri da li je docker compose v2 ili v1
 if ! $COMPOSE version > /dev/null 2>&1; then
     COMPOSE="docker-compose"
 fi
