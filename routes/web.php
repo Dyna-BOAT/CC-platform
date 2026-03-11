@@ -508,6 +508,9 @@ Route::post('/tender/{tender}/grupa/{grupa}/upload', [AnalizaPonudaController::c
 Route::post('/analiza-ponuda/saglasnost/{ponudaDokument}', [AnalizaPonudaController::class, 'uploadSaglasnost'])
     ->name('analiza.saglasnost.upload');
 
+Route::post('/analiza-ponuda/update-kategorije/{ponuda}', [AnalizaPonudaController::class, 'updateKategorije'])
+    ->name('analiza.update-kategorije');
+
 Route::post('/tender/{tender}/grupa/{grupa}/odobri', [AnalizaPonudaController::class, 'odobriPonude'])
     ->name('ponude.odobri');
 

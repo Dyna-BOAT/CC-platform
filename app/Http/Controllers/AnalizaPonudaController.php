@@ -22,9 +22,8 @@ class AnalizaPonudaController extends Controller
         $poslovniPartneri = PoslovniPartner::all();
         // dd($poslovniPartneri);
         $query = ListaPonuda::where('tender_id', $tenderId)
-            ->with('project', 'poslovniPartner', 'user', 'planUgovaranja', 'documents', 'odobrioUser', 'analizaFiles')
-            // ->with('project', 'poslovniPartner', 'user', 'planUgovaranja', 'evoluacije', 'dinamikaIzvodjenja')
-            ->orderBy('created_at', 'desc'); // sortiranje od najnovijih
+            ->with('project', 'poslovniPartner', 'user', 'planUgovaranja', 'documents', 'odobrioUser', 'analizaFiles', 'grupaRadova', 'vrstaRadova', 'pozicijaRadova')
+            ->orderBy('created_at', 'desc');
 
         if ($request->has('grupa') && $request->grupa != '') {
             $query->where('grupa_radova_id', $request->grupa == 'null' ? null : $request->grupa);
@@ -171,6 +170,22 @@ class AnalizaPonudaController extends Controller
         }
 
         return back()->with('success', 'Uračunato i odobrenje sačuvani.');
+    }
+
+    public function updateKategorije(Request $request, $ponudaId)
+    {
+        $ponuda = ListaPonuda::findOrFail($ponudaId);
+
+        $ponuda->grupa_radova_id = $request->input('grupa_radova_id') ?: null;
+        $ponuda->save();
+
+        $vrstaIds = array_filter($request->input('vrsta_radova_ids', []), fn($v) => !empty($v));
+        $ponuda->vrstaRadova()->sync($vrstaIds);
+
+        $pozicijaIds = array_filter($request->input('pozicija_radova_ids', []), fn($v) => !empty($v));
+        $ponuda->pozicijaRadova()->sync($pozicijaIds);
+
+        return back()->with('success', 'Kategorije radova ažurirane za ponudu.');
     }
 
     public function uploadSaglasnost(Request $request, $ponudaDokumentId)

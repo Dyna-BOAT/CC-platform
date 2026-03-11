@@ -219,24 +219,51 @@
 </div>
 
 <style>
-    td,
-    th {
-        vertical-align: middle;
-    }
-
-    .uracunato-checkbox,
-    .odobrena-checkbox {
-        transform: scale(1);
-        margin: 0 2px;
-        accent-color: #0dcaf0;
-        border: 1px solid grey;
-    }
-
-    .odobrena-checkbox:checked {
-        accent-color: #198754;
-    }
+    td, th { vertical-align: middle; }
+    .uracunato-checkbox, .odobrena-checkbox { transform: scale(1); margin: 0 2px; accent-color: #0dcaf0; border: 1px solid grey; }
+    .odobrena-checkbox:checked { accent-color: #198754; }
 </style>
 
+<!-- Modal: Izmeni kategorije radova -->
+<div class="modal fade" id="editKategorijeModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form id="formEditKategorije" method="POST" action="" class="modal-content">
+            @csrf
+            <input type="hidden" name="ponuda_id" id="katPonudaId">
+            <div class="modal-header">
+                <h5 class="modal-title">Izmeni kategorije radova</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">Grupa radova</label>
+                    <select name="grupa_radova_id" id="katGrupa" class="form-select">
+                        <option value="">-- Izaberi grupu --</option>
+                        @foreach($grupeRadova as $g)
+                        <option value="{{ $g->id }}">{{ $g->sifra }} - {{ $g->naziv }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Vrste radova</label>
+                    <select name="vrsta_radova_ids[]" id="katVrste" class="form-select" multiple size="5">
+                    </select>
+                    <small class="text-muted">Držite Ctrl za višestruki izbor</small>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Pozicije radova</label>
+                    <select name="pozicija_radova_ids[]" id="katPozicije" class="form-select" multiple size="5">
+                    </select>
+                    <small class="text-muted">Držite Ctrl za višestruki izbor</small>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="submit" class="btn btn-success btn-sm">Sačuvaj</button>
+                <button type="button" class="btn btn-outline-dark btn-sm" data-bs-dismiss="modal">Otkaži</button>
+            </div>
+        </form>
+    </div>
+</div>
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
@@ -252,6 +279,81 @@ document.addEventListener('DOMContentLoaded', function() {
             modal.show();
         });
     });
+
+    // Kategorije modal
+    var katUpdateUrl = '{{ url("analiza-ponuda/update-kategorije") }}';
+    document.querySelectorAll('.btn-edit-kategorije').forEach(function(btn) {
+        btn.addEventListener('click', function(e) {
+            e.preventDefault();
+            var ponudaId = this.getAttribute('data-ponuda-id');
+            var grupaId = this.getAttribute('data-grupa-id');
+            var vrstaIds = this.getAttribute('data-vrsta-ids').split(',').filter(Boolean);
+            var pozicijaIds = this.getAttribute('data-pozicija-ids').split(',').filter(Boolean);
+
+            document.getElementById('katPonudaId').value = ponudaId;
+            document.getElementById('formEditKategorije').action = katUpdateUrl + '/' + ponudaId;
+
+            var grupaSelect = document.getElementById('katGrupa');
+            grupaSelect.value = grupaId || '';
+
+            loadVrste(grupaId, vrstaIds, function() {
+                if (vrstaIds.length) {
+                    loadPozicije(vrstaIds[0], pozicijaIds);
+                }
+            });
+
+            var modal = new bootstrap.Modal(document.getElementById('editKategorijeModal'));
+            modal.show();
+        });
+    });
+
+    document.getElementById('katGrupa').addEventListener('change', function() {
+        loadVrste(this.value, []);
+        document.getElementById('katPozicije').innerHTML = '';
+    });
+
+    document.getElementById('katVrste').addEventListener('change', function() {
+        var selected = Array.from(this.selectedOptions).map(o => o.value);
+        if (selected.length) loadPozicije(selected[0], []);
+        else document.getElementById('katPozicije').innerHTML = '';
+    });
+
+    function loadVrste(grupaId, selectedIds, callback) {
+        var sel = document.getElementById('katVrste');
+        sel.innerHTML = '<option>Učitavanje...</option>';
+        if (!grupaId) { sel.innerHTML = ''; if(callback) callback(); return; }
+        fetch('/ajax/vrste-radova/' + grupaId)
+            .then(r => r.json())
+            .then(data => {
+                sel.innerHTML = '';
+                data.forEach(function(v) {
+                    var opt = document.createElement('option');
+                    opt.value = v.id;
+                    opt.textContent = (v.sifra || '') + ' ' + v.naziv;
+                    if (selectedIds.indexOf(String(v.id)) >= 0) opt.selected = true;
+                    sel.appendChild(opt);
+                });
+                if(callback) callback();
+            });
+    }
+
+    function loadPozicije(vrstaId, selectedIds) {
+        var sel = document.getElementById('katPozicije');
+        sel.innerHTML = '<option>Učitavanje...</option>';
+        if (!vrstaId) { sel.innerHTML = ''; return; }
+        fetch('/ajax/pozicije-radova/' + vrstaId)
+            .then(r => r.json())
+            .then(data => {
+                sel.innerHTML = '';
+                data.forEach(function(p) {
+                    var opt = document.createElement('option');
+                    opt.value = p.id;
+                    opt.textContent = (p.sifra || '') + ' ' + p.naziv;
+                    if (selectedIds.indexOf(String(p.id)) >= 0) opt.selected = true;
+                    sel.appendChild(opt);
+                });
+            });
+    }
 });
 </script>
 @endsection
