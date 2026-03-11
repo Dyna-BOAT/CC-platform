@@ -22,9 +22,7 @@ services:
     volumes:
       - .:/var/www/html:ro
       - ./docker/nginx/conf.d:/etc/nginx/conf.d
-      - /home/marijana/fullchain.pem:/etc/letsencrypt/live/structuraportal.com/fullchain.pem:ro
-      - /home/marijana/privkey.pem:/etc/letsencrypt/live/structuraportal.com/privkey.pem:ro
-      - /etc/letsencrypt/options-ssl-nginx.conf:/etc/letsencrypt/options-ssl-nginx.conf:ro
+      - /home/marijana/letsencrypt:/etc/letsencrypt/live:ro
     networks:
       - app-network
     user: "root"
