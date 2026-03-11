@@ -64,7 +64,9 @@
                         <tr>
                             <th>Ponudjač</th>
                             <th>Datum</th>
-                            <th>Fajlovi — levo: uračunato u izlaznu ponudu; desno: odobrena ponuda (saglasnost)</th>
+                            <th>Vrednost</th>
+                            <th>Kategorije radova</th>
+                            <th>Fajlovi — levo: uračunato; desno: odobrena (saglasnost)</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -72,20 +74,44 @@
                         <tr>
                             <td>{{ $ponuda->poslovniPartner?->naziv ?: $ponuda->naziv_ponudjaca ?: $ponuda->poslovni_partner_name ?: '-' }}</td>
                             <td>{{ $ponuda->created_at->format('d.m.Y') }}</td>
+                            <td>{{ $ponuda->vrednost_radova ? number_format($ponuda->vrednost_radova, 2, ',', '.') : '-' }}</td>
+                            <td>
+                                @php
+                                    $hasKat = $ponuda->grupaRadova || $ponuda->vrstaRadova->isNotEmpty() || ($ponuda->pozicijaRadova && $ponuda->pozicijaRadova->isNotEmpty());
+                                @endphp
+                                @if($hasKat)
+                                <div class="small mb-1">
+                                    @if($ponuda->grupaRadova)
+                                    <span class="badge bg-secondary">{{ $ponuda->grupaRadova->sifra }} {{ $ponuda->grupaRadova->naziv }}</span>
+                                    @endif
+                                    @foreach($ponuda->vrstaRadova as $v)
+                                    <span class="badge bg-info text-dark">{{ $v->sifra }} {{ $v->naziv }}</span>
+                                    @endforeach
+                                    @foreach($ponuda->pozicijaRadova ?? [] as $p)
+                                    <span class="badge bg-warning text-dark">{{ $p->sifra }} {{ $p->naziv }}</span>
+                                    @endforeach
+                                </div>
+                                @endif
+                                <button type="button" class="btn btn-sm {{ $hasKat ? 'btn-outline-secondary' : 'btn-outline-dark' }} btn-edit-kategorije"
+                                    data-ponuda-id="{{ $ponuda->id }}"
+                                    data-grupa-id="{{ $ponuda->grupa_radova_id ?? '' }}"
+                                    data-vrsta-ids="{{ $ponuda->vrstaRadova->pluck('id')->implode(',') }}"
+                                    data-pozicija-ids="{{ $ponuda->pozicijaRadova ? $ponuda->pozicijaRadova->pluck('id')->implode(',') : '' }}">
+                                    {{ $hasKat ? 'Izmeni kategorije' : 'Dodaj kategorije' }}
+                                </button>
+                            </td>
                             <td>
                                 @if($ponuda->documents->count())
                                 <ul class="list-unstyled m-0 p-0">
                                     @foreach($ponuda->documents as $doc)
-                                    <li class="d-flex justify-content-between align-items-center mb-1 {{ $ponuda->analizaFiles->isNotEmpty() ? 'analyzed' : '' }} {{ $ponuda->finalna === 'yes' ? 'approved' : '' }}">
+                                    <li class="d-flex justify-content-between align-items-center mb-1">
                                         <div class="d-flex align-items-center gap-2 flex-wrap">
-                                            <!-- Checkbox: uračunato u izlaznu ponudu -->
                                             <input type="checkbox" class="form-check-input uracunato-checkbox"
                                                 name="uracunato_documents[]" value="{{ $doc->id }}"
                                                 {{ $doc->uracunato_u_izlaznu_ponudu ? 'checked' : '' }}
                                                 id="uracunato_{{ $doc->id }}">
                                             <label class="form-check-label small text-muted mb-0 me-2" for="uracunato_{{ $doc->id }}">Uračunato</label>
 
-                                            <!-- Naziv fajla sa linkom -->
                                             <a href="https://drive.google.com/file/d/{{ $doc->google_file_id }}/view" target="_blank">
                                                 {{ $doc->filename }}
                                             </a>
@@ -95,7 +121,6 @@
                                         </div>
 
                                         <div class="d-flex align-items-center gap-2">
-                                            <!-- Radio: odobrena ponuda (za nju se vezuje saglasnost) -->
                                             <input type="radio" class="form-check-input odobrena-checkbox"
                                                 name="odobrena_document" value="{{ $doc->id }}"
                                                 {{ $currentOdobrena == $doc->id ? 'checked' : '' }}
@@ -118,14 +143,6 @@
                         @endforeach
                     </tbody>
                 </table>
-
-
-                <!-- <div class="mt-3">
-                        <label>
-                            <input type="radio" name="odobrena_document" value="0" {{ !$currentOdobrena ? 'checked' : '' }}>
-                            Ne odobri nijednu ponudu
-                        </label>
-                    </div> -->
 
                 <table class="table table-borderless mt-3">
                     <tr>
@@ -188,8 +205,9 @@
             </form>
         </div>
     </div>
-    
-    <!-- Modal: Upload saglasnosti za odabrani dokument -->
+    @endif
+
+    <!-- Modal: Upload saglasnosti -->
     <div class="modal fade" id="uploadSaglasnostModal" tabindex="-1" aria-labelledby="uploadSaglasnostLabel" aria-hidden="true">
         <div class="modal-dialog">
             <form id="formUploadSaglasnost" action="" method="POST" enctype="multipart/form-data" class="modal-content">
@@ -212,26 +230,20 @@
             </form>
         </div>
     </div>
-    @endif
+
     @endforeach
     @endif
 
 </div>
 
-<style>
-    td, th { vertical-align: middle; }
-    .uracunato-checkbox, .odobrena-checkbox { transform: scale(1); margin: 0 2px; accent-color: #0dcaf0; border: 1px solid grey; }
-    .odobrena-checkbox:checked { accent-color: #198754; }
-</style>
-
-<!-- Modal: Izmeni kategorije radova -->
+<!-- Modal: Dodaj / Izmeni kategorije radova -->
 <div class="modal fade" id="editKategorijeModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
         <form id="formEditKategorije" method="POST" action="" class="modal-content">
             @csrf
             <input type="hidden" name="ponuda_id" id="katPonudaId">
             <div class="modal-header">
-                <h5 class="modal-title">Izmeni kategorije radova</h5>
+                <h5 class="modal-title" id="katModalTitle">Kategorije radova</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
@@ -248,13 +260,13 @@
                     <label class="form-label">Vrste radova</label>
                     <select name="vrsta_radova_ids[]" id="katVrste" class="form-select" multiple size="5">
                     </select>
-                    <small class="text-muted">Držite Ctrl za višestruki izbor</small>
+                    <small class="text-muted">Ctrl + klik za višestruki izbor</small>
                 </div>
                 <div class="mb-3">
                     <label class="form-label">Pozicije radova</label>
                     <select name="pozicija_radova_ids[]" id="katPozicije" class="form-select" multiple size="5">
                     </select>
-                    <small class="text-muted">Držite Ctrl za višestruki izbor</small>
+                    <small class="text-muted">Ctrl + klik za višestruki izbor</small>
                 </div>
             </div>
             <div class="modal-footer">
@@ -265,8 +277,15 @@
     </div>
 </div>
 
+<style>
+    td, th { vertical-align: middle; }
+    .uracunato-checkbox, .odobrena-checkbox { transform: scale(1); margin: 0 2px; accent-color: #0dcaf0; border: 1px solid grey; }
+    .odobrena-checkbox:checked { accent-color: #198754; }
+</style>
+
 <script>
 document.addEventListener('DOMContentLoaded', function() {
+    // Saglasnost upload modal
     var uploadUrl = '{{ url("analiza-ponuda/saglasnost") }}';
     document.querySelectorAll('.btn-upload-saglasnost').forEach(function(btn) {
         btn.addEventListener('click', function() {
@@ -280,8 +299,9 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 
-    // Kategorije modal
-    var katUpdateUrl = '{{ url("analiza-ponuda/update-kategorije") }}';
+    // Kategorije radova modal
+    var katBaseUrl = '{{ url("analiza-ponuda/update-kategorije") }}';
+
     document.querySelectorAll('.btn-edit-kategorije').forEach(function(btn) {
         btn.addEventListener('click', function(e) {
             e.preventDefault();
@@ -289,9 +309,11 @@ document.addEventListener('DOMContentLoaded', function() {
             var grupaId = this.getAttribute('data-grupa-id');
             var vrstaIds = this.getAttribute('data-vrsta-ids').split(',').filter(Boolean);
             var pozicijaIds = this.getAttribute('data-pozicija-ids').split(',').filter(Boolean);
+            var hasKat = grupaId || vrstaIds.length || pozicijaIds.length;
 
             document.getElementById('katPonudaId').value = ponudaId;
-            document.getElementById('formEditKategorije').action = katUpdateUrl + '/' + ponudaId;
+            document.getElementById('formEditKategorije').action = katBaseUrl + '/' + ponudaId;
+            document.getElementById('katModalTitle').textContent = hasKat ? 'Izmeni kategorije radova' : 'Dodaj kategorije radova';
 
             var grupaSelect = document.getElementById('katGrupa');
             grupaSelect.value = grupaId || '';
@@ -299,6 +321,8 @@ document.addEventListener('DOMContentLoaded', function() {
             loadVrste(grupaId, vrstaIds, function() {
                 if (vrstaIds.length) {
                     loadPozicije(vrstaIds[0], pozicijaIds);
+                } else {
+                    document.getElementById('katPozicije').innerHTML = '';
                 }
             });
 
@@ -313,18 +337,18 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     document.getElementById('katVrste').addEventListener('change', function() {
-        var selected = Array.from(this.selectedOptions).map(o => o.value);
+        var selected = Array.from(this.selectedOptions).map(function(o) { return o.value; });
         if (selected.length) loadPozicije(selected[0], []);
         else document.getElementById('katPozicije').innerHTML = '';
     });
 
     function loadVrste(grupaId, selectedIds, callback) {
         var sel = document.getElementById('katVrste');
-        sel.innerHTML = '<option>Učitavanje...</option>';
-        if (!grupaId) { sel.innerHTML = ''; if(callback) callback(); return; }
+        sel.innerHTML = '';
+        if (!grupaId) { if (callback) callback(); return; }
         fetch('/ajax/vrste-radova/' + grupaId)
-            .then(r => r.json())
-            .then(data => {
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
                 sel.innerHTML = '';
                 data.forEach(function(v) {
                     var opt = document.createElement('option');
@@ -333,17 +357,17 @@ document.addEventListener('DOMContentLoaded', function() {
                     if (selectedIds.indexOf(String(v.id)) >= 0) opt.selected = true;
                     sel.appendChild(opt);
                 });
-                if(callback) callback();
+                if (callback) callback();
             });
     }
 
     function loadPozicije(vrstaId, selectedIds) {
         var sel = document.getElementById('katPozicije');
-        sel.innerHTML = '<option>Učitavanje...</option>';
-        if (!vrstaId) { sel.innerHTML = ''; return; }
+        sel.innerHTML = '';
+        if (!vrstaId) return;
         fetch('/ajax/pozicije-radova/' + vrstaId)
-            .then(r => r.json())
-            .then(data => {
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
                 sel.innerHTML = '';
                 data.forEach(function(p) {
                     var opt = document.createElement('option');
