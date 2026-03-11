@@ -62,7 +62,6 @@
                 <!-- <td>{{ $ponuda->id }}</td> -->
                 <td>{{ $ponuda->poslovniPartner->naziv ?? '-' }}</td>
                 <td>{{ $ponuda->created_at->format('d.m.Y') ?? '-' }}</td>
-                <td>{{ $ponuda->vrednost_radova ? number_format($ponuda->vrednost_radova, 2, ',', '.') : '-' }}</td>
                 <td>
                     @if($ponuda->finalna == 'yes')
                     <span class="badge bg-success">Prihvaćen</span>
@@ -249,8 +248,11 @@
         const uploadModal = document.getElementById('uploadModal');
         uploadModal.addEventListener('show.bs.modal', function(event) {
             const button = event.relatedTarget;
-            const ponudaId = button.getAttribute('data-id');
-            uploadModal.querySelector('#listaPonudaId').value = ponudaId;
+            document.getElementById('listaPonudaId').value = button.getAttribute('data-id') || '';
+            document.getElementById('uploadPartnerId').value = button.getAttribute('data-partner-id') || '';
+            document.getElementById('uploadPartnerName').textContent = button.getAttribute('data-partner-name') || '-';
+            var vr = button.getAttribute('data-vrednost') || '';
+            document.getElementById('uploadVrednost').value = (vr && vr !== '0.00') ? vr : '';
         });
     });
 
