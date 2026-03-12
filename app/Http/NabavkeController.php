@@ -187,8 +187,21 @@ class NabavkeController extends Controller
             $query->whereDate('datum_naloga', '<=', $to);
         }
 
-        $results = $query->orderBy('datum_naloga', 'desc')->paginate(25)->withQueryString();
+        $results = $query->with('creator')->orderBy('datum_naloga', 'desc')->paginate(25)->withQueryString();
 
         return view('nabavke.nalozi', compact('results', 'q', 'from', 'to'));
+    }
+
+    public function destroyNalog($nalogId)
+    {
+        $nalog = Nalog::findOrFail($nalogId);
+
+        if ($nalog->created_by !== auth()->id() && !auth()->user()->hasAnyRole(['superadmin', 'admin'])) {
+            return back()->with('error', 'Nemate dozvolu za brisanje ovog naloga.');
+        }
+
+        $nalog->delete();
+
+        return back()->with('success', 'Nalog obrisan.');
     }
 }

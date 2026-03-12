@@ -37,4 +37,9 @@ class Nalog extends Model
     {
         return $this->belongsTo(\App\Models\Project::class, 'project_id');
     }
+
+    public function creator()
+    {
+        return $this->belongsTo(\App\Models\User::class, 'created_by');
+    }
 }

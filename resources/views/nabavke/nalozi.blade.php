@@ -31,6 +31,7 @@
                     <th>Opis</th>
                     <th>Naziv konta</th>
                     <th>Status</th>
+                    <th>Kreirao</th>
                     <th></th>
                 </tr>
             </thead>
@@ -128,7 +129,7 @@
                 </div>
                 @endpush
                 @empty
-                <tr><td colspan="8">Nema rezultata.</td></tr>
+                <tr><td colspan="9">Nema rezultata.</td></tr>
                 @endforelse
             </tbody>
         </table>
