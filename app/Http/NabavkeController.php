@@ -187,7 +187,7 @@ class NabavkeController extends Controller
             $query->whereDate('datum_naloga', '<=', $to);
         }
 
-        $results = $query->with('creator')->orderBy('datum_naloga', 'desc')->paginate(25)->withQueryString();
+        $results = $query->with(['creator', 'otpremnice'])->orderBy('datum_naloga', 'desc')->paginate(25)->withQueryString();
 
         return view('nabavke.nalozi', compact('results', 'q', 'from', 'to'));
     }
@@ -203,5 +203,69 @@ class NabavkeController extends Controller
         $nalog->delete();
 
         return back()->with('success', 'Nalog obrisan.');
+    }
+
+    public function storeOtpremnica(Request $request, $nalogId)
+    {
+        $request->validate([
+            'broj_otpremnice' => 'nullable|string',
+            'datum_otpremnice' => 'nullable|date',
+            'dobavljac' => 'nullable|string',
+            'napomena' => 'nullable|string',
+            'fajl' => 'required|file|max:20480',
+        ]);
+
+        $nalog = Nalog::findOrFail($nalogId);
+
+        $file = $request->file('fajl');
+        $filename = $file->getClientOriginalName();
+        $path = $file->store('otpremnice/' . $nalog->id, 'public');
+
+        \App\Models\NalogOtpremnica::create([
+            'nalog_id' => $nalog->id,
+            'broj_otpremnice' => $request->input('broj_otpremnice'),
+            'datum_otpremnice' => $request->input('datum_otpremnice'),
+            'dobavljac' => $request->input('dobavljac'),
+            'napomena' => $request->input('napomena'),
+            'filename' => $filename,
+            'path' => $path,
+            'created_by' => auth()->id(),
+        ]);
+
+        return redirect()->route('nabavke.nalozi')->with('success', 'Otpremnica sačuvana.');
+    }
+
+    public function replaceOtpremnica(Request $request, $otpremnicaId)
+    {
+        $request->validate([
+            'fajl' => 'required|file|max:20480',
+        ]);
+
+        $otpremnica = \App\Models\NalogOtpremnica::findOrFail($otpremnicaId);
+
+        if ($otpremnica->path && \Storage::disk('public')->exists($otpremnica->path)) {
+            \Storage::disk('public')->delete($otpremnica->path);
+        }
+
+        $file = $request->file('fajl');
+        $otpremnica->update([
+            'filename' => $file->getClientOriginalName(),
+            'path' => $file->store('otpremnice/' . $otpremnica->nalog_id, 'public'),
+        ]);
+
+        return redirect()->route('nabavke.nalozi')->with('success', 'Fajl otpremnice zamenjen.');
+    }
+
+    public function destroyOtpremnica($otpremnicaId)
+    {
+        $otpremnica = \App\Models\NalogOtpremnica::findOrFail($otpremnicaId);
+
+        if ($otpremnica->path && \Storage::disk('public')->exists($otpremnica->path)) {
+            \Storage::disk('public')->delete($otpremnica->path);
+        }
+
+        $otpremnica->delete();
+
+        return redirect()->route('nabavke.nalozi')->with('success', 'Otpremnica obrisana.');
     }
 }

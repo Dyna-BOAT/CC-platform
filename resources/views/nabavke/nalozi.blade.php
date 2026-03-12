@@ -48,6 +48,7 @@
                     <td>{{ $row->creator?->name ?? '-' }}</td>
                     <td class="d-flex gap-2">
                         <button class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#racunModal{{ $row->id }}">Dodaj račun</button>
+                        <button class="btn btn-sm btn-warning" data-bs-toggle="modal" data-bs-target="#otpremnicaModal{{ $row->id }}">Otpremnica</button>
                         <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#statusModal{{ $row->id }}">Promeni status</button>
                         @if($row->created_by === auth()->id() || auth()->user()->hasAnyRole(['superadmin', 'admin']))
                         <form method="POST" action="{{ route('nabavke.nalog.destroy', $row->id) }}" onsubmit="return confirm('Obrisati nalog {{ $row->nalog }}?')" class="d-inline">
@@ -59,7 +60,7 @@
                     </td>
                 </tr>
                 @push('modals')
-                <!-- Racun modal for {{ $row->nalog }} -->
+                <!-- Racun modal -->
                 <div class="modal fade" id="racunModal{{ $row->id }}" tabindex="-1" aria-hidden="true">
                     <div class="modal-dialog">
                         <div class="modal-content">
@@ -105,7 +106,99 @@
                     </div>
                 </div>
 
-                <!-- Status modal for {{ $row->nalog }} -->
+                <!-- Otpremnica modal -->
+                <div class="modal fade" id="otpremnicaModal{{ $row->id }}" tabindex="-1" aria-hidden="true">
+                    <div class="modal-dialog modal-lg">
+                        <div class="modal-content">
+                            <div class="modal-header">
+                                <h5 class="modal-title">Otpremnica za nalog {{ $row->nalog }}</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                            </div>
+                            <div class="modal-body">
+                                @if($row->otpremnice->count())
+                                <h6 class="mb-2">Postojeće otpremnice</h6>
+                                <table class="table table-sm table-bordered mb-3">
+                                    <thead>
+                                        <tr>
+                                            <th>Br. otpremnice</th>
+                                            <th>Datum</th>
+                                            <th>Dobavljač</th>
+                                            <th>Fajl</th>
+                                            <th></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                    @foreach($row->otpremnice as $otp)
+                                        <tr>
+                                            <td>{{ $otp->broj_otpremnice ?? '-' }}</td>
+                                            <td>{{ optional($otp->datum_otpremnice)->format('d.m.Y') ?? '-' }}</td>
+                                            <td>{{ $otp->dobavljac ?? '-' }}</td>
+                                            <td>
+                                                @if($otp->path)
+                                                    <a href="{{ asset('storage/' . $otp->path) }}" target="_blank">{{ $otp->filename }}</a>
+                                                @else
+                                                    -
+                                                @endif
+                                            </td>
+                                            <td>
+                                                <div class="d-flex gap-1">
+                                                    <form method="POST" action="{{ route('nabavke.otpremnica.replace', $otp->id) }}" enctype="multipart/form-data" class="d-inline">
+                                                        @csrf
+                                                        <div class="input-group input-group-sm">
+                                                            <input type="file" name="fajl" class="form-control form-control-sm" required>
+                                                            <button type="submit" class="btn btn-sm btn-outline-secondary">Zameni</button>
+                                                        </div>
+                                                    </form>
+                                                    <form method="POST" action="{{ route('nabavke.otpremnica.destroy', $otp->id) }}" onsubmit="return confirm('Obrisati otpremnicu?')" class="d-inline">
+                                                        @csrf
+                                                        @method('DELETE')
+                                                        <button type="submit" class="btn btn-sm btn-outline-danger">X</button>
+                                                    </form>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                    </tbody>
+                                </table>
+                                @endif
+
+                                <h6>Dodaj novu otpremnicu</h6>
+                                <form method="POST" action="{{ route('nabavke.nalog.otpremnica.store', $row->id) }}" enctype="multipart/form-data">
+                                    @csrf
+                                    <div class="row g-2">
+                                        <div class="col-md-4">
+                                            <label class="form-label">Br. otpremnice</label>
+                                            <input type="text" name="broj_otpremnice" class="form-control">
+                                        </div>
+                                        <div class="col-md-4">
+                                            <label class="form-label">Datum</label>
+                                            <input type="date" name="datum_otpremnice" class="form-control">
+                                        </div>
+                                        <div class="col-md-4">
+                                            <label class="form-label">Dobavljač</label>
+                                            <input type="text" name="dobavljac" class="form-control">
+                                        </div>
+                                    </div>
+                                    <div class="row g-2 mt-1">
+                                        <div class="col-md-6">
+                                            <label class="form-label">Napomena</label>
+                                            <input type="text" name="napomena" class="form-control">
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="form-label">Fajl (obavezno)</label>
+                                            <input type="file" name="fajl" class="form-control" required>
+                                        </div>
+                                    </div>
+                                    <div class="mt-3 text-end">
+                                        <button type="submit" class="btn btn-primary">Sačuvaj otpremnicu</button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Status modal -->
                 <div class="modal fade" id="statusModal{{ $row->id }}" tabindex="-1" aria-hidden="true">
                     <div class="modal-dialog">
                         <div class="modal-content">

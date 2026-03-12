@@ -257,6 +257,14 @@ Route::middleware('auth')->group(function () {
 
     Route::delete('nabavke/nalog/{nalog}', [HttpNabavkeController::class, 'destroyNalog'])
         ->name('nabavke.nalog.destroy');
+
+    Route::post('nabavke/nalog/{nalog}/otpremnica', [HttpNabavkeController::class, 'storeOtpremnica'])
+        ->name('nabavke.nalog.otpremnica.store');
+    Route::post('nabavke/otpremnica/{otpremnica}/replace', [HttpNabavkeController::class, 'replaceOtpremnica'])
+        ->name('nabavke.otpremnica.replace');
+    Route::delete('nabavke/otpremnica/{otpremnica}', [HttpNabavkeController::class, 'destroyOtpremnica'])
+        ->name('nabavke.otpremnica.destroy');
+
     // Route::put('plan-nabavka/{project}', [PlanNabavkaController::class, 'update'])->name('plan-nabavkas.update');
     // AJAX endpoint to fetch minimal items for first tab
     Route::get('plan-nabavka/{project}/items', [PlanNabavkaController::class, 'items'])->name('plan-nabavka.items');
