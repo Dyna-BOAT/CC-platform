@@ -105,7 +105,7 @@
                 'superadmin', 'admin','izvrsni', 
                 'Direktor', 'Izvršni direktor', 'Zamenik direktora',
                 'Koordinator projekta','Referent službe nabavke',
-                'Referent tehnicke pripreme'
+                'Referent tehnicke pripreme', 'Menadžer gradilišne dokumentacije'
             ]))
                 <a href="{{ route('nabavke.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     Nabavke
