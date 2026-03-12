@@ -96,7 +96,7 @@
                     </a>
                     @endif
                     @if(auth()->user()->hasAnyRole(['admin','superadmin', 'Izvršni direktor',
-                    'Direktor', 'Koordinator projekta', 'Referent tehnicke pripreme', 'Plan i analiza']))
+                    'Direktor', 'Koordinator projekta', 'Referent tehnicke pripreme', 'Plan i analiza', 'Menadžer gradilišne dokumentacije']))
                     <a href="{{ route('plan-nabavka.project.show', $project) }}" class="btn btn-outline-dark btn-sm">
                         <small>Plan nabavke</small>
                     </a>
