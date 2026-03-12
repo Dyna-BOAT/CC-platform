@@ -25,6 +25,12 @@
         </div>
     </div>
 
+    <div class="d-flex justify-content-end mb-2 mt-2">
+        <button type="button" class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#dodajPonuduModal">
+            + Dodaj ponudu na listu
+        </button>
+    </div>
+
     @if($ponude->isEmpty())
     <div class="alert alert-info">
         Nema ponuda za izabranu grupu radova.
@@ -45,14 +51,13 @@
                 @if($grupa)
                 {{ $grupa->sifra }} - {{ $grupa->naziv }} - {{ $grupa->vrsta}}
                 @else
-                ❗ Nema kategorije
+                &#10071; Nema kategorije
                 @endif
-                — Analiza i odobrenje Ponude
+                &mdash; Analiza i odobrenje Ponude
             </strong>
         </div>
 
         <div class="card-body p-0">
-            <!-- Forma za submit odobrenih fajlova -->
             @if($grupaId)
             <form method="POST" action="{{ route('link.analiza.ponuda', [$tender->id, $grupaId]) }}">
             @else
@@ -62,11 +67,11 @@
                 <table class="table table-bordered m-0">
                     <thead class="table-secondary">
                         <tr>
-                            <th>Ponudjač</th>
+                            <th>Ponudjac</th>
                             <th>Datum</th>
                             <th>Vrednost</th>
                             <th>Kategorije radova</th>
-                            <th>Fajlovi — levo: uračunato; desno: odobrena (saglasnost)</th>
+                            <th>Fajlovi &mdash; levo: uracunato; desno: odobrena (saglasnost)</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -110,7 +115,7 @@
                                                 name="uracunato_documents[]" value="{{ $doc->id }}"
                                                 {{ $doc->uracunato_u_izlaznu_ponudu ? 'checked' : '' }}
                                                 id="uracunato_{{ $doc->id }}">
-                                            <label class="form-check-label small text-muted mb-0 me-2" for="uracunato_{{ $doc->id }}">Uračunato</label>
+                                            <label class="form-check-label small text-muted mb-0 me-2" for="uracunato_{{ $doc->id }}">Uracunato</label>
 
                                             <a href="https://drive.google.com/file/d/{{ $doc->google_file_id }}/view" target="_blank">
                                                 {{ $doc->filename }}
@@ -173,7 +178,7 @@
                         @endif
                         <td class="text-end">
                             <button type="submit" class="btn btn-sm btn-success">
-                                Sačuvaj odobrenu ponudu
+                                Sacuvaj odobrenu ponudu
                             </button>
                         </td>
                     </tr>
@@ -207,11 +212,11 @@
                                 aria-expanded="{{ $idx === 0 ? 'true' : 'false' }}">
                                 <span class="me-2 badge {{ $statusBadge }}">{{ $statusLabel }}</span>
                                 {{ $planItem->sifra_ugovaranja }}
-                                @if($planItem->kooperant) — <strong>{{ $planItem->kooperant }}</strong> @endif
-                                @if($planItem->opis) — {{ \Illuminate\Support\Str::limit($planItem->opis, 60) }} @endif
+                                @if($planItem->kooperant) &mdash; <strong>{{ $planItem->kooperant }}</strong> @endif
+                                @if($planItem->opis) &mdash; {{ \Illuminate\Support\Str::limit($planItem->opis, 60) }} @endif
                                 @if($planItem->vrednost_radova) | {{ number_format($planItem->vrednost_radova, 2, ',', '.') }} @endif
                                 @if(!$hasDinamike)
-                                <span class="ms-2 badge bg-warning text-dark">Nema stavki u dinamičkom planu</span>
+                                <span class="ms-2 badge bg-warning text-dark">Nema stavki u dinamickom planu</span>
                                 @endif
                             </button>
                         </h2>
@@ -237,10 +242,10 @@
                                 <table class="table table-sm table-bordered mb-0 mt-1">
                                     <thead class="table-light">
                                         <tr>
-                                            <th>Šifra</th>
+                                            <th>Sifra</th>
                                             <th>Opis</th>
                                             <th>Podpozicija</th>
-                                            <th>Početak</th>
+                                            <th>Pocetak</th>
                                             <th>Kraj</th>
                                             <th>Vrednost</th>
                                             <th>Status</th>
@@ -272,7 +277,7 @@
                                 </table>
                                 @else
                                 <div class="alert alert-warning mb-0 py-2">
-                                    Nema stavki u dinamičkom planu za ovu stavku ugovaranja.
+                                    Nema stavki u dinamickom planu za ovu stavku ugovaranja.
                                 </div>
                                 @endif
                             </div>
@@ -303,7 +308,7 @@
                 </div>
                 <div class="modal-footer">
                     <button type="submit" class="btn btn-success btn-sm">Upload</button>
-                    <button type="button" class="btn btn-outline-dark btn-sm" data-bs-dismiss="modal">Otkaži</button>
+                    <button type="button" class="btn btn-outline-dark btn-sm" data-bs-dismiss="modal">Otkazi</button>
                 </div>
             </form>
         </div>
@@ -320,14 +325,14 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
                 </div>
                 <div class="modal-body">
-                    <p class="small text-muted mb-2" id="saglasnostDocLabel">—</p>
+                    <p class="small text-muted mb-2" id="saglasnostDocLabel">&mdash;</p>
                     <div class="mb-3">
                         <label class="form-label">Fajl saglasnosti</label>
                         <input type="file" name="saglasnost_file" class="form-control" required accept=".pdf,.doc,.docx,.xls,.xlsx,image/*">
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Otkaži</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Otkazi</button>
                     <button type="submit" class="btn btn-success">Upload</button>
                 </div>
             </form>
@@ -337,6 +342,47 @@
     @endforeach
     @endif
 
+</div>
+
+<!-- Modal: Dodaj ponudu na listu -->
+<div class="modal fade" id="dodajPonuduModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form method="POST" action="{{ route('analiza.dodaj-ponudu', $tender->id) }}" enctype="multipart/form-data" class="modal-content">
+            @csrf
+            <div class="modal-header">
+                <h5 class="modal-title">Dodaj ponudu na listu</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">Grupa radova <span class="text-danger">*</span></label>
+                    <select name="grupa_radova_id" class="form-select" required>
+                        <option value="">-- Izaberi grupu radova --</option>
+                        @foreach($grupeRadova as $g)
+                        <option value="{{ $g->id }}">{{ $g->sifra }} - {{ $g->naziv }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Ponudjac</label>
+                    <input type="text" name="naziv_ponudjaca" class="form-control ponudjacSearch" placeholder="Unesi ime ponudjaca" autocomplete="off">
+                    <input type="hidden" name="poslovni_partner_id" id="dodajPartnerId">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Vrednost radova</label>
+                    <input type="text" inputmode="decimal" name="vrednost_radova" class="form-control" placeholder="npr. 1.500.000,00">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Dokument ponude</label>
+                    <input type="file" name="dokument_ponude" class="form-control" accept=".pdf,.doc,.docx,.xls,.xlsx">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="submit" class="btn btn-success btn-sm">Dodaj</button>
+                <button type="button" class="btn btn-outline-dark btn-sm" data-bs-dismiss="modal">Otkazi</button>
+            </div>
+        </form>
+    </div>
 </div>
 
 <!-- Modal: Dodaj / Izmeni kategorije radova -->
@@ -363,18 +409,18 @@
                     <label class="form-label">Vrste radova</label>
                     <select name="vrsta_radova_ids[]" id="katVrste" class="form-select" multiple size="5">
                     </select>
-                    <small class="text-muted">Ctrl + klik za višestruki izbor</small>
+                    <small class="text-muted">Ctrl + klik za visestruki izbor</small>
                 </div>
                 <div class="mb-3">
                     <label class="form-label">Pozicije radova</label>
                     <select name="pozicija_radova_ids[]" id="katPozicije" class="form-select" multiple size="5">
                     </select>
-                    <small class="text-muted">Ctrl + klik za višestruki izbor</small>
+                    <small class="text-muted">Ctrl + klik za visestruki izbor</small>
                 </div>
             </div>
             <div class="modal-footer">
-                <button type="submit" class="btn btn-success btn-sm">Sačuvaj</button>
-                <button type="button" class="btn btn-outline-dark btn-sm" data-bs-dismiss="modal">Otkaži</button>
+                <button type="submit" class="btn btn-success btn-sm">Sacuvaj</button>
+                <button type="button" class="btn btn-outline-dark btn-sm" data-bs-dismiss="modal">Otkazi</button>
             </div>
         </form>
     </div>
@@ -390,7 +436,6 @@
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    // Saglasnost upload modal
     var uploadUrl = '{{ url("analiza-ponuda/saglasnost") }}';
     document.querySelectorAll('.btn-upload-saglasnost').forEach(function(btn) {
         btn.addEventListener('click', function() {
@@ -404,7 +449,6 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 
-    // Kategorije radova modal
     var katBaseUrl = '{{ url("analiza-ponuda/update-kategorije") }}';
 
     document.querySelectorAll('.btn-edit-kategorije').forEach(function(btn) {
