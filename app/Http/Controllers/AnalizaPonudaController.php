@@ -18,9 +18,7 @@ class AnalizaPonudaController extends Controller
     public function pregledAnaliza(Request $request, $tenderId, $grupaRadova = null)
     {
         $podPozicija = PozicijaRadova::all();
-        // dd($podPozicija);
         $poslovniPartneri = PoslovniPartner::all();
-        // dd($poslovniPartneri);
         $query = ListaPonuda::where('tender_id', $tenderId)
             ->with('project', 'poslovniPartner', 'user', 'planUgovaranja', 'documents', 'odobrioUser', 'analizaFiles', 'grupaRadova', 'vrstaRadova', 'pozicijaRadova')
             ->orderBy('created_at', 'desc');
@@ -32,13 +30,16 @@ class AnalizaPonudaController extends Controller
         $ponude = $query->paginate(10);
         $tender = Tender::find($tenderId);
         $grupeRadova = GrupaRadova::all();
-        $vrstaRadova = VrstaRadova::all();       
-        $analizaFiles = \App\Models\AnalizaFile::where('tender_id', $tenderId)->get()->groupBy('grupa_radova_id');
-        $planItems = \App\Models\PlanUgovaranja::whereHas('project', fn($q) => $q->where('tender_id', $tenderId))->get();
-        // $ponude = ListaPonuda::all();
-        // dd($ponude);
+        $vrstaRadova = VrstaRadova::all();
+        $analizaFiles = AnalizaFile::where('tender_id', $tenderId)->get()->groupBy('grupa_radova_id');
+
+        $planItems = \App\Models\PlanUgovaranja::whereHas('project', fn($q) => $q->where('tender_id', $tenderId))
+            ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'dinamike.podpozicijaRadova'])
+            ->get();
+
         return view('ponuda.analiza', compact('ponude', 'tender', 'poslovniPartneri', 'grupeRadova', 'vrstaRadova', 'analizaFiles', 'planItems'));
     }
+
     public function showUploadForm(Tender $tender, GrupaRadova $grupaRadova)
     {
         return view('ponuda.upload_analiza', compact('tender', 'grupaRadova'));
@@ -69,8 +70,6 @@ class AnalizaPonudaController extends Controller
                 'tender_id' => $tender->id,
                 'grupa_radova_id' => $grupa ? $grupa->id : null,
             ]);
-
-            // Removed sync to ponude, will be done via linkAnalizaPonuda
         }
 
         return back()->with('success', 'Analiza uploadovana i ponude povezane.');
@@ -83,7 +82,6 @@ class AnalizaPonudaController extends Controller
             $odobrenaDocumentId = null;
         }
 
-        // Find the plan for the grupa
         $plan = \App\Models\PlanUgovaranja::whereHas('project', fn($q) => $q->where('tender_id', $tender->id))
             ->where('grupa_radova_id', $grupaId == 0 ? null : $grupaId)
             ->first();
@@ -92,20 +90,17 @@ class AnalizaPonudaController extends Controller
             $plan->update(['odobrena_document_id' => $odobrenaDocumentId]);
         }
 
-        // Reset finalna for ponude in the grupa
         $ponudeInGrupa = ListaPonuda::where('tender_id', $tender->id)
             ->where('grupa_radova_id', $grupaId == 0 ? null : $grupaId)
             ->pluck('id');
 
         ListaPonuda::whereIn('id', $ponudeInGrupa)->update(['finalna' => 'ne', 'odobrio_user_id' => null]);
 
-        // Reset approved for documents in the grupa
         \App\Models\PonudaDokument::whereHas('ponuda', function($q) use ($tender, $grupaId) {
             $q->where('tender_id', $tender->id)
               ->where('grupa_radova_id', $grupaId == 0 ? null : $grupaId);
         })->update(['approved' => false]);
 
-        // Set approved
         if ($odobrenaDocumentId) {
             \App\Models\PonudaDokument::where('id', $odobrenaDocumentId)->update(['approved' => true]);
             $document = \App\Models\PonudaDokument::find($odobrenaDocumentId);
@@ -129,7 +124,7 @@ class AnalizaPonudaController extends Controller
             $odobrenaDocumentId = (int) $odobrenaDocumentId;
         }
 
-        // Uračunato u izlaznu ponudu: za sve dokumente u ovoj grupi postavi vrednost
+        // Uračunato u izlaznu ponudu
         $documentsInGrupa = \App\Models\PonudaDokument::whereHas('ponuda', function ($q) use ($tenderId, $grupaRadova) {
             $q->where('tender_id', $tenderId)
                 ->where('grupa_radova_id', $grupaRadova == 0 ? null : $grupaRadova);
@@ -142,16 +137,8 @@ class AnalizaPonudaController extends Controller
                 ->update(['uracunato_u_izlaznu_ponudu' => true]);
         }
 
-        // Odobrena ponuda (i veza saglasnosti)
+        // Odobrena ponuda
         if ($odobrenaDocumentId) {
-            $plan = \App\Models\PlanUgovaranja::whereHas('project', fn($q) => $q->where('tender_id', $tenderId))
-                ->where('grupa_radova_id', $grupaRadova == 0 ? null : $grupaRadova)
-                ->first();
-
-            if ($plan) {
-                $plan->update(['odobrena_document_id' => $odobrenaDocumentId]);
-            }
-
             $ponudeInGrupa = ListaPonuda::where('tender_id', $tenderId)
                 ->where('grupa_radova_id', $grupaRadova == 0 ? null : $grupaRadova)
                 ->pluck('id');
@@ -163,10 +150,22 @@ class AnalizaPonudaController extends Controller
             })->update(['approved' => false]);
 
             \App\Models\PonudaDokument::where('id', $odobrenaDocumentId)->update(['approved' => true]);
-            $document = \App\Models\PonudaDokument::find($odobrenaDocumentId);
+            $document = \App\Models\PonudaDokument::with('ponuda.grupaRadova', 'ponuda.vrstaRadova', 'ponuda.pozicijaRadova')
+                ->find($odobrenaDocumentId);
+
             if ($document) {
-                ListaPonuda::where('id', $document->lista_ponuda_id)->update(['finalna' => 'yes', 'odobrio_user_id' => auth()->id()]);
+                ListaPonuda::where('id', $document->lista_ponuda_id)
+                    ->update(['finalna' => 'yes', 'odobrio_user_id' => auth()->id()]);
+
+                if ($document->saglasnost_google_file_id && $document->ponuda) {
+                    $this->syncPlanUgovaranjaFromOdobrena($document, $tenderId);
+                }
             }
+
+            // Ažuriraj odobrena_document_id na svim plan stavkama za ovu grupu
+            \App\Models\PlanUgovaranja::whereHas('project', fn($q) => $q->where('tender_id', $tenderId))
+                ->where('grupa_radova_id', $grupaRadova == 0 ? null : $grupaRadova)
+                ->update(['odobrena_document_id' => $odobrenaDocumentId]);
         }
 
         return back()->with('success', 'Uračunato i odobrenje sačuvani.');
@@ -186,6 +185,67 @@ class AnalizaPonudaController extends Controller
         $ponuda->pozicijaRadova()->sync($pozicijaIds);
 
         return back()->with('success', 'Kategorije radova ažurirane za ponudu.');
+    }
+
+    /**
+     * Kad je ponuda odobrena i ima saglasnost, nađi SVE stavke na PlanUgovaranja
+     * koje odgovaraju kategorijama sa ponude (grupa, vrsta, pozicija).
+     * Može biti više stavki (faze izvođenja). Ako nijedna ne postoji, kreira se nova.
+     */
+    private function syncPlanUgovaranjaFromOdobrena(\App\Models\PonudaDokument $document, $tenderId)
+    {
+        $ponuda = $document->ponuda;
+        $grupaId = $ponuda->grupa_radova_id;
+        $grupa = $ponuda->grupaRadova;
+
+        $project = \App\Models\Project::where('tender_id', $tenderId)->first();
+        if (!$project) return;
+
+        $vrstaIds = $ponuda->vrstaRadova->pluck('id')->toArray();
+        $pozicijaIds = $ponuda->pozicijaRadova->pluck('id')->toArray();
+
+        $query = \App\Models\PlanUgovaranja::where('project_id', $project->id)
+            ->where('grupa_radova_id', $grupaId);
+
+        if (!empty($vrstaIds)) {
+            $query->where(function ($q) use ($vrstaIds) {
+                $q->whereIn('vrsta_radova_id', $vrstaIds)
+                  ->orWhereNull('vrsta_radova_id');
+            });
+        }
+        if (!empty($pozicijaIds)) {
+            $query->where(function ($q) use ($pozicijaIds) {
+                $q->whereIn('pozicija_radova_id', $pozicijaIds)
+                  ->orWhereNull('pozicija_radova_id');
+            });
+        }
+
+        $matchedPlans = $query->get();
+
+        if ($matchedPlans->isNotEmpty()) {
+            foreach ($matchedPlans as $plan) {
+                $plan->update([
+                    'status' => 'u_toku_ugovaranja',
+                    'odobrena_document_id' => $document->id,
+                ]);
+            }
+        } else {
+            $sifraUgovaranja = $grupa ? $grupa->sifra : null;
+            if (!$sifraUgovaranja) return;
+
+            \App\Models\PlanUgovaranja::create([
+                'project_id' => $project->id,
+                'user_id' => auth()->id(),
+                'grupa_radova_id' => $grupaId,
+                'vrsta_radova_id' => $vrstaIds[0] ?? null,
+                'pozicija_radova_id' => $pozicijaIds[0] ?? null,
+                'sifra_ugovaranja' => $sifraUgovaranja,
+                'status' => 'u_toku_ugovaranja',
+                'odobrena_document_id' => $document->id,
+                'opis' => $grupa->naziv ?? '',
+                'vrednost_radova' => $ponuda->vrednost_radova,
+            ]);
+        }
     }
 
     public function uploadSaglasnost(Request $request, $ponudaDokumentId)
@@ -212,6 +272,11 @@ class AnalizaPonudaController extends Controller
             'saglasnost_google_file_id' => $uploaded[0]['file_id'],
             'saglasnost_filename' => $uploaded[0]['name'],
         ]);
+
+        $document->load('ponuda.grupaRadova', 'ponuda.vrstaRadova', 'ponuda.pozicijaRadova');
+        if ($document->approved && $document->ponuda) {
+            $this->syncPlanUgovaranjaFromOdobrena($document, $tenderId);
+        }
 
         return back()->with('success', 'Saglasnost uspešno uploadovana.');
     }

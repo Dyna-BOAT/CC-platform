@@ -35,8 +35,8 @@
     @php
     $grupa = $grupaId ? $grupeRadova->firstWhere('id', $grupaId) : null;
     $grupaAnaliza = isset($analizaFiles[$grupaId]) ? $analizaFiles[$grupaId] : collect();
-    $planItem = $grupaId ? $planItems->firstWhere('grupa_radova_id', $grupaId) : null;
-    $currentOdobrena = $planItem ? $planItem->odobrena_document_id : null;
+    $grupaPlanItems = $grupaId ? $planItems->where('grupa_radova_id', $grupaId)->values() : collect();
+    $currentOdobrena = $grupaPlanItems->first()?->odobrena_document_id;
     @endphp
 
     <div class="card mb-4 shadow-sm">
@@ -179,6 +179,89 @@
                     </tr>
                 </table>
             </form>
+
+            {{-- Harmonika: Stavke plana ugovaranja za ovu grupu --}}
+            @if($grupaPlanItems->isNotEmpty())
+            <div class="border-top px-3 py-2 bg-light">
+                <h6 class="mb-2">Stavke plana ugovaranja ({{ $grupaPlanItems->count() }})</h6>
+                <div class="accordion" id="planAccordion{{ $grupaId }}">
+                    @foreach($grupaPlanItems as $idx => $planItem)
+                    <div class="accordion-item">
+                        <h2 class="accordion-header" id="planHead{{ $grupaId }}_{{ $planItem->id }}">
+                            <button class="accordion-button {{ $idx > 0 ? 'collapsed' : '' }} py-2 small" type="button"
+                                data-bs-toggle="collapse" data-bs-target="#planBody{{ $grupaId }}_{{ $planItem->id }}"
+                                aria-expanded="{{ $idx === 0 ? 'true' : 'false' }}">
+                                <span class="me-2 badge {{ $planItem->status === 'u toku' ? 'bg-primary' : 'bg-secondary' }}">{{ $planItem->status ?? 'nepoznat' }}</span>
+                                {{ $planItem->sifra_ugovaranja }}
+                                @if($planItem->opis) — {{ \Illuminate\Support\Str::limit($planItem->opis, 60) }} @endif
+                                @if($planItem->vrednost_radova) | {{ number_format($planItem->vrednost_radova, 2, ',', '.') }} @endif
+                            </button>
+                        </h2>
+                        <div id="planBody{{ $grupaId }}_{{ $planItem->id }}" class="accordion-collapse collapse {{ $idx === 0 ? 'show' : '' }}"
+                            data-bs-parent="#planAccordion{{ $grupaId }}">
+                            <div class="accordion-body small p-2">
+                                <div class="row mb-2">
+                                    <div class="col-md-4">
+                                        <strong>Grupa:</strong>
+                                        {{ $planItem->grupaRadova?->sifra }} {{ $planItem->grupaRadova?->naziv ?? '-' }}
+                                    </div>
+                                    <div class="col-md-4">
+                                        <strong>Vrsta:</strong>
+                                        {{ $planItem->vrstaRadova?->sifra }} {{ $planItem->vrstaRadova?->naziv ?? '-' }}
+                                    </div>
+                                    <div class="col-md-4">
+                                        <strong>Pozicija:</strong>
+                                        {{ $planItem->pozicijaRadova?->sifra }} {{ $planItem->pozicijaRadova?->naziv ?? '-' }}
+                                    </div>
+                                </div>
+
+                                @if($planItem->dinamike && $planItem->dinamike->isNotEmpty())
+                                <table class="table table-sm table-bordered mb-0 mt-1">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Šifra</th>
+                                            <th>Opis</th>
+                                            <th>Podpozicija</th>
+                                            <th>Početak</th>
+                                            <th>Kraj</th>
+                                            <th>Vrednost</th>
+                                            <th>Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach($planItem->dinamike as $din)
+                                        <tr>
+                                            <td>{{ $din->sifra ?? $din->sifra_ugovaranja ?? '-' }}</td>
+                                            <td>{{ \Illuminate\Support\Str::limit($din->opis_radova, 50) }}</td>
+                                            <td>
+                                                @if($din->podpozicijaRadova)
+                                                {{ $din->podpozicijaRadova->sifra }} {{ $din->podpozicijaRadova->naziv }}
+                                                @else
+                                                -
+                                                @endif
+                                            </td>
+                                            <td>{{ $din->pocetak_ir ? $din->pocetak_ir->format('d.m.Y') : '-' }}</td>
+                                            <td>{{ $din->kraj_ir ? $din->kraj_ir->format('d.m.Y') : '-' }}</td>
+                                            <td>{{ $din->planirana_vrednost_radova ? number_format($din->planirana_vrednost_radova, 2, ',', '.') : '-' }}</td>
+                                            <td>
+                                                <span class="badge {{ $din->status_aktivnosti === 'aktivan' ? 'bg-success' : 'bg-secondary' }}">
+                                                    {{ $din->status_aktivnosti ?? '-' }}
+                                                </span>
+                                            </td>
+                                        </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                                @else
+                                <span class="text-muted">Nema stavki dinamike za ovu stavku plana.</span>
+                                @endif
+                            </div>
+                        </div>
+                    </div>
+                    @endforeach
+                </div>
+            </div>
+            @endif
         </div>
     </div>
 
@@ -281,6 +364,8 @@
     td, th { vertical-align: middle; }
     .uracunato-checkbox, .odobrena-checkbox { transform: scale(1); margin: 0 2px; accent-color: #0dcaf0; border: 1px solid grey; }
     .odobrena-checkbox:checked { accent-color: #198754; }
+    .accordion-button:not(.collapsed) { background-color: #e9ecef; color: #000; }
+    .accordion-button { font-size: 0.85rem; }
 </style>
 
 <script>
