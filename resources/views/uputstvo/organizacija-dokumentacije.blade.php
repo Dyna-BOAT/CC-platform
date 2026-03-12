@@ -255,6 +255,12 @@
                                     <hr>
                                     <ul>
                                         <li>4.06 Nabavka</li>
+                                        <ul>
+                                            <li>4.06.1 Plan nabavka</li>
+                                            <li>4.06.2 Nalozi</li>
+                                            <li>4.06.3 Otpremnice</li>
+                                            <li>4.06.4 Računi</li>
+                                        </ul>
                                     </ul>
                                     <hr>
                                     <ul>

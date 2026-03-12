@@ -17,7 +17,7 @@
 return [
     'access_rules' => [
         'Rukovodioci' => [
-            'roles' => ['Rukovodilac radova na gradilištu AG', 'Koordinator radova za HVAC', 'Koordinator radova za ViK'], // * znači prefix match
+            'roles' => ['Rukovodilac radova na gradilištu AG', 'Koordinator radova za HVAC', 'Koordinator radova za ViK', 'Referent službe nabavke'], // * znači prefix match
             'folders' => [
                 '1.0 Administracija',
                 '1.01 Prijave',
@@ -54,6 +54,10 @@ return [
                 '4.05.01 Ček liste',
                 '4.05.01 NCR',
                 '4.06 Nabavka',
+                '4.06.1 Plan nabavka',
+                '4.06.2 Nalozi',
+                '4.06.3 Otpremnice',
+                '4.06.4 Računi',
                 '4.07 Dinamički planovi',
                 '4.08 Izveštavanje',
                 '4.08.01 Dnevni izveštaji',
@@ -198,6 +202,10 @@ return [
                 '4.01 OLGK kooperanata',
                 '4.02 Računi kooperanata',
                 '4.03 Situacije kooperanata',
+                '4.06 Nabavka',
+                '4.06.1 Plan nabavka',
+                '4.06.2 Nalozi',
+                '4.06.3 Otpremnice',
                 '7.0 Primopredaja radova',
                 '7.01 Zapisnici o kontroli izvedenih radova',
                 '7.02 Liste primedbi (Snag)',
@@ -319,6 +327,12 @@ return [
                 '4.01 OLGK kooperanata',
                 '4.02 Računi kooperanata',
                 '4.03 Situacije kooperanata',
+                '4.06 Nabavka',
+                '4.06.1 Plan nabavka',
+                '4.06.2 Nalozi',
+                '4.06.3 Otpremnice',
+                '4.06.4 Računi',
+                '4.07 Dinamički planovi',
                 '7.0 Primopredaja radova',
                 '7.01 Zapisnici o kontroli izvedenih radova',
                 '7.02 Liste primedbi (Snag)',
@@ -336,6 +350,11 @@ return [
                 '2.04 Matrica komunikacije',
                 '2.05 Organigram',
                 '4.0 Izvođenje',
+                '4.06 Nabavka',
+                '4.06.1 Plan nabavka',
+                '4.06.2 Nalozi',
+                '4.06.3 Otpremnice',
+                '4.06.4 Računi',
                 '4.07 Dinamički planovi',
                 '4.07.1 Dvonedeljni planovi',
                 '4.07.2 Mesečni planovi',
