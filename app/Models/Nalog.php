@@ -35,7 +35,7 @@ class Nalog extends Model
 
     public function project()
     {
-        return $this->belongsTo(\App\Models\Project::class, 'project_id');
+        return $this->belongsTo(\App\Models\Project::class, 'projekat');
     }
 
     public function otpremnice()

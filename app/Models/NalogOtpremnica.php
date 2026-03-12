@@ -17,6 +17,7 @@ class NalogOtpremnica extends Model
         'datum_otpremnice',
         'dobavljac',
         'filename',
+        'google_file_id',
         'path',
         'napomena',
         'created_by',

@@ -216,10 +216,17 @@ class NabavkeController extends Controller
         ]);
 
         $nalog = Nalog::findOrFail($nalogId);
+        $project = $nalog->project;
 
-        $file = $request->file('fajl');
-        $filename = $file->getClientOriginalName();
-        $path = $file->store('otpremnice/' . $nalog->id, 'public');
+        $uploadedFile = $request->file('fajl');
+        $filename = $uploadedFile->getClientOriginalName();
+        $googleFileId = null;
+
+        if ($project && $project->google_refresh_token) {
+            $googleCtrl = app(\App\Http\Controllers\GoogleAuthController::class);
+            $result = $googleCtrl->upload($project, $request, $uploadedFile, $filename, null, 'Otpremnice');
+            $googleFileId = $result['id'] ?? null;
+        }
 
         \App\Models\NalogOtpremnica::create([
             'nalog_id' => $nalog->id,
@@ -228,7 +235,8 @@ class NabavkeController extends Controller
             'dobavljac' => $request->input('dobavljac'),
             'napomena' => $request->input('napomena'),
             'filename' => $filename,
-            'path' => $path,
+            'google_file_id' => $googleFileId,
+            'path' => $googleFileId,
             'created_by' => auth()->id(),
         ]);
 
@@ -242,15 +250,33 @@ class NabavkeController extends Controller
         ]);
 
         $otpremnica = \App\Models\NalogOtpremnica::findOrFail($otpremnicaId);
+        $nalog = $otpremnica->nalog;
+        $project = $nalog->project;
 
-        if ($otpremnica->path && \Storage::disk('public')->exists($otpremnica->path)) {
-            \Storage::disk('public')->delete($otpremnica->path);
+        if ($otpremnica->google_file_id && $project && $project->google_refresh_token) {
+            try {
+                $googleCtrl = app(\App\Http\Controllers\GoogleAuthController::class);
+                $service = $googleCtrl->getDriveServiceForProject($project);
+                $service->files->delete($otpremnica->google_file_id);
+            } catch (\Exception $e) {
+                \Log::warning('Failed to delete old otpremnica from Drive: ' . $e->getMessage());
+            }
         }
 
-        $file = $request->file('fajl');
+        $uploadedFile = $request->file('fajl');
+        $filename = $uploadedFile->getClientOriginalName();
+        $googleFileId = null;
+
+        if ($project && $project->google_refresh_token) {
+            $googleCtrl = app(\App\Http\Controllers\GoogleAuthController::class);
+            $result = $googleCtrl->upload($project, $request, $uploadedFile, $filename, null, 'Otpremnice');
+            $googleFileId = $result['id'] ?? null;
+        }
+
         $otpremnica->update([
-            'filename' => $file->getClientOriginalName(),
-            'path' => $file->store('otpremnice/' . $otpremnica->nalog_id, 'public'),
+            'filename' => $filename,
+            'google_file_id' => $googleFileId,
+            'path' => $googleFileId,
         ]);
 
         return redirect()->route('nabavke.nalozi')->with('success', 'Fajl otpremnice zamenjen.');
@@ -259,9 +285,17 @@ class NabavkeController extends Controller
     public function destroyOtpremnica($otpremnicaId)
     {
         $otpremnica = \App\Models\NalogOtpremnica::findOrFail($otpremnicaId);
+        $nalog = $otpremnica->nalog;
+        $project = $nalog->project;
 
-        if ($otpremnica->path && \Storage::disk('public')->exists($otpremnica->path)) {
-            \Storage::disk('public')->delete($otpremnica->path);
+        if ($otpremnica->google_file_id && $project && $project->google_refresh_token) {
+            try {
+                $googleCtrl = app(\App\Http\Controllers\GoogleAuthController::class);
+                $service = $googleCtrl->getDriveServiceForProject($project);
+                $service->files->delete($otpremnica->google_file_id);
+            } catch (\Exception $e) {
+                \Log::warning('Failed to delete otpremnica from Drive: ' . $e->getMessage());
+            }
         }
 
         $otpremnica->delete();

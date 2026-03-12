@@ -134,10 +134,10 @@
                                             <td>{{ optional($otp->datum_otpremnice)->format('d.m.Y') ?? '-' }}</td>
                                             <td>{{ $otp->dobavljac ?? '-' }}</td>
                                             <td>
-                                                @if($otp->path)
-                                                    <a href="{{ asset('storage/' . $otp->path) }}" target="_blank">{{ $otp->filename }}</a>
+                                                @if($otp->google_file_id)
+                                                    <a href="https://drive.google.com/file/d/{{ $otp->google_file_id }}/view" target="_blank">{{ $otp->filename }}</a>
                                                 @else
-                                                    -
+                                                    {{ $otp->filename ?? '-' }}
                                                 @endif
                                             </td>
                                             <td>

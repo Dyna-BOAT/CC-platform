@@ -15,6 +15,7 @@ return new class extends Migration
             $table->date('datum_otpremnice')->nullable();
             $table->string('dobavljac')->nullable();
             $table->string('filename')->nullable();
+            $table->string('google_file_id')->nullable();
             $table->string('path')->nullable();
             $table->text('napomena')->nullable();
             $table->unsignedBigInteger('created_by')->nullable()->index();
