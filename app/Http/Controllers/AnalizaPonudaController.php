@@ -124,7 +124,6 @@ class AnalizaPonudaController extends Controller
             $odobrenaDocumentId = (int) $odobrenaDocumentId;
         }
 
-        // Uračunato u izlaznu ponudu
         $documentsInGrupa = \App\Models\PonudaDokument::whereHas('ponuda', function ($q) use ($tenderId, $grupaRadova) {
             $q->where('tender_id', $tenderId)
                 ->where('grupa_radova_id', $grupaRadova == 0 ? null : $grupaRadova);
@@ -137,7 +136,6 @@ class AnalizaPonudaController extends Controller
                 ->update(['uracunato_u_izlaznu_ponudu' => true]);
         }
 
-        // Odobrena ponuda
         if ($odobrenaDocumentId) {
             $ponudeInGrupa = ListaPonuda::where('tender_id', $tenderId)
                 ->where('grupa_radova_id', $grupaRadova == 0 ? null : $grupaRadova)
@@ -150,7 +148,7 @@ class AnalizaPonudaController extends Controller
             })->update(['approved' => false]);
 
             \App\Models\PonudaDokument::where('id', $odobrenaDocumentId)->update(['approved' => true]);
-            $document = \App\Models\PonudaDokument::with('ponuda.grupaRadova', 'ponuda.vrstaRadova', 'ponuda.pozicijaRadova')
+            $document = \App\Models\PonudaDokument::with('ponuda.poslovniPartner', 'ponuda.grupaRadova', 'ponuda.vrstaRadova', 'ponuda.pozicijaRadova')
                 ->find($odobrenaDocumentId);
 
             if ($document) {
@@ -162,7 +160,6 @@ class AnalizaPonudaController extends Controller
                 }
             }
 
-            // Ažuriraj odobrena_document_id na svim plan stavkama za ovu grupu
             \App\Models\PlanUgovaranja::whereHas('project', fn($q) => $q->where('tender_id', $tenderId))
                 ->where('grupa_radova_id', $grupaRadova == 0 ? null : $grupaRadova)
                 ->update(['odobrena_document_id' => $odobrenaDocumentId]);
@@ -187,11 +184,6 @@ class AnalizaPonudaController extends Controller
         return back()->with('success', 'Kategorije radova ažurirane za ponudu.');
     }
 
-    /**
-     * Kad je ponuda odobrena i ima saglasnost, nađi SVE stavke na PlanUgovaranja
-     * koje odgovaraju kategorijama sa ponude (grupa, vrsta, pozicija).
-     * Može biti više stavki (faze izvođenja). Ako nijedna ne postoji, kreira se nova.
-     */
     private function syncPlanUgovaranjaFromOdobrena(\App\Models\PonudaDokument $document, $tenderId)
     {
         $ponuda = $document->ponuda;
@@ -200,6 +192,11 @@ class AnalizaPonudaController extends Controller
 
         $project = \App\Models\Project::where('tender_id', $tenderId)->first();
         if (!$project) return;
+
+        $partnerId = $ponuda->poslovni_partner_id;
+        $partnerNaziv = $ponuda->poslovniPartner?->naziv
+            ?? $ponuda->naziv_ponudjaca
+            ?? $ponuda->poslovni_partner_name;
 
         $vrstaIds = $ponuda->vrstaRadova->pluck('id')->toArray();
         $pozicijaIds = $ponuda->pozicijaRadova->pluck('id')->toArray();
@@ -224,10 +221,15 @@ class AnalizaPonudaController extends Controller
 
         if ($matchedPlans->isNotEmpty()) {
             foreach ($matchedPlans as $plan) {
-                $plan->update([
+                $updateData = [
                     'status' => 'u_toku_ugovaranja',
                     'odobrena_document_id' => $document->id,
-                ]);
+                ];
+                if ($partnerId) {
+                    $updateData['poslovni_partner_id'] = $partnerId;
+                    $updateData['kooperant'] = $partnerNaziv;
+                }
+                $plan->update($updateData);
             }
         } else {
             $sifraUgovaranja = $grupa ? $grupa->sifra : null;
@@ -242,6 +244,8 @@ class AnalizaPonudaController extends Controller
                 'sifra_ugovaranja' => $sifraUgovaranja,
                 'status' => 'u_toku_ugovaranja',
                 'odobrena_document_id' => $document->id,
+                'poslovni_partner_id' => $partnerId,
+                'kooperant' => $partnerNaziv,
                 'opis' => $grupa->naziv ?? '',
                 'vrednost_radova' => $ponuda->vrednost_radova,
             ]);
@@ -254,7 +258,7 @@ class AnalizaPonudaController extends Controller
             'saglasnost_file' => 'required|file|max:51200',
         ]);
 
-        $document = \App\Models\PonudaDokument::with('ponuda')->findOrFail($ponudaDokumentId);
+        $document = \App\Models\PonudaDokument::with('ponuda.poslovniPartner')->findOrFail($ponudaDokumentId);
         $tenderId = $document->ponuda->tender_id ?? null;
         if (!$tenderId) {
             return back()->with('error', 'Dokument nije povezan sa tenderom.');

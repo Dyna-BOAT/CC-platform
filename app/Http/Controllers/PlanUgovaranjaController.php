@@ -331,7 +331,7 @@ class PlanUgovaranjaController extends Controller
 
         // Query za plan ugovaranja sa relacijama i fajlovima
         $planQuery = PlanUgovaranja::where('project_id', $project->id)
-            ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'files', 'poslednjiUgovorPodizvodjac.partner']);
+            ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'files', 'poslednjiUgovorPodizvodjac.partner', 'dinamike.podpozicijaRadova']);
         // dd($request->all());
         // FILTER po grupi radova
         if ($request->filled('grupa')) {

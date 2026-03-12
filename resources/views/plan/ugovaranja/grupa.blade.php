@@ -203,8 +203,59 @@
             </small>
             <div class="badge bg-danger ms-2">
                  {{ $item->id }}
+            </div>
+            @if($item->dinamike && $item->dinamike->isNotEmpty())
+            <button class="btn btn-sm btn-outline-info ms-2" type="button" data-bs-toggle="collapse" data-bs-target="#dinamikeCollapse{{ $item->id }}">
+                Stavke dinamike ({{ $item->dinamike->count() }})
+            </button>
+            @endif
         </td>
     </tr>
+
+    @if($item->dinamike && $item->dinamike->isNotEmpty())
+    <tr class="card-row">
+        <td colspan="7" class="p-0">
+            <div class="collapse" id="dinamikeCollapse{{ $item->id }}">
+                <div class="bg-light p-2">
+                    <table class="table table-sm table-bordered mb-0">
+                        <thead class="table-secondary">
+                            <tr>
+                                <th>Šifra</th>
+                                <th>Opis radova</th>
+                                <th>Podpozicija</th>
+                                <th>Početak</th>
+                                <th>Kraj</th>
+                                <th>Vrednost</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($item->dinamike as $din)
+                            <tr>
+                                <td class="small">{{ $din->sifra ?? $din->sifra_ugovaranja ?? '-' }}</td>
+                                <td class="small">{{ \Illuminate\Support\Str::limit($din->opis_radova, 60) }}</td>
+                                <td class="small">
+                                    @if($din->podpozicijaRadova)
+                                    {{ $din->podpozicijaRadova->sifra }} {{ $din->podpozicijaRadova->naziv }}
+                                    @else - @endif
+                                </td>
+                                <td class="small">{{ $din->pocetak_ir ? $din->pocetak_ir->format('d.m.Y') : '-' }}</td>
+                                <td class="small">{{ $din->kraj_ir ? $din->kraj_ir->format('d.m.Y') : '-' }}</td>
+                                <td class="small">{{ $din->planirana_vrednost_radova ? number_format($din->planirana_vrednost_radova, 2, ',', '.') : '-' }}</td>
+                                <td class="small">
+                                    <span class="badge {{ $din->status_aktivnosti === 'aktivan' ? 'bg-success' : 'bg-secondary' }}">
+                                        {{ $din->status_aktivnosti ?? '-' }}
+                                    </span>
+                                </td>
+                            </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </td>
+    </tr>
+    @endif
 
     <!-- Upload Contract Modal -->
     <div class="modal fade" id="uploadContractModal{{ $item->id }}" tabindex="-1" aria-labelledby="uploadContractModalLabel{{ $item->id }}" aria-hidden="true">

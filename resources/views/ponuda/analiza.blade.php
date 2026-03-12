@@ -180,21 +180,39 @@
                 </table>
             </form>
 
-            {{-- Harmonika: Stavke plana ugovaranja za ovu grupu --}}
+            {{-- Stavke plana ugovaranja za ovu grupu --}}
             @if($grupaPlanItems->isNotEmpty())
             <div class="border-top px-3 py-2 bg-light">
                 <h6 class="mb-2">Stavke plana ugovaranja ({{ $grupaPlanItems->count() }})</h6>
                 <div class="accordion" id="planAccordion{{ $grupaId }}">
                     @foreach($grupaPlanItems as $idx => $planItem)
+                    @php
+                        $hasDinamike = $planItem->dinamike && $planItem->dinamike->isNotEmpty();
+                        $statusBadge = match($planItem->status) {
+                            'u_toku_ugovaranja' => 'bg-primary',
+                            'ugovoreno' => 'bg-success',
+                            default => 'bg-secondary',
+                        };
+                        $statusLabel = match($planItem->status) {
+                            'u_toku_ugovaranja' => 'U toku ugovaranja',
+                            'ugovoreno' => 'Ugovoreno',
+                            'nije_ugovoreno' => 'Nije ugovoreno',
+                            default => $planItem->status ?? 'nepoznat',
+                        };
+                    @endphp
                     <div class="accordion-item">
                         <h2 class="accordion-header" id="planHead{{ $grupaId }}_{{ $planItem->id }}">
                             <button class="accordion-button {{ $idx > 0 ? 'collapsed' : '' }} py-2 small" type="button"
                                 data-bs-toggle="collapse" data-bs-target="#planBody{{ $grupaId }}_{{ $planItem->id }}"
                                 aria-expanded="{{ $idx === 0 ? 'true' : 'false' }}">
-                                <span class="me-2 badge {{ $planItem->status === 'u toku' ? 'bg-primary' : 'bg-secondary' }}">{{ $planItem->status ?? 'nepoznat' }}</span>
+                                <span class="me-2 badge {{ $statusBadge }}">{{ $statusLabel }}</span>
                                 {{ $planItem->sifra_ugovaranja }}
+                                @if($planItem->kooperant) — <strong>{{ $planItem->kooperant }}</strong> @endif
                                 @if($planItem->opis) — {{ \Illuminate\Support\Str::limit($planItem->opis, 60) }} @endif
                                 @if($planItem->vrednost_radova) | {{ number_format($planItem->vrednost_radova, 2, ',', '.') }} @endif
+                                @if(!$hasDinamike)
+                                <span class="ms-2 badge bg-warning text-dark">Nema stavki u dinamičkom planu</span>
+                                @endif
                             </button>
                         </h2>
                         <div id="planBody{{ $grupaId }}_{{ $planItem->id }}" class="accordion-collapse collapse {{ $idx === 0 ? 'show' : '' }}"
@@ -215,7 +233,7 @@
                                     </div>
                                 </div>
 
-                                @if($planItem->dinamike && $planItem->dinamike->isNotEmpty())
+                                @if($hasDinamike)
                                 <table class="table table-sm table-bordered mb-0 mt-1">
                                     <thead class="table-light">
                                         <tr>
@@ -253,7 +271,9 @@
                                     </tbody>
                                 </table>
                                 @else
-                                <span class="text-muted">Nema stavki dinamike za ovu stavku plana.</span>
+                                <div class="alert alert-warning mb-0 py-2">
+                                    Nema stavki u dinamičkom planu za ovu stavku ugovaranja.
+                                </div>
                                 @endif
                             </div>
                         </div>
