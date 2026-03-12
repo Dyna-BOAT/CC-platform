@@ -40,4 +40,8 @@ return [
         'redirect' => env('GOOGLE_REDIRECT_URI'),
     ],
 
+    'nabavke' => [
+        'email' => env('NABAVKE_EMAIL', 'nabavke@structuraconcept.com'),
+    ],
+
 ];

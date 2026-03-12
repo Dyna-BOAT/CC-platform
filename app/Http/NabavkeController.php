@@ -63,7 +63,6 @@ class NabavkeController extends Controller
         }
 
         $fileName = 'nalog_' . ($project->id ?? 'project') . '_' . now()->format('Ymd_His') . '.xlsx';
-        // If requested to save to DB instead of exporting
         if ($request->has('save') && $request->input('save')) {
             $nalogCode = 'NALOG-' . ($project->id ?? 'project') . '-' . now()->format('YmdHis');
 
@@ -81,7 +80,18 @@ class NabavkeController extends Controller
             ];
 
             try {
-                Nalog::create($nalogData);
+                $nalog = Nalog::create($nalogData);
+
+                try {
+                    $usersToNotify = \App\Models\User::role('nabavka')->get();
+                    $projectName = $project->name ?? 'Nepoznato';
+                    $creatorName = auth()->user()->name ?? 'Nepoznat';
+                    foreach ($usersToNotify as $u) {
+                        $u->notify(new \App\Notifications\NalogCreatedNotification($nalog, $projectName, $creatorName));
+                    }
+                } catch (\Exception $ne) {
+                    \Log::warning('Greška pri slanju notifikacije za nalog: ' . $ne->getMessage());
+                }
             } catch (\Exception $e) {
                 if ($request->ajax() || $request->wantsJson()) {
                     return response()->json(['error' => 'Greška pri čuvanju naloga: ' . $e->getMessage()], 500);
@@ -160,7 +170,7 @@ class NabavkeController extends Controller
     }
 
     /**
-     * Search and list all 'nalog' entries (Konto model)
+     * Search and list all 'nalog' entries
      */
     public function nalozi(Request $request)
     {
@@ -224,7 +234,8 @@ class NabavkeController extends Controller
 
         if ($project && $project->google_refresh_token) {
             $googleCtrl = app(\App\Http\Controllers\GoogleAuthController::class);
-            $result = $googleCtrl->upload($project, $request, $uploadedFile, $filename, null, 'Otpremnice');
+            $drivePath = '4.0 Izvođenje/4.06 Nabavka/4.06.02 Nalozi';
+            $result = $googleCtrl->upload($project, $request, $uploadedFile, $filename, null, $drivePath);
             $googleFileId = $result['id'] ?? null;
         }
 
@@ -269,7 +280,8 @@ class NabavkeController extends Controller
 
         if ($project && $project->google_refresh_token) {
             $googleCtrl = app(\App\Http\Controllers\GoogleAuthController::class);
-            $result = $googleCtrl->upload($project, $request, $uploadedFile, $filename, null, 'Otpremnice');
+            $drivePath = '4.0 Izvođenje/4.06 Nabavka/4.06.02 Nalozi';
+            $result = $googleCtrl->upload($project, $request, $uploadedFile, $filename, null, $drivePath);
             $googleFileId = $result['id'] ?? null;
         }
 
