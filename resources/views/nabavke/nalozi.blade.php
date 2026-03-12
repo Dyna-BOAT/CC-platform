@@ -45,9 +45,17 @@
                     <td>{{ \Illuminate\Support\Str::limit($row->opis ?? '', 100) }}</td>
                     <td>{{ $row->naziv_konta }}</td>
                     <td>{{ $row->status }}</td>
+                    <td>{{ $row->creator?->name ?? '-' }}</td>
                     <td class="d-flex gap-2">
                         <button class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#racunModal{{ $row->id }}">Dodaj račun</button>
                         <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#statusModal{{ $row->id }}">Promeni status</button>
+                        @if($row->created_by === auth()->id() || auth()->user()->hasAnyRole(['superadmin', 'admin']))
+                        <form method="POST" action="{{ route('nabavke.nalog.destroy', $row->id) }}" onsubmit="return confirm('Obrisati nalog {{ $row->nalog }}?')" class="d-inline">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="btn btn-sm btn-outline-danger">Obriši</button>
+                        </form>
+                        @endif
                     </td>
                 </tr>
                 @push('modals')
