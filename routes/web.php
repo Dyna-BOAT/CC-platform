@@ -511,6 +511,9 @@ Route::post('/analiza-ponuda/saglasnost/{ponudaDokument}', [AnalizaPonudaControl
 Route::post('/analiza-ponuda/update-kategorije/{ponuda}', [AnalizaPonudaController::class, 'updateKategorije'])
     ->name('analiza.update-kategorije');
 
+Route::post('/analiza-ponuda/{tender}/dodaj-ponudu', [AnalizaPonudaController::class, 'dodajPonudu'])
+    ->name('analiza.dodaj-ponudu');
+
 Route::post('/tender/{tender}/grupa/{grupa}/odobri', [AnalizaPonudaController::class, 'odobriPonude'])
     ->name('ponude.odobri');
 

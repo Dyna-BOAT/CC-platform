@@ -483,6 +483,50 @@ document.addEventListener('DOMContentLoaded', function() {
                 });
             });
     }
+
+    // Ponudjac search autocomplete
+    var ponudjacInput = document.querySelector('.ponudjacSearch');
+    if (ponudjacInput) {
+        ponudjacInput.addEventListener('input', function() {
+            var term = this.value;
+            var input = this;
+            document.getElementById('dodajPartnerId').value = '';
+            if (term.length < 1) { removeDropdown(input); return; }
+            fetch('{{ route("partners.search") }}?q=' + encodeURIComponent(term))
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    removeDropdown(input);
+                    var dd = document.createElement('div');
+                    dd.className = 'autocomplete-dropdown';
+                    dd.style.cssText = 'position:absolute;z-index:9999;background:#fff;border:1px solid #ccc;max-height:200px;overflow:auto;width:100%;';
+                    data.forEach(function(item) {
+                        var opt = document.createElement('div');
+                        opt.className = 'autocomplete-item';
+                        opt.style.cssText = 'padding:6px 10px;cursor:pointer;';
+                        opt.textContent = item.naziv;
+                        opt.addEventListener('click', function() {
+                            input.value = item.naziv;
+                            document.getElementById('dodajPartnerId').value = item.id;
+                            removeDropdown(input);
+                        });
+                        opt.addEventListener('mouseenter', function() { this.style.backgroundColor = '#f0f0f0'; });
+                        opt.addEventListener('mouseleave', function() { this.style.backgroundColor = ''; });
+                        dd.appendChild(opt);
+                    });
+                    input.parentElement.style.position = 'relative';
+                    input.parentElement.appendChild(dd);
+                });
+        });
+        document.addEventListener('click', function(e) {
+            if (!e.target.closest('.ponudjacSearch')) {
+                document.querySelectorAll('.autocomplete-dropdown').forEach(function(d) { d.remove(); });
+            }
+        });
+    }
+    function removeDropdown(el) {
+        var existing = el.parentElement.querySelector('.autocomplete-dropdown');
+        if (existing) existing.remove();
+    }
 });
 </script>
 @endsection
