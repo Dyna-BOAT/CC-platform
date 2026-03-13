@@ -136,11 +136,11 @@
                             $sub = [];
                             if ($lastUgov->avans) $sub[] = 'Avans';
                             if ($lastUgov->dobro_izvrsenje_posla) $sub[] = 'Dobro izvršenje posla';
-                            if ($lastUgov->garancija_garantni_rok) $sub[] = 'Garancija za otklanjanje nedostataka u garantnom roku';
+                            if ($lastUgov->garancija_garantni_rok) $sub[] = 'Garancija';
                             if ($lastUgov->depozit) $sub[] = 'Depozit';
                         @endphp
                         @if(!empty($sub))
-                            <div>Podpolja: {{ implode(', ', $sub) }}</div>
+                            <div>Podpolja: {{ implode(', ', $sub) }}<br /></div>
                         @endif
                     @endif
                 </div>
