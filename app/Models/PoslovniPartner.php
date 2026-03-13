@@ -21,7 +21,9 @@ class PoslovniPartner extends Model
         'inostranstvo',
         'fleksibilnost_placanja_opcija_id',
         'fleksibilnost_placanja',
-        'subcategory_id'
+        'subcategory_id',
+        'broj_dana_placanja',
+        'datum_placanja',
     ];
 
     public function ugovoriInvestitora()

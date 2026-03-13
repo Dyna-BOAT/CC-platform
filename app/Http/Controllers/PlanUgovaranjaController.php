@@ -782,10 +782,14 @@ class PlanUgovaranjaController extends Controller
                     $kooperantName = $itemData['kooperant'] ?? null;
 
                     // Prefer explicit partner id provided by autocomplete (most reliable),
-                    // fallback to name matching for legacy/manual input.
+                    // zatim pokušaj preko plan->poslovni_partner_id, pa tek onda po nazivu.
                     $partner = null;
                     if (!empty($kooperantId)) {
                         $partner = PoslovniPartner::find($kooperantId);
+                    }
+                    // ako još nema partnera, proveri da li je plan već vezan za poslovnog partnera preko FK
+                    if (!$partner && !empty($plan->poslovni_partner_id ?? null)) {
+                        $partner = $plan->poslovniPartner()->first();
                     }
                     if (!$partner && $kooperantName) {
                         // Pokušaj pronaći partnera - prvo tačno poklapanje, zatim LIKE

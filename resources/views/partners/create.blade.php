@@ -31,6 +31,14 @@
             <input type="text" class="form-control" id="drzava" name="drzava">
         </div>
         <div class="form-group">
+            <label for="broj_dana_placanja">Broj dana plaćanja</label>
+            <input type="number" class="form-control" id="broj_dana_placanja" name="broj_dana_placanja" min="0" max="365">
+        </div>
+        <div class="form-group">
+            <label for="datum_placanja">Datum plaćanja</label>
+            <input type="date" class="form-control" id="datum_placanja" name="datum_placanja">
+        </div>
+        <div class="form-group">
             <label for="tip">Tip</label>
             <select class="form-control" id="tip" name="tip" required>
                 <option value="">Izaberite tip</option>

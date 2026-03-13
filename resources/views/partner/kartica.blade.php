@@ -7,7 +7,9 @@
     <p>
         Email: {{ $partner->email ?? '-' }} <br>
         PIB: {{ $partner->pib ?? '-' }} <br>
-        Mesto: {{ $partner->mesto ?? '-' }}, Država: {{ $partner->drzava ?? '-' }}
+        Mesto: {{ $partner->mesto ?? '-' }}, Država: {{ $partner->drzava ?? '-' }} <br>
+        Broj dana plaćanja: {{ $partner->broj_dana_placanja !== null ? $partner->broj_dana_placanja : '-' }} <br>
+        Datum plaćanja: {{ $partner->datum_placanja ? \Carbon\Carbon::parse($partner->datum_placanja)->format('d.m.Y') : '-' }}
     </p>
 
     <hr>
