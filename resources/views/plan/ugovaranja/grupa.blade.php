@@ -99,7 +99,7 @@
             <a href="https://drive.google.com/file/d/{{ $lastUgov->google_file_id }}/view" target="_blank" class="text-decoration-none fw-semibold">
                 <i class="bi bi-file-earmark-pdf"></i> Pogledaj ugovor
             </a>
-            <br><small class="text-muted">Uploadovan: {{ $lastUgov->created_at->format('d.m.Y') }}</small>
+            <!-- <br><small class="text-muted">Uploadovan: {{ $lastUgov->created_at->format('d.m.Y') }}</small> -->
 
             {{-- Sažetak BZnR / otpad / garancije ako postoje podaci --}}
             @php
@@ -453,12 +453,14 @@
             </div>
             </div>
 
+            {{-- Zakomentarisano za sada
             <div class="row g-3 px-3 pb-3">
                 <div class="col-12">
                     <label class="form-label"><small>Dokument ugovora (PDF)</small></label>
                     <input type="file" name="items[{{ $index }}][ugovor]" id="modalUgFile{{ $item->id }}" class="form-control" accept=".pdf,application/pdf">
                 </div>
             </div>
+            --}}
 
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
