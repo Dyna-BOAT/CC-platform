@@ -606,12 +606,6 @@ class PlanUgovaranjaController extends Controller
             return $this->planUgovaranjaExport($request, $request->project_name);
         }
 
-        // TEMP debug: pogledaj ceo request payload i fajlove
-        dd([
-            'all_inputs' => $request->all(),
-            'files' => $request->files->all(),
-        ]);
-
         $items = $request->input('items', []);
         $projectId = $request->project_id;
         $warnings = [];
@@ -803,27 +797,29 @@ class PlanUgovaranjaController extends Controller
                             ?? PoslovniPartner::where('naziv', 'like', "%{$kooperantName}%")->first();
                     }
 
+                    // Uvek sačuvaj ugovor za plan, i ako nema jasno prepoznatog partnera.
+                    $ugovorRecord = UgovorPodizvodjac::updateOrCreate(
+                        [
+                            'plan_ugovaranja_id' => $plan->id,
+                            'poslovni_partner_id' => $partner?->id,
+                        ],
+                        [
+                            'google_file_id' => $ugovorId,
+                            'vrednost' => $itemData['vrednost_radova'] ?? 0,
+                            // Persist presence flags on the ugovor record (nullable if not provided)
+                            'bznr' => $flagSporazum !== null ? $flagSporazum : null,
+                            'otpad' => $flagUputstvo !== null ? $flagUputstvo : null,
+                            // Guarantee/instrument fields
+                            'bankarska_garancija' => $gar_bank !== null ? $gar_bank : null,
+                            'menica' => $gar_menica !== null ? $gar_menica : null,
+                            'avans' => $gar_avans !== null ? $gar_avans : null,
+                            'dobro_izvrsenje_posla' => $gar_dobro !== null ? $gar_dobro : null,
+                            'garancija_garantni_rok' => $gar_garant !== null ? $gar_garant : null,
+                            'depozit' => $gar_depozit !== null ? $gar_depozit : null,
+                        ]
+                    );
+
                     if ($partner) {
-                        $ugovorRecord = UgovorPodizvodjac::updateOrCreate(
-                            [
-                                'plan_ugovaranja_id' => $plan->id,
-                                'poslovni_partner_id' => $partner->id,
-                            ],
-                            [
-                                'google_file_id' => $ugovorId,
-                                'vrednost' => $itemData['vrednost_radova'] ?? 0,
-                                // Persist presence flags on the ugovor record (nullable if not provided)
-                                'bznr' => $flagSporazum !== null ? $flagSporazum : null,
-                                'otpad' => $flagUputstvo !== null ? $flagUputstvo : null,
-                                // Guarantee/instrument fields
-                                'bankarska_garancija' => $gar_bank !== null ? $gar_bank : null,
-                                'menica' => $gar_menica !== null ? $gar_menica : null,
-                                'avans' => $gar_avans !== null ? $gar_avans : null,
-                                'dobro_izvrsenje_posla' => $gar_dobro !== null ? $gar_dobro : null,
-                                'garancija_garantni_rok' => $gar_garant !== null ? $gar_garant : null,
-                                'depozit' => $gar_depozit !== null ? $gar_depozit : null,
-                            ]
-                        );
                         Log::info("Ugovor uspešno sačuvan", [
                             'plan_id' => $plan->id,
                             'kooperant' => $kooperantName,
@@ -833,17 +829,16 @@ class PlanUgovaranjaController extends Controller
                         ]);
                     } else {
                         $msg = $kooperantName
-                            ? "Ugovor je uploadovan na Google Drive, ali kooperant '{$kooperantName}' nije pronađen u bazi partnera, pa se link ne može vezati."
-                            : 'Ugovor je uploadovan na Google Drive, ali kooperant nije definisan, pa se link ne može vezati.';
+                            ? "Ugovor je uploadovan i povezan sa stavkom plana {$plan->id}, ali kooperant '{$kooperantName}' nije pronađen u bazi partnera (poslovni_partner_id=null)."
+                            : "Ugovor je uploadovan i povezan sa stavkom plana {$plan->id}, ali kooperant nije definisan (poslovni_partner_id=null).";
                         $warnings[] = $msg;
                         Log::warning($msg, [
                             'plan_id' => $plan->id,
                             'kooperant' => $kooperantName,
                             'kooperant_id' => $kooperantId,
                             'google_file_id' => $ugovorId,
+                            'ugovor_record_id' => $ugovorRecord->id ?? null,
                         ]);
-                        // continue saving other items; don't abort the whole request
-                        continue;
                     }
                 } catch (\Exception $e) {
                     Log::error("Greška pri uploadu ugovora za plan {$plan->id}: " . $e->getMessage());
