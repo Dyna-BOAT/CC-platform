@@ -845,6 +845,50 @@ class PlanUgovaranjaController extends Controller
                     return redirect()->back()->with('error', 'Greška pri upload-u ugovora: ' . $e->getMessage());
                 }
             }
+
+            // AŽURIRAJ BZnR / OTPAD / GARANCIJE I KADA NEMA NOVOG FAJLA
+            // Ako postoji već neki ugovor za ovu stavku, ažuriraj njegove booleanske flagove
+            // na osnovu vrednosti iz modala (Da/Ne, čekirane garancije).
+            if ($plan) {
+                $existingUgovor = $plan->poslednjiUgovorPodizvodjac()->first();
+                if ($existingUgovor) {
+                    $updateFlags = [];
+
+                    if ($flagSporazum !== null) {
+                        $updateFlags['bznr'] = $flagSporazum;
+                    }
+                    if ($flagUputstvo !== null) {
+                        $updateFlags['otpad'] = $flagUputstvo;
+                    }
+                    if ($gar_bank !== null) {
+                        $updateFlags['bankarska_garancija'] = $gar_bank;
+                    }
+                    if ($gar_menica !== null) {
+                        $updateFlags['menica'] = $gar_menica;
+                    }
+                    if ($gar_avans !== null) {
+                        $updateFlags['avans'] = $gar_avans;
+                    }
+                    if ($gar_dobro !== null) {
+                        $updateFlags['dobro_izvrsenje_posla'] = $gar_dobro;
+                    }
+                    if ($gar_garant !== null) {
+                        $updateFlags['garancija_garantni_rok'] = $gar_garant;
+                    }
+                    if ($gar_depozit !== null) {
+                        $updateFlags['depozit'] = $gar_depozit;
+                    }
+
+                    if (!empty($updateFlags)) {
+                        $existingUgovor->update($updateFlags);
+                        Log::info('UgovorPodizvodjac flags updated without new file', [
+                            'plan_id' => $plan->id,
+                            'ugovor_id' => $existingUgovor->id,
+                            'flags' => $updateFlags,
+                        ]);
+                    }
+                }
+            }
         }
 
         $redirect = redirect()->back()->with('success', 'Plan ugovaranja je ažuriran.');
