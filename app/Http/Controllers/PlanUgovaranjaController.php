@@ -636,11 +636,26 @@ class PlanUgovaranjaController extends Controller
             $itemData['project_id'] = $projectId;
             $itemData['user_id'] = $itemData['user_id'] ?? auth()->id();
 
-            // `kooperant_id` is a helper field added by autocomplete UI (not a DB column on PlanUgovaranja).
-            // Keep it for contract saving, but do not try to persist it on PlanUgovaranja.
+            // `kooperant_id` je ID poslovnog partnera iz autocomplete-a.
+            // Njega čuvamo kao FK na planu (`poslovni_partner_id`), a naziv partnera kao tekst u koloni `kooperant`.
             $kooperantId = $itemData['kooperant_id'] ?? null;
             if (array_key_exists('kooperant_id', $itemData)) {
                 unset($itemData['kooperant_id']);
+            }
+            if (!empty($kooperantId)) {
+                // poveži plan sa poslovnim partnerom i osveži naziv kooperanta prema bazi
+                $itemData['poslovni_partner_id'] = $kooperantId;
+                try {
+                    $p = PoslovniPartner::find($kooperantId);
+                    if ($p) {
+                        $itemData['kooperant'] = $p->naziv;
+                    }
+                } catch (\Throwable $e) {
+                    Log::warning('Neuspešno učitavanje PoslovniPartner za kooperant_id', [
+                        'kooperant_id' => $kooperantId,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
             }
 
             // Extract modal flags and remove them from $itemData so we don't try
@@ -781,8 +796,9 @@ class PlanUgovaranjaController extends Controller
 
                     $kooperantName = $itemData['kooperant'] ?? null;
 
-                    // Prefer explicit partner id provided by autocomplete (most reliable),
-                    // zatim pokušaj preko plan->poslovni_partner_id, pa tek onda po nazivu.
+                    // Partner vežemo ISKLJUČIVO preko ID-jeva:
+                    // 1) kooperant_id iz forme
+                    // 2) poslovni_partner_id na samom planu
                     $partner = null;
                     if (!empty($kooperantId)) {
                         $partner = PoslovniPartner::find($kooperantId);
@@ -790,11 +806,6 @@ class PlanUgovaranjaController extends Controller
                     // ako još nema partnera, proveri da li je plan već vezan za poslovnog partnera preko FK
                     if (!$partner && !empty($plan->poslovni_partner_id ?? null)) {
                         $partner = $plan->poslovniPartner()->first();
-                    }
-                    if (!$partner && $kooperantName) {
-                        // Pokušaj pronaći partnera - prvo tačno poklapanje, zatim LIKE
-                        $partner = PoslovniPartner::where('naziv', $kooperantName)->first()
-                            ?? PoslovniPartner::where('naziv', 'like', "%{$kooperantName}%")->first();
                     }
 
                     // Uvek sačuvaj ugovor za plan, i ako nema jasno prepoznatog partnera.
