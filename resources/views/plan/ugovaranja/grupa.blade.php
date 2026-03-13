@@ -194,6 +194,9 @@
         <td>
             <small>Odobren Kooperant</small>
             <div>
+                @if($item->poslovni_partner_id)
+                <input type="hidden" name="items[{{ $index }}][kooperant_id]" value="{{ $item->poslovni_partner_id }}">
+                @endif
                 <input type="text"
                     name="items[{{ $index }}][kooperant]"
                     class="form-control nominovaniKooperantSearch"

@@ -794,28 +794,19 @@ class PlanUgovaranjaController extends Controller
                         $ugovorId = $ugovor;
                     }
 
-                    // TEMP DEBUG: proveri da li upload grane stvarno radi za ovu stavku
-                    dd([
-                        'index' => $index,
-                        'plan_id' => $plan->id,
-                        'kooperant_id' => $kooperantId,
-                        'kooperant' => $itemData['kooperant'] ?? null,
-                        'google_file_id' => $ugovorId,
-                        'user_roles' => auth()->user()->getRoleNames() ?? [],
-                    ]);
-
                     $kooperantName = $itemData['kooperant'] ?? null;
 
-                    // Partner vežemo ISKLJUČIVO preko ID-jeva:
-                    // 1) kooperant_id iz forme
-                    // 2) poslovni_partner_id na samom planu
+                    // Partner: prvo po ID-ju (kooperant_id iz forme), pa plan->poslovni_partner_id, pa fallback po nazivu
                     $partner = null;
                     if (!empty($kooperantId)) {
                         $partner = PoslovniPartner::find($kooperantId);
                     }
-                    // ako još nema partnera, proveri da li je plan već vezan za poslovnog partnera preko FK
                     if (!$partner && !empty($plan->poslovni_partner_id ?? null)) {
                         $partner = $plan->poslovniPartner()->first();
+                    }
+                    if (!$partner && !empty(trim($kooperantName ?? ''))) {
+                        $partner = PoslovniPartner::where('naziv', $kooperantName)->first()
+                            ?? PoslovniPartner::where('naziv', 'like', '%' . trim($kooperantName) . '%')->first();
                     }
 
                     // Uvek sačuvaj ugovor za plan, i ako nema jasno prepoznatog partnera.
