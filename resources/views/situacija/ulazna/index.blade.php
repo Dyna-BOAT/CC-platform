@@ -121,11 +121,12 @@
                     placeholder="0.00" title="Procenat izvedenih radova" min="0" max="100" readonly>
                 </div>
 
-                {{-- Kooperant --}}
+                {{-- Kooperant (pretraga po nazivu, popunjava polje za Novu fakturu) --}}
                 <div class="col-md-4 position-relative">
                     <label class="form-label mb-1"><small>Kooperant</small></label>
-                    <input id="kooperantName" type="text" class="form-control" placeholder="Izaberite kooperanta preko filtera" autocomplete="off">
+                    <input id="kooperantName" type="text" class="form-control" placeholder="Pretraga kooperanta po nazivu..." autocomplete="off">
                     <input id="kooperantIdForm" type="hidden" name="kooperant_id">
+                    <div id="kooperantFormSuggestions" class="list-group position-absolute" style="z-index:99; width:100%; max-height:240px; overflow:auto; display:none;"></div>
                 </div>
 
                 {{-- Dinamički dropdown za Grupa/Vrsta/Pozicija --}}
@@ -296,11 +297,11 @@ document.addEventListener('DOMContentLoaded', function() {
             }).catch(err => console.error(err));
     }
 
-    // Debounced search for kooperanti
+    // Debounced search for kooperanti (filter)
     let kooperantTimer = null;
     kooperantSearch.addEventListener('input', function() {
         const q = this.value.trim();
-        kooperantIdInput.value = '';
+        if (kooperantFilterIdInput) kooperantFilterIdInput.value = '';
         if (kooperantTimer) clearTimeout(kooperantTimer);
         if (!q) {
             suggestionsBox.style.display = 'none';
@@ -348,12 +349,67 @@ document.addEventListener('DOMContentLoaded', function() {
         }, 250);
     });
 
-    // Hide suggestions when clicking outside
+    // Hide filter suggestions when clicking outside
     document.addEventListener('click', function(e) {
         if (!document.getElementById('kooperantSearch')?.contains(e.target) && !suggestionsBox.contains(e.target)) {
             suggestionsBox.style.display = 'none';
         }
+        const formSuggest = document.getElementById('kooperantFormSuggestions');
+        if (formSuggest && !document.getElementById('kooperantName')?.contains(e.target) && !formSuggest.contains(e.target)) {
+            formSuggest.style.display = 'none';
+        }
     });
+
+    // Pretraga kooperanta direktno u polju "Nova ulazna faktura" -> Kooperant (popuni naziv + id)
+    const kooperantFormSuggestions = document.getElementById('kooperantFormSuggestions');
+    let kooperantFormTimer = null;
+    if (kooperantNameInput && kooperantFormSuggestions) {
+        kooperantNameInput.addEventListener('input', function() {
+            const q = this.value.trim();
+            if (kooperantIdFormInput) kooperantIdFormInput.value = '';
+            if (kooperantFormTimer) clearTimeout(kooperantFormTimer);
+            if (!q) {
+                kooperantFormSuggestions.style.display = 'none';
+                kooperantFormSuggestions.innerHTML = '';
+                return;
+            }
+            kooperantFormTimer = setTimeout(() => {
+                fetch(`/partners/search?q=${encodeURIComponent(q)}`)
+                    .then(r => r.json())
+                    .then(list => {
+                        kooperantFormSuggestions.innerHTML = '';
+                        if (!Array.isArray(list) || list.length === 0) {
+                            kooperantFormSuggestions.style.display = 'none';
+                            return;
+                        }
+                        list.forEach(item => {
+                            const el = document.createElement('button');
+                            el.type = 'button';
+                            el.className = 'list-group-item list-group-item-action';
+                            el.textContent = item.naziv || item.name || item.title || '';
+                            el.dataset.id = item.id;
+                            el.addEventListener('click', () => {
+                                const name = el.textContent;
+                                const id = el.dataset.id;
+                                kooperantNameInput.value = name;
+                                if (kooperantIdFormInput) kooperantIdFormInput.value = id;
+                                if (kooperantFilterIdInput) kooperantFilterIdInput.value = id;
+                                if (kooperantSearch) kooperantSearch.value = name;
+                                if (kooperantIdLegacy) kooperantIdLegacy.value = id;
+                                kooperantFormSuggestions.style.display = 'none';
+                                kooperantFormSuggestions.innerHTML = '';
+                                fetchCategories(id);
+                            });
+                            kooperantFormSuggestions.appendChild(el);
+                        });
+                        kooperantFormSuggestions.style.display = 'block';
+                    }).catch(err => {
+                        console.error(err);
+                        kooperantFormSuggestions.style.display = 'none';
+                    });
+            }, 250);
+        });
+    }
 
     // Funkcija za chained dropdown
     function chainSelect(parentId, childId, dataAttr) {
