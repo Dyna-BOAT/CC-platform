@@ -794,6 +794,16 @@ class PlanUgovaranjaController extends Controller
                         $ugovorId = $ugovor;
                     }
 
+                    // TEMP DEBUG: proveri da li upload grane stvarno radi za ovu stavku
+                    dd([
+                        'index' => $index,
+                        'plan_id' => $plan->id,
+                        'kooperant_id' => $kooperantId,
+                        'kooperant' => $itemData['kooperant'] ?? null,
+                        'google_file_id' => $ugovorId,
+                        'user_roles' => auth()->user()->getRoleNames() ?? [],
+                    ]);
+
                     $kooperantName = $itemData['kooperant'] ?? null;
 
                     // Partner vežemo ISKLJUČIVO preko ID-jeva:
