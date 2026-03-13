@@ -91,8 +91,8 @@
                                         $ugovorTrajanje = $ugovorKraj->diffInDays($ugovorPocetak);
                                         $ugovorLeftPercent = ($ugovorPocetak->diffInDays($minDate) / $totalDays) * 100;
                                         $ugovorWidthPercent = ($ugovorTrajanje / $totalDays) * 100;
-                                        $leftColspan = $canSeeMoney ? 7 : 6;
-                                        $spacerColspan = $canSeeMoney ? 8 : 7;
+                                        $leftColspan = 9;
+                                        $spacerColspan = 10;
                                     @endphp
                                     <tr style="background-color: #e3f2fd;">
                                         <td colspan="{{ $leftColspan }}" style="position: sticky; left: 0; background: #e3f2fd; z-index: 5; color: #333;">
@@ -114,7 +114,6 @@
                                                 </div>
                                             </div>
                                         </td>
-                                        <td></td>
                                     </tr>
                                     <tr style="height: 10px; background: #f0f0f0;">
                                         <td colspan="{{ $spacerColspan }}" style="padding: 0;"></td>
@@ -220,16 +219,13 @@
                                                 <i class="fas fa-{{ $status['icon'] }}"></i> {{ $status['label'] }}
                                             </span>
                                         </td>
-                                        <td></td>
-                                        @if($canSeeMoney)
-                                            <td>
+                                        <td>
+                                            @if($canSeeMoney)
                                                 @php
-                                                    // Prefer vrednost from an approved offer (ListaPonuda.finalna = 'yes') linked to this plan
                                                     $approvedValue = \App\Models\ListaPonuda::where('project_id', $project->id)
                                                         ->where('plan_ugovaranja_id', $item->id)
                                                         ->where('finalna', 'yes')
                                                         ->value('vrednost_radova');
-                                                    // Fallback to last uploaded contract value
                                                     $ugovorPod = $item->poslednjiUgovorPodizvodjac ?? null;
                                                     $ugovorenaVrednost = $ugovorPod->vrednost ?? null;
                                                 @endphp
@@ -240,8 +236,10 @@
                                                 @else
                                                     <span class="text-muted">nije unesena ugovorna vrednost</span>
                                                 @endif
-                                            </td>
-                                        @endif
+                                            @else
+                                                <span class="text-muted">-</span>
+                                            @endif
+                                        </td>
                                         <td>{{ $pocetakDate->format('d.m.Y') }}</td>
                                         <td>{{ $krajDate->format('d.m.Y') }}</td>
                                         <td> @if($hasRealno) {{ $realniPocetak->format('d.m.Y') }} @else <span class="text-muted">-</span> @endif </td> 
