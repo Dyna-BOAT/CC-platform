@@ -94,11 +94,57 @@
         </td>
         <td>
             <small>Ugovor</small><br />
-            @if($item->poslednjiUgovorPodizvodjac)
-            <a href="https://drive.google.com/file/d/{{ $item->poslednjiUgovorPodizvodjac->google_file_id }}/view" target="_blank" class="text-decoration-none fw-semibold">
+            @php $lastUgov = $item->poslednjiUgovorPodizvodjac; @endphp
+            @if($lastUgov)
+            <a href="https://drive.google.com/file/d/{{ $lastUgov->google_file_id }}/view" target="_blank" class="text-decoration-none fw-semibold">
                 <i class="bi bi-file-earmark-pdf"></i> Pogledaj ugovor
             </a>
-            <br><small class="text-muted">Uploadovan: {{ $item->poslednjiUgovorPodizvodjac->created_at->format('d.m.Y') }}</small>
+            <br><small class="text-muted">Uploadovan: {{ $lastUgov->created_at->format('d.m.Y') }}</small>
+
+            {{-- Sažetak BZnR / otpad / garancije ako postoje podaci --}}
+            @php
+                $hasBznr = !is_null($lastUgov->bznr);
+                $hasOtpad = !is_null($lastUgov->otpad);
+                $hasAnyGuarantee =
+                    $lastUgov->bankarska_garancija ||
+                    $lastUgov->menica ||
+                    $lastUgov->avans ||
+                    $lastUgov->dobro_izvrsenje_posla ||
+                    $lastUgov->garancija_garantni_rok ||
+                    $lastUgov->depozit;
+            @endphp
+            @if($hasBznr || $hasOtpad || $hasAnyGuarantee)
+                <div class="mt-1 small text-muted">
+                    @if($hasBznr)
+                        <div>Sporazum o BZnR: {{ $lastUgov->bznr ? 'Da' : 'Ne' }}</div>
+                    @endif
+                    @if($hasOtpad)
+                        <div>Uputstvo (otpad): {{ $lastUgov->otpad ? 'Da' : 'Ne' }}</div>
+                    @endif
+                    @if($hasAnyGuarantee)
+                        <div>
+                            Garancija / instrument:
+                            @if($lastUgov->bankarska_garancija)
+                                <span>Bankarska garancija</span>
+                            @elseif($lastUgov->menica)
+                                <span>Menična</span>
+                            @else
+                                <span>-</span>
+                            @endif
+                        </div>
+                        @php
+                            $sub = [];
+                            if ($lastUgov->avans) $sub[] = 'Avans';
+                            if ($lastUgov->dobro_izvrsenje_posla) $sub[] = 'Dobro izvršenje posla';
+                            if ($lastUgov->garancija_garantni_rok) $sub[] = 'Garancija za otklanjanje nedostataka u garantnom roku';
+                            if ($lastUgov->depozit) $sub[] = 'Depozit';
+                        @endphp
+                        @if(!empty($sub))
+                            <div>Podpolja: {{ implode(', ', $sub) }}</div>
+                        @endif
+                    @endif
+                </div>
+            @endif
             @else
             <span class="text-muted">Nema ugovora</span>
             @endif

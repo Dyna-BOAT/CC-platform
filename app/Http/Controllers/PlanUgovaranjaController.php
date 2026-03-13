@@ -608,6 +608,7 @@ class PlanUgovaranjaController extends Controller
 
         $items = $request->input('items', []);
         $projectId = $request->project_id;
+        $warnings = [];
 
         foreach ($items as $index => $itemData) {
             // Debug: Log incoming item payload and whether ugovor file arrived
@@ -634,6 +635,13 @@ class PlanUgovaranjaController extends Controller
 
             $itemData['project_id'] = $projectId;
             $itemData['user_id'] = $itemData['user_id'] ?? auth()->id();
+
+            // `kooperant_id` is a helper field added by autocomplete UI (not a DB column on PlanUgovaranja).
+            // Keep it for contract saving, but do not try to persist it on PlanUgovaranja.
+            $kooperantId = $itemData['kooperant_id'] ?? null;
+            if (array_key_exists('kooperant_id', $itemData)) {
+                unset($itemData['kooperant_id']);
+            }
 
             // Extract modal flags and remove them from $itemData so we don't try
             // to persist unknown columns on the `plan_ugovaranjas` table.
@@ -773,52 +781,59 @@ class PlanUgovaranjaController extends Controller
 
                     $kooperantName = $itemData['kooperant'] ?? null;
 
-                    if ($kooperantName) {
+                    // Prefer explicit partner id provided by autocomplete (most reliable),
+                    // fallback to name matching for legacy/manual input.
+                    $partner = null;
+                    if (!empty($kooperantId)) {
+                        $partner = PoslovniPartner::find($kooperantId);
+                    }
+                    if (!$partner && $kooperantName) {
                         // Pokušaj pronaći partnera - prvo tačno poklapanje, zatim LIKE
-                        $partner = PoslovniPartner::where('naziv', $kooperantName)->first();
+                        $partner = PoslovniPartner::where('naziv', $kooperantName)->first()
+                            ?? PoslovniPartner::where('naziv', 'like', "%{$kooperantName}%")->first();
+                    }
 
-                        if (!$partner) {
-                            // Ako nema tačnog poklapanja, pokušaj LIKE pretragu
-                            $partner = PoslovniPartner::where('naziv', 'like', "%{$kooperantName}%")->first();
-                        }
-
-                        if ($partner) {
-                            $ugovorRecord = UgovorPodizvodjac::updateOrCreate(
-                                [
-                                    'plan_ugovaranja_id' => $plan->id,
-                                    'poslovni_partner_id' => $partner->id,
-                                ],
-                                [
-                                    'google_file_id' => $ugovorId,
-                                    'vrednost' => $itemData['vrednost_radova'] ?? 0,
-                                    // Persist presence flags on the ugovor record (nullable if not provided)
-                                    'bznr' => $flagSporazum !== null ? $flagSporazum : null,
-                                    'otpad' => $flagUputstvo !== null ? $flagUputstvo : null,
-                                    // Guarantee/instrument fields
-                                    'bankarska_garancija' => $gar_bank !== null ? $gar_bank : null,
-                                    'menica' => $gar_menica !== null ? $gar_menica : null,
-                                    'avans' => $gar_avans !== null ? $gar_avans : null,
-                                    'dobro_izvrsenje_posla' => $gar_dobro !== null ? $gar_dobro : null,
-                                    'garancija_garantni_rok' => $gar_garant !== null ? $gar_garant : null,
-                                    'depozit' => $gar_depozit !== null ? $gar_depozit : null,
-                                ]
-                            );
-                            Log::info("Ugovor uspešno sačuvan", [
-                                'plan_id' => $plan->id,
-                                'kooperant' => $kooperantName,
-                                'partner_id' => $partner->id,
+                    if ($partner) {
+                        $ugovorRecord = UgovorPodizvodjac::updateOrCreate(
+                            [
+                                'plan_ugovaranja_id' => $plan->id,
+                                'poslovni_partner_id' => $partner->id,
+                            ],
+                            [
                                 'google_file_id' => $ugovorId,
-                                'ugovor_record_id' => $ugovorRecord->id
-                            ]);
-                        } else {
-                            Log::warning("Kooperant '{$kooperantName}' ne postoji u bazi poslovnih partnera za plan {$plan->id}");
-                            // Ne prekidaj proces, uploaduj fajl ali obavesti korisnika
-                            return redirect()->back()->with('warning', "Ugovor je uploadovan na Google Drive, ali kooperant '{$kooperantName}' ne postoji u bazi poslovnih partnera! Molimo dodajte partnera ili ispravite naziv.");
-                        }
+                                'vrednost' => $itemData['vrednost_radova'] ?? 0,
+                                // Persist presence flags on the ugovor record (nullable if not provided)
+                                'bznr' => $flagSporazum !== null ? $flagSporazum : null,
+                                'otpad' => $flagUputstvo !== null ? $flagUputstvo : null,
+                                // Guarantee/instrument fields
+                                'bankarska_garancija' => $gar_bank !== null ? $gar_bank : null,
+                                'menica' => $gar_menica !== null ? $gar_menica : null,
+                                'avans' => $gar_avans !== null ? $gar_avans : null,
+                                'dobro_izvrsenje_posla' => $gar_dobro !== null ? $gar_dobro : null,
+                                'garancija_garantni_rok' => $gar_garant !== null ? $gar_garant : null,
+                                'depozit' => $gar_depozit !== null ? $gar_depozit : null,
+                            ]
+                        );
+                        Log::info("Ugovor uspešno sačuvan", [
+                            'plan_id' => $plan->id,
+                            'kooperant' => $kooperantName,
+                            'partner_id' => $partner->id,
+                            'google_file_id' => $ugovorId,
+                            'ugovor_record_id' => $ugovorRecord->id
+                        ]);
                     } else {
-                        Log::warning("Upload ugovora za plan {$plan->id} - kooperant nije definisan");
-                        return redirect()->back()->with('warning', 'Ugovor je uploadovan, ali morate definisati kooperanta u polju "Kooperant" da bi se ugovor prikazao!');
-                        return redirect()->back()->with('error', 'Morate uneti kooperanta pre upload-a ugovora!');
+                        $msg = $kooperantName
+                            ? "Ugovor je uploadovan na Google Drive, ali kooperant '{$kooperantName}' nije pronađen u bazi partnera, pa se link ne može vezati."
+                            : 'Ugovor je uploadovan na Google Drive, ali kooperant nije definisan, pa se link ne može vezati.';
+                        $warnings[] = $msg;
+                        Log::warning($msg, [
+                            'plan_id' => $plan->id,
+                            'kooperant' => $kooperantName,
+                            'kooperant_id' => $kooperantId,
+                            'google_file_id' => $ugovorId,
+                        ]);
+                        // continue saving other items; don't abort the whole request
+                        continue;
                     }
                 } catch (\Exception $e) {
                     Log::error("Greška pri uploadu ugovora za plan {$plan->id}: " . $e->getMessage());
@@ -827,7 +842,11 @@ class PlanUgovaranjaController extends Controller
             }
         }
 
-        return redirect()->back()->with('success', 'Plan ugovaranja je ažuriran.');
+        $redirect = redirect()->back()->with('success', 'Plan ugovaranja je ažuriran.');
+        if (!empty($warnings)) {
+            $redirect->with('warning', implode("\n", array_unique($warnings)));
+        }
+        return $redirect;
     }
 
 
