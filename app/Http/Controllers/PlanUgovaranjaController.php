@@ -765,8 +765,17 @@ class PlanUgovaranjaController extends Controller
             }
 
             // Upload ugovora podizvodjaca - SAMO ZA RUKOVODIOCA PRAVNE SLUŽBE
+            // Fajl može stići kao items.6.ugovor ili kao ugnježđeni niz items[6][ugovor]
             $ugovorFile = $request->file("items.$index.ugovor");
+            if (!$ugovorFile instanceof \Illuminate\Http\UploadedFile) {
+                $itemsFiles = $request->file('items');
+                if (is_array($itemsFiles) && isset($itemsFiles[$index]['ugovor'])) {
+                    $ugovorFile = $itemsFiles[$index]['ugovor'];
+                }
+            }
             if ($ugovorFile instanceof \Illuminate\Http\UploadedFile) {
+                Log::info('PlanUgovaranja store: ugovor file received', ['index' => $index, 'plan_id' => $plan->id]);
+
                 // Provera autorizacije
                 // Allow both legacy role names and the 'Pravnik' role used in views
                 if (!auth()->user()->hasAnyRole(['Pravnik', 'Rukovodilac pravne službe', 'admin'])) {
@@ -810,26 +819,40 @@ class PlanUgovaranjaController extends Controller
                     }
 
                     // Uvek sačuvaj ugovor za plan, i ako nema jasno prepoznatog partnera.
-                    $ugovorRecord = UgovorPodizvodjac::updateOrCreate(
-                        [
+                    try {
+                        $ugovorRecord = UgovorPodizvodjac::updateOrCreate(
+                            [
+                                'plan_ugovaranja_id' => $plan->id,
+                                'poslovni_partner_id' => $partner?->id,
+                            ],
+                            [
+                                'google_file_id' => $ugovorId,
+                                'vrednost' => $itemData['vrednost_radova'] ?? 0,
+                                // Persist presence flags on the ugovor record (nullable if not provided)
+                                'bznr' => $flagSporazum !== null ? $flagSporazum : null,
+                                'otpad' => $flagUputstvo !== null ? $flagUputstvo : null,
+                                // Guarantee/instrument fields
+                                'bankarska_garancija' => $gar_bank !== null ? $gar_bank : null,
+                                'menica' => $gar_menica !== null ? $gar_menica : null,
+                                'avans' => $gar_avans !== null ? $gar_avans : null,
+                                'dobro_izvrsenje_posla' => $gar_dobro !== null ? $gar_dobro : null,
+                                'garancija_garantni_rok' => $gar_garant !== null ? $gar_garant : null,
+                                'depozit' => $gar_depozit !== null ? $gar_depozit : null,
+                            ]
+                        );
+                        Log::info('UgovorPodizvodjac saved', [
                             'plan_ugovaranja_id' => $plan->id,
-                            'poslovni_partner_id' => $partner?->id,
-                        ],
-                        [
-                            'google_file_id' => $ugovorId,
-                            'vrednost' => $itemData['vrednost_radova'] ?? 0,
-                            // Persist presence flags on the ugovor record (nullable if not provided)
-                            'bznr' => $flagSporazum !== null ? $flagSporazum : null,
-                            'otpad' => $flagUputstvo !== null ? $flagUputstvo : null,
-                            // Guarantee/instrument fields
-                            'bankarska_garancija' => $gar_bank !== null ? $gar_bank : null,
-                            'menica' => $gar_menica !== null ? $gar_menica : null,
-                            'avans' => $gar_avans !== null ? $gar_avans : null,
-                            'dobro_izvrsenje_posla' => $gar_dobro !== null ? $gar_dobro : null,
-                            'garancija_garantni_rok' => $gar_garant !== null ? $gar_garant : null,
-                            'depozit' => $gar_depozit !== null ? $gar_depozit : null,
-                        ]
-                    );
+                            'ugovor_podizvodjac_id' => $ugovorRecord->id,
+                            'poslovni_partner_id' => $ugovorRecord->poslovni_partner_id,
+                        ]);
+                    } catch (\Throwable $dbEx) {
+                        Log::error('UgovorPodizvodjac updateOrCreate failed', [
+                            'plan_id' => $plan->id,
+                            'error' => $dbEx->getMessage(),
+                            'trace' => $dbEx->getTraceAsString(),
+                        ]);
+                        throw $dbEx;
+                    }
 
                     if ($partner) {
                         Log::info("Ugovor uspešno sačuvan", [

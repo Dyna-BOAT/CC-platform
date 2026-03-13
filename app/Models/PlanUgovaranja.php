@@ -24,6 +24,7 @@ class PlanUgovaranja extends Model
 
         'status',
         'kooperant',
+        'poslovni_partner_id',
         'predlog_ugovaranja',
 
         'vrsta_obracuna',
