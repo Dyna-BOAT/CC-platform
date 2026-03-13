@@ -649,16 +649,13 @@ document.addEventListener('DOMContentLoaded', function () {
                     }
                 } catch(e) { console.warn('Could not enumerate FormData entries', e); }
 
-                // append files from modal file inputs that are not inside the form
+                // Uvek dodaj fajlove iz modala: modal je često izmešten iz forme (Bootstrap),
+                // pa FormData(mainForm) ne vidi file input. Ako u formi postoji isto ime (prazan file u redu),
+                // append overwrite-uje u PHP-u – šalemo fajl iz modala.
                 document.querySelectorAll('.modal').forEach(function(modal){
                     modal.querySelectorAll('input[type="file"][name^="items"]').forEach(function(finput){
-                        // if a file input with same name exists inside the form, skip (it's already included)
-                        const name = finput.name;
-                        const inForm = mainForm.querySelector('[name="' + name + '"]');
-                        if (inForm && inForm.tagName.toLowerCase() === 'input' && inForm.type === 'file') return;
-                        if (finput.files && finput.files.length > 0) {
-                            for (let i=0;i<finput.files.length;i++) fd.append(name, finput.files[i]);
-                        }
+                        if (!finput.files || finput.files.length === 0) return;
+                        fd.append(finput.name, finput.files[0]);
                     });
                 });
 
