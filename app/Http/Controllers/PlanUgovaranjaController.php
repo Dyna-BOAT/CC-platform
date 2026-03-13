@@ -18,6 +18,24 @@ use Maatwebsite\Excel\Facades\Excel;
 
 class PlanUgovaranjaController extends Controller
 {
+    /**
+     * Parse "64.344,00" (evropski format) u broj za MySQL decimal kolonu.
+     */
+    private static function parseLocalizedDecimal($value): ?float
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+        if (!is_string($value) && is_numeric($value)) {
+            return (float) $value;
+        }
+        $v = trim((string) $value);
+        $v = str_replace(["\xc2\xa0", ' ', '.'], '', $v);
+        $v = str_replace(',', '.', $v);
+        $v = preg_replace('/[^0-9.\-]/', '', $v);
+        return $v === '' ? null : (float) $v;
+    }
+
     public function updateDocumentCurrency(Request $request, $fileId)
     {
         $request->validate([
@@ -778,7 +796,7 @@ class PlanUgovaranjaController extends Controller
 
                 // Provera autorizacije
                 // Allow both legacy role names and the 'Pravnik' role used in views
-                if (!auth()->user()->hasAnyRole(['Pravnik', 'Rukovodilac pravne službe', 'admin'])) {
+                if (!auth()->user()->hasAnyRole(['Pravnik', 'Rukovodilac pravne službe', 'admin', 'superadmin'])) {
                     return redirect()->back()->with('error', 'Nemate dozvolu za upload ovog dokumenta!');
                 }
 
@@ -827,7 +845,7 @@ class PlanUgovaranjaController extends Controller
                             ],
                             [
                                 'google_file_id' => $ugovorId,
-                                'vrednost' => $itemData['vrednost_radova'] ?? 0,
+                                'vrednost' => self::parseLocalizedDecimal($itemData['vrednost_radova'] ?? null) ?? 0,
                                 // Persist presence flags on the ugovor record (nullable if not provided)
                                 'bznr' => $flagSporazum !== null ? $flagSporazum : null,
                                 'otpad' => $flagUputstvo !== null ? $flagUputstvo : null,
@@ -888,6 +906,11 @@ class PlanUgovaranjaController extends Controller
                 $existingUgovor = $plan->poslednjiUgovorPodizvodjac()->first();
                 if ($existingUgovor) {
                     $updateFlags = [];
+
+                    $parsedVrednost = self::parseLocalizedDecimal($itemData['vrednost_radova'] ?? null);
+                    if ($parsedVrednost !== null) {
+                        $updateFlags['vrednost'] = $parsedVrednost;
+                    }
 
                     if ($flagSporazum !== null) {
                         $updateFlags['bznr'] = $flagSporazum;

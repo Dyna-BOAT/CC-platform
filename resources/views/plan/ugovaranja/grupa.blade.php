@@ -452,39 +452,13 @@
 
             </div>
             </div>
-            <!-- Izvor dokumenta za Ugovor (upload / Drive ID / URL) -->
-            <!-- <div class="row g-3 px-3 pb-3">
-                <div class="col-12">
-                    <label class="form-label"><small>Izbor dokumenta za Ugovor</small></label>
-                    <div class="d-flex gap-3">
-                        <div class="form-check form-check-inline">
-                            <input class="form-check-input ugovor-source" type="radio" name="items[{{ $index }}][ugovor_source]" id="ugovor_src_upload{{ $item->id }}" value="upload" checked>
-                            <label class="form-check-label" for="ugovor_src_upload{{ $item->id }}">Upload sa računara</label>
-                        </div>
-                        <div class="form-check form-check-inline">
-                            <input class="form-check-input ugovor-source" type="radio" name="items[{{ $index }}][ugovor_source]" id="ugovor_src_drive{{ $item->id }}" value="drive">
-                            <label class="form-check-label" for="ugovor_src_drive{{ $item->id }}">Sa Google Drive (ID)</label>
-                        </div>
-                        <div class="form-check form-check-inline">
-                            <input class="form-check-input ugovor-source" type="radio" name="items[{{ $index }}][ugovor_source]" id="ugovor_src_url{{ $item->id }}" value="url">
-                            <label class="form-check-label" for="ugovor_src_url{{ $item->id }}">Unesite URL</label>
-                        </div>
-                    </div>
-                </div>
 
-                <div class="col-12 mt-2" id="ugovor_upload_field_{{ $item->id }}">
-                    <input type="file" name="items[{{ $index }}][ugovor]" id="modalUgFile{{ $item->id }}" class="form-control">
+            <div class="row g-3 px-3 pb-3">
+                <div class="col-12">
+                    <label class="form-label"><small>Dokument ugovora (PDF)</small></label>
+                    <input type="file" name="items[{{ $index }}][ugovor]" id="modalUgFile{{ $item->id }}" class="form-control" accept=".pdf,application/pdf">
                 </div>
-                <div class="col-12 mt-2" id="ugovor_drive_field_{{ $item->id }}" style="display:none;">
-                    <div class="input-group">
-                        <input type="text" name="items[{{ $index }}][ugovor_drive_id]" id="modalUgDriveId{{ $item->id }}" placeholder="Unesite Google file id (bez cele URL)" class="form-control">
-                        <button type="button" class="btn btn-outline-secondary btn-sm btn-pick-drive" data-item-id="{{ $item->id }}">Pick</button>
-                    </div>
-                </div>
-                <div class="col-12 mt-2" id="ugovor_url_field_{{ $item->id }}" style="display:none;">
-                    <input type="url" name="items[{{ $index }}][ugovor_url]" id="modalUgUrl{{ $item->id }}" placeholder="https://..." class="form-control">
-                </div>
-            </div> -->
+            </div>
 
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
