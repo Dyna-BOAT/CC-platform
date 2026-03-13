@@ -606,6 +606,12 @@ class PlanUgovaranjaController extends Controller
             return $this->planUgovaranjaExport($request, $request->project_name);
         }
 
+        // TEMP debug: pogledaj ceo request payload i fajlove
+        dd([
+            'all_inputs' => $request->all(),
+            'files' => $request->files->all(),
+        ]);
+
         $items = $request->input('items', []);
         $projectId = $request->project_id;
         $warnings = [];
