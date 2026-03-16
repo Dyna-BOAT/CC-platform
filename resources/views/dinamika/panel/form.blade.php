@@ -1,5 +1,6 @@
-<!-- @php
-    $prefix = isset($edit) && $edit ? 'edit_' : '';
+@php
+    // Jedinstveni prefix za ID-jeve input polja (kod dodavanja koristimo "new_", kod editovanja se prosleđuje $stavka_id)
+    $stavka_id = $stavka_id ?? 'new_';
 @endphp
 
 <div class="row g-3">

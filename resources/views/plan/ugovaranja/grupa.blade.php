@@ -253,6 +253,22 @@
             <div class="badge bg-danger ms-2">
                  {{ $item->id }}
             </div>
+
+            @php
+                $odobrenaPonuda = $item->odobrena_lista_ponuda_id
+                    ? \App\Models\ListaPonuda::with('poslovniPartner')
+                        ->find($item->odobrena_lista_ponuda_id)
+                    : null;
+            @endphp
+            @if($odobrenaPonuda)
+                <div class="mt-2 small">
+                    <span class="badge bg-success">Odobrena ponuda</span>
+                    {{ $odobrenaPonuda->poslovniPartner?->naziv ?? $odobrenaPonuda->naziv_ponudjaca ?? 'N/A' }}
+                    @if($odobrenaPonuda->vrednost_radova)
+                        — {{ number_format($odobrenaPonuda->vrednost_radova, 2, ',', '.') }}
+                    @endif
+                </div>
+            @endif
             @if($item->dinamike && $item->dinamike->isNotEmpty())
             <button class="btn btn-sm btn-outline-info ms-2" type="button" data-bs-toggle="collapse" data-bs-target="#dinamikeCollapse{{ $item->id }}">
                 Stavke dinamike ({{ $item->dinamike->count() }})
