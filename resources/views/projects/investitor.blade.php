@@ -69,6 +69,19 @@
                         <textarea name="ugovor[uslovi_placanja]"
                             class="form-control">{{ $ugovor->uslovi_placanja ?? '' }}</textarea>
                     </div>
+
+                    <div class="mb-2">
+                        <label>Avans (%)</label>
+                        <select name="ugovor[avans]" class="form-select">
+                            <option value="">-- Izaberi --</option>
+                            @foreach([5, 10, 15, 20, 30, 45, 75] as $proc)
+                                <option value="{{ $proc }}"
+                                    {{ (string)($ugovor->avans ?? '') === (string)$proc ? 'selected' : '' }}>
+                                    {{ $proc }}%
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
                     <div class="mb-2">
                         <label>Početak</label>
                         <input type="date"

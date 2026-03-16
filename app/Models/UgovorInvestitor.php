@@ -35,6 +35,7 @@ class UgovorInvestitor extends Model
         'kraj',
         'valuta',
         'valuta_placanja',
+        'avans',
         'ugovor_dokument_google_file_id'
     ];
     protected $casts = [

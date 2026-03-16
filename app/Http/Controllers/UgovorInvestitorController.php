@@ -80,6 +80,7 @@ class UgovorInvestitorController extends Controller
             'vrednost_ugovora'    => $request->input('ugovor.vrednost_ugovora'),
             'predmet_ugovora'     => $request->input('ugovor.predmet_ugovora'),
             'uslovi_placanja'     => $request->input('ugovor.uslovi_placanja'),
+            'avans'               => $request->input('ugovor.avans'),
             'valuta'              => $request->input('ugovor.valuta'),
             'pocetak'             => $request->input('ugovor.pocetak'),
             'kraj'                => $request->input('ugovor.kraj'),
