@@ -57,7 +57,15 @@
                             value="{{ $ugovor->vrednost_ugovora ?? '' }}"
                             class="form-control">
                     </div>
-
+                    <div class="mb-2">
+                        <label>Valuta</label>
+                        <select name="ugovor[valuta]" class="form-control">
+                            <option value="">-- Izaberi --</option>
+                            <option value="RSD" {{ ($ugovor?->valuta ?? '') == 'RSD' ? 'selected' : '' }}>RSD</option>
+                            <option value="EUR" {{ ($ugovor?->valuta ?? '') == 'EUR' ? 'selected' : '' }}>EUR</option>
+                            <option value="USD" {{ ($ugovor?->valuta ?? '') == 'USD' ? 'selected' : '' }}>USD</option>
+                        </select>
+                    </div>
                     <div class="mb-2">
                         <label>Predmet ugovora</label>
                         <textarea name="ugovor[predmet_ugovora]"
@@ -107,15 +115,7 @@
                             placeholder="npr. Avansno, 30 dana, itd.">
                     </div> -->
 
-                    <div class="mb-2">
-                        <label>Valuta</label>
-                        <select name="ugovor[valuta]" class="form-control">
-                            <option value="">-- Izaberi --</option>
-                            <option value="RSD" {{ ($ugovor?->valuta ?? '') == 'RSD' ? 'selected' : '' }}>RSD</option>
-                            <option value="EUR" {{ ($ugovor?->valuta ?? '') == 'EUR' ? 'selected' : '' }}>EUR</option>
-                            <option value="USD" {{ ($ugovor?->valuta ?? '') == 'USD' ? 'selected' : '' }}>USD</option>
-                        </select>
-                    </div>
+
 
                     <div class="mb-2">
                         <label>Ugovor (PDF)</label>
