@@ -430,7 +430,7 @@ Route::middleware('auth')->group(function () {
     Route::prefix('dinamika')->group(function () {
         Route::get('/', [DinamikaDinamikaIzvodjenjaController::class, 'index'])->name('dinamika.index');
         Route::get('/project/{project}', [DinamikaDinamikaIzvodjenjaController::class, 'manage'])->name('dinamika.manage');
-        Route::post('/project/{project}', [DinamikaIzvodjenjaController::class, 'store'])->name('dinamika.store');
+        Route::post('/project/{project}', [DinamikaDinamikaIzvodjenjaController::class, 'store'])->name('dinamika.store');
         Route::put('/project/{project}/stavka/{dinamika}', [DinamikaDinamikaIzvodjenjaController::class, 'update'])->name('dinamika.update');
         Route::delete('/project/{project}/stavka/{dinamika}', [DinamikaDinamikaIzvodjenjaController::class, 'destroy'])->name('dinamika.destroy');
         Route::post('/project/{project}/new-version', [DinamikaDinamikaIzvodjenjaController::class, 'createNewVersion'])->name('dinamika.createVersion');

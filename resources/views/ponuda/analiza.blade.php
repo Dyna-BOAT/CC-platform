@@ -192,7 +192,10 @@
                 <div class="accordion" id="planAccordion{{ $grupaId }}">
                     @foreach($grupaPlanItems as $idx => $planItem)
                     @php
-                        $hasDinamike = $planItem->dinamike && $planItem->dinamike->isNotEmpty();
+                        $dinamikePoslednja = $planItem->dinamike
+                            ? $planItem->dinamike->where('verzija_br', $planItem->verzija_dinamike_br)
+                            : collect();
+                        $hasDinamike = $dinamikePoslednja->isNotEmpty();
                         $statusBadge = match($planItem->status) {
                             'u_toku_ugovaranja' => 'bg-primary',
                             'ugovoreno' => 'bg-success',
@@ -252,7 +255,7 @@
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        @foreach($planItem->dinamike as $din)
+                                        @foreach($dinamikePoslednja as $din)
                                         <tr>
                                             <td>{{ $din->sifra ?? $din->sifra_ugovaranja ?? '-' }}</td>
                                             <td>{{ \Illuminate\Support\Str::limit($din->opis_radova, 50) }}</td>

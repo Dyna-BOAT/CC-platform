@@ -269,15 +269,20 @@
                     @endif
                 </div>
             @endif
-            @if($item->dinamike && $item->dinamike->isNotEmpty())
+            @php
+                $dinamikePoslednja = $item->dinamike
+                    ? $item->dinamike->where('verzija_br', $item->verzija_dinamike_br)
+                    : collect();
+            @endphp
+            @if($dinamikePoslednja->isNotEmpty())
             <button class="btn btn-sm btn-outline-info ms-2" type="button" data-bs-toggle="collapse" data-bs-target="#dinamikeCollapse{{ $item->id }}">
-                Stavke dinamike ({{ $item->dinamike->count() }})
+                Stavke dinamike ({{ $dinamikePoslednja->count() }})
             </button>
             @endif
         </td>
     </tr>
 
-    @if($item->dinamike && $item->dinamike->isNotEmpty())
+    @if($dinamikePoslednja->isNotEmpty())
     <tr class="card-row">
         <td colspan="7" class="p-0">
             <div class="collapse" id="dinamikeCollapse{{ $item->id }}">
@@ -295,7 +300,7 @@
                             </tr>
                         </thead>
                         <tbody>
-                            @foreach($item->dinamike as $din)
+                            @foreach($dinamikePoslednja as $din)
                             <tr>
                                 <td class="small">{{ $din->sifra ?? $din->sifra_ugovaranja ?? '-' }}</td>
                                 <td class="small">{{ \Illuminate\Support\Str::limit($din->opis_radova, 60) }}</td>
