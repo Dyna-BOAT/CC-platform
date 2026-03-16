@@ -51,14 +51,18 @@ class ListaPonudaController extends Controller
             'poslovni_partner_id' => 'required|exists:poslovni_partneri,id',
             'grupa_radova_id' => 'nullable|exists:grupa_radovas,id',
             'grupa_radova' => 'nullable|string|max:255',
-            'ponuda_odbijena' => 'nullable|in:da,ne',
-            'finalna' => 'nullable|in:da,ne,yes',
-            'razlog_odbijanja' => 'nullable|string|max:1000',
             'vrednost_radova' => 'nullable',
             'materijal' => 'nullable',
             'radimaterijal' => 'nullable',
             'rad' => 'nullable',
+            'vrste_radova_id' => 'nullable|array',
+            'vrste_radova_id.*' => 'integer|exists:vrsta_radovas,id',
+            'pozicije_radova_id' => 'nullable|array',
+            'pozicije_radova_id.*' => 'integer|exists:pozicija_radovas,id',
         ]);
+
+        $vrstaIds = (array) $request->input('vrste_radova_id', []);
+        $pozicijaIds = (array) $request->input('pozicije_radova_id', []);
 
         // normalize booleans
         $data['materijal'] = $request->has('materijal');
@@ -82,7 +86,14 @@ class ListaPonudaController extends Controller
 
         $data['user_id'] = $data['user_id'] ?? Auth::id();
 
-        ListaPonuda::create($data);
+        $ponuda = ListaPonuda::create($data);
+
+        if (!empty($vrstaIds)) {
+            $ponuda->vrstaRadova()->sync($vrstaIds);
+        }
+        if (!empty($pozicijaIds)) {
+            $ponuda->pozicijaRadova()->sync($pozicijaIds);
+        }
 
         return redirect()->back()->with('success', 'Ponuda uspešno dodata.');
     }

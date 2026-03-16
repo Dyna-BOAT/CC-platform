@@ -33,6 +33,26 @@
                         </select>
                     </div>
 
+                    <div class="col-md-6">
+                        <label for="vrste_radova_id_new" class="form-label">Vrsta radova</label>
+                        <select name="vrste_radova_id[]" id="vrste_radova_id_new" class="form-select" multiple>
+                            @foreach(\App\Models\Kategorije\VrstaRadova::orderBy('sifra')->get() as $vrsta)
+                                <option value="{{ $vrsta->id }}">{{ $vrsta->sifra }} - {{ $vrsta->naziv }}</option>
+                            @endforeach
+                        </select>
+                        <div class="form-text">Možeš izabrati više vrsta radova.</div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="pozicije_radova_id_new" class="form-label">Pozicija radova</label>
+                        <select name="pozicije_radova_id[]" id="pozicije_radova_id_new" class="form-select" multiple>
+                            @foreach(\App\Models\Kategorije\PozicijaRadova::orderBy('sifra')->get() as $pozicija)
+                                <option value="{{ $pozicija->id }}">{{ $pozicija->sifra }} - {{ $pozicija->naziv }}</option>
+                            @endforeach
+                        </select>
+                        <div class="form-text">Možeš izabrati više pozicija radova.</div>
+                    </div>
+
                     <div class="col-12">
                         <label class="form-label">Tip ponude</label>
                         <div class="d-flex gap-4 flex-wrap">
@@ -69,27 +89,6 @@
                         <label for="vrednost_radova_new" class="form-label">Vrednost radova</label>
                         <input type="number" name="vrednost_radova" id="vrednost_radova_new" class="form-control" step="0.01">
                     </div> -->
-
-                    <div class="col-md-6">
-                        <label for="ponuda_odbijena_new" class="form-label">Ponuda odbijena</label>
-                        <select name="ponuda_odbijena" id="ponuda_odbijena_new" class="form-select">
-                            <option value="ne" selected>Ne</option>
-                            <option value="da">Da</option>
-                        </select>
-                    </div>
-
-                    <div class="col-md-6">
-                        <label for="finalna_new" class="form-label">Finalna ponuda</label>
-                        <select name="finalna" id="finalna_new" class="form-select">
-                            <option value="ne" selected>Ne</option>
-                            <option value="yes">Yes</option>
-                        </select>
-                    </div>
-
-                    <div class="col-12">
-                        <label for="razlog_odbijanja_new" class="form-label">Razlog odbijanja</label>
-                        <textarea name="razlog_odbijanja" id="razlog_odbijanja_new" class="form-control" rows="2"></textarea>
-                    </div>
                 </div>
             </div>
 
