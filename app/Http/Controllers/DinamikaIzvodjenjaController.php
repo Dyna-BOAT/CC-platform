@@ -229,6 +229,12 @@ class DinamikaIzvodjenjaController extends Controller
 
                         $plan->update($updateData);
 
+                        // Uveži dinamiku eksplicitno na plan (FK) da bi relacija $plan->dinamike radila pouzdano
+                        if (empty($item->plan_ugovaranja_id) || $item->plan_ugovaranja_id !== $plan->id) {
+                            $item->plan_ugovaranja_id = $plan->id;
+                            $item->save();
+                        }
+
                         // Ako postoji odobrena ponuda vezana za staru dinamiku (po sifri_ugovaranja / napomeni),
                         // prenesi je na novu verziju dinamike i plan.
                         if ($staraVerzija) {
@@ -382,6 +388,12 @@ class DinamikaIzvodjenjaController extends Controller
                     $updateData['verzija_dinamike_br'] = $novaVerzija;
                     
                     $plan->update($updateData);
+
+                    // Uveži dinamiku eksplicitno na plan (FK) da bi relacija $plan->dinamike radila pouzdano
+                    if (empty($item->plan_ugovaranja_id) || $item->plan_ugovaranja_id !== $plan->id) {
+                        $item->plan_ugovaranja_id = $plan->id;
+                        $item->save();
+                    }
 
                     // Prenesi odobrenu ponudu sa stare verzije dinamike (ako postoji link)
                     if ($staraVerzija) {
