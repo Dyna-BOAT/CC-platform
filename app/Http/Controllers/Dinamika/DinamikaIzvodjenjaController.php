@@ -290,6 +290,7 @@ class DinamikaIzvodjenjaController extends Controller
             'kolicina' => $request->kolicina,
             'verzija_br' => $request->verzija_br,
             'status_verzije' => 'draft',
+            'tip_verzije' => 'manual',
         ]);
 
         return redirect()->route('dinamika.manage', ['project' => $projectId, 'verzija' => $din->verzija_br])
@@ -366,6 +367,7 @@ class DinamikaIzvodjenjaController extends Controller
                 'planirana_vrednost_radova' => $stavka->planirana_vrednost_radova,
                 'verzija_br' => $newVersion,
                 'status_verzije' => 'draft',
+                'tip_verzije' => 'manual',
             ]);
         }
 

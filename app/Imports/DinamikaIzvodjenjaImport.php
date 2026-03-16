@@ -367,6 +367,7 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
             'planirana_vrednost_radova' => $price,
             'vrednost_radova_izlazna_ponuda' => $izlaznaPrice ?? null,
             'verzija_br' => $this->extra['verzija_br'] ?? 1,
+            'tip_verzije' => 'import',
             'import_file_name' => $this->extra['import_file_name'] ?? null,
             'import_file_google_id' => $this->extra['import_file_google_id'] ?? null,
             'import_date' => $this->extra['import_date'] ?? null,

@@ -34,6 +34,7 @@ class DinamikaIzvodjenja extends Model
         'planirana_vrednost_radova', //cena izlazne ponude
         'vrednost_radova_izlazna_ponuda',
         'verzija_br',
+        'tip_verzije',
         'status_verzije',
         'potvrdjena_verzija_at',
         'potvrdio_user_id',
