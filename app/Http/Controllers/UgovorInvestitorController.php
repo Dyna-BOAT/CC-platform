@@ -91,9 +91,9 @@ class UgovorInvestitorController extends Controller
         $ugovor->bznr = (bool) $request->input('ugovor.bznr', false);
         $ugovor->otpad = (bool) $request->input('ugovor.otpad', false);
 
-        $garancijaTip = $request->input('ugovor.garancija_tip');
-        $ugovor->bankarska_garancija = $garancijaTip === 'bankarska_garancija';
-        $ugovor->menica = $garancijaTip === 'menica';
+        // Tip garancije / instrumenta kao nezavisni checkbox-i
+        $ugovor->bankarska_garancija = (bool) $request->input('ugovor.bankarska_garancija', false);
+        $ugovor->menica = (bool) $request->input('ugovor.menica', false);
 
         $ugovor->garancija_avans = (bool) $request->input('ugovor.garancija_avans', false);
         $ugovor->garancija_dobro_izvrsenje_posla = (bool) $request->input('ugovor.garancija_dobro_izvrsenje_posla', false);

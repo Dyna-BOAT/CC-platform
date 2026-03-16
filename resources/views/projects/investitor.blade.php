@@ -186,19 +186,19 @@
                         <label class="form-label"><small>Tip garancije / instrumenta</small></label>
                         <div>
                             <div class="form-check form-check-inline">
-                                <input class="form-check-input guarantee-type" type="radio" name="ugovor[garancija_tip]"
-                                       id="garancija_bank" value="bankarska_garancija" {{ $gar_bank_checked ? 'checked' : '' }}>
+                                <input class="form-check-input" type="checkbox" name="ugovor[bankarska_garancija]"
+                                       id="garancija_bank" value="1" {{ $gar_bank_checked ? 'checked' : '' }}>
                                 <label class="form-check-label" for="garancija_bank">Bankarska garancija</label>
                             </div>
                             <div class="form-check form-check-inline">
-                                <input class="form-check-input guarantee-type" type="radio" name="ugovor[garancija_tip]"
-                                       id="garancija_menica" value="menica" {{ $gar_menica_checked ? 'checked' : '' }}>
+                                <input class="form-check-input" type="checkbox" name="ugovor[menica]"
+                                       id="garancija_menica" value="1" {{ $gar_menica_checked ? 'checked' : '' }}>
                                 <label class="form-check-label" for="garancija_menica">Menična</label>
                             </div>
                         </div>
                     </div>
 
-                    <div class="mb-2 guarantee-subfields" style="display:none;">
+                    <div class="mb-2">
                         <label class="form-label"><small>Podpolja garancije / instrumenta</small></label>
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" name="ugovor[garancija_avans]"
