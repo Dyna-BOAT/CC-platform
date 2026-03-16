@@ -121,6 +121,7 @@ class DinamikaIzvodjenjaController extends Controller
 
         // Nova verzija je poslednja + 1, ili 1 ako je prvi import
         $novaVerzija = $poslednja ? ($poslednja->verzija_br + 1) : 1;
+        $staraVerzija = $poslednja?->verzija_br;
 
         // Sačuvaj fajl na Google Drive
         $uploadedFile = $request->file('file');
@@ -183,6 +184,22 @@ class DinamikaIzvodjenjaController extends Controller
                         ->where('sifra_ugovaranja', $item->sifra_ugovaranja)
                         ->first();
 
+                    // Ako postoji plan, ali mu se "napomena" (prvi token) razlikuje od nove,
+                    // tretiramo ovo kao novu stavku (ne ažuriramo postojeću).
+                    if ($plan) {
+                        $oldToken = '';
+                        if (!empty($plan->napomene)) {
+                            $oldToken = trim(strtolower(explode(',', $plan->napomene, 2)[0] ?? ''));
+                        }
+                        $newToken = '';
+                        if (!empty($item->napomene)) {
+                            $newToken = trim(strtolower(explode(',', $item->napomene, 2)[0] ?? ''));
+                        }
+                        if ($oldToken !== '' && $newToken !== '' && $oldToken !== $newToken) {
+                            $plan = null;
+                        }
+                    }
+
                     if ($plan) {
                         // Save history
                         \App\Models\DinamikaIzvodjenjaHistory::create([
@@ -211,6 +228,27 @@ class DinamikaIzvodjenjaController extends Controller
                         $updateData['verzija_dinamike_br'] = $novaVerzija;
 
                         $plan->update($updateData);
+
+                        // Ako postoji odobrena ponuda vezana za staru dinamiku (po sifri_ugovaranja / napomeni),
+                        // prenesi je na novu verziju dinamike i plan.
+                        if ($staraVerzija) {
+                            $stariRedovi = DinamikaIzvodjenja::where('project_id', $item->project_id)
+                                ->where('verzija_br', $staraVerzija)
+                                ->where('sifra_ugovaranja', $item->sifra_ugovaranja)
+                                ->get();
+
+                            $odobrenaListaId = $stariRedovi->pluck('odobrena_lista_ponuda_id')->filter()->first();
+                            if ($odobrenaListaId) {
+                                // upiši na novu dinamiku (sve redove sa istom sifrom) i na plan
+                                DinamikaIzvodjenja::where('project_id', $item->project_id)
+                                    ->where('verzija_br', $novaVerzija)
+                                    ->where('sifra_ugovaranja', $item->sifra_ugovaranja)
+                                    ->update(['odobrena_lista_ponuda_id' => $odobrenaListaId]);
+
+                                $plan->odobrena_lista_ponuda_id = $odobrenaListaId;
+                                $plan->save();
+                            }
+                        }
                         continue; // processed this item
                     } else {
                         // If plan not found, fall through to normal matching/creation logic
@@ -233,33 +271,57 @@ class DinamikaIzvodjenjaController extends Controller
                 }
 
                 if (!$plan) {
-                    // Prefer exact sifra_ugovaranja match (same row that contained sifra_ugovaranja)
+                    // Prefer exact sifra_ugovaranja match + IDENTIČAN prvi token napomene
                     $napToken = '';
                     if (!empty($item->napomene)) {
                         $napToken = trim(strtolower(explode(',', $item->napomene, 2)[0] ?? ''));
                     }
 
                     if (!empty($item->sifra_ugovaranja)) {
-                        $planQuery = PlanUgovaranja::where('project_id', $item->project_id)
-                            ->where('sifra_ugovaranja', $item->sifra_ugovaranja);
+                        // 1) pokušaj da nađeš plan sa istom sifrom i ISTIM tokenom napomene (bilo koja prethodna verzija)
+                        if ($napToken !== '') {
+                            $candidatePlans = PlanUgovaranja::where('project_id', $item->project_id)
+                                ->where('sifra_ugovaranja', $item->sifra_ugovaranja)
+                                ->get();
 
-                        if (!empty($napToken)) {
-                            $like = "%{$napToken}%";
-                            $planQuery->where(function($q) use ($like) {
-                                $q->whereRaw('LOWER(napomene) LIKE ?', [$like])
-                                  ->orWhereRaw('LOWER(opis) LIKE ?', [$like]);
-                            });
+                            foreach ($candidatePlans as $cand) {
+                                $oldToken = '';
+                                if (!empty($cand->napomene)) {
+                                    $oldToken = trim(strtolower(explode(',', $cand->napomene, 2)[0] ?? ''));
+                                }
+                                if ($oldToken !== '' && $oldToken === $napToken) {
+                                    $plan = $cand;
+                                    break;
+                                }
+                            }
                         }
 
-                        $plan = $planQuery->first();
+                        // 2) ako i dalje nema plana, probaj generički match samo po sifra_ugovaranja
+                        if (!$plan) {
+                            $plan = PlanUgovaranja::where('project_id', $item->project_id)
+                                ->where('sifra_ugovaranja', $item->sifra_ugovaranja)
+                                ->first();
+
+                            if ($plan && $napToken !== '') {
+                                $oldToken = '';
+                                if (!empty($plan->napomene)) {
+                                    $oldToken = trim(strtolower(explode(',', $plan->napomene, 2)[0] ?? ''));
+                                }
+                                // Ako se tokeni razlikuju, ne ažuriraj ovaj plan – pusti da se kasnije kreira nova stavka
+                                if ($oldToken !== '' && $oldToken !== $napToken) {
+                                    $plan = null;
+                                }
+                            }
+                        }
                     }
 
-                    // If still not found, fall back to categoria (grupa/vrsta/pozicija) matching
+                    // If still not found, fall back to categoria (grupa/vrsta/pozicija/podpozicija) matching
                     if (!$plan) {
                         $plan = PlanUgovaranja::where('project_id', $item->project_id)
                             ->where('grupa_radova_id', $item->grupa_radova_id)
                             ->where('vrsta_radova_id', $item->vrsta_radova_id)
                             ->where('pozicija_radova_id', $item->pozicija_radova_id)
+                            ->where('podpozicija_radova_id', $item->podpozicija_radova_id)
                             ->first();
                     }
                 }
@@ -320,6 +382,28 @@ class DinamikaIzvodjenjaController extends Controller
                     $updateData['verzija_dinamike_br'] = $novaVerzija;
                     
                     $plan->update($updateData);
+
+                    // Prenesi odobrenu ponudu sa stare verzije dinamike (ako postoji link)
+                    if ($staraVerzija) {
+                        $stariRedovi = DinamikaIzvodjenja::where('project_id', $item->project_id)
+                            ->where('verzija_br', $staraVerzija)
+                            ->where('sifra_ugovaranja', $item->sifra_ugovaranja)
+                            ->get();
+
+                        $odobrenaListaId = $stariRedovi->pluck('odobrena_lista_ponuda_id')->filter()->first();
+                        if ($odobrenaListaId) {
+                            DinamikaIzvodjenja::where('project_id', $item->project_id)
+                                ->where('verzija_br', $novaVerzija)
+                                ->where('sifra_ugovaranja', $item->sifra_ugovaranja)
+                                ->update(['odobrena_lista_ponuda_id' => $odobrenaListaId]);
+
+                            // Ako plan već nema link, popuni ga
+                            if (empty($plan->odobrena_lista_ponuda_id)) {
+                                $plan->odobrena_lista_ponuda_id = $odobrenaListaId;
+                                $plan->save();
+                            }
+                        }
+                    }
                     // NE AŽURIRAJ - čuvaj relacije i podatke iz forme:
                     // - kooperant (unešen kroz formu)
                     // - status (unešen kroz formu)
@@ -330,31 +414,32 @@ class DinamikaIzvodjenjaController extends Controller
                     // - files (dokumenta - sačuvana relacija)
                 } else {
                     $created = PlanUgovaranja::createIfHasSifra([
-'project_id' => $item->project_id,
-'sifra' => $item->sifra,
-'sifra_ugovaranja' => $item->sifra_ugovaranja,
-'grupa_radova_id' => $item->grupa_radova_id,
-'vrsta_radova_id' => $item->vrsta_radova_id,
-'pozicija_radova_id' => $item->pozicija_radova_id,
-'opis_radova' => $item->opis_radova,
-'pocetak_ir' => $item->pocetak_ir,
-'kraj_ir' => $item->kraj_ir,
-'potpisivanje_ugovora' => $item->potpisivanje_ugovora,
-'vrednost_radova' => $item->planirana_vrednost_radova,
-'napomene' => $item->napomene,
-'verzija_dinamike_br' => $novaVerzija,
-'user_id' => Auth::id(),
-'tender_id' => $request->tender_id ?? null,
-]);
+                        'project_id' => $item->project_id,
+                        'sifra' => $item->sifra,
+                        'sifra_ugovaranja' => $item->sifra_ugovaranja,
+                        'grupa_radova_id' => $item->grupa_radova_id,
+                        'vrsta_radova_id' => $item->vrsta_radova_id,
+                        'pozicija_radova_id' => $item->pozicija_radova_id,
+                        'podpozicija_radova_id' => $item->podpozicija_radova_id,
+                        'opis_radova' => $item->opis_radova,
+                        'pocetak_ir' => $item->pocetak_ir,
+                        'kraj_ir' => $item->kraj_ir,
+                        'potpisivanje_ugovora' => $item->potpisivanje_ugovora,
+                        'vrednost_radova' => $item->planirana_vrednost_radova,
+                        'napomene' => $item->napomene,
+                        'verzija_dinamike_br' => $novaVerzija,
+                        'user_id' => Auth::id(),
+                        'tender_id' => $request->tender_id ?? null,
+                    ]);
 
-if (!$created) {
-Log::info('Dinamika import skipped PlanUgovaranja create - missing sifra_ugovaranja', [
-'project_id' => $item->project_id,
-'sifra' => $item->sifra ?? null,
-'napomene' => $item->napomene ?? null,
-'verzija' => $novaVerzija,
-]);
-}
+                    if (!$created) {
+                        Log::info('Dinamika import skipped PlanUgovaranja create - missing sifra_ugovaranja', [
+                            'project_id' => $item->project_id,
+                            'sifra' => $item->sifra ?? null,
+                            'napomene' => $item->napomene ?? null,
+                            'verzija' => $novaVerzija,
+                        ]);
+                    }
                     // Za nove stavke nema istorije (nema "starih" vrednosti)
                 }
             } catch (Throwable $e) {

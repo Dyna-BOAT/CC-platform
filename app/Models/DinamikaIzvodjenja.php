@@ -42,6 +42,7 @@ class DinamikaIzvodjenja extends Model
         'import_date',
         'jedinica_mere',
         'kolicina',
+        'odobrena_lista_ponuda_id',
     ];
 
     protected $casts = [
@@ -49,6 +50,7 @@ class DinamikaIzvodjenja extends Model
         'kolicina' => 'decimal:3',
         'vrednost_radova_izlazna_ponuda' => 'decimal:2',
         'updated_by' => 'integer',
+        'odobrena_lista_ponuda_id' => 'integer',
         'pocetak_ir' => 'date',
         'kraj_ir' => 'date',
         'potpisivanje_ugovora' => 'date',

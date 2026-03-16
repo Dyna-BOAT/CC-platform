@@ -20,6 +20,7 @@ class PlanUgovaranja extends Model
         'grupa_radova_id',
         'vrsta_radova_id',
         'pozicija_radova_id',
+        'podpozicija_radova_id',
         'opis',
 
         'status',
@@ -52,12 +53,14 @@ class PlanUgovaranja extends Model
         'verzija_dinamike_br',
         'vrsta_angazovanja',
 
-        // 👇 OVO JE JEDINO VEZIVANJE
+        // Veze na odobrenu ponudu/dokument
         'odobrena_document_id',
+        'odobrena_lista_ponuda_id',
     ];
 
     protected $casts = [
         'vrednost_radova' => 'decimal:2',
+        'odobrena_lista_ponuda_id' => 'integer',
         // document presence is kept on UgovorPodizvodjac; no casts here
     ];
 

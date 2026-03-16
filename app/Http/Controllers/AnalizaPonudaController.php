@@ -265,4 +265,152 @@ class AnalizaPonudaController extends Controller
 
         return back()->with('success', 'Saglasnost uspešno uploadovana.');
     }
+
+    /**
+     * Kada postoji saglasnost za odobrenu ponudu, pregrupiši postojeće stavke
+     * plana ugovaranja za projekat tako da jedna stavka nosi ukupnu vrednost ponude.
+     *
+     * Ako kategorije (grupa/vrsta/pozicija) iz ponude ne postoje u dinamičkom planu
+     * za trenutnu verziju, u sesiju se upisuje poruka sa listom tih kategorija.
+     */
+    protected function syncPlanUgovaranjaFromOdobrena(\App\Models\PonudaDokument $document, int $tenderId): void
+    {
+        $ponuda = $document->ponuda()
+            ->with(['project', 'grupaRadova', 'vrstaRadova', 'pozicijaRadova'])
+            ->first();
+
+        if (!$ponuda || !$ponuda->project) {
+            return;
+        }
+
+        $project   = $ponuda->project;
+        $projectId = $project->id;
+        $listaPonudaId = $ponuda->id;
+
+        // Trenutna (najnovija) verzija dinamike za projekat
+        $currentVer = \App\Models\DinamikaIzvodjenja::where('project_id', $projectId)->max('verzija_br');
+
+        // Sve stavke plana za ovu verziju
+        $planQuery = \App\Models\PlanUgovaranja::where('project_id', $projectId);
+        if ($currentVer) {
+            $planQuery->where('verzija_dinamike_br', $currentVer);
+        }
+        $planItems = $planQuery->get();
+
+        $grupaId     = $ponuda->grupa_radova_id;
+        $vrstaIds    = $ponuda->vrstaRadova->pluck('id')->filter()->values();
+        $pozicijaIds = $ponuda->pozicijaRadova->pluck('id')->filter()->values();
+
+        // Plan stavke koje pokrivaju sve kategorije iz ponude (po grupi + vrsti/poziciji)
+        $matched = $planItems->filter(function ($item) use ($grupaId, $vrstaIds, $pozicijaIds) {
+            if ($item->grupa_radova_id != $grupaId) {
+                return false;
+            }
+
+            // Ako ponuda ima definisane vrste, plan stavka mora biti jedna od njih (ili null ako ponuda nema vrste)
+            if ($vrstaIds->isNotEmpty() && $item->vrsta_radova_id && !$vrstaIds->contains($item->vrsta_radova_id)) {
+                return false;
+            }
+
+            // Ako ponuda ima definisane pozicije, plan stavka mora biti jedna od njih (ili null ako ponuda nema pozicije)
+            if ($pozicijaIds->isNotEmpty() && $item->pozicija_radova_id && !$pozicijaIds->contains($item->pozicija_radova_id)) {
+                return false;
+            }
+
+            return true;
+        });
+
+        // Ako nema nijedne stavke koja pokriva kategorije iz ponude – evidentiraj poruku
+        if ($matched->isEmpty()) {
+            $missingCategories = [];
+
+            if ($ponuda->grupaRadova) {
+                $missingCategories[] = 'Grupa: ' . $ponuda->grupaRadova->sifra . ' ' . $ponuda->grupaRadova->naziv;
+            }
+            foreach ($ponuda->vrstaRadova as $vr) {
+                $missingCategories[] = 'Vrsta: ' . $vr->sifra . ' ' . $vr->naziv;
+            }
+            foreach ($ponuda->pozicijaRadova as $pz) {
+                $missingCategories[] = 'Pozicija: ' . $pz->sifra . ' ' . $pz->naziv;
+            }
+
+            $message = 'Kategorije iz odobrene ponude nisu pronađene u dinamičkom planu'
+                . ($currentVer ? " za verziju {$currentVer}." : '.')
+                . ' (' . implode(' | ', $missingCategories) . ')';
+
+            session()->flash('warning', $message);
+            return;
+        }
+
+        // Ukupna vrednost ponude (parsiraj lokalizovani format ako je string)
+        $totalValue = $this->parseLocalizedDecimal($ponuda->vrednost_radova);
+
+        // Ako nemamo jasno zadatu vrednost, ne menjamo plan
+        if ($totalValue === null) {
+            return;
+        }
+
+        // Jedna "glavna" stavka nosi celu vrednost, ostale postaju 0 (radi grupisanja)
+        $main = $matched->sortBy('id')->first();
+
+        \DB::transaction(function () use ($matched, $main, $totalValue, $projectId, $currentVer, $listaPonudaId) {
+            foreach ($matched as $item) {
+                if ($item->id === $main->id) {
+                    $item->vrednost_radova = $totalValue;
+                    // status "u toku" da označi da postoji odobrena ponuda
+                    $item->status = $item->status ?: 'u toku';
+                } else {
+                    // pomoćne stavke - vrednost 0 da ne dupliramo iznos
+                    $item->vrednost_radova = 0;
+                }
+
+                // Veza na odobrenu ponudu na samom planu
+                $item->odobrena_lista_ponuda_id = $listaPonudaId;
+
+                // Ako plan nema sifru_ugovaranja, pokušaj da je preuzmeš iz dinamike
+                if (empty($item->sifra_ugovaranja)) {
+                    $din = \App\Models\DinamikaIzvodjenja::where('project_id', $projectId)
+                        ->where('verzija_br', $currentVer)
+                        ->where('plan_ugovaranja_id', $item->id)
+                        ->whereNotNull('sifra_ugovaranja')
+                        ->first();
+                    if ($din) {
+                        $item->sifra_ugovaranja = $din->sifra_ugovaranja;
+                    }
+                }
+
+                $item->save();
+            }
+
+            // Ako imamo sifru_ugovaranja na glavnoj stavci, propagiraj odobrenu ponudu i na dinamiku
+            if (!empty($main->sifra_ugovaranja)) {
+                \App\Models\DinamikaIzvodjenja::where('project_id', $projectId)
+                    ->where('verzija_br', $currentVer)
+                    ->where('sifra_ugovaranja', $main->sifra_ugovaranja)
+                    ->update([
+                        'odobrena_lista_ponuda_id' => $listaPonudaId,
+                    ]);
+            }
+        });
+    }
+
+    /**
+     * Jednostavan parser lokalizovanog decimalnog formata (npr. "64.344,00").
+     */
+    protected function parseLocalizedDecimal($value): ?float
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+        if (!is_string($value) && is_numeric($value)) {
+            return (float) $value;
+        }
+
+        $v = trim((string) $value);
+        $v = str_replace(["\xc2\xa0", ' ', '.'], '', $v); // ukloni razmake i tačke
+        $v = str_replace(',', '.', $v);                  // zarez -> tačka
+        $v = preg_replace('/[^0-9.\-]/', '', $v);        // samo brojke i tačka
+
+        return $v === '' ? null : (float) $v;
+    }
 }
