@@ -86,6 +86,19 @@ class UgovorInvestitorController extends Controller
             'kraj'                => $request->input('ugovor.kraj'),
             'valuta_placanja'     => $request->input('ugovor.valuta_placanja'),
         ]);
+
+        // BZnR, otpad i garancije
+        $ugovor->bznr = (bool) $request->input('ugovor.bznr', false);
+        $ugovor->otpad = (bool) $request->input('ugovor.otpad', false);
+
+        $garancijaTip = $request->input('ugovor.garancija_tip');
+        $ugovor->bankarska_garancija = $garancijaTip === 'bankarska_garancija';
+        $ugovor->menica = $garancijaTip === 'menica';
+
+        $ugovor->garancija_avans = (bool) $request->input('ugovor.garancija_avans', false);
+        $ugovor->garancija_dobro_izvrsenje_posla = (bool) $request->input('ugovor.garancija_dobro_izvrsenje_posla', false);
+        $ugovor->garancija_garantni_rok = (bool) $request->input('ugovor.garancija_garantni_rok', false);
+        $ugovor->garancija_depozit = (bool) $request->input('ugovor.garancija_depozit', false);
  
         if ($request->hasFile('ugovor.dokument')) {
             $googleController = new \App\Http\Controllers\GoogleAuthController();

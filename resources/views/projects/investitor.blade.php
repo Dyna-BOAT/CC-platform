@@ -135,6 +135,92 @@
                             class="form-control"
                             accept=".pdf">
                     </div>
+
+                    <hr>
+                    <h6>Bezbednost i garancije</h6>
+
+                    <div class="mb-2">
+                        <label class="form-label"><small>Sporazum o BZnR</small></label>
+                        @php $hasBznr = (bool) ($ugovor->bznr ?? false); @endphp
+                        <div>
+                            <div class="form-check form-check-inline">
+                                <input class="form-check-input" type="radio" name="ugovor[bznr]" id="bznr_yes"
+                                       value="1" {{ $hasBznr ? 'checked' : '' }}>
+                                <label class="form-check-label" for="bznr_yes">Da</label>
+                            </div>
+                            <div class="form-check form-check-inline">
+                                <input class="form-check-input" type="radio" name="ugovor[bznr]" id="bznr_no"
+                                       value="0" {{ !$hasBznr ? 'checked' : '' }}>
+                                <label class="form-check-label" for="bznr_no">Ne</label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mb-2">
+                        <label class="form-label"><small>Uputstvo za upravljanje (otpad)</small></label>
+                        @php $hasOtpad = (bool) ($ugovor->otpad ?? false); @endphp
+                        <div>
+                            <div class="form-check form-check-inline">
+                                <input class="form-check-input" type="radio" name="ugovor[otpad]" id="otpad_yes"
+                                       value="1" {{ $hasOtpad ? 'checked' : '' }}>
+                                <label class="form-check-label" for="otpad_yes">Da</label>
+                            </div>
+                            <div class="form-check form-check-inline">
+                                <input class="form-check-input" type="radio" name="ugovor[otpad]" id="otpad_no"
+                                       value="0" {{ !$hasOtpad ? 'checked' : '' }}>
+                                <label class="form-check-label" for="otpad_no">Ne</label>
+                            </div>
+                        </div>
+                    </div>
+
+                    @php
+                        $gar_bank_checked = (bool) ($ugovor->bankarska_garancija ?? false);
+                        $gar_menica_checked = (bool) ($ugovor->menica ?? false);
+                        $gar_avans_checked = (bool) ($ugovor->garancija_avans ?? false);
+                        $gar_dobro_checked = (bool) ($ugovor->garancija_dobro_izvrsenje_posla ?? false);
+                        $gar_garant_checked = (bool) ($ugovor->garancija_garantni_rok ?? false);
+                        $gar_depozit_checked = (bool) ($ugovor->garancija_depozit ?? false);
+                    @endphp
+
+                    <div class="mb-2">
+                        <label class="form-label"><small>Tip garancije / instrumenta</small></label>
+                        <div>
+                            <div class="form-check form-check-inline">
+                                <input class="form-check-input guarantee-type" type="radio" name="ugovor[garancija_tip]"
+                                       id="garancija_bank" value="bankarska_garancija" {{ $gar_bank_checked ? 'checked' : '' }}>
+                                <label class="form-check-label" for="garancija_bank">Bankarska garancija</label>
+                            </div>
+                            <div class="form-check form-check-inline">
+                                <input class="form-check-input guarantee-type" type="radio" name="ugovor[garancija_tip]"
+                                       id="garancija_menica" value="menica" {{ $gar_menica_checked ? 'checked' : '' }}>
+                                <label class="form-check-label" for="garancija_menica">Menična</label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mb-2 guarantee-subfields" style="display:none;">
+                        <label class="form-label"><small>Podpolja garancije / instrumenta</small></label>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="ugovor[garancija_avans]"
+                                   id="gar_avans" value="1" {{ $gar_avans_checked ? 'checked' : '' }}>
+                            <label class="form-check-label" for="gar_avans">Avans</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="ugovor[garancija_dobro_izvrsenje_posla]"
+                                   id="gar_dobro" value="1" {{ $gar_dobro_checked ? 'checked' : '' }}>
+                            <label class="form-check-label" for="gar_dobro">Dobro izvršenje posla</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="ugovor[garancija_garantni_rok]"
+                                   id="gar_garant" value="1" {{ $gar_garant_checked ? 'checked' : '' }}>
+                            <label class="form-check-label" for="gar_garant">Garancija za otklanjanje nedostataka u garantnom roku</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="ugovor[garancija_depozit]"
+                                   id="gar_depozit" value="1" {{ $gar_depozit_checked ? 'checked' : '' }}>
+                            <label class="form-check-label" for="gar_depozit">Depozit</label>
+                        </div>
+                    </div>
                 </div>
             </div>
 

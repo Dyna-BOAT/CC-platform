@@ -36,11 +36,27 @@ class UgovorInvestitor extends Model
         'valuta',
         'valuta_placanja',
         'avans',
-        'ugovor_dokument_google_file_id'
+        'ugovor_dokument_google_file_id',
+        'bznr',
+        'otpad',
+        'bankarska_garancija',
+        'menica',
+        'garancija_avans',
+        'garancija_dobro_izvrsenje_posla',
+        'garancija_garantni_rok',
+        'garancija_depozit',
     ];
     protected $casts = [
         'pocetak' => 'datetime',
         'kraj' => 'datetime',
+        'bznr' => 'boolean',
+        'otpad' => 'boolean',
+        'bankarska_garancija' => 'boolean',
+        'menica' => 'boolean',
+        'garancija_avans' => 'boolean',
+        'garancija_dobro_izvrsenje_posla' => 'boolean',
+        'garancija_garantni_rok' => 'boolean',
+        'garancija_depozit' => 'boolean',
     ];
     // RELACIJE
 
