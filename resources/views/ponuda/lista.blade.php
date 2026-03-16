@@ -17,6 +17,9 @@
             <small>Dodaj odobrenje</small>
         </a>
         @endif
+        <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#createPonudaModal">
+            <small>+ Nova stavka</small>
+        </button>
         <a class="btn btn-sm btn-success" href="{{ route('sendUpitPage', $tender->id) }}">
             <small>+ Novi upit</small>
         </a>
@@ -178,6 +181,7 @@
     @include('ponuda.modals.izmenaPonude')
 @endif
 <!-- Modal za kreiranje nove ponude -->
+@include('ponuda.modals.addPonuda')
 
 <!-- Modal za pregled ponuda -->
 @if($ponude->count())

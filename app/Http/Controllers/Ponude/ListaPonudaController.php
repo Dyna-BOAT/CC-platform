@@ -44,7 +44,44 @@ class ListaPonudaController extends Controller
 
     public function store(Request $request)
     {
-        $data = $request->all();
+        $data = $request->validate([
+            'tender_id' => 'required|exists:tenders,id',
+            'project_id' => 'nullable|exists:projects,id',
+            'user_id' => 'nullable|exists:users,id',
+            'poslovni_partner_id' => 'required|exists:poslovni_partneri,id',
+            'grupa_radova_id' => 'nullable|exists:grupa_radovas,id',
+            'grupa_radova' => 'nullable|string|max:255',
+            'ponuda_odbijena' => 'nullable|in:da,ne',
+            'finalna' => 'nullable|in:da,ne,yes',
+            'razlog_odbijanja' => 'nullable|string|max:1000',
+            'vrednost_radova' => 'nullable',
+            'materijal' => 'nullable',
+            'radimaterijal' => 'nullable',
+            'rad' => 'nullable',
+        ]);
+
+        // normalize booleans
+        $data['materijal'] = $request->has('materijal');
+        $data['radimaterijal'] = $request->has('radimaterijal');
+        $data['rad'] = $request->has('rad');
+
+        // derive project_id if missing (use first project on tender)
+        if (empty($data['project_id'])) {
+            $tender = Tender::with('projects')->find($data['tender_id']);
+            $data['project_id'] = $tender?->projects?->first()?->id;
+        }
+
+        // derive names
+        $partner = PoslovniPartner::find($data['poslovni_partner_id']);
+        $data['naziv_ponudjaca'] = $data['naziv_ponudjaca'] ?? ($partner?->naziv ?? null);
+
+        if (!empty($data['grupa_radova_id']) && empty($data['grupa_radova'])) {
+            $gr = \App\Models\Kategorije\GrupaRadova::find($data['grupa_radova_id']);
+            $data['grupa_radova'] = $gr?->naziv;
+        }
+
+        $data['user_id'] = $data['user_id'] ?? Auth::id();
+
         ListaPonuda::create($data);
 
         return redirect()->back()->with('success', 'Ponuda uspešno dodata.');

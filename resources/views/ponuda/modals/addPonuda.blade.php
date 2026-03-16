@@ -24,8 +24,31 @@
                     </div>
 
                     <div class="col-md-6">
-                        <label for="grupa_radova_new" class="form-label">Grupa radova ili opis</label>
-                        <input type="text" name="grupa_radova" id="grupa_radova_new" class="form-control">
+                        <label for="grupa_radova_id_new" class="form-label">Grupa radova</label>
+                        <select name="grupa_radova_id" id="grupa_radova_id_new" class="form-select">
+                            <option value="">-- Odaberi grupu --</option>
+                            @foreach(\App\Models\Kategorije\GrupaRadova::orderBy('sifra')->get() as $grupa)
+                                <option value="{{ $grupa->id }}">{{ $grupa->sifra }} - {{ $grupa->naziv }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div class="col-12">
+                        <label class="form-label">Tip ponude</label>
+                        <div class="d-flex gap-4 flex-wrap">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="materijal" id="materijal_new" value="1">
+                                <label class="form-check-label" for="materijal_new">Materijal</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="radimaterijal" id="radimaterijal_new" value="1">
+                                <label class="form-check-label" for="radimaterijal_new">Rad i materijal</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="rad" id="rad_new" value="1">
+                                <label class="form-check-label" for="rad_new">Rad / usluge</label>
+                            </div>
+                        </div>
                     </div>
 
                     <!-- <div class="col-md-6">
