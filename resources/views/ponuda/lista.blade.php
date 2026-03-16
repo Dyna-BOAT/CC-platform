@@ -81,10 +81,16 @@
                     <div class="d-flex flex-wrap gap-1">
 
                         {{-- Grupa radova --}}
-                        @if($ponuda->grupaRadova)
-                        <span class="badge bg-secondary text-white small">
-                            {{ $ponuda->grupaRadova?->sifra }} {{ $ponuda->grupaRadova?->naziv }}
-                        </span>
+                        @if($ponuda->grupeRadova?->count())
+                            @foreach($ponuda->grupeRadova as $grupa)
+                                <span class="badge bg-secondary text-white small">
+                                    {{ $grupa?->sifra }} {{ $grupa?->naziv }}
+                                </span>
+                            @endforeach
+                        @elseif($ponuda->grupaRadova)
+                            <span class="badge bg-secondary text-white small">
+                                {{ $ponuda->grupaRadova?->sifra }} {{ $ponuda->grupaRadova?->naziv }}
+                            </span>
                         @endif
 
                         {{-- Vrste radova --}}

@@ -49,7 +49,8 @@ class ListaPonudaController extends Controller
             'project_id' => 'nullable|exists:projects,id',
             'user_id' => 'nullable|exists:users,id',
             'poslovni_partner_id' => 'required|exists:poslovni_partneri,id',
-            'grupa_radova_id' => 'nullable|exists:grupa_radovas,id',
+            'grupe_radova_id' => 'nullable|array',
+            'grupe_radova_id.*' => 'integer|exists:grupa_radovas,id',
             'grupa_radova' => 'nullable|string|max:255',
             'vrednost_radova' => 'nullable',
             'materijal' => 'nullable',
@@ -61,6 +62,7 @@ class ListaPonudaController extends Controller
             'pozicije_radova_id.*' => 'integer|exists:pozicija_radovas,id',
         ]);
 
+        $grupaIds = (array) $request->input('grupe_radova_id', []);
         $vrstaIds = (array) $request->input('vrste_radova_id', []);
         $pozicijaIds = (array) $request->input('pozicije_radova_id', []);
 
@@ -79,6 +81,8 @@ class ListaPonudaController extends Controller
         $partner = PoslovniPartner::find($data['poslovni_partner_id']);
         $data['naziv_ponudjaca'] = $data['naziv_ponudjaca'] ?? ($partner?->naziv ?? null);
 
+        // Keep backward-compatible single grupa_radova_id (first selected group)
+        $data['grupa_radova_id'] = $grupaIds[0] ?? null;
         if (!empty($data['grupa_radova_id']) && empty($data['grupa_radova'])) {
             $gr = \App\Models\Kategorije\GrupaRadova::find($data['grupa_radova_id']);
             $data['grupa_radova'] = $gr?->naziv;
@@ -88,6 +92,9 @@ class ListaPonudaController extends Controller
 
         $ponuda = ListaPonuda::create($data);
 
+        if (!empty($grupaIds)) {
+            $ponuda->grupeRadova()->sync($grupaIds);
+        }
         if (!empty($vrstaIds)) {
             $ponuda->vrstaRadova()->sync($vrstaIds);
         }

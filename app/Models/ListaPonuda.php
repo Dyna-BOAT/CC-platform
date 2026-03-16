@@ -90,6 +90,16 @@ class ListaPonuda extends Model
     {
         return $this->belongsTo(GrupaRadova::class, 'grupa_radova_id');   
     }
+
+    public function grupeRadova()
+    {
+        return $this->belongsToMany(
+            GrupaRadova::class,
+            'lista_ponuda_grupe_radova',
+            'lista_ponuda_id',
+            'grupa_radova_id'
+        );
+    }
     public function vrstaRadova()
     {
         return $this->belongsToMany(

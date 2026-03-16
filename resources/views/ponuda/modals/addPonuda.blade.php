@@ -25,12 +25,12 @@
 
                     <div class="col-md-6">
                         <label for="grupa_radova_id_new" class="form-label">Grupa radova</label>
-                        <select name="grupa_radova_id" id="grupa_radova_id_new" class="form-select">
-                            <option value="">-- Odaberi grupu --</option>
+                        <select name="grupe_radova_id[]" id="grupa_radova_id_new" class="form-select" multiple>
                             @foreach(\App\Models\Kategorije\GrupaRadova::orderBy('sifra')->get() as $grupa)
                                 <option value="{{ $grupa->id }}">{{ $grupa->sifra }} - {{ $grupa->naziv }}</option>
                             @endforeach
                         </select>
+                        <div class="form-text">Možeš izabrati više grupa radova.</div>
                     </div>
 
                     <div class="col-md-6">
