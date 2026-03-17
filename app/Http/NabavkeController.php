@@ -201,9 +201,14 @@ class NabavkeController extends Controller
 
         $query = Nalog::query();
 
-        // Access control: Menadžer gradilišne dokumentacije vidi samo projekte iz matrice komunikacije
+        // Access control: samo Menadžer projekta i Menadžer gradilišne dokumentacije
+        // vide naloge samo za projekte gde su u matrici komunikacije.
         $user = auth()->user();
-        if ($user && $user->hasRole('Menadžer gradilišne dokumentacije', 'Koordinator projekta', 'Menadžer projekta') && ! $user->hasAnyRole(['admin', 'superadmin', 'Rukovodilac službe nabavke', 'Referent službe nabavke'])) {
+        if (
+            $user
+            && $user->hasAnyRole(['Menadžer projekta', 'Menadžer gradilišne dokumentacije'])
+            && ! $user->hasAnyRole(['admin', 'superadmin'])
+        ) {
             $projectIds = \App\Models\CommunicationPlan::where('user_id', $user->id)
                 ->whereNull('deleted_at')
                 ->pluck('project_id')
