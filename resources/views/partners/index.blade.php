@@ -36,7 +36,7 @@
         </div>
         @if(request('search') || request('tip'))
         <div class="mt-2">
-            <a href="{{ route('partners.index') }}" class="btn btn-sm btn-secondary">Resetuj filtere</a>
+            <a href="{{ route('partners.index') }}" class="btn btn-sm btn-secondary">Očisti filtere</a>
         </div>
         @endif
     </form>

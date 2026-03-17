@@ -309,7 +309,7 @@
 
                     <div class="d-flex gap-2 mb-3">
                         <button type="button" id="addInvoiceRow" class="btn btn-sm btn-outline-secondary">Dodaj red</button>
-                        <button type="button" id="resetInvoiceRows" class="btn btn-sm btn-outline-warning">Resetuj redove</button>
+                        <button type="button" id="resetInvoiceRows" class="btn btn-sm btn-outline-warning">Očisti redove</button>
                     </div>
 
                     <div class="mt-3 text-end">

@@ -59,7 +59,7 @@
             </div>
             <div class="col-md-2 d-flex gap-2">
                 <button class="btn btn-primary btn-sm w-100">Filtriraj</button>
-                <a href="{{ route('lista-faktura-ulazna', $project) }}" class="btn btn-outline-secondary btn-sm w-100">Reset</a>
+                <a href="{{ route('lista-faktura-ulazna', $project) }}" class="btn btn-outline-secondary btn-sm w-100">Očisti filtere</a>
             </div>
         </div>
     </form>

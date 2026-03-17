@@ -30,7 +30,7 @@
 
         <div class="col-md-3 d-flex align-items-end">
             <button type="submit" class="btn btn-sm btn-warning me-2"><small>Filtriraj</small></button>
-            <a href="{{ route('plan-ugovaranja-projekta', $project->id) }}" class="btn btn-sm btn-secondary"><small>Resetuj</small></a>
+            <a href="{{ route('plan-ugovaranja-projekta', $project->id) }}" class="btn btn-sm btn-secondary"><small>Očisti filtere</small></a>
         </div>
     </form>
 </div>
