@@ -16,7 +16,7 @@
         </div>
         <div class="col-md-2">
             <button class="btn btn-primary">Traži</button>
-            <a href="{{ route('nabavke.nalozi') }}" class="btn btn-secondary ms-1">Reset</a>
+            <a href="{{ route('nabavke.nalozi') }}" class="btn btn-secondary ms-1">Očisti pretragu</a>
         </div>
     </form>
 
@@ -42,7 +42,51 @@
                     <td>{{ $row->nalog }}</td>
                     <td>{{ optional($row->datum_naloga)->format('d.m.Y') }}</td>
                     <td>{{ $row->dokument }}</td>
-                    <td>{{ \Illuminate\Support\Str::limit($row->opis ?? '', 100) }}</td>
+                    <td style="min-width: 320px;">
+                        @php
+                            $opisRaw = $row->opis ?? '';
+                            $stavke = null;
+                            if (is_string($opisRaw) && $opisRaw !== '') {
+                                $decoded = json_decode($opisRaw, true);
+                                if (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) {
+                                    // Accept either array of items or object with "items"
+                                    $stavke = isset($decoded['items']) && is_array($decoded['items']) ? $decoded['items'] : $decoded;
+                                    if (!is_array($stavke)) $stavke = null;
+                                }
+                            }
+                        @endphp
+
+                        @if(is_array($stavke) && count($stavke))
+                            <ul class="mb-0 small ps-3">
+                                @foreach(array_slice($stavke, 0, 4) as $it)
+                                    @php
+                                        $naziv = is_array($it) ? ($it['naziv'] ?? $it['name'] ?? '') : '';
+                                        $jm = is_array($it) ? ($it['jedinica'] ?? $it['jm'] ?? '') : '';
+                                        $kol = is_array($it) ? ($it['kolicina'] ?? $it['qty'] ?? '') : '';
+                                        $nap = is_array($it) ? ($it['napomena'] ?? $it['note'] ?? '') : '';
+                                        $line = trim($naziv);
+                                        $qtyPart = trim(($kol !== '' ? $kol : '') . ($jm !== '' ? ' ' . $jm : ''));
+                                    @endphp
+                                    @if($line !== '')
+                                        <li>
+                                            <span class="fw-semibold">{{ $line }}</span>
+                                            @if($qtyPart !== '')
+                                                <span class="text-muted">— {{ $qtyPart }}</span>
+                                            @endif
+                                            @if(is_string($nap) && trim($nap) !== '')
+                                                <div class="text-muted">{{ \Illuminate\Support\Str::limit(trim($nap), 60) }}</div>
+                                            @endif
+                                        </li>
+                                    @endif
+                                @endforeach
+                            </ul>
+                            @if(count($stavke) > 4)
+                                <div class="small text-muted mt-1">+ još {{ count($stavke) - 4 }} stavki…</div>
+                            @endif
+                        @else
+                            {{ \Illuminate\Support\Str::limit($opisRaw, 120) }}
+                        @endif
+                    </td>
                     <td>{{ $row->naziv_konta }}</td>
                     <td>{{ $row->status }}</td>
                     <td>{{ $row->creator?->name ?? '-' }}</td>
