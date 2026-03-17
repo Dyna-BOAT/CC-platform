@@ -274,13 +274,14 @@
                         @enderror
                     </div>
 
-                    <input type="hidden" name="current_path" value="{{ $folder['path'] ?? url()->current() }}">
+                    <input type="hidden" name="current_path" value="{{ url()->current() }}">
+                    <input type="hidden" name="current_path_folder" value="{{ $path ?? '' }}">
 
                     <button type="submit" class="btn btn-secondary">Sačuvaj</button>
                 </div>
 
                 <div>
-                    <input type="text" name="current_path" id="currentPathDokument" class="form-control" value="{{ $folder['path'] ?? url()->current() }}" hidden />
+                    <input type="text" name="current_path" id="currentPathDokument" class="form-control" value="{{ url()->current() }}" hidden />
                 </div>
             </form>
         </div>

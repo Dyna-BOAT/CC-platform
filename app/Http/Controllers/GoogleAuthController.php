@@ -190,7 +190,11 @@ class GoogleAuthController extends Controller
      // ======== DRIVE UPLOAD ========
     public function upload(Project $project, Request $request, $uploadedFile = null, $fileName = null, $client = null, $path = null)
     {
-        $currentPath = $path ?? ($request ? urldecode(Str::after($request->current_path, 'folder/')) : '');
+        // Preferred: explicit folder path from form (no URL parsing)
+        $explicitFolder = $request?->input('current_path_folder');
+        $currentPath = $path
+            ?? ($explicitFolder !== null ? trim((string) $explicitFolder, '/') : null)
+            ?? ($request ? trim(urldecode(Str::after((string) $request->current_path, 'folder/')), '/') : '');
         $client = $client ?? new Google_Client();
         $client->setClientId($project->google_client_id);
         $client->setClientSecret($project->google_client_secret);
