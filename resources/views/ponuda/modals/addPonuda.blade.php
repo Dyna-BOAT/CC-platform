@@ -166,7 +166,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     function updateEnableStates() {
-        vrstaInput.disabled = !primaryGrupaId();
+        vrstaInput.disabled = !selectedGrupe.length;
         if (!selectedVrste.length) pozInput.disabled = true;
     }
 
@@ -270,20 +270,29 @@ document.addEventListener('DOMContentLoaded', function() {
     // ===== Vrsta (po primarnoj grupi) =====
     vrstaInput.addEventListener('input', function() {
         const q = this.value.trim();
-        const gid = primaryGrupaId();
         clearTimeout(tVrsta);
         vrstaResults.innerHTML = '';
-        if (!gid || q.length < 1) return;
+        if (!selectedGrupe.length || q.length < 1) return;
         tVrsta = setTimeout(() => {
-            fetch('/ajax/vrste-radova/' + encodeURIComponent(gid) + '?q=' + encodeURIComponent(q))
-                .then(r => r.json())
-                .then(data => {
-                    vrstaResults.innerHTML = '';
-                    if (!data || !data.length) {
-                        vrstaResults.innerHTML = '<li class="list-group-item">Nema rezultata</li>';
-                        return;
-                    }
-                    data.forEach(v => {
+            // fetch vrste for ALL selected groups, merge results
+            const reqs = selectedGrupe.map(g =>
+                fetch('/ajax/vrste-radova/' + encodeURIComponent(g.id) + '?q=' + encodeURIComponent(q))
+                    .then(r => r.json())
+                    .catch(() => [])
+            );
+            Promise.all(reqs).then(groupResults => {
+                const map = new Map();
+                groupResults.flat().forEach(v => {
+                    if (!v || v.id == null) return;
+                    map.set(String(v.id), v);
+                });
+                const data = Array.from(map.values());
+                vrstaResults.innerHTML = '';
+                if (!data.length) {
+                    vrstaResults.innerHTML = '<li class="list-group-item">Nema rezultata</li>';
+                    return;
+                }
+                data.forEach(v => {
                         const li = document.createElement('li');
                         li.className = 'list-group-item list-group-item-action';
                         li.textContent = (v.sifra ? (v.sifra + ' - ') : '') + v.naziv;
@@ -308,28 +317,40 @@ document.addEventListener('DOMContentLoaded', function() {
                             renderHidden();
                         });
                         vrstaResults.appendChild(li);
-                    });
                 });
+            });
         }, 250);
     });
 
-    // ===== Pozicija (po izabranoj vrsti – koristi prvu vrstu kao kontekst) =====
+    // ===== Pozicija (zbir pozicija za SVE selektovane vrste) =====
     pozInput.addEventListener('input', function() {
         const q = this.value.trim();
-        const vrstaId = selectedVrste[0]?.id || null;
         clearTimeout(tPoz);
         pozResults.innerHTML = '';
-        if (!vrstaId || q.length < 1) return;
+        if (!selectedVrste.length || q.length < 1) return;
         tPoz = setTimeout(() => {
-            fetch('/ajax/pozicije-radova/' + encodeURIComponent(vrstaId) + '?q=' + encodeURIComponent(q))
-                .then(r => r.json())
-                .then(data => {
-                    pozResults.innerHTML = '';
-                    if (!data || !data.length) {
-                        pozResults.innerHTML = '<li class="list-group-item">Nema rezultata</li>';
-                        return;
-                    }
-                    data.forEach(p => {
+            const reqs = selectedVrste.map(v =>
+                fetch('/ajax/pozicije-radova/' + encodeURIComponent(v.id))
+                    .then(r => r.json())
+                    .catch(() => [])
+            );
+            Promise.all(reqs).then(vrstaResultsArr => {
+                const map = new Map();
+                vrstaResultsArr.flat().forEach(p => {
+                    if (!p || p.id == null) return;
+                    map.set(String(p.id), p);
+                });
+                // local filter by query (controller doesn't accept q)
+                const data = Array.from(map.values()).filter(p => {
+                    const txt = ((p.sifra || '') + ' ' + (p.naziv || '')).toLowerCase();
+                    return txt.includes(q.toLowerCase());
+                });
+                pozResults.innerHTML = '';
+                if (!data.length) {
+                    pozResults.innerHTML = '<li class="list-group-item">Nema rezultata</li>';
+                    return;
+                }
+                data.forEach(p => {
                         const li = document.createElement('li');
                         li.className = 'list-group-item list-group-item-action';
                         li.textContent = (p.sifra ? (p.sifra + ' - ') : '') + p.naziv;
@@ -345,8 +366,8 @@ document.addEventListener('DOMContentLoaded', function() {
                             renderHidden();
                         });
                         pozResults.appendChild(li);
-                    });
                 });
+            });
         }, 250);
     });
 
