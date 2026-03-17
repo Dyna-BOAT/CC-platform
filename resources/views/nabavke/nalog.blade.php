@@ -48,6 +48,7 @@
   <div class="mb-3">
     <label class="form-label">Status naloga</label>
     <select name="status" class="form-select">
+      <option value="U pripremi" selected>U pripremi</option>
       <option value="Poruceno">Poručeno</option>
       <option value="U toku">U toku</option>
       <option value="Isporuceno">Isporučeno</option>

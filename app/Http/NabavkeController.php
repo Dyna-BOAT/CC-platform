@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Project;
 use App\Models\PlanNabavka;
 use App\Models\Nalog;
+use App\Models\NalogItem;
 use Illuminate\Support\Str;
 
 class NabavkeController extends Controller
@@ -75,12 +76,32 @@ class NabavkeController extends Controller
                 'category' => $request->input('category'),
                 'naziv_konta' => $rows[0][1] ?? null,
                 'opis' => json_encode($items, JSON_UNESCAPED_UNICODE),
-                'status' => $request->input('status', 'Poruceno'),
+                'status' => $request->input('status', 'U pripremi'),
                 'created_by' => auth()->id() ?? null,
             ];
 
             try {
                 $nalog = Nalog::create($nalogData);
+
+                // Store items in relational table (avoid JSON as source of truth)
+                try {
+                    $rb = 1;
+                    foreach ($items as $it) {
+                        $naziv = trim((string)($it['naziv'] ?? ''));
+                        if ($naziv === '') continue;
+                        NalogItem::create([
+                            'nalog_id' => $nalog->id,
+                            'rb' => $rb++,
+                            'naziv' => $naziv,
+                            'jedinica' => $it['jedinica'] ?? null,
+                            'kolicina' => $it['kolicina'] ?? null,
+                            'napomena' => $it['napomena'] ?? null,
+                            'created_by' => auth()->id() ?? null,
+                        ]);
+                    }
+                } catch (\Throwable $ie) {
+                    \Log::warning('Nalog: snimanje stavki nije uspelo: ' . $ie->getMessage());
+                }
 
                 try {
                     $usersToNotify = \App\Models\User::role('nabavka')->get();
@@ -151,7 +172,7 @@ class NabavkeController extends Controller
     public function updateStatus(Request $request, $nalogId)
     {
         $request->validate([
-            'status' => 'required|string|in:Poruceno,U toku,Isporuceno,Otkazano',
+            'status' => 'required|string|in:U pripremi,Poruceno,U toku,Isporuceno,Otkazano',
         ]);
 
         $nalog = \App\Models\Nalog::find($nalogId);
@@ -197,7 +218,7 @@ class NabavkeController extends Controller
             $query->whereDate('datum_naloga', '<=', $to);
         }
 
-        $results = $query->with(['creator', 'otpremnice'])->orderBy('datum_naloga', 'desc')->paginate(25)->withQueryString();
+        $results = $query->with(['creator', 'otpremnice', 'project', 'items'])->orderBy('datum_naloga', 'desc')->paginate(25)->withQueryString();
 
         return view('nabavke.nalozi', compact('results', 'q', 'from', 'to'));
     }
@@ -280,6 +301,30 @@ class NabavkeController extends Controller
         $nalog->save();
 
         return redirect()->route('nabavke.nalozi')->with('success', 'Potpisani nalog je uploadovan.');
+    }
+
+    public function updateNalogItem(Request $request, NalogItem $item)
+    {
+        $validated = $request->validate([
+            'obradjena' => 'nullable|boolean',
+        ]);
+
+        $item->obradjena = (bool) ($validated['obradjena'] ?? false);
+        $item->save();
+
+        return back()->with('success', 'Stavka je ažurirana.');
+    }
+
+    public function updateNalogItemNote(Request $request, NalogItem $item)
+    {
+        $validated = $request->validate([
+            'napomena_obrade' => 'nullable|string|max:2000',
+        ]);
+
+        $item->napomena_obrade = $validated['napomena_obrade'] ?? null;
+        $item->save();
+
+        return back()->with('success', 'Napomena je sačuvana.');
     }
 
     public function replaceOtpremnica(Request $request, $otpremnicaId)

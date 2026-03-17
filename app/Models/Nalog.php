@@ -47,6 +47,11 @@ class Nalog extends Model
         return $this->hasMany(NalogOtpremnica::class, 'nalog_id');
     }
 
+    public function items()
+    {
+        return $this->hasMany(\App\Models\NalogItem::class, 'nalog_id')->orderBy('rb');
+    }
+
     public function creator()
     {
         return $this->belongsTo(\App\Models\User::class, 'created_by');
