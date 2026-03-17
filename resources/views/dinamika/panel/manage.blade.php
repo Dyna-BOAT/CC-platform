@@ -508,6 +508,13 @@
     </div>
 </div>
 
+<style>
+    /* Safety: ensure modal is above backdrop (some pages override stacking contexts) */
+    #newVersionModal { z-index: 1055; }
+    #newVersionModal .modal-dialog { z-index: 1056; }
+    .modal-backdrop { z-index: 1050; }
+</style>
+
 @push('scripts')
 <script>
     // Localized number helpers: format for display (thousands '.' and decimal ',')
