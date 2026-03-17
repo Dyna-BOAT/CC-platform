@@ -139,6 +139,18 @@ class ListaPonudaController extends Controller
         return back()->with('success', 'Fajlovi uspešno uploadovani!');
     }
 
+    public function updateVrednostRadova(Request $request, ListaPonuda $ponuda)
+    {
+        $validated = $request->validate([
+            'vrednost_radova' => 'nullable|string|max:50',
+        ]);
+
+        $ponuda->vrednost_radova = $validated['vrednost_radova'] ?? null;
+        $ponuda->save();
+
+        return back()->with('success', 'Vrednost radova je ažurirana.');
+    }
+
     public function update(Request $request, ListaPonuda $ponuda)
     {
         // Validacija unosa

@@ -478,6 +478,9 @@ Route::get('/tender/ponuda/{tenderId}', [TenderController::class, 'uploadTenders
 Route::post('/tender/ponuda', [TenderController::class, 'uploadPonuda'])->name('tender-ponuda.upload'); //
 Route::put('/tender/ponuda/{ponuda}', [TenderController::class, 'updatePonuda'])->name('tender-ponuda.update');
 Route::post('/ponude/upload', [ListaPonudaController::class, 'upload'])->name('ponude.upload');
+Route::post('/ponude/{ponuda}/vrednost', [ListaPonudaController::class, 'updateVrednostRadova'])
+    ->name('ponude.update-vrednost')
+    ->middleware('auth');
 Route::delete('/ponude/{ponuda}', [ListaPonudaController::class, 'destroy'])
     ->name('ponude.destroy')
     ->middleware('role:admin');

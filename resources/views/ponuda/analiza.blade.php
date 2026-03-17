@@ -79,7 +79,18 @@
                         <tr>
                             <td>{{ $ponuda->poslovniPartner?->naziv ?: $ponuda->naziv_ponudjaca ?: $ponuda->poslovni_partner_name ?: '-' }}</td>
                             <td>{{ $ponuda->created_at->format('d.m.Y') }}</td>
-                            <td>{{ $ponuda->vrednost_radova ? number_format($ponuda->vrednost_radova, 2, ',', '.') : '-' }}</td>
+                            <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    <span>{{ $ponuda->vrednost_radova ? number_format($ponuda->vrednost_radova, 2, ',', '.') : '-' }}</span>
+                                    <button type="button"
+                                        class="btn btn-sm btn-outline-secondary btn-edit-vrednost"
+                                        data-ponuda-id="{{ $ponuda->id }}"
+                                        data-vrednost="{{ $ponuda->vrednost_radova ? number_format($ponuda->vrednost_radova, 2, ',', '.') : '' }}"
+                                        title="Izmeni vrednost">
+                                        ✎
+                                    </button>
+                                </div>
+                            </td>
                             <td>
                                 @php
                                     $hasKat = $ponuda->grupaRadova || $ponuda->vrstaRadova->isNotEmpty() || ($ponuda->pozicijaRadova && $ponuda->pozicijaRadova->isNotEmpty());
@@ -433,6 +444,30 @@
     </div>
 </div>
 
+<!-- Modal: Izmeni vrednost radova -->
+<div class="modal fade" id="editVrednostModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form id="formEditVrednost" method="POST" action="" class="modal-content">
+            @csrf
+            <div class="modal-header">
+                <h5 class="modal-title">Izmeni vrednost radova</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-2">
+                    <label for="editVrednostInput" class="form-label">Vrednost radova</label>
+                    <input type="text" inputmode="decimal" name="vrednost_radova" id="editVrednostInput" class="form-control" placeholder="npr. 1.500.000,00">
+                    <div class="form-text">Možeš uneti i format sa zarezom (npr. 1.250.000,00).</div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="submit" class="btn btn-success btn-sm">Sačuvaj</button>
+                <button type="button" class="btn btn-outline-dark btn-sm" data-bs-dismiss="modal">Otkaži</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <style>
     td, th { vertical-align: middle; }
     .uracunato-checkbox, .odobrena-checkbox { transform: scale(1); margin: 0 2px; accent-color: #0dcaf0; border: 1px solid grey; }
@@ -452,6 +487,23 @@ document.addEventListener('DOMContentLoaded', function() {
             form.action = uploadUrl + '/' + docId;
             document.getElementById('saglasnostDocLabel').textContent = 'Dokument: ' + label;
             var modal = new bootstrap.Modal(document.getElementById('uploadSaglasnostModal'));
+            modal.show();
+        });
+    });
+
+    // Izmena vrednosti radova
+    var vrednostBaseUrl = '{{ url("ponude") }}';
+    document.querySelectorAll('.btn-edit-vrednost').forEach(function(btn) {
+        btn.addEventListener('click', function(e) {
+            e.preventDefault();
+            var ponudaId = this.getAttribute('data-ponuda-id');
+            var vrednost = this.getAttribute('data-vrednost') || '';
+
+            var form = document.getElementById('formEditVrednost');
+            form.action = vrednostBaseUrl + '/' + ponudaId + '/vrednost';
+            document.getElementById('editVrednostInput').value = vrednost;
+
+            var modal = new bootstrap.Modal(document.getElementById('editVrednostModal'));
             modal.show();
         });
     });
