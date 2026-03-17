@@ -151,12 +151,9 @@ class CreateFolderController extends Controller
             $oldPath = $currentPath ? trim($currentPath . '/' . $folderName, '/') : $folderName;
             $newPath = $currentPath ? trim($currentPath . '/' . $newName, '/') : $newName;
 
-            // Find the structure folder and project folder mapping
+            // Find structure folder mapping if exists (do NOT hard-fail if missing)
             $structure = StructureFolder::where('path', $oldPath)->first();
             Log::debug('renameFolder structure lookup', ['oldPath' => $oldPath, 'structure_id' => $structure?->id]);
-            if (! $structure) {
-                return back()->with('error', 'Folder nije pronađen u strukturi.');
-            }
 
             // Pure path-based Drive lookup (no DB writes). Traverse the path on Drive
             // and rename the folder if found. Do NOT create missing folders or update
@@ -211,14 +208,21 @@ class CreateFolderController extends Controller
                 return back()->with('error', 'Greška pri traženju foldera na Google Drive.');
             }
 
-            // Update structure folder path and name and all descendants paths
+            // Update/create structure folder path and name and all descendants paths
             $oldPrefix = $oldPath;
             $newPrefix = $newPath;
 
-            // Update the target structure folder
-            $structure->name = $newName;
-            $structure->path = $newPath;
-            $structure->save();
+            // Ensure the target structure folder exists locally
+            if (! $structure) {
+                $structure = StructureFolder::create([
+                    'name' => $newName,
+                    'path' => $newPath,
+                ]);
+            } else {
+                $structure->name = $newName;
+                $structure->path = $newPath;
+                $structure->save();
+            }
 
             // Update any descendant structure folders paths that start with old prefix
             StructureFolder::where('path', 'like', $oldPrefix . '/%')->get()->each(function ($sub) use ($oldPrefix, $newPrefix) {
