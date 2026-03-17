@@ -60,7 +60,7 @@
                         @endphp
 
                         @if($itemsRel && $itemsRel->count())
-                            <ul class="mb-0 small ps-3">
+                            <div class="small">
                                 @foreach($itemsRel->take(4) as $it)
                                     @php
                                         $line = trim((string)($it->naziv ?? ''));
@@ -69,47 +69,47 @@
                                         $napO = trim((string)($it->napomena_obrade ?? ''));
                                     @endphp
                                     @if($line !== '')
-                                        <li>
-                                            <div class="d-flex align-items-start gap-2">
-                                                <form method="POST" action="{{ route('nabavke.nalog-item.update', $it->id) }}" class="d-inline">
-                                                    @csrf
-                                                    @method('PATCH')
-                                                    <input type="hidden" name="obradjena" value="0">
-                                                    <input type="checkbox"
-                                                        class="form-check-input nalog-item-obradjena"
-                                                        name="obradjena"
-                                                        value="1"
-                                                        {{ $it->obradjena ? 'checked' : '' }}
-                                                        title="Obrađena">
-                                                </form>
+                                        <div class="d-flex align-items-start gap-2 mb-2">
+                                            <form method="POST" action="{{ route('nabavke.nalog-item.update', $it->id) }}" class="d-inline">
+                                                @csrf
+                                                @method('PATCH')
+                                                <input type="hidden" name="obradjena" value="0">
+                                                <input type="checkbox"
+                                                    class="form-check-input nalog-item-obradjena"
+                                                    name="obradjena"
+                                                    value="1"
+                                                    {{ $it->obradjena ? 'checked' : '' }}
+                                                    title="Obrađena">
+                                            </form>
+                                            <div>
                                                 <div>
                                                     <span class="fw-semibold">{{ $line }}</span>
-                                            @if($qtyPart !== '')
-                                                <span class="text-muted">— {{ $qtyPart }}</span>
-                                            @endif
-                                            @if($nap !== '')
-                                                <div class="text-muted">{{ \Illuminate\Support\Str::limit($nap, 60) }}</div>
-                                            @endif
-                                                    @if($napO !== '')
-                                                        <div class="text-success">Napomena: {{ \Illuminate\Support\Str::limit($napO, 60) }}</div>
+                                                    @if($qtyPart !== '')
+                                                        <span class="text-muted">— {{ $qtyPart }}</span>
                                                     @endif
-                                                    <button type="button"
-                                                        class="btn btn-xs btn-outline-secondary mt-1 nalog-item-note-btn"
-                                                        data-item-id="{{ $it->id }}"
-                                                        data-note="{{ e($napO) }}">
-                                                        Napomena
-                                                    </button>
                                                 </div>
+                                                @if($nap !== '')
+                                                    <div class="text-muted">{{ \Illuminate\Support\Str::limit($nap, 60) }}</div>
+                                                @endif
+                                                @if($napO !== '')
+                                                    <div class="text-success">Napomena: {{ \Illuminate\Support\Str::limit($napO, 60) }}</div>
+                                                @endif
+                                                <button type="button"
+                                                    class="btn btn-xs btn-outline-secondary mt-1 nalog-item-note-btn"
+                                                    data-item-id="{{ $it->id }}"
+                                                    data-note="{{ e($napO) }}">
+                                                    Napomena
+                                                </button>
                                             </div>
-                                        </li>
+                                        </div>
                                     @endif
                                 @endforeach
-                            </ul>
+                            </div>
                             @if($itemsRel->count() > 4)
                                 <div class="small text-muted mt-1">+ još {{ $itemsRel->count() - 4 }} stavki…</div>
                             @endif
                         @elseif(is_array($stavkeJson) && count($stavkeJson))
-                            <ul class="mb-0 small ps-3">
+                            <div class="small">
                                 @foreach(array_slice($stavkeJson, 0, 4) as $it)
                                     @php
                                         $naziv = is_array($it) ? ($it['naziv'] ?? $it['name'] ?? '') : '';
@@ -120,18 +120,20 @@
                                         $qtyPart = trim(($kol !== '' ? $kol : '') . ($jm !== '' ? ' ' . $jm : ''));
                                     @endphp
                                     @if($line !== '')
-                                        <li>
-                                            <span class="fw-semibold">{{ $line }}</span>
-                                            @if($qtyPart !== '')
-                                                <span class="text-muted">— {{ $qtyPart }}</span>
-                                            @endif
+                                        <div class="mb-2">
+                                            <div>
+                                                <span class="fw-semibold">{{ $line }}</span>
+                                                @if($qtyPart !== '')
+                                                    <span class="text-muted">— {{ $qtyPart }}</span>
+                                                @endif
+                                            </div>
                                             @if(is_string($nap) && trim($nap) !== '')
                                                 <div class="text-muted">{{ \Illuminate\Support\Str::limit(trim($nap), 60) }}</div>
                                             @endif
-                                        </li>
+                                        </div>
                                     @endif
                                 @endforeach
-                            </ul>
+                            </div>
                             @if(count($stavkeJson) > 4)
                                 <div class="small text-muted mt-1">+ još {{ count($stavkeJson) - 4 }} stavki…</div>
                             @endif
@@ -144,16 +146,16 @@
                     <td>{{ $row->creator?->name ?? '-' }}</td>
                     <td class="d-flex gap-2">
                         @if($row->signed_google_file_id)
-                            <a class="btn btn-sm btn-outline-success"
+                            <a class="btn btn-sm btn-warning btn-outline-dark"
                                href="https://drive.google.com/file/d/{{ $row->signed_google_file_id }}/view"
                                target="_blank">
                                 Potpisani nalog
                             </a>
                         @endif
-                        <button class="btn btn-sm btn-outline-dark" data-bs-toggle="modal" data-bs-target="#signedNalogModal{{ $row->id }}">Dodaj dokument</button>
-                        <button class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#racunModal{{ $row->id }}">Dodaj račun</button>
-                        <button class="btn btn-sm btn-warning" data-bs-toggle="modal" data-bs-target="#otpremnicaModal{{ $row->id }}">Otpremnica</button>
-                        <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#statusModal{{ $row->id }}">Promeni status</button>
+                        <button class="btn btn-sm btn-warning btn-outline-dark" data-bs-toggle="modal" data-bs-target="#signedNalogModal{{ $row->id }}">Dodaj dokument</button>
+                        <button class="btn btn-sm btn-warning btn-outline-dark" data-bs-toggle="modal" data-bs-target="#racunModal{{ $row->id }}">Dodaj račun</button>
+                        <button class="btn btn-sm btn-warning btn-outline-dark" data-bs-toggle="modal" data-bs-target="#otpremnicaModal{{ $row->id }}">Otpremnica</button>
+                        <button class="btn btn-sm btn-warning btn-outline-dark" data-bs-toggle="modal" data-bs-target="#statusModal{{ $row->id }}">Promeni status</button>
                         @if($row->created_by === auth()->id() || auth()->user()->hasAnyRole(['superadmin', 'admin']))
                         <form method="POST" action="{{ route('nabavke.nalog.destroy', $row->id) }}" onsubmit="return confirm('Obrisati nalog {{ $row->nalog }}?')" class="d-inline">
                             @csrf
