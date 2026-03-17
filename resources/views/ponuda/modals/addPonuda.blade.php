@@ -151,6 +151,19 @@ document.addEventListener('DOMContentLoaded', function() {
         return el;
     }
 
+    function renderSelectedGrupe() {
+        selectedGrupeContainer.innerHTML = '';
+        selectedGrupe.forEach(gr => {
+            selectedGrupeContainer.appendChild(tag(gr.label, () => {
+                selectedGrupe = selectedGrupe.filter(x => x.id !== gr.id);
+                clearVrstePozicije();
+                renderHidden();
+                updateEnableStates();
+                renderSelectedGrupe();
+            }));
+        });
+    }
+
     function clearVrstePozicije() {
         selectedVrste = [];
         selectedPozicije = [];
@@ -230,34 +243,13 @@ document.addEventListener('DOMContentLoaded', function() {
                         li.textContent = (g.sifra ? (g.sifra + ' - ') : '') + g.naziv;
                         li.addEventListener('click', () => {
                             if (selectedGrupe.find(x => String(x.id) === String(g.id))) return;
-                            const wasEmpty = selectedGrupe.length === 0;
                             selectedGrupe.push({ id: String(g.id), label: li.textContent });
-                            selectedGrupeContainer.appendChild(tag(li.textContent, () => {
-                                selectedGrupe = selectedGrupe.filter(x => x.id !== String(g.id));
-                                // if primary group removed (first), clear dependent selections
-                                if (wasEmpty || String(primaryGrupaId()) === String(g.id)) {
-                                    clearVrstePozicije();
-                                }
-                                renderHidden();
-                                updateEnableStates();
-                                li.parentElement?.remove();
-                                // remove current tag
-                                selectedGrupeContainer.innerHTML = '';
-                                selectedGrupe.forEach(x => selectedGrupeContainer.appendChild(tag(x.label, () => {
-                                    selectedGrupe = selectedGrupe.filter(y => y.id !== x.id);
-                                    clearVrstePozicije();
-                                    renderHidden();
-                                    updateEnableStates();
-                                    selectedGrupeContainer.innerHTML = '';
-                                    selectedGrupe.forEach(z => selectedGrupeContainer.appendChild(tag(z.label, () => {})));
-                                })));
-                            }));
+                            // Changing selected groups changes the context for vrste/pozicije.
+                            clearVrstePozicije();
+                            renderSelectedGrupe();
 
                             grupaInput.value = '';
                             grupaResults.innerHTML = '';
-                            if (wasEmpty) {
-                                clearVrstePozicije();
-                            }
                             renderHidden();
                             updateEnableStates();
                         });
