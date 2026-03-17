@@ -517,6 +517,17 @@
 
 @push('scripts')
 <script>
+    // Ensure modal is attached to <body> to avoid stacking-context issues
+    document.addEventListener('DOMContentLoaded', function() {
+        const mv = document.getElementById('newVersionModal');
+        if (!mv) return;
+        mv.addEventListener('show.bs.modal', function() {
+            if (mv.parentElement !== document.body) {
+                document.body.appendChild(mv);
+            }
+        });
+    });
+
     // Localized number helpers: format for display (thousands '.' and decimal ',')
     function parseLocalizedToPlain(val) {
         if (val === null || val === undefined) return '';
