@@ -490,8 +490,8 @@ document.addEventListener('DOMContentLoaded', function() {
 
             // seed state from button data
             katState.selectedGrupe = (grupe || []).map(g => ({ id: String(g.id), label: ((g.sifra ? (g.sifra + ' - ') : '') + g.naziv) }));
-            katState.selectedVrste = (vrste || []).map(v => ({ id: String(v.id), label: ((v.sifra ? (v.sifra + ' - ') : '') + v.naziv) }));
-            katState.selectedPozicije = (pozicije || []).map(p => ({ id: String(p.id), label: ((p.sifra ? (p.sifra + ' - ') : '') + p.naziv) }));
+            katState.selectedVrste = (vrste || []).map(v => ({ id: String(v.id), label: ((v.sifra ? (v.sifra + ' - ') : '') + v.naziv), grupaId: v.grupa_radova_id ? String(v.grupa_radova_id) : null }));
+            katState.selectedPozicije = (pozicije || []).map(p => ({ id: String(p.id), label: ((p.sifra ? (p.sifra + ' - ') : '') + p.naziv), vrstaId: p.vrsta_radova_id ? String(p.vrsta_radova_id) : null }));
             katRenderAll();
 
             var modal = new bootstrap.Modal(document.getElementById('editKategorijeModal'));
@@ -550,9 +550,21 @@ document.addEventListener('DOMContentLoaded', function() {
         katState.selectedGrupe.forEach(function(g) {
             katSelectedGrupe.appendChild(katTag(g.label, function() {
                 katState.selectedGrupe = katState.selectedGrupe.filter(function(x) { return x.id !== g.id; });
-                // context changed => clear vrste/pozicije
-                katState.selectedVrste = [];
-                katState.selectedPozicije = [];
+                // Ukloni samo vrste koje pripadaju obrisanoj grupi (ako znamo grupu),
+                // a pozicije koje pripadaju uklonjenim vrstama.
+                var removedGrupaId = String(g.id);
+                var preVrsteIds = new Set(katState.selectedVrste.map(function(v) { return String(v.id); }));
+                katState.selectedVrste = katState.selectedVrste.filter(function(v) {
+                    return !v.grupaId || String(v.grupaId) !== removedGrupaId;
+                });
+                var postVrsteIds = new Set(katState.selectedVrste.map(function(v) { return String(v.id); }));
+                var removedVrsteIds = [];
+                preVrsteIds.forEach(function(id) { if (!postVrsteIds.has(id)) removedVrsteIds.push(id); });
+                if (removedVrsteIds.length) {
+                    katState.selectedPozicije = katState.selectedPozicije.filter(function(p) {
+                        return !p.vrstaId || removedVrsteIds.indexOf(String(p.vrstaId)) === -1;
+                    });
+                }
                 katRenderAll();
             }));
         });
@@ -607,9 +619,6 @@ document.addEventListener('DOMContentLoaded', function() {
                         li.addEventListener('click', function() {
                             if (katState.selectedGrupe.find(function(x) { return String(x.id) === String(g.id); })) return;
                             katState.selectedGrupe.push({ id: String(g.id), label: li.textContent });
-                            // context changed => clear vrste/pozicije
-                            katState.selectedVrste = [];
-                            katState.selectedPozicije = [];
                             katGrupaSearch.value = '';
                             katGrupaResults.innerHTML = '';
                             katRenderAll();
@@ -649,7 +658,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     li.textContent = (v.sifra ? (v.sifra + ' - ') : '') + v.naziv;
                     li.addEventListener('click', function() {
                         if (katState.selectedVrste.find(function(x) { return String(x.id) === String(v.id); })) return;
-                        katState.selectedVrste.push({ id: String(v.id), label: li.textContent });
+                        katState.selectedVrste.push({ id: String(v.id), label: li.textContent, grupaId: v.grupa_radova_id ? String(v.grupa_radova_id) : null });
                         katVrstaSearch.value = '';
                         katVrstaResults.innerHTML = '';
                         katRenderAll();
@@ -692,7 +701,8 @@ document.addEventListener('DOMContentLoaded', function() {
                     li.textContent = (p.sifra ? (p.sifra + ' - ') : '') + p.naziv;
                     li.addEventListener('click', function() {
                         if (katState.selectedPozicije.find(function(x) { return String(x.id) === String(p.id); })) return;
-                        katState.selectedPozicije.push({ id: String(p.id), label: li.textContent });
+                        // API vraća pozicija sa vrsta_radova_id, čuvamo radi čišćenja kad se ukloni vrsta/grupa
+                        katState.selectedPozicije.push({ id: String(p.id), label: li.textContent, vrstaId: p.vrsta_radova_id ? String(p.vrsta_radova_id) : null });
                         katPozSearch.value = '';
                         katPozResults.innerHTML = '';
                         katRenderAll();
