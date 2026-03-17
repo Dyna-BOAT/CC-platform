@@ -15,12 +15,10 @@
                 <div class="row g-3">
                     <div class="col-md-6">
                         <label for="poslovni_partner_id_new" class="form-label">Poslovni partner</label>
-                        <select name="poslovni_partner_id" id="poslovni_partner_id_new" class="form-select" required>
-                            <option value="">-- Odaberi partnera --</option>
-                            @foreach($poslovniPartneri as $partner)
-                            <option value="{{ $partner->id }}">{{ $partner->naziv }}</option>
-                            @endforeach
-                        </select>
+                        <input type="hidden" name="poslovni_partner_id" id="poslovni_partner_id_new" value="" required>
+                        <input type="text" id="poslovniPartnerSearchNew" class="form-control" autocomplete="off" placeholder="Pretraži poslovnog partnera">
+                        <ul id="partnerResultsNew" class="list-group position-absolute mt-1 w-100" style="z-index: 1056;"></ul>
+                        <div id="selectedPartnerNew" class="mt-2"></div>
                     </div>
 
                     <div class="col-md-6">
@@ -103,6 +101,12 @@ document.addEventListener('DOMContentLoaded', function() {
     const modal = document.getElementById('createPonudaModal');
     if (!modal) return;
 
+    const partnerInput = document.getElementById('poslovniPartnerSearchNew');
+    const partnerResults = document.getElementById('partnerResultsNew');
+    const partnerHiddenId = document.getElementById('poslovni_partner_id_new');
+    const selectedPartnerContainer = document.getElementById('selectedPartnerNew');
+    let tPartner = null;
+
     const grupaInput = document.getElementById('grupaRadovaSearchNew');
     const grupaResults = document.getElementById('grupaRadovaResultsNew');
     const selectedGrupeContainer = document.getElementById('selectedGrupeNew');
@@ -165,6 +169,45 @@ document.addEventListener('DOMContentLoaded', function() {
         vrstaInput.disabled = !primaryGrupaId();
         if (!selectedVrste.length) pozInput.disabled = true;
     }
+
+    // ===== Partner (single) =====
+    partnerInput.addEventListener('input', function() {
+        const q = this.value.trim();
+        clearTimeout(tPartner);
+        partnerResults.innerHTML = '';
+        partnerHiddenId.value = '';
+        selectedPartnerContainer.innerHTML = '';
+        if (q.length < 2) return;
+
+        tPartner = setTimeout(() => {
+            fetch('{{ route("partners.search") }}?q=' + encodeURIComponent(q))
+                .then(r => r.json())
+                .then(data => {
+                    partnerResults.innerHTML = '';
+                    if (!data || !data.length) {
+                        partnerResults.innerHTML = '<li class="list-group-item">Nema rezultata</li>';
+                        return;
+                    }
+                    data.forEach(p => {
+                        const li = document.createElement('li');
+                        li.className = 'list-group-item list-group-item-action';
+                        li.textContent = p.naziv;
+                        li.addEventListener('click', () => {
+                            partnerInput.value = p.naziv;
+                            partnerHiddenId.value = String(p.id);
+                            partnerResults.innerHTML = '';
+                            selectedPartnerContainer.innerHTML = '';
+                            selectedPartnerContainer.appendChild(tag(p.naziv, () => {
+                                partnerInput.value = '';
+                                partnerHiddenId.value = '';
+                                selectedPartnerContainer.innerHTML = '';
+                            }));
+                        });
+                        partnerResults.appendChild(li);
+                    });
+                });
+        }, 250);
+    });
 
     // ===== Grupa =====
     grupaInput.addEventListener('input', function() {
@@ -309,6 +352,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Close dropdowns
     document.addEventListener('click', function(e) {
+        if (!e.target.closest('#poslovniPartnerSearchNew')) partnerResults.innerHTML = '';
         if (!e.target.closest('#grupaRadovaSearchNew')) grupaResults.innerHTML = '';
         if (!e.target.closest('#vrstaRadovaSearchNew')) vrstaResults.innerHTML = '';
         if (!e.target.closest('#pozicijaRadovaSearchNew')) pozResults.innerHTML = '';
@@ -316,6 +360,10 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // On modal open, reset state
     modal.addEventListener('show.bs.modal', function() {
+        partnerInput.value = '';
+        partnerHiddenId.value = '';
+        partnerResults.innerHTML = '';
+        selectedPartnerContainer.innerHTML = '';
         selectedGrupe = [];
         selectedVrste = [];
         selectedPozicije = [];
