@@ -59,7 +59,7 @@
         <input type="date" name="date_from" class="form-control form-control-sm" placeholder="Datum od" value="{{ request('date_from') }}">
         <input type="date" name="date_to" class="form-control form-control-sm" placeholder="Datum do" value="{{ request('date_to') }}">
         <button type="submit" class="btn btn-sm btn-outline-dark">Filtriraj</button>
-        <a href="{{ route('lista-upita-ponuda', $tender->id) }}" class="btn btn-sm btn-outline-secondary">Reset</a>
+        <a href="{{ route('lista-upita-ponuda', $tender->id) }}" class="btn btn-sm btn-outline-secondary">Očisti filtere</a>
     </form>
 </div>
 <div class="container mt-4">
@@ -338,7 +338,7 @@
             header.style.cursor = 'move';
 
             header.addEventListener('mousedown', function(e) {
-                isDragging = true;
+                isDragging = false;
                 const rect = modal.getBoundingClientRect();
                 offsetX = e.clientX - rect.left;
                 offsetY = e.clientY - rect.top;
