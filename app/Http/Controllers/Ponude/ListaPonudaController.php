@@ -48,7 +48,7 @@ class ListaPonudaController extends Controller
             'tender_id' => 'required|exists:tenders,id',
             'project_id' => 'nullable|exists:projects,id',
             'user_id' => 'nullable|exists:users,id',
-            'poslovni_partner_id' => 'required|exists:poslovni_partneri,id',
+            'poslovni_partner_id' => 'required|exists:poslovni_partners,id',
             'grupe_radova_id' => 'nullable|array',
             'grupe_radova_id.*' => 'integer|exists:grupa_radovas,id',
             'grupa_radova' => 'nullable|string|max:255',
@@ -143,7 +143,7 @@ class ListaPonudaController extends Controller
     {
         // Validacija unosa
         $request->validate([
-            'poslovni_partner_id' => 'required|exists:poslovni_partneri,id',
+            'poslovni_partner_id' => 'required|exists:poslovni_partners,id',
             'grupa_radova' => 'nullable|string|max:255',
             'datum_slanja_ponude' => 'nullable|date',
             'vrednost_radova' => 'nullable|numeric',

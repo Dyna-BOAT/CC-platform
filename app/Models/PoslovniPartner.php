@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class PoslovniPartner extends Model
 {
+    protected $table = 'poslovni_partners';
+
     protected $fillable = [
         'naziv',
         'email',
