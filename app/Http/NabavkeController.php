@@ -254,6 +254,34 @@ class NabavkeController extends Controller
         return redirect()->route('nabavke.nalozi')->with('success', 'Otpremnica sačuvana.');
     }
 
+    public function storeSignedNalog(Request $request, $nalogId)
+    {
+        $request->validate([
+            'fajl' => 'required|file|max:20480',
+        ]);
+
+        $nalog = Nalog::findOrFail($nalogId);
+        $project = $nalog->project;
+
+        $uploadedFile = $request->file('fajl');
+        $filename = $uploadedFile->getClientOriginalName();
+        $googleFileId = null;
+
+        if ($project && $project->google_refresh_token) {
+            $googleCtrl = app(\App\Http\Controllers\GoogleAuthController::class);
+            $drivePath = '4.0 Izvođenje/4.06 Nabavka/4.06.02 Nalozi/Potpisani';
+            $result = $googleCtrl->upload($project, $request, $uploadedFile, $filename, null, $drivePath);
+            $googleFileId = $result['id'] ?? null;
+        }
+
+        $nalog->signed_filename = $filename;
+        $nalog->signed_google_file_id = $googleFileId;
+        $nalog->signed_uploaded_at = now();
+        $nalog->save();
+
+        return redirect()->route('nabavke.nalozi')->with('success', 'Potpisani nalog je uploadovan.');
+    }
+
     public function replaceOtpremnica(Request $request, $otpremnicaId)
     {
         $request->validate([

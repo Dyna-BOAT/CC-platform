@@ -91,6 +91,14 @@
                     <td>{{ $row->status }}</td>
                     <td>{{ $row->creator?->name ?? '-' }}</td>
                     <td class="d-flex gap-2">
+                        @if($row->signed_google_file_id)
+                            <a class="btn btn-sm btn-outline-success"
+                               href="https://drive.google.com/file/d/{{ $row->signed_google_file_id }}/view"
+                               target="_blank">
+                                Potpisani nalog
+                            </a>
+                        @endif
+                        <button class="btn btn-sm btn-outline-dark" data-bs-toggle="modal" data-bs-target="#signedNalogModal{{ $row->id }}">Dodaj dokument</button>
                         <button class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#racunModal{{ $row->id }}">Dodaj račun</button>
                         <button class="btn btn-sm btn-warning" data-bs-toggle="modal" data-bs-target="#otpremnicaModal{{ $row->id }}">Otpremnica</button>
                         <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#statusModal{{ $row->id }}">Promeni status</button>
@@ -104,6 +112,33 @@
                     </td>
                 </tr>
                 @push('modals')
+                <!-- Potpisani nalog modal -->
+                <div class="modal fade" id="signedNalogModal{{ $row->id }}" tabindex="-1" aria-hidden="true">
+                    <div class="modal-dialog">
+                        <div class="modal-content">
+                            <div class="modal-header">
+                                <h5 class="modal-title">Upload potpisanog naloga {{ $row->nalog }}</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                            </div>
+                            <form method="POST" action="{{ route('nabavke.nalog.signed.store', $row->id) }}" enctype="multipart/form-data">
+                                @csrf
+                                <div class="modal-body">
+                                    <div class="mb-2">
+                                        <label class="form-label">Fajl (PDF/JPG/PNG)</label>
+                                        <input type="file" name="fajl" class="form-control" required>
+                                        @if($row->signed_uploaded_at)
+                                            <div class="form-text">Poslednji upload: {{ optional($row->signed_uploaded_at)->format('d.m.Y H:i') }}</div>
+                                        @endif
+                                    </div>
+                                </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
+                                    <button type="submit" class="btn btn-primary">Upload</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
                 <!-- Racun modal -->
                 <div class="modal fade" id="racunModal{{ $row->id }}" tabindex="-1" aria-hidden="true">
                     <div class="modal-dialog">

@@ -20,12 +20,16 @@ class Nalog extends Model
         'dokument',
         'naziv_konta',
         'opis',
+        'signed_filename',
+        'signed_google_file_id',
+        'signed_uploaded_at',
         'status',
         'created_by',
     ];
 
     protected $casts = [
         'datum_naloga' => 'date',
+        'signed_uploaded_at' => 'datetime',
     ];
 
     public function racuni()

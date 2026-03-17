@@ -260,6 +260,8 @@ Route::middleware('auth')->group(function () {
 
     Route::post('nabavke/nalog/{nalog}/otpremnica', [HttpNabavkeController::class, 'storeOtpremnica'])
         ->name('nabavke.nalog.otpremnica.store');
+    Route::post('nabavke/nalog/{nalog}/signed', [HttpNabavkeController::class, 'storeSignedNalog'])
+        ->name('nabavke.nalog.signed.store');
     Route::post('nabavke/otpremnica/{otpremnica}/replace', [HttpNabavkeController::class, 'replaceOtpremnica'])
         ->name('nabavke.otpremnica.replace');
     Route::delete('nabavke/otpremnica/{otpremnica}', [HttpNabavkeController::class, 'destroyOtpremnica'])
