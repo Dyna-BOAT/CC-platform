@@ -185,7 +185,9 @@ class AnalizaPonudaController extends Controller
     {
         $ponuda = ListaPonuda::findOrFail($ponudaId);
 
-        $ponuda->grupa_radova_id = $request->input('grupa_radova_id') ?: null;
+        $grupeIds = array_filter((array) $request->input('grupe_radova_ids', []), fn($v) => !empty($v));
+        // backward-compatible single grupa_radova_id (first)
+        $ponuda->grupa_radova_id = $grupeIds[0] ?? ($request->input('grupa_radova_id') ?: null);
         $ponuda->save();
 
         $vrstaIds = array_filter($request->input('vrsta_radova_ids', []), fn($v) => !empty($v));
@@ -193,6 +195,10 @@ class AnalizaPonudaController extends Controller
 
         $pozicijaIds = array_filter($request->input('pozicija_radova_ids', []), fn($v) => !empty($v));
         $ponuda->pozicijaRadova()->sync($pozicijaIds);
+
+        if (method_exists($ponuda, 'grupeRadova')) {
+            $ponuda->grupeRadova()->sync($grupeIds);
+        }
 
         return back()->with('success', 'Kategorije radova ažurirane za ponudu.');
     }
