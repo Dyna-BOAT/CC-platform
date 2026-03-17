@@ -24,10 +24,33 @@ class PretragaPonudaController extends Controller
             });
         }
 
-        if ($request->filled('grupa')) {
+        // Prefer ID filters (from JS autocomplete) over text filters
+        if ($request->filled('grupa_radova_id')) {
+            $gid = $request->input('grupa_radova_id');
+            $query->where(function ($qq) use ($gid) {
+                $qq->where('grupa_radova_id', $gid)
+                    ->orWhereHas('grupeRadova', function ($q) use ($gid) {
+                        $q->where('grupa_radovas.id', $gid);
+                    });
+            });
+        } elseif ($request->filled('grupa')) {
             $query->whereHas('grupaRadova', function ($q) use ($request) {
                 $q->where('naziv', 'like', '%' . $request->grupa . '%')
                     ->orWhere('sifra', 'like', '%' . $request->grupa . '%');
+            });
+        }
+
+        if ($request->filled('vrsta_radova_id')) {
+            $vid = $request->input('vrsta_radova_id');
+            $query->whereHas('vrstaRadova', function ($q) use ($vid) {
+                $q->where('vrsta_radovas.id', $vid);
+            });
+        }
+
+        if ($request->filled('pozicija_radova_id')) {
+            $pid = $request->input('pozicija_radova_id');
+            $query->whereHas('pozicijaRadova', function ($q) use ($pid) {
+                $q->where('pozicija_radovas.id', $pid);
             });
         }
 

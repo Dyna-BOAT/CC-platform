@@ -30,7 +30,21 @@
         <div class="position-relative">
             <input type="text" name="partner" class="form-control form-control-sm ponudjacSearch" placeholder="Pretraži po partneru" value="{{ request('partner') }}" autocomplete="off">
         </div>
-        <input type="text" name="grupa" class="form-control form-control-sm" placeholder="Pretraži po grupi radova" value="{{ request('grupa') }}">
+        <div class="position-relative">
+            <input type="text" id="grupaRadovaSearchLista" class="form-control form-control-sm" placeholder="Grupa radova" autocomplete="off" value="{{ request('grupa') }}">
+            <ul id="grupaRadovaResultsLista" class="list-group position-absolute mt-1 w-100"></ul>
+            <input type="hidden" name="grupa_radova_id" id="grupaRadovaIdLista" value="{{ request('grupa_radova_id') }}">
+        </div>
+        <div class="position-relative">
+            <input type="text" id="vrstaRadovaSearchLista" class="form-control form-control-sm" placeholder="Vrsta radova" autocomplete="off" value="{{ request('vrsta') }}" disabled>
+            <ul id="vrstaRadovaResultsLista" class="list-group position-absolute mt-1 w-100"></ul>
+            <input type="hidden" name="vrsta_radova_id" id="vrstaRadovaIdLista" value="{{ request('vrsta_radova_id') }}">
+        </div>
+        <div class="position-relative">
+            <input type="text" id="pozicijaRadovaSearchLista" class="form-control form-control-sm" placeholder="Pozicija radova" autocomplete="off" value="{{ request('pozicija') }}" disabled>
+            <ul id="pozicijaRadovaResultsLista" class="list-group position-absolute mt-1 w-100"></ul>
+            <input type="hidden" name="pozicija_radova_id" id="pozicijaRadovaIdLista" value="{{ request('pozicija_radova_id') }}">
+        </div>
         <select name="status" class="form-control form-control-sm">
             <option value="">Svi statusi</option>
             <option value="prihvacen" {{ request('status') == 'prihvacen' ? 'selected' : '' }}>Prihvaćen</option>
@@ -392,6 +406,151 @@
             var existing = el.parentElement.querySelector('.autocomplete-dropdown');
             if (existing) existing.remove();
         }
+    });
+</script>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Autocomplete za kategorije radova (reuse /ajax/*)
+        var grupaInput = document.getElementById('grupaRadovaSearchLista');
+        var grupaResults = document.getElementById('grupaRadovaResultsLista');
+        var grupaHidden = document.getElementById('grupaRadovaIdLista');
+
+        var vrstaInput = document.getElementById('vrstaRadovaSearchLista');
+        var vrstaResults = document.getElementById('vrstaRadovaResultsLista');
+        var vrstaHidden = document.getElementById('vrstaRadovaIdLista');
+
+        var pozInput = document.getElementById('pozicijaRadovaSearchLista');
+        var pozResults = document.getElementById('pozicijaRadovaResultsLista');
+        var pozHidden = document.getElementById('pozicijaRadovaIdLista');
+
+        if (!grupaInput || !grupaResults) return;
+
+        var grupaTimeout = null;
+        var vrstaTimeout = null;
+        var pozTimeout = null;
+
+        function clearDependent() {
+            vrstaInput.value = '';
+            vrstaHidden.value = '';
+            vrstaResults.innerHTML = '';
+            vrstaInput.disabled = true;
+
+            pozInput.value = '';
+            pozHidden.value = '';
+            pozResults.innerHTML = '';
+            pozInput.disabled = true;
+        }
+
+        grupaInput.addEventListener('input', function() {
+            var q = this.value.trim();
+            grupaHidden.value = '';
+            clearDependent();
+            clearTimeout(grupaTimeout);
+            grupaResults.innerHTML = '';
+            if (q.length < 1) return;
+
+            grupaTimeout = setTimeout(function() {
+                fetch('/ajax/search-grupa?q=' + encodeURIComponent(q))
+                    .then(function(r) { return r.json(); })
+                    .then(function(data) {
+                        grupaResults.innerHTML = '';
+                        if (!data || !data.length) {
+                            grupaResults.innerHTML = '<li class="list-group-item">Nema rezultata</li>';
+                            return;
+                        }
+                        data.forEach(function(g) {
+                            var li = document.createElement('li');
+                            li.className = 'list-group-item list-group-item-action';
+                            li.textContent = (g.sifra ? (g.sifra + ' - ') : '') + g.naziv;
+                            li.dataset.id = g.id;
+                            li.addEventListener('click', function() {
+                                grupaInput.value = li.textContent;
+                                grupaHidden.value = String(g.id);
+                                grupaResults.innerHTML = '';
+                                vrstaInput.disabled = false;
+                            });
+                            grupaResults.appendChild(li);
+                        });
+                    });
+            }, 250);
+        });
+
+        vrstaInput.addEventListener('input', function() {
+            var q = this.value.trim();
+            vrstaHidden.value = '';
+            pozInput.value = '';
+            pozHidden.value = '';
+            pozResults.innerHTML = '';
+            pozInput.disabled = true;
+            clearTimeout(vrstaTimeout);
+            vrstaResults.innerHTML = '';
+            if (!grupaHidden.value || q.length < 1) return;
+
+            var grupaId = grupaHidden.value;
+            vrstaTimeout = setTimeout(function() {
+                fetch('/ajax/vrste-radova/' + encodeURIComponent(grupaId) + '?q=' + encodeURIComponent(q))
+                    .then(function(r) { return r.json(); })
+                    .then(function(data) {
+                        vrstaResults.innerHTML = '';
+                        if (!data || !data.length) {
+                            vrstaResults.innerHTML = '<li class="list-group-item">Nema rezultata</li>';
+                            return;
+                        }
+                        data.forEach(function(v) {
+                            var li = document.createElement('li');
+                            li.className = 'list-group-item list-group-item-action';
+                            li.textContent = (v.sifra ? (v.sifra + ' - ') : '') + v.naziv;
+                            li.dataset.id = v.id;
+                            li.addEventListener('click', function() {
+                                vrstaInput.value = li.textContent;
+                                vrstaHidden.value = String(v.id);
+                                vrstaResults.innerHTML = '';
+                                pozInput.disabled = false;
+                            });
+                            vrstaResults.appendChild(li);
+                        });
+                    });
+            }, 250);
+        });
+
+        pozInput.addEventListener('input', function() {
+            var q = this.value.trim();
+            pozHidden.value = '';
+            clearTimeout(pozTimeout);
+            pozResults.innerHTML = '';
+            if (!vrstaHidden.value || q.length < 1) return;
+
+            var vrstaId = vrstaHidden.value;
+            pozTimeout = setTimeout(function() {
+                fetch('/ajax/pozicije-radova/' + encodeURIComponent(vrstaId) + '?q=' + encodeURIComponent(q))
+                    .then(function(r) { return r.json(); })
+                    .then(function(data) {
+                        pozResults.innerHTML = '';
+                        if (!data || !data.length) {
+                            pozResults.innerHTML = '<li class="list-group-item">Nema rezultata</li>';
+                            return;
+                        }
+                        data.forEach(function(p) {
+                            var li = document.createElement('li');
+                            li.className = 'list-group-item list-group-item-action';
+                            li.textContent = (p.sifra ? (p.sifra + ' - ') : '') + p.naziv;
+                            li.dataset.id = p.id;
+                            li.addEventListener('click', function() {
+                                pozInput.value = li.textContent;
+                                pozHidden.value = String(p.id);
+                                pozResults.innerHTML = '';
+                            });
+                            pozResults.appendChild(li);
+                        });
+                    });
+            }, 250);
+        });
+
+        document.addEventListener('click', function(e) {
+            if (!e.target.closest('#grupaRadovaSearchLista')) grupaResults.innerHTML = '';
+            if (!e.target.closest('#vrstaRadovaSearchLista')) vrstaResults.innerHTML = '';
+            if (!e.target.closest('#pozicijaRadovaSearchLista')) pozResults.innerHTML = '';
+        });
     });
 </script>
 <style>
