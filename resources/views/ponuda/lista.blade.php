@@ -330,7 +330,9 @@
         // Selektujemo sve modal-dialog elemente
         document.querySelectorAll('.modal-dialog').forEach(function(modal) {
             let isDragging = false;
-            let offsetX, offsetY;
+            let pendingDrag = false;
+            let offsetX = 0, offsetY = 0;
+            let startX = 0, startY = 0;
 
             const header = modal.querySelector('.modal-header');
             if (!header) return;
@@ -338,17 +340,32 @@
             header.style.cursor = 'move';
 
             header.addEventListener('mousedown', function(e) {
-                isDragging = false;
+                // Ne startuj drag ako je klik na interaktivni element (npr. X dugme)
+                if (e.target.closest('button, a, input, select, textarea, .btn-close')) return;
+
+                pendingDrag = true;
+                startX = e.clientX;
+                startY = e.clientY;
+
                 const rect = modal.getBoundingClientRect();
                 offsetX = e.clientX - rect.left;
                 offsetY = e.clientY - rect.top;
-                modal.style.position = 'absolute';
-                modal.style.margin = 0;
-                modal.style.maxWidth = '700px';
-                modal.style.minWidth = '700px';
             });
 
             document.addEventListener('mousemove', function(e) {
+                if (pendingDrag && !isDragging) {
+                    const dx = Math.abs(e.clientX - startX);
+                    const dy = Math.abs(e.clientY - startY);
+                    // tek kad se stvarno pomeri miš (drag), menjaj poziciju modala
+                    if (dx + dy < 4) return;
+
+                    isDragging = true;
+                    modal.style.position = 'absolute';
+                    modal.style.margin = 0;
+                    modal.style.maxWidth = '700px';
+                    modal.style.minWidth = '700px';
+                }
+
                 if (isDragging) {
                     modal.style.left = (e.clientX - offsetX) + 'px';
                     modal.style.top = (e.clientY - offsetY) + 'px';
@@ -357,6 +374,7 @@
 
             document.addEventListener('mouseup', function() {
                 isDragging = false;
+                pendingDrag = false;
             });
         });
     });
