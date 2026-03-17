@@ -491,6 +491,26 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 
+    // Localized number formatting ('.' thousands, ',' decimals) for inputs
+    function parseLocalizedToPlain(val) {
+        if (val === null || val === undefined) return '';
+        val = String(val).trim();
+        if (!val) return '';
+        // Remove non-breaking spaces
+        val = val.replace(/\u00A0/g, ' ');
+        // Remove thousands separators and convert decimal comma to dot
+        val = val.replace(/\./g, '').replace(/ /g, '').replace(/,/g, '.');
+        // Keep digits, dot and minus
+        val = val.replace(/[^0-9\.\-]/g, '');
+        return val;
+    }
+    function formatPlainToLocalized(val) {
+        if (val === null || val === undefined || val === '') return '';
+        var n = Number(parseLocalizedToPlain(val));
+        if (isNaN(n)) return String(val);
+        return n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
     // Izmena vrednosti radova
     var vrednostBaseUrl = '{{ url("ponude") }}';
     document.querySelectorAll('.btn-edit-vrednost').forEach(function(btn) {
@@ -501,12 +521,26 @@ document.addEventListener('DOMContentLoaded', function() {
 
             var form = document.getElementById('formEditVrednost');
             form.action = vrednostBaseUrl + '/' + ponudaId + '/vrednost';
-            document.getElementById('editVrednostInput').value = vrednost;
+            var input = document.getElementById('editVrednostInput');
+            input.value = vrednost;
+            if (input.value && input.value !== '') input.value = formatPlainToLocalized(input.value);
 
             var modal = new bootstrap.Modal(document.getElementById('editVrednostModal'));
             modal.show();
         });
     });
+
+    // Apply localized-number behavior for vrednost input
+    var vredInput = document.getElementById('editVrednostInput');
+    if (vredInput) {
+        vredInput.classList.add('localized-number');
+        vredInput.addEventListener('focus', function() {
+            this.value = parseLocalizedToPlain(this.value);
+        });
+        vredInput.addEventListener('blur', function() {
+            this.value = formatPlainToLocalized(this.value);
+        });
+    }
 
     // Checkbox UI, ali single-select ponašanje (kao radio)
     document.querySelectorAll('form').forEach(function(form) {
