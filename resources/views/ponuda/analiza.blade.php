@@ -129,7 +129,7 @@
                                         </div>
 
                                         <div class="d-flex align-items-center gap-2">
-                                            <input type="radio" class="form-check-input odobrena-checkbox"
+                                            <input type="checkbox" class="form-check-input odobrena-checkbox"
                                                 name="odobrena_document" value="{{ $doc->id }}"
                                                 {{ $currentOdobrena == $doc->id ? 'checked' : '' }}
                                                 id="odobrena_{{ $doc->id }}">
@@ -456,6 +456,20 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 
+    // Checkbox UI, ali single-select ponašanje (kao radio)
+    document.querySelectorAll('form').forEach(function(form) {
+        var checks = form.querySelectorAll('.odobrena-checkbox');
+        if (!checks.length) return;
+        checks.forEach(function(ch) {
+            ch.addEventListener('change', function() {
+                if (!this.checked) return;
+                checks.forEach(function(other) {
+                    if (other !== ch) other.checked = false;
+                });
+            });
+        });
+    });
+
     var katBaseUrl = '{{ url("analiza-ponuda/update-kategorije") }}';
 
     document.querySelectorAll('.btn-edit-kategorije').forEach(function(btn) {
@@ -696,8 +710,8 @@ document.addEventListener('DOMContentLoaded', function() {
         if (!e.target.closest('#katPozicijaSearch')) katPozResults.innerHTML = '';
     });
 
-    // reset when modal opens
-    document.getElementById('editKategorijeModal').addEventListener('show.bs.modal', function() {
+    // reset after modal closes (so "edit" can prefill existing categories)
+    document.getElementById('editKategorijeModal').addEventListener('hidden.bs.modal', function() {
         katState.selectedGrupe = [];
         katState.selectedVrste = [];
         katState.selectedPozicije = [];
