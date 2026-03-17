@@ -13,11 +13,14 @@ class PretragaPonudaController extends Controller
     public function pretrazi(Request $request, $tenderID)
     {
         $query = ListaPonuda::where('tender_id', $tenderID)
-            ->with('project', 'poslovniPartner', 'user', 'planUgovaranja', 'grupaRadova');
+            ->with('project', 'poslovniPartner', 'user', 'planUgovaranja', 'grupaRadova', 'grupeRadova');
 
         if ($request->filled('partner')) {
-            $query->whereHas('poslovniPartner', function ($q) use ($request) {
-                $q->where('naziv', 'like', '%' . $request->partner . '%');
+            $term = $request->partner;
+            $query->where(function ($qq) use ($term) {
+                $qq->whereHas('poslovniPartner', function ($q) use ($term) {
+                    $q->where('naziv', 'like', '%' . $term . '%');
+                })->orWhere('naziv_ponudjaca', 'like', '%' . $term . '%');
             });
         }
 

@@ -490,8 +490,7 @@ Route::post('/ponude/{ponuda}/delete', [ListaPonudaController::class, 'destroy']
 Route::get('/lista-upita-ponuda/{tender}', [ListaPonudaController::class, 'show'])->name('lista-upita-ponuda');
 
 Route::post('lista-ponuda', [ListaPonudaController::class, 'store'])->name('lista-ponuda.store');
-Route::post('lista-ponuda/{tender}', [PretragaPonudaController::class, 'pretrazi'])->name('pretraga.ponuda');
-// Route::get('lista-ponuda/{tender}', [PretragaPonudaController::class, 'pretrazi'])->name('pretraga.ponuda');
+Route::match(['get', 'post'], 'lista-ponuda/{tender}', [PretragaPonudaController::class, 'pretrazi'])->name('pretraga.ponuda');
 
 Route::get('posalji-upit/{tender}', [ListaPonudaController::class, 'sendUpitPage'])->name('sendUpitPage');
 Route::put('ponude/update/{ponuda}', [ListaPonudaController::class, 'store'])->name('ponude.update');
