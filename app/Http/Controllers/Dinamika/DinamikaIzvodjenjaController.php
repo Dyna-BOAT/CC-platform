@@ -345,12 +345,14 @@ class DinamikaIzvodjenjaController extends Controller
         $stavke = DinamikaIzvodjenja::where('project_id', $projectId)
             ->where('verzija_br', $currentVersion)
             ->get();
-
+        $now = now();
+        $userId = auth()->id();
+        $rows = [];
         foreach ($stavke as $stavka) {
-            DinamikaIzvodjenja::create([
+            $rows[] = [
                 'project_id' => $stavka->project_id,
                 'tender_id' => $stavka->tender_id ?: null,
-                'user_id' => auth()->id(),
+                'user_id' => $userId,
                 'sifra_ugovaranja' => $stavka->sifra_ugovaranja,
                 'plan_ugovaranja_id' => $stavka->plan_ugovaranja_id,
                 'grupa_radova_id' => $stavka->grupa_radova_id,
@@ -368,7 +370,13 @@ class DinamikaIzvodjenjaController extends Controller
                 'verzija_br' => $newVersion,
                 'status_verzije' => 'draft',
                 'tip_verzije' => 'manual',
-            ]);
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+        }
+        // Bulk insert for speed (avoid 1 insert per row)
+        foreach (array_chunk($rows, 500) as $chunk) {
+            DinamikaIzvodjenja::insert($chunk);
         }
 
         // Update plan ugovaranja if requested
