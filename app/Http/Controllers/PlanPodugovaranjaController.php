@@ -390,7 +390,10 @@ class PlanPodugovaranjaController extends Controller
                     'grupa_radova_id' => $first->grupa_radova_id,
                     'vrsta_radova_id' => $first->vrsta_radova_id,
                     'pozicija_radova_id' => $first->pozicija_radova_id,
-                    'podpozicija_radova_id' => $first->podpozicija_radova_id,
+                    // podpozicija je opcionalna kolona (ne postoji u svim bazama)
+                    ...(Schema::hasColumn('plan_ugovaranjas', 'podpozicija_radova_id')
+                        ? ['podpozicija_radova_id' => $first->podpozicija_radova_id]
+                        : []),
 
                     // datumi agregirano iz izbora
                     'pocetak_ir' => $dinamike->min('pocetak_ir'),
@@ -526,7 +529,9 @@ class PlanPodugovaranjaController extends Controller
             if (empty($plan->grupa_radova_id)) $plan->grupa_radova_id = $first->grupa_radova_id;
             if (empty($plan->vrsta_radova_id)) $plan->vrsta_radova_id = $first->vrsta_radova_id;
             if (empty($plan->pozicija_radova_id)) $plan->pozicija_radova_id = $first->pozicija_radova_id;
-            if (empty($plan->podpozicija_radova_id)) $plan->podpozicija_radova_id = $first->podpozicija_radova_id;
+            if (Schema::hasColumn('plan_ugovaranjas', 'podpozicija_radova_id') && empty($plan->podpozicija_radova_id)) {
+                $plan->podpozicija_radova_id = $first->podpozicija_radova_id;
+            }
 
             // ako plan ima odobrenu ponudu, status mora biti u toku ugovaranja
             if (!empty($plan->odobrena_document_id)) {
@@ -584,7 +589,9 @@ class PlanPodugovaranjaController extends Controller
                     if (empty($plan->grupa_radova_id)) $plan->grupa_radova_id = $first->grupa_radova_id;
                     if (empty($plan->vrsta_radova_id)) $plan->vrsta_radova_id = $first->vrsta_radova_id;
                     if (empty($plan->pozicija_radova_id)) $plan->pozicija_radova_id = $first->pozicija_radova_id;
-                    if (empty($plan->podpozicija_radova_id)) $plan->podpozicija_radova_id = $first->podpozicija_radova_id;
+                    if (Schema::hasColumn('plan_ugovaranjas', 'podpozicija_radova_id') && empty($plan->podpozicija_radova_id)) {
+                        $plan->podpozicija_radova_id = $first->podpozicija_radova_id;
+                    }
 
                     // status: ima odobrenu ponudu => u toku ugovaranja
                     $plan->status = 'u toku ugovaranja';
@@ -651,7 +658,9 @@ class PlanPodugovaranjaController extends Controller
                 if (empty($plan->grupa_radova_id)) $plan->grupa_radova_id = $first->grupa_radova_id;
                 if (empty($plan->vrsta_radova_id)) $plan->vrsta_radova_id = $first->vrsta_radova_id;
                 if (empty($plan->pozicija_radova_id)) $plan->pozicija_radova_id = $first->pozicija_radova_id;
-                if (empty($plan->podpozicija_radova_id)) $plan->podpozicija_radova_id = $first->podpozicija_radova_id;
+                    if (Schema::hasColumn('plan_ugovaranjas', 'podpozicija_radova_id') && empty($plan->podpozicija_radova_id)) {
+                        $plan->podpozicija_radova_id = $first->podpozicija_radova_id;
+                    }
             }
 
             // status: ima odobrenu ponudu => u toku ugovaranja

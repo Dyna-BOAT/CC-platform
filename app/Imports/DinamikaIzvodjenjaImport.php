@@ -12,6 +12,7 @@ use Carbon\Carbon;
 use Maatwebsite\Excel\Concerns\ToModel;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 
 class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
 {
@@ -242,6 +243,9 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
                 'sifra_ugovaranja' => $sifra_ugovaranja,
                 'verzija_dinamike_br' => $this->extra['verzija_br'] ?? 1,
             ];
+            if (Schema::hasColumn('plan_ugovaranjas', 'podpozicija_radova_id')) {
+                $planData['podpozicija_radova_id'] = $podpozicija_id;
+            }
 
             // Find existing plan by project + sifra_ugovaranja + napomene (one row -> one plan)
             $normalizedNap = $napomene ? trim((string)$napomene) : '';
@@ -336,7 +340,6 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
                 'grupa_radova_id' => $grupa_id,
                 'vrsta_radova_id' => $vrsta_id,
                 'pozicija_radova_id' => $pozicija_id,
-                'podpozicija_radova_id' => $podpozicija_id,
                 'opis' => $opisNorm,
                 'status' => 'planirano',
                 'potpisivanje_ugovora' => $potpisivanje_ugovora,
@@ -348,6 +351,9 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
                 'verzija_dinamike_br' => $verzija,
                 'napomene' => is_string(($row['napomene'] ?? null)) ? trim(preg_replace('/\s+/', ' ', (string)$row['napomene'])) : null,
             ];
+            if (Schema::hasColumn('plan_ugovaranjas', 'podpozicija_radova_id')) {
+                $planData['podpozicija_radova_id'] = $podpozicija_id;
+            }
 
             $planModel = $existing ? tap($existing)->update($planData) : PlanUgovaranja::create($planData);
             $planUgovaranjaId = $planModel->id;
