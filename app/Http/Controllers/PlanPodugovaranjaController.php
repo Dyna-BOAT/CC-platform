@@ -522,7 +522,7 @@ class PlanPodugovaranjaController extends Controller
     }
 
     /**
-     * Dodeli izabrane stavke dinamike POSTOJEĆOJ stavci plana (grupnoj ili običnoj).
+     * Sync stavke dinamike za POSTOJEĆU stavku plana (dodaj + ukloni).
      * Ne kreira novu stavku plana.
      */
     public function assignDinamikaToPlan(Request $request, $projectId)
@@ -549,30 +549,56 @@ class PlanPodugovaranjaController extends Controller
         }
 
         DB::transaction(function () use ($plan, $dinamike) {
-            $first = $dinamike->first();
+            $desiredIds = $dinamike->pluck('id')->all();
+            $currentlyAssignedIds = DinamikaIzvodjenja::where('project_id', $plan->project_id)
+                ->where('plan_ugovaranja_id', $plan->id)
+                ->pluck('id')
+                ->all();
 
-            // dodeli na plan
-            DinamikaIzvodjenja::where('project_id', $plan->project_id)
-                ->whereIn('id', $dinamike->pluck('id')->all())
-                ->update([
-                    'plan_ugovaranja_id' => $plan->id,
-                    'odobrena_lista_ponuda_id' => $plan->odobrena_lista_ponuda_id,
-                ]);
+            $toAdd = array_values(array_diff($desiredIds, $currentlyAssignedIds));
+            $toRemove = array_values(array_diff($currentlyAssignedIds, $desiredIds));
+
+            if (!empty($toAdd)) {
+                DinamikaIzvodjenja::where('project_id', $plan->project_id)
+                    ->whereIn('id', $toAdd)
+                    ->update([
+                        'plan_ugovaranja_id' => $plan->id,
+                        'odobrena_lista_ponuda_id' => $plan->odobrena_lista_ponuda_id,
+                    ]);
+            }
+
+            if (!empty($toRemove)) {
+                // skidamo vezu sa plana (nemamo "prethodni plan" pa vraćamo na null)
+                DinamikaIzvodjenja::where('project_id', $plan->project_id)
+                    ->whereIn('id', $toRemove)
+                    ->update([
+                        'plan_ugovaranja_id' => null,
+                        'odobrena_lista_ponuda_id' => null,
+                    ]);
+            }
 
             // popuni kategorije na planu ako fale (prva izabrana dinamika)
-            if (empty($plan->grupa_radova_id)) $plan->grupa_radova_id = $first->grupa_radova_id;
-            if (empty($plan->vrsta_radova_id)) $plan->vrsta_radova_id = $first->vrsta_radova_id;
-            if (empty($plan->pozicija_radova_id)) $plan->pozicija_radova_id = $first->pozicija_radova_id;
-            if (Schema::hasColumn('plan_ugovaranjas', 'podpozicija_radova_id') && empty($plan->podpozicija_radova_id)) {
-                $plan->podpozicija_radova_id = $first->podpozicija_radova_id;
+            $first = $dinamike->first();
+            if ($first) {
+                if (empty($plan->grupa_radova_id)) $plan->grupa_radova_id = $first->grupa_radova_id;
+                if (empty($plan->vrsta_radova_id)) $plan->vrsta_radova_id = $first->vrsta_radova_id;
+                if (empty($plan->pozicija_radova_id)) $plan->pozicija_radova_id = $first->pozicija_radova_id;
+                if (Schema::hasColumn('plan_ugovaranjas', 'podpozicija_radova_id') && empty($plan->podpozicija_radova_id)) {
+                    $plan->podpozicija_radova_id = $first->podpozicija_radova_id;
+                }
             }
 
             // ako plan ima odobren dokument, dopuni kooperanta/vrednost/ponudu i status
             $this->fillPlanFromApprovedDocument($plan);
 
-            // refresh dates range if empty
-            if (empty($plan->pocetak_ir)) $plan->pocetak_ir = $dinamike->min('pocetak_ir');
-            if (empty($plan->kraj_ir)) $plan->kraj_ir = $dinamike->max('kraj_ir');
+            // refresh dates range based on assigned dinamika (if any)
+            $remaining = DinamikaIzvodjenja::where('project_id', $plan->project_id)
+                ->where('plan_ugovaranja_id', $plan->id)
+                ->get(['pocetak_ir', 'kraj_ir']);
+            if ($remaining->isNotEmpty()) {
+                $plan->pocetak_ir = $remaining->min('pocetak_ir');
+                $plan->kraj_ir = $remaining->max('kraj_ir');
+            }
 
             $plan->save();
         });

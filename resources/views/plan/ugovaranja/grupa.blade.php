@@ -263,12 +263,26 @@
             @if($odobrenaPonuda)
                 <div class="mt-2 small">
                     <span class="badge bg-success">Odobrena ponuda</span>
-                    {{ $odobrenaPonuda->poslovniPartner?->naziv ?? $odobrenaPonuda->naziv_ponudjaca ?? 'N/A' }}
-                    @if($odobrenaPonuda->vrednost_radova)
-                        — {{ number_format($odobrenaPonuda->vrednost_radova, 2, ',', '.') }}
+                    @php
+                        $kooperantNaziv = $item->kooperant
+                            ?? $odobrenaPonuda->poslovniPartner?->naziv
+                            ?? $odobrenaPonuda->naziv_ponudjaca
+                            ?? 'N/A';
+                        $kooperantId = $item->poslovni_partner_id ?? $odobrenaPonuda->poslovni_partner_id ?? null;
+                        $vred = $item->vrednost_radova ?? $odobrenaPonuda->vrednost_radova ?? null;
+                    @endphp
+                    {{ $kooperantNaziv }}
+                    @if($kooperantId)
+                        <span class="text-muted">(#{{ $kooperantId }})</span>
+                    @endif
+                    @if($vred)
+                        — {{ number_format($vred, 2, ',', '.') }}
                     @endif
                     @if($odobrenaDoc?->google_file_id)
-                        <a href="https://drive.google.com/file/d/{{ $odobrenaDoc->google_file_id }}/view" target="_blank" class="btn btn-sm btn-link p-0 ms-2">Dokument</a>
+                        <a href="https://drive.google.com/file/d/{{ $odobrenaDoc->google_file_id }}/view" target="_blank" class="btn btn-sm btn-link p-0 ms-2">Odobrena ponuda</a>
+                    @endif
+                    @if($odobrenaDoc?->saglasnost_google_file_id)
+                        <a href="https://drive.google.com/file/d/{{ $odobrenaDoc->saglasnost_google_file_id }}/view" target="_blank" class="btn btn-sm btn-link p-0 ms-2">Saglasnost</a>
                     @endif
                 </div>
             @endif

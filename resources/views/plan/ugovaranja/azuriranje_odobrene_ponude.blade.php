@@ -221,7 +221,7 @@
                     @endforeach
                 </div>
                 <p class="small text-muted mt-2" id="editPlanDinamikaCount">Izabrano: 0 stavki</p>
-                <p class="small text-muted mb-0">Napomena: već dodeljene stavke su čekirane i zaključane; ovde dodajete nove.</p>
+                <p class="small text-muted mb-0">Napomena: ovde možete i dodati i skinuti stavke sa plana. Čuvanje radi sync (ono što je čekirano ostaje na planu).</p>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Otkaži</button>
@@ -330,11 +330,7 @@ document.addEventListener('DOMContentLoaded', function(){
 
             document.querySelectorAll('.edit-plan-dinamika-cb').forEach(function(cb){
                 cb.disabled = false;
-                cb.checked = false;
-                if (assigned.indexOf(String(cb.value)) !== -1) {
-                    cb.checked = true;
-                    cb.disabled = true; // već dodeljeno - samo dodajemo nove
-                }
+                cb.checked = assigned.indexOf(String(cb.value)) !== -1;
             });
 
             document.querySelectorAll('.edit-plan-dinamika-row').forEach(function(r){ r.style.display = ''; });
