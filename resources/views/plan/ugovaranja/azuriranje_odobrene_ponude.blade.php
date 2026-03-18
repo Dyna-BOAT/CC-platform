@@ -56,9 +56,32 @@
                             <input type="text" id="dinamikaSearch" class="form-control form-control-sm mb-2" placeholder="Pretraži po šifri ili opisu..." />
                             <div style="max-height:320px; overflow:auto; border:1px solid #dee2e6; padding:8px; border-radius:6px;">
                                 @foreach($dinamikaStavke as $ds)
-                                    <div class="form-check dinamika-row" data-s="{{ strtolower($ds->sifra_ugovaranja ?? $ds->sifra ?? '') }}" data-o="{{ strtolower($ds->opis_radova ?? '') }}">
+                                    @php
+                                        $nap = trim((string) ($ds->napomene ?? ''));
+                                        $napToken = $nap !== '' ? trim(explode(',', $nap, 2)[0]) : '';
+                                    @endphp
+                                    <div class="form-check dinamika-row"
+                                         data-s="{{ strtolower($ds->sifra_ugovaranja ?? $ds->sifra ?? '') }}"
+                                         data-o="{{ strtolower($ds->opis_radova ?? '') }}"
+                                         data-n="{{ strtolower($napToken) }}">
                                         <input class="form-check-input dinamika-cb" type="checkbox" name="dinamika_ids[]" value="{{ $ds->id }}" id="d_{{ $ds->id }}">
-                                        <label class="form-check-label small" for="d_{{ $ds->id }}">{{ $ds->sifra_ugovaranja ?? $ds->sifra ?? '-' }} — {{ Str::limit($ds->opis_radova, 80) }}</label>
+                                        <label class="form-check-label small" for="d_{{ $ds->id }}">
+                                            @php
+                                                $kat = implode(' / ', array_filter([
+                                                    $ds->grupaRadova ? ($ds->grupaRadova->sifra . ' ' . $ds->grupaRadova->naziv) : null,
+                                                    $ds->vrstaRadova ? ($ds->vrstaRadova->sifra . ' ' . $ds->vrstaRadova->naziv) : null,
+                                                    $ds->pozicijaRadova ? ($ds->pozicijaRadova->sifra . ' ' . $ds->pozicijaRadova->naziv) : null,
+                                                    $ds->podpozicijaRadova ? ($ds->podpozicijaRadova->sifra . ' ' . $ds->podpozicijaRadova->naziv) : null,
+                                                ]));
+                                                $s = $ds->sifra ?? $ds->sifra_ugovaranja ?? ('ID ' . $ds->id);
+                                                $o = \Illuminate\Support\Str::limit((string) ($ds->opis_radova ?? ''), 80);
+                                            @endphp
+                                            {{ $kat ?: 'Bez kategorije' }} — <strong>{{ $s }}</strong>
+                                            @if($napToken)
+                                                <span class="badge bg-light text-dark border ms-1">{{ \Illuminate\Support\Str::limit($napToken, 30) }}</span>
+                                            @endif
+                                            @if($o) — {{ $o }} @endif
+                                        </label>
                                     </div>
                                 @endforeach
                             </div>
@@ -160,8 +183,8 @@ document.addEventListener('DOMContentLoaded', function(){
     document.getElementById('dinamikaSearch').addEventListener('input', function(){
         var q = this.value.trim().toLowerCase();
         document.querySelectorAll('.dinamika-row').forEach(function(r){
-            var s = (r.dataset.s || ''); var o = (r.dataset.o || '');
-            r.style.display = (!q || s.indexOf(q) !== -1 || o.indexOf(q) !== -1) ? '' : 'none';
+            var s = (r.dataset.s || ''); var o = (r.dataset.o || ''); var n = (r.dataset.n || '');
+            r.style.display = (!q || s.indexOf(q) !== -1 || o.indexOf(q) !== -1 || n.indexOf(q) !== -1) ? '' : 'none';
         });
     });
 

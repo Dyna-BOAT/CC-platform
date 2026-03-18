@@ -488,7 +488,7 @@ class PlanUgovaranjaController extends Controller
             $targetVerzija = $latestVersion && $latestVersion > 0 ? $latestVersion : null;
         }
 
-        $query = DinamikaIzvodjenja::with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova'])
+        $query = DinamikaIzvodjenja::with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'podpozicijaRadova'])
             ->where('project_id', $projectId)
             ->orderBy('pocetak_ir');
 
