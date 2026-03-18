@@ -287,9 +287,8 @@
                 </div>
             @endif
             @php
-                $dinamikePoslednja = $item->dinamike
-                    ? $item->dinamike->where('verzija_br', $item->verzija_dinamike_br)
-                    : collect();
+                // Prikaži sve stavke dinamike dodeljene ovoj stavci plana (bez filtera po verziji)
+                $dinamikePoslednja = $item->dinamike ? $item->dinamike->sortByDesc('verzija_br')->values() : collect();
                 $dinamikeUOdobrenoj = ($item->odobrena_lista_ponuda_id && $dinamikePoslednja->isNotEmpty())
                     ? $dinamikePoslednja->where('odobrena_lista_ponuda_id', $item->odobrena_lista_ponuda_id)
                     : collect();
@@ -348,9 +347,28 @@
                                 <td class="small">{{ $din->kraj_ir ? $din->kraj_ir->format('d.m.Y') : '-' }}</td>
                                 <td class="small">{{ $din->planirana_vrednost_radova ? number_format($din->planirana_vrednost_radova, 2, ',', '.') : '-' }}</td>
                                 <td class="small">
-                                    <span class="badge {{ $din->status_aktivnosti === 'aktivan' ? 'bg-success' : 'bg-secondary' }}">
-                                        {{ $din->status_aktivnosti ?? '-' }}
-                                    </span>
+                                    @php
+                                        $rawStatus = $din->status_aktivnosti;
+                                        // Ako je stavka plana "u toku ugovaranja", prikaz dinamike na tom planu treba da bude u skladu.
+                                        $effectiveStatus = ($item->status === 'u_toku_ugovaranja') ? 'u_toku' : ($rawStatus ?: null);
+
+                                        $label = '-';
+                                        if ($effectiveStatus === 'planirano') $label = 'Planirano';
+                                        elseif ($effectiveStatus === 'u_toku') $label = 'U toku';
+                                        elseif ($effectiveStatus === 'zavrseno') $label = 'Završeno';
+                                        elseif ($effectiveStatus === 'odlozeno') $label = 'Odloženo';
+                                        elseif ($effectiveStatus) $label = $effectiveStatus;
+
+                                        $badgeClass = 'bg-secondary';
+                                        if ($effectiveStatus === 'zavrseno') {
+                                            $badgeClass = 'bg-success';
+                                        } elseif ($effectiveStatus === 'u_toku') {
+                                            $badgeClass = 'bg-warning text-dark';
+                                        } elseif ($effectiveStatus === 'odlozeno') {
+                                            $badgeClass = 'bg-danger';
+                                        }
+                                    @endphp
+                                    <span class="badge {{ $badgeClass }}">{{ $label }}</span>
                                 </td>
                                 <td class="small">
                                     @if($item->odobrena_lista_ponuda_id && (int) $din->odobrena_lista_ponuda_id === (int) $item->odobrena_lista_ponuda_id)
