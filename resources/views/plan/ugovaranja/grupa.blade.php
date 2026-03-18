@@ -287,8 +287,14 @@
                 </div>
             @endif
             @php
-                // Prikaži sve stavke dinamike dodeljene ovoj stavci plana (bez filtera po verziji)
-                $dinamikePoslednja = $item->dinamike ? $item->dinamike->sortByDesc('verzija_br')->values() : collect();
+                // Jedna stavka po "logičkoj" stavci (kategorija + opis + napomena); ako postoji u više verzija, prikaži samo najnoviju.
+                $allDinamike = $item->dinamike ?: collect();
+                $dinamikePoslednja = $allDinamike->isEmpty() ? collect() : $allDinamike
+                    ->groupBy(function ($d) {
+                        return ($d->grupa_radova_id ?? '') . '|' . ($d->vrsta_radova_id ?? '') . '|' . ($d->pozicija_radova_id ?? '') . '|' . ($d->podpozicija_radova_id ?? '') . '|' . trim($d->opis_radova ?? '') . '|' . trim($d->napomene ?? '');
+                    })
+                    ->map(fn ($group) => $group->sortByDesc('verzija_br')->first())
+                    ->values();
                 $dinamikeUOdobrenoj = ($item->odobrena_lista_ponuda_id && $dinamikePoslednja->isNotEmpty())
                     ? $dinamikePoslednja->where('odobrena_lista_ponuda_id', $item->odobrena_lista_ponuda_id)
                     : collect();
@@ -316,6 +322,7 @@
                                 <th>Opis radova</th>
                                 <th>Kategorija</th>
                                 <th>Podpozicija</th>
+                                <th>Napomena</th>
                                 <th>Početak</th>
                                 <th>Kraj</th>
                                 <th>Vrednost</th>
@@ -343,6 +350,7 @@
                                     {{ $din->podpozicijaRadova->sifra }} {{ $din->podpozicijaRadova->naziv }}
                                     @else - @endif
                                 </td>
+                                <td class="small">{{ $din->napomene ? \Illuminate\Support\Str::limit($din->napomene, 80) : '-' }}</td>
                                 <td class="small">{{ $din->pocetak_ir ? $din->pocetak_ir->format('d.m.Y') : '-' }}</td>
                                 <td class="small">{{ $din->kraj_ir ? $din->kraj_ir->format('d.m.Y') : '-' }}</td>
                                 <td class="small">{{ $din->planirana_vrednost_radova ? number_format($din->planirana_vrednost_radova, 2, ',', '.') : '-' }}</td>
