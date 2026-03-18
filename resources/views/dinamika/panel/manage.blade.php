@@ -141,9 +141,22 @@
                 <div class="col-md-8 text-end">
                     @if($canEdit && $verzija > 0 && !$isDraft)
                     @if($dinamikaStavke->count() > 0)
-                    <button id="openNewVersionModalBtn" type="button" class="btn btn-sm btn-warning btn-outline-dark" data-bs-toggle="modal" data-bs-target="#newVersionModal">
-                        <i class="bi bi-files"></i> Kreiraj novu verziju
-                    </button>
+                    <form method="POST"
+                        action="{{ route('dinamika.createVersion', $project->id) }}"
+                        class="d-inline-flex align-items-center gap-2"
+                        onsubmit="return confirm('Da li želite da kreirate novu verziju dinamike na osnovu trenutne verzije {{ $verzija }}?');">
+                        @csrf
+                        <input type="hidden" name="current_version" value="{{ $verzija }}">
+                        <div class="form-check form-check-inline m-0">
+                            <input class="form-check-input" type="checkbox" name="update_plan_ugovaranja" id="updatePlanInline" value="1">
+                            <label class="form-check-label small" for="updatePlanInline">
+                                Ažuriraj Plan ugovaranja
+                            </label>
+                        </div>
+                        <button type="submit" class="btn btn-sm btn-warning btn-outline-dark">
+                            <i class="bi bi-files"></i> Kreiraj novu verziju
+                        </button>
+                    </form>
                     @endif
                     @endif
                     @if($dinamikaStavke->count() > 0)
@@ -474,72 +487,8 @@
 
 <!-- shared edit modal removed: using per-row server-rendered edit modals -->
 
-<!-- New Version Modal -->
-<div class="modal" id="newVersionModal" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered">
-        <form method="POST" action="{{ route('dinamika.createVersion', $project->id) }}">
-            @csrf
-            <input type="hidden" name="current_version" value="{{ $verzija }}">
-            <div class="modal-content">
-                <div class="modal-header bg-info text-white">
-                    <h5 class="modal-title">Kreiraj novu verziju</h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    <p>Da li želite da kreirate novu verziju dinamike na osnovu trenutne verzije <strong>{{ $verzija }}</strong>?</p>
-                    <p class="text-muted">Nova verzija će sadržati sve stavke iz trenutne verzije koje možete dalje uređivati.</p>
-                    <div class="alert alert-info">
-                        <i class="bi bi-info-circle"></i> Nova verzija će biti kreirana kao <strong>DRAFT</strong>. Moći ćete da vršite izmene i dodajete nove stavke. Kada završite, kliknite "Potvrdi verziju" da finalizujete izmene.
-                    </div>
-                    <div class="form-check mt-3">
-                        <input class="form-check-input" type="checkbox" name="update_plan_ugovaranja" id="updatePlanCheck" value="1">
-                        <label class="form-check-label" for="updatePlanCheck">
-                            <strong>Ažuriraj Plan Ugovaranja</strong> sa datumima i napomenama iz dinamike
-                        </label>
-                        <small class="d-block text-muted mt-1">Automatski će ažurirati pocetak_ir, kraj_ir i napomene u povezanim stavkama plana ugovaranja.</small>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Odustani</button>
-                    <button type="submit" class="btn btn-info">Kreiraj novu verziju</button>
-                </div>
-            </div>
-        </form>
-    </div>
-</div>
-
-<style>
-    /* Safety: ensure modal is above backdrop (some pages override stacking contexts) */
-    #newVersionModal { z-index: 20000; }
-    #newVersionModal .modal-dialog { z-index: 20001; }
-    .modal-backdrop { z-index: 19990; }
-</style>
-
 @push('scripts')
 <script>
-    // Ensure modal is attached to <body> to avoid stacking-context issues
-    document.addEventListener('DOMContentLoaded', function() {
-        const mv = document.getElementById('newVersionModal');
-        if (!mv) return;
-        mv.addEventListener('show.bs.modal', function() {
-            if (mv.parentElement !== document.body) {
-                document.body.appendChild(mv);
-            }
-        });
-
-        // Hard open fallback (when backdrop appears but modal doesn't)
-        const btn = document.getElementById('openNewVersionModalBtn');
-        if (btn) {
-            btn.addEventListener('click', function() {
-                try {
-                    bootstrap.Modal.getOrCreateInstance(mv, { backdrop: true, focus: true }).show();
-                } catch (e) {
-                    console.error('newVersionModal show failed', e);
-                }
-            });
-        }
-    });
-
     // Localized number helpers: format for display (thousands '.' and decimal ',')
     function parseLocalizedToPlain(val) {
         if (val === null || val === undefined) return '';
