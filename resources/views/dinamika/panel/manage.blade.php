@@ -475,7 +475,7 @@
 <!-- shared edit modal removed: using per-row server-rendered edit modals -->
 
 <!-- New Version Modal -->
-<div class="modal fade" id="newVersionModal" tabindex="-1">
+<div class="modal" id="newVersionModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered">
         <form method="POST" action="{{ route('dinamika.createVersion', $project->id) }}">
             @csrf
@@ -510,9 +510,9 @@
 
 <style>
     /* Safety: ensure modal is above backdrop (some pages override stacking contexts) */
-    #newVersionModal { z-index: 1055; }
-    #newVersionModal .modal-dialog { z-index: 1056; }
-    .modal-backdrop { z-index: 1050; }
+    #newVersionModal { z-index: 20000; }
+    #newVersionModal .modal-dialog { z-index: 20001; }
+    .modal-backdrop { z-index: 19990; }
 </style>
 
 @push('scripts')
