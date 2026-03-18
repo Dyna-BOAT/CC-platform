@@ -16,6 +16,40 @@ use Illuminate\Support\Facades\Schema;
 
 class PlanPodugovaranjaController extends Controller
 {
+    private function fillPlanFromApprovedDocument(PlanUgovaranja $plan): void
+    {
+        if (empty($plan->odobrena_document_id)) {
+            return;
+        }
+
+        $doc = PonudaDokument::with(['ponuda.poslovniPartner'])->find($plan->odobrena_document_id);
+        if (!$doc || !$doc->ponuda) {
+            return;
+        }
+
+        if (empty($plan->odobrena_lista_ponuda_id) && !empty($doc->lista_ponuda_id)) {
+            $plan->odobrena_lista_ponuda_id = $doc->lista_ponuda_id;
+        }
+
+        if (empty($plan->poslovni_partner_id) && !empty($doc->ponuda->poslovni_partner_id)) {
+            $plan->poslovni_partner_id = $doc->ponuda->poslovni_partner_id;
+        }
+
+        if ((float) ($plan->vrednost_radova ?? 0) <= 0 && !empty($doc->ponuda->vrednost_radova)) {
+            $plan->vrednost_radova = $doc->ponuda->vrednost_radova;
+        }
+
+        if (empty($plan->kooperant)) {
+            $plan->kooperant = $doc->ponuda->poslovniPartner?->naziv ?? $doc->ponuda->naziv_ponudjaca;
+        }
+
+        if (empty($plan->opis)) {
+            $plan->opis = $doc->filename ? ('Odobrena ponuda: ' . $doc->filename) : 'Odobrena ponuda';
+        }
+
+        // status: ima odobrenu ponudu => u toku ugovaranja
+        $plan->status = 'u toku ugovaranja';
+    }
     public function index(Request $request, $projectId)
     {
         $project = Project::findOrFail($projectId);
@@ -533,10 +567,8 @@ class PlanPodugovaranjaController extends Controller
                 $plan->podpozicija_radova_id = $first->podpozicija_radova_id;
             }
 
-            // ako plan ima odobrenu ponudu, status mora biti u toku ugovaranja
-            if (!empty($plan->odobrena_document_id)) {
-                $plan->status = 'u toku ugovaranja';
-            }
+            // ako plan ima odobren dokument, dopuni kooperanta/vrednost/ponudu i status
+            $this->fillPlanFromApprovedDocument($plan);
 
             // refresh dates range if empty
             if (empty($plan->pocetak_ir)) $plan->pocetak_ir = $dinamike->min('pocetak_ir');
@@ -593,8 +625,8 @@ class PlanPodugovaranjaController extends Controller
                         $plan->podpozicija_radova_id = $first->podpozicija_radova_id;
                     }
 
-                    // status: ima odobrenu ponudu => u toku ugovaranja
-                    $plan->status = 'u toku ugovaranja';
+                    // dopuni podatke o odobrenoj ponudi (ako postoje) i status
+                    $this->fillPlanFromApprovedDocument($plan);
                     $plan->save();
                 }
             }
