@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Kategorije\GrupaRadova;
 use App\Models\Kategorije\PozicijaRadova;
 use App\Models\Kategorije\VrstaRadova;
+use App\Models\ListaPonuda;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\Log;
@@ -84,6 +85,11 @@ class PlanUgovaranja extends Model
     public function odobrenaPonuda()
     {
         return $this->belongsTo(PonudaDokument::class, 'odobrena_document_id');
+    }
+
+    public function odobrenaListaPonuda()
+    {
+        return $this->belongsTo(ListaPonuda::class, 'odobrena_lista_ponuda_id');
     }
     public function grupaRadova()
     {
@@ -193,44 +199,17 @@ class PlanUgovaranja extends Model
     }
 
     /**
-     * Create a PlanUgovaranja only when `sifra_ugovaranja` is present.
-     * Returns the created model or null when creation was skipped.
+     * Backward-compatible helper (historically required `sifra_ugovaranja`).
+     * `sifra_ugovaranja` is now optional; Plan stavke se kreiraju i bez nje.
      */
-    public static function createIfHasSifra(array $data): ?self
+    public static function createIfHasSifra(array $data): self
     {
-        $sifra = isset($data['sifra_ugovaranja']) ? trim((string)$data['sifra_ugovaranja']) : '';
-        if ($sifra === '') {
-            Log::info('PlanUgovaranja::createIfHasSifra skipped - missing sifra_ugovaranja', [
-                'data_preview' => array_slice($data, 0, 10)
-            ]);
-            return null;
-        }
-
         $model = self::create($data);
-        if ($model) {
-            Log::info('PlanUgovaranja created via createIfHasSifra', [
-                'id' => $model->id,
-                'project_id' => $model->project_id,
-                'sifra_ugovaranja' => $model->sifra_ugovaranja,
-            ]);
-        }
+        Log::info('PlanUgovaranja created', [
+            'id' => $model->id,
+            'project_id' => $model->project_id,
+            'sifra_ugovaranja' => $model->sifra_ugovaranja,
+        ]);
         return $model;
-    }
-
-    protected static function booted()
-    {
-        parent::booted();
-
-        static::creating(function ($model) {
-            $sifra = isset($model->sifra_ugovaranja) ? trim((string)$model->sifra_ugovaranja) : '';
-            if ($sifra === '') {
-                Log::warning('Prevented PlanUgovaranja creation without sifra_ugovaranja', [
-                    'project_id' => $model->project_id ?? null,
-                    'attributes' => array_slice($model->getAttributes(), 0, 10),
-                ]);
-                return false; // cancel create
-            }
-            return true;
-        });
     }
 }

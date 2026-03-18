@@ -317,6 +317,42 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
             if ($foundPlan) $planUgovaranjaId = $foundPlan->id;
         }
 
+        // NEW RULE: svaka stavka iz Dinamike mora imati Plan stavku (i bez sifra_ugovaranja).
+        // Ako nemamo plan iz sifra_ugovaranja, pokušaj da nađeš/kreiraš 1:1 plan po sifri stavke.
+        if (!$planUgovaranjaId && $sifra_present) {
+            $verzija = (int) ($this->extra['verzija_br'] ?? 1);
+            $opisAkt = $row['opis_aktivnosti'] ?? null;
+            $opisNorm = is_string($opisAkt) ? trim(preg_replace('/\s+/', ' ', $opisAkt)) : null;
+
+            $existing = PlanUgovaranja::where('project_id', $this->extra['project_id'] ?? null)
+                ->where('verzija_dinamike_br', $verzija)
+                ->where('sifra', $row['sifra'] ?? null)
+                ->when($opisNorm !== null, fn($q) => $q->whereRaw("TRIM(IFNULL(opis, '')) = ?", [$opisNorm]))
+                ->first();
+
+            $planData = [
+                'project_id' => $this->extra['project_id'] ?? null,
+                'user_id' => $this->extra['user_id'] ?? null,
+                'grupa_radova_id' => $grupa_id,
+                'vrsta_radova_id' => $vrsta_id,
+                'pozicija_radova_id' => $pozicija_id,
+                'podpozicija_radova_id' => $podpozicija_id,
+                'opis' => $opisNorm,
+                'status' => 'planirano',
+                'potpisivanje_ugovora' => $potpisivanje_ugovora,
+                'pocetak_ir' => $pocetak_ir,
+                'kraj_ir' => $kraj_ir,
+                'vrednost_radova' => $price,
+                'sifra' => $row['sifra'] ?? null,
+                'sifra_ugovaranja' => $sifra_ugovaranja,
+                'verzija_dinamike_br' => $verzija,
+                'napomene' => is_string(($row['napomene'] ?? null)) ? trim(preg_replace('/\s+/', ' ', (string)$row['napomene'])) : null,
+            ];
+
+            $planModel = $existing ? tap($existing)->update($planData) : PlanUgovaranja::create($planData);
+            $planUgovaranjaId = $planModel->id;
+        }
+
         // Only create Dinamika if row has 'sifra' (user requirement)
         if (!$sifra_present) {
             if (!$pocetak_ir && !$kraj_ir) {

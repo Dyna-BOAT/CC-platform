@@ -8,6 +8,7 @@ use App\Models\UgovorPodizvodjac;
 use App\Models\AnexUgovorPodizvodjac;
 use App\Models\PlanUgovaranjaFile;
 use App\Models\DinamikaIzvodjenja;
+use App\Models\PonudaDokument;
 use App\Models\Project;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\DB;
@@ -278,37 +279,130 @@ class PlanPodugovaranjaController extends Controller
     {
         $project = Project::findOrFail($projectId);
         $planIds = PlanUgovaranja::where('project_id', $projectId)->pluck('id')->all();
-        $planStavke = PlanUgovaranja::where('project_id', $projectId)->with('grupaRadova')->orderBy('sifra_ugovaranja')->get();
         $dinamikaStavke = \App\Http\Controllers\PlanUgovaranjaController::fetchDinamikaForProject($projectId);
 
-        $odobrenaFiles = PlanUgovaranjaFile::where('type', 'odobrena_ponuda')
-            ->whereIn('plan_ugovaranja_id', $planIds)
-            ->with('plan:id,project_id,sifra_ugovaranja')
-            ->orderBy('id', 'desc')
+        // Odobrene ponude koje imaju saglasnost (biraju se na analiza-ponuda)
+        $odobrenePonudeSaSaglasnoscu = PonudaDokument::where('approved', true)
+            ->whereNotNull('saglasnost_google_file_id')
+            ->whereHas('ponuda', fn ($q) => $q->where('project_id', $projectId))
+            ->with(['ponuda.poslovniPartner'])
+            ->orderByDesc('id')
             ->get();
 
-        $linkedDinamikaByFile = [];
-        $linkedDinamikaDetailsByFile = [];
-        foreach ($odobrenaFiles as $of) {
-            $linkedDinamikaByFile[$of->id] = [];
-            $linkedDinamikaDetailsByFile[$of->id] = collect();
-        }
-        if (Schema::hasTable('odobrena_ponuda_dinamika')) {
-            foreach ($odobrenaFiles as $of) {
-                $ids = DB::table('odobrena_ponuda_dinamika')
-                    ->where('plan_ugovaranja_file_id', $of->id)
-                    ->pluck('dinamika_stavka_id')
-                    ->all();
-                $linkedDinamikaByFile[$of->id] = $ids;
-                $linkedDinamikaDetailsByFile[$of->id] = !empty($ids)
-                    ? DinamikaIzvodjenja::whereIn('id', $ids)->get(['id', 'sifra_ugovaranja', 'sifra', 'opis_radova'])
-                    : collect();
-            }
-        }
+        // Postojeća grupisanja: plan stavke koje imaju odobren dokument (odobrena_document_id)
+        $grupisaneStavkePlana = PlanUgovaranja::where('project_id', $projectId)
+            ->whereNotNull('odobrena_document_id')
+            ->with(['odobrenaPonuda', 'odobrenaListaPonuda.poslovniPartner', 'dinamike'])
+            ->orderByDesc('id')
+            ->get();
 
         return view('plan.ugovaranja.azuriranje_odobrene_ponude', compact(
-            'project', 'planStavke', 'dinamikaStavke', 'odobrenaFiles', 'linkedDinamikaByFile', 'linkedDinamikaDetailsByFile'
+            'project',
+            'dinamikaStavke',
+            'odobrenePonudeSaSaglasnoscu',
+            'grupisaneStavkePlana'
         ));
+    }
+
+    /**
+     * Upari odobrenu ponudu (PonudaDokument sa saglasnošću) sa izabranim stavkama dinamike.
+     * Kreira novu stavku plana (status u toku ugovaranja) i prebacuje izabrane dinamika stavke pod nju.
+     * Stare 1:1 plan stavke (planirano) bez dinamike se soft-delete.
+     */
+    public function linkOdobrenaPonudaToDinamika(Request $request, $projectId)
+    {
+        $request->validate([
+            'ponuda_dokument_id' => 'required|integer|exists:ponuda_dokuments,id',
+            'dinamika_ids' => 'required|array|min:1',
+            'dinamika_ids.*' => 'integer|exists:dinamika_izvodjenjas,id',
+        ]);
+
+        $project = Project::findOrFail($projectId);
+
+        $doc = PonudaDokument::where('id', (int) $request->ponuda_dokument_id)
+            ->where('approved', true)
+            ->whereNotNull('saglasnost_google_file_id')
+            ->with(['ponuda.poslovniPartner'])
+            ->firstOrFail();
+
+        if (!$doc->ponuda || (int) $doc->ponuda->project_id !== (int) $projectId) {
+            return response()->json(['error' => 'Ponuda nije u ovom projektu.'], 403);
+        }
+
+        $dinamikaIds = array_values(array_unique(array_map('intval', (array) $request->input('dinamika_ids', []))));
+
+        $dinamike = DinamikaIzvodjenja::where('project_id', $projectId)
+            ->whereIn('id', $dinamikaIds)
+            ->orderBy('id')
+            ->get();
+
+        if ($dinamike->isEmpty()) {
+            return response()->json(['error' => 'Nema stavki dinamike.'], 422);
+        }
+
+        $listaPonudaId = (int) ($doc->lista_ponuda_id ?? 0);
+        $oldPlanIds = $dinamike->pluck('plan_ugovaranja_id')->filter()->unique()->values()->all();
+
+        $newPlanId = null;
+
+        DB::transaction(function () use ($project, $doc, $dinamike, $oldPlanIds, $listaPonudaId, &$newPlanId) {
+            $first = $dinamike->first();
+
+            $verzija = (int) ($dinamike->max('verzija_br') ?? 1);
+
+            $plan = PlanUgovaranja::create([
+                'project_id' => $project->id,
+                'user_id' => auth()->id(),
+                'status' => 'u toku ugovaranja',
+                'odobrena_document_id' => $doc->id,
+                'odobrena_lista_ponuda_id' => $listaPonudaId ?: null,
+
+                // kategorije uzimamo po PRVOJ izabranoj stavci dinamike
+                'grupa_radova_id' => $first->grupa_radova_id,
+                'vrsta_radova_id' => $first->vrsta_radova_id,
+                'pozicija_radova_id' => $first->pozicija_radova_id,
+                'podpozicija_radova_id' => $first->podpozicija_radova_id,
+
+                // datumi agregirano iz izbora
+                'pocetak_ir' => $dinamike->min('pocetak_ir'),
+                'kraj_ir' => $dinamike->max('kraj_ir'),
+                'verzija_dinamike_br' => $verzija,
+
+                // vrednost i kooperant iz ponude (ako postoji)
+                'vrednost_radova' => $doc->ponuda?->vrednost_radova,
+                'poslovni_partner_id' => $doc->ponuda?->poslovni_partner_id,
+                'kooperant' => $doc->ponuda?->poslovniPartner?->naziv ?? $doc->ponuda?->naziv_ponudjaca,
+                'opis' => $doc->filename ? ('Odobrena ponuda: ' . $doc->filename) : 'Odobrena ponuda',
+            ]);
+
+            $newPlanId = $plan->id;
+
+            // preveži sve izabrane stavke dinamike na novi plan + označi da su u odobrenoj ponudi
+            DinamikaIzvodjenja::where('project_id', $project->id)
+                ->whereIn('id', $dinamike->pluck('id')->all())
+                ->update([
+                    'plan_ugovaranja_id' => $plan->id,
+                    'odobrena_lista_ponuda_id' => $listaPonudaId ?: null,
+                ]);
+
+            // soft-delete stare 1:1 plan stavke (planirano) koje su ostale bez ijedne dinamike
+            foreach ($oldPlanIds as $oldId) {
+                $hasAny = DinamikaIzvodjenja::where('project_id', $project->id)
+                    ->where('plan_ugovaranja_id', $oldId)
+                    ->exists();
+                if ($hasAny) continue;
+
+                $oldPlan = PlanUgovaranja::where('project_id', $project->id)->where('id', $oldId)->first();
+                if (!$oldPlan) continue;
+
+                // bezbedno: briši samo "planirano" i bez odobrene ponude
+                if (($oldPlan->status ?? '') === 'planirano' && empty($oldPlan->odobrena_document_id)) {
+                    $oldPlan->delete();
+                }
+            }
+        });
+
+        return response()->json(['success' => true, 'plan_id' => $newPlanId]);
     }
 
     /**
@@ -334,9 +428,32 @@ class PlanPodugovaranjaController extends Controller
         $planId = $file->plan_ugovaranja_id;
         $dinamikaIds = $request->input('dinamika_ids');
 
-        DinamikaIzvodjenja::where('project_id', $projectId)
-            ->whereIn('id', $dinamikaIds)
-            ->update(['plan_ugovaranja_id' => $planId]);
+        DB::transaction(function () use ($projectId, $dinamikaIds, $planId) {
+            // grupiši izabrane stavke dinamike pod jednu plan stavku
+            DinamikaIzvodjenja::where('project_id', $projectId)
+                ->whereIn('id', $dinamikaIds)
+                ->update(['plan_ugovaranja_id' => $planId]);
+
+            // na plan stavku upiši kategorije po PRVOJ izabranoj dinamici (ako nisu već setovane)
+            $first = DinamikaIzvodjenja::where('project_id', $projectId)
+                ->whereIn('id', $dinamikaIds)
+                ->orderBy('id')
+                ->first();
+
+            if ($first) {
+                $plan = PlanUgovaranja::where('id', $planId)->where('project_id', $projectId)->first();
+                if ($plan) {
+                    if (empty($plan->grupa_radova_id)) $plan->grupa_radova_id = $first->grupa_radova_id;
+                    if (empty($plan->vrsta_radova_id)) $plan->vrsta_radova_id = $first->vrsta_radova_id;
+                    if (empty($plan->pozicija_radova_id)) $plan->pozicija_radova_id = $first->pozicija_radova_id;
+                    if (empty($plan->podpozicija_radova_id)) $plan->podpozicija_radova_id = $first->podpozicija_radova_id;
+
+                    // status: ima odobrenu ponudu => u toku ugovaranja
+                    $plan->status = 'u toku ugovaranja';
+                    $plan->save();
+                }
+            }
+        });
 
         if (Schema::hasTable('odobrena_ponuda_dinamika')) {
             DB::table('odobrena_ponuda_dinamika')->where('plan_ugovaranja_file_id', $file->id)->delete();
@@ -381,9 +498,28 @@ class PlanPodugovaranjaController extends Controller
 
         $dinamikaIds = $request->input('dinamika_ids');
 
-        DinamikaIzvodjenja::where('project_id', $projectId)
-            ->whereIn('id', $dinamikaIds)
-            ->update(['plan_ugovaranja_id' => $plan->id]);
+        DB::transaction(function () use ($projectId, $dinamikaIds, $plan) {
+            // grupiši izabrane stavke dinamike pod jednu plan stavku
+            DinamikaIzvodjenja::where('project_id', $projectId)
+                ->whereIn('id', $dinamikaIds)
+                ->update(['plan_ugovaranja_id' => $plan->id]);
+
+            // na plan stavku upiši kategorije po PRVOJ izabranoj dinamici (ako nisu već setovane)
+            $first = DinamikaIzvodjenja::where('project_id', $projectId)
+                ->whereIn('id', $dinamikaIds)
+                ->orderBy('id')
+                ->first();
+            if ($first) {
+                if (empty($plan->grupa_radova_id)) $plan->grupa_radova_id = $first->grupa_radova_id;
+                if (empty($plan->vrsta_radova_id)) $plan->vrsta_radova_id = $first->vrsta_radova_id;
+                if (empty($plan->pozicija_radova_id)) $plan->pozicija_radova_id = $first->pozicija_radova_id;
+                if (empty($plan->podpozicija_radova_id)) $plan->podpozicija_radova_id = $first->podpozicija_radova_id;
+            }
+
+            // status: ima odobrenu ponudu => u toku ugovaranja
+            $plan->status = 'u toku ugovaranja';
+            $plan->save();
+        });
 
         if (Schema::hasTable('odobrena_ponuda_dinamika')) {
             $rows = [];

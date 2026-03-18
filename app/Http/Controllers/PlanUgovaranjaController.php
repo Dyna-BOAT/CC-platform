@@ -349,7 +349,16 @@ class PlanUgovaranjaController extends Controller
 
         // Query za plan ugovaranja sa relacijama i fajlovima
         $planQuery = PlanUgovaranja::where('project_id', $project->id)
-            ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'files', 'poslednjiUgovorPodizvodjac.partner', 'dinamike.podpozicijaRadova']);
+            ->with([
+                'grupaRadova',
+                'vrstaRadova',
+                'pozicijaRadova',
+                'files',
+                'poslednjiUgovorPodizvodjac.partner',
+                'dinamike.podpozicijaRadova',
+                'odobrenaPonuda',
+                'odobrenaListaPonuda.poslovniPartner',
+            ]);
         // dd($request->all());
         // FILTER po grupi radova
         if ($request->filled('grupa')) {
@@ -714,16 +723,6 @@ class PlanUgovaranjaController extends Controller
 
             // Kreiranje ili update plana
             if (is_null($planId)) {
-                // Enforce: do not create PlanUgovaranja from this form when sifra_ugovaranja is missing
-                $sifraUgov = isset($itemData['sifra_ugovaranja']) ? trim((string)$itemData['sifra_ugovaranja']) : '';
-                if ($sifraUgov === '') {
-                    \Log::info('Skipping PlanUgovaranja::create - missing sifra_ugovaranja', [
-                        'project_id' => $projectId,
-                        'item' => $itemData
-                    ]);
-                    continue;
-                }
-
                 $plan = PlanUgovaranja::createIfHasSifra($itemData);
             } else {
                 $plan = PlanUgovaranja::find($planId);
@@ -1205,7 +1204,14 @@ class PlanUgovaranjaController extends Controller
         // Dobavi ugovor investitora za bazne datume
         $ugovor = $project->ugovorInvestitora()->first();
 
-        $planItems = PlanUgovaranja::with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'history'])
+        $planItems = PlanUgovaranja::with([
+                'grupaRadova',
+                'vrstaRadova',
+                'pozicijaRadova',
+                'history',
+                'odobrenaPonuda',
+                'odobrenaListaPonuda.poslovniPartner',
+            ])
             ->where('project_id', $project->id)
             ->whereNotNull('pocetak_ir')
             ->whereNotNull('kraj_ir')

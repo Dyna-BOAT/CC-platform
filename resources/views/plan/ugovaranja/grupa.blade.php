@@ -255,10 +255,10 @@
             </div>
 
             @php
-                $odobrenaPonuda = $item->odobrena_lista_ponuda_id
-                    ? \App\Models\ListaPonuda::with('poslovniPartner')
-                        ->find($item->odobrena_lista_ponuda_id)
-                    : null;
+                $odobrenaPonuda = $item->relationLoaded('odobrenaListaPonuda')
+                    ? $item->odobrenaListaPonuda
+                    : ($item->odobrena_lista_ponuda_id ? \App\Models\ListaPonuda::with('poslovniPartner')->find($item->odobrena_lista_ponuda_id) : null);
+                $odobrenaDoc = $item->relationLoaded('odobrenaPonuda') ? $item->odobrenaPonuda : null;
             @endphp
             @if($odobrenaPonuda)
                 <div class="mt-2 small">
@@ -267,16 +267,25 @@
                     @if($odobrenaPonuda->vrednost_radova)
                         — {{ number_format($odobrenaPonuda->vrednost_radova, 2, ',', '.') }}
                     @endif
+                    @if($odobrenaDoc?->google_file_id)
+                        <a href="https://drive.google.com/file/d/{{ $odobrenaDoc->google_file_id }}/view" target="_blank" class="btn btn-sm btn-link p-0 ms-2">Dokument</a>
+                    @endif
                 </div>
             @endif
             @php
                 $dinamikePoslednja = $item->dinamike
                     ? $item->dinamike->where('verzija_br', $item->verzija_dinamike_br)
                     : collect();
+                $dinamikeUOdobrenoj = ($item->odobrena_lista_ponuda_id && $dinamikePoslednja->isNotEmpty())
+                    ? $dinamikePoslednja->where('odobrena_lista_ponuda_id', $item->odobrena_lista_ponuda_id)
+                    : collect();
             @endphp
             @if($dinamikePoslednja->isNotEmpty())
             <button class="btn btn-sm btn-outline-info ms-2" type="button" data-bs-toggle="collapse" data-bs-target="#dinamikeCollapse{{ $item->id }}">
                 Stavke dinamike ({{ $dinamikePoslednja->count() }})
+                @if($item->odobrena_lista_ponuda_id)
+                    <span class="ms-1">— odobreno: {{ $dinamikeUOdobrenoj->count() }}</span>
+                @endif
             </button>
             @endif
         </td>
@@ -297,6 +306,7 @@
                                 <th>Kraj</th>
                                 <th>Vrednost</th>
                                 <th>Status</th>
+                                <th>Odobrena</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -316,6 +326,13 @@
                                     <span class="badge {{ $din->status_aktivnosti === 'aktivan' ? 'bg-success' : 'bg-secondary' }}">
                                         {{ $din->status_aktivnosti ?? '-' }}
                                     </span>
+                                </td>
+                                <td class="small">
+                                    @if($item->odobrena_lista_ponuda_id && (int) $din->odobrena_lista_ponuda_id === (int) $item->odobrena_lista_ponuda_id)
+                                        <span class="badge bg-success">da</span>
+                                    @else
+                                        <span class="badge bg-light text-muted border">ne</span>
+                                    @endif
                                 </td>
                             </tr>
                             @endforeach

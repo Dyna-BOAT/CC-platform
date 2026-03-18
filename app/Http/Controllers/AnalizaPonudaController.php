@@ -89,7 +89,17 @@ class AnalizaPonudaController extends Controller
             ->first();
 
         if ($plan) {
-            $plan->update(['odobrena_document_id' => $odobrenaDocumentId]);
+            $listaPonudaId = null;
+            if ($odobrenaDocumentId) {
+                $doc = \App\Models\PonudaDokument::find($odobrenaDocumentId);
+                $listaPonudaId = $doc?->lista_ponuda_id;
+            }
+
+            $plan->update([
+                'odobrena_document_id' => $odobrenaDocumentId,
+                'odobrena_lista_ponuda_id' => $listaPonudaId,
+                'status' => $odobrenaDocumentId ? 'u toku ugovaranja' : 'planirano',
+            ]);
         }
 
         // Reset finalna for ponude in the grupa
@@ -162,10 +172,8 @@ class AnalizaPonudaController extends Controller
                 ListaPonuda::where('id', $document->lista_ponuda_id)
                     ->update(['finalna' => 'yes', 'odobrio_user_id' => auth()->id()]);
 
-                // Ako ima saglasnost, kreiraj/ažuriraj stavku na PlanUgovaranja sa status "u toku"
-                if ($document->saglasnost_google_file_id && $document->ponuda) {
-                    $this->syncPlanUgovaranjaFromOdobrena($document, $tenderId);
-                }
+                // Ako ima saglasnost, ponuda je spremna za uparivanje sa stavkama dinamike
+                // (uparivanje i grupisanje se radi ručno selekcijom stavki dinamike)
             }
 
             // Ažuriraj vezu na planu
@@ -174,7 +182,12 @@ class AnalizaPonudaController extends Controller
                 ->first();
 
             if ($plan) {
-                $plan->update(['odobrena_document_id' => $odobrenaDocumentId]);
+                $listaPonudaId = $document?->lista_ponuda_id;
+                $plan->update([
+                    'odobrena_document_id' => $odobrenaDocumentId,
+                    'odobrena_lista_ponuda_id' => $listaPonudaId,
+                    'status' => $odobrenaDocumentId ? 'u toku ugovaranja' : 'planirano',
+                ]);
             }
         }
 
@@ -363,8 +376,8 @@ class AnalizaPonudaController extends Controller
             foreach ($matched as $item) {
                 if ($item->id === $main->id) {
                     $item->vrednost_radova = $totalValue;
-                    // status "u toku" da označi da postoji odobrena ponuda
-                    $item->status = $item->status ?: 'u toku';
+                    // status da označi da postoji odobrena ponuda
+                    $item->status = 'u toku ugovaranja';
                 } else {
                     // pomoćne stavke - vrednost 0 da ne dupliramo iznos
                     $item->vrednost_radova = 0;
@@ -388,11 +401,12 @@ class AnalizaPonudaController extends Controller
                 $item->save();
             }
 
-            // Ako imamo sifru_ugovaranja na glavnoj stavci, propagiraj odobrenu ponudu i na dinamiku
-            if (!empty($main->sifra_ugovaranja)) {
+            // Propagiraj odobrenu ponudu i na sve stavke dinamike koje pripadaju ovim plan stavkama
+            $planIds = $matched->pluck('id')->filter()->values()->all();
+            if (!empty($planIds)) {
                 \App\Models\DinamikaIzvodjenja::where('project_id', $projectId)
                     ->where('verzija_br', $currentVer)
-                    ->where('sifra_ugovaranja', $main->sifra_ugovaranja)
+                    ->whereIn('plan_ugovaranja_id', $planIds)
                     ->update([
                         'odobrena_lista_ponuda_id' => $listaPonudaId,
                     ]);

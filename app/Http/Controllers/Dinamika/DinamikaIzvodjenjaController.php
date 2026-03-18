@@ -206,8 +206,16 @@ class DinamikaIzvodjenjaController extends Controller
             'kolicina' => 'nullable|numeric',
         ]);
 
+        $planUgovaranjaId = null;
+        if ($request->filled('sifra_ugovaranja')) {
+            $planUgovaranjaId = \App\Models\PlanUgovaranja::where('project_id', $projectId)
+                ->where('sifra_ugovaranja', $request->input('sifra_ugovaranja'))
+                ->value('id');
+        }
+
         $dinamika->update([
             'sifra_ugovaranja' => $request->sifra_ugovaranja,
+            'plan_ugovaranja_id' => $planUgovaranjaId,
             'grupa_radova_id' => $request->grupa_radova_id,
             'vrsta_radova_id' => $request->vrsta_radova_id,
             'pozicija_radova_id' => $request->pozicija_radova_id,
@@ -270,10 +278,18 @@ class DinamikaIzvodjenjaController extends Controller
             'verzija_br' => 'required|integer|min:1'
         ]);
 
+        $planUgovaranjaId = null;
+        if ($request->filled('sifra_ugovaranja')) {
+            $planUgovaranjaId = \App\Models\PlanUgovaranja::where('project_id', $projectId)
+                ->where('sifra_ugovaranja', $request->input('sifra_ugovaranja'))
+                ->value('id');
+        }
+
         $din = DinamikaIzvodjenja::create([
             'project_id' => $projectId,
             'user_id' => auth()->id(),
             'sifra_ugovaranja' => $request->sifra_ugovaranja,
+            'plan_ugovaranja_id' => $planUgovaranjaId,
             'grupa_radova_id' => $request->grupa_radova_id,
             'vrsta_radova_id' => $request->vrsta_radova_id,
             'pozicija_radova_id' => $request->pozicija_radova_id,
