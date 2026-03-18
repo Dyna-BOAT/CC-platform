@@ -414,15 +414,33 @@ class GoogleAuthController extends Controller
 
     public function uploadForm(Project $project, Request $request)
     {
-        $result = $this->upload($project, $request);
+        // Support single and multiple file uploads.
+        // - single: input name="file"
+        // - multiple: input name="file[]" (Laravel gives array)
+        $files = $request->file('file');
+        if ($files && !is_array($files)) {
+            $files = [$files];
+        }
+
+        $results = [];
+        if (is_array($files) && count($files) > 0) {
+            foreach ($files as $f) {
+                if (!$f) continue;
+                $results[] = $this->upload($project, $request, $f);
+            }
+        } else {
+            $results[] = $this->upload($project, $request);
+        }
 
         if ($request->ajax() || $request->wantsJson() || $request->header('X-Requested-With') === 'XMLHttpRequest') {
-            return response()->json($result);
+            return response()->json([
+                'results' => $results,
+            ]);
         }
 
         return redirect()->back()
-            ->with('success', 'Fajl je uspešno otpremljen.')
-            ->with('google_file_link', $result['webViewLink'] ?? null);
+            ->with('success', count($results) > 1 ? 'Fajlovi su uspešno otpremljeni.' : 'Fajl je uspešno otpremljen.')
+            ->with('google_file_link', $results[0]['webViewLink'] ?? null);
     }
 
     // ======== POMOĆNA FUNKCIJA ========

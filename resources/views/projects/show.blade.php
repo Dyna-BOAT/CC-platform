@@ -51,7 +51,7 @@
 
                     <div>
                         <label for="file" class="block text-sm font-medium text-gray-700">Odaberi fajl</label>
-                        <input type="file" name="file" id="file"
+                        <input type="file" name="file[]" id="file"
                             class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm">
                         @error('file')
                         <p class="text-red-600 text-sm mt-1">{{ $message }}</p>

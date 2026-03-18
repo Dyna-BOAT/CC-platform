@@ -266,7 +266,7 @@
                         <label for="file" class="btn btn-warning">
                             Izaberi dokument 📄
                         </label>
-                        <input type="file" name="file" id="file" style="display:none;">
+                        <input type="file" name="file[]" id="file" style="display:none;" multiple>
                         <span id="fileName" class="ms-2 text-muted">Nije izabrano</span>
 
                         @error('file')
