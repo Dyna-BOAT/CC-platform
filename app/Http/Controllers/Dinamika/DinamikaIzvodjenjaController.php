@@ -206,11 +206,21 @@ class DinamikaIzvodjenjaController extends Controller
             'kolicina' => 'nullable|numeric',
         ]);
 
-        $planUgovaranjaId = null;
-        if ($request->filled('sifra_ugovaranja')) {
-            $planUgovaranjaId = \App\Models\PlanUgovaranja::where('project_id', $projectId)
-                ->where('sifra_ugovaranja', $request->input('sifra_ugovaranja'))
-                ->value('id');
+        // Auto-link to grouped PlanUgovaranja (odobrena ponuda) by categories.
+        // We no longer rely on sifra_ugovaranja for linking.
+        $planUgovaranjaId = \App\Models\PlanUgovaranja::where('project_id', $projectId)
+            ->whereNotNull('odobrena_document_id')
+            ->where('status', 'u toku ugovaranja')
+            ->where('grupa_radova_id', $request->grupa_radova_id)
+            ->when($request->filled('vrsta_radova_id'), fn ($q) => $q->where('vrsta_radova_id', $request->vrsta_radova_id))
+            ->when($request->filled('pozicija_radova_id'), fn ($q) => $q->where('pozicija_radova_id', $request->pozicija_radova_id))
+            ->when($request->filled('podpozicija_radova_id'), fn ($q) => $q->where('podpozicija_radova_id', $request->podpozicija_radova_id))
+            ->orderByDesc('id')
+            ->value('id');
+
+        $odobrenaListaPonudaId = null;
+        if ($planUgovaranjaId) {
+            $odobrenaListaPonudaId = \App\Models\PlanUgovaranja::where('id', $planUgovaranjaId)->value('odobrena_lista_ponuda_id');
         }
 
         $dinamika->update([
@@ -231,6 +241,7 @@ class DinamikaIzvodjenjaController extends Controller
             'jedinica_mere' => $request->jedinica_mere,
             'kolicina' => $request->kolicina,
             'updated_by' => auth()->id(),
+            'odobrena_lista_ponuda_id' => $odobrenaListaPonudaId,
         ]);
 
         return redirect()
@@ -278,11 +289,21 @@ class DinamikaIzvodjenjaController extends Controller
             'verzija_br' => 'required|integer|min:1'
         ]);
 
-        $planUgovaranjaId = null;
-        if ($request->filled('sifra_ugovaranja')) {
-            $planUgovaranjaId = \App\Models\PlanUgovaranja::where('project_id', $projectId)
-                ->where('sifra_ugovaranja', $request->input('sifra_ugovaranja'))
-                ->value('id');
+        // Auto-link to grouped PlanUgovaranja (odobrena ponuda) by categories.
+        // We no longer rely on sifra_ugovaranja for linking.
+        $planUgovaranjaId = \App\Models\PlanUgovaranja::where('project_id', $projectId)
+            ->whereNotNull('odobrena_document_id')
+            ->where('status', 'u toku ugovaranja')
+            ->where('grupa_radova_id', $request->grupa_radova_id)
+            ->when($request->filled('vrsta_radova_id'), fn ($q) => $q->where('vrsta_radova_id', $request->vrsta_radova_id))
+            ->when($request->filled('pozicija_radova_id'), fn ($q) => $q->where('pozicija_radova_id', $request->pozicija_radova_id))
+            ->when($request->filled('podpozicija_radova_id'), fn ($q) => $q->where('podpozicija_radova_id', $request->podpozicija_radova_id))
+            ->orderByDesc('id')
+            ->value('id');
+
+        $odobrenaListaPonudaId = null;
+        if ($planUgovaranjaId) {
+            $odobrenaListaPonudaId = \App\Models\PlanUgovaranja::where('id', $planUgovaranjaId)->value('odobrena_lista_ponuda_id');
         }
 
         $din = DinamikaIzvodjenja::create([
@@ -307,6 +328,7 @@ class DinamikaIzvodjenjaController extends Controller
             'verzija_br' => $request->verzija_br,
             'status_verzije' => 'draft',
             'tip_verzije' => 'manual',
+            'odobrena_lista_ponuda_id' => $odobrenaListaPonudaId,
         ]);
 
         return redirect()->route('dinamika.manage', ['project' => $projectId, 'verzija' => $din->verzija_br])

@@ -301,6 +301,7 @@
                             <tr>
                                 <th>Šifra</th>
                                 <th>Opis radova</th>
+                                <th>Kategorija</th>
                                 <th>Podpozicija</th>
                                 <th>Početak</th>
                                 <th>Kraj</th>
@@ -314,6 +315,16 @@
                             <tr>
                                 <td class="small">{{ $din->sifra ?? $din->sifra_ugovaranja ?? '-' }}</td>
                                 <td class="small">{{ \Illuminate\Support\Str::limit($din->opis_radova, 60) }}</td>
+                                <td class="small">
+                                    @php
+                                        $k = implode(' / ', array_filter([
+                                            $din->grupaRadova ? ($din->grupaRadova->sifra . ' ' . $din->grupaRadova->naziv) : null,
+                                            $din->vrstaRadova ? ($din->vrstaRadova->sifra . ' ' . $din->vrstaRadova->naziv) : null,
+                                            $din->pozicijaRadova ? ($din->pozicijaRadova->sifra . ' ' . $din->pozicijaRadova->naziv) : null,
+                                        ]));
+                                    @endphp
+                                    {{ $k ?: '-' }}
+                                </td>
                                 <td class="small">
                                     @if($din->podpozicijaRadova)
                                     {{ $din->podpozicijaRadova->sifra }} {{ $din->podpozicijaRadova->naziv }}
