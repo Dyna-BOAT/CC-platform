@@ -141,7 +141,7 @@
                 <div class="col-md-8 text-end">
                     @if($canEdit && $verzija > 0 && !$isDraft)
                     @if($dinamikaStavke->count() > 0)
-                    <button type="button" class="btn btn-sm btn-warning btn-outline-dark" data-bs-toggle="modal" data-bs-target="#newVersionModal">
+                    <button id="openNewVersionModalBtn" type="button" class="btn btn-sm btn-warning btn-outline-dark" data-bs-toggle="modal" data-bs-target="#newVersionModal">
                         <i class="bi bi-files"></i> Kreiraj novu verziju
                     </button>
                     @endif
@@ -476,7 +476,7 @@
 
 <!-- New Version Modal -->
 <div class="modal fade" id="newVersionModal" tabindex="-1">
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-dialog-centered">
         <form method="POST" action="{{ route('dinamika.createVersion', $project->id) }}">
             @csrf
             <input type="hidden" name="current_version" value="{{ $verzija }}">
@@ -526,6 +526,18 @@
                 document.body.appendChild(mv);
             }
         });
+
+        // Hard open fallback (when backdrop appears but modal doesn't)
+        const btn = document.getElementById('openNewVersionModalBtn');
+        if (btn) {
+            btn.addEventListener('click', function() {
+                try {
+                    bootstrap.Modal.getOrCreateInstance(mv, { backdrop: true, focus: true }).show();
+                } catch (e) {
+                    console.error('newVersionModal show failed', e);
+                }
+            });
+        }
     });
 
     // Localized number helpers: format for display (thousands '.' and decimal ',')
