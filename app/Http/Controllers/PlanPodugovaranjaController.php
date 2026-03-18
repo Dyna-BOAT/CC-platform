@@ -370,78 +370,89 @@ class PlanPodugovaranjaController extends Controller
         $oldPlanIds = $dinamike->pluck('plan_ugovaranja_id')->filter()->unique()->values()->all();
         $newPlanId = null;
 
-        DB::transaction(function () use ($project, $doc, $dinamike, $oldPlanIds, $listaPonudaId, &$newPlanId) {
-            $first = $dinamike->first();
+        try {
+            DB::transaction(function () use ($project, $doc, $dinamike, $oldPlanIds, $listaPonudaId, &$newPlanId) {
+                $first = $dinamike->first();
 
-            $verzija = (int) ($dinamike->max('verzija_br') ?? 1);
+                $verzija = (int) ($dinamike->max('verzija_br') ?? 1);
 
-            $plan = PlanUgovaranja::create([
-                'project_id' => $project->id,
-                'user_id' => auth()->id(),
-                'status' => 'u toku ugovaranja',
-                'odobrena_document_id' => $doc->id,
-                'odobrena_lista_ponuda_id' => $listaPonudaId ?: null,
+                $plan = PlanUgovaranja::create([
+                    'project_id' => $project->id,
+                    // legacy schema: user_id/parent_id are string and may be required
+                    'user_id' => (string) auth()->id(),
+                    'parent_id' => '0',
 
-                // kategorije uzimamo po PRVOJ izabranoj stavci dinamike
-                'grupa_radova_id' => $first->grupa_radova_id,
-                'vrsta_radova_id' => $first->vrsta_radova_id,
-                'pozicija_radova_id' => $first->pozicija_radova_id,
-                'podpozicija_radova_id' => $first->podpozicija_radova_id,
-
-                // datumi agregirano iz izbora
-                'pocetak_ir' => $dinamike->min('pocetak_ir'),
-                'kraj_ir' => $dinamike->max('kraj_ir'),
-                'verzija_dinamike_br' => $verzija,
-
-                // vrednost i kooperant iz ponude (ako postoji)
-                'vrednost_radova' => $doc->ponuda?->vrednost_radova,
-                'poslovni_partner_id' => $doc->ponuda?->poslovni_partner_id,
-                'kooperant' => $doc->ponuda?->poslovniPartner?->naziv ?? $doc->ponuda?->naziv_ponudjaca,
-                'opis' => $doc->filename ? ('Odobrena ponuda: ' . $doc->filename) : 'Odobrena ponuda',
-            ]);
-
-            $newPlanId = $plan->id;
-
-            // preveži sve izabrane stavke dinamike na novi plan + označi da su u odobrenoj ponudi
-            DinamikaIzvodjenja::where('project_id', $project->id)
-                ->whereIn('id', $dinamike->pluck('id')->all())
-                ->update([
-                    'plan_ugovaranja_id' => $plan->id,
+                    'status' => 'u toku ugovaranja',
+                    'odobrena_document_id' => $doc->id,
                     'odobrena_lista_ponuda_id' => $listaPonudaId ?: null,
+
+                    // kategorije uzimamo po PRVOJ izabranoj stavci dinamike
+                    'grupa_radova_id' => $first->grupa_radova_id,
+                    'vrsta_radova_id' => $first->vrsta_radova_id,
+                    'pozicija_radova_id' => $first->pozicija_radova_id,
+                    'podpozicija_radova_id' => $first->podpozicija_radova_id,
+
+                    // datumi agregirano iz izbora
+                    'pocetak_ir' => $dinamike->min('pocetak_ir'),
+                    'kraj_ir' => $dinamike->max('kraj_ir'),
+                    'verzija_dinamike_br' => $verzija,
+
+                    // vrednost i kooperant iz ponude (ako postoji)
+                    'vrednost_radova' => $doc->ponuda?->vrednost_radova,
+                    'poslovni_partner_id' => $doc->ponuda?->poslovni_partner_id,
+                    'kooperant' => $doc->ponuda?->poslovniPartner?->naziv ?? $doc->ponuda?->naziv_ponudjaca,
+                    'opis' => $doc->filename ? ('Odobrena ponuda: ' . $doc->filename) : 'Odobrena ponuda',
                 ]);
 
-            // Soft-delete samo "prazne" plan stavke bez ijednog linka/dokumenta.
-            // Ne diramo planove koji imaju fajlove/ugovore/odobrenja ili bilo kakav poslovni sadržaj.
-            foreach ($oldPlanIds as $oldId) {
-                $hasAnyDinamika = DinamikaIzvodjenja::where('project_id', $project->id)
-                    ->where('plan_ugovaranja_id', $oldId)
-                    ->exists();
-                if ($hasAnyDinamika) {
-                    continue;
+                $newPlanId = $plan->id;
+
+                // preveži sve izabrane stavke dinamike na novi plan + označi da su u odobrenoj ponudi
+                DinamikaIzvodjenja::where('project_id', $project->id)
+                    ->whereIn('id', $dinamike->pluck('id')->all())
+                    ->update([
+                        'plan_ugovaranja_id' => $plan->id,
+                        'odobrena_lista_ponuda_id' => $listaPonudaId ?: null,
+                    ]);
+
+                // Soft-delete samo "prazne" plan stavke bez ijednog linka/dokumenta.
+                // Ne diramo planove koji imaju fajlove/ugovore/odobrenja ili bilo kakav poslovni sadržaj.
+                foreach ($oldPlanIds as $oldId) {
+                    $hasAnyDinamika = DinamikaIzvodjenja::where('project_id', $project->id)
+                        ->where('plan_ugovaranja_id', $oldId)
+                        ->exists();
+                    if ($hasAnyDinamika) {
+                        continue;
+                    }
+
+                    $oldPlan = PlanUgovaranja::where('project_id', $project->id)->where('id', $oldId)->first();
+                    if (!$oldPlan) {
+                        continue;
+                    }
+
+                    $hasFiles = \App\Models\PlanUgovaranjaFile::where('plan_ugovaranja_id', $oldPlan->id)->exists();
+                    $hasUgovor = \App\Models\UgovorPodizvodjac::where('plan_ugovaranja_id', $oldPlan->id)->exists();
+
+                    $hasAnyLink =
+                        !empty($oldPlan->odobrena_document_id) ||
+                        !empty($oldPlan->odobrena_lista_ponuda_id) ||
+                        !empty($oldPlan->poslovni_partner_id) ||
+                        !empty($oldPlan->kooperant) ||
+                        ((float) ($oldPlan->vrednost_radova ?? 0)) > 0 ||
+                        $hasFiles ||
+                        $hasUgovor;
+
+                    if (($oldPlan->status ?? '') === 'planirano' && !$hasAnyLink) {
+                        $oldPlan->delete();
+                    }
                 }
-
-                $oldPlan = PlanUgovaranja::where('project_id', $project->id)->where('id', $oldId)->first();
-                if (!$oldPlan) {
-                    continue;
-                }
-
-                $hasFiles = \App\Models\PlanUgovaranjaFile::where('plan_ugovaranja_id', $oldPlan->id)->exists();
-                $hasUgovor = \App\Models\UgovorPodizvodjac::where('plan_ugovaranja_id', $oldPlan->id)->exists();
-
-                $hasAnyLink =
-                    !empty($oldPlan->odobrena_document_id) ||
-                    !empty($oldPlan->odobrena_lista_ponuda_id) ||
-                    !empty($oldPlan->poslovni_partner_id) ||
-                    !empty($oldPlan->kooperant) ||
-                    ((float) ($oldPlan->vrednost_radova ?? 0)) > 0 ||
-                    $hasFiles ||
-                    $hasUgovor;
-
-                if (($oldPlan->status ?? '') === 'planirano' && !$hasAnyLink) {
-                    $oldPlan->delete();
-                }
-            }
-        });
+            });
+        } catch (\Throwable $e) {
+            \Log::error('linkOdobrenaPonudaToDinamika failed: ' . $e->getMessage(), [
+                'project_id' => $projectId,
+                'ponuda_dokument_id' => $request->input('ponuda_dokument_id'),
+            ]);
+            return response()->json(['error' => $e->getMessage()], 500);
+        }
 
         return response()->json(['success' => true, 'plan_id' => $newPlanId]);
     }
@@ -470,6 +481,65 @@ class PlanPodugovaranjaController extends Controller
         }
 
         $plan->delete(); // soft delete
+        return response()->json(['success' => true]);
+    }
+
+    /**
+     * Dodeli izabrane stavke dinamike POSTOJEĆOJ stavci plana (grupnoj ili običnoj).
+     * Ne kreira novu stavku plana.
+     */
+    public function assignDinamikaToPlan(Request $request, $projectId)
+    {
+        $request->validate([
+            'plan_id' => 'required|integer|exists:plan_ugovaranjas,id',
+            'dinamika_ids' => 'required|array|min:1',
+            'dinamika_ids.*' => 'integer|exists:dinamika_izvodjenjas,id',
+        ]);
+
+        $plan = PlanUgovaranja::where('project_id', $projectId)
+            ->where('id', (int) $request->plan_id)
+            ->firstOrFail();
+
+        $dinamikaIds = array_values(array_unique(array_map('intval', (array) $request->input('dinamika_ids', []))));
+
+        $dinamike = DinamikaIzvodjenja::where('project_id', $projectId)
+            ->whereIn('id', $dinamikaIds)
+            ->orderBy('id')
+            ->get();
+
+        if ($dinamike->isEmpty()) {
+            return response()->json(['error' => 'Nema stavki dinamike.'], 422);
+        }
+
+        DB::transaction(function () use ($plan, $dinamike) {
+            $first = $dinamike->first();
+
+            // dodeli na plan
+            DinamikaIzvodjenja::where('project_id', $plan->project_id)
+                ->whereIn('id', $dinamike->pluck('id')->all())
+                ->update([
+                    'plan_ugovaranja_id' => $plan->id,
+                    'odobrena_lista_ponuda_id' => $plan->odobrena_lista_ponuda_id,
+                ]);
+
+            // popuni kategorije na planu ako fale (prva izabrana dinamika)
+            if (empty($plan->grupa_radova_id)) $plan->grupa_radova_id = $first->grupa_radova_id;
+            if (empty($plan->vrsta_radova_id)) $plan->vrsta_radova_id = $first->vrsta_radova_id;
+            if (empty($plan->pozicija_radova_id)) $plan->pozicija_radova_id = $first->pozicija_radova_id;
+            if (empty($plan->podpozicija_radova_id)) $plan->podpozicija_radova_id = $first->podpozicija_radova_id;
+
+            // ako plan ima odobrenu ponudu, status mora biti u toku ugovaranja
+            if (!empty($plan->odobrena_document_id)) {
+                $plan->status = 'u toku ugovaranja';
+            }
+
+            // refresh dates range if empty
+            if (empty($plan->pocetak_ir)) $plan->pocetak_ir = $dinamike->min('pocetak_ir');
+            if (empty($plan->kraj_ir)) $plan->kraj_ir = $dinamike->max('kraj_ir');
+
+            $plan->save();
+        });
+
         return response()->json(['success' => true]);
     }
 

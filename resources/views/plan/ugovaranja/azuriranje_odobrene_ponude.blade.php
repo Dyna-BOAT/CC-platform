@@ -156,6 +156,12 @@
                                             @if($dinCount === 0)
                                                 <button type="button" class="btn btn-sm btn-outline-danger btn-delete-empty-plan" data-plan-id="{{ $p->id }}">Obriši prazno</button>
                                             @endif
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-primary btn-edit-plan-dinamika"
+                                                    data-plan-id="{{ $p->id }}"
+                                                    data-assigned-ids="{{ $p->dinamike?->pluck('id')->implode(',') }}">
+                                                Izmeni / Dodaj stavke
+                                            </button>
                                         </div>
                                     </div>
                                 </li>
@@ -165,6 +171,61 @@
                         <p class="text-muted mb-0">Nema uparenih odobrenih ponuda. Izaberite ponudu levo i uparite sa stavkama dinamike.</p>
                     @endif
                 </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Izmeni / dodaj stavke dinamike za postojeći plan -->
+<div class="modal fade" id="editPlanDinamikaModal" tabindex="-1" aria-labelledby="editPlanDinamikaModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="editPlanDinamikaModalLabel">Izmeni / dodaj stavke dinamike</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted mb-2" id="editPlanDinamikaPlanLabel">—</p>
+                <input type="hidden" id="editPlanId" value="">
+                <div class="mb-2">
+                    <input type="text" id="editPlanDinamikaSearch" class="form-control form-control-sm" placeholder="Pretraži (kategorija/šifra/opis/napomena)..." />
+                </div>
+                <div style="max-height:360px; overflow:auto; border:1px solid #dee2e6; padding:8px; border-radius:6px;">
+                    @foreach($dinamikaStavke as $ds)
+                        @php
+                            $nap = trim((string) ($ds->napomene ?? ''));
+                            $napToken = $nap !== '' ? trim(explode(',', $nap, 2)[0]) : '';
+                            $kat = implode(' / ', array_filter([
+                                $ds->grupaRadova ? ($ds->grupaRadova->sifra . ' ' . $ds->grupaRadova->naziv) : null,
+                                $ds->vrstaRadova ? ($ds->vrstaRadova->sifra . ' ' . $ds->vrstaRadova->naziv) : null,
+                                $ds->pozicijaRadova ? ($ds->pozicijaRadova->sifra . ' ' . $ds->pozicijaRadova->naziv) : null,
+                                $ds->podpozicijaRadova ? ($ds->podpozicijaRadova->sifra . ' ' . $ds->podpozicijaRadova->naziv) : null,
+                            ]));
+                            $s = $ds->sifra ?? $ds->sifra_ugovaranja ?? ('ID ' . $ds->id);
+                            $o = \Illuminate\Support\Str::limit((string) ($ds->opis_radova ?? ''), 80);
+                        @endphp
+                        <div class="form-check edit-plan-dinamika-row"
+                             data-s="{{ strtolower($ds->sifra_ugovaranja ?? $ds->sifra ?? '') }}"
+                             data-o="{{ strtolower($ds->opis_radova ?? '') }}"
+                             data-n="{{ strtolower($napToken) }}"
+                             data-k="{{ strtolower($kat) }}">
+                            <input class="form-check-input edit-plan-dinamika-cb" type="checkbox" value="{{ $ds->id }}" id="epd_{{ $ds->id }}">
+                            <label class="form-check-label small" for="epd_{{ $ds->id }}">
+                                {{ $kat ?: 'Bez kategorije' }} — <strong>{{ $s }}</strong>
+                                @if($napToken)
+                                    <span class="badge bg-light text-dark border ms-1">{{ \Illuminate\Support\Str::limit($napToken, 30) }}</span>
+                                @endif
+                                @if($o) — {{ $o }} @endif
+                            </label>
+                        </div>
+                    @endforeach
+                </div>
+                <p class="small text-muted mt-2" id="editPlanDinamikaCount">Izabrano: 0 stavki</p>
+                <p class="small text-muted mb-0">Napomena: već dodeljene stavke su čekirane i zaključane; ovde dodajete nove.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Otkaži</button>
+                <button type="button" class="btn btn-primary" id="editPlanDinamikaSaveBtn" disabled>Sačuvaj</button>
             </div>
         </div>
     </div>
@@ -245,6 +306,96 @@ document.addEventListener('DOMContentLoaded', function(){
                 .catch(function(err){ alert(err.message || 'Greška'); });
         });
     });
+
+    // modal: izmeni/dodaj dinamiku na postojeći plan (pre-check postojeće)
+    var editModalEl = document.getElementById('editPlanDinamikaModal');
+    var editPlanIdEl = document.getElementById('editPlanId');
+    var editPlanLabelEl = document.getElementById('editPlanDinamikaPlanLabel');
+    var editSearchEl = document.getElementById('editPlanDinamikaSearch');
+    var editCountEl = document.getElementById('editPlanDinamikaCount');
+    var editSaveBtn = document.getElementById('editPlanDinamikaSaveBtn');
+
+    function updateEditCount(){
+        var n = document.querySelectorAll('.edit-plan-dinamika-cb:checked').length;
+        if (editCountEl) editCountEl.textContent = 'Izabrano: ' + n + ' stavki';
+        if (editSaveBtn) editSaveBtn.disabled = n < 1 || !editPlanIdEl.value;
+    }
+
+    document.querySelectorAll('.btn-edit-plan-dinamika').forEach(function(btn){
+        btn.addEventListener('click', function(){
+            var planId = this.getAttribute('data-plan-id');
+            var assigned = (this.getAttribute('data-assigned-ids') || '').split(',').filter(Boolean);
+            editPlanIdEl.value = planId || '';
+            if (editPlanLabelEl) editPlanLabelEl.textContent = 'Plan #' + planId;
+
+            document.querySelectorAll('.edit-plan-dinamika-cb').forEach(function(cb){
+                cb.disabled = false;
+                cb.checked = false;
+                if (assigned.indexOf(String(cb.value)) !== -1) {
+                    cb.checked = true;
+                    cb.disabled = true; // već dodeljeno - samo dodajemo nove
+                }
+            });
+
+            document.querySelectorAll('.edit-plan-dinamika-row').forEach(function(r){ r.style.display = ''; });
+            if (editSearchEl) editSearchEl.value = '';
+            updateEditCount();
+
+            if (editModalEl && window.bootstrap && bootstrap.Modal) {
+                bootstrap.Modal.getOrCreateInstance(editModalEl).show();
+            }
+        });
+    });
+
+    document.querySelectorAll('.edit-plan-dinamika-cb').forEach(function(cb){
+        cb.addEventListener('change', updateEditCount);
+    });
+
+    if (editSearchEl) {
+        editSearchEl.addEventListener('input', function(){
+            var q = this.value.trim().toLowerCase();
+            document.querySelectorAll('.edit-plan-dinamika-row').forEach(function(r){
+                var s = (r.dataset.s || '');
+                var o = (r.dataset.o || '');
+                var n = (r.dataset.n || '');
+                var k = (r.dataset.k || '');
+                r.style.display = (!q || s.indexOf(q) !== -1 || o.indexOf(q) !== -1 || n.indexOf(q) !== -1 || k.indexOf(q) !== -1) ? '' : 'none';
+            });
+        });
+    }
+
+    if (editSaveBtn) {
+        editSaveBtn.addEventListener('click', function(){
+            var planId = editPlanIdEl.value;
+            if (!planId) return;
+            var checked = Array.from(document.querySelectorAll('.edit-plan-dinamika-cb:checked')).map(function(c){ return c.value; });
+            if (checked.length < 1) { alert('Izaberite bar jednu stavku dinamike.'); return; }
+            var fd = new FormData();
+            fd.append('_token', document.querySelector('input[name="_token"]').value);
+            fd.append('plan_id', planId);
+            checked.forEach(function(i){ fd.append('dinamika_ids[]', i); });
+            editSaveBtn.disabled = true;
+            fetch('{{ route("plan.odobrena-ponuda.assign-dinamika", $project->id) }}', { method: 'POST', body: fd, credentials: 'same-origin' })
+                .then(function(r){
+                    return r.text().then(function(t){
+                        var j = null;
+                        try { j = t ? JSON.parse(t) : null; } catch(e) {}
+                        return { ok: r.ok, status: r.status, json: j };
+                    });
+                })
+                .then(function(res){
+                    if (!res.ok) {
+                        throw new Error((res.json && (res.json.error || res.json.message)) || ('HTTP ' + res.status));
+                    }
+                    window.location.reload();
+                })
+                .catch(function(err){
+                    alert(err.message || 'Greška');
+                    editSaveBtn.disabled = false;
+                    updateEditCount();
+                });
+        });
+    }
 });
 </script>
 @endpush
