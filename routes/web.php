@@ -68,6 +68,7 @@ Route::get('projects/{project}/azuriranje-ugovaranja', [PlanPodugovaranjaControl
 // Panel: ažuriranje odobrene ponude i dinamike (upload + obavezan izbor stavki dinamike)
 Route::get('projects/{project}/azuriranje-odobrene-ponude', [PlanPodugovaranjaController::class, 'indexOdobrenaPonuda'])->name('plan.odobrena-ponuda.index');
 Route::post('projects/{project}/azuriranje-odobrene-ponude/link', [PlanPodugovaranjaController::class, 'linkOdobrenaPonudaToDinamika'])->name('plan.odobrena-ponuda.link');
+Route::post('projects/{project}/azuriranje-odobrene-ponude/delete-empty-plan', [PlanPodugovaranjaController::class, 'deleteEmptyGroupedPlan'])->name('plan.odobrena-ponuda.delete-empty-plan');
 Route::post('projects/{project}/azuriranje-odobrene-ponude/upload', [PlanPodugovaranjaController::class, 'uploadOdobrenaPonuda'])->name('plan.odobrena-ponuda.upload');
 Route::post('projects/{project}/azuriranje-odobrene-ponude/update-links', [PlanPodugovaranjaController::class, 'updateOdobrenaPonudaLinks'])->name('plan.odobrena-ponuda.update-links');
 

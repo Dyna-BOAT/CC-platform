@@ -30,10 +30,22 @@
                                     @php
                                         $partner = $doc->ponuda?->poslovniPartner?->naziv ?? $doc->ponuda?->naziv_ponudjaca ?? $doc->poslovni_partner_name ?? '';
                                         $vred = $doc->ponuda?->vrednost_radova;
+                                        $grupe = $doc->ponuda?->grupeRadova?->pluck('naziv')?->filter()?->values()?->all() ?? [];
+                                        if (empty($grupe) && $doc->ponuda?->grupaRadova) {
+                                            $grupe = [$doc->ponuda->grupaRadova->naziv];
+                                        }
+                                        $vrste = $doc->ponuda?->vrstaRadova?->pluck('naziv')?->filter()?->values()?->all() ?? [];
+                                        $poz = $doc->ponuda?->pozicijaRadova?->pluck('naziv')?->filter()?->values()?->all() ?? [];
+                                        $kat = implode(' | ', array_filter([
+                                            !empty($grupe) ? ('Grupa: ' . implode(', ', $grupe)) : null,
+                                            !empty($vrste) ? ('Vrsta: ' . implode(', ', $vrste)) : null,
+                                            !empty($poz) ? ('Pozicija: ' . implode(', ', $poz)) : null,
+                                        ]));
                                     @endphp
                                     <option value="{{ $doc->id }}">
                                         #{{ $doc->id }} — {{ $partner ?: 'Partner N/A' }}
                                         @if($vred) — {{ number_format($vred, 2, ',', '.') }} @endif
+                                        @if($kat) — {{ \Illuminate\Support\Str::limit($kat, 120) }} @endif
                                     </option>
                                 @endforeach
                             </select>
@@ -68,10 +80,42 @@
                                 <li class="list-group-item">
                                     <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
                                         <div class="flex-grow-1">
+                                            @php
+                                                $partnerFallback = $p->odobrenaPonuda?->ponuda?->poslovniPartner?->naziv
+                                                    ?? $p->odobrenaPonuda?->ponuda?->naziv_ponudjaca
+                                                    ?? null;
+                                                $vredFallback = $p->odobrenaPonuda?->ponuda?->vrednost_radova ?? null;
+                                                $grupeF = $p->odobrenaPonuda?->ponuda?->grupeRadova?->pluck('naziv')?->filter()?->values()?->all() ?? [];
+                                                if (empty($grupeF) && $p->odobrenaPonuda?->ponuda?->grupaRadova) {
+                                                    $grupeF = [$p->odobrenaPonuda->ponuda->grupaRadova->naziv];
+                                                }
+                                                $vrsteF = $p->odobrenaPonuda?->ponuda?->vrstaRadova?->pluck('naziv')?->filter()?->values()?->all() ?? [];
+                                                $pozF = $p->odobrenaPonuda?->ponuda?->pozicijaRadova?->pluck('naziv')?->filter()?->values()?->all() ?? [];
+                                                $katF = implode(' | ', array_filter([
+                                                    !empty($grupeF) ? ('Grupa: ' . implode(', ', $grupeF)) : null,
+                                                    !empty($vrsteF) ? ('Vrsta: ' . implode(', ', $vrsteF)) : null,
+                                                    !empty($pozF) ? ('Pozicija: ' . implode(', ', $pozF)) : null,
+                                                ]));
+                                                $katPlan = implode(' / ', array_filter([
+                                                    optional($p->grupaRadova)->naziv,
+                                                    optional($p->vrstaRadova)->naziv,
+                                                    optional($p->pozicijaRadova)->naziv,
+                                                    optional($p->podpozicijaRadova)->naziv,
+                                                ]));
+                                                $partner = $p->odobrenaListaPonuda?->poslovniPartner?->naziv
+                                                    ?? $p->odobrenaListaPonuda?->naziv_ponudjaca
+                                                    ?? $partnerFallback
+                                                    ?? 'N/A';
+                                                $vred = $p->vrednost_radova ?? $vredFallback;
+                                                $dinCount = $p->dinamike?->count() ?? 0;
+                                            @endphp
                                             <strong>Plan #{{ $p->id }}</strong>
-                                            — {{ $p->odobrenaListaPonuda?->poslovniPartner?->naziv ?? $p->odobrenaListaPonuda?->naziv_ponudjaca ?? 'N/A' }}
-                                            @if($p->vrednost_radova) — {{ number_format($p->vrednost_radova, 2, ',', '.') }} @endif
-                                            <br><small class="text-muted">{{ $p->dinamike?->count() ?? 0 }} stavki dinamike</small>
+                                            — {{ $partner }}
+                                            @if($vred) — {{ number_format($vred, 2, ',', '.') }} @endif
+                                            @if($katPlan || $katF)
+                                                <br><small class="text-muted">{{ $katPlan ?: $katF }}</small>
+                                            @endif
+                                            <br><small class="text-muted">{{ $dinCount }} stavki dinamike</small>
                                         </div>
                                         <div class="d-flex gap-1">
                                             @if($p->odobrenaPonuda?->google_file_id)
@@ -79,6 +123,9 @@
                                             @endif
                                             @if($p->odobrenaPonuda?->saglasnost_google_file_id)
                                                 <a href="https://drive.google.com/file/d/{{ $p->odobrenaPonuda->saglasnost_google_file_id }}/view" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary">Saglasnost (Drive)</a>
+                                            @endif
+                                            @if($dinCount === 0)
+                                                <button type="button" class="btn btn-sm btn-outline-danger btn-delete-empty-plan" data-plan-id="{{ $p->id }}">Obriši prazno</button>
                                             @endif
                                         </div>
                                     </div>
@@ -128,6 +175,22 @@ document.addEventListener('DOMContentLoaded', function(){
             .then(function(r){ if (!r.ok) throw new Error('Upload failed'); return r; })
             .then(function(){ if (msg) msg.textContent = 'Uspešno.'; window.location.reload(); })
             .catch(function(err){ console.error(err); if (msg) msg.textContent = 'Greška.'; if (submitBtn) submitBtn.disabled = false; updateCount(); });
+    });
+
+    // cleanup: obriši prazna grupisanja (0 stavki dinamike)
+    document.querySelectorAll('.btn-delete-empty-plan').forEach(function(btn){
+        btn.addEventListener('click', function(){
+            var planId = this.getAttribute('data-plan-id');
+            if (!planId) return;
+            if (!confirm('Obrisati prazno grupisanje Plan #' + planId + '?')) return;
+            var fd = new FormData();
+            fd.append('_token', document.querySelector('input[name="_token"]').value);
+            fd.append('plan_id', planId);
+            fetch('{{ route("plan.odobrena-ponuda.delete-empty-plan", $project->id) }}', { method: 'POST', body: fd, credentials: 'same-origin' })
+                .then(function(r){ return r.json().then(function(j){ return { ok: r.ok, j: j }; }); })
+                .then(function(res){ if (!res.ok) throw new Error(res.j && res.j.error ? res.j.error : 'Greška'); window.location.reload(); })
+                .catch(function(err){ alert(err.message || 'Greška'); });
+        });
     });
 });
 </script>
