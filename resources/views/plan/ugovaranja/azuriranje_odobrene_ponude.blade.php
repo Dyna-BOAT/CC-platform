@@ -63,7 +63,13 @@
                                     <div class="form-check dinamika-row"
                                          data-s="{{ strtolower($ds->sifra_ugovaranja ?? $ds->sifra ?? '') }}"
                                          data-o="{{ strtolower($ds->opis_radova ?? '') }}"
-                                         data-n="{{ strtolower($napToken) }}">
+                                         data-n="{{ strtolower($napToken) }}"
+                                         data-k="{{ strtolower(implode(' / ', array_filter([
+                                            $ds->grupaRadova ? ($ds->grupaRadova->sifra . ' ' . $ds->grupaRadova->naziv) : null,
+                                            $ds->vrstaRadova ? ($ds->vrstaRadova->sifra . ' ' . $ds->vrstaRadova->naziv) : null,
+                                            $ds->pozicijaRadova ? ($ds->pozicijaRadova->sifra . ' ' . $ds->pozicijaRadova->naziv) : null,
+                                            $ds->podpozicijaRadova ? ($ds->podpozicijaRadova->sifra . ' ' . $ds->podpozicijaRadova->naziv) : null,
+                                         ]))) }}">
                                         <input class="form-check-input dinamika-cb" type="checkbox" name="dinamika_ids[]" value="{{ $ds->id }}" id="d_{{ $ds->id }}">
                                         <label class="form-check-label small" for="d_{{ $ds->id }}">
                                             @php
@@ -183,8 +189,11 @@ document.addEventListener('DOMContentLoaded', function(){
     document.getElementById('dinamikaSearch').addEventListener('input', function(){
         var q = this.value.trim().toLowerCase();
         document.querySelectorAll('.dinamika-row').forEach(function(r){
-            var s = (r.dataset.s || ''); var o = (r.dataset.o || ''); var n = (r.dataset.n || '');
-            r.style.display = (!q || s.indexOf(q) !== -1 || o.indexOf(q) !== -1 || n.indexOf(q) !== -1) ? '' : 'none';
+            var s = (r.dataset.s || '');
+            var o = (r.dataset.o || '');
+            var n = (r.dataset.n || '');
+            var k = (r.dataset.k || '');
+            r.style.display = (!q || s.indexOf(q) !== -1 || o.indexOf(q) !== -1 || n.indexOf(q) !== -1 || k.indexOf(q) !== -1) ? '' : 'none';
         });
     });
 
@@ -195,9 +204,30 @@ document.addEventListener('DOMContentLoaded', function(){
         if (msg) msg.textContent = 'Uparivanje...';
         if (submitBtn) submitBtn.disabled = true;
         fetch(form.action, { method: 'POST', body: fd, credentials: 'same-origin' })
-            .then(function(r){ if (!r.ok) throw new Error('Upload failed'); return r; })
-            .then(function(){ if (msg) msg.textContent = 'Uspešno.'; window.location.reload(); })
-            .catch(function(err){ console.error(err); if (msg) msg.textContent = 'Greška.'; if (submitBtn) submitBtn.disabled = false; updateCount(); });
+            .then(function(r){
+                return r.text().then(function(t){
+                    var j = null;
+                    try { j = t ? JSON.parse(t) : null; } catch(e) {}
+                    return { ok: r.ok, status: r.status, text: t, json: j };
+                });
+            })
+            .then(function(res){
+                if (!res.ok) {
+                    var serverMsg =
+                        (res.json && (res.json.error || res.json.message)) ||
+                        (res.json && res.json.errors ? Object.values(res.json.errors).flat().join(' ') : null) ||
+                        null;
+                    throw new Error(serverMsg || ('HTTP ' + res.status));
+                }
+                if (msg) msg.textContent = 'Uspešno.';
+                window.location.reload();
+            })
+            .catch(function(err){
+                console.error(err);
+                if (msg) msg.textContent = 'Greška: ' + (err && err.message ? err.message : 'nepoznato');
+                if (submitBtn) submitBtn.disabled = false;
+                updateCount();
+            });
     });
 
     // cleanup: obriši prazna grupisanja (0 stavki dinamike)

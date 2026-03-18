@@ -340,8 +340,18 @@ class PlanPodugovaranjaController extends Controller
             ->with(['ponuda.poslovniPartner'])
             ->firstOrFail();
 
-        if (!$doc->ponuda || (int) $doc->ponuda->project_id !== (int) $projectId) {
-            return response()->json(['error' => 'Ponuda nije u ovom projektu.'], 403);
+        $ponuda = $doc->ponuda;
+        if (!$ponuda) {
+            return response()->json(['error' => 'Dokument nije povezan sa ponudom.'], 422);
+        }
+
+        // Ponude mogu biti vezane direktno na projekat ili preko tendera projekta
+        $ok =
+            ((int) ($ponuda->project_id ?? 0) === (int) $projectId) ||
+            (!empty($project->tender_id) && (int) ($ponuda->tender_id ?? 0) === (int) $project->tender_id);
+
+        if (!$ok) {
+            return response()->json(['error' => 'Ponuda nije u ovom projektu/tenderu.'], 403);
         }
 
         $dinamikaIds = array_values(array_unique(array_map('intval', (array) $request->input('dinamika_ids', []))));
