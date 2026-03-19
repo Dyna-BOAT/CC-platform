@@ -506,7 +506,7 @@
     #templateRow { border: 2px solid #000; }
     .card-row td { border-top: 3px solid #dee2e6; }
     .card-row:first-child td { background-color: #f8f9fa; }
-    .card-row:nth-of-type(5n) td { border-bottom: 10px solid darkgrey !important; padding-bottom: 10px; }
+    .card-row:nth-of-type(4n) td { border-bottom: 10px solid darkgrey !important; padding-bottom: 10px; }
     .card-row small { font-size: 1rem; }
     #filtersContainer { background-color: lightgrey; padding: 10px; margin-bottom: 5px; }
     #idPlanUgovaranjaTable { margin-bottom: 0px !important; }
