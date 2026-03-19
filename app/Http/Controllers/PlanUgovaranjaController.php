@@ -481,13 +481,44 @@ class PlanUgovaranjaController extends Controller
     {
         $project = Project::findOrFail($plan->project_id);
 
+        $plan->loadMissing('poslednjiUgovorPodizvodjac');
+
         $dinamike = $plan->dinamike()
             ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'podpozicijaRadova'])
             ->orderBy('verzija_br')
             ->orderBy('pocetak_ir')
             ->get();
 
-        return view('plan.ugovaranja.dinamika', compact('plan', 'project', 'dinamike'));
+        $odobrenaListaId = $plan->odobrena_lista_ponuda_id;
+        $uOdobrenojPonudi = $dinamike->filter(function ($d) use ($odobrenaListaId) {
+            return $odobrenaListaId
+                && (int) ($d->odobrena_lista_ponuda_id ?? 0) === (int) $odobrenaListaId;
+        });
+        $dinamikaZbirUOdnosiUOdobrenojPonudi = (float) $uOdobrenojPonudi->sum(function ($d) {
+            return (float) ($d->planirana_vrednost_radova ?? 0);
+        });
+        $dinamikaBrojUOdnosiUOdobrenojPonudi = $uOdobrenojPonudi->count();
+
+        $saPotpisanimUgovorom = $dinamike->filter(function ($d) {
+            return $d->potpisivanje_ugovora !== null && $d->potpisivanje_ugovora !== '';
+        });
+        $dinamikaZbirSaUgovoromPodizvodjaca = (float) $saPotpisanimUgovorom->sum(function ($d) {
+            return (float) ($d->planirana_vrednost_radova ?? 0);
+        });
+        $dinamikaBrojSaUgovoromPodizvodjaca = $saPotpisanimUgovorom->count();
+
+        $ugovorPodizvodjacVrednost = optional($plan->poslednjiUgovorPodizvodjac)->vrednost;
+
+        return view('plan.ugovaranja.dinamika', compact(
+            'plan',
+            'project',
+            'dinamike',
+            'dinamikaZbirUOdnosiUOdobrenojPonudi',
+            'dinamikaBrojUOdnosiUOdobrenojPonudi',
+            'dinamikaZbirSaUgovoromPodizvodjaca',
+            'dinamikaBrojSaUgovoromPodizvodjaca',
+            'ugovorPodizvodjacVrednost'
+        ));
     }
 
     /**

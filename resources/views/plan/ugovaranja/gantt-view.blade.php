@@ -452,6 +452,26 @@
                                 <span><small class="text-muted">Ispod skale: planirani %, realan % izvedenog, iznos PU (proporcionalno planu).</small></span>
                             </div>
                         </div>
+                        <div class="col-md-4 mb-3">
+                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                <span class="badge bg-dark">PU 120.000 RSD</span>
+                                <span><small class="text-muted"><strong>PU</strong> = planirani trošak po mesecu iz <strong>vrednost_radova</strong> sa stavke plana ugovaranja, raspoređen proporcionalno broju planiranih dana stavke u tom mesecu.</small></span>
+                            </div>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                <span class="badge bg-secondary">plan 18.5%</span>
+                                <span class="badge bg-primary">real 12.0%</span>
+                                <span><small class="text-muted"><strong>plan %</strong> = udeo planiranih dana u mesecu; <strong>real %</strong> = udeo izvedenih dana (realni datumi / završeno / do danas).</small></span>
+                            </div>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                <span class="badge bg-light text-dark">P: +3d</span>
+                                <span class="badge bg-light text-dark">K: -2d</span>
+                                <span><small class="text-muted">U listi ispod: odstupanje <strong>REALNO - PLAN</strong> u danima (plus = kasnije, minus = ranije).</small></span>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>

@@ -106,8 +106,53 @@
                             </tr>
                         @endforelse
                     </tbody>
+                    @if($dinamike->isNotEmpty())
+                        @php
+                            $val = $plan->valuta ?? 'RSD';
+                        @endphp
+                        <tfoot class="table-secondary">
+                            <tr>
+                                <td colspan="12" class="text-end small fw-bold">
+                                    Zbir planirane vrednosti — stavke <strong>uključene u odobrenu ponudu</strong>
+                                    <span class="text-muted fw-normal">({{ (int) $dinamikaBrojUOdnosiUOdobrenojPonudi }} st.)</span>
+                                </td>
+                                <td class="small fw-bold text-nowrap">
+                                    {{ number_format($dinamikaZbirUOdnosiUOdobrenojPonudi, 2, ',', '.') }} {{ $val }}
+                                </td>
+                                <td colspan="2" class="small text-muted">—</td>
+                            </tr>
+                            <tr>
+                                <td colspan="12" class="text-end small fw-bold">
+                                    Zbir planirane vrednosti — stavke sa <strong>potpisivanjem ugovora</strong> (podizvođač)
+                                    <span class="text-muted fw-normal">({{ (int) $dinamikaBrojSaUgovoromPodizvodjaca }} st.)</span>
+                                </td>
+                                <td class="small fw-bold text-nowrap">
+                                    {{ number_format($dinamikaZbirSaUgovoromPodizvodjaca, 2, ',', '.') }} {{ $val }}
+                                </td>
+                                <td colspan="2" class="small text-muted">—</td>
+                            </tr>
+                            @if($ugovorPodizvodjacVrednost !== null && (float) $ugovorPodizvodjacVrednost > 0)
+                                <tr>
+                                    <td colspan="12" class="text-end small">
+                                        <strong>Ugovor sa podizvođačem</strong> (vrednost na stavci plana / dokument)
+                                    </td>
+                                    <td class="small fw-bold text-nowrap">
+                                        {{ number_format((float) $ugovorPodizvodjacVrednost, 2, ',', '.') }} {{ $val }}
+                                    </td>
+                                    <td colspan="2" class="small text-muted">—</td>
+                                </tr>
+                            @endif
+                        </tfoot>
+                    @endif
                 </table>
             </div>
+            @if($dinamike->isNotEmpty())
+                <p class="small text-muted mb-0 mt-2 px-1">
+                    <strong>U odobrenoj ponudi:</strong> stavke čiji je <code>odobrena_lista_ponuda_id</code> isti kao na planu.
+                    <strong>Sa ugovorom (dinamika):</strong> stavke sa unetim datumom <strong>Potpisivanje ugovora</strong>.
+                    Treći red (ako postoji) je vrednost sa poslednjeg <strong>UgovorPodizvodjac</strong> zapisa na ovoj stavci plana.
+                </p>
+            @endif
         </div>
     </div>
 </div>
