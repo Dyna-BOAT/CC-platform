@@ -373,7 +373,7 @@
                             <div class="col-12">
                                 <div class="d-flex flex-wrap align-items-center gap-2 p-2 rounded border border-danger border-opacity-25" style="background: #fff5f5;">
                                     <span class="fw-bold text-danger">Neugovorene stavke dinamike</span>
-                                    <span class="text-muted">(poslednja verzija dinamike izvođenja)</span>
+                                    <span class="text-muted">(poslednja verzija; ugovorene su samo one povezane na plan stavku sa statusom <strong>ugovoreno</strong> i vrednošću)</span>
                                     <span class="ms-auto fw-bold text-danger">
                                         {{ number_format($ganttDinamikaNeugovorenePct ?? 0, 1) }}%
                                     </span>

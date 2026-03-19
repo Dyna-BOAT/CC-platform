@@ -1553,7 +1553,10 @@ class PlanUgovaranjaController extends Controller
             ->whereIn('id', $uracunatoListaPonudaIds)
             ->sum('vrednost_radova');
 
-        // % neugovorenih stavki dinamike (poslednja verzija projekta): bez datuma potpisivanja ugovora.
+        // % neugovorenih radova iz dinamike (poslednja verzija projekta).
+        // Stavka se smatra ugovorenom samo ako je vezana na plan stavku koja ima:
+        // - status = "ugovoreno"
+        // - vrednost_radova > 0
         $latestDinamikaVerzija = DinamikaIzvodjenja::where('project_id', $project->id)->max('verzija_br');
         $dinamikaBaseQuery = DinamikaIzvodjenja::where('project_id', $project->id);
         if ($latestDinamikaVerzija) {
@@ -1561,7 +1564,10 @@ class PlanUgovaranjaController extends Controller
         }
         $ganttDinamikaUkupnoStavki = (clone $dinamikaBaseQuery)->count();
         $ganttDinamikaUgovoreneStavke = (clone $dinamikaBaseQuery)
-            ->whereNotNull('potpisivanje_ugovora')
+            ->whereHas('planUgovaranja', function ($q) {
+                $q->whereRaw('LOWER(COALESCE(status, "")) = ?', ['ugovoreno'])
+                    ->where('vrednost_radova', '>', 0);
+            })
             ->count();
         $ganttDinamikaNeugovoreneStavke = max(0, $ganttDinamikaUkupnoStavki - $ganttDinamikaUgovoreneStavke);
         $ganttDinamikaNeugovorenePct = $ganttDinamikaUkupnoStavki > 0
