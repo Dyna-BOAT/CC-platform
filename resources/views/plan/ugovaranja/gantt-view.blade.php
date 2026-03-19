@@ -347,6 +347,11 @@
                                     $months[] = $current->copy();
                                     $current->addMonth();
                                 }
+                                // Valuta za prikaz: primarno sa stavki plana (često prepisana iz odobrene ponude),
+                                // pa fallback na valutu ugovora investitora, pa RSD.
+                                $timelineCurrency = $planItems->pluck('valuta')->filter()->first()
+                                    ?? optional($ugovor)->valuta
+                                    ?? 'RSD';
                             @endphp
                             
                             @foreach($months as $month)
@@ -358,25 +363,26 @@
                                     $monthWidthPercent = ($monthDays / $totalDays) * 100;
                                     $monthKey = $month->format('Y-m');
                                     $mm = $ganttMonthlyMetrics[$monthKey] ?? null;
-                                    $currency = optional($ugovor)->valuta ?? 'RSD';
+                                    $currency = $timelineCurrency;
                                 @endphp
                                 <div style="width: {{ $monthWidthPercent }}%; text-align: center; border-right: 1px solid #ddd; padding: 4px 2px; vertical-align: top;">
                                     <strong>{{ $month->format('M Y') }}</strong>
                                     @if($mm !== null)
                                         <div class="mt-1 d-flex flex-column align-items-center gap-1">
-                                            @if($canSeeMoney)
-                                                <span class="badge bg-dark" style="font-size: 9px; font-weight: 700; max-width: 100%; white-space: normal; line-height: 1.2;"
-                                                      title="Planirani trošak (PU): zbir ugovorenih vrednosti podizvođača dodeljen ovom mesecu (proporcionalno planiranom trajanju stavke u mesecu).">
-                                                    PU
+                                            <span class="badge bg-dark" style="font-size: 9px; font-weight: 700; max-width: 100%; white-space: normal; line-height: 1.2;"
+                                                  title="Planirani trošak (PU): zbir ugovorenih vrednosti podizvođača dodeljen ovom mesecu (proporcionalno planiranom trajanju stavke u mesecu).">
+                                                PU
+                                                @if($canSeeMoney)
                                                     @if(($mm['value_plan'] ?? 0) > 0)
-                                                        {{ number_format($mm['value_plan'], 0, ',', '.') }} {{ $currency }}
+                                                        {{ number_format($mm['value_plan'], 0, ',', '.') }}
                                                     @else
                                                         —
                                                     @endif
-                                                </span>
-                                            @else
-                                                <span class="badge bg-dark" style="font-size: 9px; font-weight: 700;">PU —</span>
-                                            @endif
+                                                @else
+                                                    —
+                                                @endif
+                                                {{ $currency }}
+                                            </span>
 
                                             <span class="badge bg-secondary" style="font-size: 9px; font-weight: 600; max-width: 100%; white-space: normal; line-height: 1.2;"
                                                   title="Planirani procenat: udeo planiranih dana (plan ugovaranja) u mesecu / ukupan planirani obim.">

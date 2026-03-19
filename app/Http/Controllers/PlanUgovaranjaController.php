@@ -1371,9 +1371,11 @@ class PlanUgovaranjaController extends Controller
                 $planOverlap = $this->ganttOverlapDaysInclusive($pocetak, $kraj, $monthStart, $monthEnd);
                 $planDaysInMonth += $planOverlap;
 
-                $ugVal = (float) (optional($item->poslednjiUgovorPodizvodjac)->vrednost ?? 0);
-                if ($ugVal > 0 && $itemPlanDays > 0) {
-                    $valuePlanMonth += $ugVal * ($planOverlap / $itemPlanDays);
+                // Planirani trošak po mesecu uzima vrednost direktno sa stavke plana ugovaranja
+                // (tu je već preneta vrednost iz odobrene ponude pri uparivanju).
+                $planValue = (float) ($item->vrednost_radova ?? 0);
+                if ($planValue > 0 && $itemPlanDays > 0) {
+                    $valuePlanMonth += $planValue * ($planOverlap / $itemPlanDays);
                 }
 
                 $realRange = $this->effectiveRealRangeForGanttMonthly($item);
@@ -1411,7 +1413,7 @@ class PlanUgovaranjaController extends Controller
                 'vrstaRadova',
                 'pozicijaRadova',
                 'history',
-                'odobrenaPonuda',
+                'odobrenaPonuda.ponuda',
                 'odobrenaListaPonuda.poslovniPartner',
                 'dinamike',
                 'poslednjiUgovorPodizvodjac',
