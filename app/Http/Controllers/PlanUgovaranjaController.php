@@ -1534,13 +1534,40 @@ class PlanUgovaranjaController extends Controller
 
         $ganttMonthlyMetrics = $this->computeGanttMonthlyMetrics($planItems, $minDate, $maxDate);
 
-        // Zbirno ispred prikaza po mesecima: PU (ugovori podizvođača) vs uračunato ka investitoru (vrednost na stavkama plana).
-        $ganttTotalPuUgovor = (float) $planItems->sum(function ($item) {
-            return (float) (optional($item->poslednjiUgovorPodizvodjac)->vrednost ?? 0);
-        });
-        $ganttTotalUracunatoInvestitor = (float) $planItems->sum(function ($item) {
+        // Zbirno ispred prikaza po mesecima.
+        // Ukupno PU = zbir vrednost_radova sa stavki plana ugovaranja.
+        $ganttTotalPuPlan = (float) $planItems->sum(function ($item) {
             return (float) ($item->vrednost_radova ?? 0);
         });
+        // Uračunato ka investitoru = zbir vrednosti ponuda iz lista ponuda čiji je dokument označen kao uračunat.
+        $uracunatoListaPonudaIds = \App\Models\PonudaDokument::query()
+            ->where('uracunato_u_izlaznu_ponudu', true)
+            ->whereHas('ponuda', function ($q) use ($project) {
+                $q->where('project_id', $project->id);
+            })
+            ->pluck('lista_ponuda_id')
+            ->filter()
+            ->unique()
+            ->values();
+        $ganttTotalUracunatoInvestitor = (float) ListaPonuda::query()
+            ->whereIn('id', $uracunatoListaPonudaIds)
+            ->sum('vrednost_radova');
+
+        // % neugovorenih stavki dinamike (poslednja verzija projekta): bez datuma potpisivanja ugovora.
+        $latestDinamikaVerzija = DinamikaIzvodjenja::where('project_id', $project->id)->max('verzija_br');
+        $dinamikaBaseQuery = DinamikaIzvodjenja::where('project_id', $project->id);
+        if ($latestDinamikaVerzija) {
+            $dinamikaBaseQuery->where('verzija_br', $latestDinamikaVerzija);
+        }
+        $ganttDinamikaUkupnoStavki = (clone $dinamikaBaseQuery)->count();
+        $ganttDinamikaUgovoreneStavke = (clone $dinamikaBaseQuery)
+            ->whereNotNull('potpisivanje_ugovora')
+            ->count();
+        $ganttDinamikaNeugovoreneStavke = max(0, $ganttDinamikaUkupnoStavki - $ganttDinamikaUgovoreneStavke);
+        $ganttDinamikaNeugovorenePct = $ganttDinamikaUkupnoStavki > 0
+            ? round(($ganttDinamikaNeugovoreneStavke / $ganttDinamikaUkupnoStavki) * 100, 1)
+            : 0.0;
+
         $ganttSummaryValuta = $planItems->pluck('valuta')->filter()->first()
             ?? optional($ugovor)->valuta
             ?? 'RSD';
@@ -1552,9 +1579,13 @@ class PlanUgovaranjaController extends Controller
             'minDate',
             'maxDate',
             'ganttMonthlyMetrics',
-            'ganttTotalPuUgovor',
+            'ganttTotalPuPlan',
             'ganttTotalUracunatoInvestitor',
-            'ganttSummaryValuta'
+            'ganttSummaryValuta',
+            'ganttDinamikaUkupnoStavki',
+            'ganttDinamikaUgovoreneStavke',
+            'ganttDinamikaNeugovoreneStavke',
+            'ganttDinamikaNeugovorenePct'
         ));
     }
 

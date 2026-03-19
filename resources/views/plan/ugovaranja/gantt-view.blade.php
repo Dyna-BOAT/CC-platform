@@ -339,11 +339,11 @@
                             <div class="col-12 col-lg-6">
                                 <div class="d-flex flex-wrap align-items-center gap-2 p-2 rounded border border-secondary border-opacity-25 bg-light">
                                     <span class="fw-bold text-dark">Ukupno PU</span>
-                                    <span class="text-muted">(ugovori sa podizvođačima, zbir <code>vrednost</code>)</span>
+                                    <span class="text-muted">(stavke plana ugovaranja, zbir <code>vrednost_radova</code>)</span>
                                     @if($canSeeMoney)
                                         <span class="ms-auto fw-bold text-nowrap">
-                                            @if(($ganttTotalPuUgovor ?? 0) > 0)
-                                                {{ number_format($ganttTotalPuUgovor, 2, ',', '.') }} {{ $ganttSummaryValuta ?? 'RSD' }}
+                                            @if(($ganttTotalPuPlan ?? 0) > 0)
+                                                {{ number_format($ganttTotalPuPlan, 2, ',', '.') }} {{ $ganttSummaryValuta ?? 'RSD' }}
                                             @else
                                                 <span class="text-muted fw-normal">nije uneto — {{ $ganttSummaryValuta ?? 'RSD' }}</span>
                                             @endif
@@ -356,7 +356,7 @@
                             <div class="col-12 col-lg-6">
                                 <div class="d-flex flex-wrap align-items-center gap-2 p-2 rounded border border-primary border-opacity-25" style="background: #e7f1ff;">
                                     <span class="fw-bold text-primary">Uračunato ka investitoru</span>
-                                    <span class="text-muted">(planirano / ponuda — zbir <code>vrednost_radova</code> na stavkama plana)</span>
+                                    <span class="text-muted">(lista ponuda označena kao <code>uračunato_u_izlaznu_ponudu</code>)</span>
                                     @if($canSeeMoney)
                                         <span class="ms-auto fw-bold text-nowrap text-primary">
                                             @if(($ganttTotalUracunatoInvestitor ?? 0) > 0)
@@ -370,9 +370,21 @@
                                     @endif
                                 </div>
                             </div>
+                            <div class="col-12">
+                                <div class="d-flex flex-wrap align-items-center gap-2 p-2 rounded border border-danger border-opacity-25" style="background: #fff5f5;">
+                                    <span class="fw-bold text-danger">Neugovorene stavke dinamike</span>
+                                    <span class="text-muted">(poslednja verzija dinamike izvođenja)</span>
+                                    <span class="ms-auto fw-bold text-danger">
+                                        {{ number_format($ganttDinamikaNeugovorenePct ?? 0, 1) }}%
+                                    </span>
+                                    <span class="text-muted">
+                                        ({{ (int) ($ganttDinamikaNeugovoreneStavke ?? 0) }} / {{ (int) ($ganttDinamikaUkupnoStavki ?? 0) }})
+                                    </span>
+                                </div>
+                            </div>
                         </div>
                         <p class="text-muted mb-0 mt-1 px-1" style="font-size: 11px;">
-                            Mesecni PU ispod sabira istu osnovu kao stavke: <strong>vrednost_radova</strong> sa plana (raspodela po danima). Ukupno PU ovde je zbir <strong>ugovora podizvođača</strong> ako su uneti.
+                            Mesečni PU ispod sabira istu osnovu kao stavke: <strong>vrednost_radova</strong> sa plana (raspodela po danima).
                         </p>
                     </div>
                     
