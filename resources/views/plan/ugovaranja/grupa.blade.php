@@ -287,113 +287,21 @@
                 </div>
             @endif
             @php
-                // Jedna stavka po "logičkoj" stavci (kategorija + opis + napomena); ako postoji u više verzija, prikaži samo najnoviju.
-                $allDinamike = $item->dinamike ?: collect();
-                $dinamikePoslednja = $allDinamike->isEmpty() ? collect() : $allDinamike
-                    ->groupBy(function ($d) {
-                        return ($d->grupa_radova_id ?? '') . '|' . ($d->vrsta_radova_id ?? '') . '|' . ($d->pozicija_radova_id ?? '') . '|' . ($d->podpozicija_radova_id ?? '') . '|' . trim($d->opis_radova ?? '') . '|' . trim($d->napomene ?? '');
-                    })
-                    ->map(fn ($group) => $group->sortByDesc('verzija_br')->first())
-                    ->values();
-                $dinamikeUOdobrenoj = ($item->odobrena_lista_ponuda_id && $dinamikePoslednja->isNotEmpty())
-                    ? $dinamikePoslednja->where('odobrena_lista_ponuda_id', $item->odobrena_lista_ponuda_id)
+                $dinamikeCount = $item->dinamike ? $item->dinamike->count() : 0;
+                $dinamikeUOdobrenoj = ($item->odobrena_lista_ponuda_id && $dinamikeCount > 0)
+                    ? $item->dinamike->where('odobrena_lista_ponuda_id', $item->odobrena_lista_ponuda_id)
                     : collect();
             @endphp
-            @if($dinamikePoslednja->isNotEmpty())
-            <button class="btn btn-sm btn-outline-info ms-2" type="button" data-bs-toggle="collapse" data-bs-target="#dinamikeCollapse{{ $item->id }}">
-                Stavke dinamike ({{ $dinamikePoslednja->count() }})
-                @if($item->odobrena_lista_ponuda_id)
-                    <span class="ms-1">— odobreno: {{ $dinamikeUOdobrenoj->count() }}</span>
-                @endif
-            </button>
+            @if($dinamikeCount > 0)
+                <a href="{{ route('plan-ugovaranja.show-dinamika', $item->id) }}" class="btn btn-sm btn-outline-info ms-2">
+                    Stavke dinamike ({{ $dinamikeCount }})
+                    @if($item->odobrena_lista_ponuda_id)
+                        <span class="ms-1">— odobreno: {{ $dinamikeUOdobrenoj->count() }}</span>
+                    @endif
+                </a>
             @endif
         </td>
     </tr>
-
-    @if($dinamikePoslednja->isNotEmpty())
-    <tr class="card-row">
-        <td colspan="7" class="p-0">
-            <div class="collapse" id="dinamikeCollapse{{ $item->id }}">
-                <div class="bg-light p-2">
-                    <table class="table table-sm table-bordered mb-0">
-                        <thead class="table-secondary">
-                            <tr>
-                                <th>Šifra</th>
-                                <th>Opis radova</th>
-                                <th>Kategorija</th>
-                                <th>Podpozicija</th>
-                                <th>Napomena</th>
-                                <th>Početak</th>
-                                <th>Kraj</th>
-                                <th>Vrednost</th>
-                                <th>Status</th>
-                                <th>Odobrena</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach($dinamikePoslednja as $din)
-                            <tr>
-                                <td class="small">{{ $din->sifra ?? $din->sifra_ugovaranja ?? '-' }}</td>
-                                <td class="small">{{ \Illuminate\Support\Str::limit($din->opis_radova, 60) }}</td>
-                                <td class="small">
-                                    @php
-                                        $k = implode(' / ', array_filter([
-                                            $din->grupaRadova ? ($din->grupaRadova->sifra . ' ' . $din->grupaRadova->naziv) : null,
-                                            $din->vrstaRadova ? ($din->vrstaRadova->sifra . ' ' . $din->vrstaRadova->naziv) : null,
-                                            $din->pozicijaRadova ? ($din->pozicijaRadova->sifra . ' ' . $din->pozicijaRadova->naziv) : null,
-                                        ]));
-                                    @endphp
-                                    {{ $k ?: '-' }}
-                                </td>
-                                <td class="small">
-                                    @if($din->podpozicijaRadova)
-                                    {{ $din->podpozicijaRadova->sifra }} {{ $din->podpozicijaRadova->naziv }}
-                                    @else - @endif
-                                </td>
-                                <td class="small">{{ $din->napomene ? \Illuminate\Support\Str::limit($din->napomene, 80) : '-' }}</td>
-                                <td class="small">{{ $din->pocetak_ir ? $din->pocetak_ir->format('d.m.Y') : '-' }}</td>
-                                <td class="small">{{ $din->kraj_ir ? $din->kraj_ir->format('d.m.Y') : '-' }}</td>
-                                <td class="small">{{ $din->planirana_vrednost_radova ? number_format($din->planirana_vrednost_radova, 2, ',', '.') : '-' }}</td>
-                                <td class="small">
-                                    @php
-                                        $rawStatus = $din->status_aktivnosti;
-                                        // Ako je stavka plana "u toku ugovaranja", prikaz dinamike na tom planu treba da bude u skladu.
-                                        $effectiveStatus = ($item->status === 'u_toku_ugovaranja') ? 'u_toku' : ($rawStatus ?: null);
-
-                                        $label = '-';
-                                        if ($effectiveStatus === 'planirano') $label = 'Planirano';
-                                        elseif ($effectiveStatus === 'u_toku') $label = 'U toku';
-                                        elseif ($effectiveStatus === 'zavrseno') $label = 'Završeno';
-                                        elseif ($effectiveStatus === 'odlozeno') $label = 'Odloženo';
-                                        elseif ($effectiveStatus) $label = $effectiveStatus;
-
-                                        $badgeClass = 'bg-secondary';
-                                        if ($effectiveStatus === 'zavrseno') {
-                                            $badgeClass = 'bg-success';
-                                        } elseif ($effectiveStatus === 'u_toku') {
-                                            $badgeClass = 'bg-warning text-dark';
-                                        } elseif ($effectiveStatus === 'odlozeno') {
-                                            $badgeClass = 'bg-danger';
-                                        }
-                                    @endphp
-                                    <span class="badge {{ $badgeClass }}">{{ $label }}</span>
-                                </td>
-                                <td class="small">
-                                    @if($item->odobrena_lista_ponuda_id && (int) $din->odobrena_lista_ponuda_id === (int) $item->odobrena_lista_ponuda_id)
-                                        <span class="badge bg-success">da</span>
-                                    @else
-                                        <span class="badge bg-light text-muted border">ne</span>
-                                    @endif
-                                </td>
-                            </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </td>
-    </tr>
-    @endif
 
     <!-- Upload Contract Modal -->
     <div class="modal fade" id="uploadContractModal{{ $item->id }}" tabindex="-1" aria-labelledby="uploadContractModalLabel{{ $item->id }}" aria-hidden="true">

@@ -474,6 +474,22 @@ class PlanUgovaranjaController extends Controller
     }
 
     /**
+     * Detaljan pregled stavki dinamike za jednu stavku plana.
+     */
+    public function showDinamika(PlanUgovaranja $plan)
+    {
+        $project = Project::findOrFail($plan->project_id);
+
+        $dinamike = $plan->dinamike()
+            ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'podpozicijaRadova'])
+            ->orderBy('verzija_br')
+            ->orderBy('pocetak_ir')
+            ->get();
+
+        return view('plan.ugovaranja.dinamika', compact('plan', 'project', 'dinamike'));
+    }
+
+    /**
      * Reusable helper: fetch dinamika stavke for a project and optional version.
      * Returns a collection of DinamikaIzvodjenja with relations loaded.
      */

@@ -345,6 +345,8 @@ Route::middleware('auth')->group(function () {
     //     ->name('plan-ugovaranja.deleteStavka');
 
     Route::patch('/plan-ugovaranja/document/{file}/currency', [PlanUgovaranjaController::class, 'updateDocumentCurrency'])->name('plan-ugovaranja.update-document-currency');
+    Route::get('/plan-ugovaranja/{plan}/dinamika', [PlanUgovaranjaController::class, 'showDinamika'])
+        ->name('plan-ugovaranja.show-dinamika');
 
     Route::get('/lista-projekata', [ProjectController::class, 'index'])->name('projects.index');
 
