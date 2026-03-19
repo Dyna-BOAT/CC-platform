@@ -57,22 +57,6 @@ Route::resource('tenders', TenderController::class);
 
 Route::post('/google/auth/{project}', [GoogleAuthController::class, 'redirectTender'])->name('google.tender');
 
-// Plan Podugovaranja upload and tagging endpoints
-Route::post('projects/{project}/plan-podugovaranja/upload', [PlanPodugovaranjaController::class, 'upload'])->name('plan.podugovaranja.upload');
-Route::post('projects/{project}/plan-podugovaranja/tag', [PlanPodugovaranjaController::class, 'tag'])->name('plan.podugovaranja.tag');
-Route::post('projects/{project}/plan-podugovaranja/link-odobrena', [PlanPodugovaranjaController::class, 'linkOdobrenaPonuda'])->name('plan.podugovaranja.linkOdobrena');
-
-// Azuriranje ugovaranja UI
-Route::get('projects/{project}/azuriranje-ugovaranja', [PlanPodugovaranjaController::class, 'index'])->name('plan.podugovaranja.index');
-
-// Panel: ažuriranje odobrene ponude i dinamike (upload + obavezan izbor stavki dinamike)
-Route::get('projects/{project}/azuriranje-odobrene-ponude', [PlanPodugovaranjaController::class, 'indexOdobrenaPonuda'])->name('plan.odobrena-ponuda.index');
-Route::post('projects/{project}/azuriranje-odobrene-ponude/link', [PlanPodugovaranjaController::class, 'linkOdobrenaPonudaToDinamika'])->name('plan.odobrena-ponuda.link');
-Route::post('projects/{project}/azuriranje-odobrene-ponude/assign-dinamika', [PlanPodugovaranjaController::class, 'assignDinamikaToPlan'])->name('plan.odobrena-ponuda.assign-dinamika');
-Route::post('projects/{project}/azuriranje-odobrene-ponude/delete-empty-plan', [PlanPodugovaranjaController::class, 'deleteEmptyGroupedPlan'])->name('plan.odobrena-ponuda.delete-empty-plan');
-Route::post('projects/{project}/azuriranje-odobrene-ponude/upload', [PlanPodugovaranjaController::class, 'uploadOdobrenaPonuda'])->name('plan.odobrena-ponuda.upload');
-Route::post('projects/{project}/azuriranje-odobrene-ponude/update-links', [PlanPodugovaranjaController::class, 'updateOdobrenaPonudaLinks'])->name('plan.odobrena-ponuda.update-links');
-
 // Route::get('/google/callback/', [GoogleAuthController::class, 'callback'])->name('google.callback');
 
 // Route::get('/google/redirect/{project}', [GoogleAuthController::class, 'redirect'])
@@ -347,6 +331,18 @@ Route::middleware('auth')->group(function () {
     Route::patch('/plan-ugovaranja/document/{file}/currency', [PlanUgovaranjaController::class, 'updateDocumentCurrency'])->name('plan-ugovaranja.update-document-currency');
     Route::get('/plan-ugovaranja/{plan}/dinamika', [PlanUgovaranjaController::class, 'showDinamika'])
         ->name('plan-ugovaranja.show-dinamika');
+
+    // Plan podugovaranja + odobrena ponuda / dinamika (samo ulogovani)
+    Route::post('projects/{project}/plan-podugovaranja/upload', [PlanPodugovaranjaController::class, 'upload'])->name('plan.podugovaranja.upload');
+    Route::post('projects/{project}/plan-podugovaranja/tag', [PlanPodugovaranjaController::class, 'tag'])->name('plan.podugovaranja.tag');
+    Route::post('projects/{project}/plan-podugovaranja/link-odobrena', [PlanPodugovaranjaController::class, 'linkOdobrenaPonuda'])->name('plan.podugovaranja.linkOdobrena');
+    Route::get('projects/{project}/azuriranje-ugovaranja', [PlanPodugovaranjaController::class, 'index'])->name('plan.podugovaranja.index');
+    Route::get('projects/{project}/azuriranje-odobrene-ponude', [PlanPodugovaranjaController::class, 'indexOdobrenaPonuda'])->name('plan.odobrena-ponuda.index');
+    Route::post('projects/{project}/azuriranje-odobrene-ponude/link', [PlanPodugovaranjaController::class, 'linkOdobrenaPonudaToDinamika'])->name('plan.odobrena-ponuda.link');
+    Route::post('projects/{project}/azuriranje-odobrene-ponude/assign-dinamika', [PlanPodugovaranjaController::class, 'assignDinamikaToPlan'])->name('plan.odobrena-ponuda.assign-dinamika');
+    Route::post('projects/{project}/azuriranje-odobrene-ponude/delete-empty-plan', [PlanPodugovaranjaController::class, 'deleteEmptyGroupedPlan'])->name('plan.odobrena-ponuda.delete-empty-plan');
+    Route::post('projects/{project}/azuriranje-odobrene-ponude/upload', [PlanPodugovaranjaController::class, 'uploadOdobrenaPonuda'])->name('plan.odobrena-ponuda.upload');
+    Route::post('projects/{project}/azuriranje-odobrene-ponude/update-links', [PlanPodugovaranjaController::class, 'updateOdobrenaPonudaLinks'])->name('plan.odobrena-ponuda.update-links');
 
     Route::get('/lista-projekata', [ProjectController::class, 'index'])->name('projects.index');
 

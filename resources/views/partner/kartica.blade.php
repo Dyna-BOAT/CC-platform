@@ -1,6 +1,9 @@
 @extends('layouts.app')
 @include('layouts.navigation')
 @section('content')
+@php
+    $canSeeFinance = auth()->user()->canSeeFinanceSensitiveValues();
+@endphp
 <div class="container py-5">
 
     <h3>{{ $partner->naziv }}</h3>
@@ -204,7 +207,7 @@
                 <td>{{ $ugovor->project->name ?? '-' }}</td>
                 <td>{{ $ugovor->pocetak_radova ?? '-' }}</td>
                 <td>{{ $ugovor->kraj_radova ?? '-' }}</td>
-                <td>{{ number_format($ugovor->vrednost_radova ?? 0, 2, ',', '.') }}</td>
+                <td>@if($canSeeFinance){{ number_format($ugovor->vrednost_radova ?? 0, 2, ',', '.') }}@else<span class="text-muted">—</span>@endif</td>
             </tr>
             @endforeach
         </tbody>
@@ -216,7 +219,12 @@
     <hr>
 
     <h5>Ugovori i aneksi kao Kooperant (podizvođač)</h5>
-    @if($ugovoriKooperanta->count())
+    @if(!$canSeeFinance)
+        <p class="text-muted small mb-0">
+            Pregled ugovora, vrednosti i dokumenata kooperanta je dostupan korisnicima sa ulogama:
+            <strong>admin</strong>, <strong>superadmin</strong>, <strong>Koordinator projekta</strong> ili <strong>rukovodioci službi / sektora</strong> (podešavanje u <code>config/finance_sensitive_roles.php</code>).
+        </p>
+    @elseif($ugovoriKooperanta->count())
     <p class="text-muted small">Svi ugovori i aneksi (AnexUgovorPodizvodjac) vezani za ovog poslovnog partnera.</p>
     <div class="table-responsive">
         <table class="table table-sm table-bordered align-middle">
@@ -299,7 +307,7 @@
     <ul>
         <li>Ukupno ponuda: {{ $stats['total'] }}</li>
         <li>Odobrene ponude: {{ $stats['approved'] }}</li>
-        <li>Ukupna vrednost odobrenih ponuda: {{ number_format($stats['odobrene_vrednost'], 2, ',', '.') }} RSD</li>
+        <li>Ukupna vrednost odobrenih ponuda: @if($canSeeFinance){{ number_format($stats['odobrene_vrednost'], 2, ',', '.') }} RSD@else<span class="text-muted">—</span>@endif</li>
     </ul>
     @else
     <p>Ovaj partner još nema ponuda.</p>

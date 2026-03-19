@@ -56,4 +56,15 @@ class User extends Authenticatable
         'google_token_expires_at' => 'datetime',
         'password' => 'hashed',
     ];
+
+    /**
+     * Finansijski osetljivi prikazi: Gantt (iznosi), ugovori kooperanta na kartici partnera, itd.
+     */
+    public function canSeeFinanceSensitiveValues(): bool
+    {
+        $roles = config('finance_sensitive_roles.roles', []);
+
+        return is_array($roles) && $roles !== [] && $this->hasAnyRole($roles);
+    }
 }
+
