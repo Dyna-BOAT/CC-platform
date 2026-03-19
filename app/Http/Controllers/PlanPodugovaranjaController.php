@@ -314,6 +314,10 @@ class PlanPodugovaranjaController extends Controller
         $project = Project::findOrFail($projectId);
         $planIds = PlanUgovaranja::where('project_id', $projectId)->pluck('id')->all();
         $dinamikaStavke = \App\Http\Controllers\PlanUgovaranjaController::fetchDinamikaForProject($projectId);
+        // Za novo uparivanje: samo stavke koje još nisu vezane za stavku plana (modal „Izmeni / dodaj“ i dalje vidi sve).
+        $dinamikaStavkeSlobodne = $dinamikaStavke->filter(function ($d) {
+            return empty($d->plan_ugovaranja_id);
+        })->values();
 
         // Odobrene ponude koje imaju saglasnost (biraju se na analiza-ponuda)
         $tenderId = $project->tender_id;
@@ -383,6 +387,7 @@ class PlanPodugovaranjaController extends Controller
         return view('plan.ugovaranja.azuriranje_odobrene_ponude', compact(
             'project',
             'dinamikaStavke',
+            'dinamikaStavkeSlobodne',
             'odobrenePonudeSaSaglasnoscu',
             'odobrenePonudeSaPlana',
             'grupisaneStavkePlana'

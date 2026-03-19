@@ -80,10 +80,14 @@
                         </div>
                         <div class="mb-3">
                             <label class="form-label">Stavke iz dinamike izvođenja <span class="text-danger">*</span></label>
-                            <p class="small text-muted">Obavezno izaberite bar jednu stavku. Izabrane stavke će biti grupisane pod novu stavku plana ugovaranja.</p>
+                            <p class="small text-muted mb-1">Obavezno izaberite bar jednu stavku. Izabrane stavke će biti grupisane pod novu stavku plana ugovaranja.</p>
+                            <p class="small text-muted mb-2">
+                                <strong>Napomena:</strong> stavke koje su već uparene na neku stavku plana <strong>ne prikazuju se</strong> ovde.
+                                Da ih vidite i menjate (već čekirane), koristite <strong>Izmeni / Dodaj stavke</strong> pored odgovarajućeg plana desno.
+                            </p>
                             <input type="text" id="dinamikaSearch" class="form-control form-control-sm mb-2" placeholder="Pretraži po šifri ili opisu..." />
                             <div style="max-height:320px; overflow:auto; border:1px solid #dee2e6; padding:8px; border-radius:6px;">
-                                @foreach($dinamikaStavke as $ds)
+                                @forelse($dinamikaStavkeSlobodne as $ds)
                                     @php
                                         $nap = trim((string) ($ds->napomene ?? ''));
                                         $napToken = $nap !== '' ? trim(explode(',', $nap, 2)[0]) : '';
@@ -117,7 +121,12 @@
                                             @if($o) — {{ $o }} @endif
                                         </label>
                                     </div>
-                                @endforeach
+                                @empty
+                                    <p class="small text-muted mb-0">
+                                        Nema slobodnih stavki dinamike za novo uparivanje (sve su verovatno već na nekom planu).
+                                        Koristite <strong>Izmeni / Dodaj stavke</strong> na postojećem grupisanju ili dodajte nove stavke u dinamici izvođenja.
+                                    </p>
+                                @endforelse
                             </div>
                             <p id="dinamikaCount" class="small text-muted mt-1">Izabrano: 0 stavki (potrebna bar 1)</p>
                         </div>
