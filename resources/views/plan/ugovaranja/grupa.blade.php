@@ -270,13 +270,14 @@
                             ?? 'N/A';
                         $kooperantId = $item->poslovni_partner_id ?? $odobrenaPonuda->poslovni_partner_id ?? null;
                         $vred = $item->vrednost_radova ?? $odobrenaPonuda->vrednost_radova ?? null;
+                        $valuta = $item->valuta ?? null;
                     @endphp
                     {{ $kooperantNaziv }}
                     @if($kooperantId)
                         <span class="text-muted">(#{{ $kooperantId }})</span>
                     @endif
                     @if($vred)
-                        — {{ number_format($vred, 2, ',', '.') }}
+                        — {{ number_format($vred, 2, ',', '.') }}{{ $valuta ? (' ' . $valuta) : '' }}
                     @endif
                     @if($odobrenaDoc?->google_file_id)
                         <a href="https://drive.google.com/file/d/{{ $odobrenaDoc->google_file_id }}/view" target="_blank" class="btn btn-sm btn-link p-0 ms-2">Odobrena ponuda</a>

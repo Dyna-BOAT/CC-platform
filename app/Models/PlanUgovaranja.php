@@ -42,6 +42,7 @@ class PlanUgovaranja extends Model
         'krajnji_datum_odobrenje_podizvodjaca',
 
         'vrednost_radova',
+        'valuta',
         'dinamika_placanja',
         'napomene',
         'odobreni_kooperanti',

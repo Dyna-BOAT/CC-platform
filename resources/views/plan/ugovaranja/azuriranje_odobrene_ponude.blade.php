@@ -11,8 +11,8 @@
         </div>
     </div>
     <p class="text-muted small mb-3">
-        Odobrena ponuda se bira na <strong>analiza-ponuda</strong> i mora imati uploadovanu <strong>saglasnost</strong>.
-        Ovde uparujete takvu odobrenu ponudu sa stavkama iz dinamike — tim uparivanjem se kreira jedna stavka plana ugovaranja (status: <strong>u toku ugovaranja</strong>).
+        U padajućoj listi su: (1) odobrene ponude iz <strong>analize ponuda</strong> koje imaju <strong>saglasnost</strong>, i (2) dokumenti odobrene ponude koji su ranije uploadovani <strong>direktno na stavku plana ugovaranja</strong> (ako nisu već isti fajl kao u analizi).
+        Uparivanjem sa dinamikom za stavke iz analize kreira se <strong>nova</strong> stavka plana; za dokument sa plana ažurira se <strong>postojeća</strong> stavka plana na kojoj je fajl.
     </p>
 
     <div class="row">
@@ -22,33 +22,61 @@
                     <h5 class="card-title">Upari odobrenu ponudu sa dinamikom</h5>
                     <form id="uploadOdobrenaForm" action="{{ route('plan.odobrena-ponuda.link', $project->id) }}" method="post">
                         @csrf
+                        <input type="hidden" name="ponuda_dokument_id" id="hidPonudaDokumentId" value="">
+                        <input type="hidden" name="plan_odobrena_file_id" id="hidPlanOdobrenaFileId" value="">
                         <div class="mb-3">
-                            <label class="form-label">Odobrena ponuda (sa saglasnošću) <span class="text-danger">*</span></label>
-                            <select name="ponuda_dokument_id" id="ponuda_dokument_id" class="form-select" required>
-                                <option value="">— Izaberite ponudu —</option>
-                                @foreach($odobrenePonudeSaSaglasnoscu as $doc)
-                                    @php
-                                        $partner = $doc->ponuda?->poslovniPartner?->naziv ?? $doc->ponuda?->naziv_ponudjaca ?? $doc->poslovni_partner_name ?? '';
-                                        $vred = $doc->ponuda?->vrednost_radova;
-                                        $grupe = $doc->ponuda?->grupeRadova?->pluck('naziv')?->filter()?->values()?->all() ?? [];
-                                        if (empty($grupe) && $doc->ponuda?->grupaRadova) {
-                                            $grupe = [$doc->ponuda->grupaRadova->naziv];
-                                        }
-                                        $vrste = $doc->ponuda?->vrstaRadova?->pluck('naziv')?->filter()?->values()?->all() ?? [];
-                                        $poz = $doc->ponuda?->pozicijaRadova?->pluck('naziv')?->filter()?->values()?->all() ?? [];
-                                        $kat = implode(' | ', array_filter([
-                                            !empty($grupe) ? ('Grupa: ' . implode(', ', $grupe)) : null,
-                                            !empty($vrste) ? ('Vrsta: ' . implode(', ', $vrste)) : null,
-                                            !empty($poz) ? ('Pozicija: ' . implode(', ', $poz)) : null,
-                                        ]));
-                                    @endphp
-                                    <option value="{{ $doc->id }}">
-                                        #{{ $doc->id }} — {{ $partner ?: 'Partner N/A' }}
-                                        @if($vred) — {{ number_format($vred, 2, ',', '.') }} @endif
-                                        @if($kat) — {{ \Illuminate\Support\Str::limit($kat, 120) }} @endif
-                                    </option>
-                                @endforeach
+                            <label class="form-label">Odobrena ponuda <span class="text-danger">*</span></label>
+                            <select id="odobrenaDocSelect" class="form-select" required>
+                                <option value="">— Izaberite dokument —</option>
+                                @if($odobrenePonudeSaSaglasnoscu->count())
+                                    <optgroup label="Analiza ponuda (sa saglasnošću)">
+                                        @foreach($odobrenePonudeSaSaglasnoscu as $doc)
+                                            @php
+                                                $partner = $doc->ponuda?->poslovniPartner?->naziv ?? $doc->ponuda?->naziv_ponudjaca ?? $doc->poslovni_partner_name ?? '';
+                                                $vred = $doc->ponuda?->vrednost_radova;
+                                                $grupe = $doc->ponuda?->grupeRadova?->pluck('naziv')?->filter()?->values()?->all() ?? [];
+                                                if (empty($grupe) && $doc->ponuda?->grupaRadova) {
+                                                    $grupe = [$doc->ponuda->grupaRadova->naziv];
+                                                }
+                                                $vrste = $doc->ponuda?->vrstaRadova?->pluck('naziv')?->filter()?->values()?->all() ?? [];
+                                                $poz = $doc->ponuda?->pozicijaRadova?->pluck('naziv')?->filter()?->values()?->all() ?? [];
+                                                $kat = implode(' | ', array_filter([
+                                                    !empty($grupe) ? ('Grupa: ' . implode(', ', $grupe)) : null,
+                                                    !empty($vrste) ? ('Vrsta: ' . implode(', ', $vrste)) : null,
+                                                    !empty($poz) ? ('Pozicija: ' . implode(', ', $poz)) : null,
+                                                ]));
+                                            @endphp
+                                            <option value="pd:{{ $doc->id }}">
+                                                PD #{{ $doc->id }} — {{ $partner ?: 'Partner N/A' }}
+                                                @if($vred) — {{ number_format($vred, 2, ',', '.') }} @endif
+                                                @if($kat) — {{ \Illuminate\Support\Str::limit($kat, 120) }} @endif
+                                            </option>
+                                        @endforeach
+                                    </optgroup>
+                                @endif
+                                @if(isset($odobrenePonudeSaPlana) && $odobrenePonudeSaPlana->count())
+                                    <optgroup label="Upload na plan ugovaranja">
+                                        @foreach($odobrenePonudeSaPlana as $pf)
+                                            @php
+                                                $pl = $pf->plan;
+                                                $katP = $pl
+                                                    ? implode(' / ', array_filter([
+                                                        $pl->grupaRadova ? trim($pl->grupaRadova->sifra . ' ' . $pl->grupaRadova->naziv) : null,
+                                                        $pl->vrstaRadova ? trim($pl->vrstaRadova->sifra . ' ' . $pl->vrstaRadova->naziv) : null,
+                                                        $pl->pozicijaRadova ? trim($pl->pozicijaRadova->sifra . ' ' . $pl->pozicijaRadova->naziv) : null,
+                                                    ]))
+                                                    : '';
+                                            @endphp
+                                            <option value="pf:{{ $pf->id }}">
+                                                Plan #{{ $pl?->id ?? '?' }} — {{ $pf->filename ?? 'fajl' }}
+                                                @if($pf->value) — {{ number_format($pf->value, 2, ',', '.') }} @endif
+                                                @if($katP) — {{ \Illuminate\Support\Str::limit(trim($katP), 100) }} @endif
+                                            </option>
+                                        @endforeach
+                                    </optgroup>
+                                @endif
                             </select>
+                            <p class="small text-muted mt-1 mb-0">„PD“ = ponuda iz analize; „Plan #…“ = fajl vezan za postojeću stavku plana.</p>
                         </div>
                         <div class="mb-3">
                             <label class="form-label">Stavke iz dinamike izvođenja <span class="text-danger">*</span></label>
@@ -135,20 +163,24 @@
                                                     ?? $p->odobrenaListaPonuda?->naziv_ponudjaca
                                                     ?? $partnerFallback
                                                     ?? 'N/A';
+                                                $planOdobrenaDrive = $p->files?->first();
                                                 $vred = $p->vrednost_radova ?? $vredFallback;
+                                                $valuta = $p->valuta ?? $planOdobrenaDrive?->currency ?? null;
                                                 $dinCount = $p->dinamike?->count() ?? 0;
                                             @endphp
                                             <strong>Plan #{{ $p->id }}</strong>
                                             — {{ $partner }}
-                                            @if($vred) — {{ number_format($vred, 2, ',', '.') }} @endif
+                                            @if($vred) — {{ number_format($vred, 2, ',', '.') }}{{ $valuta ? (' ' . $valuta) : '' }} @endif
                                             @if($katPlan || $katF)
                                                 <br><small class="text-muted">{{ $katPlan ?: $katF }}</small>
                                             @endif
                                             <br><small class="text-muted">{{ $dinCount }} stavki dinamike</small>
                                         </div>
-                                        <div class="d-flex gap-1">
+                                        <div class="d-flex gap-1 flex-wrap">
                                             @if($p->odobrenaPonuda?->google_file_id)
                                                 <a href="https://drive.google.com/file/d/{{ $p->odobrenaPonuda->google_file_id }}/view" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary">Ponuda (Drive)</a>
+                                            @elseif($planOdobrenaDrive?->google_file_id)
+                                                <a href="https://drive.google.com/file/d/{{ $planOdobrenaDrive->google_file_id }}/view" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary">Odobrena (plan, Drive)</a>
                                             @endif
                                             @if($p->odobrenaPonuda?->saglasnost_google_file_id)
                                                 <a href="https://drive.google.com/file/d/{{ $p->odobrenaPonuda->saglasnost_google_file_id }}/view" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary">Saglasnost (Drive)</a>
@@ -238,13 +270,28 @@ document.addEventListener('DOMContentLoaded', function(){
     var submitBtn = document.getElementById('submitBtn');
     var countEl = document.getElementById('dinamikaCount');
     var checkboxes = document.querySelectorAll('.dinamika-cb');
+    var docSelect = document.getElementById('odobrenaDocSelect');
+    var hidPd = document.getElementById('hidPonudaDokumentId');
+    var hidPf = document.getElementById('hidPlanOdobrenaFileId');
+
+    function syncHiddenDocs(){
+        if (!hidPd || !hidPf || !docSelect) return;
+        hidPd.value = '';
+        hidPf.value = '';
+        var v = docSelect.value || '';
+        if (v.indexOf('pd:') === 0) hidPd.value = v.slice(3);
+        else if (v.indexOf('pf:') === 0) hidPf.value = v.slice(3);
+    }
 
     function updateCount(){
         var n = document.querySelectorAll('.dinamika-cb:checked').length;
         if (countEl) countEl.textContent = 'Izabrano: ' + n + ' stavki' + (n < 1 ? ' (potrebna bar 1)' : '');
-        if (submitBtn) submitBtn.disabled = n < 1;
+        var hasDoc = docSelect && docSelect.value;
+        if (submitBtn) submitBtn.disabled = n < 1 || !hasDoc;
     }
     checkboxes.forEach(function(cb){ cb.addEventListener('change', updateCount); });
+    if (docSelect) docSelect.addEventListener('change', function(){ syncHiddenDocs(); updateCount(); });
+    syncHiddenDocs();
     updateCount();
 
     document.getElementById('dinamikaSearch').addEventListener('input', function(){
@@ -260,6 +307,11 @@ document.addEventListener('DOMContentLoaded', function(){
 
     form.addEventListener('submit', function(e){
         e.preventDefault();
+        syncHiddenDocs();
+        if (!hidPd.value && !hidPf.value) {
+            alert('Izaberite odobrenu ponudu (analiza ili fajl sa plana).');
+            return;
+        }
         var fd = new FormData(form);
         var msg = document.getElementById('uploadMsg');
         if (msg) msg.textContent = 'Uparivanje...';
@@ -287,6 +339,7 @@ document.addEventListener('DOMContentLoaded', function(){
                 console.error(err);
                 if (msg) msg.textContent = 'Greška: ' + (err && err.message ? err.message : 'nepoznato');
                 if (submitBtn) submitBtn.disabled = false;
+                syncHiddenDocs();
                 updateCount();
             });
     });
