@@ -1534,7 +1534,28 @@ class PlanUgovaranjaController extends Controller
 
         $ganttMonthlyMetrics = $this->computeGanttMonthlyMetrics($planItems, $minDate, $maxDate);
 
-        return view('plan.ugovaranja.gantt-view', compact('project', 'ugovor', 'planItems', 'minDate', 'maxDate', 'ganttMonthlyMetrics'));
+        // Zbirno ispred prikaza po mesecima: PU (ugovori podizvođača) vs uračunato ka investitoru (vrednost na stavkama plana).
+        $ganttTotalPuUgovor = (float) $planItems->sum(function ($item) {
+            return (float) (optional($item->poslednjiUgovorPodizvodjac)->vrednost ?? 0);
+        });
+        $ganttTotalUracunatoInvestitor = (float) $planItems->sum(function ($item) {
+            return (float) ($item->vrednost_radova ?? 0);
+        });
+        $ganttSummaryValuta = $planItems->pluck('valuta')->filter()->first()
+            ?? optional($ugovor)->valuta
+            ?? 'RSD';
+
+        return view('plan.ugovaranja.gantt-view', compact(
+            'project',
+            'ugovor',
+            'planItems',
+            'minDate',
+            'maxDate',
+            'ganttMonthlyMetrics',
+            'ganttTotalPuUgovor',
+            'ganttTotalUracunatoInvestitor',
+            'ganttSummaryValuta'
+        ));
     }
 
     /**

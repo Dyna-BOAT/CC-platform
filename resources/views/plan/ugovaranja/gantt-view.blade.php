@@ -332,11 +332,54 @@
                             </tbody>
                         </table>
                     </div>
+
+                    <!-- Ukupno pre prikaza po mesecima -->
+                    <div class="px-3 py-2 border-top bg-white">
+                        <div class="row g-2 align-items-center small">
+                            <div class="col-12 col-lg-6">
+                                <div class="d-flex flex-wrap align-items-center gap-2 p-2 rounded border border-secondary border-opacity-25 bg-light">
+                                    <span class="fw-bold text-dark">Ukupno PU</span>
+                                    <span class="text-muted">(ugovori sa podizvođačima, zbir <code>vrednost</code>)</span>
+                                    @if($canSeeMoney)
+                                        <span class="ms-auto fw-bold text-nowrap">
+                                            @if(($ganttTotalPuUgovor ?? 0) > 0)
+                                                {{ number_format($ganttTotalPuUgovor, 2, ',', '.') }} {{ $ganttSummaryValuta ?? 'RSD' }}
+                                            @else
+                                                <span class="text-muted fw-normal">nije uneto — {{ $ganttSummaryValuta ?? 'RSD' }}</span>
+                                            @endif
+                                        </span>
+                                    @else
+                                        <span class="ms-auto text-muted">— {{ $ganttSummaryValuta ?? 'RSD' }}</span>
+                                    @endif
+                                </div>
+                            </div>
+                            <div class="col-12 col-lg-6">
+                                <div class="d-flex flex-wrap align-items-center gap-2 p-2 rounded border border-primary border-opacity-25" style="background: #e7f1ff;">
+                                    <span class="fw-bold text-primary">Uračunato ka investitoru</span>
+                                    <span class="text-muted">(planirano / ponuda — zbir <code>vrednost_radova</code> na stavkama plana)</span>
+                                    @if($canSeeMoney)
+                                        <span class="ms-auto fw-bold text-nowrap text-primary">
+                                            @if(($ganttTotalUracunatoInvestitor ?? 0) > 0)
+                                                {{ number_format($ganttTotalUracunatoInvestitor, 2, ',', '.') }} {{ $ganttSummaryValuta ?? 'RSD' }}
+                                            @else
+                                                <span class="text-muted fw-normal">— {{ $ganttSummaryValuta ?? 'RSD' }}</span>
+                                            @endif
+                                        </span>
+                                    @else
+                                        <span class="ms-auto text-muted">— {{ $ganttSummaryValuta ?? 'RSD' }}</span>
+                                    @endif
+                                </div>
+                            </div>
+                        </div>
+                        <p class="text-muted mb-0 mt-1 px-1" style="font-size: 11px;">
+                            Mesecni PU ispod sabira istu osnovu kao stavke: <strong>vrednost_radova</strong> sa plana (raspodela po danima). Ukupno PU ovde je zbir <strong>ugovora podizvođača</strong> ako su uneti.
+                        </p>
+                    </div>
                     
                     <!-- Vremenska skala: planirani trošak (PU) po mesecu -->
                     <div class="p-3 border-top bg-light">
                         <div class="small text-muted mb-2 px-1">
-                            Po mesecu: <strong>PU</strong> = planirani trošak ugovorenih radova sa podizvođačima (vrednost ugovora raspoređena proporcionalno planiranom trajanju stavke u mesecu).
+                            Po mesecu: <strong>PU</strong> = planirani trošak po <strong>vrednost_radova</strong> sa stavke plana, raspoređeno proporcionalno planiranom trajanju u mesecu.
                             <span class="text-muted">Plan/real % ostaju kao pomoćne informacije.</span>
                         </div>
                         <div class="d-flex justify-content-between" style="font-size: 12px;">
@@ -370,7 +413,7 @@
                                     @if($mm !== null)
                                         <div class="mt-1 d-flex flex-column align-items-center gap-1">
                                             <span class="badge bg-dark" style="font-size: 9px; font-weight: 700; max-width: 100%; white-space: normal; line-height: 1.2;"
-                                                  title="Planirani trošak (PU): zbir ugovorenih vrednosti podizvođača dodeljen ovom mesecu (proporcionalno planiranom trajanju stavke u mesecu).">
+                                                  title="Planirani trošak (PU po mesecu): zbir vrednost_radova sa stavki plana, raspoređen ovom mesecu proporcionalno planiranom trajanju stavke.">
                                                 PU
                                                 @if($canSeeMoney)
                                                     @if(($mm['value_plan'] ?? 0) > 0)
@@ -508,7 +551,7 @@
                     <li><strong>REALNO:</strong> Prikazuje stvarne datume izvođenja radova (realni_pocetak i realni_kraj)</li>
                     <li><strong>Odstupanje:</strong> Prikazuje se u koloni "Trajanje" i kao crvena linija na gantogramu</li>
                     <li><strong>Napredak (zelena traka / kolona):</strong> procenat po vremenu u odnosu na planirano trajanje stavke i današnji datum; status <strong>Završeno</strong> ⇒ 100%.</li>
-                    <li><strong>Ispod meseci:</strong> <strong>plan</strong> = udeo planiranih dana u mesecu; <strong>real</strong> = udeo izvedenog (realni interval / završeno / napredak do danas); <strong>PU</strong> = ugovorena vrednost podizvođača raspoređena po planu u tom mesecu.</li>
+                    <li><strong>Ispod meseci:</strong> <strong>plan</strong> = udeo planiranih dana u mesecu; <strong>real</strong> = udeo izvedenog (realni interval / završeno / napredak do danas); <strong>PU</strong> = <strong>vrednost_radova</strong> sa stavki plana raspoređena po mesecu. Iznad meseci: zbir ugovora PU i zbir uračunatog ka investitoru.</li>
                 </ul>
             </div>
 
