@@ -222,9 +222,9 @@
             <button type="button" class="btn btn-secondary btn-sm btn-outline-dark ms-2" data-bs-toggle="modal" data-bs-target="#uploadContractModal{{ $item->id }}">
                 Ugovor & Sporazumi
             </button>
-            <button type="button" class="btn btn-info btn-sm btn-outline-dark ms-2" data-bs-toggle="modal" data-bs-target="#tagDinamikaModal{{ $item->id }}">
+            <!-- <button type="button" class="btn btn-info btn-sm btn-outline-dark ms-2" data-bs-toggle="modal" data-bs-target="#tagDinamikaModal{{ $item->id }}">
                 Taguj Dinamika
-            </button>
+            </button> -->
           
             <!-- <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#uploadModal{{ $index }}">
                 Upload fajlova
