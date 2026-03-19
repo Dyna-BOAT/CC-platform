@@ -80,6 +80,7 @@
                                     <th style="width: 100px;">Realni početak</th>
                                     <th style="width: 100px;">Realni kraj</th>
                                     <th style="width: 80px;">Trajanje</th>
+                                    <th style="width: 90px;">Napredak</th>
                                     <th style="min-width: 800px;">Timeline</th>
                                 </tr>
                             </thead>
@@ -91,8 +92,8 @@
                                         $ugovorTrajanje = $ugovorKraj->diffInDays($ugovorPocetak);
                                         $ugovorLeftPercent = ($ugovorPocetak->diffInDays($minDate) / $totalDays) * 100;
                                         $ugovorWidthPercent = ($ugovorTrajanje / $totalDays) * 100;
-                                        $leftColspan = 9;
-                                        $spacerColspan = 10;
+                                        $leftColspan = 10;
+                                        $spacerColspan = 11;
                                     @endphp
                                     <tr style="background-color: #e3f2fd;">
                                         <td colspan="{{ $leftColspan }}" style="position: sticky; left: 0; background: #e3f2fd; z-index: 5; color: #333;">
@@ -193,10 +194,16 @@
                                                     - {{ $item->pozicijaRadova->naziv }}
                                                 @endif
                                             </small>
-                                            @if(isset($item->procenat_izvedeno) && $item->procenat_izvedeno > 0)
+                                            @if(isset($item->procenat_izvedeno))
                                                 <br>
-                                                <span class="mt-1" style="font-size: 11px;">
-                                                    <i class="fas fa-check-circle"></i> {{ number_format($item->procenat_izvedeno, 1) }}% izvedeno
+                                                <span class="mt-1 d-inline-block" style="font-size: 11px;" title="{{ ($item->status ?? '') === 'zavrseno' ? 'Status završeno → 100%' : 'Procenat po vremenu: protekli deo planiranog perioda (' . $pocetakDate->format('d.m.Y') . ' – ' . $krajDate->format('d.m.Y') . ') u odnosu na današnji datum.' }}">
+                                                    <i class="fas fa-chart-line text-primary"></i>
+                                                    <strong>{{ number_format($item->procenat_izvedeno, 1) }}%</strong>
+                                                    @if(($item->status ?? '') === 'zavrseno')
+                                                        <span class="text-muted">(završeno)</span>
+                                                    @else
+                                                        <span class="text-muted">(vreme)</span>
+                                                    @endif
                                                 </span>
                                             @endif
                                         </td>
@@ -253,21 +260,29 @@
                                                 </small>
                                             @endif
                                         </td>
+                                        <td class="text-center small">
+                                            @if(isset($item->procenat_izvedeno))
+                                                <span class="badge bg-{{ $item->procenat_izvedeno >= 100 ? 'success' : ($item->procenat_izvedeno > 0 ? 'primary' : 'secondary') }}">
+                                                    {{ number_format($item->procenat_izvedeno, 0) }}%
+                                                </span>
+                                            @else
+                                                <span class="text-muted">—</span>
+                                            @endif
+                                        </td>
                                         <td>
-                                            <div style="position: relative; height: {{ ($hasPlanirano || $hasRealno) ? 70 : 40 }}px; background: #f8f9fa; border-radius: 3px;">
-                                                <!-- Progress bar za izvedene radove (ako postoji) -->
-                                                @if(isset($item->procenat_izvedeno) && $item->procenat_izvedeno > 0 && $hasRealno)
-                                                    <div style="position: absolute; left: {{ $realniLeftPercent }}%; width: {{ $realniWidthPercent }}%; height: 8px; background: #e0e0e0; border-radius: 3px; top: 2px;">
-                                                        <div style="width: {{ $item->procenat_izvedeno }}%; height: 100%; background: linear-gradient(90deg, #28a745, #20c997); border-radius: 3px; transition: width 0.3s ease;"
-                                                             title="Procenat izvedenih radova: {{ number_format($item->procenat_izvedeno, 1) }}%"
-                                                             data-bs-toggle="tooltip">
-                                                        </div>
+                                            <div style="position: relative; height: {{ ($hasPlanirano || $hasRealno) ? 78 : 48 }}px; background: #f8f9fa; border-radius: 3px;">
+                                                <!-- Napredak po vremenu (planirani period stavke plana vs danas); status završeno = 100% -->
+                                                @if(isset($item->procenat_izvedeno))
+                                                    <div style="position: absolute; left: {{ $leftPercent }}%; width: {{ max(0.5, $widthPercent) }}%; height: 10px; background: #dee2e6; border-radius: 3px; top: 2px; overflow: hidden; border: 1px solid #adb5bd; z-index: 3;"
+                                                         title="{{ ($item->status ?? '') === 'zavrseno' ? 'Završeno: 100%' : 'Napredak po vremenu u odnosu na plan ' . $pocetakDate->format('d.m.Y') . ' – ' . $krajDate->format('d.m.Y') . ' (današnji dan: ' . now()->format('d.m.Y') . ')' }}"
+                                                         data-bs-toggle="tooltip">
+                                                        <div style="width: {{ min(100, max(0, $item->procenat_izvedeno)) }}%; height: 100%; background: linear-gradient(90deg, #198754, #20c997); border-radius: 2px;"></div>
                                                     </div>
                                                 @endif
-                                                
+
                                                 <!-- Planirana verzija (iz importa) - svetlo plava, isprekidana -->
                                                 @if($hasPlanirano)
-                                                    <div style="position: absolute; left: {{ $planiraniLeftPercent }}%; width: {{ $planiraniWidthPercent }}%; height: 22px; background: linear-gradient(135deg, #e3f2fd 25%, transparent 25%, transparent 50%, #e3f2fd 50%, #e3f2fd 75%, transparent 75%, transparent); background-size: 10px 10px; border: 2px dashed #2196F3; border-radius: 4px; top: 12px; opacity: 0.8;"
+                                                    <div style="position: absolute; left: {{ $planiraniLeftPercent }}%; width: {{ $planiraniWidthPercent }}%; height: 22px; background: linear-gradient(135deg, #e3f2fd 25%, transparent 25%, transparent 50%, #e3f2fd 50%, #e3f2fd 75%, transparent 75%, transparent); background-size: 10px 10px; border: 2px dashed #2196F3; border-radius: 4px; top: 16px; opacity: 0.8;"
                                                          title="PLANIRANO (Import): {{ $planiraniPocetak->format('d.m.Y') }} - {{ $planiraniKraj->format('d.m.Y') }} | Fajl: {{ $item->planirana_verzija['import_file_name'] ?? 'N/A' }}"
                                                          data-bs-toggle="tooltip">
                                                         <small style="position: absolute; left: 3px; top: 2px; color: #1976D2; font-weight: bold; font-size: 9px;">
@@ -278,23 +293,18 @@
                                                 
                                                 <!-- Realna verzija - puna boja -->
                                                 @if($hasRealno)
-                                                    <div style="position: absolute; left: {{ $realniLeftPercent }}%; width: {{ $realniWidthPercent }}%; height: 28px; background: {{ $color }}; border-radius: 4px; border: 2px solid {{ $color }}; top: 38px; box-shadow: 0 2px 4px rgba(0,0,0,0.2);"
+                                                    <div style="position: absolute; left: {{ $realniLeftPercent }}%; width: {{ $realniWidthPercent }}%; height: 28px; background: {{ $color }}; border-radius: 4px; border: 2px solid {{ $color }}; top: 44px; box-shadow: 0 2px 4px rgba(0,0,0,0.2);"
                                                          title="REALNO: {{ $realniPocetak->format('d.m.Y') }} - {{ $realniKraj->format('d.m.Y') }}"
                                                          data-bs-toggle="tooltip">
                                                         <small style="position: absolute; left: 5px; top: 5px; color: white; font-weight: bold; font-size: 10px;">
                                                             ✅ REALNO
                                                         </small>
-                                                        @if(isset($item->procenat_izvedeno) && $item->procenat_izvedeno > 0)
-                                                            <small style="position: absolute; right: 5px; top: 5px; color: white; font-weight: bold; font-size: 10px;">
-                                                                {{ number_format($item->procenat_izvedeno, 0) }}%
-                                                            </small>
-                                                        @endif
                                                     </div>
                                                 @endif
                                                 
                                                 <!-- Trenutni plan ugovaranja (ako nema realnih podataka) -->
                                                 @if(!$hasRealno && !$hasPlanirano)
-                                                    <div style="position: absolute; left: {{ $leftPercent }}%; width: {{ $widthPercent }}%; height: 30px; background: {{ $color }}; border-radius: 3px; border: 2px solid {{ $color }}; top: 5px;"
+                                                    <div style="position: absolute; left: {{ $leftPercent }}%; width: {{ $widthPercent }}%; height: 30px; background: {{ $color }}; border-radius: 3px; border: 2px solid {{ $color }}; top: 16px;"
                                                          title="Plan ugovaranja: {{ $pocetakDate->format('d.m.Y') }} - {{ $krajDate->format('d.m.Y') }} ({{ $trajanje }} dana)"
                                                          data-bs-toggle="tooltip">
                                                         <small style="position: absolute; left: 5px; top: 5px; color: white; font-weight: bold; font-size: 10px;">
@@ -310,7 +320,7 @@
                                                         $maxRight = max($planiraniLeftPercent + $planiraniWidthPercent, $realniLeftPercent + $realniWidthPercent);
                                                         $odstupanjeWidth = $maxRight - $minLeft;
                                                     @endphp
-                                                    <div style="position: absolute; left: {{ $minLeft }}%; width: {{ $odstupanjeWidth }}%; height: 2px; background: #dc3545; top: 25px;" 
+                                                    <div style="position: absolute; left: {{ $minLeft }}%; width: {{ $odstupanjeWidth }}%; height: 2px; background: #dc3545; top: 31px;" 
                                                          title="Odstupanje: Početak {{ $odstupanjePocetka > 0 ? '+' : '' }}{{ $odstupanjePocetka }}d, Kraj {{ $odstupanjeKraja > 0 ? '+' : '' }}{{ $odstupanjeKraja }}d"
                                                          data-bs-toggle="tooltip">
                                                     </div>
@@ -380,7 +390,7 @@
                                 <div style="width: 50px; height: 8px; background: #e0e0e0; border-radius: 3px; margin-right: 10px; position: relative;">
                                     <div style="width: 60%; height: 100%; background: linear-gradient(90deg, #28a745, #20c997); border-radius: 3px;"></div>
                                 </div>
-                                <span><strong>Progres bar</strong><br><small class="text-muted">Procenat izvedenih radova</small></span>
+                                <span><strong>Zelena traka (vreme)</strong><br><small class="text-muted">Procenat u odnosu na planirano trajanje stavke (početak–kraj) i današnji datum; ako je status stavke <strong>Završeno</strong> → uvek 100%.</small></span>
                             </div>
                         </div>
                         <div class="col-md-4 mb-3">

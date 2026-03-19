@@ -11,6 +11,7 @@ use App\Models\PoslovniPartner;
 use App\Models\Project;
 use App\Models\Tender;
 use App\Models\UgovorPodizvodjac;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -1216,6 +1217,43 @@ class PlanUgovaranjaController extends Controller
     }
 
     /**
+     * Procenat „napretka” po vremenu za Gantt: odnos proteklog perioda i ukupnog planiranog trajanja stavke.
+     * Ako je status stavke plana „završeno” => 100% (bez računanja po datumima).
+     */
+    private function computeGanttTimeProgressPercent(PlanUgovaranja $item): float
+    {
+        $status = strtolower(trim((string) ($item->status ?? '')));
+        if ($status === 'zavrseno') {
+            return 100.0;
+        }
+
+        if (empty($item->pocetak_ir) || empty($item->kraj_ir)) {
+            return 0.0;
+        }
+
+        $planStart = Carbon::parse($item->pocetak_ir)->startOfDay();
+        $planEnd = Carbon::parse($item->kraj_ir)->endOfDay();
+        $now = Carbon::now();
+
+        if ($planEnd->lt($planStart)) {
+            return 0.0;
+        }
+
+        $totalSeconds = max(1, $planEnd->timestamp - $planStart->timestamp);
+
+        if ($now->lte($planStart)) {
+            return 0.0;
+        }
+        if ($now->gte($planEnd)) {
+            return 100.0;
+        }
+
+        $elapsed = $now->timestamp - $planStart->timestamp;
+
+        return min(100.0, max(0.0, round(($elapsed / $totalSeconds) * 100, 1)));
+    }
+
+    /**
      * Prikaži linearni gantt prikaz za ceo projekat
      */
     public function ganttView(Project $project)
@@ -1230,6 +1268,7 @@ class PlanUgovaranjaController extends Controller
                 'history',
                 'odobrenaPonuda',
                 'odobrenaListaPonuda.poslovniPartner',
+                'dinamike',
             ])
             ->where('project_id', $project->id)
             ->whereNotNull('pocetak_ir')
@@ -1237,29 +1276,10 @@ class PlanUgovaranjaController extends Controller
             ->orderBy('pocetak_ir')
             ->get();
 
-        // Dodaj procenat izvedenih radova i dinamika verzije za svaki plan item
+        // Procenat „izvedenosti” po vremenu: proteklo vreme u odnosu na planirano trajanje (pocetak_ir–kraj_ir) do danas.
+        // Status završeno na stavci plana => uvek 100% (bez računanja).
         foreach ($planItems as $item) {
-            // Izračun procenata izvedenih radova zasnovan na ukupnoj ugovorenoj vrednosti stavke.
-            // Skupljamo sumu 'vrednost' iz SituacijaIzlazna za odgovarajuću grupu radova
-            // i delimo sa `vrednost_radova` iz plana ugovaranja.
-            $situacijeVrednost = \App\Models\SituacijaIzlazna::where('project_id', $project->id)
-                ->where('grupa_radova_id', $item->grupa_radova_id)
-                ->sum('vrednost');
-
-            $planVrednost = (float) ($item->vrednost_radova ?? 0);
-
-            if ($planVrednost > 0) {
-                $procenat = ($situacijeVrednost / $planVrednost) * 100.0;
-            } else {
-                // Fallback: ako nema ugovorene vrednosti, pogodnije je koristiti brojčani procenat iz situacija
-                $situacije = \App\Models\SituacijaUlazna::where('project_id', $project->id)
-                    ->where('grupa_radova_id', $item->grupa_radova_id)
-                    ->get();
-                $procenat = $situacije->sum('procenat_izvedenih_radova');
-            }
-
-            // Ograniči na 100%
-            $item->procenat_izvedeno = min($procenat, 100);
+            $item->procenat_izvedeno = $this->computeGanttTimeProgressPercent($item);
 
             // Dodaj poslednju importovanu verziju (planirani datumi) i realnu verziju
             $poslednjaImportovanaVerzija = \App\Models\DinamikaIzvodjenja::where('plan_ugovaranja_id', $item->id)
