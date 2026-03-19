@@ -382,6 +382,41 @@
                                     </span>
                                 </div>
                             </div>
+                            <div class="col-12 mt-2">
+                                <div class="p-2 rounded border border-dark border-opacity-10" style="background: #fafafa;">
+                                    <div class="fw-bold mb-2">Prostor za finansijske sekcije (sledeca faza)</div>
+                                    <div class="row g-2">
+                                        <div class="col-12 col-xl-4">
+                                            <div class="p-2 rounded border border-dark border-opacity-10 bg-white">
+                                                <div class="fw-semibold">1) Isplaceno kooperantima</div>
+                                                <div class="small text-muted">Izvor: racuni i placanja vezani za ugovore podizvodjaca.</div>
+                                                <div class="small text-muted">Status: u pripremi</div>
+                                            </div>
+                                        </div>
+                                        <div class="col-12 col-xl-4">
+                                            <div class="p-2 rounded border border-dark border-opacity-10 bg-white">
+                                                <div class="fw-semibold">2) Naplaceno investitoru</div>
+                                                <div class="small text-muted">Izvor: izlazne situacije/fakture i naplate od investitora.</div>
+                                                <div class="small text-muted">Status: u pripremi</div>
+                                            </div>
+                                        </div>
+                                        <div class="col-12 col-xl-4">
+                                            <div class="p-2 rounded border border-dark border-opacity-10 bg-white">
+                                                <div class="fw-semibold">3) Troskovi gradilista</div>
+                                                <div class="small text-muted">Izvor: racuni sa Naloga iz sekcije Nabavke.</div>
+                                                <div class="small text-muted">Status: u pripremi</div>
+                                            </div>
+                                        </div>
+                                        <div class="col-12 col-xl-4">
+                                            <div class="p-2 rounded border border-dark border-opacity-10 bg-white">
+                                                <div class="fw-semibold">4) Opsti troskovi</div>
+                                                <div class="small text-muted">Izvor: posebna sekcija za opste troskove (rucni unos).</div>
+                                                <div class="small text-muted">Status: u pripremi</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                         <p class="text-muted mb-0 mt-1 px-1" style="font-size: 11px;">
                             Mesečni PU ispod sabira istu osnovu kao stavke: <strong>vrednost_radova</strong> sa plana (raspodela po danima).
