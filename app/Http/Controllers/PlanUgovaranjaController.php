@@ -1254,6 +1254,151 @@ class PlanUgovaranjaController extends Controller
     }
 
     /**
+     * Broj kalendarskih dana preklapanja [rangeStart, rangeEnd] sa [monthStart, monthEnd] (uključivo).
+     */
+    private function ganttOverlapDaysInclusive(Carbon $rangeStart, Carbon $rangeEnd, Carbon $monthStart, Carbon $monthEnd): int
+    {
+        if ($rangeEnd->lt($rangeStart)) {
+            return 0;
+        }
+        $ovStart = $rangeStart->copy()->max($monthStart);
+        $ovEnd = $rangeEnd->copy()->min($monthEnd);
+        if ($ovStart->gt($ovEnd)) {
+            return 0;
+        }
+
+        return $ovStart->diffInDays($ovEnd) + 1;
+    }
+
+    /**
+     * Interval za „realan” udeo u mesecu: potvrđeni realni datumi; inače završena stavka = ceo plan;
+     * u toku bez realnih datuma = od planiranog početka do danas (ograničeno krajem plana).
+     *
+     * @return array{0: Carbon, 1: Carbon}|null
+     */
+    private function effectiveRealRangeForGanttMonthly(PlanUgovaranja $item): ?array
+    {
+        if (empty($item->pocetak_ir) || empty($item->kraj_ir)) {
+            return null;
+        }
+        $planStart = Carbon::parse($item->pocetak_ir)->startOfDay();
+        $planEnd = Carbon::parse($item->kraj_ir)->startOfDay();
+        if ($planEnd->lt($planStart)) {
+            return null;
+        }
+
+        if (is_array($item->realna_verzija ?? null)
+            && ! empty($item->realna_verzija['realni_pocetak'])
+            && ! empty($item->realna_verzija['realni_kraj'])) {
+            $r0 = Carbon::parse($item->realna_verzija['realni_pocetak'])->startOfDay();
+            $r1 = Carbon::parse($item->realna_verzija['realni_kraj'])->startOfDay();
+            if ($r1->lt($r0)) {
+                return null;
+            }
+
+            return [$r0, $r1];
+        }
+
+        $status = strtolower(trim((string) ($item->status ?? '')));
+        if ($status === 'zavrseno') {
+            return [$planStart, $planEnd];
+        }
+
+        $now = Carbon::now()->startOfDay();
+        $end = $planEnd->copy()->min($now);
+        if ($end->lt($planStart)) {
+            return null;
+        }
+
+        return [$planStart, $end];
+    }
+
+    /**
+     * Metrike po mesecu za Gantt: planirani %, realan % (isti imenilac = zbir planiranih dana),
+     * ugovorena vrednost podizvođača raspoređena proporcionalno planu u tom mesecu.
+     *
+     * @param  \Illuminate\Support\Collection<int, PlanUgovaranja>  $planItems
+     * @return array<string, array{plan_percent: float, real_percent: float, value_plan: float}>
+     */
+    private function computeGanttMonthlyMetrics($planItems, ?Carbon $minDate, ?Carbon $maxDate): array
+    {
+        if (!$minDate || !$maxDate || $planItems->isEmpty()) {
+            return [];
+        }
+
+        $totalPlanDays = 0;
+        foreach ($planItems as $item) {
+            if (empty($item->pocetak_ir) || empty($item->kraj_ir)) {
+                continue;
+            }
+            $pocetak = Carbon::parse($item->pocetak_ir)->startOfDay();
+            $kraj = Carbon::parse($item->kraj_ir)->startOfDay();
+            if ($kraj->lt($pocetak)) {
+                continue;
+            }
+            $totalPlanDays += $pocetak->diffInDays($kraj) + 1;
+        }
+
+        if ($totalPlanDays <= 0) {
+            return [];
+        }
+
+        $projectStart = $minDate->copy()->startOfDay();
+        $projectEnd = $maxDate->copy()->startOfDay();
+
+        $result = [];
+        $cursor = $minDate->copy()->startOfMonth();
+        while ($cursor->lte($maxDate)) {
+            $key = $cursor->format('Y-m');
+            $monthStart = $cursor->copy()->startOfMonth()->max($projectStart);
+            $monthEnd = $cursor->copy()->endOfMonth()->startOfDay()->min($projectEnd);
+
+            $planDaysInMonth = 0;
+            $realDaysInMonth = 0;
+            $valuePlanMonth = 0.0;
+
+            foreach ($planItems as $item) {
+                if (empty($item->pocetak_ir) || empty($item->kraj_ir)) {
+                    continue;
+                }
+                $pocetak = Carbon::parse($item->pocetak_ir)->startOfDay();
+                $kraj = Carbon::parse($item->kraj_ir)->startOfDay();
+                if ($kraj->lt($pocetak)) {
+                    continue;
+                }
+
+                $itemPlanDays = $pocetak->diffInDays($kraj) + 1;
+                $planOverlap = $this->ganttOverlapDaysInclusive($pocetak, $kraj, $monthStart, $monthEnd);
+                $planDaysInMonth += $planOverlap;
+
+                $ugVal = (float) (optional($item->poslednjiUgovorPodizvodjac)->vrednost ?? 0);
+                if ($ugVal > 0 && $itemPlanDays > 0) {
+                    $valuePlanMonth += $ugVal * ($planOverlap / $itemPlanDays);
+                }
+
+                $realRange = $this->effectiveRealRangeForGanttMonthly($item);
+                if ($realRange !== null) {
+                    $realDaysInMonth += $this->ganttOverlapDaysInclusive(
+                        $realRange[0],
+                        $realRange[1],
+                        $monthStart,
+                        $monthEnd
+                    );
+                }
+            }
+
+            $result[$key] = [
+                'plan_percent' => round(($planDaysInMonth / $totalPlanDays) * 100, 1),
+                'real_percent' => round(($realDaysInMonth / $totalPlanDays) * 100, 1),
+                'value_plan' => round($valuePlanMonth, 2),
+            ];
+            $cursor->addMonth();
+        }
+
+        return $result;
+    }
+
+    /**
      * Prikaži linearni gantt prikaz za ceo projekat
      */
     public function ganttView(Project $project)
@@ -1269,6 +1414,7 @@ class PlanUgovaranjaController extends Controller
                 'odobrenaPonuda',
                 'odobrenaListaPonuda.poslovniPartner',
                 'dinamike',
+                'poslednjiUgovorPodizvodjac',
             ])
             ->where('project_id', $project->id)
             ->whereNotNull('pocetak_ir')
@@ -1353,7 +1499,9 @@ class PlanUgovaranjaController extends Controller
             }
         }
 
-        return view('plan.ugovaranja.gantt-view', compact('project', 'ugovor', 'planItems', 'minDate', 'maxDate'));
+        $ganttMonthlyMetrics = $this->computeGanttMonthlyMetrics($planItems, $minDate, $maxDate);
+
+        return view('plan.ugovaranja.gantt-view', compact('project', 'ugovor', 'planItems', 'minDate', 'maxDate', 'ganttMonthlyMetrics'));
     }
 
     /**

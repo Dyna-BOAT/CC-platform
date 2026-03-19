@@ -333,8 +333,12 @@
                         </table>
                     </div>
                     
-                    <!-- Vremenska skala -->
+                    <!-- Vremenska skala: planirani trošak (PU) po mesecu -->
                     <div class="p-3 border-top bg-light">
+                        <div class="small text-muted mb-2 px-1">
+                            Po mesecu: <strong>PU</strong> = planirani trošak ugovorenih radova sa podizvođačima (vrednost ugovora raspoređena proporcionalno planiranom trajanju stavke u mesecu).
+                            <span class="text-muted">Plan/real % ostaju kao pomoćne informacije.</span>
+                        </div>
                         <div class="d-flex justify-content-between" style="font-size: 12px;">
                             @php
                                 $months = [];
@@ -352,9 +356,38 @@
                                     $monthDays = $monthEnd->diffInDays($monthStart) + 1;
                                     $monthLeftPercent = ($monthStart->diffInDays($minDate) / $totalDays) * 100;
                                     $monthWidthPercent = ($monthDays / $totalDays) * 100;
+                                    $monthKey = $month->format('Y-m');
+                                    $mm = $ganttMonthlyMetrics[$monthKey] ?? null;
+                                    $currency = optional($ugovor)->valuta ?? 'RSD';
                                 @endphp
-                                <div style="width: {{ $monthWidthPercent }}%; text-align: center; border-right: 1px solid #ddd;">
+                                <div style="width: {{ $monthWidthPercent }}%; text-align: center; border-right: 1px solid #ddd; padding: 4px 2px; vertical-align: top;">
                                     <strong>{{ $month->format('M Y') }}</strong>
+                                    @if($mm !== null)
+                                        <div class="mt-1 d-flex flex-column align-items-center gap-1">
+                                            @if($canSeeMoney)
+                                                <span class="badge bg-dark" style="font-size: 9px; font-weight: 700; max-width: 100%; white-space: normal; line-height: 1.2;"
+                                                      title="Planirani trošak (PU): zbir ugovorenih vrednosti podizvođača dodeljen ovom mesecu (proporcionalno planiranom trajanju stavke u mesecu).">
+                                                    PU
+                                                    @if(($mm['value_plan'] ?? 0) > 0)
+                                                        {{ number_format($mm['value_plan'], 0, ',', '.') }} {{ $currency }}
+                                                    @else
+                                                        —
+                                                    @endif
+                                                </span>
+                                            @else
+                                                <span class="badge bg-dark" style="font-size: 9px; font-weight: 700;">PU —</span>
+                                            @endif
+
+                                            <span class="badge bg-secondary" style="font-size: 9px; font-weight: 600; max-width: 100%; white-space: normal; line-height: 1.2;"
+                                                  title="Planirani procenat: udeo planiranih dana (plan ugovaranja) u mesecu / ukupan planirani obim.">
+                                                plan {{ number_format($mm['plan_percent'], 1) }}%
+                                            </span>
+                                            <span class="badge bg-primary" style="font-size: 9px; font-weight: 600; max-width: 100%; white-space: normal; line-height: 1.2;"
+                                                  title="Realan procenat: udeo izvedenog u mesecu (realni datumi iz dinamike; završene stavke = ceo plan; u toku bez realnih = od početka plana do danas) / isti ukupan planirani obim.">
+                                                real {{ number_format($mm['real_percent'], 1) }}%
+                                            </span>
+                                        </div>
+                                    @endif
                                 </div>
                             @endforeach
                         </div>
@@ -406,6 +439,13 @@
                                 <span><small class="text-muted">Odstupanje u danima<br>(negativno = ranije, pozitivno = kasnije)</small></span>
                             </div>
                         </div>
+                        <div class="col-md-4 mb-3">
+                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                <span class="badge bg-secondary">plan</span>
+                                <span class="badge bg-primary">real</span>
+                                <span><small class="text-muted">Ispod skale: planirani %, realan % izvedenog, iznos PU (proporcionalno planu).</small></span>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -441,24 +481,15 @@
                     <li><strong>PLANIRANO:</strong> Prikazuje datume iz poslednje importovane Excel dinamike izvođenja</li>
                     <li><strong>REALNO:</strong> Prikazuje stvarne datume izvođenja radova (realni_pocetak i realni_kraj)</li>
                     <li><strong>Odstupanje:</strong> Prikazuje se u koloni "Trajanje" i kao crvena linija na gantogramu</li>
-                    <li><strong>Progres bar:</strong> Pokazuje procenat izvedenih radova prema unetim situacijama</li>
+                    <li><strong>Napredak (zelena traka / kolona):</strong> procenat po vremenu u odnosu na planirano trajanje stavke i današnji datum; status <strong>Završeno</strong> ⇒ 100%.</li>
+                    <li><strong>Ispod meseci:</strong> <strong>plan</strong> = udeo planiranih dana u mesecu; <strong>real</strong> = udeo izvedenog (realni interval / završeno / napredak do danas); <strong>PU</strong> = ugovorena vrednost podizvođača raspoređena po planu u tom mesecu.</li>
                 </ul>
             </div>
-                        </div>
-                        <div class="col-md-3">
-                            <div class="d-flex align-items-center mb-2">
-                                <div style="width: 30px; height: 8px; background: linear-gradient(90deg, #28a745, #20c997); border-radius: 3px; margin-right: 10px;"></div>
-                                <span><strong>% izvedenih radova</strong></span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
 
-            <!-- Statistika promena -->
+            <!-- Odstupanja plana (PU) vs REALNO -->
             <div class="card mt-4">
                 <div class="card-header bg-info text-white">
-                    <h5 class="mb-0">Statistika promena datuma i odstupanja od ugovora</h5>
+                    <h5 class="mb-0">Odstupanja plana (stavka PU) u odnosu na REALNO</h5>
                 </div>
                 <div class="card-body">
                     <div class="table-responsive">
@@ -466,47 +497,40 @@
                             <thead>
                                 <tr>
                                     <th>Aktivnost</th>
-                                    <th>Broj verzija</th>
-                                    <th>Prva verzija</th>
-                                    <th>Trenutna verzija</th>
-                                    <th>Pomeranje</th>
-                                    @if($ugovor && $ugovor->pocetak && $ugovor->kraj)
-                                        <th>Odstupanje od ugovora</th>
-                                    @endif
+                                    <th>Status</th>
+                                    <th>Plan (PU)</th>
+                                    <th>REALNO</th>
+                                    <th>Odstupanje (dana)</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @foreach($planItems as $item)
                                     @php
-                                        // Koristi dinamika verzije
-                                        $historyCount = $item->dinamika_verzije ? $item->dinamika_verzije->count() : 1;
-                                        $pocetakDate = \Carbon\Carbon::parse($item->pocetak_ir);
-                                        $krajDate = \Carbon\Carbon::parse($item->kraj_ir);
-                                        
-                                        $firstPocetak = $pocetakDate;
-                                        $firstKraj = $krajDate;
-                                        $diffPocetak = 0;
-                                        $diffKraj = 0;
-                                        
-                                        if ($item->dinamika_verzije && $item->dinamika_verzije->count() > 0) {
-                                            // Uzmi prvu verziju iz dinamike
-                                            $firstVersion = $item->dinamika_verzije->first();
-                                            $firstPocetak = \Carbon\Carbon::parse($firstVersion['pocetak_ir']);
-                                            $firstKraj = \Carbon\Carbon::parse($firstVersion['kraj_ir']);
-                                            
-                                            // Izračunaj razliku između trenutne i prve verzije
-                                            $diffPocetak = $pocetakDate->diffInDays($firstPocetak, false);
-                                            $diffKraj = $krajDate->diffInDays($firstKraj, false);
+                                        $planPocetak = \Carbon\Carbon::parse($item->pocetak_ir);
+                                        $planKraj = \Carbon\Carbon::parse($item->kraj_ir);
+
+                                        $status = strtolower(trim((string)($item->status ?? '')));
+
+                                        $hasRealDates = is_array($item->realna_verzija ?? null)
+                                            && !empty($item->realna_verzija['realni_pocetak'])
+                                            && !empty($item->realna_verzija['realni_kraj']);
+
+                                        $realPocetak = null;
+                                        $realKraj = null;
+                                        if ($hasRealDates) {
+                                            $realPocetak = \Carbon\Carbon::parse($item->realna_verzija['realni_pocetak']);
+                                            $realKraj = \Carbon\Carbon::parse($item->realna_verzija['realni_kraj']);
+                                        } elseif ($status === 'zavrseno') {
+                                            // završeno bez real datuma: tretiraj kao po planu radi prikaza
+                                            $realPocetak = $planPocetak->copy();
+                                            $realKraj = $planKraj->copy();
                                         }
-                                        
-                                        // Odstupanje od ugovora
-                                        $odstupanjePocetka = null;
-                                        $odstupanjeKraja = null;
-                                        if ($ugovor && $ugovor->pocetak && $ugovor->kraj) {
-                                            $ugovorPocetak = \Carbon\Carbon::parse($ugovor->pocetak);
-                                            $ugovorKraj = \Carbon\Carbon::parse($ugovor->kraj);
-                                            $odstupanjePocetka = $pocetakDate->diffInDays($ugovorPocetak, false);
-                                            $odstupanjeKraja = $krajDate->diffInDays($ugovorKraj, false);
+
+                                        $devP = null;
+                                        $devK = null;
+                                        if ($realPocetak && $realKraj) {
+                                            $devP = $realPocetak->diffInDays($planPocetak, false);
+                                            $devK = $realKraj->diffInDays($planKraj, false);
                                         }
                                     @endphp
                                     <tr style="color: #333;">
@@ -514,52 +538,44 @@
                                             <strong style="color: #333;">{{ $item->grupaRadova->naziv ?? 'N/A' }}</strong>
                                         </td>
                                         <td>
-                                            <span class="">{{ $historyCount }}</span>
+                                            <span class="text-muted">{{ $item->status ?? '—' }}</span>
                                         </td>
                                         <td>
-                                            <small style="color: #555;">{{ $firstPocetak->format('d.m.Y') }} - {{ $firstKraj->format('d.m.Y') }}</small>
+                                            <small style="color: #555;">{{ $planPocetak->format('d.m.Y') }} - {{ $planKraj->format('d.m.Y') }}</small>
                                         </td>
                                         <td>
-                                            <small style="color: #555;">{{ $pocetakDate->format('d.m.Y') }} - {{ $krajDate->format('d.m.Y') }}</small>
+                                            @if($realPocetak && $realKraj)
+                                                <small style="color: #555;">
+                                                    {{ $realPocetak->format('d.m.Y') }} - {{ $realKraj->format('d.m.Y') }}
+                                                    @if(!$hasRealDates && $status === 'zavrseno')
+                                                        <span class="text-muted">(bez real datuma)</span>
+                                                    @endif
+                                                </small>
+                                            @else
+                                                <span style="color: #999;">—</span>
+                                            @endif
                                         </td>
                                         <td>
-                                            @if($diffPocetak != 0 || $diffKraj != 0)
+                                            @if($devP !== null && $devK !== null)
                                                 <small>
-                                                    P: <span >{{ $diffPocetak > 0 ? '+' : '' }}{{ $diffPocetak }}d</span>
-                                                    K: <span >{{ $diffKraj > 0 ? '+' : '' }}{{ $diffKraj }}d</span>
+                                                    P: <span>{{ $devP > 0 ? '+' : '' }}{{ $devP }}d</span>
+                                                    K: <span>{{ $devK > 0 ? '+' : '' }}{{ $devK }}d</span>
                                                 </small>
                                             @else
                                                 <span style="color: #999;">-</span>
                                             @endif
                                         </td>
-                                        @if($ugovor && $ugovor->pocetak && $ugovor->kraj)
-                                            <td>
-                                                @if($odstupanjePocetka !== null && $odstupanjeKraja !== null)
-                                                    <small>
-                                                        P: <span >{{ $odstupanjePocetka > 0 ? '+' : '' }}{{ $odstupanjePocetka }}d</span>
-                                                        K: <span >{{ $odstupanjeKraja > 0 ? '+' : '' }}{{ $odstupanjeKraja }}d</span>
-                                                    </small>
-                                                @else
-                                                    <span style="color: #999;">-</span>
-                                                @endif
-                                            </td>
-                                        @endif
                                     </tr>
                                 @endforeach
                             </tbody>
                         </table>
                     </div>
-                    @if($ugovor && $ugovor->pocetak && $ugovor->kraj)
-                        <div class="mt-3">
-                            <small style="color: #555;">
-                                <strong style="color: #333;">Napomena:</strong> 
-                                <span class="">✓ Do 3 dana</span>
-                                <span class="">⚠ 4-7 dana</span>
-                                <span class="">✗ Preko 7 dana</span>
-                                odstupanja od ugovorenih datuma
-                            </small>
-                        </div>
-                    @endif
+                    <div class="mt-3">
+                        <small style="color: #555;">
+                            <strong style="color: #333;">Napomena:</strong>
+                            Odstupanje je računato kao razlika (REALNO − PLAN) u danima; pozitivno = kasnije, negativno = ranije.
+                        </small>
+                    </div>
                 </div>
             </div>
         @endif
