@@ -13,9 +13,76 @@ use App\Models\Project;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Collection;
 
 class PlanPodugovaranjaController extends Controller
 {
+    private function mapUracunatoInvestitorValuesByDinamika(Collection $dinamikaStavke, int $projectId): array
+    {
+        if ($dinamikaStavke->isEmpty()) {
+            return [];
+        }
+
+        $uracunatoDocs = PonudaDokument::query()
+            ->where('uracunato_u_izlaznu_ponudu', true)
+            ->whereHas('ponuda', function ($q) use ($projectId) {
+                $q->where('project_id', $projectId);
+            })
+            ->with([
+                'ponuda:id,project_id,grupa_radova_id,vrednost_radova',
+                'ponuda.grupeRadova:id',
+                'ponuda.vrstaRadova:id',
+                'ponuda.pozicijaRadova:id',
+            ])
+            ->get();
+
+        $ponude = $uracunatoDocs
+            ->map(function ($doc) {
+                $p = $doc->ponuda;
+                if (!$p) {
+                    return null;
+                }
+                return [
+                    'vrednost' => (float) ($p->vrednost_radova ?? 0),
+                    'grupa_id' => (int) ($p->grupa_radova_id ?? 0),
+                    'grupe_ids' => $p->grupeRadova->pluck('id')->map(fn ($v) => (int) $v)->all(),
+                    'vrste_ids' => $p->vrstaRadova->pluck('id')->map(fn ($v) => (int) $v)->all(),
+                    'pozicije_ids' => $p->pozicijaRadova->pluck('id')->map(fn ($v) => (int) $v)->all(),
+                ];
+            })
+            ->filter()
+            ->values();
+
+        $map = [];
+        foreach ($dinamikaStavke as $d) {
+            $grupaId = (int) ($d->grupa_radova_id ?? 0);
+            $vrstaId = (int) ($d->vrsta_radova_id ?? 0);
+            $pozicijaId = (int) ($d->pozicija_radova_id ?? 0);
+
+            $sum = 0.0;
+            foreach ($ponude as $p) {
+                $grupaMatch = ($p['grupa_id'] > 0 && $p['grupa_id'] === $grupaId)
+                    || in_array($grupaId, $p['grupe_ids'], true);
+                if (!$grupaMatch) {
+                    continue;
+                }
+
+                if ($vrstaId > 0 && !empty($p['vrste_ids']) && !in_array($vrstaId, $p['vrste_ids'], true)) {
+                    continue;
+                }
+                if ($pozicijaId > 0 && !empty($p['pozicije_ids']) && !in_array($pozicijaId, $p['pozicije_ids'], true)) {
+                    continue;
+                }
+
+                $sum += (float) ($p['vrednost'] ?? 0);
+            }
+
+            $map[(int) $d->id] = $sum > 0 ? $sum : null;
+        }
+
+        return $map;
+    }
+
     public function planPoFazama(Request $request, $projectId)
     {
         $project = Project::findOrFail($projectId);
@@ -24,6 +91,7 @@ class PlanPodugovaranjaController extends Controller
                 return empty($stavka->plan_ugovaranja_id);
             })
             ->values();
+        $uracunatoMap = $this->mapUracunatoInvestitorValuesByDinamika($dinamikaStavke, (int) $projectId);
         $planStavke = PlanUgovaranja::where('project_id', $projectId)
             ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'podpozicijaRadova'])
             ->orderBy('sifra_ugovaranja')
@@ -35,6 +103,10 @@ class PlanPodugovaranjaController extends Controller
                 $napomena = trim((string) ($stavka->napomene ?? ''));
                 $faza = $napomena !== '' ? trim(explode(',', $napomena, 2)[0]) : '';
                 $stavka->faza_podugovaranja = $faza !== '' ? $faza : 'Bez definisane faze';
+                return $stavka;
+            })
+            ->map(function ($stavka) use ($uracunatoMap) {
+                $stavka->investitor_uracunato_vrednost = $uracunatoMap[(int) $stavka->id] ?? null;
                 return $stavka;
             })
             ->groupBy('faza_podugovaranja')

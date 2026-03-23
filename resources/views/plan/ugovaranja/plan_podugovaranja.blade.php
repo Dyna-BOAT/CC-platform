@@ -230,8 +230,8 @@
                                         @endif
                                         <div class="small text-muted mt-1">
                                             Investitor (uračunato):
-                                            @if($stavka->vrednost_radova_izlazna_ponuda !== null && (float) $stavka->vrednost_radova_izlazna_ponuda > 0)
-                                                <strong>{{ number_format((float) $stavka->vrednost_radova_izlazna_ponuda, 2, ',', '.') }}</strong>
+                                            @if($stavka->investitor_uracunato_vrednost !== null && (float) $stavka->investitor_uracunato_vrednost > 0)
+                                                <strong>{{ number_format((float) $stavka->investitor_uracunato_vrednost, 2, ',', '.') }}</strong>
                                             @else
                                                 —
                                             @endif
