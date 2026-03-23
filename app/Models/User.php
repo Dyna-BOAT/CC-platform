@@ -31,6 +31,11 @@ class User extends Authenticatable
         'google_client_password',
         'google_refresh_token',
         'google_token_expires_at',
+        'office_srbija',
+        'office_hrvatska',
+        'office_makedonija',
+        'office_crna_gora',
+        'office_sm_net',
     ];
 
     /**
@@ -55,6 +60,11 @@ class User extends Authenticatable
         'email_verified_at' => 'datetime',
         'google_token_expires_at' => 'datetime',
         'password' => 'hashed',
+        'office_srbija' => 'boolean',
+        'office_hrvatska' => 'boolean',
+        'office_makedonija' => 'boolean',
+        'office_crna_gora' => 'boolean',
+        'office_sm_net' => 'boolean',
     ];
 
     /**

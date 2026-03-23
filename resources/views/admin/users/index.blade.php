@@ -85,7 +85,7 @@
                         </tr>
 
                         <!-- Edit Role Modal -->
-                        @if($role->name !== 'superadmin')
+                        @if($role->name == 'superadmin' || $role->name == 'admin')
                         <div class="modal fade" id="editRoleModal{{ $role->id }}" tabindex="-1">
                             <div class="modal-dialog">
                                 <div class="modal-content">
@@ -135,6 +135,7 @@
                     <tr>
                         <th>Ime</th>
                         <th>Email</th>
+                        <th>Office</th>
                         <th>Role</th>
                         <th>Akcija</th>
                     </tr>
@@ -147,6 +148,28 @@
                             <td>{{ $user->name }}</td>
                             <td>{{ $user->email }}</td>
                             <td>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="office_srbija_{{ $user->id }}" name="office_srbija" value="1" {{ $user->office_srbija ? 'checked' : '' }}>
+                                    <label class="form-check-label" for="office_srbija_{{ $user->id }}">Srbija</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="office_hrvatska_{{ $user->id }}" name="office_hrvatska" value="1" {{ $user->office_hrvatska ? 'checked' : '' }}>
+                                    <label class="form-check-label" for="office_hrvatska_{{ $user->id }}">Hrvatska</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="office_makedonija_{{ $user->id }}" name="office_makedonija" value="1" {{ $user->office_makedonija ? 'checked' : '' }}>
+                                    <label class="form-check-label" for="office_makedonija_{{ $user->id }}">Makedonija</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="office_crna_gora_{{ $user->id }}" name="office_crna_gora" value="1" {{ $user->office_crna_gora ? 'checked' : '' }}>
+                                    <label class="form-check-label" for="office_crna_gora_{{ $user->id }}">Crna Gora</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="office_sm_net_{{ $user->id }}" name="office_sm_net" value="1" {{ $user->office_sm_net ? 'checked' : '' }}>
+                                    <label class="form-check-label" for="office_sm_net_{{ $user->id }}">SM Net</label>
+                                </div>
+                            </td>
+                            <td>
                                 <select name="roles[]" multiple class="form-control" size="3">
                                     @foreach($roles as $role)
                                     <option value="{{ $role->name }}" @if($user->hasRole($role->name)) selected @endif>
@@ -154,7 +177,7 @@
                                     </option>
                                     @endforeach
                                 </select>
-                                <small class="text-muted">Držite Ctrl za višestruki izbor</small>
+                                <small class="text-muted">Prvo izaberite office, zatim role (Ctrl za višestruki izbor).</small>
                             </td>
                             <td>
                                 <button type="submit" class="btn btn-primary btn-sm">

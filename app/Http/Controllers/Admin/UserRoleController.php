@@ -20,9 +20,21 @@ class UserRoleController extends Controller
         $request->validate([
             'roles' => 'array',
             'roles.*' => 'exists:roles,name',
+            'office_srbija' => 'nullable|boolean',
+            'office_hrvatska' => 'nullable|boolean',
+            'office_makedonija' => 'nullable|boolean',
+            'office_crna_gora' => 'nullable|boolean',
+            'office_sm_net' => 'nullable|boolean',
         ]);
         $user->syncRoles($request->roles ?? []);
-        return redirect()->route('admin.users.index')->with('success', 'Role su ažurirane.');
+        $user->update([
+            'office_srbija' => $request->boolean('office_srbija'),
+            'office_hrvatska' => $request->boolean('office_hrvatska'),
+            'office_makedonija' => $request->boolean('office_makedonija'),
+            'office_crna_gora' => $request->boolean('office_crna_gora'),
+            'office_sm_net' => $request->boolean('office_sm_net'),
+        ]);
+        return redirect()->route('admin.users.index')->with('success', 'Role i office su ažurirani.');
     }
 
     public function createRole(Request $request)

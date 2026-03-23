@@ -47,6 +47,28 @@
             @endif
         </div>
 
+        <div class="mb-3">
+            <label class="form-label d-block mb-2">Office (pregled)</label>
+            @php
+                $offices = [
+                    'Srbija' => (bool) ($user->office_srbija ?? false),
+                    'Hrvatska' => (bool) ($user->office_hrvatska ?? false),
+                    'Makedonija' => (bool) ($user->office_makedonija ?? false),
+                    'Crna Gora' => (bool) ($user->office_crna_gora ?? false),
+                    'SM Net' => (bool) ($user->office_sm_net ?? false),
+                ];
+                $activeOffices = array_keys(array_filter($offices));
+            @endphp
+            @if(!empty($activeOffices))
+                @foreach($activeOffices as $office)
+                    <span class="badge bg-primary me-1">{{ $office }}</span>
+                @endforeach
+            @else
+                <span class="text-muted small">Nema dodeljenih office-a.</span>
+            @endif
+            <div class="small text-muted mt-1">Office se podešava na strani „Upravljaj korisnicima“.</div>
+        </div>
+
         <div class="d-flex align-items-center gap-2">
             <button type="submit" class="btn btn-sm btn-warning btn-outline-dark"><small>Sacuvaj promene</small></button>
 
