@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Kategorije\GrupaRadova;
 use App\Models\Kategorije\PozicijaRadova;
+use App\Models\Kategorije\PodpozicijaRadova;
 use App\Models\Kategorije\VrstaRadova;
 use App\Models\ListaPonuda;
 use Illuminate\Database\Eloquent\Model;
@@ -103,6 +104,11 @@ class PlanUgovaranja extends Model
     public function pozicijaRadova()
     {
         return $this->belongsTo(PozicijaRadova::class, 'pozicija_radova_id');
+    }
+
+    public function podpozicijaRadova()
+    {
+        return $this->belongsTo(PodpozicijaRadova::class, 'podpozicija_radova_id');
     }
 
     public function poslovniPartner()
