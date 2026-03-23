@@ -16,6 +16,8 @@
                         ['label'=>'Investitor','name'=>'investitor','value'=>$tender->investitor,'type'=>'text'],
                         ['label'=>'Projektant','name'=>'projektant','value'=>$tender->projektant,'type'=>'text'],
                         ['label'=>'Vrsta projekta','name'=>'vrsta_projekta','value'=>$tender->vrsta_projekta,'type'=>'text'],
+                        ['label'=>'Prioritet tendera','name'=>'prioritet_tendera','value'=>$tender->prioritet_tendera,'type'=>'text'],
+                        ['label'=>'Tip objekta','name'=>'tip_objekta','value'=>$tender->tip_objekta,'type'=>'text'],
                         ['label'=>'Država','name'=>'drzava','value'=>$tender->drzava,'type'=>'text'],
                         ['label'=>'Grad','name'=>'grad','value'=>$tender->grad,'type'=>'text'],
                         ['label'=>'Adresa','name'=>'adresa','value'=>$tender->adresa,'type'=>'text'],
@@ -37,7 +39,7 @@
                         </div>
                         <div class="col-6">
                             <select name="nacin_tenderisanja" class="form-select">
-                                @foreach(['Build','Design','Enterior','Design and Build','Build and Enterior','All In'] as $option)
+                                @foreach(['Build','Build Design'] as $option)
                                 <option value="{{ $option }}" {{ $tender->nacin_tenderisanja == $option ? 'selected' : '' }}>{{ $option }}</option>
                                 @endforeach
                             </select>

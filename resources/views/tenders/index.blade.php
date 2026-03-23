@@ -69,16 +69,27 @@
                     <div class="mb-3 col-6"><label class="form-label">Investitor</label><input type="text" name="investitor" class="form-control" required></div>
                     <div class="mb-3 col-6"><label class="form-label">Projektant</label><input type="text" name="projektant" class="form-control" required></div>
                     <div class="mb-3 col-6"><label class="form-label">Vrsta projekta</label><input type="text" name="vrsta_projekta" class="form-control" required></div>
+                    <div class="mb-3 col-6">
+                        <label class="form-label">Prioritet tendera</label>
+                        <select name="prioritet_tendera" class="form-select">
+                            @foreach(['Nizak', 'Srednji', 'Visok'] as $prioritet)
+                            <option value="{{ $prioritet }}">{{ $prioritet }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="mb-3 col-6"><label class="form-label">Tip objekta</label><input type="text" name="tip_objekta" class="form-control"></div>
                     <div class="mb-3 col-6"><label class="form-label">Država</label><input type="text" name="drzava" class="form-control"></div>
                     <div class="mb-3 col-6"><label class="form-label">Grad</label><input type="text" name="grad" class="form-control"></div>
                     <div class="col-6">
+                        <label class="form-label">Način tenderisanja</label>
                         <select name="nacin_tenderisanja" class="form-select">
-                            @foreach(['Build','Design','Enterior','Design and Build','Build and Enterior','All In'] as $option)
+                            @foreach(['Build','Build Design'] as $option)
                             <option value="{{ $option }}">{{ $option }}</option>
                             @endforeach
                         </select>
                     </div>
                     <div class="col-6">
+                        <label class="form-label">Način obračuna</label>
                         <select name="nacin_obracuna" class="form-select">
                             @foreach(['jedinica mere','kljuć u ruke','open book'] as $option)
                             <option value="{{ $option }}">{{ ucfirst($option) }}</option>
@@ -163,6 +174,32 @@
                                     <td>{{ $tender->vrsta_projekta }}</td>
                                 </tr>
                                 <tr>
+                                    <td><strong>Prioritet tendera:</strong></td>
+                                    <td>
+                                        @php
+                                            $prioritet = trim((string) ($tender->prioritet_tendera ?? ''));
+                                            $prioritetLower = mb_strtolower($prioritet);
+                                            $prioritetClass = 'bg-secondary';
+                                            if ($prioritetLower === 'visok') {
+                                                $prioritetClass = 'bg-danger';
+                                            } elseif ($prioritetLower === 'srednji') {
+                                                $prioritetClass = 'bg-warning text-dark';
+                                            } elseif ($prioritetLower === 'nizak') {
+                                                $prioritetClass = 'bg-success';
+                                            }
+                                        @endphp
+                                        @if($prioritet !== '')
+                                            <span class="badge {{ $prioritetClass }}">{{ $prioritet }}</span>
+                                        @else
+                                            <span class="text-muted">—</span>
+                                        @endif
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Tip objekta:</strong></td>
+                                    <td>{{ $tender->tip_objekta }}</td>
+                                </tr>
+                                <tr>
                                     <td><strong>Država:</strong></td>
                                     <td>{{ $tender->drzava }}</td>
                                 </tr>
@@ -239,6 +276,8 @@
                             <input type="text" name="investitor" class="form-control" value="{{ $tender->investitor }}" hidden>
                             <input type="text" name="projektant" class="form-control" value="{{ $tender->projektant }}" hidden>
                             <input type="text" name="vrsta_projekta" class="form-control" value="{{ $tender->vrsta_projekta }}" hidden>
+                            <input type="text" name="prioritet_tendera" class="form-control" value="{{ $tender->prioritet_tendera }}" hidden>
+                            <input type="text" name="tip_objekta" class="form-control" value="{{ $tender->tip_objekta }}" hidden>
                             <input type="text" name="drzava" class="form-control" value="{{ $tender->drzava }}" hidden>
                             <input type="text" name="grad" class="form-control" value="{{ $tender->grad }}" hidden>
                             <input type="text" name="adresa" class="form-control" value="{{ $tender->adresa ?? '' }}" hidden>

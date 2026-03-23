@@ -25,6 +25,8 @@ class Tender extends Model
         'google_refresh_token',
         'google_folder_id',
         'vrsta_projekta',
+        'prioritet_tendera',
+        'tip_objekta',
         'rok_za_predaju',
     ];
 
