@@ -1,0 +1,375 @@
+@extends('layouts.app')
+@include('layouts.navigation')
+
+@section('content')
+<div class="container-fluid py-3">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <div>
+            <h4 class="mb-1">Plan podugovaranja po fazama</h4>
+            <div class="text-muted small">
+                Projekat: <strong>{{ $project->name }}</strong> · Ukupno stavki dinamike: <strong>{{ $ukupnoStavki }}</strong>
+            </div>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="{{ route('plan.podugovaranja.index', $project->id) }}" class="btn btn-outline-secondary btn-sm">
+                Ažuriranje ugovaranja
+            </a>
+            <a href="{{ route('dinamika.manage', ['project' => $project->id]) }}" class="btn btn-outline-primary btn-sm">
+                Dinamika izvođenja
+            </a>
+        </div>
+    </div>
+
+    <div class="alert alert-info py-2">
+        <strong>Pravilo faza:</strong> faza se čita iz polja <code>napomene</code> na stavci dinamike (prvi token pre zareza).
+        Ako napomena nema fazu, stavka ide u grupu <strong>Bez definisane faze</strong>.
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-body py-2">
+            <label for="opisFilter" class="form-label mb-1"><strong>Filter po tekstualnom opisu</strong></label>
+            <input
+                type="text"
+                id="opisFilter"
+                class="form-control"
+                placeholder="Unesite deo opisa radova..."
+            >
+            <small class="text-muted">Pretraga radi po koloni „Opis radova“ u svim fazama.</small>
+        </div>
+    </div>
+
+    <div class="card mb-3 border-primary border-opacity-25">
+        <div class="card-body">
+            <div class="row g-2 align-items-end">
+                <div class="col-lg-7">
+                    <label for="planSelect" class="form-label mb-1"><strong>Dodavanje na plan ugovaranja</strong></label>
+                    <select id="planSelect" class="form-select form-select-sm">
+                        <option value="">— Izaberite stavku plana ugovaranja —</option>
+                        @foreach($planStavke as $plan)
+                            @php
+                                $kat = implode(' / ', array_filter([
+                                    $plan->grupaRadova ? trim(($plan->grupaRadova->sifra ?? '') . ' ' . ($plan->grupaRadova->naziv ?? '')) : null,
+                                    $plan->vrstaRadova ? trim(($plan->vrstaRadova->sifra ?? '') . ' ' . ($plan->vrstaRadova->naziv ?? '')) : null,
+                                    $plan->pozicijaRadova ? trim(($plan->pozicijaRadova->sifra ?? '') . ' ' . ($plan->pozicijaRadova->naziv ?? '')) : null,
+                                    $plan->podpozicijaRadova ? trim(($plan->podpozicijaRadova->sifra ?? '') . ' ' . ($plan->podpozicijaRadova->naziv ?? '')) : null,
+                                ]));
+                            @endphp
+                            <option value="{{ $plan->id }}">
+                                {{ $plan->sifra_ugovaranja ?: ('Plan #' . $plan->id) }} — {{ $kat ?: ($plan->opis ?: 'Bez opisa') }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="col-lg-3">
+                    <div class="small text-muted">Izabrano stavki: <strong id="selectedCount">0</strong></div>
+                    <div class="small text-muted">Zbir planirane vrednosti: <strong id="selectedValue">0,00</strong></div>
+                    <div class="form-check mt-1">
+                        <input class="form-check-input" type="checkbox" id="autoSuggestToggle" checked>
+                        <label class="form-check-label small" for="autoSuggestToggle">Auto-selektuj predloge</label>
+                    </div>
+                </div>
+                <div class="col-lg-2 d-grid">
+                    <button id="assignBtn" class="btn btn-sm btn-primary" type="button" disabled>Dodaj na plan</button>
+                </div>
+            </div>
+            <div id="assignMsg" class="small text-muted mt-2"></div>
+        </div>
+    </div>
+
+    @forelse($stavkePoFazama as $faza => $stavke)
+        @php
+            $fazaKey = md5($faza);
+            $zbirVrednosti = $stavke->sum(function ($s) {
+                return (float) ($s->planirana_vrednost_radova ?? 0);
+            });
+            $fazaCount = $stavke->count();
+            $predlogThreshold = 8;
+            $predloziFazaSelectAll = $fazaCount >= $predlogThreshold;
+            $grupeCounts = $stavke
+                ->groupBy(function ($s) {
+                    return (string) ($s->grupa_radova_id ?? 0);
+                })
+                ->map(function ($items) {
+                    $first = $items->first();
+                    $label = 'Bez grupe';
+                    if (!empty($first?->grupaRadova)) {
+                        $label = trim(($first->grupaRadova->sifra ?? '') . ' ' . ($first->grupaRadova->naziv ?? ''));
+                    }
+                    return [
+                        'count' => $items->count(),
+                        'label' => $label !== '' ? $label : 'Bez grupe',
+                    ];
+                });
+        @endphp
+
+        <div class="card mb-3">
+            <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                <div>
+                    <strong>{{ $faza }}</strong>
+                    <span class="text-muted small">({{ $stavke->count() }} stavki)</span>
+                    @if($predloziFazaSelectAll)
+                        <span class="badge bg-warning text-dark ms-1">Predlog: selektuj sve</span>
+                    @endif
+                </div>
+                <div class="d-flex align-items-center gap-3">
+                    <div class="small text-muted">
+                        Zbir planirane vrednosti:
+                        <strong>{{ number_format($zbirVrednosti, 2, ',', '.') }}</strong>
+                    </div>
+                    <div class="form-check m-0">
+                        <input
+                            class="form-check-input faza-select-all"
+                            type="checkbox"
+                            id="faza_{{ $fazaKey }}"
+                            data-suggested="{{ $predloziFazaSelectAll ? '1' : '0' }}"
+                        >
+                        <label class="form-check-label small" for="faza_{{ $fazaKey }}">Sve iz faze</label>
+                    </div>
+                </div>
+            </div>
+            @if($grupeCounts->isNotEmpty())
+                <div class="px-3 py-2 border-bottom bg-white">
+                    <div class="small text-muted mb-1">Brzi odabir po grupi radova:</div>
+                    <div class="d-flex flex-wrap gap-2">
+                        @foreach($grupeCounts as $grupaId => $g)
+                            @php
+                                $grupaPredlog = ($g['count'] ?? 0) >= $predlogThreshold;
+                            @endphp
+                            <div class="form-check form-check-inline m-0">
+                                <input
+                                    class="form-check-input grupa-select-all"
+                                    type="checkbox"
+                                    id="grupa_{{ $fazaKey }}_{{ $grupaId }}"
+                                    data-faza="{{ $fazaKey }}"
+                                    data-grupa="{{ $grupaId }}"
+                                    data-suggested="{{ $grupaPredlog ? '1' : '0' }}"
+                                >
+                                <label class="form-check-label small" for="grupa_{{ $fazaKey }}_{{ $grupaId }}">
+                                    {{ $g['label'] }} ({{ $g['count'] }})
+                                    @if($grupaPredlog)
+                                        <span class="badge bg-light text-dark border ms-1">predlog</span>
+                                    @endif
+                                </label>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-sm table-bordered align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th style="width:40px;"></th>
+                                <th>Šifra</th>
+                                <th>Opis radova</th>
+                                <th>Kategorija</th>
+                                <th>Napomena</th>
+                                <th>Početak IR</th>
+                                <th>Kraj IR</th>
+                                <th>Status</th>
+                                <th class="text-end">Planirana vrednost</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($stavke as $stavka)
+                                @php
+                                    $kategorija = implode(' / ', array_filter([
+                                        $stavka->grupaRadova ? ($stavka->grupaRadova->sifra . ' ' . $stavka->grupaRadova->naziv) : null,
+                                        $stavka->vrstaRadova ? ($stavka->vrstaRadova->sifra . ' ' . $stavka->vrstaRadova->naziv) : null,
+                                        $stavka->pozicijaRadova ? ($stavka->pozicijaRadova->sifra . ' ' . $stavka->pozicijaRadova->naziv) : null,
+                                        $stavka->podpozicijaRadova ? ($stavka->podpozicijaRadova->sifra . ' ' . $stavka->podpozicijaRadova->naziv) : null,
+                                    ]));
+                                @endphp
+                                <tr class="dinamika-row"
+                                    data-opis="{{ mb_strtolower((string) ($stavka->opis_radova ?? '')) }}"
+                                    data-value="{{ (float) ($stavka->planirana_vrednost_radova ?? 0) }}">
+                                    <td class="text-center">
+                                        <input
+                                            type="checkbox"
+                                            class="form-check-input dinamika-select"
+                                            value="{{ $stavka->id }}"
+                                            data-faza="{{ $fazaKey }}"
+                                            data-grupa="{{ (string) ($stavka->grupa_radova_id ?? 0) }}"
+                                        >
+                                    </td>
+                                    <td>{{ $stavka->sifra_ugovaranja ?? $stavka->sifra ?? '-' }}</td>
+                                    <td>{{ \Illuminate\Support\Str::limit((string) $stavka->opis_radova, 90) ?: '-' }}</td>
+                                    <td>{{ $kategorija ?: '-' }}</td>
+                                    <td>{{ $stavka->napomene ?: '-' }}</td>
+                                    <td>{{ $stavka->pocetak_ir ? \Carbon\Carbon::parse($stavka->pocetak_ir)->format('d.m.Y') : '-' }}</td>
+                                    <td>{{ $stavka->kraj_ir ? \Carbon\Carbon::parse($stavka->kraj_ir)->format('d.m.Y') : '-' }}</td>
+                                    <td>{{ $stavka->status_aktivnosti ?? '-' }}</td>
+                                    <td class="text-end">
+                                        {{ $stavka->planirana_vrednost_radova !== null ? number_format((float) $stavka->planirana_vrednost_radova, 2, ',', '.') : '-' }}
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    @empty
+        <div class="alert alert-warning mb-0">
+            Nema stavki dinamike za prikaz.
+        </div>
+    @endforelse
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const filterInput = document.getElementById('opisFilter');
+    const selectedCountEl = document.getElementById('selectedCount');
+    const selectedValueEl = document.getElementById('selectedValue');
+    const planSelectEl = document.getElementById('planSelect');
+    const assignBtn = document.getElementById('assignBtn');
+    const assignMsg = document.getElementById('assignMsg');
+    const autoSuggestToggle = document.getElementById('autoSuggestToggle');
+
+    function formatRs(value) {
+        return Number(value || 0).toLocaleString('sr-RS', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function getSelectedCheckboxes() {
+        return Array.from(document.querySelectorAll('.dinamika-select:checked'));
+    }
+
+    function updateSelectionSummary() {
+        const selected = getSelectedCheckboxes();
+        const count = selected.length;
+        const total = selected.reduce((sum, cb) => {
+            const row = cb.closest('.dinamika-row');
+            return sum + Number((row && row.dataset.value) || 0);
+        }, 0);
+        if (selectedCountEl) selectedCountEl.textContent = String(count);
+        if (selectedValueEl) selectedValueEl.textContent = formatRs(total);
+        if (assignBtn) assignBtn.disabled = (count < 1 || !planSelectEl || !planSelectEl.value);
+    }
+
+    if (filterInput) {
+        filterInput.addEventListener('input', function () {
+            const q = (this.value || '').trim().toLowerCase();
+            document.querySelectorAll('.dinamika-row').forEach(function (row) {
+                const opis = row.dataset.opis || '';
+                row.style.display = (!q || opis.includes(q)) ? '' : 'none';
+            });
+        });
+    }
+
+    document.querySelectorAll('.dinamika-select').forEach(function (cb) {
+        cb.addEventListener('change', updateSelectionSummary);
+    });
+
+    document.querySelectorAll('.faza-select-all').forEach(function (masterCb) {
+        masterCb.addEventListener('change', function () {
+            const fazaKey = (this.id || '').replace('faza_', '');
+            document.querySelectorAll('.dinamika-select[data-faza="' + fazaKey + '"]').forEach(function (cb) {
+                cb.checked = masterCb.checked;
+            });
+            updateSelectionSummary();
+        });
+    });
+
+    document.querySelectorAll('.grupa-select-all').forEach(function (groupCb) {
+        groupCb.addEventListener('change', function () {
+            const faza = this.dataset.faza || '';
+            const grupa = this.dataset.grupa || '';
+            document.querySelectorAll('.dinamika-select[data-faza="' + faza + '"][data-grupa="' + grupa + '"]').forEach(function (cb) {
+                cb.checked = groupCb.checked;
+            });
+            updateSelectionSummary();
+        });
+    });
+
+    // Predlog selekta: samo vizuelni podsticaj - ne checkira automatski.
+    document.querySelectorAll('.faza-select-all[data-suggested="1"], .grupa-select-all[data-suggested="1"]').forEach(function (cb) {
+        const label = document.querySelector('label[for="' + cb.id + '"]');
+        if (label) {
+            label.classList.add('fw-semibold');
+            label.classList.add('text-primary');
+        }
+    });
+
+    function runAutoSuggestSelection() {
+        const suggestedGroupCbs = Array.from(document.querySelectorAll('.grupa-select-all[data-suggested="1"]'));
+        const fazeWithSuggestedGroups = new Set(suggestedGroupCbs.map(cb => cb.dataset.faza || ''));
+
+        suggestedGroupCbs.forEach(function (cb) {
+            cb.checked = true;
+            const faza = cb.dataset.faza || '';
+            const grupa = cb.dataset.grupa || '';
+            document.querySelectorAll('.dinamika-select[data-faza="' + faza + '"][data-grupa="' + grupa + '"]').forEach(function (itemCb) {
+                itemCb.checked = true;
+            });
+        });
+
+        document.querySelectorAll('.faza-select-all[data-suggested="1"]').forEach(function (cb) {
+            const faza = (cb.id || '').replace('faza_', '');
+            if (!fazeWithSuggestedGroups.has(faza)) {
+                cb.checked = true;
+                document.querySelectorAll('.dinamika-select[data-faza="' + faza + '"]').forEach(function (itemCb) {
+                    itemCb.checked = true;
+                });
+            }
+        });
+    }
+
+    if (autoSuggestToggle) {
+        const stored = localStorage.getItem('planPodugovaranjaAutoSuggest');
+        const autoEnabled = stored === null ? true : stored === '1';
+        autoSuggestToggle.checked = autoEnabled;
+
+        autoSuggestToggle.addEventListener('change', function () {
+            localStorage.setItem('planPodugovaranjaAutoSuggest', this.checked ? '1' : '0');
+        });
+
+        if (autoEnabled) {
+            runAutoSuggestSelection();
+        }
+    }
+
+    if (planSelectEl) {
+        planSelectEl.addEventListener('change', updateSelectionSummary);
+    }
+
+    if (assignBtn) {
+        assignBtn.addEventListener('click', async function () {
+            const selected = getSelectedCheckboxes().map(cb => cb.value);
+            const planId = planSelectEl ? planSelectEl.value : '';
+            if (!planId) { if (assignMsg) assignMsg.textContent = 'Izaberite stavku plana ugovaranja.'; return; }
+            if (selected.length < 1) { if (assignMsg) assignMsg.textContent = 'Izaberite bar jednu stavku dinamike.'; return; }
+
+            const fd = new FormData();
+            fd.append('_token', document.querySelector('meta[name="csrf-token"]').getAttribute('content'));
+            fd.append('plan_id', planId);
+            selected.forEach(function (id) { fd.append('dinamika_ids[]', id); });
+
+            try {
+                assignBtn.disabled = true;
+                if (assignMsg) assignMsg.textContent = 'Dodavanje stavki na plan...';
+                const res = await fetch('{{ route("plan.podugovaranja.assign-dinamika", $project->id) }}', {
+                    method: 'POST',
+                    body: fd,
+                    credentials: 'same-origin'
+                });
+                const txt = await res.text();
+                let json = null;
+                try { json = txt ? JSON.parse(txt) : null; } catch (e) {}
+                if (!res.ok) {
+                    const err = (json && (json.error || json.message)) ? (json.error || json.message) : ('HTTP ' + res.status);
+                    throw new Error(err);
+                }
+                if (assignMsg) assignMsg.textContent = 'Stavke su uspešno dodeljene na plan.';
+                setTimeout(function () { window.location.reload(); }, 700);
+            } catch (e) {
+                if (assignMsg) assignMsg.textContent = 'Greška: ' + (e && e.message ? e.message : 'nepoznato');
+                updateSelectionSummary();
+            }
+        });
+    }
+
+    updateSelectionSummary();
+});
+</script>
+@endsection

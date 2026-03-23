@@ -16,6 +16,38 @@ use Illuminate\Support\Facades\Schema;
 
 class PlanPodugovaranjaController extends Controller
 {
+    public function planPoFazama(Request $request, $projectId)
+    {
+        $project = Project::findOrFail($projectId);
+        $dinamikaStavke = \App\Http\Controllers\PlanUgovaranjaController::fetchDinamikaForProject($projectId)
+            ->filter(function ($stavka) {
+                return empty($stavka->plan_ugovaranja_id);
+            })
+            ->values();
+        $planStavke = PlanUgovaranja::where('project_id', $projectId)
+            ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'podpozicijaRadova'])
+            ->orderBy('sifra_ugovaranja')
+            ->orderBy('id')
+            ->get();
+
+        $stavkePoFazama = $dinamikaStavke
+            ->map(function ($stavka) {
+                $napomena = trim((string) ($stavka->napomene ?? ''));
+                $faza = $napomena !== '' ? trim(explode(',', $napomena, 2)[0]) : '';
+                $stavka->faza_podugovaranja = $faza !== '' ? $faza : 'Bez definisane faze';
+                return $stavka;
+            })
+            ->groupBy('faza_podugovaranja')
+            ->sortKeys(SORT_NATURAL | SORT_FLAG_CASE);
+
+        return view('plan.ugovaranja.plan_podugovaranja', [
+            'project' => $project,
+            'stavkePoFazama' => $stavkePoFazama,
+            'ukupnoStavki' => (int) $dinamikaStavke->count(),
+            'planStavke' => $planStavke,
+        ]);
+    }
+
     private function fillPlanFromApprovedDocument(PlanUgovaranja $plan): void
     {
         if (empty($plan->odobrena_document_id)) {

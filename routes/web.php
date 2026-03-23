@@ -337,6 +337,8 @@ Route::middleware('auth')->group(function () {
     Route::post('projects/{project}/plan-podugovaranja/tag', [PlanPodugovaranjaController::class, 'tag'])->name('plan.podugovaranja.tag');
     Route::post('projects/{project}/plan-podugovaranja/link-odobrena', [PlanPodugovaranjaController::class, 'linkOdobrenaPonuda'])->name('plan.podugovaranja.linkOdobrena');
     Route::get('projects/{project}/azuriranje-ugovaranja', [PlanPodugovaranjaController::class, 'index'])->name('plan.podugovaranja.index');
+    Route::get('projects/{project}/plan-podugovaranja', [PlanPodugovaranjaController::class, 'planPoFazama'])->name('plan.podugovaranja.plan');
+    Route::post('projects/{project}/plan-podugovaranja/assign-dinamika', [PlanPodugovaranjaController::class, 'assignDinamikaToPlan'])->name('plan.podugovaranja.assign-dinamika');
     Route::get('projects/{project}/azuriranje-odobrene-ponude', [PlanPodugovaranjaController::class, 'indexOdobrenaPonuda'])->name('plan.odobrena-ponuda.index');
     Route::post('projects/{project}/azuriranje-odobrene-ponude/link', [PlanPodugovaranjaController::class, 'linkOdobrenaPonudaToDinamika'])->name('plan.odobrena-ponuda.link');
     Route::post('projects/{project}/azuriranje-odobrene-ponude/assign-dinamika', [PlanPodugovaranjaController::class, 'assignDinamikaToPlan'])->name('plan.odobrena-ponuda.assign-dinamika');
