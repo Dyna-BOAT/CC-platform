@@ -58,48 +58,75 @@
 <div class="modal fade" id="createProjectModal" tabindex="-1" aria-labelledby="createProjectModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content">
-            <div class="modal-header">
+            <div class="modal-header bg-light">
                 <h5 class="modal-title">Dodaj novi projekat</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <form method="POST" action="{{ route('tenders.store') }}">
                 @csrf
                 <div class="modal-body">
-                    <div class="mb-3 col-6"><label class="form-label">Naziv tendera</label><input type="text" name="name" class="form-control" required></div>
-                    <div class="mb-3 col-6"><label class="form-label">Investitor</label><input type="text" name="investitor" class="form-control" required></div>
-                    <div class="mb-3 col-6"><label class="form-label">Projektant</label><input type="text" name="projektant" class="form-control" required></div>
-                    <div class="mb-3 col-6"><label class="form-label">Vrsta projekta</label><input type="text" name="vrsta_projekta" class="form-control" required></div>
-                    <div class="mb-3 col-6">
-                        <label class="form-label">Prioritet tendera</label>
+                    <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Naziv tendera</label>
+                        <input type="text" name="name" class="form-control" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Investitor</label>
+                        <input type="text" name="investitor" class="form-control" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Projektant</label>
+                        <input type="text" name="projektant" class="form-control" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Vrsta projekta</label>
+                        <input type="text" name="vrsta_projekta" class="form-control" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Prioritet tendera</label>
                         <select name="prioritet_tendera" class="form-select">
                             @foreach(['Nizak', 'Srednji', 'Visok'] as $prioritet)
                             <option value="{{ $prioritet }}">{{ $prioritet }}</option>
                             @endforeach
                         </select>
                     </div>
-                    <div class="mb-3 col-6"><label class="form-label">Tip objekta</label><input type="text" name="tip_objekta" class="form-control"></div>
-                    <div class="mb-3 col-6"><label class="form-label">Država</label><input type="text" name="drzava" class="form-control"></div>
-                    <div class="mb-3 col-6"><label class="form-label">Grad</label><input type="text" name="grad" class="form-control"></div>
-                    <div class="col-6">
-                        <label class="form-label">Način tenderisanja</label>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Tip objekta</label>
+                        <input type="text" name="tip_objekta" class="form-control">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Država</label>
+                        <input type="text" name="drzava" class="form-control">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Grad</label>
+                        <input type="text" name="grad" class="form-control">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Adresa</label>
+                        <input type="text" name="adresa" class="form-control">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Način tenderisanja</label>
                         <select name="nacin_tenderisanja" class="form-select">
                             @foreach(['Build','Build Design'] as $option)
                             <option value="{{ $option }}">{{ $option }}</option>
                             @endforeach
                         </select>
                     </div>
-                    <div class="col-6">
-                        <label class="form-label">Način obračuna</label>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Način obračuna</label>
                         <select name="nacin_obracuna" class="form-select">
                             @foreach(['jedinica mere','kljuć u ruke','open book'] as $option)
                             <option value="{{ $option }}">{{ ucfirst($option) }}</option>
                             @endforeach
                         </select>
                     </div>
-                    <div class="mb-3">
-                        <label class="form-label">Rok za predavanje</label>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Rok za predavanje</label>
                         <input type="date" name="rok_za_predaju" class="form-control">
                         <small class="form-text text-muted">Do kada se očekuje da dokumentacija bude predata.</small>
+                    </div>
                     </div>
                 </div>
                 <div class="modal-footer">

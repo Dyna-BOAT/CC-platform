@@ -25,38 +25,30 @@
                         @endphp
 
                         @foreach($fields as $field)
-                        <div class="col-6">
-                            <label class="form-label">{{ $field['label'] }}</label>
-                        </div>
-                        <div class="col-6">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">{{ $field['label'] }}</label>
                             <input type="{{ $field['type'] }}" name="{{ $field['name'] }}" class="form-control" value="{{ $field['value'] }}">
                         </div>
                         @endforeach
 
-                        <div class="col-6">
-                            <label class="form-label">Način tenderisanja</label>
-                        </div>
-                        <div class="col-6">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Način tenderisanja</label>
                             <select name="nacin_tenderisanja" class="form-select">
                                 @foreach(['Build','Build Design'] as $option)
                                 <option value="{{ $option }}" {{ $tender->nacin_tenderisanja == $option ? 'selected' : '' }}>{{ $option }}</option>
                                 @endforeach
                             </select>
                         </div>
-                        <div class="col-6">
-                            <label class="form-label">Prioritet tendera</label>
-                        </div>
-                        <div class="col-6">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Prioritet tendera</label>
                             <select name="prioritet_tendera" class="form-select">
                                 @foreach(['Nizak', 'Srednji', 'Visok'] as $prioritet)
                                 <option value="{{ $prioritet }}" {{ $tender->prioritet_tendera == $prioritet ? 'selected' : '' }}>{{ $prioritet }}</option>
                                 @endforeach
                             </select>
                         </div>
-                        <div class="col-6">
-                            <label class="form-label">Način obračuna</label>
-                        </div>
-                        <div class="col-6">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Način obračuna</label>
                             <select name="nacin_obracuna" class="form-select">
                                 @foreach(['jedinica mere','kljuć u ruke','open book'] as $option)
                                 <option value="{{ $option }}" {{ $tender->nacin_obracuna == $option ? 'selected' : '' }}>{{ ucfirst($option) }}</option>
@@ -64,10 +56,8 @@
                             </select>
                         </div>
 
-                        <div class="col-6">
-                            <label class="form-label">Status</label>
-                        </div>
-                        <div class="col-6">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Status</label>
                             <select name="status" class="form-select">
                                 @foreach(['Aktivan','Odustali','Dobijen','Odbijen','Otkazan','Zamrznut'] as $status)
                                 <option value="{{ $status }}" {{ $tender->status == $status ? 'selected' : '' }}>{{ $status }}</option>
