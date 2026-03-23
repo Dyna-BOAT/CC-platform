@@ -80,6 +80,11 @@
                     <a href="{{ route('plan.podugovaranja.index', $project->id) }}" class="btn btn-outline-primary btn-sm">
                         <small>Ažuriranje podugovaranja</small>
                     </a>
+                    @if(auth()->user()->hasAnyRole(['admin','superadmin','Koordinator projekta']))
+                    <a href="{{ route('plan.podugovaranja.plan', $project->id) }}" class="btn btn-warning btn-outline-dark btn-sm">
+                        <small>Ažuriraj plan podugovaranja (faze)</small>
+                    </a>
+                    @endif
                     @endif
                     <!-- Ulazne i Izlazne Situacije - za Admin, Direktor, Izvršni, Operativni, Rukovodioci i Koordinatori -->
                     @if(auth()->user()->hasAnyRole([

@@ -62,6 +62,11 @@
                             Ažuriranje ugovaranja
                         </a>
                     @endif
+                    @if(auth()->user()->hasAnyRole(['admin','superadmin','Koordinator projekta']))
+                        <a href="{{ route('plan.podugovaranja.plan', $project->id) }}" class="btn btn-outline-primary btn-sm w-100 mt-1">
+                            Ažuriranje plana podugovaranja
+                        </a>
+                    @endif
                 </div>
             </div>
         </div>

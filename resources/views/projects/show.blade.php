@@ -8,9 +8,14 @@
         data-bs-target="#alarmModalDokument">
         Dodaj dokument
     </button>
+    @if(auth()->user()->hasAnyRole(['admin','superadmin','Koordinator projekta']))
     <a href="{{ route('plan.podugovaranja.index', $project->id) }}" class="btn btn-sm btn-info ms-2 col-md-3" style="float:left">
         Ažuriranje ugovaranja
     </a>
+    <a href="{{ route('plan.podugovaranja.plan', $project->id) }}" class="btn btn-sm btn-primary ms-2 col-md-3" style="float:left">
+        Ažuriranje plana podugovaranja
+    </a>
+    @endif
 
     <form action="{{ route('structure.create', $project) }}" method="POST" enctype="multipart/form-data" class="space-y-4">
         @csrf
