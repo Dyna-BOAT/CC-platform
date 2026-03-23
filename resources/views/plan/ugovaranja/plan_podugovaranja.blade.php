@@ -205,7 +205,7 @@
                                     <td>{{ $stavka->status_aktivnosti ?? '-' }}</td>
                                     <td class="text-end">
                                         @if($stavka->planirana_vrednost_radova !== null && (float) $stavka->planirana_vrednost_radova > 0)
-                                            {{ number_format((float) $stavka->planirana_vrednost_radova, 2, ',', '.') }}
+                                            <div>{{ number_format((float) $stavka->planirana_vrednost_radova, 2, ',', '.') }}</div>
                                             @if((bool) ($stavka->planirana_vrednost_rucno ?? false))
                                                 <span class="badge bg-secondary ms-1" title="Ručni unos">R</span>
                                             @endif
@@ -228,6 +228,14 @@
                                         @else
                                             -
                                         @endif
+                                        <div class="small text-muted mt-1">
+                                            Investitor (uračunato):
+                                            @if($stavka->vrednost_radova_izlazna_ponuda !== null && (float) $stavka->vrednost_radova_izlazna_ponuda > 0)
+                                                <strong>{{ number_format((float) $stavka->vrednost_radova_izlazna_ponuda, 2, ',', '.') }}</strong>
+                                            @else
+                                                —
+                                            @endif
+                                        </div>
                                     </td>
                                 </tr>
                             @endforeach
