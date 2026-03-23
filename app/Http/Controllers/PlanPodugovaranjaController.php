@@ -791,6 +791,38 @@ class PlanPodugovaranjaController extends Controller
         return response()->json(['success' => true]);
     }
 
+    public function setManualPlaniranaVrednost(Request $request, $projectId)
+    {
+        $user = auth()->user();
+        if (!$user || !$user->hasAnyRole(['admin', 'superadmin', 'Koordinator projekta'])) {
+            return response()->json(['error' => 'Nemate dozvolu za ručni unos vrednosti.'], 403);
+        }
+
+        $request->validate([
+            'dinamika_id' => 'required|integer|exists:dinamika_izvodjenjas,id',
+            'planirana_vrednost_radova' => 'required|numeric|min:0',
+        ]);
+
+        $stavka = DinamikaIzvodjenja::where('project_id', $projectId)
+            ->where('id', (int) $request->dinamika_id)
+            ->firstOrFail();
+
+        if ((float) ($stavka->planirana_vrednost_radova ?? 0) > 0) {
+            return response()->json(['error' => 'Stavka već ima planiranu vrednost.'], 422);
+        }
+
+        $stavka->planirana_vrednost_radova = $request->input('planirana_vrednost_radova');
+        $stavka->planirana_vrednost_rucno = true;
+        $stavka->updated_by = auth()->id();
+        $stavka->save();
+
+        return response()->json([
+            'success' => true,
+            'value' => (float) $stavka->planirana_vrednost_radova,
+            'manual' => true,
+        ]);
+    }
+
     /**
      * Izmena veza postojeće odobrene ponude sa stavkama dinamike (dodaj ili zameni listu).
      */

@@ -2,6 +2,9 @@
 @include('layouts.navigation')
 
 @section('content')
+@php
+    $canManualValue = auth()->check() && auth()->user()->hasAnyRole(['admin', 'superadmin', 'Koordinator projekta']);
+@endphp
 <div class="container-fluid py-3">
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
         <div>
@@ -201,7 +204,30 @@
                                     <td>{{ $stavka->kraj_ir ? \Carbon\Carbon::parse($stavka->kraj_ir)->format('d.m.Y') : '-' }}</td>
                                     <td>{{ $stavka->status_aktivnosti ?? '-' }}</td>
                                     <td class="text-end">
-                                        {{ $stavka->planirana_vrednost_radova !== null ? number_format((float) $stavka->planirana_vrednost_radova, 2, ',', '.') : '-' }}
+                                        @if($stavka->planirana_vrednost_radova !== null && (float) $stavka->planirana_vrednost_radova > 0)
+                                            {{ number_format((float) $stavka->planirana_vrednost_radova, 2, ',', '.') }}
+                                            @if((bool) ($stavka->planirana_vrednost_rucno ?? false))
+                                                <span class="badge bg-secondary ms-1" title="Ručni unos">R</span>
+                                            @endif
+                                        @elseif($canManualValue)
+                                            <div class="input-group input-group-sm justify-content-end" style="min-width: 190px;">
+                                                <input
+                                                    type="number"
+                                                    step="0.01"
+                                                    min="0"
+                                                    class="form-control text-end manual-value-input"
+                                                    data-id="{{ $stavka->id }}"
+                                                    placeholder="Unesi vrednost"
+                                                >
+                                                <button
+                                                    type="button"
+                                                    class="btn btn-outline-primary manual-value-save"
+                                                    data-id="{{ $stavka->id }}"
+                                                >Sačuvaj</button>
+                                            </div>
+                                        @else
+                                            -
+                                        @endif
                                     </td>
                                 </tr>
                             @endforeach
@@ -368,6 +394,46 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         });
     }
+
+    document.querySelectorAll('.manual-value-save').forEach(function (btn) {
+        btn.addEventListener('click', async function () {
+            const id = this.dataset.id;
+            const input = document.querySelector('.manual-value-input[data-id="' + id + '"]');
+            const raw = input ? input.value : '';
+            const value = raw === '' ? NaN : Number(raw);
+            if (!isFinite(value) || value < 0) {
+                if (assignMsg) assignMsg.textContent = 'Unesite ispravnu planiranu vrednost (>= 0).';
+                return;
+            }
+
+            const fd = new FormData();
+            fd.append('_token', document.querySelector('meta[name="csrf-token"]').getAttribute('content'));
+            fd.append('dinamika_id', id);
+            fd.append('planirana_vrednost_radova', String(value));
+
+            try {
+                btn.disabled = true;
+                if (assignMsg) assignMsg.textContent = 'Čuvanje ručne vrednosti...';
+                const res = await fetch('{{ route("plan.podugovaranja.manualna-vrednost", $project->id) }}', {
+                    method: 'POST',
+                    body: fd,
+                    credentials: 'same-origin'
+                });
+                const txt = await res.text();
+                let json = null;
+                try { json = txt ? JSON.parse(txt) : null; } catch (e) {}
+                if (!res.ok) {
+                    const err = (json && (json.error || json.message)) ? (json.error || json.message) : ('HTTP ' + res.status);
+                    throw new Error(err);
+                }
+                if (assignMsg) assignMsg.textContent = 'Ručna vrednost sačuvana (oznaka R).';
+                setTimeout(function () { window.location.reload(); }, 500);
+            } catch (e) {
+                btn.disabled = false;
+                if (assignMsg) assignMsg.textContent = 'Greška: ' + (e && e.message ? e.message : 'nepoznato');
+            }
+        });
+    });
 
     updateSelectionSummary();
 });

@@ -32,6 +32,7 @@ class DinamikaIzvodjenja extends Model
         'realni_kraj',
         'status_aktivnosti',
         'planirana_vrednost_radova', //cena izlazne ponude
+        'planirana_vrednost_rucno',
         'vrednost_radova_izlazna_ponuda',
         'verzija_br',
         'tip_verzije',
@@ -48,6 +49,7 @@ class DinamikaIzvodjenja extends Model
 
     protected $casts = [
         'planirana_vrednost_radova' => 'decimal:2',
+        'planirana_vrednost_rucno' => 'boolean',
         'kolicina' => 'decimal:3',
         'vrednost_radova_izlazna_ponuda' => 'decimal:2',
         'updated_by' => 'integer',
