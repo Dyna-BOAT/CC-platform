@@ -29,6 +29,7 @@ class ListaPonuda extends Model
         'grupa_radova_id',
         'razlog_odbijanja',
         'vrednost_radova',
+        'valuta_placanja',
         'materijal',
         'radimaterijal',
         'rad',

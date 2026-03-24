@@ -406,6 +406,13 @@
                     <input type="text" inputmode="decimal" name="vrednost_radova" class="form-control" placeholder="npr. 1.500.000,00">
                 </div>
                 <div class="mb-3">
+                    <label class="form-label">Valuta</label>
+                    <select name="valuta_placanja" class="form-select">
+                        <option value="RSD">RSD</option>
+                        <option value="EUR">EUR</option>
+                    </select>
+                </div>
+                <div class="mb-3">
                     <label class="form-label">Tip angažovanja</label>
                     <select name="tip_angazovanja" class="form-select">
                         <option value="rad">Rad</option>

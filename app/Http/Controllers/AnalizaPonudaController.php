@@ -222,6 +222,7 @@ class AnalizaPonudaController extends Controller
             'grupa_radova_id' => 'required|exists:grupa_radovas,id',
             'dokument_ponude' => 'nullable|file|max:51200',
             'tip_angazovanja' => 'nullable|in:rad,materijal,radimaterijal',
+            'valuta_placanja' => 'nullable|in:RSD,EUR',
         ]);
 
         $tender = Tender::findOrFail($tenderId);
@@ -236,6 +237,7 @@ class AnalizaPonudaController extends Controller
             'poslovni_partner_id' => $request->input('poslovni_partner_id') ?: null,
             'naziv_ponudjaca' => $request->input('naziv_ponudjaca'),
             'vrednost_radova' => $request->input('vrednost_radova'),
+            'valuta_placanja' => $request->input('valuta_placanja'),
             'rad' => $tip === 'rad',
             'materijal' => $tip === 'materijal',
             'radimaterijal' => $tip === 'radimaterijal',
