@@ -25,11 +25,11 @@
         </div>
     </div>
 
-    <div class="d-flex justify-content-end mb-2 mt-2">
+    <!-- <div class="d-flex justify-content-end mb-2 mt-2">
         <button type="button" class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#dodajPonuduModal">
             + Dodaj ponudu na listu
         </button>
-    </div>
+    </div> -->
 
     @if($ponude->isEmpty())
     <div class="alert alert-info">
