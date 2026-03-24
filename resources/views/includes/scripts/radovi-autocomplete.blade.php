@@ -164,7 +164,9 @@ selectedGrupeContainer.on('click', '.btn-close', function(){
         if(!selectedVrste.length || query.length < 1) return;
 
         const requests = selectedVrste.map(v =>
-            $.getJSON(`/ajax/pozicije-radova/${v.id}`).catch(() => [])
+            fetch(`/ajax/pozicije-radova/${encodeURIComponent(v.id)}`)
+                .then(r => r.ok ? r.json() : [])
+                .catch(() => [])
         );
 
         Promise.all(requests).then(results => {
