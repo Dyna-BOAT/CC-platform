@@ -48,32 +48,22 @@
                         <div class="form-text">Možeš dodati više pozicija radova.</div>
                     </div>
 
-                    <div class="col-12">
-                        <label class="form-label">Tip ponude</label>
-                        <div class="d-flex gap-4 flex-wrap">
-                            <div class="form-check">
-                                <input class="form-check-input" type="checkbox" name="materijal" id="materijal_new" value="1">
-                                <label class="form-check-label" for="materijal_new">Materijal</label>
-                            </div>
-                            <div class="form-check">
-                                <input class="form-check-input" type="checkbox" name="radimaterijal" id="radimaterijal_new" value="1">
-                                <label class="form-check-label" for="radimaterijal_new">Rad i materijal</label>
-                            </div>
-                            <div class="form-check">
-                                <input class="form-check-input" type="checkbox" name="rad" id="rad_new" value="1">
-                                <label class="form-check-label" for="rad_new">Rad / usluge</label>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- <div class="col-md-6">
-                        <label for="valuta_placanja_new" class="form-label">Valuta plaćanja</label>
+                    <div class="col-md-6">
+                        <label for="valuta_placanja_new" class="form-label">Valuta</label>
                         <select name="valuta_placanja" id="valuta_placanja_new" class="form-select">
-                            <option value="RSD" selected>RSD</option>
-                            <option value="EUR">EUR</option>
+                            <option value="EUR" selected>EUR</option>
+                            <option value="RSD">RSD</option>
                             <option value="USD">USD</option>
                         </select>
-                    </div> -->
+                    </div>
+                    <div class="col-md-6">
+                        <label for="tip_angazovanja_new" class="form-label">Tip angažovanja</label>
+                        <select name="tip_angazovanja" id="tip_angazovanja_new" class="form-select">
+                            <option value="rad" selected>Rad</option>
+                            <option value="materijal">Materijal</option>
+                            <option value="radimaterijal">Rad i Materijal</option>
+                        </select>
+                    </div>
                     <!-- 
                     <div class="col-md-6">
                         <label for="datum_slanja_ponude_new" class="form-label">Datum slanja ponude</label>
