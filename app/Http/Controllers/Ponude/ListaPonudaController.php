@@ -30,6 +30,7 @@ class ListaPonudaController extends Controller
     public function show($tenderId)
     {
         $poslovniPartneri = PoslovniPartner::all();
+        $grupeRadova = GrupaRadova::all();
         // dd($poslovniPartneri);
         $ponude = ListaPonuda::where('tender_id', $tenderId)
             ->with('project', 'poslovniPartner', 'user', 'planUgovaranja')
@@ -39,7 +40,7 @@ class ListaPonudaController extends Controller
         $tender = Tender::find($tenderId);
         // $ponude = ListaPonuda::all();
         // dd($ponude);
-        return view('ponuda.lista', compact('ponude', 'tender', 'poslovniPartneri'));
+        return view('ponuda.lista', compact('ponude', 'tender', 'poslovniPartneri', 'grupeRadova'));
     }
 
     public function store(Request $request)
@@ -49,10 +50,14 @@ class ListaPonudaController extends Controller
             'project_id' => 'nullable|exists:projects,id',
             'user_id' => 'nullable|exists:users,id',
             'poslovni_partner_id' => 'required|exists:poslovni_partners,id',
+            'naziv_ponudjaca' => 'nullable|string|max:255',
+            'grupa_radova_id' => 'nullable|integer|exists:grupa_radovas,id',
             'grupe_radova_id' => 'nullable|array',
             'grupe_radova_id.*' => 'integer|exists:grupa_radovas,id',
             'grupa_radova' => 'nullable|string|max:255',
             'vrednost_radova' => 'nullable',
+            'valuta_placanja' => 'nullable|in:RSD,EUR',
+            'tip_angazovanja' => 'nullable|in:rad,materijal,radimaterijal',
             'materijal' => 'nullable',
             'radimaterijal' => 'nullable',
             'rad' => 'nullable',
@@ -60,16 +65,27 @@ class ListaPonudaController extends Controller
             'vrste_radova_id.*' => 'integer|exists:vrsta_radovas,id',
             'pozicije_radova_id' => 'nullable|array',
             'pozicije_radova_id.*' => 'integer|exists:pozicija_radovas,id',
+            'dokument_ponude' => 'nullable|file|max:51200',
         ]);
 
         $grupaIds = (array) $request->input('grupe_radova_id', []);
+        if ($request->filled('grupa_radova_id') && empty($grupaIds)) {
+            $grupaIds = [(int) $request->input('grupa_radova_id')];
+        }
         $vrstaIds = (array) $request->input('vrste_radova_id', []);
         $pozicijaIds = (array) $request->input('pozicije_radova_id', []);
 
-        // normalize booleans
-        $data['materijal'] = $request->has('materijal');
-        $data['radimaterijal'] = $request->has('radimaterijal');
-        $data['rad'] = $request->has('rad');
+        // normalize booleans (supports both old checkboxes and new single-select tip)
+        $tip = $request->input('tip_angazovanja');
+        if ($tip) {
+            $data['rad'] = $tip === 'rad';
+            $data['materijal'] = $tip === 'materijal';
+            $data['radimaterijal'] = $tip === 'radimaterijal';
+        } else {
+            $data['materijal'] = $request->has('materijal');
+            $data['radimaterijal'] = $request->has('radimaterijal');
+            $data['rad'] = $request->has('rad');
+        }
 
         // derive project_id if missing (use first project on tender)
         if (empty($data['project_id'])) {
@@ -100,6 +116,24 @@ class ListaPonudaController extends Controller
         }
         if (!empty($pozicijaIds)) {
             $ponuda->pozicijaRadova()->sync($pozicijaIds);
+        }
+
+        // Optional upload from "Dodaj ponudu na listu" modal
+        if ($request->hasFile('dokument_ponude')) {
+            $tenderStorage = new \App\Http\Adapter\TenderStorage();
+            $uploaded = $tenderStorage->uploadFilesToPonuda([$request->file('dokument_ponude')]);
+            if (!empty($uploaded)) {
+                PonudaDokument::create([
+                    'user_id' => Auth::id(),
+                    'lista_ponuda_id' => $ponuda->id,
+                    'filename' => $uploaded[0]['name'],
+                    'google_file_id' => $uploaded[0]['file_id'],
+                    'path' => $uploaded[0]['file_id'],
+                    'poslovni_partner_name' => $data['naziv_ponudjaca'] ?? ($partner?->naziv ?? null),
+                    'poslovni_partner_id' => $data['poslovni_partner_id'] ?? null,
+                    'tender_id' => $data['tender_id'],
+                ]);
+            }
         }
 
         return redirect()->back()->with('success', 'Ponuda uspešno dodata.');
