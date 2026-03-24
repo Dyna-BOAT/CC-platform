@@ -27,6 +27,7 @@
                 'Pravnik', 'Direktor', 'direktor',
                 'Rukovodilac sektora MEP',
                 'Plan i anlaiza',
+                'Istraživanje i razvoj',
             ]))
                 <a href="{{ route('tenders.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     Lista tendera
@@ -65,6 +66,7 @@
                 'Direktor', 
                 'Rukovodilac sektora za MEP',
                 'Plan i analiza',
+                'Istraživanje i razvoj',
             ]))
                 <a href="{{ route('kategorije.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     <i class="bi bi-folder-gear"></i> Kategorije radova
@@ -105,7 +107,8 @@
                 'superadmin', 'admin','izvrsni', 
                 'Direktor', 'Izvršni direktor', 'Zamenik direktora',
                 'Koordinator projekta','Referent službe nabavke',
-                'Referent tehnicke pripreme', 'Menadžer gradilišne dokumentacije'
+                'Referent tehnicke pripreme', 'Menadžer gradilišne dokumentacije',
+                'Istraživanje i razvoj',
             ]))
                 <a href="{{ route('nabavke.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     Nabavke
@@ -123,7 +126,8 @@
                 'Rukovodilac sektora za MEP',
                 'Koordinator radova za HVAC',
                 'Koordinator radova za ViK',
-                'Direktor', 'Izvršni direktor', 'Zamenik direktora'
+                'Direktor', 'Izvršni direktor', 'Zamenik direktora',
+                'Istraživanje i razvoj',
             ]))
                 <a href="{{ route('partners.create') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     Dodavanje Poslovnog Partnera
@@ -135,7 +139,8 @@
 
             {{-- Meta opcije partnera --}}
             @if(Auth::user()->hasRole(['admin','Rukovodilac službe nabavke', 'Referent službe nabavke',
-            'Rukovodilac sektora za MEP']))
+            'Rukovodilac sektora za MEP',
+            'Istraživanje i razvoj',]))
                 <a href="{{ route('admin.partners.meta.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     Meta opcije partnera
                 </a><br />
