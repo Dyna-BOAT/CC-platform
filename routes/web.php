@@ -189,6 +189,10 @@ Route::get('/uputstvo/obavestenja', function () {
     return view('uputstvo.obavestenja');
 })->middleware(['auth'])->name('uputstvo.obavestenja');
 
+Route::get('/uputstvo/tenderski-proces', function () {
+    return view('uputstvo.tenderski-proces');
+})->middleware(['auth'])->name('uputstvo.tenderski-proces');
+
 Route::get('/', function () {
     return view('welcome');
 });
