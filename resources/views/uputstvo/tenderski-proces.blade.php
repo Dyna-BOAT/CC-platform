@@ -58,6 +58,10 @@
                                             </tbody>
                                         </table>
                                     </div>
+                                    <div class="mt-3 p-3 border rounded bg-light">
+                                        <div class="fw-semibold mb-1">Slika 1: Lista tendera</div>
+                                        <div class="small text-muted">Ovde ubaciti screenshot glavne strane "Lista tendera".</div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -79,6 +83,10 @@
                                         <li><strong><code>Izmeni</code> (tip angažovanja):</strong> brzo ažuriranje da li je ponuda <code>Rad</code>, <code>Materijal</code> ili <code>Rad i Materijal</code>.</li>
                                         <li><strong><code>Dodaj ponudu</code> (po redu):</strong> upload dodatnih dokumenata i unos vrednosti za konkretnu ponudu.</li>
                                     </ul>
+                                    <div class="mt-3 p-3 border rounded bg-light">
+                                        <div class="fw-semibold mb-1">Slika 2: Lista ponuda</div>
+                                        <div class="small text-muted">Ovde ubaciti screenshot strane "Lista upita i ponuda".</div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -100,6 +108,10 @@
                                         <li><strong><code>Odobrena</code>:</strong> izbor odobrenog dokumenta ponude za grupu.</li>
                                         <li><strong><code>Sacuvaj odobrenu ponudu</code>:</strong> čuva status i vezu odobrenja za dalji proces ugovaranja.</li>
                                     </ul>
+                                    <div class="mt-3 p-3 border rounded bg-light">
+                                        <div class="fw-semibold mb-1">Slika 3: Ažuriranje ponuda</div>
+                                        <div class="small text-muted">Ovde ubaciti screenshot strane "Ažuriraj statuse ponuda".</div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
