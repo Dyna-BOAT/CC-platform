@@ -13,6 +13,21 @@ use Maatwebsite\Excel\Facades\Excel;
 
 class KategorijeController extends Controller
 {
+    public function spisak()
+    {
+        $grupe = GrupaRadova::orderBy('sifra')->orderBy('naziv')->get();
+        $vrsteByGrupa = VrstaRadova::orderBy('sifra')->orderBy('naziv')->get()->groupBy('grupa_radova_id');
+        $pozicijeByVrsta = PozicijaRadova::orderBy('sifra')->orderBy('naziv')->get()->groupBy('vrsta_radova_id');
+        $podpozicijeByPozicija = PodpozicijaRadova::orderBy('sifra')->orderBy('naziv')->get()->groupBy('pozicija_radova_id');
+
+        return view('admin.kategorije.spisak', compact(
+            'grupe',
+            'vrsteByGrupa',
+            'pozicijeByVrsta',
+            'podpozicijeByPozicija'
+        ));
+    }
+
     public function index()
     {
         return view('admin.kategorije.index_new', [
