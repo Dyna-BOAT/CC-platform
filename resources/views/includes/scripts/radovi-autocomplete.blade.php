@@ -163,14 +163,31 @@ selectedGrupeContainer.on('click', '.btn-close', function(){
         pozicijaResults.empty();
         if(!selectedVrste.length || query.length < 1) return;
 
-        let vrsteIds = selectedVrste.map(v => v.id).join(',');
-        $.getJSON(`/ajax/pozicije-radova?q=${query}&vrste=${vrsteIds}`, function(data){
+        const requests = selectedVrste.map(v =>
+            $.getJSON(`/ajax/pozicije-radova/${v.id}`).catch(() => [])
+        );
+
+        Promise.all(requests).then(results => {
+            const seen = new Set();
+            const all = [];
+            results.flat().forEach(p => {
+                if (!p || p.id == null || seen.has(p.id)) return;
+                seen.add(p.id);
+                all.push(p);
+            });
+
+            const q = query.toLowerCase();
+            const filtered = all.filter(p => {
+                const text = `${p.sifra || ''} ${p.naziv || ''}`.toLowerCase();
+                return text.includes(q);
+            });
+
             pozicijaResults.empty();
-            if(!data.length){
+            if(!filtered.length){
                 pozicijaResults.html('<li class="list-group-item">Nema rezultata</li>');
                 return;
             }
-            data.forEach(p => {
+            filtered.forEach(p => {
                 pozicijaResults.append(`<li class="list-group-item list-group-item-action" data-id="${p.id}">${p.sifra} - ${p.naziv}</li>`);
             });
         });
