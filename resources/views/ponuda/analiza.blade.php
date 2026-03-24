@@ -70,6 +70,7 @@
                             <th>Ponudjac</th>
                             <th>Datum</th>
                             <th>Vrednost</th>
+                            <th>Tip angažovanja</th>
                             <th>Kategorije radova</th>
                             <th>Fajlovi &mdash; levo: uracunato; desno: odobrena (saglasnost)</th>
                         </tr>
@@ -89,6 +90,21 @@
                                         title="Izmeni vrednost">
                                         ✎
                                     </button>
+                                </div>
+                            </td>
+                            <td>
+                                @php
+                                    $trenutniTip = 'rad';
+                                    if($ponuda->radimaterijal) $trenutniTip = 'radimaterijal';
+                                    elseif($ponuda->materijal) $trenutniTip = 'materijal';
+                                @endphp
+                                <div class="d-flex align-items-center gap-1">
+                                    <select class="form-select form-select-sm tip-angazovanja-select" data-ponuda-id="{{ $ponuda->id }}">
+                                        <option value="rad" {{ $trenutniTip === 'rad' ? 'selected' : '' }}>Rad</option>
+                                        <option value="materijal" {{ $trenutniTip === 'materijal' ? 'selected' : '' }}>Materijal</option>
+                                        <option value="radimaterijal" {{ $trenutniTip === 'radimaterijal' ? 'selected' : '' }}>Rad i Materijal</option>
+                                    </select>
+                                    <button type="button" class="btn btn-sm btn-outline-dark btn-save-tip-angazovanja" data-ponuda-id="{{ $ponuda->id }}">Izmeni</button>
                                 </div>
                             </td>
                             <td>
@@ -390,6 +406,14 @@
                     <input type="text" inputmode="decimal" name="vrednost_radova" class="form-control" placeholder="npr. 1.500.000,00">
                 </div>
                 <div class="mb-3">
+                    <label class="form-label">Tip angažovanja</label>
+                    <select name="tip_angazovanja" class="form-select">
+                        <option value="rad">Rad</option>
+                        <option value="materijal">Materijal</option>
+                        <option value="radimaterijal">Rad i Materijal</option>
+                    </select>
+                </div>
+                <div class="mb-3">
                     <label class="form-label">Dokument ponude</label>
                     <input type="file" name="dokument_ponude" class="form-control" accept=".pdf,.doc,.docx,.xls,.xlsx">
                 </div>
@@ -479,6 +503,32 @@
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     var uploadUrl = '{{ url("analiza-ponuda/saglasnost") }}';
+    var tipBaseUrl = '{{ url("ponude") }}';
+
+    document.querySelectorAll('.btn-save-tip-angazovanja').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            var ponudaId = this.getAttribute('data-ponuda-id');
+            var select = document.querySelector('.tip-angazovanja-select[data-ponuda-id="' + ponudaId + '"]');
+            var tip = select ? select.value : null;
+            if (!tip) return;
+
+            var fd = new FormData();
+            fd.append('_token', document.querySelector('meta[name="csrf-token"]').getAttribute('content'));
+            fd.append('tip_angazovanja', tip);
+
+            fetch(tipBaseUrl + '/' + ponudaId + '/tip-angazovanja', {
+                method: 'POST',
+                body: fd,
+                credentials: 'same-origin'
+            }).then(function(r) {
+                if (!r.ok) throw new Error('Greška pri snimanju');
+                window.location.reload();
+            }).catch(function() {
+                alert('Nije uspelo čuvanje tipa angažovanja.');
+            });
+        });
+    });
+
     document.querySelectorAll('.btn-upload-saglasnost').forEach(function(btn) {
         btn.addEventListener('click', function() {
             var docId = this.getAttribute('data-doc-id');

@@ -491,6 +491,9 @@ Route::post('/ponude/upload', [ListaPonudaController::class, 'upload'])->name('p
 Route::post('/ponude/{ponuda}/vrednost', [ListaPonudaController::class, 'updateVrednostRadova'])
     ->name('ponude.update-vrednost')
     ->middleware('auth');
+Route::post('/ponude/{ponuda}/tip-angazovanja', [ListaPonudaController::class, 'updateTipAngazovanja'])
+    ->name('ponude.update-tip-angazovanja')
+    ->middleware('auth');
 Route::delete('/ponude/{ponuda}', [ListaPonudaController::class, 'destroy'])
     ->name('ponude.destroy')
     ->middleware('role:admin');

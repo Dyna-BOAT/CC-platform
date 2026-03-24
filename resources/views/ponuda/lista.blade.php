@@ -69,6 +69,7 @@
                 <th>Naziv ponuđača</th>
                 <th>Datum slanja</th>
                 <th>Status</th>
+                <th>Tip angažovanja</th>
                 <th>Kategorija radova</th>
                 <th>Vidi ponudu</th>
                 <th>Akcije</th>
@@ -91,6 +92,22 @@
                     @else
                     <span class="badge bg-secondary">N/A</span>
                     @endif
+                </td>
+                <td>
+                    @php
+                        $trenutniTip = 'rad';
+                        if($ponuda->radimaterijal) $trenutniTip = 'radimaterijal';
+                        elseif($ponuda->materijal) $trenutniTip = 'materijal';
+                    @endphp
+                    <form method="POST" action="{{ route('ponude.update-tip-angazovanja', $ponuda->id) }}" class="d-flex gap-1 align-items-center">
+                        @csrf
+                        <select name="tip_angazovanja" class="form-select form-select-sm">
+                            <option value="rad" {{ $trenutniTip === 'rad' ? 'selected' : '' }}>Rad</option>
+                            <option value="materijal" {{ $trenutniTip === 'materijal' ? 'selected' : '' }}>Materijal</option>
+                            <option value="radimaterijal" {{ $trenutniTip === 'radimaterijal' ? 'selected' : '' }}>Rad i Materijal</option>
+                        </select>
+                        <button type="submit" class="btn btn-outline-dark btn-sm">Izmeni</button>
+                    </form>
                 </td>
                 <!-- <td>{{ $ponuda->razlog_odbijanja ?? '-' }}</td> -->
                 <td>

@@ -151,6 +151,21 @@ class ListaPonudaController extends Controller
         return back()->with('success', 'Vrednost radova je ažurirana.');
     }
 
+    public function updateTipAngazovanja(Request $request, ListaPonuda $ponuda)
+    {
+        $validated = $request->validate([
+            'tip_angazovanja' => 'required|in:rad,materijal,radimaterijal',
+        ]);
+
+        $tip = $validated['tip_angazovanja'];
+        $ponuda->rad = $tip === 'rad';
+        $ponuda->materijal = $tip === 'materijal';
+        $ponuda->radimaterijal = $tip === 'radimaterijal';
+        $ponuda->save();
+
+        return back()->with('success', 'Tip angažovanja je ažuriran.');
+    }
+
     public function update(Request $request, ListaPonuda $ponuda)
     {
         // Validacija unosa

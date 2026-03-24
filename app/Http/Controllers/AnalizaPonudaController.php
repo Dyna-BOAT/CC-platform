@@ -221,11 +221,13 @@ class AnalizaPonudaController extends Controller
         $request->validate([
             'grupa_radova_id' => 'required|exists:grupa_radovas,id',
             'dokument_ponude' => 'nullable|file|max:51200',
+            'tip_angazovanja' => 'nullable|in:rad,materijal,radimaterijal',
         ]);
 
         $tender = Tender::findOrFail($tenderId);
         $project = \App\Models\Project::where('tender_id', $tenderId)->first();
 
+        $tip = $request->input('tip_angazovanja', 'rad');
         $ponuda = ListaPonuda::create([
             'tender_id' => $tender->id,
             'project_id' => $project?->id,
@@ -234,6 +236,9 @@ class AnalizaPonudaController extends Controller
             'poslovni_partner_id' => $request->input('poslovni_partner_id') ?: null,
             'naziv_ponudjaca' => $request->input('naziv_ponudjaca'),
             'vrednost_radova' => $request->input('vrednost_radova'),
+            'rad' => $tip === 'rad',
+            'materijal' => $tip === 'materijal',
+            'radimaterijal' => $tip === 'radimaterijal',
         ]);
 
         if ($request->hasFile('dokument_ponude')) {
