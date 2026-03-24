@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Ponude;
 
 use App\Http\Controllers\Controller;
+use App\Models\Kategorije\GrupaRadova;
 use App\Models\ListaPonuda;
 use App\Models\PoslovniPartner;
 use App\Models\Tender;
@@ -89,8 +90,9 @@ class PretragaPonudaController extends Controller
         $ponude->appends($request->except('page'));
 
         $poslovniPartneri = PoslovniPartner::all();
+        $grupeRadova = GrupaRadova::all();
         $tender = Tender::where('id', $tenderID)->first();
         
-        return view('ponuda.lista', compact('tender', 'ponude', 'poslovniPartneri'));
+        return view('ponuda.lista', compact('tender', 'ponude', 'poslovniPartneri', 'grupeRadova'));
     }
 }
