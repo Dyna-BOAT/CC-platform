@@ -61,7 +61,7 @@ class MailService
     //     // 4️⃣ Pošalji mejl (Gmail automatski dodaje signature korisnika)
     //     return $gmail->users_messages->send('me', $message);
     // }
-    public function sendUpit($user, $to, $subject, $body, array $attachments = [])
+    public function sendUpit($user, $to, $subject, $body, array $attachments = [], array $cc = [])
     {
         // dd($user, $to, $subject, $body, $attachments);
         //  dd($attachments);
@@ -90,7 +90,8 @@ class MailService
                     $to,
                     $subject,
                     $bodyWithSignature,
-                    $attachments
+                    $attachments,
+                    $cc
                 );
                 $message = new Message();
                 $message->setRaw($rawMessage);
@@ -122,7 +123,7 @@ class MailService
         }
     }
 
-    private function createRawMessage($to, $subject, $body, array $attachments = [])
+    private function createRawMessage($to, $subject, $body, array $attachments = [], array $cc = [])
     {
         // dd($attachments);
         $user = Auth::user();
@@ -134,6 +135,9 @@ class MailService
 
         $raw = "From: $fromName <{$user->email}>\r\n";
         $raw .= "To: $to\r\n";
+        if (!empty($cc)) {
+            $raw .= "Cc: " . implode(', ', $cc) . "\r\n";
+        }
         $raw .= "Subject: $encodedSubject\r\n";
         $raw .= "MIME-Version: 1.0\r\n";
         $raw .= "Content-Type: multipart/mixed; boundary=\"$boundary\"\r\n\r\n";

@@ -301,13 +301,19 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if(partner.emails && partner.emails.length > 0){
             const emailLabel = document.createElement('small');
-            emailLabel.textContent = 'Izaberite email adrese:';
+            emailLabel.textContent = 'Izaberite email adrese (označite glavnog primaoca):';
             emailLabel.className = 'text-muted d-block mb-1';
             container.appendChild(emailLabel);
 
             partner.emails.forEach(email => {
                 const emailDiv = document.createElement('div');
-                emailDiv.className = 'form-check';
+                emailDiv.className = 'border rounded p-2 mb-1 bg-white';
+
+                const row = document.createElement('div');
+                row.className = 'd-flex align-items-center justify-content-between gap-2';
+
+                const left = document.createElement('div');
+                left.className = 'form-check m-0';
 
                 const checkbox = document.createElement('input');
                 checkbox.type = 'checkbox';
@@ -318,6 +324,15 @@ document.addEventListener('DOMContentLoaded', function () {
                 
                 // Add event listener to update hidden inputs when checkbox changes
                 checkbox.addEventListener('change', () => {
+                    // Ako je glavni primalac odčekiran, prebaci na prvi čekiran
+                    const primary = container.querySelector(`input[name="primary-${partner.id}"]:checked`);
+                    if (primary && !document.getElementById(`email-${partner.id}-${primary.value}`)?.checked) {
+                        const firstChecked = container.querySelector(`input[id^="email-${partner.id}-"]:checked`);
+                        if (firstChecked) {
+                            const fallbackRadio = container.querySelector(`input[name="primary-${partner.id}"][value="${firstChecked.value}"]`);
+                            if (fallbackRadio) fallbackRadio.checked = true;
+                        }
+                    }
                     updatePartnerHiddenInputs();
                 });
 
@@ -326,9 +341,85 @@ document.addEventListener('DOMContentLoaded', function () {
                 label.htmlFor = checkbox.id;
                 label.textContent = email;
 
-                emailDiv.appendChild(checkbox);
-                emailDiv.appendChild(label);
+                left.appendChild(checkbox);
+                left.appendChild(label);
+
+                const right = document.createElement('div');
+                right.className = 'form-check m-0';
+                const primaryRadio = document.createElement('input');
+                primaryRadio.type = 'radio';
+                primaryRadio.className = 'form-check-input';
+                primaryRadio.name = `primary-${partner.id}`;
+                primaryRadio.value = email;
+                if (email === partner.emails[0]) {
+                    primaryRadio.checked = true;
+                }
+                primaryRadio.addEventListener('change', () => {
+                    const linkedCheckbox = document.getElementById(`email-${partner.id}-${email}`);
+                    if (linkedCheckbox) linkedCheckbox.checked = true;
+                    updatePartnerHiddenInputs();
+                });
+
+                const primaryLabel = document.createElement('label');
+                primaryLabel.className = 'form-check-label small ms-1';
+                primaryLabel.textContent = 'Glavni (TO)';
+
+                right.appendChild(primaryRadio);
+                right.appendChild(primaryLabel);
+
+                const badgeWrap = document.createElement('div');
+                badgeWrap.className = 'mt-1';
+                const roleBadge = document.createElement('span');
+                roleBadge.className = 'badge text-bg-primary';
+                roleBadge.style.fontSize = '0.7rem';
+                roleBadge.textContent = 'TO';
+                badgeWrap.appendChild(roleBadge);
+
+                row.appendChild(left);
+                row.appendChild(right);
+                emailDiv.appendChild(row);
+                emailDiv.appendChild(badgeWrap);
                 container.appendChild(emailDiv);
+
+                function syncRoleBadge() {
+                    const isChecked = checkbox.checked;
+                    const isPrimary = primaryRadio.checked;
+                    if (!isChecked) {
+                        roleBadge.className = 'badge text-bg-secondary';
+                        roleBadge.textContent = 'Nije u slanju';
+                        return;
+                    }
+                    if (isPrimary) {
+                        roleBadge.className = 'badge text-bg-primary';
+                        roleBadge.textContent = 'TO';
+                    } else {
+                        roleBadge.className = 'badge text-bg-info';
+                        roleBadge.textContent = 'CC';
+                    }
+                }
+
+                checkbox.addEventListener('change', syncRoleBadge);
+                primaryRadio.addEventListener('change', function() {
+                    container.querySelectorAll(`input[name="primary-${partner.id}"]`).forEach(function(r) {
+                        const emailVal = r.value;
+                        const block = r.closest('.border');
+                        if (!block) return;
+                        const b = block.querySelector('.badge');
+                        const linked = document.getElementById(`email-${partner.id}-${emailVal}`);
+                        if (!b || !linked) return;
+                        if (!linked.checked) {
+                            b.className = 'badge text-bg-secondary';
+                            b.textContent = 'Nije u slanju';
+                        } else if (r.checked) {
+                            b.className = 'badge text-bg-primary';
+                            b.textContent = 'TO';
+                        } else {
+                            b.className = 'badge text-bg-info';
+                            b.textContent = 'CC';
+                        }
+                    });
+                });
+                syncRoleBadge();
             });
         }
 
@@ -354,6 +445,16 @@ document.addEventListener('DOMContentLoaded', function () {
                 emailInput.value = email;
                 partnerHiddenWrapper.appendChild(emailInput);
             });
+
+            const checkedPrimary = document.querySelector(`input[name="primary-${p.id}"]:checked`);
+            const primaryValue = checkedPrimary ? checkedPrimary.value : (checkedEmails[0] || null);
+            if (primaryValue && checkedEmails.includes(primaryValue)) {
+                const primaryInput = document.createElement('input');
+                primaryInput.type = 'hidden';
+                primaryInput.name = `partner_primary_email[${p.id}]`;
+                primaryInput.value = primaryValue;
+                partnerHiddenWrapper.appendChild(primaryInput);
+            }
         });
     }
 

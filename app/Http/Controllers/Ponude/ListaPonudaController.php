@@ -304,20 +304,14 @@ class ListaPonudaController extends Controller
     }
     public function sendUpite(Request $request, $tenderId)
     {
-        // dd($request);
-        $partnerEmails = [];
-
         // Osiguraj da je partner_emails uvek array
         $partnerEmailsData = $request->input('partner_emails', []);
         if (!is_array($partnerEmailsData)) {
             $partnerEmailsData = [];
         }
-
-        // Collect all checked emails
-        foreach ($partnerEmailsData as $partnerId => $emails) {
-            if (is_array($emails) && count($emails) > 0) {
-                $partnerEmails = array_merge($partnerEmails, $emails);
-            }
+        $primaryEmailsData = $request->input('partner_primary_email', []);
+        if (!is_array($primaryEmailsData)) {
+            $primaryEmailsData = [];
         }
 
         // Get selected partners and categories
@@ -449,7 +443,7 @@ class ListaPonudaController extends Controller
             }
         }
 
-        // Slanje maila samo na cekirane emailove
+        // Slanje: 1 email po partneru (glavni primalac + ostali u CC)
         // Pre-check: ensure current user has connected Gmail (google_refresh_token)
         $currentUser = Auth::user();
         if (!$currentUser || empty($currentUser->google_refresh_token)) {
@@ -459,25 +453,39 @@ class ListaPonudaController extends Controller
         $mailService = new MailService();
         $emailSubject = $request->input('email_subject', 'Upit za tender ' . Tender::find($tenderId)->name);
         
-        $sentCount = 0;
+        $sentCount = 0; // broj partnera kojima je uspešno poslat email
         $errors = [];
-        
-        foreach ($partnerEmails as $mailTo) {
+
+        foreach ($partnerIds as $partnerId) {
+            $emails = (array)($partnerEmailsData[$partnerId] ?? []);
+            $emails = array_values(array_unique(array_filter($emails)));
+            if (empty($emails)) {
+                continue;
+            }
+
+            $primary = $primaryEmailsData[$partnerId] ?? null;
+            if (!$primary || !in_array($primary, $emails, true)) {
+                $primary = $emails[0];
+            }
+            $cc = array_values(array_filter($emails, fn($e) => $e !== $primary));
+
             try {
                 $mailService->sendUpit(
                     $currentUser,
-                    $mailTo,
+                    $primary,
                     $emailSubject,
                     $emailBody,
-                    $request->file('dokumenti_upit', [])
+                    $request->file('dokumenti_upit', []),
+                    $cc
                 );
                 $sentCount++;
             } catch (\Exception $e) {
                 // If MailService threw a known Gmail-not-linked exception, surface it plainly
                 $msg = $e->getMessage();
-                $errors[] = "Email ka {$mailTo}: " . $msg;
+                $errors[] = "Email ka {$primary}: " . $msg;
                 \Log::error('Email sending failed', [
-                    'to' => $mailTo,
+                    'to' => $primary,
+                    'cc' => $cc,
                     'error' => $msg
                 ]);
             }
