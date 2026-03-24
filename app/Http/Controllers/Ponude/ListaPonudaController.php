@@ -161,11 +161,16 @@ class ListaPonudaController extends Controller
             ]);
         }
 
-        // Sačuvaj vrednost ponude na ListaPonuda zapisu
-        if ($ponudaId && $request->filled('vrednost_radova')) {
+        // Sačuvaj vrednost/valutu ponude na ListaPonuda zapisu
+        if ($ponudaId) {
             $ponuda = ListaPonuda::find($ponudaId);
             if ($ponuda) {
-                $ponuda->vrednost_radova = $request->vrednost_radova;
+                if ($request->filled('vrednost_radova')) {
+                    $ponuda->vrednost_radova = $request->vrednost_radova;
+                }
+                if ($request->filled('valuta_placanja')) {
+                    $ponuda->valuta_placanja = $request->valuta_placanja;
+                }
                 $ponuda->save();
             }
         }

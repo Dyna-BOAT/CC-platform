@@ -184,6 +184,13 @@
                                         <input type="text" name="vrednost_radova" class="form-control" placeholder="npr. 1.250.000,00">
                                     </div>
                                     <div class="mb-3">
+                                        <label for="valuta_placanja" class="form-label">Valuta</label>
+                                        <select name="valuta_placanja" class="form-select">
+                                            <option value="EUR">EUR</option>
+                                            <option value="RSD">RSD</option>
+                                        </select>
+                                    </div>
+                                    <div class="mb-3">
                                         <label for="files" class="form-label">Izaberi dokumente</label>
                                         <input type="file" name="files[]" id="files" class="form-control" multiple required>
                                         <small class="text-muted">Možeš izabrati više fajlova odjednom.</small>

@@ -26,6 +26,15 @@
                                 <div class="accordion-body">
                                     <p class="mb-2"><strong>Strana:</strong> <code>Lista tendera</code></p>
                                     <p class="mb-2"><strong>Namena:</strong> pregled svih tendera i pristup ključnim akcijama.</p>
+                                    <div class="alert alert-secondary py-2">
+                                        <div class="fw-semibold mb-1">LISTA TENDERA</div>
+                                        <ul class="mb-0">
+                                            <li><strong><code>+ Upiši tender</code>:</strong> unos novog tendera (potrebno je dodati i polje <strong>tip objekta</strong> u formu ako nedostaje).</li>
+                                            <li><strong>INVESTITOR:</strong> upisuje se na strani <code>Dodaj poslovnog partnera</code>, kojoj se pristupa sa Kontrol panela.</li>
+                                            <li><strong>TENDERSKA DOKUMENTACIJA:</strong> ulazna dokumentacija od investitora; upload dokumentacije je korak pre stavljanja na listu tendera i donošenja odluke za ulazak u tenderski proces. Sve verzije tendera se čuvaju.</li>
+                                            <li><strong>TenderskePonude:</strong> uploadovana dokumenta preko formi <code>Lista upita i ponuda</code> i <code>Ponuda za tender</code>.</li>
+                                        </ul>
+                                    </div>
                                     <div class="table-responsive">
                                         <table class="table table-sm table-bordered align-middle mb-0">
                                             <thead class="table-light">
