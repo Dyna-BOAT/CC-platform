@@ -192,8 +192,9 @@
                                     </div>
                                     <div class="mb-3">
                                         <label for="files" class="form-label">Izaberi dokumente</label>
-                                        <input type="file" name="files[]" id="files" class="form-control" multiple required>
+                                        <input type="file" name="files[]" id="files" class="form-control files-input" multiple required>
                                         <small class="text-muted">Možeš izabrati više fajlova odjednom.</small>
+                                        <div class="selected-files-preview mt-2 small text-muted"></div>
                                     </div>
                                 </div>
 
@@ -399,6 +400,26 @@
             document.addEventListener('mouseup', function() {
                 isDragging = false;
                 pendingDrag = false;
+            });
+        });
+    });
+</script>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        document.querySelectorAll('.files-input').forEach(function(input) {
+            input.addEventListener('change', function() {
+                const preview = this.closest('.mb-3')?.querySelector('.selected-files-preview');
+                if (!preview) return;
+
+                const files = Array.from(this.files || []);
+                if (!files.length) {
+                    preview.textContent = '';
+                    return;
+                }
+
+                const names = files.map(function(f) { return '- ' + f.name; }).join('\n');
+                preview.textContent = 'Izabrani dokumenti:\n' + names;
+                preview.style.whiteSpace = 'pre-line';
             });
         });
     });
