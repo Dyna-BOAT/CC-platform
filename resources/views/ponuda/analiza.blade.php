@@ -408,8 +408,8 @@
                 <div class="mb-3">
                     <label class="form-label">Valuta</label>
                     <select name="valuta_placanja" class="form-select">
-                        <option value="EUR">EUR</option>
                         <option value="RSD">RSD</option>
+                        <option value="EUR">EUR</option>
                     </select>
                 </div>
                 <div class="mb-3">

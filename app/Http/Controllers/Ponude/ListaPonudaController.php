@@ -53,8 +53,6 @@ class ListaPonudaController extends Controller
             'grupe_radova_id.*' => 'integer|exists:grupa_radovas,id',
             'grupa_radova' => 'nullable|string|max:255',
             'vrednost_radova' => 'nullable',
-            'valuta_placanja' => 'nullable|in:EUR,RSD,USD',
-            'tip_angazovanja' => 'nullable|in:rad,materijal,radimaterijal',
             'materijal' => 'nullable',
             'radimaterijal' => 'nullable',
             'rad' => 'nullable',
@@ -68,17 +66,10 @@ class ListaPonudaController extends Controller
         $vrstaIds = (array) $request->input('vrste_radova_id', []);
         $pozicijaIds = (array) $request->input('pozicije_radova_id', []);
 
-        // normalize tip angažovanja (prioritet: tip_angazovanja dropdown; fallback: legacy checkboxes)
-        $tip = $request->input('tip_angazovanja');
-        if ($tip) {
-            $data['materijal'] = $tip === 'materijal';
-            $data['radimaterijal'] = $tip === 'radimaterijal';
-            $data['rad'] = $tip === 'rad';
-        } else {
-            $data['materijal'] = $request->has('materijal');
-            $data['radimaterijal'] = $request->has('radimaterijal');
-            $data['rad'] = $request->has('rad');
-        }
+        // normalize booleans
+        $data['materijal'] = $request->has('materijal');
+        $data['radimaterijal'] = $request->has('radimaterijal');
+        $data['rad'] = $request->has('rad');
 
         // derive project_id if missing (use first project on tender)
         if (empty($data['project_id'])) {

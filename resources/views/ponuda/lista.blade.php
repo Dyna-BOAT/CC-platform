@@ -17,8 +17,8 @@
             <small>Dodaj odobrenje</small>
         </a>
         @endif
-        <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#createPonudaModal">
-            <small>+ Nova stavka</small>
+        <button type="button" class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#createPonudaModal">
+            <small>+ Dodaj ponudu na listu</small>
         </button>
         <a class="btn btn-sm btn-success" href="{{ route('sendUpitPage', $tender->id) }}">
             <small>+ Novi upit</small>
@@ -28,7 +28,7 @@
 <div class="container mt-3">
     <form method="GET" action="{{ route('pretraga.ponuda', $tender->id) }}" class="d-flex gap-2 align-items-center mb-3 flex-wrap">
         <div class="position-relative">
-            <input type="text" name="partner" class="form-control form-control-sm ponudjacSearch" placeholder="Pretraži po partneru" value="{{ request('partner') }}" autocomplete="off">
+            <input type="text" name="partner" class="form-control form-control-sm ponudjacSearch" placeholder="Pretraži po kooperantu" value="{{ request('partner') }}" autocomplete="off">
         </div>
         <div class="position-relative">
             <input type="text" id="grupaRadovaSearchLista" class="form-control form-control-sm" placeholder="Grupa radova" autocomplete="off" value="{{ request('grupa') }}">

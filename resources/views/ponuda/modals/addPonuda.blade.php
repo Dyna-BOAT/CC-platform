@@ -7,16 +7,16 @@
             <input type="hidden" name="user_id" value="{{ auth()->id() }}">
 
             <div class="modal-header">
-                <h5 class="modal-title" id="createPonudaModalLabel">Novi Upit</h5>
+                <h5 class="modal-title" id="createPonudaModalLabel">Dodaj ponudu na listu</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
             </div>
 
             <div class="modal-body">
                 <div class="row g-3">
                     <div class="col-md-6">
-                        <label for="poslovni_partner_id_new" class="form-label">Poslovni partner</label>
+                        <label for="poslovni_partner_id_new" class="form-label">Kooperant</label>
                         <input type="hidden" name="poslovni_partner_id" id="poslovni_partner_id_new" value="" required>
-                        <input type="text" id="poslovniPartnerSearchNew" class="form-control" autocomplete="off" placeholder="Pretraži poslovnog partnera">
+                        <input type="text" id="poslovniPartnerSearchNew" class="form-control" autocomplete="off" placeholder="Pretraži kooperanta">
                         <ul id="partnerResultsNew" class="list-group position-absolute mt-1 w-100" style="z-index: 1056;"></ul>
                         <div id="selectedPartnerNew" class="mt-2"></div>
                     </div>
@@ -49,37 +49,32 @@
                     </div>
 
                     <div class="col-md-6">
+                        <label for="vrednost_radova_new" class="form-label">Vrednost radova</label>
+                        <input type="text" inputmode="decimal" name="vrednost_radova" id="vrednost_radova_new" class="form-control" placeholder="npr. 1.500.000,00">
+                    </div>
+
+                    <div class="col-md-6">
                         <label for="valuta_placanja_new" class="form-label">Valuta</label>
                         <select name="valuta_placanja" id="valuta_placanja_new" class="form-select">
-                            <option value="EUR" selected>EUR</option>
+                            <option value="EUR">EUR</option>
                             <option value="RSD">RSD</option>
-                            <option value="USD">USD</option>
                         </select>
                     </div>
+
                     <div class="col-md-6">
                         <label for="tip_angazovanja_new" class="form-label">Tip angažovanja</label>
                         <select name="tip_angazovanja" id="tip_angazovanja_new" class="form-select">
-                            <option value="rad" selected>Rad</option>
+                            <option value="rad">Rad</option>
                             <option value="materijal">Materijal</option>
                             <option value="radimaterijal">Rad i Materijal</option>
                         </select>
                     </div>
-                    <!-- 
-                    <div class="col-md-6">
-                        <label for="datum_slanja_ponude_new" class="form-label">Datum slanja ponude</label>
-                        <input type="date" name="datum_slanja_ponude" id="datum_slanja_ponude_new" class="form-control">
-                    </div> -->
-
-                    <!-- <div class="col-md-6">
-                        <label for="vrednost_radova_new" class="form-label">Vrednost radova</label>
-                        <input type="number" name="vrednost_radova" id="vrednost_radova_new" class="form-control" step="0.01">
-                    </div> -->
                 </div>
             </div>
 
             <div class="modal-footer">
                 <button type="button" class="btn btn-outline-dark btn-sm" data-bs-dismiss="modal">Zatvori</button>
-                <button type="submit" class="btn btn-outline-dark btn-sm">Sačuvaj ponudu</button>
+                <button type="submit" class="btn btn-success btn-sm">Dodaj</button>
             </div>
         </form>
     </div>

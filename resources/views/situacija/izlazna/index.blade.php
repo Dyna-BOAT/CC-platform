@@ -82,8 +82,8 @@
                 <div class="col-md-2">
                     <label class="form-label mb-1"><small>Valuta plaćanja</small></label>
                     <select name="valuta" class="form-control">
-                        <option value="EUR">EUR</option>
                         <option value="RSD">RSD</option>
+                        <option value="EUR">EUR</option>
                         <option value="USD">USD</option>
                     </select>
                 </div>
