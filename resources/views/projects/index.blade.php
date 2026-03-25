@@ -13,7 +13,7 @@
                 <option value="aktivan" {{ request('status')=='aktivan' ? 'selected' : '' }}>Aktivan</option>
                 <option value="zavrsen" {{ request('status')=='zavrsen' ? 'selected' : '' }}>Zavrsen</option>
             </select>
-            <button type="submit" class="btn btn-primary btn-sm ms-2">Filtriraj</button>
+            <button type="submit" class="btn btn-warning btn-outline-dark btn-sm ms-2">Filtriraj</button>
         </form>
 
         @if(auth()->user()->hasAnyRole(['admin','superadmin', 'Direktor', 'Izvršni direktor']))
