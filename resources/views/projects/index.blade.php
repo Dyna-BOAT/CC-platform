@@ -74,14 +74,14 @@
                     <a href="{{ route('plan-ugovaranja-projekta', $project) }}" 
                     class="btn btn-outline-dark btn-sm">
                         <small>Plan (pod)ugovaranja</small></a>
-                    <a href="{{ route('plan.odobrena-ponuda.index', $project->id) }}" class="btn btn-outline-primary btn-sm">
+                    <a href="{{ route('plan.odobrena-ponuda.index', $project->id) }}" class="btn btn-outline-dark btn-sm">
                         <small>Ažuriranje ponuda</small>
                     </a>
-                    <a href="{{ route('plan.podugovaranja.index', $project->id) }}" class="btn btn-outline-primary btn-sm">
+                    <a href="{{ route('plan.podugovaranja.index', $project->id) }}" class="btn btn-outline-dark btn-sm">
                         <small>Ažuriranje podugovaranja</small>
                     </a>
                     @if(auth()->user()->hasAnyRole(['admin','superadmin','Koordinator projekta']))
-                    <a href="{{ route('plan.podugovaranja.plan', $project->id) }}" class="btn btn-warning btn-outline-dark btn-sm">
+                    <a href="{{ route('plan.podugovaranja.plan', $project->id) }}" class="btn btn-outline-dark btn-sm">
                         <small>Ažuriraj plan podugovaranja (faze)</small>
                     </a>
                     @endif
