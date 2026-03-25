@@ -3,10 +3,9 @@
 
 @section('content')
 <div class="container mt-4">
-
+<h4 class="mb-4">Lista projekata</h4>
     <!-- Filter projekata po statusu -->
     <div class="mb-4 d-flex gap-2 align-items-center">
-        <h4>Lista projekata</h4>
         <form method="GET" action="{{ route('projects.index') }}">
             <label for="statusFilter" class="me-2">Filtriraj projekte po statusu:</label>
             <select name="status" id="statusFilter" class="form-select d-inline-block w-auto">
