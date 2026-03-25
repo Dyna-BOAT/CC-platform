@@ -16,16 +16,24 @@ class CheckFinanceAccess
     public function handle(Request $request, Closure $next)
     {
         $user = Auth::user();
-        $userRoles = Auth::user()->roles->pluck('name')->toArray();
-        // dd($userRoles);
-        $allowedRoles = ['superadmin', 'admin', 'izvrsni', 'tehnicki'];
-        // dd(array_intersect($userRoles, $allowedRoles));
+        if (!$user) {
+            return redirect()->route('login');
+        }
 
-        if ($user && array_intersect($userRoles, $allowedRoles))
-        {
+        // Centralna lista uloga koje smeju da vide finansije
+        $allowedRoles = (array) config('finance_sensitive_roles.roles', []);
+
+        if (!empty($allowedRoles) && method_exists($user, 'hasAnyRole') && $user->hasAnyRole($allowedRoles)) {
             return $next($request);
         }
 
-        return redirect()->route('dashboard')->with('error', 'Nemate pristup ovoj stranici. Proverite sa administratorom da li imate odgovarajuću ulogu '. $user->role);
+        // fallback: explicit check via roles relation (ako hasAnyRole nije dostupan)
+        $userRoles = $user->roles?->pluck('name')->toArray() ?? [];
+        if (!empty($allowedRoles) && array_intersect($userRoles, $allowedRoles)) {
+            return $next($request);
+        }
+
+        return redirect()->route('dashboard')
+            ->with('error', 'Nemate pristup finansijama. Proverite sa administratorom da li imate odgovarajuću ulogu.');
     }
 }
