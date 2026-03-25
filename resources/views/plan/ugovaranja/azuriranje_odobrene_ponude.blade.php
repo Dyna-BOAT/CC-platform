@@ -12,7 +12,7 @@
     </div>
     <p class="text-muted small mb-3">
         U padajućoj listi su: (1) odobrene ponude iz <strong>analize ponuda</strong> koje imaju <strong>saglasnost</strong>, i (2) dokumenti odobrene ponude koji su ranije uploadovani <strong>direktno na stavku plana ugovaranja</strong> (ako nisu već isti fajl kao u analizi).
-        Uparivanjem sa dinamikom za stavke iz analize kreira se <strong>nova</strong> stavka plana; za dokument sa plana ažurira se <strong>postojeća</strong> stavka plana na kojoj je fajl.
+        Ova strana <strong>ne kreira</strong> novu stavku plana — uparivanje se radi na <strong>postojeću</strong> stavku plana koju ste prethodno kreirali na strani „Ažuriraj plan ugovaranja“.
     </p>
 
     <div class="row">
@@ -24,6 +24,28 @@
                         @csrf
                         <input type="hidden" name="ponuda_dokument_id" id="hidPonudaDokumentId" value="">
                         <input type="hidden" name="plan_odobrena_file_id" id="hidPlanOdobrenaFileId" value="">
+                        <div class="mb-3">
+                            <label class="form-label">Stavka plana ugovaranja <span class="text-danger">*</span></label>
+                            <select name="plan_id" id="planSelectTarget" class="form-select" required>
+                                <option value="">— Izaberite stavku plana —</option>
+                                @foreach(($planStavke ?? collect()) as $plan)
+                                    @php
+                                        $kat = implode(' / ', array_filter([
+                                            $plan->grupaRadova ? trim(($plan->grupaRadova->sifra ?? '') . ' ' . ($plan->grupaRadova->naziv ?? '')) : null,
+                                            $plan->vrstaRadova ? trim(($plan->vrstaRadova->sifra ?? '') . ' ' . ($plan->vrstaRadova->naziv ?? '')) : null,
+                                            $plan->pozicijaRadova ? trim(($plan->pozicijaRadova->sifra ?? '') . ' ' . ($plan->pozicijaRadova->naziv ?? '')) : null,
+                                            $plan->podpozicijaRadova ? trim(($plan->podpozicijaRadova->sifra ?? '') . ' ' . ($plan->podpozicijaRadova->naziv ?? '')) : null,
+                                        ]));
+                                    @endphp
+                                    <option value="{{ $plan->id }}">
+                                        {{ $plan->sifra_ugovaranja ?: ('Plan #' . $plan->id) }} — {{ $kat ?: ($plan->opis ?: 'Bez opisa') }}
+                                    </option>
+                                @endforeach
+                            </select>
+                            <p class="small text-muted mt-1 mb-0">
+                                Ovde birate stavku plana na koju želite da vežete odobrenu ponudu i izabrane stavke dinamike.
+                            </p>
+                        </div>
                         <div class="mb-3">
                             <label class="form-label">Odobrena ponuda <span class="text-danger">*</span></label>
                             <select id="odobrenaDocSelect" class="form-select" required>
@@ -80,7 +102,7 @@
                         </div>
                         <div class="mb-3">
                             <label class="form-label">Stavke iz dinamike izvođenja <span class="text-danger">*</span></label>
-                            <p class="small text-muted mb-1">Obavezno izaberite bar jednu stavku. Izabrane stavke će biti grupisane pod novu stavku plana ugovaranja.</p>
+                            <p class="small text-muted mb-1">Obavezno izaberite bar jednu stavku. Izabrane stavke će biti dodeljene na izabranu stavku plana ugovaranja.</p>
                             <p class="small text-muted mb-2">
                                 <strong>Napomena:</strong> stavke koje su već uparene na neku stavku plana <strong>ne prikazuju se</strong> ovde.
                                 Da ih vidite i menjate (već čekirane), koristite <strong>Izmeni / Dodaj stavke</strong> pored odgovarajućeg plana desno.
@@ -130,7 +152,7 @@
                             </div>
                             <p id="dinamikaCount" class="small text-muted mt-1">Izabrano: 0 stavki (potrebna bar 1)</p>
                         </div>
-                        <button type="submit" id="submitBtn" class="btn btn-primary" disabled>Upari i kreiraj stavku plana</button>
+                        <button type="submit" id="submitBtn" class="btn btn-primary" disabled>Upari na stavku plana</button>
                         <span id="uploadMsg" class="ms-2 text-muted small"></span>
                     </form>
                 </div>
@@ -282,6 +304,7 @@ document.addEventListener('DOMContentLoaded', function(){
     var docSelect = document.getElementById('odobrenaDocSelect');
     var hidPd = document.getElementById('hidPonudaDokumentId');
     var hidPf = document.getElementById('hidPlanOdobrenaFileId');
+    var planTarget = document.getElementById('planSelectTarget');
 
     function syncHiddenDocs(){
         if (!hidPd || !hidPf || !docSelect) return;
@@ -296,10 +319,12 @@ document.addEventListener('DOMContentLoaded', function(){
         var n = document.querySelectorAll('.dinamika-cb:checked').length;
         if (countEl) countEl.textContent = 'Izabrano: ' + n + ' stavki' + (n < 1 ? ' (potrebna bar 1)' : '');
         var hasDoc = docSelect && docSelect.value;
-        if (submitBtn) submitBtn.disabled = n < 1 || !hasDoc;
+        var hasPlan = planTarget && planTarget.value;
+        if (submitBtn) submitBtn.disabled = n < 1 || !hasDoc || !hasPlan;
     }
     checkboxes.forEach(function(cb){ cb.addEventListener('change', updateCount); });
     if (docSelect) docSelect.addEventListener('change', function(){ syncHiddenDocs(); updateCount(); });
+    if (planTarget) planTarget.addEventListener('change', updateCount);
     syncHiddenDocs();
     updateCount();
 
@@ -319,6 +344,10 @@ document.addEventListener('DOMContentLoaded', function(){
         syncHiddenDocs();
         if (!hidPd.value && !hidPf.value) {
             alert('Izaberite odobrenu ponudu (analiza ili fajl sa plana).');
+            return;
+        }
+        if (!planTarget || !planTarget.value) {
+            alert('Izaberite stavku plana ugovaranja.');
             return;
         }
         var fd = new FormData(form);

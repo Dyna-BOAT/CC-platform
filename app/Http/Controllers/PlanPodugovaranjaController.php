@@ -488,13 +488,20 @@ class PlanPodugovaranjaController extends Controller
             ->orderByDesc('id')
             ->get();
 
+        $planStavke = PlanUgovaranja::where('project_id', $projectId)
+            ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'podpozicijaRadova'])
+            ->orderBy('sifra_ugovaranja')
+            ->orderBy('id')
+            ->get();
+
         return view('plan.ugovaranja.azuriranje_odobrene_ponude', compact(
             'project',
             'dinamikaStavke',
             'dinamikaStavkeSlobodne',
             'odobrenePonudeSaSaglasnoscu',
             'odobrenePonudeSaPlana',
-            'grupisaneStavkePlana'
+            'grupisaneStavkePlana',
+            'planStavke'
         ));
     }
 
@@ -508,6 +515,7 @@ class PlanPodugovaranjaController extends Controller
         $request->validate([
             'ponuda_dokument_id' => 'nullable|integer|exists:ponuda_dokuments,id',
             'plan_odobrena_file_id' => 'nullable|integer|exists:plan_ugovaranja_files,id',
+            'plan_id' => 'required|integer|exists:plan_ugovaranjas,id',
             'dinamika_ids' => 'required|array|min:1',
             'dinamika_ids.*' => 'integer|exists:dinamika_izvodjenjas,id',
         ]);
@@ -532,8 +540,9 @@ class PlanPodugovaranjaController extends Controller
             return response()->json(['error' => 'Nema stavki dinamike.'], 422);
         }
 
-        $oldPlanIds = $dinamike->pluck('plan_ugovaranja_id')->filter()->unique()->values()->all();
-        $newPlanId = null;
+        $planId = (int) $request->input('plan_id');
+        $plan = PlanUgovaranja::where('project_id', $projectId)->where('id', $planId)->firstOrFail();
+        $newPlanId = $plan->id;
 
         try {
             if ($pid > 0) {
@@ -558,42 +567,46 @@ class PlanPodugovaranjaController extends Controller
 
                 $listaPonudaId = (int) ($doc->lista_ponuda_id ?? 0);
 
-                DB::transaction(function () use ($project, $doc, $dinamike, $oldPlanIds, $listaPonudaId, &$newPlanId) {
+                DB::transaction(function () use ($plan, $doc, $dinamike, $listaPonudaId) {
                     $first = $dinamike->first();
                     $verzija = (int) ($dinamike->max('verzija_br') ?? 1);
 
-                    $plan = PlanUgovaranja::create([
-                        'project_id' => $project->id,
-                        'user_id' => (string) auth()->id(),
-                        'parent_id' => '0',
-                        'status' => 'u toku ugovaranja',
-                        'odobrena_document_id' => $doc->id,
-                        'odobrena_lista_ponuda_id' => $listaPonudaId ?: null,
-                        'grupa_radova_id' => $first->grupa_radova_id,
-                        'vrsta_radova_id' => $first->vrsta_radova_id,
-                        'pozicija_radova_id' => $first->pozicija_radova_id,
-                        ...(Schema::hasColumn('plan_ugovaranjas', 'podpozicija_radova_id')
-                            ? ['podpozicija_radova_id' => $first->podpozicija_radova_id]
-                            : []),
-                        'pocetak_ir' => $dinamike->min('pocetak_ir'),
-                        'kraj_ir' => $dinamike->max('kraj_ir'),
-                        'verzija_dinamike_br' => $verzija,
-                        'vrednost_radova' => $doc->ponuda?->vrednost_radova,
-                        'poslovni_partner_id' => $doc->ponuda?->poslovni_partner_id,
-                        'kooperant' => $doc->ponuda?->poslovniPartner?->naziv ?? $doc->ponuda?->naziv_ponudjaca,
-                        'opis' => $doc->filename ? ('Odobrena ponuda: ' . $doc->filename) : 'Odobrena ponuda',
-                    ]);
+                    $plan->status = 'u toku ugovaranja';
+                    $plan->odobrena_document_id = $doc->id;
+                    $plan->odobrena_lista_ponuda_id = $listaPonudaId ?: null;
 
-                    $newPlanId = $plan->id;
+                    $plan->grupa_radova_id = $first->grupa_radova_id;
+                    $plan->vrsta_radova_id = $first->vrsta_radova_id;
+                    $plan->pozicija_radova_id = $first->pozicija_radova_id;
+                    if (Schema::hasColumn('plan_ugovaranjas', 'podpozicija_radova_id')) {
+                        $plan->podpozicija_radova_id = $first->podpozicija_radova_id;
+                    }
 
-                    DinamikaIzvodjenja::where('project_id', $project->id)
+                    $plan->pocetak_ir = $dinamike->min('pocetak_ir');
+                    $plan->kraj_ir = $dinamike->max('kraj_ir');
+                    $plan->verzija_dinamike_br = $verzija;
+
+                    if (!empty($doc->ponuda?->vrednost_radova) && (float) $doc->ponuda->vrednost_radova > 0) {
+                        $plan->vrednost_radova = $doc->ponuda->vrednost_radova;
+                    }
+                    if (!empty($doc->ponuda?->poslovni_partner_id)) {
+                        $plan->poslovni_partner_id = $doc->ponuda->poslovni_partner_id;
+                    }
+                    if (empty($plan->kooperant)) {
+                        $plan->kooperant = $doc->ponuda?->poslovniPartner?->naziv ?? $doc->ponuda?->naziv_ponudjaca;
+                    }
+                    if (empty($plan->opis)) {
+                        $plan->opis = $doc->filename ? ('Odobrena ponuda: ' . $doc->filename) : 'Odobrena ponuda';
+                    }
+
+                    $plan->save();
+
+                    DinamikaIzvodjenja::where('project_id', $plan->project_id)
                         ->whereIn('id', $dinamike->pluck('id')->all())
                         ->update([
                             'plan_ugovaranja_id' => $plan->id,
                             'odobrena_lista_ponuda_id' => $listaPonudaId ?: null,
                         ]);
-
-                    $this->softDeleteEmptyOldPlansAfterLink($project->id, $oldPlanIds, null);
                 });
             } else {
                 $file = PlanUgovaranjaFile::where('id', $fid)
@@ -605,6 +618,9 @@ class PlanPodugovaranjaController extends Controller
                 $targetPlan = $file->plan;
                 if (!$targetPlan || (int) $targetPlan->project_id !== (int) $projectId) {
                     return response()->json(['error' => 'Dokument nije na planu ovog projekta.'], 403);
+                }
+                if ((int) $targetPlan->id !== (int) $plan->id) {
+                    return response()->json(['error' => 'Izabrani dokument sa plana mora pripadati istoj stavci plana koju uparujete.'], 422);
                 }
 
                 $matchedDoc = PonudaDokument::where('google_file_id', $file->google_file_id)
@@ -623,7 +639,7 @@ class PlanPodugovaranjaController extends Controller
                 $listaPonudaId = $matchedDoc ? (int) ($matchedDoc->lista_ponuda_id ?? 0) : 0;
                 $odobrenaDocId = $matchedDoc?->id;
 
-                DB::transaction(function () use ($project, $file, $targetPlan, $dinamike, $oldPlanIds, $listaPonudaId, $odobrenaDocId, $matchedDoc, &$newPlanId) {
+                DB::transaction(function () use ($file, $targetPlan, $dinamike, $listaPonudaId, $odobrenaDocId, $matchedDoc) {
                     $first = $dinamike->first();
                     $verzija = (int) ($dinamike->max('verzija_br') ?? 1);
 
@@ -680,16 +696,13 @@ class PlanPodugovaranjaController extends Controller
                     }
 
                     $targetPlan->save();
-                    $newPlanId = $targetPlan->id;
 
-                    DinamikaIzvodjenja::where('project_id', $project->id)
+                    DinamikaIzvodjenja::where('project_id', $targetPlan->project_id)
                         ->whereIn('id', $dinamike->pluck('id')->all())
                         ->update([
                             'plan_ugovaranja_id' => $targetPlan->id,
                             'odobrena_lista_ponuda_id' => $listaPonudaId > 0 ? $listaPonudaId : null,
                         ]);
-
-                    $this->softDeleteEmptyOldPlansAfterLink($project->id, $oldPlanIds, $targetPlan->id);
                 });
             }
         } catch (\Throwable $e) {
