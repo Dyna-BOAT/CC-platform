@@ -18,12 +18,21 @@ RUN apt-get update && apt-get install -y \
 
 # Microsoft ODBC driver + PHP sqlsrv extensions
 RUN set -eux; \
+    . /etc/os-release; \
+    echo "Detected OS: ${ID} ${VERSION_ID} (${VERSION_CODENAME})"; \
     curl -sSL https://packages.microsoft.com/keys/microsoft.asc | gpg --dearmor > /usr/share/keyrings/microsoft.gpg; \
-    echo "deb [arch=amd64 signed-by=/usr/share/keyrings/microsoft.gpg] https://packages.microsoft.com/debian/12/prod bookworm main" > /etc/apt/sources.list.d/mssql-release.list; \
+    if [ "${ID}" = "debian" ]; then \
+        echo "deb [arch=amd64 signed-by=/usr/share/keyrings/microsoft.gpg] https://packages.microsoft.com/debian/${VERSION_ID}/prod ${VERSION_CODENAME} main" > /etc/apt/sources.list.d/mssql-release.list; \
+    else \
+        echo "Unsupported base image distro: ${ID}. Please use a Debian-based php image."; \
+        exit 1; \
+    fi; \
     apt-get update; \
     ACCEPT_EULA=Y apt-get install -y msodbcsql18; \
+    apt-get install -y --no-install-recommends $PHPIZE_DEPS; \
     pecl install sqlsrv pdo_sqlsrv; \
     docker-php-ext-enable sqlsrv pdo_sqlsrv; \
+    apt-get purge -y --auto-remove $PHPIZE_DEPS; \
     rm -rf /var/lib/apt/lists/*
 
 COPY ./docker/php.ini /usr/local/etc/php/conf.d/custom.ini
