@@ -7,6 +7,10 @@
     <h2 class="text-2xl font-bold text-gray-800 mb-6">
         {{ $projectData->naziv_projekta }}
     </h2>
+
+    @if(!empty($error))
+        <div class="alert alert-danger">{{ $error }}</div>
+    @endif
     @php
     use Illuminate\Support\Str;
     @endphp
@@ -45,6 +49,16 @@
             </table>
             <div id="collapse{{ Str::before($partner, ' ') }}" class="accordion-collapse collapse" aria-labelledby="heading{{ Str::before($partner, ' ') }}" data-bs-parent="#accordionPartner">
                 <div class="accordion-body p-0">
+                    @php
+                        $sortedKontos = $kontos->sortBy(function ($k) {
+                            try {
+                                return \Carbon\Carbon::parse($k->datum_promene);
+                            } catch (\Throwable $e) {
+                                return $k->datum_promene;
+                            }
+                        });
+                        $currentMonthKey = null;
+                    @endphp
                     <table class="table table-striped m-0">
                         <thead>
                             <tr>
@@ -55,7 +69,25 @@
                             </tr>
                         </thead>
                         <tbody>
-                            @foreach($kontos as $konto)
+                            @foreach($sortedKontos as $konto)
+                            @php
+                                $monthKey = null;
+                                $monthLabel = null;
+                                try {
+                                    $dt = \Carbon\Carbon::parse($konto->datum_promene);
+                                    $monthKey = $dt->format('Y-m');
+                                    $monthLabel = $dt->translatedFormat('F Y');
+                                } catch (\Throwable $e) {
+                                    $monthKey = 'nepoznato';
+                                    $monthLabel = 'Nepoznat mesec';
+                                }
+                            @endphp
+                            @if($monthKey !== $currentMonthKey)
+                                @php $currentMonthKey = $monthKey; @endphp
+                                <tr class="table-secondary">
+                                    <td colspan="4"><strong>{{ $monthLabel }}</strong></td>
+                                </tr>
+                            @endif
                             <tr>
                                 <td>{{ $konto->naziv_konta }}</td>
                                 <td>{{ $konto->opis }}</td>

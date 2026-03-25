@@ -2,6 +2,9 @@
 @include('layouts.navigation')
 @section('content')
 <div class="p-5">
+    @if(session('error'))
+        <div class="alert alert-danger">{{ session('error') }}</div>
+    @endif
     <div class="accordion p-0 bg-transparent" id="accordionProjects">
         @foreach($projectsCollection as $project)
         <div class="accordion-item border-bottom mb-4 border-gray-300">

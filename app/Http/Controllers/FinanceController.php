@@ -36,7 +36,14 @@ class FinanceController extends Controller
         // SQL Server: prikaz svih stavki knjiženja za zavodni broj projekta
         $zavodniBroj = trim((string) ($project->zavodni_broj ?? ''));
         if ($zavodniBroj === '') {
-            return back()->with('error', 'Projekat nema upisan zavodni broj (zavodni_broj).');
+            $projectData = (object)[
+                'naziv_projekta' => $project->name,
+                'konto' => collect(),
+                'ukupno_potrazuje' => 0,
+                'ukupno_duguje' => 0,
+            ];
+            $error = 'Projekat nema upisan zavodni broj (zavodni_broj).';
+            return view('finances.finansijskiPresek', compact('projectData', 'error'));
         }
 
         $zavodniColumn = env('DB_FIN_PROJECT_ZAVODNI_COLUMN', 'zavodni_broj');
@@ -59,7 +66,14 @@ class FinanceController extends Controller
                 ])
                 ->get();
         } catch (\Throwable $e) {
-            return back()->with('error', 'Greška pri čitanju finansija iz SQL Server baze: ' . $e->getMessage());
+            $projectData = (object)[
+                'naziv_projekta' => $project->name,
+                'konto' => collect(),
+                'ukupno_potrazuje' => 0,
+                'ukupno_duguje' => 0,
+            ];
+            $error = 'Greška pri čitanju finansija iz SQL Server baze: ' . $e->getMessage();
+            return view('finances.finansijskiPresek', compact('projectData', 'error'));
         }
 
         // Grupisanje kao ranije (po partneru), a view koristi polja: naziv_konta, opis, datum_promene, duguje, potrazuje
