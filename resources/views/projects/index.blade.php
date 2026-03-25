@@ -74,30 +74,8 @@
                     <a href="{{ route('plan-ugovaranja-projekta', $project) }}" 
                     class="btn btn-outline-dark btn-sm">
                         <small>Plan (pod)ugovaranja</small></a>
-                    <a href="{{ route('plan.odobrena-ponuda.index', $project->id) }}" class="btn btn-outline-dark btn-sm">
-                        <small>Ažuriranje ponuda</small>
-                    </a>
-                    <a href="{{ route('plan.podugovaranja.index', $project->id) }}" class="btn btn-outline-dark btn-sm">
-                        <small>Ažuriranje podugovaranja</small>
-                    </a>
-                    @if(auth()->user()->hasAnyRole(['admin','superadmin','Koordinator projekta']))
-                    <a href="{{ route('plan.podugovaranja.plan', $project->id) }}" class="btn btn-outline-dark btn-sm">
-                        <small>Ažuriraj plan podugovaranja (faze)</small>
-                    </a>
-                    @endif
-                    @endif
-                    <!-- Ulazne i Izlazne Situacije - za Admin, Direktor, Izvršni, Operativni, Rukovodioci i Koordinatori -->
-                    @if(auth()->user()->hasAnyRole([
-                    'admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor',
-                    'Koordinator projekta', 'Rukovodilac radova na gradilistu AG',
-                    'Rukovodilac službe tehničke pripreme', 'Referent tehnicke pripreme']))
-                    <a href="{{ route('lista-faktura-ulazna', $project) }}"
-                        class="btn btn-outline-dark btn-sm">
-                        <small>📄 Ulazni računi</small>
-                    </a>
-                    <a href="{{ route('lista-situacija-izlazna', $project) }}"
-                        class="btn btn-outline-dark btn-sm">
-                        <small>📤 Izlazni računi</small>
+                    <a href="{{ route('plan-ugovaranja.gantt-view', $project) }}" class="btn btn-outline-dark btn-sm">
+                        <small>Gantt diagram</small>
                     </a>
                     @endif
                     @if(auth()->user()->hasAnyRole(['admin','superadmin', 'Izvršni direktor',
@@ -119,8 +97,38 @@
 
                     <!-- Matrica komunikacije i Finansije -->
                     <a href="{{ route('projects.communication-plan', $project->id) }}" class="btn btn-outline-dark btn-sm"><small>Matrica komunikacije</small></a>
+                    @if(auth()->user()->hasAnyRole([
+                    'admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor',
+                    'Koordinator projekta', 'Rukovodilac radova na gradilistu AG', 'Pravnik',
+                    'Rukovodilac službe tehničke pripreme', 'Rukovodilac sektora za MEP', 'Referent tehnicke pripreme']))
+                    <a href="{{ route('plan.odobrena-ponuda.index', $project->id) }}" class="btn btn-outline-dark btn-sm">
+                        <small>Ažuriranje ponuda</small>
+                    </a>
+                    <a href="{{ route('plan.podugovaranja.index', $project->id) }}" class="btn btn-outline-dark btn-sm">
+                        <small>Ažuriranje podugovaranja</small>
+                    </a>
+                    @if(auth()->user()->hasAnyRole(['admin','superadmin','Koordinator projekta']))
+                    <a href="{{ route('plan.podugovaranja.plan', $project->id) }}" class="btn btn-outline-dark btn-sm">
+                        <small>Ažuriraj plan podugovaranja (faze)</small>
+                    </a>
+                    @endif
+                    @endif
                     @if(auth()->user()->hasAnyRole(['admin','superadmin', 'Direktor', 'Izvršni direktor', 'Tehnički direktor', 'Istraživanje i razvoj']))
                     <a href="{{ route('finances.finansijskiPresek', $project->id) }}" class="btn btn-outline-dark btn-sm"><small>Finansije</small></a>
+                    @endif
+                    <!-- Ulazne i Izlazne Situacije - za Admin, Direktor, Izvršni, Operativni, Rukovodioci i Koordinatori -->
+                    @if(auth()->user()->hasAnyRole([
+                    'admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor',
+                    'Koordinator projekta', 'Rukovodilac radova na gradilistu AG',
+                    'Rukovodilac službe tehničke pripreme', 'Referent tehnicke pripreme']))
+                    <a href="{{ route('lista-faktura-ulazna', $project) }}"
+                        class="btn btn-outline-dark btn-sm">
+                        <small>📄 Ulazni računi</small>
+                    </a>
+                    <a href="{{ route('lista-situacija-izlazna', $project) }}"
+                        class="btn btn-outline-dark btn-sm">
+                        <small>📤 Izlazni računi</small>
+                    </a>
                     @endif
                     <!-- Dokumentacija -->
                     <a href="{{ route('projects.show', $project) }}" class="btn btn-outline-dark btn-sm"><small>Dokumentacija</small></a>
