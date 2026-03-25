@@ -62,6 +62,9 @@
                             </option>
                         @endforeach
                     </select>
+                    <div class="form-text">
+                        Ako ne izaberete stavku plana, klik na <strong>Dodaj na plan</strong> će automatski kreirati novu stavku plana i dodeliti selektovane stavke dinamike.
+                    </div>
                 </div>
                 <div class="col-lg-3">
                     <div class="small text-muted">Izabrano stavki: <strong id="selectedCount">0</strong></div>
@@ -278,7 +281,8 @@ document.addEventListener('DOMContentLoaded', function () {
         }, 0);
         if (selectedCountEl) selectedCountEl.textContent = String(count);
         if (selectedValueEl) selectedValueEl.textContent = formatRs(total);
-        if (assignBtn) assignBtn.disabled = (count < 1 || !planSelectEl || !planSelectEl.value);
+        // Ako plan nije izabran, kreiramo novi plan na backendu prilikom klika "Dodaj na plan"
+        if (assignBtn) assignBtn.disabled = (count < 1);
     }
 
     if (filterInput) {
@@ -371,12 +375,13 @@ document.addEventListener('DOMContentLoaded', function () {
         assignBtn.addEventListener('click', async function () {
             const selected = getSelectedCheckboxes().map(cb => cb.value);
             const planId = planSelectEl ? planSelectEl.value : '';
-            if (!planId) { if (assignMsg) assignMsg.textContent = 'Izaberite stavku plana ugovaranja.'; return; }
             if (selected.length < 1) { if (assignMsg) assignMsg.textContent = 'Izaberite bar jednu stavku dinamike.'; return; }
 
             const fd = new FormData();
             fd.append('_token', document.querySelector('meta[name="csrf-token"]').getAttribute('content'));
-            fd.append('plan_id', planId);
+            if (planId) {
+                fd.append('plan_id', planId);
+            }
             selected.forEach(function (id) { fd.append('dinamika_ids[]', id); });
 
             try {
@@ -394,7 +399,9 @@ document.addEventListener('DOMContentLoaded', function () {
                     const err = (json && (json.error || json.message)) ? (json.error || json.message) : ('HTTP ' + res.status);
                     throw new Error(err);
                 }
-                if (assignMsg) assignMsg.textContent = 'Stavke su uspešno dodeljene na plan.';
+                if (assignMsg) assignMsg.textContent = planId
+                    ? 'Stavke su uspešno dodeljene na plan.'
+                    : 'Kreirana je nova stavka plana i stavke su dodeljene.';
                 setTimeout(function () { window.location.reload(); }, 700);
             } catch (e) {
                 if (assignMsg) assignMsg.textContent = 'Greška: ' + (e && e.message ? e.message : 'nepoznato');

@@ -785,14 +785,10 @@ class PlanPodugovaranjaController extends Controller
     public function assignDinamikaToPlan(Request $request, $projectId)
     {
         $request->validate([
-            'plan_id' => 'required|integer|exists:plan_ugovaranjas,id',
+            'plan_id' => 'nullable|integer|exists:plan_ugovaranjas,id',
             'dinamika_ids' => 'required|array|min:1',
             'dinamika_ids.*' => 'integer|exists:dinamika_izvodjenjas,id',
         ]);
-
-        $plan = PlanUgovaranja::where('project_id', $projectId)
-            ->where('id', (int) $request->plan_id)
-            ->firstOrFail();
 
         $dinamikaIds = array_values(array_unique(array_map('intval', (array) $request->input('dinamika_ids', []))));
 
@@ -805,7 +801,40 @@ class PlanPodugovaranjaController extends Controller
             return response()->json(['error' => 'Nema stavki dinamike.'], 422);
         }
 
-        DB::transaction(function () use ($plan, $dinamike) {
+        $planId = $request->input('plan_id');
+        $plan = null;
+        if (!empty($planId)) {
+            $plan = PlanUgovaranja::where('project_id', $projectId)
+                ->where('id', (int) $planId)
+                ->firstOrFail();
+        }
+
+        DB::transaction(function () use (&$plan, $projectId, $dinamike) {
+            // Ako nije izabrana stavka plana, kreiraj novu i dodeli stavke dinamike na nju
+            if (!$plan) {
+                $first = $dinamike->first();
+                $verzija = (int) ($dinamike->max('verzija_br') ?? 1);
+                $sifra = trim((string) ($first->sifra_ugovaranja ?? $first->sifra ?? ''));
+
+                $plan = PlanUgovaranja::createIfHasSifra([
+                    'project_id' => $projectId,
+                    'user_id' => (string) auth()->id(),
+                    'parent_id' => '0',
+                    'status' => 'planirano',
+                    'sifra_ugovaranja' => $sifra !== '' ? $sifra : null,
+                    'grupa_radova_id' => $first->grupa_radova_id,
+                    'vrsta_radova_id' => $first->vrsta_radova_id,
+                    'pozicija_radova_id' => $first->pozicija_radova_id,
+                    ...(Schema::hasColumn('plan_ugovaranjas', 'podpozicija_radova_id')
+                        ? ['podpozicija_radova_id' => $first->podpozicija_radova_id]
+                        : []),
+                    'pocetak_ir' => $dinamike->min('pocetak_ir'),
+                    'kraj_ir' => $dinamike->max('kraj_ir'),
+                    'verzija_dinamike_br' => $verzija,
+                    'opis' => 'Plan podugovaranja (auto) — ' . \Illuminate\Support\Str::limit((string) ($first->opis_radova ?? ''), 60),
+                ]);
+            }
+
             $desiredIds = $dinamike->pluck('id')->all();
             $currentlyAssignedIds = DinamikaIzvodjenja::where('project_id', $plan->project_id)
                 ->where('plan_ugovaranja_id', $plan->id)
@@ -860,7 +889,7 @@ class PlanPodugovaranjaController extends Controller
             $plan->save();
         });
 
-        return response()->json(['success' => true]);
+        return response()->json(['success' => true, 'plan_id' => $plan?->id]);
     }
 
     public function setManualPlaniranaVrednost(Request $request, $projectId)
