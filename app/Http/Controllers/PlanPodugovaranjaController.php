@@ -210,6 +210,20 @@ class PlanPodugovaranjaController extends Controller
             ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova'])
             ->orderBy('sifra_ugovaranja')
             ->get();
+
+        // Na ovoj strani ugovor/aneks se dodaje samo na stavke plana koje imaju odobrenu ponudu
+        $planStavkeSaOdobrenom = PlanUgovaranja::where('project_id', $projectId)
+            ->where(function ($q) {
+                $q->whereNotNull('odobrena_document_id')
+                    ->orWhereHas('files', function ($q2) {
+                        $q2->where('type', 'odobrena_ponuda')
+                            ->whereNotNull('google_file_id');
+                    });
+            })
+            ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova'])
+            ->orderBy('sifra_ugovaranja')
+            ->orderBy('id')
+            ->get();
         $odobrenaPonudaFiles = PlanUgovaranjaFile::where('type', 'odobrena_ponuda')
             ->whereIn('plan_ugovaranja_id', $planIds)
             ->with(['plan:id,project_id,sifra_ugovaranja,grupa_radova_id,vrsta_radova_id,pozicija_radova_id', 'plan.grupaRadova', 'plan.vrstaRadova', 'plan.pozicijaRadova'])
@@ -221,7 +235,7 @@ class PlanPodugovaranjaController extends Controller
             ->orderBy('created_at', 'desc')
             ->get();
 
-        return view('plan.ugovaranja.azuriranje', compact('project', 'documents', 'dinamikaStavke', 'planStavke', 'odobrenaPonudaFiles', 'ponudaFiles'));
+        return view('plan.ugovaranja.azuriranje', compact('project', 'documents', 'dinamikaStavke', 'planStavke', 'planStavkeSaOdobrenom', 'odobrenaPonudaFiles', 'ponudaFiles'));
     }
 
     public function upload(Request $request, $projectId)
@@ -231,22 +245,37 @@ class PlanPodugovaranjaController extends Controller
             'type' => 'nullable|string',
             'supplier_id' => 'nullable|integer',
             'version' => 'nullable|integer',
-            'plan_id' => 'nullable|integer',
+            'plan_id' => 'required|integer|exists:plan_ugovaranjas,id',
+            'odobrena_ponuda_file_id' => 'required|integer|exists:plan_ugovaranja_files,id',
         ]);
 
         $file = $request->file('file');
         $disk = 'public';
         $path = $file->store("podugovaranja/{$projectId}", $disk);
 
-        $planId = $request->input('plan_id');
+        $planId = (int) $request->input('plan_id');
         $type = $request->input('type');
 
         $created = null;
         if ($planId) {
-            $plan = PlanUgovaranja::find($planId);
+            $plan = PlanUgovaranja::where('project_id', $projectId)->where('id', $planId)->first();
             if ($plan) {
+                // ensure selected approved offer file belongs to this plan and is eligible (1:1)
+                $odobrenaFileId = (int) $request->input('odobrena_ponuda_file_id');
+                $odobrenaFile = PlanUgovaranjaFile::where('id', $odobrenaFileId)
+                    ->where('plan_ugovaranja_id', $plan->id)
+                    ->where('type', 'odobrena_ponuda')
+                    ->first();
+                if (!$odobrenaFile) {
+                    return response()->json(['error' => 'Odobrena ponuda nije na izabranoj stavci plana.'], 422);
+                }
+                if (UgovorPodizvodjac::where('odobrena_ponuda_file_id', $odobrenaFile->id)->exists()) {
+                    return response()->json(['error' => 'Ova odobrena ponuda je već povezana sa ugovorom (1:1).'], 422);
+                }
+
                 $ugovor = UgovorPodizvodjac::create([
                     'plan_ugovaranja_id' => $plan->id,
+                    'odobrena_ponuda_file_id' => $odobrenaFile->id,
                     'poslovni_partner_id' => $request->input('supplier_id'),
                     'google_file_id' => null,
                     'vrednost' => $request->input('vrednost') ?? 0,
@@ -270,35 +299,6 @@ class PlanPodugovaranjaController extends Controller
                     ]);
                     $created = $ugovor;
                 }
-            }
-        } else {
-            $odobrenaFileId = $request->input('odobrena_ponuda_file_id');
-            $planIdFromOdobrena = null;
-            if ($odobrenaFileId) {
-                $of = PlanUgovaranjaFile::where('id', $odobrenaFileId)->where('type', 'odobrena_ponuda')->with('plan')->first();
-                if ($of && $of->plan && (int) $of->plan->project_id === (int) $projectId) {
-                    $planIdFromOdobrena = $of->plan_ugovaranja_id;
-                }
-            }
-            $ugovor = UgovorPodizvodjac::create([
-                'plan_ugovaranja_id' => $planIdFromOdobrena,
-                'odobrena_ponuda_file_id' => $odobrenaFileId,
-                'poslovni_partner_id' => $request->input('supplier_id'),
-                'google_file_id' => null,
-                'vrednost' => $request->input('vrednost') ?? 0,
-            ]);
-
-            if ($type === 'anex') {
-                $anex = AnexUgovorPodizvodjac::create([
-                    'ugovor_podizvodjac_id' => $ugovor->id,
-                    'original_name' => $file->getClientOriginalName(),
-                    'path' => $path,
-                    'storage_disk' => $disk,
-                    'user_id' => $request->user() ? $request->user()->id : null,
-                ]);
-                $created = $anex;
-            } else {
-                $created = $ugovor;
             }
         }
 

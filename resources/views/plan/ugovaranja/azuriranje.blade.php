@@ -17,6 +17,10 @@
             <div class="card mb-3">
                 <div class="card-body">
                     <h5 class="card-title">Upload ugovora / aneksa</h5>
+                    <div class="alert alert-info py-2">
+                        Ova forma služi za <strong>dodavanje ugovora/aneksa na stavku plana ugovaranja</strong>
+                        samo kada stavka plana ima <strong>odobrenu ponudu</strong>.
+                    </div>
                     <form id="uploadForm" enctype="multipart/form-data">
                         @csrf
                         <div class="mb-2">
@@ -28,11 +32,11 @@
                             </select>
                         </div>
                         <div class="mb-2">
-                            <label class="form-label">Stavka plana ugovaranja (opciono)</label>
+                            <label class="form-label">Stavka plana ugovaranja <span class="text-danger">*</span></label>
                             <select name="plan_id" id="plan_id" class="form-select">
-                                <option value="">— Nije izabrano —</option>
-                                @isset($planStavke)
-                                    @foreach($planStavke as $ps)
+                                <option value="">— Izaberite stavku plana —</option>
+                                @isset($planStavkeSaOdobrenom)
+                                    @foreach($planStavkeSaOdobrenom as $ps)
                                         @php
                                             $gr = optional($ps->grupaRadova)->naziv ?? optional($ps->grupaRadova)->sifra ?? '';
                                             $vr = optional($ps->vrstaRadova)->naziv ?? optional($ps->vrstaRadova)->sifra ?? '';
@@ -43,19 +47,19 @@
                                     @endforeach
                                 @endisset
                             </select>
-                            <small class="text-muted">Povežite ugovor/aneks sa stavkom plana da se prikaže na karticnom prikazu.</small>
+                            <small class="text-muted">Prikazuju se samo stavke plana koje imaju odobrenu ponudu.</small>
                         </div>
                         <div class="mb-2">
-                            <label class="form-label">Odobrena ponuda (1:1 sa ugovorom)</label>
+                            <label class="form-label">Odobrena ponuda (1:1 sa ugovorom) <span class="text-danger">*</span></label>
                             <select name="odobrena_ponuda_file_id" id="odobrena_ponuda_file_id" class="form-select">
-                                <option value="">— Nije izabrano —</option>
+                                <option value="">— Izaberite odobrenu ponudu —</option>
                                 @isset($odobrenaPonudaFiles)
                                     @foreach($odobrenaPonudaFiles as $of)
                                         <option value="{{ $of->id }}" data-plan-id="{{ $of->plan_ugovaranja_id }}">{{ optional($of->plan)->sifra_ugovaranja ?? 'Plan #'.$of->plan_ugovaranja_id }} — {{ $of->filename ? basename($of->filename) : 'Dokument #'.$of->id }}</option>
                                     @endforeach
                                 @endisset
                             </select>
-                            <small class="text-muted">Opciono: povežite ovaj ugovor sa jednom odobrenom ponudom (veza 1:1).</small>
+                            <small class="text-muted">Obavezno: ugovor se vezuje za jednu odobrenu ponudu (veza 1:1).</small>
                         </div>
                         <div class="mb-2">
                             <label class="form-label">Kooperant / Dobavljač (opciono)</label>
@@ -292,6 +296,27 @@ document.addEventListener('DOMContentLoaded', function(){
             document.getElementById('tagMsg').textContent = 'Greška pri čuvanju tagova';
         }
     });
+
+    // Filter odobrene ponude prema izabranoj stavci plana
+    const planSelect = document.getElementById('plan_id');
+    const odobrenaSelect = document.getElementById('odobrena_ponuda_file_id');
+    function filterOdobrenaOptions() {
+        if (!planSelect || !odobrenaSelect) return;
+        const pid = planSelect.value || '';
+        const opts = Array.from(odobrenaSelect.querySelectorAll('option'));
+        opts.forEach(function(opt, idx){
+            if (idx === 0) return; // placeholder
+            const planId = opt.getAttribute('data-plan-id') || '';
+            opt.hidden = !!pid && planId !== pid;
+        });
+        // auto-select first matching option
+        if (pid) {
+            const firstMatch = opts.find((o, i) => i > 0 && !o.hidden);
+            odobrenaSelect.value = firstMatch ? firstMatch.value : '';
+        }
+    }
+    if (planSelect) planSelect.addEventListener('change', filterOdobrenaOptions);
+    filterOdobrenaOptions();
 });
 </script>
 @endpush

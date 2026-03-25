@@ -285,6 +285,45 @@
                     @if($odobrenaDoc?->saglasnost_google_file_id)
                         <a href="https://drive.google.com/file/d/{{ $odobrenaDoc->saglasnost_google_file_id }}/view" target="_blank" class="btn btn-sm btn-link p-0 ms-2">Saglasnost</a>
                     @endif
+                    @php
+                        $odobrenaPlanFile = $item->relationLoaded('files')
+                            ? $item->files->where('type', 'odobrena_ponuda')->whereNotNull('google_file_id')->sortByDesc('id')->first()
+                            : null;
+                    @endphp
+                    @if($odobrenaPlanFile?->google_file_id)
+                        <a href="https://drive.google.com/file/d/{{ $odobrenaPlanFile->google_file_id }}/view" target="_blank" class="btn btn-sm btn-link p-0 ms-2">Odobrena (upload na plan)</a>
+                    @endif
+                </div>
+            @endif
+
+            @php
+                $ugovori = $item->relationLoaded('ugovoriPodizvodjaca') ? ($item->ugovoriPodizvodjaca ?? collect()) : collect();
+                $ugovorFile = $item->relationLoaded('files')
+                    ? $item->files->where('type', 'ugovor')->sortByDesc('id')->first()
+                    : null;
+                $aneksi = $ugovori->flatMap(fn($u) => $u->aneksi ?? collect())->values();
+            @endphp
+            @if(($ugovorFile && $ugovorFile->filename) || $ugovori->isNotEmpty() || $aneksi->isNotEmpty())
+                <div class="mt-1 small">
+                    <span class="badge bg-primary">Ugovori</span>
+                    @if($ugovorFile && $ugovorFile->filename)
+                        <a href="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($ugovorFile->filename) }}" target="_blank" class="btn btn-sm btn-link p-0 ms-2">Ugovor (fajl)</a>
+                    @endif
+                    @if($ugovori->isNotEmpty())
+                        <span class="text-muted ms-1">({{ $ugovori->count() }})</span>
+                    @endif
+
+                    @if($aneksi->isNotEmpty())
+                        <span class="badge bg-info text-dark ms-2">Aneksi</span>
+                        <span class="text-muted ms-1">({{ $aneksi->count() }})</span>
+                        @foreach($aneksi as $ax)
+                            @if(!empty($ax->path) && !empty($ax->storage_disk))
+                                <a href="{{ \Illuminate\Support\Facades\Storage::disk($ax->storage_disk)->url($ax->path) }}" target="_blank" class="btn btn-sm btn-link p-0 ms-2">
+                                    Aneks
+                                </a>
+                            @endif
+                        @endforeach
+                    @endif
                 </div>
             @endif
             @php
