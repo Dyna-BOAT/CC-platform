@@ -97,6 +97,14 @@
 
                     <!-- Matrica komunikacije i Finansije -->
                     <a href="{{ route('projects.communication-plan', $project->id) }}" class="btn btn-outline-dark btn-sm"><small>Matrica komunikacije</small></a>
+                    <!-- Dokumentacija -->
+                    <a href="{{ route('projects.show', $project) }}" class="btn btn-outline-dark btn-sm"><small>Dokumentacija</small></a>
+
+                    @if($project->tender_id)
+                    <a href="{{ route('projects.sendUpitPonuda', $project->id) }}" class="btn btn-outline-dark btn-sm">
+                        <small>Slanje upita za ponudu</small>
+                    </a>
+                    @endif
                     @if(auth()->user()->hasAnyRole([
                     'admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor',
                     'Koordinator projekta', 'Rukovodilac radova na gradilistu AG', 'Pravnik',
@@ -128,14 +136,6 @@
                     <a href="{{ route('lista-situacija-izlazna', $project) }}"
                         class="btn btn-outline-dark btn-sm">
                         <small>📤 Izlazni računi</small>
-                    </a>
-                    @endif
-                    <!-- Dokumentacija -->
-                    <a href="{{ route('projects.show', $project) }}" class="btn btn-outline-dark btn-sm"><small>Dokumentacija</small></a>
-
-                    @if($project->tender_id)
-                    <a href="{{ route('projects.sendUpitPonuda', $project->id) }}" class="btn btn-outline-dark btn-sm">
-                        <small>Slanje upita za ponudu</small>
                     </a>
                     @endif
 
