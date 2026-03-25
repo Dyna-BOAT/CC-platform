@@ -17,9 +17,9 @@
         </form>
 
         @if(auth()->user()->hasAnyRole(['admin','superadmin', 'Direktor', 'Izvršni direktor']))
-        <button class="btn btn-success ms-auto small" data-bs-toggle="modal" data-bs-target="#createProjectModal">
+        <!-- <button class="btn btn-success ms-auto small" data-bs-toggle="modal" data-bs-target="#createProjectModal">
             + Novi projekat
-        </button>
+        </button> -->
         @endif
     </div>
 
