@@ -4,7 +4,7 @@
 @section('content')
 <div class="container py-4">
     <div class="d-flex justify-content-between align-items-center mb-3">
-        <h4>Ažuriranje odobrene ponude i dinamike izvođenja — {{ $project->name }}</h4>
+        <h4>Ažuriranje odobrene ponude — uparivanje sa stavkom plana — {{ $project->name }}</h4>
         <div class="d-flex gap-2">
             <a href="{{ route('dinamika.manage', $project->id) }}" class="btn btn-sm btn-outline-secondary" target="_blank" rel="noopener noreferrer">Dinamika izvođenja (dodaj stavke)</a>
             <a href="{{ route('projects.show', $project->id) }}" class="btn btn-sm btn-secondary">Nazad na projekat</a>
@@ -12,14 +12,14 @@
     </div>
     <p class="text-muted small mb-3">
         U padajućoj listi su: (1) odobrene ponude iz <strong>analize ponuda</strong> koje imaju <strong>saglasnost</strong>, i (2) dokumenti odobrene ponude koji su ranije uploadovani <strong>direktno na stavku plana ugovaranja</strong> (ako nisu već isti fajl kao u analizi).
-        Ova strana <strong>ne kreira</strong> novu stavku plana — uparivanje se radi na <strong>postojeću</strong> stavku plana koju ste prethodno kreirali na strani „Ažuriraj plan ugovaranja“.
+        Uparivanje se radi na <strong>postojeću</strong> stavku plana (kreiranu/odabranu na strani „Ažuriraj plan ugovaranja“). Ova strana <strong>ne kreira</strong> novu stavku plana, niti ovde menjamo stavke dinamike.
     </p>
 
     <div class="row">
         <div class="col-lg-5">
             <div class="card mb-4">
                 <div class="card-body">
-                    <h5 class="card-title">Upari odobrenu ponudu sa dinamikom</h5>
+                    <h5 class="card-title">Upari odobrenu ponudu sa stavkom plana</h5>
                     <form id="uploadOdobrenaForm" action="{{ route('plan.odobrena-ponuda.link', $project->id) }}" method="post">
                         @csrf
                         <input type="hidden" name="ponuda_dokument_id" id="hidPonudaDokumentId" value="">
