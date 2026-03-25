@@ -29,9 +29,10 @@ RUN set -eux; \
     gpg --no-default-keyring --keyring /usr/share/keyrings/microsoft.gpg --keyserver keyserver.ubuntu.com --recv-keys EE4D7792F748182B || true; \
     echo "deb [arch=amd64 signed-by=/usr/share/keyrings/microsoft.gpg] https://packages.microsoft.com/debian/12/prod bookworm main" > /etc/apt/sources.list.d/mssql-release.list; \
     apt-get update; \
-    ACCEPT_EULA=Y apt-get install -y msodbcsql18; \
+    DEBIAN_FRONTEND=noninteractive ACCEPT_EULA=Y apt-get install -y msodbcsql18; \
     apt-get install -y --no-install-recommends $PHPIZE_DEPS; \
-    pecl install sqlsrv pdo_sqlsrv; \
+    # Pin versions compatible with PHP 8.2 (latest PECL releases now require PHP >= 8.3)
+    pecl install sqlsrv-5.12.0 pdo_sqlsrv-5.12.0; \
     docker-php-ext-enable sqlsrv pdo_sqlsrv; \
     apt-get purge -y --auto-remove $PHPIZE_DEPS; \
     rm -rf /var/lib/apt/lists/*
