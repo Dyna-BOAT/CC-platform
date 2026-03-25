@@ -20,13 +20,14 @@ RUN apt-get update && apt-get install -y \
 RUN set -eux; \
     . /etc/os-release; \
     echo "Detected OS: ${ID} ${VERSION_ID} (${VERSION_CODENAME})"; \
+    # Debian 13 (trixie) currently causes signature/key issues for msodbcsql.
+    # Use the Debian 12 (bookworm) Microsoft repo which is compatible.
+    rm -f /usr/share/keyrings/microsoft.gpg; \
     curl -sSL https://packages.microsoft.com/keys/microsoft.asc | gpg --dearmor > /usr/share/keyrings/microsoft.gpg; \
-    if [ "${ID}" = "debian" ]; then \
-        echo "deb [arch=amd64 signed-by=/usr/share/keyrings/microsoft.gpg] https://packages.microsoft.com/debian/${VERSION_ID}/prod ${VERSION_CODENAME} main" > /etc/apt/sources.list.d/mssql-release.list; \
-    else \
-        echo "Unsupported base image distro: ${ID}. Please use a Debian-based php image."; \
-        exit 1; \
-    fi; \
+    # Ensure key used by repo is present (seen on trixie builds)
+    apt-get update && apt-get install -y --no-install-recommends dirmngr; \
+    gpg --no-default-keyring --keyring /usr/share/keyrings/microsoft.gpg --keyserver keyserver.ubuntu.com --recv-keys EE4D7792F748182B || true; \
+    echo "deb [arch=amd64 signed-by=/usr/share/keyrings/microsoft.gpg] https://packages.microsoft.com/debian/12/prod bookworm main" > /etc/apt/sources.list.d/mssql-release.list; \
     apt-get update; \
     ACCEPT_EULA=Y apt-get install -y msodbcsql18; \
     apt-get install -y --no-install-recommends $PHPIZE_DEPS; \
