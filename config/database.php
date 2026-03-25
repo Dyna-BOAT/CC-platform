@@ -97,34 +97,56 @@ return [
             'sslmode' => 'prefer',
         ],
 
-        'psit' => [
+        /*
+        |--------------------------------------------------------------------------
+        | SQL Server (Finance) connection
+        |--------------------------------------------------------------------------
+        |
+        | IMPORTANT: Do NOT hardcode credentials here.
+        | Configure via .env (DB_FIN_*) on the server.
+        |
+        */
+        'sqlsrv_finance' => [
             'driver' => 'sqlsrv',
-            // 'url' => env('DB_SQLSRV_URL'),
-            'host' => env('DB_SQLSRV_HOST', 'localhost'),
-            'port' => env('DB_SQLSRV_PORT', '1433'),
-            'database' => env('DB_SQLSRV_DATABASE', 'mAS2'),
-            'username' => env('DB_SQLSRV_USERNAME', 'Marijana.Filipovic'),
-            'password' => env('DB_SQLSRV_PASSWORD', 'Mfilip2025'),
-            // 'charset' => env('DB_CHARSET', 'utf8'),
+            'host' => env('DB_FIN_HOST', '127.0.0.1'),
+            'port' => env('DB_FIN_PORT', '1433'),
+            // Named instance support (e.g. 192.168.72.251\PSIT2005)
+            'server' => env('DB_FIN_INSTANCE')
+                ? (env('DB_FIN_HOST', '127.0.0.1') . '\\' . env('DB_FIN_INSTANCE'))
+                : env('DB_FIN_HOST', '127.0.0.1'),
+            'database' => env('DB_FIN_DATABASE', ''),
+            'username' => env('DB_FIN_USERNAME', ''),
+            'password' => env('DB_FIN_PASSWORD', ''),
+            'charset' => 'utf8',
             'prefix' => '',
             'prefix_indexes' => true,
-            // 'encrypt' => env('DB_ENCRYPT', 'yes'),
-            // 'trust_server_certificate' => env('DB_TRUST_SERVER_CERTIFICATE', 'false'),'options'  => [
-            PDO::ATTR_TIMEOUT => 5,
-            'Database'        => env('DB_SQLSRV_DATABASE', 'forge'),
-            'ConnectionPooling' => false,
-            'APP' => 'Laravel',
-            'MultipleActiveResultSets' => true,
-            // 👇 ključno
-            'Server' => env('DB_SQLSRV_HOST') . '\\' . env('DB_SQLSRV_INSTANCE'),
+            'encrypt' => env('DB_FIN_ENCRYPT', 'true'),
+            'trust_server_certificate' => env('DB_FIN_TRUST_SERVER_CERTIFICATE', 'true'),
+            'options' => array_filter([
+                PDO::ATTR_TIMEOUT => (int) env('DB_FIN_TIMEOUT', 5),
+            ]),
         ],
-        'psit2025' => [
+
+        // Backward-compat alias (if something in code references "psit")
+        'psit' => [
             'driver' => 'sqlsrv',
-             'odbc'   => true,
-            'dsn'    => 'sqlsrv:Server=192.168.72.251\PSIT2005;Database=druga_baza',
-            'username' => env('DB_SQLSRV_USERNAME', 'Marijana.Filipovic'),
-            'password' => env('DB_SQLSRV_PASSWORD', 'Mfilip2025'),
-        ]
+            'host' => env('DB_FIN_HOST', '127.0.0.1'),
+            'port' => env('DB_FIN_PORT', '1433'),
+            'server' => env('DB_FIN_INSTANCE')
+                ? (env('DB_FIN_HOST', '127.0.0.1') . '\\' . env('DB_FIN_INSTANCE'))
+                : env('DB_FIN_HOST', '127.0.0.1'),
+            'database' => env('DB_FIN_DATABASE', ''),
+            'username' => env('DB_FIN_USERNAME', ''),
+            'password' => env('DB_FIN_PASSWORD', ''),
+            'charset' => 'utf8',
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'encrypt' => env('DB_FIN_ENCRYPT', 'true'),
+            'trust_server_certificate' => env('DB_FIN_TRUST_SERVER_CERTIFICATE', 'true'),
+            'options' => array_filter([
+                PDO::ATTR_TIMEOUT => (int) env('DB_FIN_TIMEOUT', 5),
+            ]),
+        ],
     ],
 
     /*
