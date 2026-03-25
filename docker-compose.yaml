@@ -2,7 +2,7 @@ services:
   app:
     build:
       context: .
-      dockerfile: docker/Dockerfile
+      dockerfile: Dockerfile
     container_name: php-fpm
     restart: always
     volumes:
@@ -54,7 +54,7 @@ services:
   queue:
     build:
       context: .
-      dockerfile: docker/Dockerfile
+      dockerfile: Dockerfile
     container_name: laravel-queue
     restart: always
     volumes:
