@@ -6,8 +6,9 @@
 
     <!-- Filter projekata po statusu -->
     <div class="mb-4 d-flex gap-2 align-items-center">
+        <h4>Lista projekata</h4>
         <form method="GET" action="{{ route('projects.index') }}">
-            <label for="statusFilter" class="me-2">Filtriraj po statusu:</label>
+            <label for="statusFilter" class="me-2">Filtriraj projekte po statusu:</label>
             <select name="status" id="statusFilter" class="form-select d-inline-block w-auto">
                 <option value="">Svi</option>
                 <option value="aktivan" {{ request('status')=='aktivan' ? 'selected' : '' }}>Aktivan</option>
@@ -58,7 +59,6 @@
                     </a>
                     @endif
                 </td>
-                {{-- <td>{{ $project->investitor }}</td> --}}
                 <td>{{ ucfirst($project->status) ?? 'Nepoznat' }}</td>
                 <td class="d-flex flex-wrap gap-2">
                     @if(auth()->user()->hasAnyRole(['admin','superadmin', 'Izvršni direktor', 'Zamenik direktora',
