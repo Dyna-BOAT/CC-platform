@@ -516,8 +516,9 @@ class PlanPodugovaranjaController extends Controller
             'ponuda_dokument_id' => 'nullable|integer|exists:ponuda_dokuments,id',
             'plan_odobrena_file_id' => 'nullable|integer|exists:plan_ugovaranja_files,id',
             'plan_id' => 'required|integer|exists:plan_ugovaranjas,id',
-            'dinamika_ids' => 'required|array|min:1',
-            'dinamika_ids.*' => 'integer|exists:dinamika_izvodjenjas,id',
+            // dinamika_ids is intentionally not used here anymore (uparivanje ide samo na stavku plana)
+            // 'dinamika_ids' => 'required|array|min:1',
+            // 'dinamika_ids.*' => 'integer|exists:dinamika_izvodjenjas,id',
         ]);
 
         $pid = (int) $request->input('ponuda_dokument_id', 0);
@@ -529,16 +530,9 @@ class PlanPodugovaranjaController extends Controller
         $project = Project::findOrFail($projectId);
         $tenderId = $project->tender_id;
 
-        $dinamikaIds = array_values(array_unique(array_map('intval', (array) $request->input('dinamika_ids', []))));
-
-        $dinamike = DinamikaIzvodjenja::where('project_id', $projectId)
-            ->whereIn('id', $dinamikaIds)
-            ->orderBy('id')
-            ->get();
-
-        if ($dinamike->isEmpty()) {
-            return response()->json(['error' => 'Nema stavki dinamike.'], 422);
-        }
+        // Dinamika linkovanje je izbačeno sa ove strane (radi se na strani ažuriranja plana ugovaranja).
+        // $dinamikaIds = ...
+        // $dinamike = ...
 
         $planId = (int) $request->input('plan_id');
         $plan = PlanUgovaranja::where('project_id', $projectId)->where('id', $planId)->firstOrFail();
@@ -567,24 +561,10 @@ class PlanPodugovaranjaController extends Controller
 
                 $listaPonudaId = (int) ($doc->lista_ponuda_id ?? 0);
 
-                DB::transaction(function () use ($plan, $doc, $dinamike, $listaPonudaId) {
-                    $first = $dinamike->first();
-                    $verzija = (int) ($dinamike->max('verzija_br') ?? 1);
-
+                DB::transaction(function () use ($plan, $doc, $listaPonudaId) {
                     $plan->status = 'u toku ugovaranja';
                     $plan->odobrena_document_id = $doc->id;
                     $plan->odobrena_lista_ponuda_id = $listaPonudaId ?: null;
-
-                    $plan->grupa_radova_id = $first->grupa_radova_id;
-                    $plan->vrsta_radova_id = $first->vrsta_radova_id;
-                    $plan->pozicija_radova_id = $first->pozicija_radova_id;
-                    if (Schema::hasColumn('plan_ugovaranjas', 'podpozicija_radova_id')) {
-                        $plan->podpozicija_radova_id = $first->podpozicija_radova_id;
-                    }
-
-                    $plan->pocetak_ir = $dinamike->min('pocetak_ir');
-                    $plan->kraj_ir = $dinamike->max('kraj_ir');
-                    $plan->verzija_dinamike_br = $verzija;
 
                     if (!empty($doc->ponuda?->vrednost_radova) && (float) $doc->ponuda->vrednost_radova > 0) {
                         $plan->vrednost_radova = $doc->ponuda->vrednost_radova;
@@ -600,13 +580,6 @@ class PlanPodugovaranjaController extends Controller
                     }
 
                     $plan->save();
-
-                    DinamikaIzvodjenja::where('project_id', $plan->project_id)
-                        ->whereIn('id', $dinamike->pluck('id')->all())
-                        ->update([
-                            'plan_ugovaranja_id' => $plan->id,
-                            'odobrena_lista_ponuda_id' => $listaPonudaId ?: null,
-                        ]);
                 });
             } else {
                 $file = PlanUgovaranjaFile::where('id', $fid)
@@ -639,10 +612,7 @@ class PlanPodugovaranjaController extends Controller
                 $listaPonudaId = $matchedDoc ? (int) ($matchedDoc->lista_ponuda_id ?? 0) : 0;
                 $odobrenaDocId = $matchedDoc?->id;
 
-                DB::transaction(function () use ($file, $targetPlan, $dinamike, $listaPonudaId, $odobrenaDocId, $matchedDoc) {
-                    $first = $dinamike->first();
-                    $verzija = (int) ($dinamike->max('verzija_br') ?? 1);
-
+                DB::transaction(function () use ($file, $targetPlan, $listaPonudaId, $odobrenaDocId, $matchedDoc) {
                     // Izvor podataka za prenos na plan:
                     // 1) ako postoji poklapanje sa PonudaDokument (analiza), uzmi iz ponude;
                     // 2) u suprotnom uzmi iz postojeće stavke plana/fajla sa plana.
@@ -667,15 +637,6 @@ class PlanPodugovaranjaController extends Controller
                     if ($listaPonudaId > 0) {
                         $targetPlan->odobrena_lista_ponuda_id = $listaPonudaId;
                     }
-                    $targetPlan->grupa_radova_id = $first->grupa_radova_id;
-                    $targetPlan->vrsta_radova_id = $first->vrsta_radova_id;
-                    $targetPlan->pozicija_radova_id = $first->pozicija_radova_id;
-                    if (Schema::hasColumn('plan_ugovaranjas', 'podpozicija_radova_id')) {
-                        $targetPlan->podpozicija_radova_id = $first->podpozicija_radova_id;
-                    }
-                    $targetPlan->pocetak_ir = $dinamike->min('pocetak_ir');
-                    $targetPlan->kraj_ir = $dinamike->max('kraj_ir');
-                    $targetPlan->verzija_dinamike_br = $verzija;
 
                     if ($sourceVrednost !== null && (float) $sourceVrednost > 0) {
                         $targetPlan->vrednost_radova = $sourceVrednost;
@@ -696,13 +657,6 @@ class PlanPodugovaranjaController extends Controller
                     }
 
                     $targetPlan->save();
-
-                    DinamikaIzvodjenja::where('project_id', $targetPlan->project_id)
-                        ->whereIn('id', $dinamike->pluck('id')->all())
-                        ->update([
-                            'plan_ugovaranja_id' => $targetPlan->id,
-                            'odobrena_lista_ponuda_id' => $listaPonudaId > 0 ? $listaPonudaId : null,
-                        ]);
                 });
             }
         } catch (\Throwable $e) {

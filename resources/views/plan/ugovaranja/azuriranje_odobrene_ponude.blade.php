@@ -100,58 +100,12 @@
                             </select>
                             <p class="small text-muted mt-1 mb-0">„PD“ = ponuda iz analize; „Plan #…“ = fajl vezan za postojeću stavku plana.</p>
                         </div>
+                        {{-- Dinamika uparivanje je isključeno na ovoj strani (samo odobrena ponuda ↔ plan).
                         <div class="mb-3">
                             <label class="form-label">Stavke iz dinamike izvođenja <span class="text-danger">*</span></label>
-                            <p class="small text-muted mb-1">Obavezno izaberite bar jednu stavku. Izabrane stavke će biti dodeljene na izabranu stavku plana ugovaranja.</p>
-                            <p class="small text-muted mb-2">
-                                <strong>Napomena:</strong> stavke koje su već uparene na neku stavku plana <strong>ne prikazuju se</strong> ovde.
-                                Da ih vidite i menjate (već čekirane), koristite <strong>Izmeni / Dodaj stavke</strong> pored odgovarajućeg plana desno.
-                            </p>
-                            <input type="text" id="dinamikaSearch" class="form-control form-control-sm mb-2" placeholder="Pretraži po šifri ili opisu..." />
-                            <div style="max-height:320px; overflow:auto; border:1px solid #dee2e6; padding:8px; border-radius:6px;">
-                                @forelse($dinamikaStavkeSlobodne as $ds)
-                                    @php
-                                        $nap = trim((string) ($ds->napomene ?? ''));
-                                        $napToken = $nap !== '' ? trim(explode(',', $nap, 2)[0]) : '';
-                                    @endphp
-                                    <div class="form-check dinamika-row"
-                                         data-s="{{ strtolower($ds->sifra_ugovaranja ?? $ds->sifra ?? '') }}"
-                                         data-o="{{ strtolower($ds->opis_radova ?? '') }}"
-                                         data-n="{{ strtolower($napToken) }}"
-                                         data-k="{{ strtolower(implode(' / ', array_filter([
-                                            $ds->grupaRadova ? ($ds->grupaRadova->sifra . ' ' . $ds->grupaRadova->naziv) : null,
-                                            $ds->vrstaRadova ? ($ds->vrstaRadova->sifra . ' ' . $ds->vrstaRadova->naziv) : null,
-                                            $ds->pozicijaRadova ? ($ds->pozicijaRadova->sifra . ' ' . $ds->pozicijaRadova->naziv) : null,
-                                            $ds->podpozicijaRadova ? ($ds->podpozicijaRadova->sifra . ' ' . $ds->podpozicijaRadova->naziv) : null,
-                                         ]))) }}">
-                                        <input class="form-check-input dinamika-cb" type="checkbox" name="dinamika_ids[]" value="{{ $ds->id }}" id="d_{{ $ds->id }}">
-                                        <label class="form-check-label small" for="d_{{ $ds->id }}">
-                                            @php
-                                                $kat = implode(' / ', array_filter([
-                                                    $ds->grupaRadova ? ($ds->grupaRadova->sifra . ' ' . $ds->grupaRadova->naziv) : null,
-                                                    $ds->vrstaRadova ? ($ds->vrstaRadova->sifra . ' ' . $ds->vrstaRadova->naziv) : null,
-                                                    $ds->pozicijaRadova ? ($ds->pozicijaRadova->sifra . ' ' . $ds->pozicijaRadova->naziv) : null,
-                                                    $ds->podpozicijaRadova ? ($ds->podpozicijaRadova->sifra . ' ' . $ds->podpozicijaRadova->naziv) : null,
-                                                ]));
-                                                $s = $ds->sifra ?? $ds->sifra_ugovaranja ?? ('ID ' . $ds->id);
-                                                $o = \Illuminate\Support\Str::limit((string) ($ds->opis_radova ?? ''), 80);
-                                            @endphp
-                                            {{ $kat ?: 'Bez kategorije' }} — <strong>{{ $s }}</strong>
-                                            @if($napToken)
-                                                <span class="badge bg-light text-dark border ms-1">{{ \Illuminate\Support\Str::limit($napToken, 30) }}</span>
-                                            @endif
-                                            @if($o) — {{ $o }} @endif
-                                        </label>
-                                    </div>
-                                @empty
-                                    <p class="small text-muted mb-0">
-                                        Nema slobodnih stavki dinamike za novo uparivanje (sve su verovatno već na nekom planu).
-                                        Koristite <strong>Izmeni / Dodaj stavke</strong> na postojećem grupisanju ili dodajte nove stavke u dinamici izvođenja.
-                                    </p>
-                                @endforelse
-                            </div>
-                            <p id="dinamikaCount" class="small text-muted mt-1">Izabrano: 0 stavki (potrebna bar 1)</p>
+                            ...
                         </div>
+                        --}}
                         <button type="submit" id="submitBtn" class="btn btn-primary" disabled>Upari na stavku plana</button>
                         <span id="uploadMsg" class="ms-2 text-muted small"></span>
                     </form>
@@ -299,8 +253,9 @@
 document.addEventListener('DOMContentLoaded', function(){
     var form = document.getElementById('uploadOdobrenaForm');
     var submitBtn = document.getElementById('submitBtn');
-    var countEl = document.getElementById('dinamikaCount');
-    var checkboxes = document.querySelectorAll('.dinamika-cb');
+    // Dinamika uparivanje je isključeno na ovoj strani (samo odobrena ponuda ↔ plan).
+    // var countEl = document.getElementById('dinamikaCount');
+    // var checkboxes = document.querySelectorAll('.dinamika-cb');
     var docSelect = document.getElementById('odobrenaDocSelect');
     var hidPd = document.getElementById('hidPonudaDokumentId');
     var hidPf = document.getElementById('hidPlanOdobrenaFileId');
@@ -316,28 +271,28 @@ document.addEventListener('DOMContentLoaded', function(){
     }
 
     function updateCount(){
-        var n = document.querySelectorAll('.dinamika-cb:checked').length;
-        if (countEl) countEl.textContent = 'Izabrano: ' + n + ' stavki' + (n < 1 ? ' (potrebna bar 1)' : '');
+        // var n = document.querySelectorAll('.dinamika-cb:checked').length;
+        // if (countEl) countEl.textContent = 'Izabrano: ' + n + ' stavki' + (n < 1 ? ' (potrebna bar 1)' : '');
         var hasDoc = docSelect && docSelect.value;
         var hasPlan = planTarget && planTarget.value;
-        if (submitBtn) submitBtn.disabled = n < 1 || !hasDoc || !hasPlan;
+        if (submitBtn) submitBtn.disabled = !hasDoc || !hasPlan;
     }
-    checkboxes.forEach(function(cb){ cb.addEventListener('change', updateCount); });
+    // checkboxes.forEach(function(cb){ cb.addEventListener('change', updateCount); });
     if (docSelect) docSelect.addEventListener('change', function(){ syncHiddenDocs(); updateCount(); });
     if (planTarget) planTarget.addEventListener('change', updateCount);
     syncHiddenDocs();
     updateCount();
 
-    document.getElementById('dinamikaSearch').addEventListener('input', function(){
-        var q = this.value.trim().toLowerCase();
-        document.querySelectorAll('.dinamika-row').forEach(function(r){
-            var s = (r.dataset.s || '');
-            var o = (r.dataset.o || '');
-            var n = (r.dataset.n || '');
-            var k = (r.dataset.k || '');
-            r.style.display = (!q || s.indexOf(q) !== -1 || o.indexOf(q) !== -1 || n.indexOf(q) !== -1 || k.indexOf(q) !== -1) ? '' : 'none';
-        });
-    });
+    // document.getElementById('dinamikaSearch').addEventListener('input', function(){
+    //     var q = this.value.trim().toLowerCase();
+    //     document.querySelectorAll('.dinamika-row').forEach(function(r){
+    //         var s = (r.dataset.s || '');
+    //         var o = (r.dataset.o || '');
+    //         var n = (r.dataset.n || '');
+    //         var k = (r.dataset.k || '');
+    //         r.style.display = (!q || s.indexOf(q) !== -1 || o.indexOf(q) !== -1 || n.indexOf(q) !== -1 || k.indexOf(q) !== -1) ? '' : 'none';
+    //     });
+    // });
 
     form.addEventListener('submit', function(e){
         e.preventDefault();
