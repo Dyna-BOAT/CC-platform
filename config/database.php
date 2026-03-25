@@ -108,12 +108,11 @@ return [
         */
         'sqlsrv_finance' => [
             'driver' => 'sqlsrv',
-            'host' => env('DB_FIN_HOST', '127.0.0.1'),
-            'port' => env('DB_FIN_PORT', '1433'),
-            // Named instance support (e.g. 192.168.72.251\PSIT2005)
-            'server' => env('DB_FIN_INSTANCE')
+            // For named instance use: host\instance (e.g. 192.168.72.251\PSIT2005)
+            'host' => env('DB_FIN_INSTANCE')
                 ? (env('DB_FIN_HOST', '127.0.0.1') . '\\' . env('DB_FIN_INSTANCE'))
                 : env('DB_FIN_HOST', '127.0.0.1'),
+            'port' => env('DB_FIN_PORT', '1433'),
             'database' => env('DB_FIN_DATABASE', ''),
             'username' => env('DB_FIN_USERNAME', ''),
             'password' => env('DB_FIN_PASSWORD', ''),
@@ -130,11 +129,10 @@ return [
         // Backward-compat alias (if something in code references "psit")
         'psit' => [
             'driver' => 'sqlsrv',
-            'host' => env('DB_FIN_HOST', '127.0.0.1'),
-            'port' => env('DB_FIN_PORT', '1433'),
-            'server' => env('DB_FIN_INSTANCE')
+            'host' => env('DB_FIN_INSTANCE')
                 ? (env('DB_FIN_HOST', '127.0.0.1') . '\\' . env('DB_FIN_INSTANCE'))
                 : env('DB_FIN_HOST', '127.0.0.1'),
+            'port' => env('DB_FIN_PORT', '1433'),
             'database' => env('DB_FIN_DATABASE', ''),
             'username' => env('DB_FIN_USERNAME', ''),
             'password' => env('DB_FIN_PASSWORD', ''),

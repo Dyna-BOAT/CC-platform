@@ -12,6 +12,7 @@ class Kernel extends ConsoleKernel
      */
     protected $commands = [
         \App\Console\Commands\ImportPartners::class,
+        \App\Console\Commands\FinanceListTables::class,
     ];
 
     protected function schedule(Schedule $schedule): void
