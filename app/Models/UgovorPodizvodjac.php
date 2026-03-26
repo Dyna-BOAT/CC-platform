@@ -15,14 +15,20 @@ class UgovorPodizvodjac extends Model
         'poslovni_partner_id',
         'google_file_id',
         'vrednost',
+        'valuta',
+        'uslovi_placanja',
         'bznr',
         'otpad',
         'bankarska_garancija',
         'menica',
         'avans',
+        'avans_iznos',
+        'pocetak',
+        'kraj',
         'dobro_izvrsenje_posla',
         'garancija_garantni_rok',
-        'depozit'
+        'depozit',
+        'napomene',
 
     ];
 
@@ -33,6 +39,9 @@ class UgovorPodizvodjac extends Model
         'bankarska_garancija' => 'boolean',
         'menica' => 'boolean',
         'avans' => 'boolean',
+        'avans_iznos' => 'decimal:2',
+        'pocetak' => 'date',
+        'kraj' => 'date',
         'dobro_izvrsenje_posla' => 'boolean',
         'garancija_garantni_rok' => 'boolean',
         'depozit' => 'boolean',

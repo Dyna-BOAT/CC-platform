@@ -257,6 +257,21 @@ class PlanPodugovaranjaController extends Controller
             'version' => 'nullable|integer',
             'plan_id' => 'required|integer|exists:plan_ugovaranjas,id',
             'odobrena_ponuda_file_id' => 'required|integer|exists:plan_ugovaranja_files,id',
+            'vrednost' => 'nullable|numeric',
+            'valuta' => 'nullable|string|max:10',
+            'uslovi_placanja' => 'nullable|string|max:5000',
+            'avans' => 'nullable|boolean',
+            'avans_iznos' => 'nullable|numeric',
+            'pocetak' => 'nullable|date',
+            'kraj' => 'nullable|date',
+            'napomene' => 'nullable|string|max:5000',
+            'bznr' => 'nullable|boolean',
+            'otpad' => 'nullable|boolean',
+            'bankarska_garancija' => 'nullable|boolean',
+            'menica' => 'nullable|boolean',
+            'dobro_izvrsenje_posla' => 'nullable|boolean',
+            'garancija_garantni_rok' => 'nullable|boolean',
+            'depozit' => 'nullable|boolean',
         ]);
 
         $file = $request->file('file');
@@ -286,9 +301,23 @@ class PlanPodugovaranjaController extends Controller
                 $ugovor = UgovorPodizvodjac::create([
                     'plan_ugovaranja_id' => $plan->id,
                     'odobrena_ponuda_file_id' => $odobrenaFile->id,
-                    'poslovni_partner_id' => $request->input('supplier_id'),
+                    'poslovni_partner_id' => $request->input('supplier_id') ?: ($plan->poslovni_partner_id ?? null),
                     'google_file_id' => null,
                     'vrednost' => $request->input('vrednost') ?? 0,
+                    'valuta' => $request->input('valuta') ?: ($plan->valuta ?? null),
+                    'uslovi_placanja' => $request->input('uslovi_placanja') ?: ($plan->dinamika_placanja ?? null),
+                    'avans' => (bool) $request->boolean('avans', false),
+                    'avans_iznos' => $request->input('avans_iznos'),
+                    'pocetak' => $request->input('pocetak') ?: ($plan->pocetak_ir ?? null),
+                    'kraj' => $request->input('kraj') ?: ($plan->kraj_ir ?? null),
+                    'napomene' => $request->input('napomene') ?: ($plan->napomene ?? null),
+                    'bznr' => (bool) $request->boolean('bznr', false),
+                    'otpad' => (bool) $request->boolean('otpad', false),
+                    'bankarska_garancija' => (bool) $request->boolean('bankarska_garancija', false),
+                    'menica' => (bool) $request->boolean('menica', false),
+                    'dobro_izvrsenje_posla' => (bool) $request->boolean('dobro_izvrsenje_posla', false),
+                    'garancija_garantni_rok' => (bool) $request->boolean('garancija_garantni_rok', false),
+                    'depozit' => (bool) $request->boolean('depozit', false),
                 ]);
 
                 if ($type === 'anex') {

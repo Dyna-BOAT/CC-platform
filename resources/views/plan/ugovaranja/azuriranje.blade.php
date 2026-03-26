@@ -43,7 +43,18 @@
                                             $po = optional($ps->pozicijaRadova)->naziv ?? optional($ps->pozicijaRadova)->sifra ?? '';
                                             $kategorije = array_filter([$gr, $vr, $po]);
                                         @endphp
-                                        <option value="{{ $ps->id }}">{{ $ps->sifra_ugovaranja ?? $ps->id }} — {{ implode(' / ', $kategorije) ?: 'Plan #' . $ps->id }}</option>
+                                        <option
+                                            value="{{ $ps->id }}"
+                                            data-valuta="{{ $ps->valuta ?? '' }}"
+                                            data-vrednost="{{ $ps->vrednost_radova ?? '' }}"
+                                            data-pocetak="{{ $ps->pocetak_ir ? \Carbon\Carbon::parse($ps->pocetak_ir)->format('Y-m-d') : '' }}"
+                                            data-kraj="{{ $ps->kraj_ir ? \Carbon\Carbon::parse($ps->kraj_ir)->format('Y-m-d') : '' }}"
+                                            data-uslovi="{{ e((string) ($ps->dinamika_placanja ?? '')) }}"
+                                            data-napomene="{{ e((string) ($ps->napomene ?? '')) }}"
+                                            data-partner-id="{{ $ps->poslovni_partner_id ?? '' }}"
+                                        >
+                                            {{ $ps->sifra_ugovaranja ?? $ps->id }} — {{ implode(' / ', $kategorije) ?: 'Plan #' . $ps->id }}
+                                        </option>
                                     @endforeach
                                 @endisset
                             </select>
@@ -66,6 +77,82 @@
                             <input type="hidden" name="supplier_id" id="supplier_id" value="" />
                             <input type="text" id="kooperant_search" class="form-control" placeholder="Pretraži po nazivu..." autocomplete="off" />
                             <div id="kooperant_dropdown" class="list-group position-absolute w-100 shadow-sm" style="z-index: 1050; max-height: 220px; overflow-y: auto; display: none;"></div>
+                        </div>
+
+                        <hr class="my-3">
+                        <h6 class="mb-2">Podaci ugovora podizvođača</h6>
+                        <div class="row g-2">
+                            <div class="col-md-6">
+                                <label class="form-label">Vrednost ugovora</label>
+                                <input type="number" step="0.01" name="vrednost" id="ugovor_vrednost" class="form-control" placeholder="0.00">
+                                <small class="text-muted">Ako je prazno, koristi vrednost sa plana.</small>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Valuta</label>
+                                <select name="valuta" id="ugovor_valuta" class="form-select">
+                                    <option value="">(preuzmi sa plana)</option>
+                                    <option value="EUR">EUR</option>
+                                    <option value="RSD">RSD</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Početak (plan)</label>
+                                <input type="date" name="pocetak" id="ugovor_pocetak" class="form-control">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Kraj (plan)</label>
+                                <input type="date" name="kraj" id="ugovor_kraj" class="form-control">
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label">Uslovi plaćanja / dinamika plaćanja</label>
+                                <textarea name="uslovi_placanja" id="ugovor_uslovi" class="form-control" rows="2" placeholder="(preuzmi sa plana)"></textarea>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label">Napomene</label>
+                                <textarea name="napomene" id="ugovor_napomene" class="form-control" rows="2" placeholder="(preuzmi sa plana)"></textarea>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-check mt-2">
+                                    <input class="form-check-input" type="checkbox" value="1" id="ugovor_avans" name="avans">
+                                    <label class="form-check-label" for="ugovor_avans">Avans</label>
+                                </div>
+                                <input type="number" step="0.01" name="avans_iznos" id="ugovor_avans_iznos" class="form-control mt-1" placeholder="Iznos avansa (opciono)">
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-check mt-2">
+                                    <input class="form-check-input" type="checkbox" value="1" id="ugovor_bznr" name="bznr">
+                                    <label class="form-check-label" for="ugovor_bznr">BZnR</label>
+                                </div>
+                                <div class="form-check mt-1">
+                                    <input class="form-check-input" type="checkbox" value="1" id="ugovor_otpad" name="otpad">
+                                    <label class="form-check-label" for="ugovor_otpad">Otpad</label>
+                                </div>
+                            </div>
+                            <div class="col-12">
+                                <div class="small text-muted mb-1">Garancije / instrumenti</div>
+                                <div class="d-flex flex-wrap gap-3">
+                                    <div class="form-check m-0">
+                                        <input class="form-check-input" type="checkbox" value="1" id="ugovor_bankarska" name="bankarska_garancija">
+                                        <label class="form-check-label" for="ugovor_bankarska">Bankarska garancija</label>
+                                    </div>
+                                    <div class="form-check m-0">
+                                        <input class="form-check-input" type="checkbox" value="1" id="ugovor_menica" name="menica">
+                                        <label class="form-check-label" for="ugovor_menica">Menica</label>
+                                    </div>
+                                    <div class="form-check m-0">
+                                        <input class="form-check-input" type="checkbox" value="1" id="ugovor_dobro" name="dobro_izvrsenje_posla">
+                                        <label class="form-check-label" for="ugovor_dobro">Dobro izvršenje posla</label>
+                                    </div>
+                                    <div class="form-check m-0">
+                                        <input class="form-check-input" type="checkbox" value="1" id="ugovor_garantni" name="garancija_garantni_rok">
+                                        <label class="form-check-label" for="ugovor_garantni">Garancija garantni rok</label>
+                                    </div>
+                                    <div class="form-check m-0">
+                                        <input class="form-check-input" type="checkbox" value="1" id="ugovor_depozit" name="depozit">
+                                        <label class="form-check-label" for="ugovor_depozit">Depozit</label>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                         <div class="mb-2">
                             <label class="form-label">Datoteka</label>
@@ -152,6 +239,52 @@
 document.addEventListener('DOMContentLoaded', function(){
     let selectedDocId = null;
     let selectedOdobrenaFileId = null;
+
+    // Autofill ugovor fields from selected plan stavka
+    const planSelect = document.getElementById('plan_id');
+    function fillFromPlan() {
+        if (!planSelect) return;
+        const opt = planSelect.options[planSelect.selectedIndex];
+        if (!opt) return;
+        const vrednost = opt.getAttribute('data-vrednost') || '';
+        const valuta = opt.getAttribute('data-valuta') || '';
+        const pocetak = opt.getAttribute('data-pocetak') || '';
+        const kraj = opt.getAttribute('data-kraj') || '';
+        const uslovi = opt.getAttribute('data-uslovi') || '';
+        const napomene = opt.getAttribute('data-napomene') || '';
+        const partnerId = opt.getAttribute('data-partner-id') || '';
+
+        const vrednostEl = document.getElementById('ugovor_vrednost');
+        const valutaEl = document.getElementById('ugovor_valuta');
+        const pocEl = document.getElementById('ugovor_pocetak');
+        const krajEl = document.getElementById('ugovor_kraj');
+        const usloviEl = document.getElementById('ugovor_uslovi');
+        const napEl = document.getElementById('ugovor_napomene');
+        const supEl = document.getElementById('supplier_id');
+
+        if (vrednostEl && (vrednostEl.value === '' || vrednostEl.dataset.autofilled === '1')) {
+            vrednostEl.value = vrednost;
+            vrednostEl.dataset.autofilled = '1';
+        }
+        if (valutaEl && (valutaEl.value === '' || valutaEl.dataset.autofilled === '1')) {
+            if (valuta) valutaEl.value = valuta;
+            valutaEl.dataset.autofilled = '1';
+        }
+        if (pocEl && (pocEl.value === '' || pocEl.dataset.autofilled === '1')) { pocEl.value = pocetak; pocEl.dataset.autofilled = '1'; }
+        if (krajEl && (krajEl.value === '' || krajEl.dataset.autofilled === '1')) { krajEl.value = kraj; krajEl.dataset.autofilled = '1'; }
+        if (usloviEl && (usloviEl.value === '' || usloviEl.dataset.autofilled === '1')) { usloviEl.value = uslovi; usloviEl.dataset.autofilled = '1'; }
+        if (napEl && (napEl.value === '' || napEl.dataset.autofilled === '1')) { napEl.value = napomene; napEl.dataset.autofilled = '1'; }
+
+        // If supplier_id not chosen manually, prefill from plan
+        if (supEl && (!supEl.value || supEl.dataset.autofilled === '1') && partnerId) {
+            supEl.value = partnerId;
+            supEl.dataset.autofilled = '1';
+        }
+    }
+    if (planSelect) {
+        planSelect.addEventListener('change', fillFromPlan);
+        fillFromPlan();
+    }
 
     // 1) Odobrena ponuda — izbor dokumenta i čuvanje veze sa stavkama dinamike
     document.querySelectorAll('.btn-select-odobrena').forEach(function(b){
