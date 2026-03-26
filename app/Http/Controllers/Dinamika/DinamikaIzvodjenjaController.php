@@ -64,6 +64,12 @@ class DinamikaIzvodjenjaController extends Controller
         // requested version via query param or default to latest
         $verzija = (int) $request->query('verzija', $latestVersion ?: 0);
 
+        // Filters (optional)
+        $filterGrupa = $request->query('grupa_radova_id');
+        $filterVrsta = $request->query('vrsta_radova_id');
+        $filterPlanOd = $request->query('plan_od'); // YYYY-MM-DD
+        $filterPlanDo = $request->query('plan_do'); // YYYY-MM-DD
+
         // If user requested to create the first version via ?verzija=1&create=true
         if ($verzija === 1 && $request->query('create') == 'true') {
             $exists = DinamikaIzvodjenja::where('project_id', $projectId)
@@ -101,9 +107,33 @@ class DinamikaIzvodjenjaController extends Controller
         $podpozicije = PodpozicijaRadova::orderBy('naziv')->get();
 
         if ($verzija > 0) {
-            $dinamikaStavke = DinamikaIzvodjenja::where('project_id', $projectId)
+            $dinamikaQuery = DinamikaIzvodjenja::where('project_id', $projectId)
                 ->where('verzija_br', $verzija)
-                ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'podpozicijaRadova', 'potvrdioUser'])
+                ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'podpozicijaRadova', 'potvrdioUser']);
+
+            if (!empty($filterGrupa)) {
+                $dinamikaQuery->where('grupa_radova_id', $filterGrupa);
+            }
+            if (!empty($filterVrsta)) {
+                $dinamikaQuery->where('vrsta_radova_id', $filterVrsta);
+            }
+
+            // Planned date range filter:
+            // - If user sets plan_od, include rows that end on/after plan_od
+            // - If user sets plan_do, include rows that start on/before plan_do
+            // This behaves like "overlaps" with the interval [plan_od, plan_do].
+            if (!empty($filterPlanOd)) {
+                $dinamikaQuery->where(function ($q) use ($filterPlanOd) {
+                    $q->whereNull('kraj_ir')->orWhereDate('kraj_ir', '>=', $filterPlanOd);
+                });
+            }
+            if (!empty($filterPlanDo)) {
+                $dinamikaQuery->where(function ($q) use ($filterPlanDo) {
+                    $q->whereNull('pocetak_ir')->orWhereDate('pocetak_ir', '<=', $filterPlanDo);
+                });
+            }
+
+            $dinamikaStavke = $dinamikaQuery
                 ->orderBy('pocetak_ir')
                 ->get();
 
@@ -120,7 +150,8 @@ class DinamikaIzvodjenjaController extends Controller
 
         return view('dinamika.panel.manage', compact(
             'project', 'versions', 'verzija', 'latestVersion', 'versionInfo', 'dinamikaStavke', 'canEdit', 'isDraft',
-            'grupe', 'vrste', 'pozicije', 'podpozicije'
+            'grupe', 'vrste', 'pozicije', 'podpozicije',
+            'filterGrupa', 'filterVrsta', 'filterPlanOd', 'filterPlanDo'
         ));
     }
 

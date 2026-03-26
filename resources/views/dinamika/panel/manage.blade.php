@@ -179,6 +179,63 @@
         </div>
     </div>
 
+    <!-- Filters -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-light">
+            <strong>Filteri</strong>
+        </div>
+        <div class="card-body">
+            <form method="GET" action="{{ route('dinamika.manage', $project->id) }}" class="row g-3 align-items-end">
+                <input type="hidden" name="verzija" value="{{ $verzija }}">
+
+                <div class="col-md-4">
+                    <label class="form-label mb-1">Grupa radova</label>
+                    <select class="form-select form-select-sm" name="grupa_radova_id" id="filter_grupa">
+                        <option value="">Sve</option>
+                        @foreach($grupe as $g)
+                            <option value="{{ $g->id }}" {{ (string)($filterGrupa ?? '') === (string)$g->id ? 'selected' : '' }}>
+                                {{ $g->sifra }} - {{ $g->naziv }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label mb-1">Vrsta radova</label>
+                    <select class="form-select form-select-sm" name="vrsta_radova_id" id="filter_vrsta">
+                        <option value="">Sve</option>
+                        @foreach($vrste as $v)
+                            <option value="{{ $v->id }}"
+                                data-grupa="{{ $v->grupa_radova_id }}"
+                                {{ (string)($filterVrsta ?? '') === (string)$v->id ? 'selected' : '' }}>
+                                {{ $v->sifra }} - {{ $v->naziv }}
+                            </option>
+                        @endforeach
+                    </select>
+                    <div class="form-text">Vrste se filtriraju po izabranoj grupi.</div>
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label mb-1">Planirano od</label>
+                    <input type="date" class="form-control form-control-sm" name="plan_od" value="{{ $filterPlanOd ?? '' }}">
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label mb-1">Planirano do</label>
+                    <input type="date" class="form-control form-control-sm" name="plan_do" value="{{ $filterPlanDo ?? '' }}">
+                </div>
+
+                <div class="col-12 d-flex gap-2">
+                    <button type="submit" class="btn btn-sm btn-primary">Primeni</button>
+                    <a class="btn btn-sm btn-outline-secondary"
+                       href="{{ route('dinamika.manage', ['project' => $project->id, 'verzija' => $verzija]) }}">
+                        Reset
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- Dinamika Table -->
     <div class="card shadow-sm">
         <div class="card-body">
@@ -703,7 +760,9 @@
     });
 
     document.getElementById('verzijaSelect').addEventListener('change', function() {
-        window.location.href = '{{ route("dinamika.manage", $project->id) }}?verzija=' + this.value;
+        const params = new URLSearchParams(window.location.search);
+        params.set('verzija', this.value);
+        window.location.href = '{{ route("dinamika.manage", $project->id) }}' + '?' + params.toString();
     });
 
     function createFirstVersion() {
@@ -711,6 +770,29 @@
             window.location.href = '{{ route("dinamika.manage", $project->id) }}?verzija=1&create=true';
         }
     }
+
+    // Filter "vrsta" options by selected grupa
+    document.addEventListener('DOMContentLoaded', function() {
+        const grupaSel = document.getElementById('filter_grupa');
+        const vrstaSel = document.getElementById('filter_vrsta');
+        if (!grupaSel || !vrstaSel) return;
+
+        const applyVrstaFilter = () => {
+            const grupaId = grupaSel.value;
+            Array.from(vrstaSel.options).forEach(opt => {
+                if (!opt.value) return; // "Sve"
+                const g = opt.getAttribute('data-grupa');
+                opt.hidden = !!grupaId && String(g) !== String(grupaId);
+            });
+            const selected = vrstaSel.options[vrstaSel.selectedIndex];
+            if (selected && selected.hidden) {
+                vrstaSel.value = '';
+            }
+        };
+
+        grupaSel.addEventListener('change', applyVrstaFilter);
+        applyVrstaFilter();
+    });
 
     function editStavkaFromDataset(el) {
         try {
