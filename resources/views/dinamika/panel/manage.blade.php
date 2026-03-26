@@ -590,20 +590,12 @@
             });
         });
 
-        // Kategorije data for dynamic selects
-        const vrsteData = { !!json_encode($vrste->map(function($v) {
-                return ['id' => $v->id, 'grupa_radova_id' => $v->grupa_radova_id, 'sifra' => $v-> sifra, 'naziv' => $v-> naziv];
-            })) !! };
-        const pozicijeData = { !!json_encode($pozicije-> map(function($p) {
-                return ['id' => $p->id, 'vrsta_radova_id' => $p->vrsta_radova_id, 'sifra' => $p-> sifra, 'naziv' => $p-> naziv];
-            })) !! };
-
         function populateVrste(prefix, selectedId) {
             const sel = document.getElementById(prefix + 'vrsta_radova_id');
             const grupaId = document.getElementById(prefix + 'grupa_radova_id').value || '';
             if (!sel) return;
             sel.innerHTML = '<option value="">Izaberi vrstu...</option>';
-            vrsteData.forEach(function(v) {
+            VRSTE_DATA.forEach(function(v) {
                 if (!grupaId || String(v.grupa_radova_id) === String(grupaId)) {
                     const opt = document.createElement('option');
                     opt.value = v.id;
@@ -622,7 +614,7 @@
             const vrstaId = document.getElementById(prefix + 'vrsta_radova_id').value || '';
             if (!sel) return;
             sel.innerHTML = '<option value="">Izaberi poziciju...</option>';
-            pozicijeData.forEach(function(p) {
+            POZICIJE_DATA.forEach(function(p) {
                 if (!vrstaId || String(p.vrsta_radova_id) === String(vrstaId)) {
                     const opt = document.createElement('option');
                     opt.value = p.id;
