@@ -15,6 +15,48 @@
     use Illuminate\Support\Str;
     @endphp
 
+    <div class="card mb-4">
+        <div class="card-header">
+            Debug: prvih 10 redova iz fk_kp_konto (SQL Server)
+        </div>
+        <div class="card-body">
+            @if(!empty($debugKontoError))
+                <div class="alert alert-warning mb-3">
+                    Ne mogu da učitam fk_kp_konto: {{ $debugKontoError }}
+                </div>
+            @endif
+
+            @php
+                $debugKontoRows = $debugKontoRows ?? collect();
+            @endphp
+
+            @if($debugKontoRows->isEmpty())
+                <div class="text-muted">Nema podataka (ili konekcija nije dostupna).</div>
+            @else
+                <div class="table-responsive">
+                    <table class="table table-sm table-striped">
+                        <thead>
+                            <tr>
+                                <th>id</th>
+                                <th>konto</th>
+                                <th>naziv</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($debugKontoRows as $r)
+                                <tr>
+                                    <td>{{ $r->id ?? '' }}</td>
+                                    <td>{{ $r->konto ?? '' }}</td>
+                                    <td>{{ $r->naziv ?? '' }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+        </div>
+    </div>
+
     <div class="accordion" id="accordionPartner">
         @foreach($projectData->konto as $partner => $kontos)
         @php

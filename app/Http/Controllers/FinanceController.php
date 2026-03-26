@@ -35,6 +35,22 @@ class FinanceController extends Controller
     {
         // SQL Server: prikaz svih stavki knjiženja za zavodni broj projekta
         $zavodniBroj = trim((string) ($project->zavodni_broj ?? ''));
+
+        // Minimalni test: prvih 10 redova iz fk_kp_konto (da potvrdimo konekciju i upit)
+        $debugKontoRows = collect();
+        $debugKontoError = null;
+        try {
+            $debugKontoRows = collect(
+                DB::connection('sqlsrv_finance')
+                    ->table('fk_kp_konto')
+                    ->orderByDesc('id')
+                    ->limit(10)
+                    ->get()
+            );
+        } catch (\Throwable $e) {
+            $debugKontoError = $e->getMessage();
+        }
+
         if ($zavodniBroj === '') {
             $projectData = (object)[
                 'naziv_projekta' => $project->name,
@@ -43,7 +59,7 @@ class FinanceController extends Controller
                 'ukupno_duguje' => 0,
             ];
             $error = 'Projekat nema upisan zavodni broj (zavodni_broj).';
-            return view('finances.finansijskiPresek', compact('projectData', 'error'));
+            return view('finances.finansijskiPresek', compact('projectData', 'error', 'debugKontoRows', 'debugKontoError'));
         }
 
         $zavodniColumn = env('DB_FIN_PROJECT_ZAVODNI_COLUMN', 'zavodni_broj');
@@ -73,7 +89,7 @@ class FinanceController extends Controller
                 'ukupno_duguje' => 0,
             ];
             $error = 'Greška pri čitanju finansija iz SQL Server baze: ' . $e->getMessage();
-            return view('finances.finansijskiPresek', compact('projectData', 'error'));
+            return view('finances.finansijskiPresek', compact('projectData', 'error', 'debugKontoRows', 'debugKontoError'));
         }
 
         // Grupisanje kao ranije (po partneru), a view koristi polja: naziv_konta, opis, datum_promene, duguje, potrazuje
@@ -88,6 +104,6 @@ class FinanceController extends Controller
             'ukupno_duguje'    => $relatedKonto->flatten()->sum('duguje'),
         ];
 
-        return view('finances.finansijskiPresek', compact('projectData'));
+        return view('finances.finansijskiPresek', compact('projectData', 'debugKontoRows', 'debugKontoError'));
     }
 }
