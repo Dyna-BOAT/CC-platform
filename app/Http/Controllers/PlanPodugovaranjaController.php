@@ -86,11 +86,20 @@ class PlanPodugovaranjaController extends Controller
     public function planPoFazama(Request $request, $projectId)
     {
         $project = Project::findOrFail($projectId);
-        $dinamikaStavke = \App\Http\Controllers\PlanUgovaranjaController::fetchDinamikaForProject($projectId)
-            ->filter(function ($stavka) {
-                return empty($stavka->plan_ugovaranja_id);
-            })
-            ->values();
+        $prikaziDodeljene = $request->boolean('prikazi_dodeljene', false);
+
+        $dinamikaStavke = \App\Http\Controllers\PlanUgovaranjaController::fetchDinamikaForProject($projectId);
+
+        // Default: show only unassigned dinamika items (not yet linked to a plan item).
+        // If user opts in, also show already assigned items (read-only in UI).
+        if (!$prikaziDodeljene) {
+            $dinamikaStavke = $dinamikaStavke
+                ->filter(function ($stavka) {
+                    return empty($stavka->plan_ugovaranja_id);
+                })
+                ->values();
+        }
+
         $uracunatoMap = $this->mapUracunatoInvestitorValuesByDinamika($dinamikaStavke, (int) $projectId);
         $planStavke = PlanUgovaranja::where('project_id', $projectId)
             ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'podpozicijaRadova'])
@@ -117,6 +126,7 @@ class PlanPodugovaranjaController extends Controller
             'stavkePoFazama' => $stavkePoFazama,
             'ukupnoStavki' => (int) $dinamikaStavke->count(),
             'planStavke' => $planStavke,
+            'prikaziDodeljene' => $prikaziDodeljene,
         ]);
     }
 

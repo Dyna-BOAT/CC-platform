@@ -237,27 +237,10 @@ class DinamikaIzvodjenjaController extends Controller
             'kolicina' => 'nullable|numeric',
         ]);
 
-        // Auto-link to grouped PlanUgovaranja (odobrena ponuda) by categories.
-        // We no longer rely on sifra_ugovaranja for linking.
-        $planUgovaranjaId = \App\Models\PlanUgovaranja::where('project_id', $projectId)
-            ->where(function ($q) {
-                // Nekonzistentni podaci se dešavaju u praksi: nekad je `status` već "u toku ugovaranja"
-                // ali dokument ID nije popunjen. U tom slučaju bar vežemo preko `odobrena_lista_ponuda_id`.
-                $q->whereNotNull('odobrena_document_id')
-                  ->orWhereNotNull('odobrena_lista_ponuda_id');
-            })
-            ->where('status', 'u toku ugovaranja')
-            ->where('grupa_radova_id', $request->grupa_radova_id)
-            ->when($request->filled('vrsta_radova_id'), fn ($q) => $q->where('vrsta_radova_id', $request->vrsta_radova_id))
-            ->when($request->filled('pozicija_radova_id'), fn ($q) => $q->where('pozicija_radova_id', $request->pozicija_radova_id))
-            ->when($request->filled('podpozicija_radova_id'), fn ($q) => $q->where('podpozicija_radova_id', $request->podpozicija_radova_id))
-            ->orderByDesc('id')
-            ->value('id');
-
-        $odobrenaListaPonudaId = null;
-        if ($planUgovaranjaId) {
-            $odobrenaListaPonudaId = \App\Models\PlanUgovaranja::where('id', $planUgovaranjaId)->value('odobrena_lista_ponuda_id');
-        }
+        // NOVO PRAVILO: dinamika se ne uparuje automatski na PlanUgovaranja.
+        // Uparivanje se radi ručno kroz "Plan podugovaranja po fazama".
+        $planUgovaranjaId = $dinamika->plan_ugovaranja_id;
+        $odobrenaListaPonudaId = $dinamika->odobrena_lista_ponuda_id;
 
         $dinamika->update([
             'sifra_ugovaranja' => $request->sifra_ugovaranja,
@@ -326,26 +309,9 @@ class DinamikaIzvodjenjaController extends Controller
             'verzija_br' => 'required|integer|min:1'
         ]);
 
-        // Auto-link to grouped PlanUgovaranja (odobrena ponuda) by categories.
-        // We no longer rely on sifra_ugovaranja for linking.
-        $planUgovaranjaId = \App\Models\PlanUgovaranja::where('project_id', $projectId)
-            ->where(function ($q) {
-                // Vidi komentar u update() – tolerisemo slučaj kad dokument ID nije popunjen.
-                $q->whereNotNull('odobrena_document_id')
-                  ->orWhereNotNull('odobrena_lista_ponuda_id');
-            })
-            ->where('status', 'u toku ugovaranja')
-            ->where('grupa_radova_id', $request->grupa_radova_id)
-            ->when($request->filled('vrsta_radova_id'), fn ($q) => $q->where('vrsta_radova_id', $request->vrsta_radova_id))
-            ->when($request->filled('pozicija_radova_id'), fn ($q) => $q->where('pozicija_radova_id', $request->pozicija_radova_id))
-            ->when($request->filled('podpozicija_radova_id'), fn ($q) => $q->where('podpozicija_radova_id', $request->podpozicija_radova_id))
-            ->orderByDesc('id')
-            ->value('id');
-
+        // NOVO PRAVILO: dinamika se ne uparuje automatski na PlanUgovaranja.
+        $planUgovaranjaId = null;
         $odobrenaListaPonudaId = null;
-        if ($planUgovaranjaId) {
-            $odobrenaListaPonudaId = \App\Models\PlanUgovaranja::where('id', $planUgovaranjaId)->value('odobrena_lista_ponuda_id');
-        }
 
         $din = DinamikaIzvodjenja::create([
             'project_id' => $projectId,
