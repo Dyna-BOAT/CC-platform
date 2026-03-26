@@ -244,7 +244,6 @@
                 <table class="table table-sm table-bordered table-hover">
                     <thead class="table-light">
                         <tr>
-                            <th style="width: 100px;">Šifra ugov.</th>
                             <th>Grupa radova</th>
                             <th>Vrsta radova</th>
                             <th>Pozicija radova</th>
@@ -252,6 +251,8 @@
                             <th>Opis radova</th>
                             <th>Početak IR</th>
                             <th>Kraj IR</th>
+                            <th>Realni početak</th>
+                            <th>Realni kraj</th>
                             <th>Status</th>
                             <!-- <th>Vrednost</th> -->
                             <th style="width: 100px;">Akcije</th>
@@ -261,18 +262,7 @@
                         @foreach($dinamikaStavke as $stavka)
                         <tr>
                             <td>
-                                @if($stavka->sifra_ugovaranja)
-                                <a href="{{ route('plan-ugovaranja-projekta', $project->id) }}?sifra={{ $stavka->sifra_ugovaranja }}"
-                                    class="text-decoration-none fw-bold">
-                                    {{ $stavka->sifra_ugovaranja }}
-                                </a>
-                                @else
-                                <span class="text-muted">-</span>
-                                @endif
-                            </td>
-                            <td>
                                 @if($stavka->grupaRadova)
-                                <small class="text-muted">{{ $stavka->grupaRadova->sifra }}</small><br>
                                 {{ $stavka->grupaRadova->naziv }}
                                 @else
                                 <span class="text-muted">-</span>
@@ -280,7 +270,6 @@
                             </td>
                             <td>
                                 @if($stavka->vrstaRadova)
-                                <small class="text-muted">{{ $stavka->vrstaRadova->sifra }}</small><br>
                                 {{ $stavka->vrstaRadova->naziv }}
                                 @else
                                 <span class="text-muted">-</span>
@@ -288,7 +277,6 @@
                             </td>
                             <td>
                                 @if($stavka->pozicijaRadova)
-                                <small class="text-muted">{{ $stavka->pozicijaRadova->sifra }}</small><br>
                                 {{ Str::limit($stavka->pozicijaRadova->naziv, 50) }}
                                 @else
                                 <span class="text-muted">-</span>
@@ -298,6 +286,8 @@
                             <td>{{ Str::limit($stavka->opis_radova, 60) }}</td>
                             <td>{{ $stavka->pocetak_ir ? \Carbon\Carbon::parse($stavka->pocetak_ir)->format('d.m.Y') : '-' }}</td>
                             <td>{{ $stavka->kraj_ir ? \Carbon\Carbon::parse($stavka->kraj_ir)->format('d.m.Y') : '-' }}</td>
+                            <td>{{ $stavka->realni_pocetak ? \Carbon\Carbon::parse($stavka->realni_pocetak)->format('d.m.Y') : '-' }}</td>
+                            <td>{{ $stavka->realni_kraj ? \Carbon\Carbon::parse($stavka->realni_kraj)->format('d.m.Y') : '-' }}</td>
                             <td>
                                 <span class="badge bg-{{ $stavka->status_aktivnosti === 'zavrseno' ? 'success' : ($stavka->status_aktivnosti === 'u_toku' ? 'warning' : 'secondary') }}">
                                     {{ $stavka->status_aktivnosti ?? 'planirano' }}
