@@ -245,6 +245,23 @@
                                 <span class="badge bg-{{ $stavka->status_aktivnosti === 'zavrseno' ? 'success' : ($stavka->status_aktivnosti === 'u_toku' ? 'warning' : 'secondary') }}">
                                     {{ $stavka->status_aktivnosti ?? 'planirano' }}
                                 </span>
+                                <div class="mt-1">
+                                    @if(empty($stavka->copied_from_id))
+                                        <span class="badge bg-info text-dark">Novo</span>
+                                    @elseif(!empty($stavka->is_changed))
+                                        <button type="button"
+                                            class="badge bg-warning text-dark border-0 js-dinamika-diff"
+                                            style="cursor:pointer;"
+                                            data-project-id="{{ $project->id }}"
+                                            data-stavka-id="{{ $stavka->id }}"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#dinamikaDiffModal">
+                                            Izmenjeno
+                                        </button>
+                                    @else
+                                        <span class="badge bg-light text-dark border">Kopirano</span>
+                                    @endif
+                                </div>
                             </td>
                             <!-- <td class="text-end">
                                         @if($stavka->planirana_vrednost_radova)
@@ -253,7 +270,7 @@
                                             -
                                         @endif
                                     </td> -->
-                            <td class="text-center">{{ $stavka->status_aktivnosti }}-{{ $stavka->pocetak_ir }}
+                            <td class="text-center">
                                 @if($canEdit && $isDraft)
                                 <button type="button" class="btn btn-sm btn-warning  btn-large"
                                     data-id="{{ $stavka->id }}"
@@ -462,6 +479,41 @@
     </div>
 </div>
 
+<!-- Diff modal (shared) -->
+<div class="modal fade" id="dinamikaDiffModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Razlike stavke dinamike</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="dinamikaDiffMeta" class="small text-muted mb-2"></div>
+                <div id="dinamikaDiffAlert"></div>
+                <div class="table-responsive">
+                    <table class="table table-sm table-striped align-middle">
+                        <thead>
+                            <tr>
+                                <th style="width: 35%;">Polje</th>
+                                <th style="width: 32.5%;">Pre (stara stavka)</th>
+                                <th style="width: 32.5%;">Posle (nova stavka)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="dinamikaDiffTbody">
+                            <tr>
+                                <td colspan="3" class="text-muted">Klikni na “Izmenjeno” da učitam razlike.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- Add Stavka Modal -->
 <div class="modal fade" id="addStavkaModal" tabindex="-1">
     <div class="modal-dialog modal-lg">
@@ -645,6 +697,15 @@
         document.querySelectorAll('button[data-bs-target^="#editStavkaModal-"]').forEach(function(btn) {
             btn.addEventListener('click', function() {
                 try { editStavkaFromDataset(btn); } catch (e) { console.error('editStavkaFromDataset bind error', e); }
+            });
+        });
+
+        // Bind diff buttons
+        document.querySelectorAll('.js-dinamika-diff').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                const projectId = btn.getAttribute('data-project-id');
+                const stavkaId = btn.getAttribute('data-stavka-id');
+                loadDinamikaDiff(projectId, stavkaId);
             });
         });
     });
@@ -911,6 +972,63 @@
                 console.error(e);
             }
         }
+    }
+
+    async function loadDinamikaDiff(projectId, stavkaId) {
+        const tbody = document.getElementById('dinamikaDiffTbody');
+        const meta = document.getElementById('dinamikaDiffMeta');
+        const alertBox = document.getElementById('dinamikaDiffAlert');
+        if (!tbody || !meta || !alertBox) return;
+
+        meta.textContent = `Učitavam… (stavka #${stavkaId})`;
+        alertBox.innerHTML = '';
+        tbody.innerHTML = '<tr><td colspan="3" class="text-muted">Učitavam razlike…</td></tr>';
+
+        try {
+            const urlTpl = @json(route('dinamika.diff', ['project' => $project->id, 'dinamika' => 'DIN_ID']));
+            const url = urlTpl.replace('DIN_ID', String(stavkaId));
+            const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+            const data = await res.json().catch(() => ({}));
+
+            if (!res.ok || !data.ok) {
+                const msg = data.message || ('Greška pri učitavanju diff-a (HTTP ' + res.status + ').');
+                alertBox.innerHTML = `<div class="alert alert-warning mb-2">${escapeHtml(msg)}</div>`;
+                tbody.innerHTML = '<tr><td colspan="3" class="text-muted">Nema podataka za prikaz.</td></tr>';
+                meta.textContent = `Stavka #${stavkaId}`;
+                return;
+            }
+
+            meta.textContent = `Pre: #${data.previous.id} (v${data.previous.verzija_br}) → Posle: #${data.current.id} (v${data.current.verzija_br})`;
+
+            const diffs = Array.isArray(data.diffs) ? data.diffs : [];
+            if (diffs.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="3" class="text-muted">Nema razlika (označeno kao izmenjeno, ali polja su ista).</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = diffs.map(d => {
+                const oldVal = d.old === null || d.old === undefined || d.old === '' ? '<span class="text-muted">-</span>' : escapeHtml(String(d.old));
+                const newVal = d.new === null || d.new === undefined || d.new === '' ? '<span class="text-muted">-</span>' : escapeHtml(String(d.new));
+                return `<tr>
+                    <td><strong>${escapeHtml(d.label || d.key || '')}</strong></td>
+                    <td>${oldVal}</td>
+                    <td>${newVal}</td>
+                </tr>`;
+            }).join('');
+        } catch (e) {
+            alertBox.innerHTML = `<div class="alert alert-danger mb-2">Greška: ${escapeHtml(e?.message || String(e))}</div>`;
+            tbody.innerHTML = '<tr><td colspan="3" class="text-muted">Nema podataka za prikaz.</td></tr>';
+            meta.textContent = `Stavka #${stavkaId}`;
+        }
+    }
+
+    function escapeHtml(str) {
+        return String(str)
+            .replaceAll('&', '&amp;')
+            .replaceAll('<', '&lt;')
+            .replaceAll('>', '&gt;')
+            .replaceAll('"', '&quot;')
+            .replaceAll("'", '&#039;');
     }
 </script>
 @endpush

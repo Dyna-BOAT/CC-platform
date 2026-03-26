@@ -247,6 +247,7 @@ class DinamikaIzvodjenjaController extends Controller
             'kolicina' => $request->kolicina,
             'updated_by' => auth()->id(),
             'odobrena_lista_ponuda_id' => $odobrenaListaPonudaId,
+            'is_changed' => true,
         ]);
 
         return redirect()
@@ -338,6 +339,7 @@ class DinamikaIzvodjenjaController extends Controller
             'status_verzije' => 'draft',
             'tip_verzije' => 'manual',
             'odobrena_lista_ponuda_id' => $odobrenaListaPonudaId,
+            'is_changed' => true,
         ]);
 
         return redirect()->route('dinamika.manage', ['project' => $projectId, 'verzija' => $din->verzija_br])
@@ -367,6 +369,115 @@ class DinamikaIzvodjenjaController extends Controller
         return redirect()
             ->route('dinamika.manage', ['project' => $projectId, 'verzija' => $verzija])
             ->with('success', 'Stavka dinamike uspešno obrisana!');
+    }
+
+    /**
+     * Return a JSON diff between a stavka and its copied_from stavka (if any).
+     */
+    public function diff(Request $request, $projectId, $dinamikaId)
+    {
+        if (!$this->canView()) {
+            abort(403, 'Nemate dozvolu za pregled razlika stavki dinamike.');
+        }
+
+        $current = DinamikaIzvodjenja::where('project_id', $projectId)
+            ->where('id', $dinamikaId)
+            ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'podpozicijaRadova'])
+            ->firstOrFail();
+
+        if (empty($current->copied_from_id)) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Stavka nema copied_from_id (nije kopirana iz prethodne verzije).',
+            ], 422);
+        }
+
+        $previous = DinamikaIzvodjenja::where('project_id', $projectId)
+            ->where('id', $current->copied_from_id)
+            ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'podpozicijaRadova'])
+            ->first();
+
+        if (!$previous) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Prethodna stavka (copied_from_id) nije pronađena.',
+            ], 404);
+        }
+
+        $fmtDate = function ($d) {
+            if (empty($d)) return null;
+            try { return \Carbon\Carbon::parse($d)->format('d.m.Y'); } catch (\Throwable $e) { return (string) $d; }
+        };
+
+        $fields = [
+            'sifra_ugovaranja' => 'Šifra ugovaranja',
+            'grupa' => 'Grupa radova',
+            'vrsta' => 'Vrsta radova',
+            'pozicija' => 'Pozicija radova',
+            'podpozicija' => 'Podpozicija',
+            'opis_radova' => 'Opis radova',
+            'napomene' => 'Napomene',
+            'pocetak_ir' => 'Početak IR',
+            'kraj_ir' => 'Kraj IR',
+            'realni_pocetak' => 'Realni početak',
+            'realni_kraj' => 'Realni kraj',
+            'status_aktivnosti' => 'Status aktivnosti',
+            'jedinica_mere' => 'Jedinica mere',
+            'kolicina' => 'Količina',
+            'planirana_vrednost_radova' => 'Planirana vrednost',
+        ];
+
+        $extract = function (DinamikaIzvodjenja $x) use ($fmtDate) {
+            return [
+                'id' => $x->id,
+                'verzija_br' => $x->verzija_br,
+                'sifra_ugovaranja' => $x->sifra_ugovaranja,
+                'grupa' => $x->grupaRadova ? ($x->grupaRadova->sifra . ' - ' . $x->grupaRadova->naziv) : null,
+                'vrsta' => $x->vrstaRadova ? ($x->vrstaRadova->sifra . ' - ' . $x->vrstaRadova->naziv) : null,
+                'pozicija' => $x->pozicijaRadova ? ($x->pozicijaRadova->sifra . ' - ' . $x->pozicijaRadova->naziv) : null,
+                'podpozicija' => $x->podpozicijaRadova ? $x->podpozicijaRadova->naziv : null,
+                'opis_radova' => $x->opis_radova,
+                'napomene' => $x->napomene,
+                'pocetak_ir' => $fmtDate($x->pocetak_ir),
+                'kraj_ir' => $fmtDate($x->kraj_ir),
+                'realni_pocetak' => $fmtDate($x->realni_pocetak),
+                'realni_kraj' => $fmtDate($x->realni_kraj),
+                'status_aktivnosti' => $x->status_aktivnosti,
+                'jedinica_mere' => $x->jedinica_mere,
+                'kolicina' => $x->kolicina !== null ? (string) $x->kolicina : null,
+                'planirana_vrednost_radova' => $x->planirana_vrednost_radova !== null ? (string) $x->planirana_vrednost_radova : null,
+            ];
+        };
+
+        $prevArr = $extract($previous);
+        $curArr = $extract($current);
+
+        $diffs = [];
+        foreach (array_keys($fields) as $k) {
+            $a = $prevArr[$k] ?? null;
+            $b = $curArr[$k] ?? null;
+            if ((string)($a ?? '') !== (string)($b ?? '')) {
+                $diffs[] = [
+                    'key' => $k,
+                    'label' => $fields[$k],
+                    'old' => $a,
+                    'new' => $b,
+                ];
+            }
+        }
+
+        return response()->json([
+            'ok' => true,
+            'previous' => [
+                'id' => $previous->id,
+                'verzija_br' => $previous->verzija_br,
+            ],
+            'current' => [
+                'id' => $current->id,
+                'verzija_br' => $current->verzija_br,
+            ],
+            'diffs' => $diffs,
+        ]);
     }
 
     /**
@@ -414,9 +525,13 @@ class DinamikaIzvodjenjaController extends Controller
                 'realni_kraj' => $stavka->realni_kraj,
                 'status_aktivnosti' => $stavka->status_aktivnosti,
                 'planirana_vrednost_radova' => $stavka->planirana_vrednost_radova,
+                'jedinica_mere' => $stavka->jedinica_mere,
+                'kolicina' => $stavka->kolicina,
                 'verzija_br' => $newVersion,
                 'status_verzije' => 'draft',
                 'tip_verzije' => 'manual',
+                'copied_from_id' => $stavka->id,
+                'is_changed' => false,
                 'created_at' => $now,
                 'updated_at' => $now,
             ];
