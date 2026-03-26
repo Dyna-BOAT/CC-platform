@@ -13,7 +13,6 @@ use Maatwebsite\Excel\Concerns\ToModel;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Str;
 
 class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
 {
@@ -43,6 +42,22 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
         $sifra_ugovaranja_present = isset($row['sifra_ugovaranja']) && trim((string)$row['sifra_ugovaranja']) !== '';
         $sifra_present = isset($row['sifra']) && trim((string)$row['sifra']) !== '';
 
+        // Normalize "sifra" consistently (Excel often contains trailing dots/spaces)
+        $sifraNormalized = $row['sifra'] ?? null;
+        if (is_string($sifraNormalized)) {
+            $sifraNormalized = trim($sifraNormalized);
+            $sifraNormalized = rtrim($sifraNormalized, ". \t\n\r");
+            $sifraNormalized = preg_replace('/\s+/', ' ', $sifraNormalized);
+            if ($sifraNormalized === '') $sifraNormalized = null;
+        }
+
+        // Normalize napomene (used as part of uniqueness alongside sifra)
+        $napomeneNormalized = $row['napomene'] ?? null;
+        if (is_string($napomeneNormalized)) {
+            $napomeneNormalized = trim(preg_replace('/\s+/', ' ', $napomeneNormalized));
+        }
+        $napomeneNormalized = $napomeneNormalized !== null ? (string) $napomeneNormalized : '';
+
         // If neither identifier present, nothing to import
         if (!$sifra_present && !$sifra_ugovaranja_present) return null;
 
@@ -70,7 +85,7 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
 
         // 1. Try Podpozicija first
         $podpozicija = PodpozicijaRadova::with('pozicija.vrsta.grupa')
-            ->where('sifra', $row['sifra'])
+            ->where('sifra', $sifraNormalized ?? ($row['sifra'] ?? null))
             ->first();
 
         if ($podpozicija) {
@@ -81,7 +96,7 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
         } else {
             // 2. Try Pozicija
             $pozicija = PozicijaRadova::with('vrsta.grupa')
-                ->where('sifra', $row['sifra'])
+                ->where('sifra', $sifraNormalized ?? ($row['sifra'] ?? null))
                 ->first();
 
             if ($pozicija) {
@@ -91,7 +106,7 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
             } else {
                 // 3. Try Vrsta
                 $vrsta = VrstaRadova::with('grupa')
-                    ->where('sifra', $row['sifra'])
+                    ->where('sifra', $sifraNormalized ?? ($row['sifra'] ?? null))
                     ->first();
 
                 if ($vrsta) {
@@ -99,7 +114,7 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
                     $grupa_id = $vrsta->grupa->id ?? null;
                 } else {
                     // 4. Try Grupa
-                    $grupa = GrupaRadova::where('sifra', $row['sifra'])->first();
+                    $grupa = GrupaRadova::where('sifra', $sifraNormalized ?? ($row['sifra'] ?? null))->first();
                     if ($grupa) {
                         $grupa_id = $grupa->id;
                     }
@@ -246,12 +261,13 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
             $prevVer = (int) ($this->extra['previous_verzija_br'] ?? 0);
             $curVer = (int) ($this->extra['verzija_br'] ?? 1);
             $projectId = (int) ($this->extra['project_id'] ?? 0);
-            $sifraKey = trim((string) ($row['sifra'] ?? ''));
+            $sifraKey = trim((string) ($sifraNormalized ?? ($row['sifra'] ?? '')));
 
             if ($projectId > 0 && $curVer > 1 && $prevVer > 0 && $sifraKey !== '' && Schema::hasColumn('dinamika_izvodjenjas', 'copied_from_id')) {
                 $prev = DinamikaIzvodjenja::where('project_id', $projectId)
                     ->where('verzija_br', $prevVer)
                     ->where('sifra', $sifraKey)
+                    ->whereRaw("TRIM(IFNULL(napomene, '')) = ?", [trim($napomeneNormalized)])
                     ->orderByDesc('id')
                     ->first();
 
@@ -266,7 +282,7 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
                         (string)($prev->pozicija_radova_id ?? '') === (string)($pozicija_id ?? '') &&
                         (string)($prev->podpozicija_radova_id ?? '') === (string)($podpozicija_id ?? '') &&
                         (string)($prev->opis_radova ?? '') === (string)($row['opis_aktivnosti'] ?? '') &&
-                        (string)($prev->napomene ?? '') === (string)($row['napomene'] ?? '') &&
+                        (string)trim((string)($prev->napomene ?? '')) === (string)trim($napomeneNormalized) &&
                         (string)($prev->pocetak_ir ?? '') === (string)($pocetak_ir ?? '') &&
                         (string)($prev->kraj_ir ?? '') === (string)($kraj_ir ?? '') &&
                         (string)($prev->realni_pocetak ?? '') === (string)($realni_pocetak ?? '') &&
@@ -302,7 +318,7 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
             'tender_id' => $this->extra['tender_id'] ?? null,
             'user_id' => $this->extra['user_id'] ?? null,
             'plan_ugovaranja_id' => $planUgovaranjaId,
-            'sifra' => $row['sifra'] ?? null,
+            'sifra' => $sifraNormalized ?? ($row['sifra'] ?? null),
             'sifra_ugovaranja' => $sifra_ugovaranja,
             'grupa_radova_id' => $grupa_id,
             'vrsta_radova_id' => $vrsta_id,
@@ -316,7 +332,7 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
             'potpisivanje_ugovora' => $potpisivanje_ugovora,  // Datum potpisivanja ugovora
             'realni_pocetak' => $realni_pocetak,  // Datum početka radova
             'realni_kraj' => $realni_kraj,  // Datum kraja radova
-            'napomene' => $row['napomene'] ?? null,
+            'napomene' => $napomeneNormalized !== '' ? $napomeneNormalized : null,
             'planirana_vrednost_radova' => $price,
             'vrednost_radova_izlazna_ponuda' => $izlaznaPrice ?? null,
             'verzija_br' => $this->extra['verzija_br'] ?? 1,

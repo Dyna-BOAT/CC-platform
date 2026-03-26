@@ -67,6 +67,7 @@
                 'Rukovodilac sektora za MEP',
                 'Plan i analiza',
                 'Istraživanje i razvoj',
+                'Menadžer gradilišne dokumentacije',
             ]))
                 <a href="{{ route('kategorije.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     <i class="bi bi-folder-gear"></i> Kategorije radova
