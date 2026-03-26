@@ -259,17 +259,22 @@
                     ? $item->odobrenaListaPonuda
                     : ($item->odobrena_lista_ponuda_id ? \App\Models\ListaPonuda::with('poslovniPartner')->find($item->odobrena_lista_ponuda_id) : null);
                 $odobrenaDoc = $item->relationLoaded('odobrenaPonuda') ? $item->odobrenaPonuda : null;
+                $odobrenaPlanFile = $item->relationLoaded('files')
+                    ? $item->files->where('type', 'odobrena_ponuda')->whereNotNull('google_file_id')->sortByDesc('id')->first()
+                    : null;
             @endphp
-            @if($odobrenaPonuda)
+            @if($odobrenaPonuda || $odobrenaDoc || $odobrenaPlanFile)
                 <div class="mt-2 small">
                     <span class="badge bg-success">Odobrena ponuda</span>
                     @php
                         $kooperantNaziv = $item->kooperant
                             ?? $odobrenaPonuda->poslovniPartner?->naziv
+                            ?? $odobrenaDoc?->ponuda?->poslovniPartner?->naziv
+                            ?? $odobrenaDoc?->ponuda?->naziv_ponudjaca
                             ?? $odobrenaPonuda->naziv_ponudjaca
                             ?? 'N/A';
-                        $kooperantId = $item->poslovni_partner_id ?? $odobrenaPonuda->poslovni_partner_id ?? null;
-                        $vred = $item->vrednost_radova ?? $odobrenaPonuda->vrednost_radova ?? null;
+                        $kooperantId = $item->poslovni_partner_id ?? $odobrenaPonuda->poslovni_partner_id ?? $odobrenaDoc?->ponuda?->poslovni_partner_id ?? null;
+                        $vred = $item->vrednost_radova ?? $odobrenaPonuda->vrednost_radova ?? $odobrenaDoc?->ponuda?->vrednost_radova ?? null;
                         $valuta = $item->valuta ?? null;
                     @endphp
                     {{ $kooperantNaziv }}
@@ -285,11 +290,6 @@
                     @if($odobrenaDoc?->saglasnost_google_file_id)
                         <a href="https://drive.google.com/file/d/{{ $odobrenaDoc->saglasnost_google_file_id }}/view" target="_blank" class="btn btn-sm btn-link p-0 ms-2">Saglasnost</a>
                     @endif
-                    @php
-                        $odobrenaPlanFile = $item->relationLoaded('files')
-                            ? $item->files->where('type', 'odobrena_ponuda')->whereNotNull('google_file_id')->sortByDesc('id')->first()
-                            : null;
-                    @endphp
                     @if($odobrenaPlanFile?->google_file_id)
                         <a href="https://drive.google.com/file/d/{{ $odobrenaPlanFile->google_file_id }}/view" target="_blank" class="btn btn-sm btn-link p-0 ms-2">Odobrena (upload na plan)</a>
                     @endif
