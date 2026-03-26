@@ -13,6 +13,7 @@ use Maatwebsite\Excel\Concerns\ToModel;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
 {
@@ -238,6 +239,50 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
             return null;
         }
 
+        // Copy-tracking (link to previous version item if possible)
+        $copiedFromId = null;
+        $isChanged = true;
+        try {
+            $prevVer = (int) ($this->extra['previous_verzija_br'] ?? 0);
+            $curVer = (int) ($this->extra['verzija_br'] ?? 1);
+            $projectId = (int) ($this->extra['project_id'] ?? 0);
+            $sifraKey = trim((string) ($row['sifra'] ?? ''));
+
+            if ($projectId > 0 && $curVer > 1 && $prevVer > 0 && $sifraKey !== '' && Schema::hasColumn('dinamika_izvodjenjas', 'copied_from_id')) {
+                $prev = DinamikaIzvodjenja::where('project_id', $projectId)
+                    ->where('verzija_br', $prevVer)
+                    ->where('sifra', $sifraKey)
+                    ->orderByDesc('id')
+                    ->first();
+
+                if ($prev) {
+                    $copiedFromId = $prev->id;
+
+                    // Compare key fields to decide "is_changed"
+                    $same =
+                        (string)($prev->sifra_ugovaranja ?? '') === (string)($sifra_ugovaranja ?? '') &&
+                        (string)($prev->grupa_radova_id ?? '') === (string)($grupa_id ?? '') &&
+                        (string)($prev->vrsta_radova_id ?? '') === (string)($vrsta_id ?? '') &&
+                        (string)($prev->pozicija_radova_id ?? '') === (string)($pozicija_id ?? '') &&
+                        (string)($prev->podpozicija_radova_id ?? '') === (string)($podpozicija_id ?? '') &&
+                        (string)($prev->opis_radova ?? '') === (string)($row['opis_aktivnosti'] ?? '') &&
+                        (string)($prev->napomene ?? '') === (string)($row['napomene'] ?? '') &&
+                        (string)($prev->pocetak_ir ?? '') === (string)($pocetak_ir ?? '') &&
+                        (string)($prev->kraj_ir ?? '') === (string)($kraj_ir ?? '') &&
+                        (string)($prev->realni_pocetak ?? '') === (string)($realni_pocetak ?? '') &&
+                        (string)($prev->realni_kraj ?? '') === (string)($realni_kraj ?? '') &&
+                        (string)($prev->status_aktivnosti ?? '') === (string)($row['status_aktivnosti'] ?? '') &&
+                        (string)($prev->jedinica_mere ?? '') === (string)($jedinica_mere ?? '') &&
+                        (string)($prev->kolicina ?? '') === (string)($kolicina ?? '') &&
+                        (string)($prev->planirana_vrednost_radova ?? '') === (string)($price ?? '');
+
+                    $isChanged = !$same;
+                }
+            }
+        } catch (\Throwable $e) {
+            // If anything fails, keep defaults (treat as "new/changed")
+        }
+
         $rawKolicina = $getCell($row, ['kolicina', 'količina', 'kol', 'quantity']);
         $kolicina = $rawKolicina !== null ? $rawKolicina : null;
 
@@ -276,6 +321,8 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
             'vrednost_radova_izlazna_ponuda' => $izlaznaPrice ?? null,
             'verzija_br' => $this->extra['verzija_br'] ?? 1,
             'tip_verzije' => 'import',
+            'copied_from_id' => Schema::hasColumn('dinamika_izvodjenjas', 'copied_from_id') ? $copiedFromId : null,
+            'is_changed' => Schema::hasColumn('dinamika_izvodjenjas', 'is_changed') ? (bool) $isChanged : null,
             'import_file_name' => $this->extra['import_file_name'] ?? null,
             'import_file_google_id' => $this->extra['import_file_google_id'] ?? null,
             'import_date' => $this->extra['import_date'] ?? null,

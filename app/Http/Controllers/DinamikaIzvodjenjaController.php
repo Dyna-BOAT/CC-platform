@@ -149,6 +149,7 @@ class DinamikaIzvodjenjaController extends Controller
                 'user_id' => Auth::id(),
                 'plan_ugovaranja_id' => $request->plan_ugovaranja_id ?? null,
                 'verzija_br' => $novaVerzija,
+                'previous_verzija_br' => $staraVerzija,
                 'import_file_name' => $fileName,
                 'import_file_google_id' => $fileId,
                 'import_date' => now(),
