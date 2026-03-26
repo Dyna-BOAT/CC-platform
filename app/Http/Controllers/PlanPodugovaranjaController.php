@@ -236,7 +236,13 @@ class PlanPodugovaranjaController extends Controller
             ->get();
         $odobrenaPonudaFiles = PlanUgovaranjaFile::where('type', 'odobrena_ponuda')
             ->whereIn('plan_ugovaranja_id', $planIds)
-            ->with(['plan:id,project_id,sifra_ugovaranja,grupa_radova_id,vrsta_radova_id,pozicija_radova_id', 'plan.grupaRadova', 'plan.vrstaRadova', 'plan.pozicijaRadova'])
+            ->with([
+                'plan:id,project_id,sifra_ugovaranja,grupa_radova_id,vrsta_radova_id,pozicija_radova_id,poslovni_partner_id,kooperant',
+                'plan.grupaRadova',
+                'plan.vrstaRadova',
+                'plan.pozicijaRadova',
+                'plan.poslovniPartner',
+            ])
             ->orderBy('id', 'desc')
             ->get();
         $ponudaFiles = PlanUgovaranjaFile::where('type', 'ponuda')

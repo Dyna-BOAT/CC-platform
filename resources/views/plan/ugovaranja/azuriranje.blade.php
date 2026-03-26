@@ -67,7 +67,18 @@
                                 <option value="">— Izaberite odobrenu ponudu —</option>
                                 @isset($odobrenaPonudaFiles)
                                     @foreach($odobrenaPonudaFiles as $of)
-                                        <option value="{{ $of->id }}" data-plan-id="{{ $of->plan_ugovaranja_id }}">{{ optional($of->plan)->sifra_ugovaranja ?? 'Plan #'.$of->plan_ugovaranja_id }} — {{ $of->filename ? basename($of->filename) : 'Dokument #'.$of->id }}</option>
+                                        @php
+                                            $ofPartnerId = optional($of->plan)->poslovni_partner_id;
+                                            $ofPartnerName = optional(optional($of->plan)->poslovniPartner)->naziv ?? optional($of->plan)->kooperant;
+                                        @endphp
+                                        <option
+                                            value="{{ $of->id }}"
+                                            data-plan-id="{{ $of->plan_ugovaranja_id }}"
+                                            data-partner-id="{{ $ofPartnerId ?? '' }}"
+                                            data-partner-name="{{ e((string) ($ofPartnerName ?? '')) }}"
+                                        >
+                                            {{ optional($of->plan)->sifra_ugovaranja ?? 'Plan #'.$of->plan_ugovaranja_id }} — {{ $of->filename ? basename($of->filename) : 'Dokument #'.$of->id }}
+                                        </option>
                                     @endforeach
                                 @endisset
                             </select>
@@ -264,6 +275,30 @@ document.addEventListener('DOMContentLoaded', function(){
         fillFromPlan();
     }
 
+    // Fallback autofill from selected approved-offer file (when plan has no partner set)
+    const odobrenaSelectAuto = document.getElementById('odobrena_ponuda_file_id');
+    function fillKooperantFromOdobrena() {
+        if (!odobrenaSelectAuto) return;
+        const opt = odobrenaSelectAuto.options[odobrenaSelectAuto.selectedIndex];
+        if (!opt) return;
+        const partnerId = opt.getAttribute('data-partner-id') || '';
+        const partnerName = opt.getAttribute('data-partner-name') || '';
+        const supEl = document.getElementById('supplier_id');
+        const kooperantInput = document.getElementById('kooperant_search');
+
+        if (supEl && (!supEl.value || supEl.dataset.autofilled === '1') && partnerId) {
+            supEl.value = partnerId;
+            supEl.dataset.autofilled = '1';
+        }
+        if (kooperantInput && (!kooperantInput.value || kooperantInput.dataset.autofilled === '1') && partnerName) {
+            kooperantInput.value = partnerName;
+            kooperantInput.dataset.autofilled = '1';
+        }
+    }
+    if (odobrenaSelectAuto) {
+        odobrenaSelectAuto.addEventListener('change', fillKooperantFromOdobrena);
+    }
+
     // 1) Odobrena ponuda — izbor dokumenta i čuvanje veze sa stavkama dinamike
     document.querySelectorAll('.btn-select-odobrena').forEach(function(b){
         b.addEventListener('click', function(){
@@ -389,6 +424,7 @@ document.addEventListener('DOMContentLoaded', function(){
             const firstMatch = opts.find((o, i) => i > 0 && !o.hidden);
             odobrenaSelect.value = firstMatch ? firstMatch.value : '';
         }
+        fillKooperantFromOdobrena();
     }
     if (planSelect) planSelect.addEventListener('change', filterOdobrenaOptions);
     filterOdobrenaOptions();
