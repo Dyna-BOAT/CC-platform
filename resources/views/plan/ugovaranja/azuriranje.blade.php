@@ -52,6 +52,7 @@
                                             data-uslovi="{{ e((string) ($ps->dinamika_placanja ?? '')) }}"
                                             data-napomene="{{ e((string) ($ps->napomene ?? '')) }}"
                                             data-partner-id="{{ $ps->poslovni_partner_id ?? '' }}"
+                                            data-partner-name="{{ e((string) (optional($ps->poslovniPartner)->naziv ?? $ps->kooperant ?? '')) }}"
                                         >
                                             {{ $ps->sifra_ugovaranja ?? $ps->id }} — {{ implode(' / ', $kategorije) ?: 'Plan #' . $ps->id }}
                                         </option>
@@ -224,6 +225,7 @@ document.addEventListener('DOMContentLoaded', function(){
         const uslovi = opt.getAttribute('data-uslovi') || '';
         const napomene = opt.getAttribute('data-napomene') || '';
         const partnerId = opt.getAttribute('data-partner-id') || '';
+        const partnerName = opt.getAttribute('data-partner-name') || '';
 
         const vrednostEl = document.getElementById('ugovor_vrednost');
         const valutaEl = document.getElementById('ugovor_valuta');
@@ -232,6 +234,7 @@ document.addEventListener('DOMContentLoaded', function(){
         const usloviEl = document.getElementById('ugovor_uslovi');
         const napEl = document.getElementById('ugovor_napomene');
         const supEl = document.getElementById('supplier_id');
+        const kooperantInput = document.getElementById('kooperant_search');
 
         if (vrednostEl && (vrednostEl.value === '' || vrednostEl.dataset.autofilled === '1')) {
             vrednostEl.value = vrednost;
@@ -250,6 +253,10 @@ document.addEventListener('DOMContentLoaded', function(){
         if (supEl && (!supEl.value || supEl.dataset.autofilled === '1') && partnerId) {
             supEl.value = partnerId;
             supEl.dataset.autofilled = '1';
+        }
+        if (kooperantInput && (!kooperantInput.value || kooperantInput.dataset.autofilled === '1') && partnerName) {
+            kooperantInput.value = partnerName;
+            kooperantInput.dataset.autofilled = '1';
         }
     }
     if (planSelect) {

@@ -230,7 +230,7 @@ class PlanPodugovaranjaController extends Controller
                             ->whereNotNull('google_file_id');
                     });
             })
-            ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova'])
+            ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'poslovniPartner'])
             ->orderBy('sifra_ugovaranja')
             ->orderBy('id')
             ->get();
