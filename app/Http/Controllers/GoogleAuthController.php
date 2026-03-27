@@ -231,12 +231,29 @@ class GoogleAuthController extends Controller
             abort(400, 'No file provided for upload.');
         }
 
+        if (!method_exists($uploadedFile, 'isValid') || !$uploadedFile->isValid()) {
+            abort(400, 'Upload fajl nije validan.');
+        }
+
         if (!$fileName) {
             $fileName = $uploadedFile->getClientOriginalName();
         }
+        if (!is_string($fileName) || trim($fileName) === '') {
+            $fileName = 'upload_' . now()->format('Ymd_His');
+        }
 
         $mimeType = $uploadedFile->getMimeType();
-        $content = file_get_contents($uploadedFile->getRealPath());
+        $readPath = $uploadedFile->getPathname();
+        if (!$readPath || !is_readable($readPath)) {
+            $readPath = $uploadedFile->getRealPath();
+        }
+        if (!$readPath || !is_readable($readPath)) {
+            abort(400, 'Upload fajl nije dostupan za čitanje. Probajte ponovo.');
+        }
+        $content = file_get_contents($readPath);
+        if ($content === false) {
+            abort(400, 'Ne mogu da pročitam sadržaj upload fajla.');
+        }
 
         $fileMetadata = new \Google\Service\Drive\DriveFile([
             'name' => $fileName,
@@ -414,6 +431,10 @@ class GoogleAuthController extends Controller
 
     public function uploadForm(Project $project, Request $request)
     {
+        if (!$request->hasFile('file')) {
+            return redirect()->back()->with('error', 'Nije izabran fajl za upload.');
+        }
+
         // Support single and multiple file uploads.
         // - single: input name="file"
         // - multiple: input name="file[]" (Laravel gives array)
