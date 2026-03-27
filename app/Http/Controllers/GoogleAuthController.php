@@ -257,6 +257,14 @@ class GoogleAuthController extends Controller
         if (!is_string($fileName) || trim($fileName) === '') {
             $fileName = 'upload_' . now()->format('Ymd_His');
         }
+        $fileName = trim(preg_replace('/\s+/', ' ', $fileName));
+        $ext = pathinfo($fileName, PATHINFO_EXTENSION) ?: $uploadedFile->getClientOriginalExtension();
+        $base = pathinfo($fileName, PATHINFO_FILENAME);
+        $safeBase = (string) Str::of($base)->ascii()->replaceMatches('/[^A-Za-z0-9\-_\. ]+/', '')->trim();
+        if ($safeBase === '') {
+            $safeBase = 'upload_' . now()->format('Ymd_His');
+        }
+        $fileName = $ext ? ($safeBase . '.' . $ext) : $safeBase;
 
         $mimeType = $uploadedFile->getMimeType();
         $readPath = $uploadedFile->getPathname();
