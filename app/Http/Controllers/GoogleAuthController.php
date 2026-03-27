@@ -223,8 +223,24 @@ class GoogleAuthController extends Controller
             $parents[] = $folderId;
         }
 
-        if (!$uploadedFile && $request && $request->hasFile('file')) {
-            $uploadedFile = $request->file('file');
+        if (!$uploadedFile && $request) {
+            if ($request->hasFile('file')) {
+                $uploadedFile = $request->file('file');
+            } else {
+                foreach ($request->allFiles() as $maybe) {
+                    if (is_array($maybe)) {
+                        foreach ($maybe as $m) {
+                            if ($m) {
+                                $uploadedFile = $m;
+                                break 2;
+                            }
+                        }
+                    } elseif ($maybe) {
+                        $uploadedFile = $maybe;
+                        break;
+                    }
+                }
+            }
         }
 
         if (!$uploadedFile) {
@@ -431,16 +447,34 @@ class GoogleAuthController extends Controller
 
     public function uploadForm(Project $project, Request $request)
     {
-        if (!$request->hasFile('file')) {
-            return redirect()->back()->with('error', 'Nije izabran fajl za upload.');
-        }
-
         // Support single and multiple file uploads.
         // - single: input name="file"
         // - multiple: input name="file[]" (Laravel gives array)
         $files = $request->file('file');
         if ($files && !is_array($files)) {
             $files = [$files];
+        }
+        if (!is_array($files) || count($files) === 0) {
+            // Fallback: accept any uploaded input key (some forms use dynamic names).
+            $files = [];
+            foreach ($request->allFiles() as $maybe) {
+                if (is_array($maybe)) {
+                    foreach ($maybe as $m) {
+                        if ($m) $files[] = $m;
+                    }
+                } elseif ($maybe) {
+                    $files[] = $maybe;
+                }
+            }
+        }
+        if (count($files) === 0) {
+            \Log::warning('Google uploadForm: no files detected', [
+                'project_id' => $project->id,
+                'has_file_file' => $request->hasFile('file'),
+                'all_file_keys' => array_keys($request->allFiles()),
+                'content_type' => $request->header('Content-Type'),
+            ]);
+            return redirect()->back()->with('error', 'Nije izabran fajl za upload.');
         }
 
         $results = [];
