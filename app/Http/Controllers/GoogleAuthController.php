@@ -485,22 +485,43 @@ class GoogleAuthController extends Controller
             return redirect()->back()->with('error', 'Nije izabran fajl za upload.');
         }
 
-        // Some browsers/forms can submit placeholder empty entries for file[].
-        // Keep only real uploaded files and ignore empty/invalid placeholders.
-        $files = array_values(array_filter($files, function ($f) {
-            return $f instanceof \Illuminate\Http\UploadedFile
-                && $f->getError() === UPLOAD_ERR_OK
-                && $f->isValid()
-                && (int) $f->getSize() > 0;
-        }));
+        $uploadErrors = [];
+        $validFiles = [];
+        foreach ($files as $f) {
+            if (!($f instanceof \Illuminate\Http\UploadedFile)) {
+                continue;
+            }
+            $err = (int) $f->getError();
+            if ($err !== UPLOAD_ERR_OK || !$f->isValid() || (int) $f->getSize() <= 0) {
+                $uploadErrors[] = $err;
+                continue;
+            }
+            $validFiles[] = $f;
+        }
+        $files = array_values($validFiles);
 
         if (count($files) === 0) {
+            $errorText = null;
+            if (!empty($uploadErrors)) {
+                $first = $uploadErrors[0];
+                $map = [
+                    UPLOAD_ERR_INI_SIZE => 'Fajl je veći od dozvoljenog limita servera (upload_max_filesize).',
+                    UPLOAD_ERR_FORM_SIZE => 'Fajl je veći od dozvoljenog limita forme.',
+                    UPLOAD_ERR_PARTIAL => 'Fajl je samo delimično uploadovan. Probajte ponovo.',
+                    UPLOAD_ERR_NO_FILE => 'Nije izabran fajl za upload.',
+                    UPLOAD_ERR_NO_TMP_DIR => 'Nedostaje privremeni folder na serveru.',
+                    UPLOAD_ERR_CANT_WRITE => 'Server ne može da upiše fajl na disk.',
+                    UPLOAD_ERR_EXTENSION => 'PHP ekstenzija je prekinula upload fajla.',
+                ];
+                $errorText = $map[$first] ?? ('Upload nije uspeo (kod: ' . $first . ').');
+            }
             \Log::warning('Google uploadForm: only empty/invalid file placeholders received', [
                 'project_id' => $project->id,
                 'all_file_keys' => array_keys($request->allFiles()),
                 'content_type' => $request->header('Content-Type'),
+                'upload_errors' => $uploadErrors,
             ]);
-            return redirect()->back()->with('error', 'Nije izabran validan fajl za upload.');
+            return redirect()->back()->with('error', $errorText ?: 'Nije izabran validan fajl za upload.');
         }
 
         $results = [];

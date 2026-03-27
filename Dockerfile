@@ -32,6 +32,17 @@ RUN set -eux; \
 
 WORKDIR /var/www/html
 
+# PHP upload limits (1G)
+RUN set -eux; \
+    { \
+      echo "upload_max_filesize=1G"; \
+      echo "post_max_size=1G"; \
+      echo "memory_limit=1G"; \
+      echo "max_file_uploads=50"; \
+      echo "max_execution_time=600"; \
+      echo "max_input_time=600"; \
+    } > /usr/local/etc/php/conf.d/uploads.ini
+
 # Composer
 COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 
