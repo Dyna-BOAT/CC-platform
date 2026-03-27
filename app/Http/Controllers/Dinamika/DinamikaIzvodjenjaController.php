@@ -42,6 +42,11 @@ class DinamikaIzvodjenjaController extends Controller
         ]);
     }
 
+    private function canSetPin()
+    {
+        return auth()->user()->hasAnyRole(['admin', 'superadmin', 'Koordinator projekta', 'Project Manager']);
+    }
+
     /**
      * Display manage view for dinamika for a given project and version
      */
@@ -51,6 +56,7 @@ class DinamikaIzvodjenjaController extends Controller
 
         $canEdit = $this->canEdit();
         $canView = $this->canView();
+        $canSetPin = $this->canSetPin();
 
         // Available versions for this project
         $versions = DinamikaIzvodjenja::where('project_id', $projectId)
@@ -106,6 +112,14 @@ class DinamikaIzvodjenjaController extends Controller
         $vrste = VrstaRadova::orderBy('sifra')->get();
         $pozicije = PozicijaRadova::orderBy('sifra')->get();
         $podpozicije = PodpozicijaRadova::orderBy('naziv')->get();
+        $planFiles = collect(Storage::disk('public')->files("dinamika-planovi/{$projectId}"))
+            ->map(function ($path) {
+                return [
+                    'name' => basename($path),
+                    'url' => Storage::disk('public')->url($path),
+                ];
+            })
+            ->values();
 
         if ($verzija > 0) {
             $dinamikaQuery = DinamikaIzvodjenja::where('project_id', $projectId)
@@ -151,7 +165,7 @@ class DinamikaIzvodjenjaController extends Controller
 
         return view('dinamika.panel.manage', compact(
             'project', 'versions', 'verzija', 'latestVersion', 'versionInfo', 'dinamikaStavke', 'canEdit', 'isDraft',
-            'grupe', 'vrste', 'pozicije', 'podpozicije',
+            'grupe', 'vrste', 'pozicije', 'podpozicije', 'planFiles', 'canSetPin',
             'filterGrupa', 'filterVrsta', 'filterPlanOd', 'filterPlanDo'
         ));
     }
@@ -970,6 +984,33 @@ class DinamikaIzvodjenjaController extends Controller
         $url = Storage::disk('public')->url($path);
 
         return back()->with('success', "Plan je uspešno dodat. Link: {$url}");
+    }
+
+    public function savePin(Request $request, $projectId, $dinamikaId)
+    {
+        if (!$this->canSetPin()) {
+            abort(403, 'Nemate dozvolu za postavljanje pina.');
+        }
+
+        $request->validate([
+            'lokacija_na_objektu_slika' => 'required|string|max:1024',
+            'lokacija_pin_x' => 'required|numeric|min:0|max:100',
+            'lokacija_pin_y' => 'required|numeric|min:0|max:100',
+        ]);
+
+        $dinamika = DinamikaIzvodjenja::where('project_id', $projectId)
+            ->where('id', $dinamikaId)
+            ->firstOrFail();
+
+        $dinamika->update([
+            'lokacija_na_objektu_slika' => $request->lokacija_na_objektu_slika,
+            'lokacija_pin_x' => $request->lokacija_pin_x,
+            'lokacija_pin_y' => $request->lokacija_pin_y,
+            'is_changed' => true,
+            'updated_by' => auth()->id(),
+        ]);
+
+        return response()->json(['ok' => true]);
     }
 
     /**

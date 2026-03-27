@@ -168,5 +168,5 @@
                class="form-control localized-number"
                id="{{ $stavka_id }}planirana_vrednost_radova"
                name="planirana_vrednost_radova">
-    </div> -->
+    </div>
 

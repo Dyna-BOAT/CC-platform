@@ -317,9 +317,16 @@
                             </td>
                             <td class="text-center">
                                 @if(!empty($stavka->lokacija_na_objektu_slika))
-                                    <a href="{{ $stavka->lokacija_na_objektu_slika }}" target="_blank" class="btn btn-sm btn-outline-primary">
-                                        Otvori
-                                    </a>
+                                    <button type="button"
+                                        class="btn btn-sm btn-outline-primary js-open-plan-modal"
+                                        data-stavka-id="{{ $stavka->id }}"
+                                        data-plan-url="{{ $stavka->lokacija_na_objektu_slika }}"
+                                        data-pin-x="{{ $stavka->lokacija_pin_x }}"
+                                        data-pin-y="{{ $stavka->lokacija_pin_y }}"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#planLokacijeModal">
+                                        Vidi
+                                    </button>
                                 @else
                                     <span class="text-muted">-</span>
                                 @endif
@@ -478,24 +485,19 @@
                                     </div>
 
                                     <div class="col-md-12">
-                                        <label for="{{ $stavka_id }}lokacija_na_objektu_slika" class="form-label">Lokacija na objektu - slika/planski link</label>
-                                        <input type="text"
-                                            class="form-control"
+                                        <label for="{{ $stavka_id }}lokacija_na_objektu_slika" class="form-label">Plan lokacije</label>
+                                        <select class="form-select"
                                             id="{{ $stavka_id }}lokacija_na_objektu_slika"
                                             name="lokacija_na_objektu_slika">
+                                            <option value="">Izaberi plan...</option>
+                                            @foreach($planFiles as $pf)
+                                                <option value="{{ $pf['url'] }}">{{ $pf['name'] }}</option>
+                                            @endforeach
+                                        </select>
                                         <div class="form-text">
-                                            Ako nemaš link, dodaj fajl na strani
+                                            Ako plan nije na listi, dodaj ga na strani
                                             <a href="{{ route('dinamika.plan-files', ['project' => $project->id]) }}" target="_blank">Planovi objekta (PDF/JPG)</a>.
                                         </div>
-                                    </div>
-
-                                    <div class="col-md-12">
-                                        <label for="{{ $stavka_id }}lokacija_plan_file" class="form-label">Upload plana (PDF/JPG/PNG, opciono)</label>
-                                        <input type="file"
-                                            class="form-control"
-                                            id="{{ $stavka_id }}lokacija_plan_file"
-                                            name="lokacija_plan_file"
-                                            accept=".pdf,.jpg,.jpeg,.png">
                                     </div>
 
                                     <div class="col-md-6">
@@ -583,6 +585,35 @@
                 @endif
             </div>
             @endif
+        </div>
+    </div>
+</div>
+
+<!-- Plan location modal -->
+<div class="modal fade" id="planLokacijeModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-fullscreen">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Plan lokacije</h5>
+                <div class="d-flex gap-2 ms-auto me-2">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="planZoomOut">-</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="planZoomIn">+</button>
+                    @if($canSetPin)
+                        <button type="button" class="btn btn-sm btn-primary" id="planSavePinBtn">Sačuvaj pin</button>
+                    @endif
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-2">
+                <div id="planModalAlert" class="small text-muted mb-2"></div>
+                <div id="planImageWrap" style="position:relative; width:100%; height:calc(100vh - 120px); overflow:auto; background:#f8f9fa; text-align:center;">
+                    <div id="planZoomLayer" style="position:relative; transform-origin: top left; display:inline-block;">
+                        <img id="planPreviewImage" src="" alt="Plan" style="max-width:none; display:none; user-select:none;">
+                        <iframe id="planPreviewPdf" src="" style="width:90vw; height:80vh; border:0; display:none;"></iframe>
+                        <div id="planPinMarker" style="position:absolute; width:18px; height:18px; border-radius:50%; background:#dc3545; border:2px solid #fff; transform:translate(-50%,-50%); display:none; pointer-events:none;"></div>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 </div>
@@ -678,6 +709,7 @@
     // Global data for dynamic selects (available to functions outside DOMContentLoaded)
     const VRSTE_DATA = {!! json_encode($vrste->map(function($v) { return ['id' => $v->id, 'grupa_radova_id' => $v->grupa_radova_id, 'sifra' => $v->sifra, 'naziv' => $v->naziv]; })) !!};
     const POZICIJE_DATA = {!! json_encode($pozicije->map(function($p) { return ['id' => $p->id, 'vrsta_radova_id' => $p->vrsta_radova_id, 'sifra' => $p->sifra, 'naziv' => $p->naziv]; })) !!};
+    const CAN_SET_PIN = {!! json_encode($canSetPin) !!};
 
     document.addEventListener('DOMContentLoaded', function() {
         // format any localized-number inputs that have initial numeric values
@@ -808,6 +840,13 @@
                 loadDinamikaDiff(projectId, stavkaId);
             });
         });
+
+        // Bind plan modal buttons
+        document.querySelectorAll('.js-open-plan-modal').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                openPlanModal(btn);
+            });
+        });
     });
 
     document.getElementById('verzijaSelect').addEventListener('change', function() {
@@ -820,6 +859,68 @@
         if (confirm('Da li želite da kreirate verziju 1 dinamike izvođenja?')) {
             window.location.href = '{{ route("dinamika.manage", $project->id) }}?verzija=1&create=true';
         }
+    }
+
+    let currentPlanZoom = 1;
+    let currentPlanStavkaId = null;
+    let currentPlanUrl = '';
+    let currentPinX = null;
+    let currentPinY = null;
+
+    function openPlanModal(btn) {
+        const planUrl = btn.getAttribute('data-plan-url') || '';
+        const stavkaId = btn.getAttribute('data-stavka-id') || '';
+        const pinX = btn.getAttribute('data-pin-x');
+        const pinY = btn.getAttribute('data-pin-y');
+        const img = document.getElementById('planPreviewImage');
+        const pdf = document.getElementById('planPreviewPdf');
+        const marker = document.getElementById('planPinMarker');
+        const alert = document.getElementById('planModalAlert');
+        const zoomLayer = document.getElementById('planZoomLayer');
+
+        currentPlanZoom = 1;
+        zoomLayer.style.transform = 'scale(1)';
+        currentPlanStavkaId = stavkaId;
+        currentPlanUrl = planUrl;
+        currentPinX = (pinX !== null && pinX !== '') ? parseFloat(pinX) : null;
+        currentPinY = (pinY !== null && pinY !== '') ? parseFloat(pinY) : null;
+
+        const lower = planUrl.toLowerCase();
+        const isPdf = lower.endsWith('.pdf');
+
+        img.style.display = isPdf ? 'none' : 'block';
+        pdf.style.display = isPdf ? 'block' : 'none';
+        marker.style.display = 'none';
+        alert.textContent = '';
+
+        if (isPdf) {
+            pdf.src = planUrl;
+            alert.textContent = CAN_SET_PIN ? 'PDF prikaz: pin postavljanje je podrzano samo na slikama (JPG/PNG).' : '';
+            return;
+        }
+
+        img.src = planUrl;
+        img.onload = function() {
+            placePinMarker(currentPinX, currentPinY);
+            alert.textContent = CAN_SET_PIN ? 'Klikni na sliku da postaviš pin. Zatim Sačuvaj pin.' : '';
+        };
+    }
+
+    function placePinMarker(x, y) {
+        const marker = document.getElementById('planPinMarker');
+        if (x === null || y === null || isNaN(x) || isNaN(y)) {
+            marker.style.display = 'none';
+            return;
+        }
+        marker.style.left = x + '%';
+        marker.style.top = y + '%';
+        marker.style.display = 'block';
+    }
+
+    function updatePlanZoom(nextZoom) {
+        const zoomLayer = document.getElementById('planZoomLayer');
+        currentPlanZoom = Math.max(0.4, Math.min(3, nextZoom));
+        zoomLayer.style.transform = 'scale(' + currentPlanZoom + ')';
     }
 
     // Filter "vrsta" options by selected grupa
@@ -980,7 +1081,17 @@
             const opisEl = findField('opis_radova'); if (opisEl) opisEl.value = data?.opis_radova ?? '';
             const napomeneEl = findField('napomene'); if (napomeneEl) napomeneEl.value = data?.napomene ?? '';
             const lokOpisEl = findField('lokacija_na_objektu_opis'); if (lokOpisEl) lokOpisEl.value = data?.lokacija_na_objektu_opis ?? '';
-            const lokSlikaEl = findField('lokacija_na_objektu_slika'); if (lokSlikaEl) lokSlikaEl.value = data?.lokacija_na_objektu_slika ?? '';
+            const lokSlikaEl = findField('lokacija_na_objektu_slika');
+            if (lokSlikaEl) {
+                const wantedUrl = data?.lokacija_na_objektu_slika ?? '';
+                if (wantedUrl && !Array.from(lokSlikaEl.options).some(o => o.value === wantedUrl)) {
+                    const opt = document.createElement('option');
+                    opt.value = wantedUrl;
+                    opt.text = 'Trenutni plan (postojeći link)';
+                    lokSlikaEl.appendChild(opt);
+                }
+                lokSlikaEl.value = wantedUrl;
+            }
             const lokPinXEl = findField('lokacija_pin_x'); if (lokPinXEl) lokPinXEl.value = data?.lokacija_pin_x ?? '';
             const lokPinYEl = findField('lokacija_pin_y'); if (lokPinYEl) lokPinYEl.value = data?.lokacija_pin_y ?? '';
             const realniPocEl = findField('realni_pocetak'); if (realniPocEl) realniPocEl.value = formatDate(data?.realni_pocetak);
@@ -1159,6 +1270,63 @@
             .replaceAll('"', '&quot;')
             .replaceAll("'", '&#039;');
     }
+
+    document.getElementById('planZoomIn')?.addEventListener('click', function() {
+        updatePlanZoom(currentPlanZoom + 0.2);
+    });
+    document.getElementById('planZoomOut')?.addEventListener('click', function() {
+        updatePlanZoom(currentPlanZoom - 0.2);
+    });
+
+    document.getElementById('planPreviewImage')?.addEventListener('click', function(e) {
+        if (!CAN_SET_PIN) return;
+        const rect = e.target.getBoundingClientRect();
+        const x = ((e.clientX - rect.left) / rect.width) * 100;
+        const y = ((e.clientY - rect.top) / rect.height) * 100;
+        currentPinX = Math.max(0, Math.min(100, x));
+        currentPinY = Math.max(0, Math.min(100, y));
+        placePinMarker(currentPinX, currentPinY);
+    });
+
+    document.getElementById('planSavePinBtn')?.addEventListener('click', async function() {
+        if (!CAN_SET_PIN) return;
+        const alert = document.getElementById('planModalAlert');
+        if (!currentPlanStavkaId || !currentPlanUrl || currentPinX === null || currentPinY === null) {
+            alert.textContent = 'Izaberi lokaciju kliktom na sliku pa sačuvaj.';
+            return;
+        }
+
+        try {
+            const urlTpl = @json(route('dinamika.save-pin', ['project' => $project->id, 'dinamika' => 'DIN_ID']));
+            const url = urlTpl.replace('DIN_ID', String(currentPlanStavkaId));
+            const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+            const res = await fetch(url, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': token
+                },
+                body: JSON.stringify({
+                    lokacija_na_objektu_slika: currentPlanUrl,
+                    lokacija_pin_x: Number(currentPinX.toFixed(4)),
+                    lokacija_pin_y: Number(currentPinY.toFixed(4))
+                })
+            });
+            if (!res.ok) {
+                alert.textContent = 'Greška pri čuvanju pina.';
+                return;
+            }
+            alert.textContent = 'Pin je sačuvan.';
+            const btn = document.querySelector(`.js-open-plan-modal[data-stavka-id="${currentPlanStavkaId}"]`);
+            if (btn) {
+                btn.setAttribute('data-pin-x', String(currentPinX.toFixed(4)));
+                btn.setAttribute('data-pin-y', String(currentPinY.toFixed(4)));
+            }
+        } catch (e) {
+            alert.textContent = 'Greška pri čuvanju pina.';
+        }
+    });
 </script>
 @endpush
 

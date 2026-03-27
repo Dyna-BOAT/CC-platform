@@ -449,6 +449,8 @@ Route::middleware('auth')->group(function () {
         Route::delete('/project/{project}/stavka/{dinamika}', [DinamikaDinamikaIzvodjenjaController::class, 'destroy'])->name('dinamika.destroy');
         Route::get('/project/{project}/stavka/{dinamika}/diff', [DinamikaDinamikaIzvodjenjaController::class, 'diff'])
             ->name('dinamika.diff');
+        Route::post('/project/{project}/stavka/{dinamika}/pin', [DinamikaDinamikaIzvodjenjaController::class, 'savePin'])
+            ->name('dinamika.save-pin');
         Route::post('/project/{project}/new-version', [DinamikaDinamikaIzvodjenjaController::class, 'createNewVersion'])->name('dinamika.createVersion');
         Route::post('/project/{project}/confirm-version/{verzija}', [DinamikaDinamikaIzvodjenjaController::class, 'confirmVersion'])->name('dinamika.confirmVersion');
         Route::get('/project/{project}/export/{verzija}', [DinamikaDinamikaIzvodjenjaController::class, 'export'])->name('dinamika.export');
