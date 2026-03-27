@@ -477,6 +477,24 @@ class GoogleAuthController extends Controller
             return redirect()->back()->with('error', 'Nije izabran fajl za upload.');
         }
 
+        // Some browsers/forms can submit placeholder empty entries for file[].
+        // Keep only real uploaded files and ignore empty/invalid placeholders.
+        $files = array_values(array_filter($files, function ($f) {
+            return $f instanceof \Illuminate\Http\UploadedFile
+                && $f->getError() === UPLOAD_ERR_OK
+                && $f->isValid()
+                && (int) $f->getSize() > 0;
+        }));
+
+        if (count($files) === 0) {
+            \Log::warning('Google uploadForm: only empty/invalid file placeholders received', [
+                'project_id' => $project->id,
+                'all_file_keys' => array_keys($request->allFiles()),
+                'content_type' => $request->header('Content-Type'),
+            ]);
+            return redirect()->back()->with('error', 'Nije izabran validan fajl za upload.');
+        }
+
         $results = [];
         if (is_array($files) && count($files) > 0) {
             foreach ($files as $f) {
