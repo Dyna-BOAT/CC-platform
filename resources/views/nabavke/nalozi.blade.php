@@ -233,7 +233,7 @@
                 </div>
                 <!-- Racun modal -->
                 <div class="modal fade" id="racunModal{{ $row->id }}" tabindex="-1" aria-hidden="true">
-                    <div class="modal-dialog">
+                    <div class="modal-dialog modal-xl">
                         <div class="modal-content">
                             <div class="modal-header">
                                 <h5 class="modal-title">Dodaj račun za nalog {{ $row->nalog }}</h5>
@@ -280,7 +280,7 @@
 
                 <!-- Otpremnica modal -->
                 <div class="modal fade" id="otpremnicaModal{{ $row->id }}" tabindex="-1" aria-hidden="true">
-                    <div class="modal-dialog modal-lg">
+                    <div class="modal-dialog modal-xl">
                         <div class="modal-content">
                             <div class="modal-header">
                                 <h5 class="modal-title">Otpremnica za nalog {{ $row->nalog }}</h5>
