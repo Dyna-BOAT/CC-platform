@@ -120,12 +120,22 @@ class ProjectController extends Controller
         $query = Project::with('communicationPlan');
         // dd($query);
 
-        // Ako korisnik NIJE admin/superadmin/izvrsni direktor/tehnički direktor -> filter po communicationPlan
+        // Pravilo: Project Manager i Menadžer gradilišne dokumentacije vide samo projekte gde su u matrici komunikacije
+        // (čak i ako imaju još neku ulogu), osim admin/superadmin.
+        $restrictedToMatrixRoles = [
+            'Project Manager',
+            'Menadžer gradilišne dokumentacije',
+            'Menadzer gradilisne dokumentacije',
+            'Menadyer gradilisne dokumentacije',
+            'Menadžer projekta',
+            'Menadzer projekta',
+        ];
+
         // Lista uloga koje vide SVE projekte:
         $rolesWithFullAccess = ['admin', 'superadmin', 'izvrsni direktor', 'tehnicki direktor', 'direktor', 'Direktor', 'Istraživanje i razvoj'];
-        
-        if (!$user->hasAnyRole($rolesWithFullAccess)) {
-            // Ostali korisnici vide samo projekte gde su u matrici komunikacije
+
+        $forceMatrixOnly = $user && $user->hasAnyRole($restrictedToMatrixRoles) && ! $user->hasAnyRole(['admin', 'superadmin']);
+        if ($forceMatrixOnly || ($user && ! $user->hasAnyRole($rolesWithFullAccess))) {
             // Proveravamo i user_id (za interne korisnike) i email (za eksterne)
             $query->whereHas('communicationPlan', function ($q) use ($user) {
                 $q->where('user_id', $user->id)
