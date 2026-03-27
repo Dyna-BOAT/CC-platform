@@ -253,7 +253,7 @@
                             <th>Pozicija radova</th>
                             <th>Podpozicija</th>
                             <th>Opis radova</th>
-                            <th>Napomene</th>
+                            <th>Napomena</th>
                             <th>Lokacija na objektu</th>
                             <th>Početak IR</th>
                             <th>Kraj IR</th>

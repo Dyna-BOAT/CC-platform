@@ -72,7 +72,7 @@
     </div>
 
     <div class="col-12">
-        <label for="{{ $stavka_id }}napomene" class="form-label">Napomene</label>
+        <label for="{{ $stavka_id }}napomene" class="form-label">Napomena</label>
         <textarea class="form-control" 
                   id="{{ $stavka_id }}napomene" 
                   name="napomene" 
