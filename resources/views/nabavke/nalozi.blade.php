@@ -47,18 +47,8 @@
                         <div>{{ $row->dokument }}</div>
 
                         @if(($row->racuni?->count() ?? 0) > 0)
-                            <div class="mt-2 small">
-                                <div class="fw-semibold">Računi</div>
-                                <ul class="mb-0 ps-3">
-                                    @foreach($row->racuni as $rac)
-                                        <li>
-                                            <span class="text-muted">{{ $rac->broj_racuna }}</span>
-                                            @if($rac->datum_racuna) — {{ optional($rac->datum_racuna)->format('d.m.Y') }} @endif
-                                            @if($rac->iznos !== null) — {{ number_format((float)$rac->iznos, 2, ',', '.') }} @endif
-                                            @if(!empty($rac->dobavljac)) — {{ $rac->dobavljac }} @endif
-                                        </li>
-                                    @endforeach
-                                </ul>
+                            <div class="mt-2 small text-muted">
+                                Računi: {{ $row->racuni->count() }}
                             </div>
                         @endif
 
@@ -268,6 +258,35 @@
                                             <option value="Otkazano">Otkazano</option>
                                         </select>
                                     </div>
+
+                                    @if(($row->racuni?->count() ?? 0) > 0)
+                                        <hr class="my-3">
+                                        <h6 class="mb-2">Postojeći računi</h6>
+                                        <div class="table-responsive">
+                                            <table class="table table-sm table-bordered mb-0">
+                                                <thead>
+                                                    <tr>
+                                                        <th style="width: 180px;">Broj</th>
+                                                        <th style="width: 120px;">Datum</th>
+                                                        <th style="width: 140px;">Iznos</th>
+                                                        <th>Dobavljač</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    @foreach($row->racuni as $rac)
+                                                        <tr>
+                                                            <td>{{ $rac->broj_racuna ?? '-' }}</td>
+                                                            <td>{{ $rac->datum_racuna ? optional($rac->datum_racuna)->format('d.m.Y') : '-' }}</td>
+                                                            <td>
+                                                                {{ $rac->iznos !== null ? number_format((float)$rac->iznos, 2, ',', '.') : '-' }}
+                                                            </td>
+                                                            <td>{{ $rac->dobavljac ?? '-' }}</td>
+                                                        </tr>
+                                                    @endforeach
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    @endif
                                 </div>
                                 <div class="modal-footer">
                                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>

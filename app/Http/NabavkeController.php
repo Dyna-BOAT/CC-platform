@@ -201,14 +201,11 @@ class NabavkeController extends Controller
 
         $query = Nalog::query();
 
-        // Access control: samo Menadžer projekta i Menadžer gradilišne dokumentacije
-        // vide naloge samo za projekte gde su u matrici komunikacije.
+        // Access control:
+        // - Menadžer projekta: vidi naloge samo za projekte gde je u matrici komunikacije
+        // - Menadžer gradilišne dokumentacije: vidi projekte iz matrice + svoje kreirane naloge
         $user = auth()->user();
-        if (
-            $user
-            && $user->hasAnyRole(['Menadžer projekta', 'Menadžer gradilišne dokumentacije'])
-            && ! $user->hasAnyRole(['admin', 'superadmin'])
-        ) {
+        if ($user && ! $user->hasAnyRole(['admin', 'superadmin']) && $user->hasAnyRole(['Menadžer projekta', 'Menadžer gradilišne dokumentacije'])) {
             $projectIds = \App\Models\CommunicationPlan::where('user_id', $user->id)
                 ->whereNull('deleted_at')
                 ->pluck('project_id')
@@ -218,18 +215,27 @@ class NabavkeController extends Controller
                 ->values()
                 ->all();
 
-            // If user is not assigned to any project, show no results
-            if (empty($projectIds)) {
-                // Still allow the user to see their own created nalogs
-                $query->where('created_by', $user->id);
+            if ($user->hasRole('Menadžer projekta')) {
+                // Strict: only projects from communication matrix
+                if (empty($projectIds)) {
+                    $query->whereRaw('1 = 0');
+                } else {
+                    $query->where(function ($qb) use ($projectIds) {
+                        $qb->whereIn('projekat', $projectIds)
+                           ->orWhereIn('project_id', $projectIds);
+                    });
+                }
             } else {
-                $query->where(function ($qb) use ($projectIds) {
-                    $qb->whereIn('projekat', $projectIds)
-                       ->orWhereIn('project_id', $projectIds);
-                });
-
-                // Additionally, always allow the creator to see their own nalogs
-                $query->orWhere('created_by', $user->id);
+                // Menadžer gradilišne dokumentacije: matrix projects + own created nalogs
+                if (empty($projectIds)) {
+                    $query->where('created_by', $user->id);
+                } else {
+                    $query->where(function ($qb) use ($projectIds, $user) {
+                        $qb->whereIn('projekat', $projectIds)
+                           ->orWhereIn('project_id', $projectIds)
+                           ->orWhere('created_by', $user->id);
+                    });
+                }
             }
         }
 
