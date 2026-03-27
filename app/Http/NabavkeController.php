@@ -220,12 +220,16 @@ class NabavkeController extends Controller
 
             // If user is not assigned to any project, show no results
             if (empty($projectIds)) {
-                $query->whereRaw('1=0');
+                // Still allow the user to see their own created nalogs
+                $query->where('created_by', $user->id);
             } else {
                 $query->where(function ($qb) use ($projectIds) {
                     $qb->whereIn('projekat', $projectIds)
                        ->orWhereIn('project_id', $projectIds);
                 });
+
+                // Additionally, always allow the creator to see their own nalogs
+                $query->orWhere('created_by', $user->id);
             }
         }
 
