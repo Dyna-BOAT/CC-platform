@@ -24,9 +24,9 @@ class PlanNabavkaController extends Controller
         return auth()->check();
     }
 
-    public function showByProject(Request $request, $projectId)
+    public function showByProject(Request $request, Project $project)
     {
-        $project = Project::findOrFail($projectId);
+        $projectId = (int) $project->id;
         // Do not load full rows here; the frontend will fetch minimal data for the first tab via AJAX
         $versions = PlanNabavka::where('project_id', $projectId)
             ->orderBy('verzija_br', 'desc')
@@ -96,8 +96,9 @@ class PlanNabavkaController extends Controller
     /**
      * Return minimal plan items for the given project (used by the first tab via AJAX)
      */
-    public function items($projectId)
+    public function items(Project $project)
     {
+        $projectId = (int) $project->id;
         $items = PlanNabavka::where('project_id', $projectId)
             ->select([
                 'id',
@@ -135,17 +136,18 @@ class PlanNabavkaController extends Controller
         return response()->json($items);
     }
 
-    public function downloadTemplate($projectId)
+    public function downloadTemplate(Project $project)
     {
-        $fileName = 'plan_nabavka_template_' . $projectId . '.xlsx';
+        $fileName = 'plan_nabavka_template_' . $project->id . '.xlsx';
         return Excel::download(new PlanNabavkaTemplateExport(), $fileName);
     }
 
     /**
      * Accept uploaded template file and store it for later import processing.
      */
-    public function import(Request $request, $projectId)
+    public function import(Request $request, Project $project)
     {
+        $projectId = (int) $project->id;
         if (!$this->canEdit()) {
             abort(403, 'Nemate dozvolu za import plana nabavke.');
         }
@@ -182,8 +184,9 @@ class PlanNabavkaController extends Controller
             ->with('success', "Fajl je importovan u novu verziju {$newVersion} (DRAFT).");
     }
 
-    public function confirmVersion(Request $request, $projectId, $verzija)
+    public function confirmVersion(Request $request, Project $project, $verzija)
     {
+        $projectId = (int) $project->id;
         if (!$this->canEdit()) {
             abort(403, 'Nemate dozvolu za potvrdu verzije plana nabavke.');
         }
@@ -303,8 +306,9 @@ class PlanNabavkaController extends Controller
         //
     }
 
-    public function update(Request $request, $projectId)
+    public function update(Request $request, Project $project)
     {
+        $projectId = (int) $project->id;
         if (!$this->canEdit()) {
             abort(403, 'Nemate dozvolu za izmenu plana nabavke.');
         }
@@ -352,7 +356,7 @@ class PlanNabavkaController extends Controller
             if ($hasAny) {
                 PlanNabavka::create([
                     'project_id' => (int) $projectId,
-                    'tender_id' => Project::find($projectId)?->tender_id,
+                    'tender_id' => $project->tender_id,
                     'verzija_br' => $verzija,
                     'status_verzije' => 'draft',
                     'tip_verzije' => 'manual',
