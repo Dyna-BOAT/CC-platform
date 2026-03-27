@@ -216,7 +216,7 @@
                             </option>
                         @endforeach
                     </select>
-                    <div class="form-text d-none d-lg-block">Vrste se filtriraju po izabranoj grupi.</div>
+                    
                 </div>
 
                 <div class="col-lg-2 col-md-6">
