@@ -133,18 +133,17 @@ class DinamikaIzvodjenjaController extends Controller
                 $dinamikaQuery->where('vrsta_radova_id', $filterVrsta);
             }
 
-            // Planned date range filter:
-            // - If user sets plan_od, include rows that end on/after plan_od
-            // - If user sets plan_do, include rows that start on/before plan_do
-            // This behaves like "overlaps" with the interval [plan_od, plan_do].
+            // Planned date range filter (expected behavior: within selected interval):
+            // - plan_od: start date on/after plan_od
+            // - plan_do: end date on/before plan_do
             if (!empty($filterPlanOd)) {
                 $dinamikaQuery->where(function ($q) use ($filterPlanOd) {
-                    $q->whereNull('kraj_ir')->orWhereDate('kraj_ir', '>=', $filterPlanOd);
+                    $q->whereNull('pocetak_ir')->orWhereDate('pocetak_ir', '>=', $filterPlanOd);
                 });
             }
             if (!empty($filterPlanDo)) {
                 $dinamikaQuery->where(function ($q) use ($filterPlanDo) {
-                    $q->whereNull('pocetak_ir')->orWhereDate('pocetak_ir', '<=', $filterPlanDo);
+                    $q->whereNull('kraj_ir')->orWhereDate('kraj_ir', '<=', $filterPlanDo);
                 });
             }
 

@@ -189,10 +189,10 @@
             <strong>Filteri</strong>
         </div>
         <div class="card-body">
-            <form method="GET" action="{{ route('dinamika.manage', $project->id) }}" class="row g-3 align-items-end">
+            <form method="GET" action="{{ route('dinamika.manage', $project->id) }}" class="row g-2 align-items-end">
                 <input type="hidden" name="verzija" value="{{ $verzija }}">
 
-                <div class="col-md-4">
+                <div class="col-lg-4 col-md-6">
                     <label class="form-label mb-1">Grupa radova</label>
                     <select class="form-select form-select-sm" name="grupa_radova_id" id="filter_grupa">
                         <option value="">Sve</option>
@@ -204,7 +204,7 @@
                     </select>
                 </div>
 
-                <div class="col-md-4">
+                <div class="col-lg-4 col-md-6">
                     <label class="form-label mb-1">Vrsta radova</label>
                     <select class="form-select form-select-sm" name="vrsta_radova_id" id="filter_vrsta">
                         <option value="">Sve</option>
@@ -216,20 +216,20 @@
                             </option>
                         @endforeach
                     </select>
-                    <div class="form-text">Vrste se filtriraju po izabranoj grupi.</div>
+                    <div class="form-text d-none d-lg-block">Vrste se filtriraju po izabranoj grupi.</div>
                 </div>
 
-                <div class="col-md-2">
+                <div class="col-lg-2 col-md-6">
                     <label class="form-label mb-1">Planirano od</label>
                     <input type="date" class="form-control form-control-sm" name="plan_od" value="{{ $filterPlanOd ?? '' }}">
                 </div>
 
-                <div class="col-md-2">
+                <div class="col-lg-2 col-md-6">
                     <label class="form-label mb-1">Planirano do</label>
                     <input type="date" class="form-control form-control-sm" name="plan_do" value="{{ $filterPlanDo ?? '' }}">
                 </div>
 
-                <div class="col-12 d-flex gap-2">
+                <div class="col-12 col-lg-auto d-flex gap-2">
                     <button type="submit" class="btn btn-sm btn-primary">Primeni</button>
                     <a class="btn btn-sm btn-outline-secondary"
                        href="{{ route('dinamika.manage', ['project' => $project->id, 'verzija' => $verzija]) }}">
