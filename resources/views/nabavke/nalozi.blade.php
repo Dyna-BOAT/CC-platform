@@ -43,7 +43,45 @@
                     <td>{{ $row->nalog }}</td>
                     <td>{{ $row->project?->name ?? $row->project?->naziv ?? $row->projekat ?? '-' }}</td>
                     <td>{{ optional($row->datum_naloga)->format('d.m.Y') }}</td>
-                    <td>{{ $row->dokument }}</td>
+                    <td>
+                        <div>{{ $row->dokument }}</div>
+
+                        @if(($row->racuni?->count() ?? 0) > 0)
+                            <div class="mt-2 small">
+                                <div class="fw-semibold">Računi</div>
+                                <ul class="mb-0 ps-3">
+                                    @foreach($row->racuni as $rac)
+                                        <li>
+                                            <span class="text-muted">{{ $rac->broj_racuna }}</span>
+                                            @if($rac->datum_racuna) — {{ optional($rac->datum_racuna)->format('d.m.Y') }} @endif
+                                            @if($rac->iznos !== null) — {{ number_format((float)$rac->iznos, 2, ',', '.') }} @endif
+                                            @if(!empty($rac->dobavljac)) — {{ $rac->dobavljac }} @endif
+                                        </li>
+                                    @endforeach
+                                </ul>
+                            </div>
+                        @endif
+
+                        @if(($row->otpremnice?->count() ?? 0) > 0)
+                            <div class="mt-2 small">
+                                <div class="fw-semibold">Otpremnice</div>
+                                <ul class="mb-0 ps-3">
+                                    @foreach($row->otpremnice as $otp)
+                                        <li>
+                                            <span class="text-muted">{{ $otp->broj_otpremnice ?? '—' }}</span>
+                                            @if($otp->datum_otpremnice) — {{ optional($otp->datum_otpremnice)->format('d.m.Y') }} @endif
+                                            @if(!empty($otp->dobavljac)) — {{ $otp->dobavljac }} @endif
+                                            @if(!empty($otp->google_file_id))
+                                                — <a href="https://drive.google.com/file/d/{{ $otp->google_file_id }}/view" target="_blank">{{ $otp->filename ?? 'fajl' }}</a>
+                                            @elseif(!empty($otp->filename))
+                                                — {{ $otp->filename }}
+                                            @endif
+                                        </li>
+                                    @endforeach
+                                </ul>
+                            </div>
+                        @endif
+                    </td>
                     <td style="min-width: 320px;">
                         @php
                             $itemsRel = $row->items ?? collect();

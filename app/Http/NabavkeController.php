@@ -250,7 +250,7 @@ class NabavkeController extends Controller
             $query->whereDate('datum_naloga', '<=', $to);
         }
 
-        $results = $query->with(['creator', 'otpremnice', 'project', 'items'])->orderBy('datum_naloga', 'desc')->paginate(25)->withQueryString();
+        $results = $query->with(['creator', 'otpremnice', 'racuni', 'project', 'items'])->orderBy('datum_naloga', 'desc')->paginate(25)->withQueryString();
 
         return view('nabavke.nalozi', compact('results', 'q', 'from', 'to'));
     }
