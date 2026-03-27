@@ -1556,6 +1556,18 @@ class PlanUgovaranjaController extends Controller
             ->whereIn('id', $uracunatoListaPonudaIds)
             ->sum('vrednost_radova');
 
+        // Nabavke: suma svih računa sa naloga za projekat (troškovi gradilišta)
+        $nalogIds = \App\Models\Nalog::query()
+            ->where(function ($q) use ($project) {
+                $q->where('projekat', $project->id)
+                    ->orWhere('project_id', $project->id);
+            })
+            ->pluck('id');
+        $ganttNaloziCount = (int) $nalogIds->count();
+        $ganttNaloziTotalRacuni = (float) \App\Models\RacunNaloga::query()
+            ->whereIn('nalog_id', $nalogIds)
+            ->sum('iznos');
+
         // % neugovorenih radova iz dinamike (poslednja verzija projekta).
         // Stavka se smatra ugovorenom samo ako je vezana na plan stavku koja ima:
         // - status = "ugovoreno"
@@ -1591,6 +1603,8 @@ class PlanUgovaranjaController extends Controller
             'ganttTotalPuPlan',
             'ganttTotalUracunatoInvestitor',
             'ganttSummaryValuta',
+            'ganttNaloziCount',
+            'ganttNaloziTotalRacuni',
             'ganttDinamikaUkupnoStavki',
             'ganttDinamikaUgovoreneStavke',
             'ganttDinamikaNeugovoreneStavke',

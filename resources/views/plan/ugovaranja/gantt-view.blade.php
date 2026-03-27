@@ -404,7 +404,20 @@
                                             <div class="p-2 rounded border border-dark border-opacity-10 bg-white">
                                                 <div class="fw-semibold">3) Troskovi gradilista</div>
                                                 <div class="small text-muted">Izvor: racuni sa Naloga iz sekcije Nabavke.</div>
-                                                <div class="small text-muted">Status: u pripremi</div>
+                                                @if($canSeeMoney)
+                                                    <div class="mt-1">
+                                                        <span class="fw-bold">
+                                                            {{ number_format((float)($ganttNaloziTotalRacuni ?? 0), 2, ',', '.') }}
+                                                        </span>
+                                                        <span class="text-muted">RSD</span>
+                                                        <span class="text-muted">({{ (int)($ganttNaloziCount ?? 0) }} naloga)</span>
+                                                    </div>
+                                                    <div class="small">
+                                                        <a href="{{ route('nabavke.nalozi') }}" class="text-decoration-none" target="_blank">Otvori nabavke/nalozi ↗</a>
+                                                    </div>
+                                                @else
+                                                    <div class="small text-muted">—</div>
+                                                @endif
                                             </div>
                                         </div>
                                         <div class="col-12 col-xl-4">
