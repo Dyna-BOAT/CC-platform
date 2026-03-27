@@ -253,6 +253,8 @@
                             <th>Pozicija radova</th>
                             <th>Podpozicija</th>
                             <th>Opis radova</th>
+                            <th>Napomene</th>
+                            <th>Lokacija na objektu</th>
                             <th>Početak IR</th>
                             <th>Kraj IR</th>
                             <th>Realni početak</th>
@@ -289,6 +291,8 @@
                             </td>
                             <td>{{ $stavka->podpozicijaRadova->naziv ?? '-' }}</td>
                             <td>{{ Str::limit($stavka->opis_radova, 60) }}</td>
+                            <td>{{ Str::limit($stavka->napomene, 40) ?: '-' }}</td>
+                            <td>{{ Str::limit($stavka->lokacija_na_objektu_opis, 40) ?: '-' }}</td>
                             <td>{{ $stavka->pocetak_ir ? \Carbon\Carbon::parse($stavka->pocetak_ir)->format('d.m.Y') : '-' }}</td>
                             <td>{{ $stavka->kraj_ir ? \Carbon\Carbon::parse($stavka->kraj_ir)->format('d.m.Y') : '-' }}</td>
                             <td>{{ $stavka->realni_pocetak ? \Carbon\Carbon::parse($stavka->realni_pocetak)->format('d.m.Y') : '-' }}</td>
