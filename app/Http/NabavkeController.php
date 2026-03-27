@@ -104,7 +104,28 @@ class NabavkeController extends Controller
                 }
 
                 try {
-                    $usersToNotify = \App\Models\User::role('nabavka')->get();
+                    $rolesToNotify = [
+                        'Rukovodilac službe nabavke',
+                        'Referent službe nabavke',
+                        'admin',
+                        'Project Manager',
+                        'Koordinator projekta',
+                        'Menadžer gradilišne dokumentacije'
+                    ];
+
+                    $usersToNotify = \App\Models\User::query()
+                        ->whereHas('roles', function ($qb) use ($rolesToNotify) {
+                            $qb->whereIn('name', $rolesToNotify);
+                        })
+                        ->get();
+
+                    if ($usersToNotify->isEmpty()) {
+                        \Log::warning('Nalog: nema korisnika za notifikaciju', [
+                            'roles' => $rolesToNotify,
+                            'nalog_id' => $nalog->id ?? null,
+                            'project_id' => $project->id ?? null,
+                        ]);
+                    }
                     $projectName = $project->name ?? 'Nepoznato';
                     $creatorName = auth()->user()->name ?? 'Nepoznat';
                     foreach ($usersToNotify as $u) {
@@ -180,8 +201,76 @@ class NabavkeController extends Controller
             return back()->with('error', 'Nalog nije pronađen.');
         }
 
+        $oldStatus = $nalog->status;
         $nalog->status = $request->input('status');
         $nalog->save();
+
+        // Notify PM + Menadžer gradilišne dokumentacije when status becomes "Poruceno"
+        if ($oldStatus !== 'Poruceno' && $nalog->status === 'Poruceno') {
+            try {
+                $projectId = $nalog->project_id ?? $nalog->projekat ?? null;
+                if ($projectId) {
+                    $project = $nalog->project ?? \App\Models\Project::find($projectId);
+                    $projectName = $project->name ?? $project->naziv ?? 'Nepoznato';
+                    $changedByName = auth()->user()->name ?? 'Nepoznat';
+
+                    $recipients = \App\Models\CommunicationPlan::query()
+                        ->where('project_id', $projectId)
+                        ->whereNull('deleted_at')
+                        ->whereHas('user', function ($qb) {
+                            $qb->whereHas('roles', function ($rqb) {
+                                $rqb->whereIn('name', ['Menadžer projekta', 'Menadžer gradilišne dokumentacije']);
+                            });
+                        })
+                        ->with('user')
+                        ->get()
+                        ->pluck('user')
+                        ->filter()
+                        ->unique('id')
+                        ->values();
+
+                    foreach ($recipients as $u) {
+                        $u->notify(new \App\Notifications\NalogStatusPorucenoNotification($nalog, $projectName, $changedByName));
+                    }
+                }
+            } catch (\Throwable $e) {
+                \Log::warning('Nalog: slanje notifikacije za status Poruceno nije uspelo: ' . $e->getMessage(), [
+                    'nalog_id' => $nalog->id,
+                ]);
+            }
+        }
+
+        // Notify Referent nabavke when status becomes "Isporuceno"
+        if ($oldStatus !== 'Isporuceno' && $nalog->status === 'Isporuceno') {
+            try {
+                $projectId = $nalog->project_id ?? $nalog->projekat ?? null;
+                $project = $projectId ? ($nalog->project ?? \App\Models\Project::find($projectId)) : null;
+                $projectName = $project->name ?? $project->naziv ?? 'Nepoznato';
+                $changedByName = auth()->user()->name ?? 'Nepoznat';
+
+                $rolesToNotify = [
+                    'nabavka',
+                    'Nabavka',
+                    'referent_nabavke',
+                    'Referent nabavke',
+                    'referent nabavke',
+                ];
+
+                $usersToNotify = \App\Models\User::query()
+                    ->whereHas('roles', function ($qb) use ($rolesToNotify) {
+                        $qb->whereIn('name', $rolesToNotify);
+                    })
+                    ->get();
+
+                foreach ($usersToNotify as $u) {
+                    $u->notify(new \App\Notifications\NalogStatusIsporucenoNotification($nalog, $projectName, $changedByName));
+                }
+            } catch (\Throwable $e) {
+                \Log::warning('Nalog: slanje notifikacije za status Isporuceno nije uspelo: ' . $e->getMessage(), [
+                    'nalog_id' => $nalog->id,
+                ]);
+            }
+        }
 
         if ($request->ajax() || $request->wantsJson()) {
             return response()->json(['success' => true, 'status' => $nalog->status]);

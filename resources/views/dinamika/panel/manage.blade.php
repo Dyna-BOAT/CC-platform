@@ -203,7 +203,6 @@
                         @endforeach
                     </select>
                 </div>
-
                 <div class="col-lg-4 col-md-6">
                     <label class="form-label mb-1">Vrsta radova</label>
                     <select class="form-select form-select-sm" name="vrsta_radova_id" id="filter_vrsta">
@@ -216,9 +215,7 @@
                             </option>
                         @endforeach
                     </select>
-                    
                 </div>
-
                 <div class="col-lg-2 col-md-6">
                     <label class="form-label mb-1">Planirano od</label>
                     <input type="date" class="form-control form-control-sm" name="plan_od" value="{{ $filterPlanOd ?? '' }}">
