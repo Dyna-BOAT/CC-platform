@@ -27,6 +27,7 @@ class DinamikaIzvodjenja extends Model
         'podpozicija_radova_id',
         'opis_radova',
         'napomene',
+        'dokument_izmene_path',
         'lokacija_na_objektu_opis',
         'lokacija_na_objektu_slika',
         'lokacija_pin_x',

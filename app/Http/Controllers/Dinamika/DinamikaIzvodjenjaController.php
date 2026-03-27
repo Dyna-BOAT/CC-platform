@@ -242,6 +242,7 @@ class DinamikaIzvodjenjaController extends Controller
             'podpozicija_radova_id' => 'nullable|exists:podpozicija_radovas,id',
             'opis_radova' => 'nullable|string',
             'napomene' => 'nullable|string',
+            'dokument_izmene' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:1048576',
             'lokacija_na_objektu_opis' => 'nullable|string',
             'lokacija_na_objektu_slika' => 'nullable|string|max:1024',
             'lokacija_plan_file' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:20480',
@@ -270,6 +271,12 @@ class DinamikaIzvodjenjaController extends Controller
             $lokacijaSlika = Storage::disk('public')->url($path);
         }
 
+        $dokumentIzmenePath = $dinamika->dokument_izmene_path;
+        if ($request->hasFile('dokument_izmene')) {
+            $path = $request->file('dokument_izmene')->store("dinamika-izmene/{$projectId}/{$dinamikaId}", 'public');
+            $dokumentIzmenePath = Storage::disk('public')->url($path);
+        }
+
         $dinamika->update([
             'sifra_ugovaranja' => $request->sifra_ugovaranja,
             'plan_ugovaranja_id' => $planUgovaranjaId,
@@ -279,6 +286,7 @@ class DinamikaIzvodjenjaController extends Controller
             'podpozicija_radova_id' => $request->podpozicija_radova_id,
             'opis_radova' => $request->opis_radova,
             'napomene' => $request->napomene,
+            'dokument_izmene_path' => $dokumentIzmenePath,
             'lokacija_na_objektu_opis' => $request->lokacija_na_objektu_opis,
             'lokacija_na_objektu_slika' => $lokacijaSlika,
             'lokacija_pin_x' => $request->lokacija_pin_x,
@@ -834,18 +842,21 @@ class DinamikaIzvodjenjaController extends Controller
         $createdCount = 0;
         $skippedCount = 0; // creation skipped to avoid automatic plan genesis from UI-driven dinamika
 
-        // Get all dinamika items and group by composite key: sifra_ugovaranja + first token of napomene
+        // Get all dinamika items and group by composite key: sifra_ugovaranja + token lokacije
         $allStavke = DinamikaIzvodjenja::where('project_id', $projectId)
             ->where('verzija_br', $verzija)
             ->whereNotNull('sifra_ugovaranja')
             ->get()
             ->groupBy(function($item) {
                 $sifra = $item->sifra_ugovaranja ?? '';
-                $nap = $item->napomene ?? '';
-                $token = '';
-                if (!empty($nap)) {
-                    $parts = explode(',', $nap, 2);
-                    $token = trim(strtolower($parts[0] ?? ''));
+                // NOVO: token se primarno uzima iz lokacija_na_objektu_opis (umesto napomene do prvog zareza).
+                $token = trim(strtolower((string) ($item->lokacija_na_objektu_opis ?? '')));
+                if ($token === '') {
+                    $nap = $item->napomene ?? '';
+                    if (!empty($nap)) {
+                        $parts = explode(',', $nap, 2);
+                        $token = trim(strtolower($parts[0] ?? ''));
+                    }
                 }
                 return $sifra . '||' . $token;
             });
@@ -872,9 +883,12 @@ class DinamikaIzvodjenjaController extends Controller
                     ->first();
             }
 
-            // If still not found, try to match by sifra_ugovaranja + napomena token (location/phase)
+            // If still not found, try to match by sifra_ugovaranja + lokacija token
             if (!$plan) {
-                $lokacija = $napToken ?: trim(strtolower(explode(',', $firstStavka->napomene ?? '')[0] ?? ''));
+                $lokacija = $napToken ?: trim(strtolower((string) ($firstStavka->lokacija_na_objektu_opis ?? '')));
+                if ($lokacija === '') {
+                    $lokacija = trim(strtolower(explode(',', $firstStavka->napomene ?? '')[0] ?? ''));
+                }
 
                 if (!empty($sifraUgovaranja)) {
                     $planQuery = \App\Models\PlanUgovaranja::where('project_id', $projectId)

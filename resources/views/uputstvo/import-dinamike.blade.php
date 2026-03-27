@@ -42,7 +42,7 @@
                 </div>
                 <div class="card-body">
                     <h5 class="text-dark mt-3"><i class="bi bi-columns-gap"></i> 2.1 Obavezne kolone</h5>
-                    <p>Excel tabela <strong>mora</strong> da sadrži sledeće kolone <strong>tačno ovim redosledom</strong>:</p>
+                    <p>Excel tabela <strong>mora</strong> da sadrži sledeće kolone <strong>tačno ovim redosledom</strong>. Na kraj su dodate i kolone za lokaciju na objektu:</p>
                     
                     <div class="table-responsive">
                         <table class="table table-bordered">
@@ -139,6 +139,34 @@
                                     <td>U slučaju da za istu kategoriju radova postoji više izvožača, faza ili objekata.</td>
                                     <td>PRIMER: <code>Objekat A</code><br><code>Od ose A-B</code><br><code>1 podizvođač</code><br><code>2 podizvođač</code></td>
                                 </tr>
+                                <tr>
+                                    <td>13</td>
+                                    <td><code>lokacija_na_objektu_opis</code></td>
+                                    <td><span class="badge bg-warning">Opciono</span></td>
+                                    <td>Opis lokacije na objektu (primarno polje za “token” lokacije/faze pri grupisanju).</td>
+                                    <td><code>Ulaz A, etaža 2</code></td>
+                                </tr>
+                                <tr>
+                                    <td>14</td>
+                                    <td><code>lokacija_na_objektu_slika</code></td>
+                                    <td><span class="badge bg-warning">Opciono</span></td>
+                                    <td>Link ka planu/slikama (URL ili putanja).</td>
+                                    <td><code>https://...</code></td>
+                                </tr>
+                                <tr>
+                                    <td>15</td>
+                                    <td><code>lokacija_pin_x</code></td>
+                                    <td><span class="badge bg-warning">Opciono</span></td>
+                                    <td>Pin X koordinata (procenti 0-100 ili dogovoreni format).</td>
+                                    <td><code>34.1250</code></td>
+                                </tr>
+                                <tr>
+                                    <td>16</td>
+                                    <td><code>lokacija_pin_y</code></td>
+                                    <td><span class="badge bg-warning">Opciono</span></td>
+                                    <td>Pin Y koordinata (procenti 0-100 ili dogovoreni format).</td>
+                                    <td><code>57.7800</code></td>
+                                </tr>
                             </tbody>
                         </table>
                     </div>
@@ -178,6 +206,10 @@
                                             <th>realni_kraj</th>
                                             <th>cena</th>
                                             <th>napomene</th>
+                                            <th>lokacija_na_objektu_opis</th>
+                                            <th>lokacija_na_objektu_slika</th>
+                                            <th>lokacija_pin_x</th>
+                                            <th>lokacija_pin_y</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -194,6 +226,10 @@
                                             <td></td>
                                             <td>50000</td>
                                             <td></td>
+                                            <td>Ulaz A, etaža 2</td>
+                                            <td></td>
+                                            <td></td>
+                                            <td></td>
                                         </tr>
                                         <tr>
                                             <td></td>
@@ -207,6 +243,10 @@
                                             <td>2.5.2026</td>
                                             <td>4.5.2026</td>
                                             <td>25000</td>
+                                            <td></td>
+                                            <td></td>
+                                            <td></td>
+                                            <td></td>
                                             <td></td>
                                         </tr>
                                         <tr>
@@ -222,6 +262,10 @@
                                             <td>6.5.2026</td>
                                             <td>25000</td>
                                             <td></td>
+                                            <td></td>
+                                            <td></td>
+                                            <td></td>
+                                            <td></td>
                                         </tr>
                                         <tr>
                                             <td>1.2.0.</td>
@@ -232,6 +276,10 @@
                                             <td>5.5.2026</td>
                                             <td>10.5.2026</td>
                                             <td>1.5.2026</td>
+                                            <td></td>
+                                            <td></td>
+                                            <td></td>
+                                            <td></td>
                                             <td></td>
                                             <td></td>
                                             <td></td>
@@ -248,6 +296,9 @@
                                             <td></td>
                                             <td></td>
                                             <td>Objekat 1</td>
+                                            <td></td>
+                                            <td></td>
+                                            <td></td>
                                         </tr>
                                         <tr>
                                             <td>4.0.0.</td>
@@ -262,11 +313,18 @@
                                             <td></td>
                                             <td></td>
                                             <td>Objekat 2</td>
+                                            <td></td>
+                                            <td></td>
+                                            <td></td>
                                         </tr>
                                     </tbody>
                                 </table>
                             </div>
                         </div>
+                    </div>
+                    <div class="alert alert-info mt-3">
+                        <i class="bi bi-info-circle"></i>
+                        <strong>Napomena:</strong> “Dokument izmene” se ne unosi kroz Excel, već se dodaje upload-om na izmeni stavke dinamike.
                     </div>
                 </div>
             </div>
