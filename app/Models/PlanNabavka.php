@@ -14,6 +14,16 @@ class PlanNabavka extends Model
     protected $fillable = [
         'project_id',
         'tender_id',
+        'verzija_br',
+        'status_verzije',
+        'tip_verzije',
+        'copied_from_id',
+        'is_changed',
+        'potvrdjena_verzija_at',
+        'potvrdio_user_id',
+        'import_file_name',
+        'import_file_google_id',
+        'import_date',
         'grupa_radova',
         'pozicija_predmera',
         'pozicija',
@@ -43,6 +53,13 @@ class PlanNabavka extends Model
         'placeno',
         'datum_dospeca',
         'ostalo_za_uplatu',
+    ];
+
+    protected $casts = [
+        'is_changed' => 'boolean',
+        'verzija_br' => 'integer',
+        'import_date' => 'datetime',
+        'potvrdjena_verzija_at' => 'datetime',
     ];
 
     // Relacije

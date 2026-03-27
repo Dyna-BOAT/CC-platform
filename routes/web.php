@@ -227,6 +227,8 @@ Route::middleware('auth')->group(function () {
     Route::get('plan-nabavka/{project}/template', [PlanNabavkaController::class, 'downloadTemplate'])->name('plan-nabavka.template.download');
     Route::post('plan-nabavka/{project}/import', [PlanNabavkaController::class, 'import'])->name('plan-nabavka.import');
     Route::post('plan-nabavka/{project}', [PlanNabavkaController::class, 'update'])->name('plan_nabavkas.update');
+    Route::post('plan-nabavka/{project}/confirm-version/{verzija}', [PlanNabavkaController::class, 'confirmVersion'])
+        ->name('plan-nabavka.confirmVersion');
 
     Route::get('nabavke/nalog', [HttpNabavkeController::class, 'nalogForm'])
         ->name('nabavke.nalog.form');

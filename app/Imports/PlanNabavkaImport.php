@@ -14,11 +14,13 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow
 {
     protected int $projectId;
     protected ?int $tenderId;
+    protected array $extra;
 
-    public function __construct(int $projectId)
+    public function __construct(int $projectId, array $extra = [])
     {
         $this->projectId = $projectId;
         $this->tenderId = Project::find($projectId)?->tender_id;
+        $this->extra = $extra;
     }
 
     // Označavamo koji red je header
@@ -146,9 +148,18 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow
         //     return null;
         // }
 
+        $verzijaBr = (int) ($this->extra['verzija_br'] ?? 1);
+        $prevVer = (int) ($this->extra['previous_verzija_br'] ?? 0);
+
         $data = [
             'project_id' => $this->projectId,
             'tender_id' => $this->tenderId,
+            'verzija_br' => $verzijaBr,
+            'status_verzije' => 'draft',
+            'tip_verzije' => 'import',
+            'import_file_name' => $this->extra['import_file_name'] ?? null,
+            'import_file_google_id' => $this->extra['import_file_google_id'] ?? null,
+            'import_date' => $this->extra['import_date'] ?? now(),
             'grupa_radova' => $grupa,
             'pozicija_predmera' => $pozicija ?? null,
             'pozicija' => $pozicija,
@@ -179,6 +190,37 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow
             'datum_isporuke' => $this->parseDate($datumIsporuke),
             'ostalo_za_uplatu' => 0,
         ];
+
+        // Copy-tracking: try to link to previous version row by key (pozicija_predmera or pozicija)
+        $copiedFromId = null;
+        $isChanged = true;
+        if ($prevVer > 0 && $verzijaBr > 1) {
+            $keyPoz = $data['pozicija_predmera'] ?? $data['pozicija'] ?? null;
+            if (!empty($keyPoz)) {
+                $prevQ = PlanNabavka::where('project_id', $this->projectId)
+                    ->where('verzija_br', $prevVer);
+                if (!empty($data['pozicija_predmera'])) {
+                    $prevQ->where('pozicija_predmera', $data['pozicija_predmera']);
+                } else {
+                    $prevQ->where('pozicija', $data['pozicija']);
+                }
+                $prev = $prevQ->orderByDesc('id')->first();
+                if ($prev) {
+                    $copiedFromId = $prev->id;
+                    $same =
+                        (string)($prev->grupa_radova ?? '') === (string)($data['grupa_radova'] ?? '') &&
+                        (string)($prev->jedinica_mere ?? '') === (string)($data['jedinica_mere'] ?? '') &&
+                        (string)($prev->proverene_kolicine ?? '') === (string)($data['proverene_kolicine'] ?? '') &&
+                        (string)($prev->datum_isporuke ?? '') === (string)($data['datum_isporuke'] ?? '') &&
+                        (string)($prev->datum_ugovaranja ?? '') === (string)($data['datum_ugovaranja'] ?? '') &&
+                        (string)($prev->status ?? '') === (string)($data['status'] ?? '') &&
+                        (string)($prev->napomena ?? '') === (string)($data['napomena'] ?? '');
+                    $isChanged = !$same;
+                }
+            }
+        }
+        $data['copied_from_id'] = $copiedFromId;
+        $data['is_changed'] = (bool) $isChanged;
         // die(dd($data));
         // $data = [];
         // foreach ($possible as $col => $val) {

@@ -14,6 +14,39 @@
             <button class="btn btn-sm btn-warning btn-outline-dark">Uvezi</button>
         </form>
     </div>
+
+    <div class="card shadow-sm mb-3">
+        <div class="card-body d-flex flex-wrap gap-3 align-items-end">
+            <div style="min-width:260px;">
+                <label class="form-label mb-1"><strong>Verzija plana nabavke</strong></label>
+                <select class="form-select form-select-sm" id="verzijaSelectPlan">
+                    @foreach(($versions ?? []) as $v)
+                        <option value="{{ $v }}" {{ (int)$v === (int)($verzija ?? 1) ? 'selected' : '' }}>
+                            Verzija {{ $v }} {{ (int)$v === (int)($latestVersion ?? $v) ? '(Poslednja)' : '' }}
+                        </option>
+                    @endforeach
+                </select>
+                @if(!empty($versionInfo) && ($versionInfo->import_date || $versionInfo->import_file_name))
+                    <div class="small text-muted mt-1">
+                        @if($versionInfo->import_date) {{ $versionInfo->import_date->format('d.m.Y H:i') }} @endif
+                        @if($versionInfo->import_file_name) — {{ \Illuminate\Support\Str::limit($versionInfo->import_file_name, 50) }} @endif
+                    </div>
+                @endif
+            </div>
+            <div class="ms-auto">
+                @if(!empty($isDraft))
+                    <span class="badge bg-warning text-dark">DRAFT</span>
+                    <form method="POST" action="{{ route('plan-nabavka.confirmVersion', ['project' => $projectId, 'verzija' => $verzija]) }}" class="d-inline-block ms-2"
+                        onsubmit="return confirm('Da li ste sigurni da želite da potvrdite verziju {{ $verzija }}? Nakon potvrde, verzija se ne može menjati.');">
+                        @csrf
+                        <button type="submit" class="btn btn-sm btn-success">Potvrdi verziju</button>
+                    </form>
+                @else
+                    <span class="badge bg-success">POTVRĐENO</span>
+                @endif
+            </div>
+        </div>
+    </div>
 </div>
 <div class="" style="background-color:#f8f9fa">
     <ul class="nav nav-tabs mb-3" id="planTabs" role="tablist">
@@ -37,6 +70,7 @@
     <div class="tab-content">
         <form method="GET" action="{{ route('plan-nabavka.project.show', $projectId) }}" class="mb-3">
             <div class="row g-2">
+                <input type="hidden" name="verzija" value="{{ $verzija ?? request('verzija') }}">
                 <div class="col-auto">
                     <input type="text" name="grupa" value="{{ request('grupa') }}" class="form-control form-control-sm" placeholder="Grupa radova">
                 </div>
@@ -58,21 +92,24 @@
                 </div>
                 <div class="col-auto">
                     <button class="btn btn-sm btn-primary">Filtriraj</button>
-                    <a href="{{ route('plan-nabavka.project.show', $projectId) }}" class="btn btn-sm btn-secondary">Reset</a>
+                    <a href="{{ route('plan-nabavka.project.show', ['project' => $projectId, 'verzija' => ($verzija ?? request('verzija'))]) }}" class="btn btn-sm btn-secondary">Očisti filtere</a>
                 </div>
             </div>
         </form>
         <div class="tab-pane fade show active" id="osnovno" role="tabpanel" aria-labelledby="tab-osnovno">
             <form method="POST" action="{{ route('plan_nabavkas.update', $projectId) }}">
                 @csrf
+                <input type="hidden" name="verzija" value="{{ $verzija }}">
                 @method('PUT')
                 @php
                 $partners = \App\Models\PoslovniPartner::whereIn('tip', ['dobavljac','podizvodjac'])->orderBy('naziv')->get();
                 @endphp
                 <div class="table w-100">
-                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
                         <div>
-                            <button type="button" id="toggleNewPlanRow" class="btn btn-sm btn-outline-primary">Dodaj novu stavku</button>
+                            @if(!empty($isDraft))
+                                <button type="button" id="toggleNewPlanRow" class="btn btn-sm btn-outline-primary">Dodaj novu stavku</button>
+                            @endif
                         </div>
                         <div class="text-muted small">Unesite nove stavke u poslednjem redu nakon što kliknete "Dodaj novu stavku"</div>
                     </div>
@@ -96,35 +133,35 @@
                                 @foreach($plans as $plan)
                                 <tr>
                                     <td>
-                                        <input type="text" name="plans[{{ $plan->id }}][grupa_radova]" value="{{ $plan->grupa_radova }}" class="form-control">
+                                        <input type="text" name="plans[{{ $plan->id }}][grupa_radova]" value="{{ $plan->grupa_radova }}" class="form-control" {{ empty($isDraft) ? 'readonly' : '' }}>
                                     </td>
                                     <td>
-                                        <input type="text" name="plans[{{ $plan->id }}][pozicija]" value="{{ $plan->pozicija ?? '' }}" class="form-control">
+                                        <input type="text" name="plans[{{ $plan->id }}][pozicija]" value="{{ $plan->pozicija ?? '' }}" class="form-control" {{ empty($isDraft) ? 'readonly' : '' }}>
                                     </td>
                                     <td>
-                                        <input type="text" name="plans[{{ $plan->id }}][jedinica_mere]" value="{{ $plan->jedinica_mere }}" class="form-control">
+                                        <input type="text" name="plans[{{ $plan->id }}][jedinica_mere]" value="{{ $plan->jedinica_mere }}" class="form-control" {{ empty($isDraft) ? 'readonly' : '' }}>
                                     </td>
                                     <td>
-                                        <input type="text" inputmode="decimal" name="plans[{{ $plan->id }}][proverene_kolicine]" value="{{ $plan->proverene_kolicine ?? $plan->kolicina ? number_format($plan->proverene_kolicine ?? $plan->kolicina, 2, ',', '.') : '' }}" class="form-control localized-number">
+                                        <input type="text" inputmode="decimal" name="plans[{{ $plan->id }}][proverene_kolicine]" value="{{ $plan->proverene_kolicine ?? $plan->kolicina ? number_format($plan->proverene_kolicine ?? $plan->kolicina, 2, ',', '.') : '' }}" class="form-control localized-number" {{ empty($isDraft) ? 'readonly' : '' }}>
                                     </td>
                                     <td>
-                                        <input type="date" name="plans[{{ $plan->id }}][datum_isporuke]" value="{{ $plan->datum_isporuke }}" class="form-control">
+                                        <input type="date" name="plans[{{ $plan->id }}][datum_isporuke]" value="{{ $plan->datum_isporuke }}" class="form-control" {{ empty($isDraft) ? 'readonly' : '' }}>
                                     </td>
                                     <td>
-                                        <input type="date" name="plans[{{ $plan->id }}][datum_ugovaranja]" value="{{ $plan->datum_ugovaranja }}" class="form-control">
+                                        <input type="date" name="plans[{{ $plan->id }}][datum_ugovaranja]" value="{{ $plan->datum_ugovaranja }}" class="form-control" {{ empty($isDraft) ? 'readonly' : '' }}>
                                     </td>
                                     <td>
-                                        <select name="plans[{{ $plan->id }}][status]" class="form-control">
+                                        <select name="plans[{{ $plan->id }}][status]" class="form-control" {{ empty($isDraft) ? 'disabled' : '' }}>
                                             @foreach(['Poruceno','Planirano','Isporuceno','Otkazano', 'podizvodjac'] as $status)
                                             <option value="{{ $status }}" {{ $plan->status == $status ? 'selected' : '' }}>{{ $status }}</option>
                                             @endforeach
                                         </select>
                                     </td>
                                     <td>
-                                        <input type="text" name="plans[{{ $plan->id }}][napomena]" value="{{ $plan->napomena ?? $plan->opis_materijala }}" class="form-control">
+                                        <input type="text" name="plans[{{ $plan->id }}][napomena]" value="{{ $plan->napomena ?? $plan->opis_materijala }}" class="form-control" {{ empty($isDraft) ? 'readonly' : '' }}>
                                     </td>
                                     <td>
-                                        <select name="plans[{{ $plan->id }}][poslovni_partner_id]" class="form-control poslovni-partner-select">
+                                        <select name="plans[{{ $plan->id }}][poslovni_partner_id]" class="form-control poslovni-partner-select" {{ empty($isDraft) ? 'disabled' : '' }}>
                                             <option value="">-- Odaberi --</option>
                                             @foreach($partners as $partner)
                                             <option value="{{ $partner->id }}" {{ $plan->poslovni_partner_id == $partner->id ? 'selected' : '' }}>{{ $partner->naziv ?? $partner->name }}</option>
@@ -138,7 +175,9 @@
                                         </form> -->
                                         <button class="btn btn-sm btn-info me-1" type="button" onclick="openInvoiceModal({{ $plan->id }});">Dodaj račun</button>
 
-                                        <button class="btn btn-sm btn-primary btn-izmeni" data-id="{{ $plan->id }}" data-url="{{ route('plan-nabavka.item.update', $plan->id) }}">Izmeni</button>
+                                        @if(!empty($isDraft))
+                                            <button class="btn btn-sm btn-primary btn-izmeni" data-id="{{ $plan->id }}" data-url="{{ route('plan-nabavka.item.update', $plan->id) }}">Izmeni</button>
+                                        @endif
 
                                         <form action="{{ route('plan-nabavka.approve', $plan->id) }}" method="POST" class="d-inline">
                                             @csrf
@@ -155,7 +194,7 @@
                                     </td>
                                 </tr>
                                 @endforeach
-                                <tr class="table-success">
+                                <tr class="table-success {{ empty($isDraft) ? 'd-none' : '' }}" id="newPlanRow">
                                     <td><input type="text" name="new[grupa_radova]" class="form-control"></td>
                                     <td><input type="text" name="new[pozicija_predmera]" class="form-control"></td>
                                     <td><input type="text" name="new[jedinica_mere]" class="form-control"></td>
@@ -574,3 +613,13 @@
     });
 </script>
 @endsection
+
+@push('scripts')
+<script>
+    document.getElementById('verzijaSelectPlan')?.addEventListener('change', function() {
+        const params = new URLSearchParams(window.location.search);
+        params.set('verzija', this.value);
+        window.location.href = @json(route('plan-nabavka.project.show', $projectId)) + '?' + params.toString();
+    });
+</script>
+@endpush

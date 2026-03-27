@@ -14,12 +14,31 @@ use Illuminate\Support\Facades\Storage;
 
 class PlanNabavkaController extends Controller
 {
+    private function canEdit()
+    {
+        return auth()->user()->hasAnyRole(['admin', 'superadmin', 'Koordinator projekta']);
+    }
+
+    private function canView()
+    {
+        return auth()->check();
+    }
 
     public function showByProject(Request $request, $projectId)
     {
         $project = Project::findOrFail($projectId);
         // Do not load full rows here; the frontend will fetch minimal data for the first tab via AJAX
+        $versions = PlanNabavka::where('project_id', $projectId)
+            ->orderBy('verzija_br', 'desc')
+            ->pluck('verzija_br')
+            ->unique()
+            ->values()
+            ->all();
+        $latestVersion = !empty($versions) ? max($versions) : 1;
+        $verzija = (int) $request->query('verzija', $latestVersion);
+
         $query = PlanNabavka::where('project_id', $projectId)
+            ->where('verzija_br', $verzija)
             ->select([
                 'id',
                 'grupa_radova',
@@ -31,6 +50,10 @@ class PlanNabavkaController extends Controller
                 'status',
                 'napomena',
                 'poslovni_partner_id',
+                'verzija_br',
+                'status_verzije',
+                'copied_from_id',
+                'is_changed',
             ]);
             // ->with(['partner:id,name']);
         // ->orderBy('pozicija')
@@ -58,7 +81,16 @@ class PlanNabavkaController extends Controller
             ->paginate(10)
             ->appends($request->only(['grupa', 'status']));
 
-        return view('nabavke.project', compact('plans', 'project', 'projectId'));
+        $isDraft = PlanNabavka::where('project_id', $projectId)
+            ->where('verzija_br', $verzija)
+            ->where('status_verzije', 'draft')
+            ->exists();
+        $versionInfo = PlanNabavka::where('project_id', $projectId)
+            ->where('verzija_br', $verzija)
+            ->select('import_date', 'import_file_name', 'import_file_google_id')
+            ->first();
+
+        return view('nabavke.project', compact('plans', 'project', 'projectId', 'versions', 'latestVersion', 'verzija', 'isDraft', 'versionInfo'));
     }
 
     /**
@@ -114,6 +146,10 @@ class PlanNabavkaController extends Controller
      */
     public function import(Request $request, $projectId)
     {
+        if (!$this->canEdit()) {
+            abort(403, 'Nemate dozvolu za import plana nabavke.');
+        }
+
         $request->validate([
             'file' => 'required|file',
         ]);
@@ -126,7 +162,14 @@ class PlanNabavkaController extends Controller
 
         // import rows into DB
         try {
-            $import = new PlanNabavkaImport($projectId);
+            $latest = PlanNabavka::where('project_id', $projectId)->max('verzija_br') ?? 0;
+            $newVersion = (int) $latest + 1;
+            $import = new PlanNabavkaImport($projectId, [
+                'verzija_br' => $newVersion,
+                'previous_verzija_br' => (int) $latest,
+                'import_file_name' => $file ? $file->getClientOriginalName() : null,
+                'import_date' => now(),
+            ]);
             // pass the UploadedFile directly so the reader type can be detected
             Excel::import($import, $file);
         } catch (\Exception $e) {
@@ -134,7 +177,44 @@ class PlanNabavkaController extends Controller
             return back()->with('error', 'Greška pri importu: ' . $e->getMessage());
         }
 
-        return back()->with('success', 'Fajl je importovan.');
+        return redirect()
+            ->route('plan-nabavka.project.show', ['project' => $projectId, 'verzija' => $newVersion])
+            ->with('success', "Fajl je importovan u novu verziju {$newVersion} (DRAFT).");
+    }
+
+    public function confirmVersion(Request $request, $projectId, $verzija)
+    {
+        if (!$this->canEdit()) {
+            abort(403, 'Nemate dozvolu za potvrdu verzije plana nabavke.');
+        }
+
+        $exists = PlanNabavka::where('project_id', $projectId)
+            ->where('verzija_br', $verzija)
+            ->exists();
+        if (!$exists) {
+            return back()->with('error', 'Verzija ne postoji.');
+        }
+
+        $already = PlanNabavka::where('project_id', $projectId)
+            ->where('verzija_br', $verzija)
+            ->where('status_verzije', 'confirmed')
+            ->exists();
+        if ($already) {
+            return back()->with('success', 'Verzija je već potvrđena.');
+        }
+
+        $now = now();
+        PlanNabavka::where('project_id', $projectId)
+            ->where('verzija_br', $verzija)
+            ->update([
+                'status_verzije' => 'confirmed',
+                'potvrdjena_verzija_at' => $now,
+                'potvrdio_user_id' => auth()->id(),
+            ]);
+
+        return redirect()
+            ->route('plan-nabavka.project.show', ['project' => $projectId, 'verzija' => $verzija])
+            ->with('success', "Verzija {$verzija} je potvrđena.");
     }
 
     /**
@@ -161,6 +241,13 @@ class PlanNabavkaController extends Controller
     }
     public function updateItem(Request $request, PlanNabavka $plan)
     {
+        if (!$this->canEdit()) {
+            abort(403, 'Nemate dozvolu za izmenu stavki plana nabavke.');
+        }
+        if ($plan->status_verzije !== 'draft') {
+            return response()->json(['success' => false, 'message' => 'Ne možete menjati potvrđenu verziju.'], 422);
+        }
+
         $data = $request->validate([
             'grupa_radova'         => 'nullable|string|max:255',
             'pozicija'             => 'nullable|string|max:255',
@@ -216,9 +303,80 @@ class PlanNabavkaController extends Controller
         //
     }
 
-    public function update(Request $request, PlanNabavka $planNabavka)
+    public function update(Request $request, $projectId)
     {
-        //
+        if (!$this->canEdit()) {
+            abort(403, 'Nemate dozvolu za izmenu plana nabavke.');
+        }
+
+        $verzija = (int) $request->input('verzija', $request->query('verzija', 0));
+        if ($verzija <= 0) {
+            $verzija = (int) (PlanNabavka::where('project_id', $projectId)->max('verzija_br') ?? 1);
+        }
+
+        $isDraft = PlanNabavka::where('project_id', $projectId)
+            ->where('verzija_br', $verzija)
+            ->where('status_verzije', 'draft')
+            ->exists();
+        if (!$isDraft) {
+            return response()->json(['success' => false, 'message' => 'Ne možete menjati potvrđenu verziju.'], 422);
+        }
+
+        $plans = (array) $request->input('plans', []);
+        foreach ($plans as $id => $fields) {
+            $plan = PlanNabavka::where('project_id', $projectId)
+                ->where('verzija_br', $verzija)
+                ->where('id', $id)
+                ->first();
+            if (!$plan) continue;
+            $plan->fill([
+                'grupa_radova' => $fields['grupa_radova'] ?? $plan->grupa_radova,
+                'pozicija' => $fields['pozicija'] ?? $plan->pozicija,
+                'pozicija_predmera' => $fields['pozicija_predmera'] ?? $plan->pozicija_predmera,
+                'jedinica_mere' => $fields['jedinica_mere'] ?? $plan->jedinica_mere,
+                'proverene_kolicine' => $fields['proverene_kolicine'] ?? $plan->proverene_kolicine,
+                'datum_isporuke' => $fields['datum_isporuke'] ?? $plan->datum_isporuke,
+                'datum_ugovaranja' => $fields['datum_ugovaranja'] ?? $plan->datum_ugovaranja,
+                'status' => $fields['status'] ?? $plan->status,
+                'napomena' => $fields['napomena'] ?? $plan->napomena,
+                'poslovni_partner_id' => $fields['poslovni_partner_id'] ?? $plan->poslovni_partner_id,
+                'is_changed' => true,
+            ]);
+            $plan->save();
+        }
+
+        // Create new row if provided
+        $new = (array) $request->input('new', []);
+        if (!empty($new)) {
+            $hasAny = collect($new)->filter(fn($v) => $v !== null && $v !== '')->isNotEmpty();
+            if ($hasAny) {
+                PlanNabavka::create([
+                    'project_id' => (int) $projectId,
+                    'tender_id' => Project::find($projectId)?->tender_id,
+                    'verzija_br' => $verzija,
+                    'status_verzije' => 'draft',
+                    'tip_verzije' => 'manual',
+                    'copied_from_id' => null,
+                    'is_changed' => true,
+                    'grupa_radova' => $new['grupa_radova'] ?? null,
+                    'pozicija_predmera' => $new['pozicija_predmera'] ?? null,
+                    'pozicija' => $new['pozicija'] ?? null,
+                    'jedinica_mere' => $new['jedinica_mere'] ?? null,
+                    'proverene_kolicine' => $new['proverene_kolicine'] ?? null,
+                    'kolicina' => $new['proverene_kolicine'] ?? null,
+                    'datum_isporuke' => $new['datum_isporuke'] ?? null,
+                    'datum_ugovaranja' => $new['datum_ugovaranja'] ?? null,
+                    'status' => $new['status'] ?? null,
+                    'napomena' => $new['napomena'] ?? null,
+                    'poslovni_partner_id' => $new['poslovni_partner_id'] ?? null,
+                ]);
+            }
+        }
+
+        if ($request->wantsJson()) {
+            return response()->json(['success' => true]);
+        }
+        return back()->with('success', 'Plan je ažuriran.');
     }
 
     public function destroy(PlanNabavka $planNabavka)
