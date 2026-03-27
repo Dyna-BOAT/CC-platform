@@ -139,6 +139,10 @@
                     @endif
                 </div>
                 <div class="col-md-8 text-end">
+                    <a href="{{ route('dinamika.plan-files', ['project' => $project->id]) }}"
+                        class="btn btn-sm btn-outline-primary">
+                        <i class="bi bi-file-earmark-plus"></i> Planovi objekta (PDF/JPG)
+                    </a>
                     @if($canEdit && $verzija > 0 && !$isDraft)
                     @if($dinamikaStavke->count() > 0)
                     <form method="POST"
@@ -254,6 +258,7 @@
                             <th>Realni početak</th>
                             <th>Realni kraj</th>
                             <th>Status</th>
+                            <th>Plan lokacije</th>
                             <!-- <th>Vrednost</th> -->
                             <th style="width: 100px;">Akcije</th>
                         </tr>
@@ -309,6 +314,15 @@
                                         <span class="badge bg-light text-dark border">Kopirano</span>
                                     @endif
                                 </div>
+                            </td>
+                            <td class="text-center">
+                                @if(!empty($stavka->lokacija_na_objektu_slika))
+                                    <a href="{{ $stavka->lokacija_na_objektu_slika }}" target="_blank" class="btn btn-sm btn-outline-primary">
+                                        Otvori
+                                    </a>
+                                @else
+                                    <span class="text-muted">-</span>
+                                @endif
                             </td>
                             <!-- <td class="text-end">
                                         @if($stavka->planirana_vrednost_radova)
@@ -371,7 +385,7 @@
             @foreach($dinamikaStavke as $stavka)
             <div class="modal fade" id="editStavkaModal-{{ $stavka->id }}" tabindex="-1">
                 <div class="modal-dialog modal-lg">
-                    <form method="POST" action="{{ route('dinamika.update', [$project->id, $stavka->id]) }}" class="edit-stavka-form">
+                    <form method="POST" action="{{ route('dinamika.update', [$project->id, $stavka->id]) }}" class="edit-stavka-form" enctype="multipart/form-data">
                         @csrf
                         @method('PUT')
                         <input type="hidden" name="verzija_br" value="{{ $stavka->verzija_br }}">
@@ -453,6 +467,53 @@
                                             id="{{ $stavka_id }}napomene"
                                             name="napomene"
                                             rows="2"></textarea>
+                                    </div>
+
+                                    <div class="col-12">
+                                        <label for="{{ $stavka_id }}lokacija_na_objektu_opis" class="form-label">Lokacija na objektu - opis</label>
+                                        <textarea class="form-control"
+                                            id="{{ $stavka_id }}lokacija_na_objektu_opis"
+                                            name="lokacija_na_objektu_opis"
+                                            rows="2"></textarea>
+                                    </div>
+
+                                    <div class="col-md-12">
+                                        <label for="{{ $stavka_id }}lokacija_na_objektu_slika" class="form-label">Lokacija na objektu - slika/planski link</label>
+                                        <input type="text"
+                                            class="form-control"
+                                            id="{{ $stavka_id }}lokacija_na_objektu_slika"
+                                            name="lokacija_na_objektu_slika">
+                                        <div class="form-text">
+                                            Ako nemaš link, dodaj fajl na strani
+                                            <a href="{{ route('dinamika.plan-files', ['project' => $project->id]) }}" target="_blank">Planovi objekta (PDF/JPG)</a>.
+                                        </div>
+                                    </div>
+
+                                    <div class="col-md-12">
+                                        <label for="{{ $stavka_id }}lokacija_plan_file" class="form-label">Upload plana (PDF/JPG/PNG, opciono)</label>
+                                        <input type="file"
+                                            class="form-control"
+                                            id="{{ $stavka_id }}lokacija_plan_file"
+                                            name="lokacija_plan_file"
+                                            accept=".pdf,.jpg,.jpeg,.png">
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <label for="{{ $stavka_id }}lokacija_pin_x" class="form-label">Pin koordinata X (opciono)</label>
+                                        <input type="number"
+                                            step="0.0001"
+                                            class="form-control"
+                                            id="{{ $stavka_id }}lokacija_pin_x"
+                                            name="lokacija_pin_x">
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <label for="{{ $stavka_id }}lokacija_pin_y" class="form-label">Pin koordinata Y (opciono)</label>
+                                        <input type="number"
+                                            step="0.0001"
+                                            class="form-control"
+                                            id="{{ $stavka_id }}lokacija_pin_y"
+                                            name="lokacija_pin_y">
                                     </div>
 
                                     <div class="col-md-6">
@@ -564,7 +625,7 @@
 <!-- Add Stavka Modal -->
 <div class="modal fade" id="addStavkaModal" tabindex="-1">
     <div class="modal-dialog modal-lg">
-        <form method="POST" action="{{ route('dinamika.store', $project->id) }}">
+        <form method="POST" action="{{ route('dinamika.store', $project->id) }}" enctype="multipart/form-data">
             @csrf
             <input type="hidden" name="verzija_br" value="{{ $verzija }}">
             <div class="modal-content">
@@ -918,6 +979,10 @@
             }
             const opisEl = findField('opis_radova'); if (opisEl) opisEl.value = data?.opis_radova ?? '';
             const napomeneEl = findField('napomene'); if (napomeneEl) napomeneEl.value = data?.napomene ?? '';
+            const lokOpisEl = findField('lokacija_na_objektu_opis'); if (lokOpisEl) lokOpisEl.value = data?.lokacija_na_objektu_opis ?? '';
+            const lokSlikaEl = findField('lokacija_na_objektu_slika'); if (lokSlikaEl) lokSlikaEl.value = data?.lokacija_na_objektu_slika ?? '';
+            const lokPinXEl = findField('lokacija_pin_x'); if (lokPinXEl) lokPinXEl.value = data?.lokacija_pin_x ?? '';
+            const lokPinYEl = findField('lokacija_pin_y'); if (lokPinYEl) lokPinYEl.value = data?.lokacija_pin_y ?? '';
             const realniPocEl = findField('realni_pocetak'); if (realniPocEl) realniPocEl.value = formatDate(data?.realni_pocetak);
             const realniKrajEl = findField('realni_kraj'); if (realniKrajEl) realniKrajEl.value = formatDate(data?.realni_kraj);
             const pocEl = findField('pocetak_ir'); if (pocEl) pocEl.value = formatDate(data?.pocetak_ir);

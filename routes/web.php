@@ -452,6 +452,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/project/{project}/new-version', [DinamikaDinamikaIzvodjenjaController::class, 'createNewVersion'])->name('dinamika.createVersion');
         Route::post('/project/{project}/confirm-version/{verzija}', [DinamikaDinamikaIzvodjenjaController::class, 'confirmVersion'])->name('dinamika.confirmVersion');
         Route::get('/project/{project}/export/{verzija}', [DinamikaDinamikaIzvodjenjaController::class, 'export'])->name('dinamika.export');
+        Route::get('/project/{project}/plan-files', [DinamikaDinamikaIzvodjenjaController::class, 'planFiles'])->name('dinamika.plan-files');
+        Route::post('/project/{project}/plan-files', [DinamikaDinamikaIzvodjenjaController::class, 'uploadPlanFile'])->name('dinamika.plan-files.upload');
         Route::get('/export-template', [DinamikaDinamikaIzvodjenjaController::class, 'exportTemplate'])->name('dinamika.export-template');
     });
 });

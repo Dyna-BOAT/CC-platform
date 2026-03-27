@@ -13,6 +13,7 @@ use App\Models\Kategorije\VrstaRadova;
 use App\Models\Project;
 use App\Models\Tender;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Maatwebsite\Excel\Facades\Excel;
 
 class DinamikaIzvodjenjaController extends Controller
@@ -227,6 +228,11 @@ class DinamikaIzvodjenjaController extends Controller
             'podpozicija_radova_id' => 'nullable|exists:podpozicija_radovas,id',
             'opis_radova' => 'nullable|string',
             'napomene' => 'nullable|string',
+            'lokacija_na_objektu_opis' => 'nullable|string',
+            'lokacija_na_objektu_slika' => 'nullable|string|max:1024',
+            'lokacija_plan_file' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:20480',
+            'lokacija_pin_x' => 'nullable|numeric',
+            'lokacija_pin_y' => 'nullable|numeric',
             'pocetak_ir' => 'nullable|date',
             'kraj_ir' => 'nullable|date',
             'realni_pocetak' => 'nullable|date',
@@ -242,6 +248,14 @@ class DinamikaIzvodjenjaController extends Controller
         $planUgovaranjaId = $dinamika->plan_ugovaranja_id;
         $odobrenaListaPonudaId = $dinamika->odobrena_lista_ponuda_id;
 
+        $lokacijaSlika = $request->filled('lokacija_na_objektu_slika')
+            ? $request->lokacija_na_objektu_slika
+            : $dinamika->lokacija_na_objektu_slika;
+        if ($request->hasFile('lokacija_plan_file')) {
+            $path = $request->file('lokacija_plan_file')->store("dinamika-planovi/{$projectId}", 'public');
+            $lokacijaSlika = Storage::disk('public')->url($path);
+        }
+
         $dinamika->update([
             'sifra_ugovaranja' => $request->sifra_ugovaranja,
             'plan_ugovaranja_id' => $planUgovaranjaId,
@@ -251,6 +265,10 @@ class DinamikaIzvodjenjaController extends Controller
             'podpozicija_radova_id' => $request->podpozicija_radova_id,
             'opis_radova' => $request->opis_radova,
             'napomene' => $request->napomene,
+            'lokacija_na_objektu_opis' => $request->lokacija_na_objektu_opis,
+            'lokacija_na_objektu_slika' => $lokacijaSlika,
+            'lokacija_pin_x' => $request->lokacija_pin_x,
+            'lokacija_pin_y' => $request->lokacija_pin_y,
             'pocetak_ir' => $request->pocetak_ir,
             'kraj_ir' => $request->kraj_ir,
             'realni_pocetak' => $request->realni_pocetak,
@@ -298,6 +316,11 @@ class DinamikaIzvodjenjaController extends Controller
             'podpozicija_radova_id' => 'nullable|exists:podpozicija_radovas,id',
             'opis_radova' => 'nullable|string',
             'napomene' => 'nullable|string',
+            'lokacija_na_objektu_opis' => 'nullable|string',
+            'lokacija_na_objektu_slika' => 'nullable|string|max:1024',
+            'lokacija_plan_file' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:20480',
+            'lokacija_pin_x' => 'nullable|numeric',
+            'lokacija_pin_y' => 'nullable|numeric',
             'pocetak_ir' => 'nullable|date',
             'kraj_ir' => 'nullable|date',
             'realni_pocetak' => 'nullable|date',
@@ -313,6 +336,12 @@ class DinamikaIzvodjenjaController extends Controller
         $planUgovaranjaId = null;
         $odobrenaListaPonudaId = null;
 
+        $lokacijaSlika = $request->lokacija_na_objektu_slika;
+        if ($request->hasFile('lokacija_plan_file')) {
+            $path = $request->file('lokacija_plan_file')->store("dinamika-planovi/{$projectId}", 'public');
+            $lokacijaSlika = Storage::disk('public')->url($path);
+        }
+
         $din = DinamikaIzvodjenja::create([
             'project_id' => $projectId,
             'user_id' => auth()->id(),
@@ -324,6 +353,10 @@ class DinamikaIzvodjenjaController extends Controller
             'podpozicija_radova_id' => $request->podpozicija_radova_id,
             'opis_radova' => $request->opis_radova,
             'napomene' => $request->napomene,
+            'lokacija_na_objektu_opis' => $request->lokacija_na_objektu_opis,
+            'lokacija_na_objektu_slika' => $lokacijaSlika,
+            'lokacija_pin_x' => $request->lokacija_pin_x,
+            'lokacija_pin_y' => $request->lokacija_pin_y,
             'pocetak_ir' => $request->pocetak_ir,
             'kraj_ir' => $request->kraj_ir,
             'realni_pocetak' => $request->realni_pocetak,
@@ -414,6 +447,10 @@ class DinamikaIzvodjenjaController extends Controller
             'podpozicija' => 'Podpozicija',
             'opis_radova' => 'Opis radova',
             'napomene' => 'Napomene',
+            'lokacija_na_objektu_opis' => 'Lokacija na objektu (opis)',
+            'lokacija_na_objektu_slika' => 'Lokacija na objektu (slika/planski link)',
+            'lokacija_pin_x' => 'Pin X',
+            'lokacija_pin_y' => 'Pin Y',
             'pocetak_ir' => 'Početak IR',
             'kraj_ir' => 'Kraj IR',
             'realni_pocetak' => 'Realni početak',
@@ -435,6 +472,10 @@ class DinamikaIzvodjenjaController extends Controller
                 'podpozicija' => $x->podpozicijaRadova ? $x->podpozicijaRadova->naziv : null,
                 'opis_radova' => $x->opis_radova,
                 'napomene' => $x->napomene,
+                'lokacija_na_objektu_opis' => $x->lokacija_na_objektu_opis,
+                'lokacija_na_objektu_slika' => $x->lokacija_na_objektu_slika,
+                'lokacija_pin_x' => $x->lokacija_pin_x !== null ? (string) $x->lokacija_pin_x : null,
+                'lokacija_pin_y' => $x->lokacija_pin_y !== null ? (string) $x->lokacija_pin_y : null,
                 'pocetak_ir' => $fmtDate($x->pocetak_ir),
                 'kraj_ir' => $fmtDate($x->kraj_ir),
                 'realni_pocetak' => $fmtDate($x->realni_pocetak),
@@ -516,6 +557,10 @@ class DinamikaIzvodjenjaController extends Controller
                 'podpozicija_radova_id' => $stavka->podpozicija_radova_id,
                 'opis_radova' => $stavka->opis_radova,
                 'napomene' => $stavka->napomene,
+                'lokacija_na_objektu_opis' => $stavka->lokacija_na_objektu_opis,
+                'lokacija_na_objektu_slika' => $stavka->lokacija_na_objektu_slika,
+                'lokacija_pin_x' => $stavka->lokacija_pin_x,
+                'lokacija_pin_y' => $stavka->lokacija_pin_y,
                 'pocetak_ir' => $stavka->pocetak_ir,
                 'kraj_ir' => $stavka->kraj_ir,
                 'realni_pocetak' => $stavka->realni_pocetak,
@@ -878,6 +923,53 @@ class DinamikaIzvodjenjaController extends Controller
 
         \Log::info("Plan Ugovaranja sync: Updated {$updatedCount}, Created {$createdCount}, Skipped {$skippedCount}");
         return ['updated' => $updatedCount, 'created' => $createdCount, 'skipped' => $skippedCount];
+    }
+
+    /**
+     * Form for uploading project plan files (PDF/JPG/PNG) used in dinamika locations.
+     */
+    public function planFiles($projectId)
+    {
+        if (!$this->canView()) {
+            abort(403, 'Nemate dozvolu za pregled fajlova planova.');
+        }
+
+        $project = Project::findOrFail($projectId);
+        $disk = Storage::disk('public');
+        $basePath = "dinamika-planovi/{$projectId}";
+
+        $files = collect($disk->files($basePath))
+            ->map(function ($path) use ($disk) {
+                return [
+                    'name' => basename($path),
+                    'url' => $disk->url($path),
+                    'size_kb' => round(((int) $disk->size($path)) / 1024, 2),
+                    'updated_at' => \Carbon\Carbon::createFromTimestamp($disk->lastModified($path)),
+                ];
+            })
+            ->sortByDesc('updated_at')
+            ->values();
+
+        return view('dinamika.panel.plan_files', compact('project', 'files'));
+    }
+
+    /**
+     * Upload plan file (PDF/JPG/PNG) for dinamika location usage.
+     */
+    public function uploadPlanFile(Request $request, $projectId)
+    {
+        if (!$this->canEdit()) {
+            abort(403, 'Nemate dozvolu za upload fajlova planova.');
+        }
+
+        $request->validate([
+            'plan_file' => 'required|file|mimes:pdf,jpg,jpeg,png|max:20480',
+        ]);
+
+        $path = $request->file('plan_file')->store("dinamika-planovi/{$projectId}", 'public');
+        $url = Storage::disk('public')->url($path);
+
+        return back()->with('success', "Plan je uspešno dodat. Link: {$url}");
     }
 
     /**

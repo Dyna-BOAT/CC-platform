@@ -52,7 +52,11 @@ class DinamikaIzvodjenjaExport implements FromCollection, WithHeadings, WithMapp
             'datum_pocetka_radova',
             'datum_kraja_radova',
             'cena',
-            'napomene'
+            'napomene',
+            'lokacija_na_objektu_opis',
+            'lokacija_na_objektu_slika',
+            'lokacija_pin_x',
+            'lokacija_pin_y'
         ];
     }
 
@@ -81,6 +85,11 @@ class DinamikaIzvodjenjaExport implements FromCollection, WithHeadings, WithMapp
             $dinamika->planirana_vrednost_radova !== null ? number_format($dinamika->planirana_vrednost_radova, 2, '.', '') : '',
             // napomene
             $dinamika->napomene,
+            // lokacija fields
+            $dinamika->lokacija_na_objektu_opis,
+            $dinamika->lokacija_na_objektu_slika,
+            $dinamika->lokacija_pin_x !== null ? number_format($dinamika->lokacija_pin_x, 4, '.', '') : '',
+            $dinamika->lokacija_pin_y !== null ? number_format($dinamika->lokacija_pin_y, 4, '.', '') : '',
         ];
     }
 

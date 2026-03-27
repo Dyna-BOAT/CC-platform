@@ -3,7 +3,6 @@
 namespace App\Imports;
 
 use App\Models\DinamikaIzvodjenja;
-use App\Models\PlanUgovaranja;
 use App\Models\Kategorije\GrupaRadova;
 use App\Models\Kategorije\PodpozicijaRadova;
 use App\Models\Kategorije\PozicijaRadova;
@@ -305,6 +304,16 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
         $jedinica_mere = $getCell($row, ['jedinica_mere', 'jedinica mere', 'jm', 'unit', 'j. mere']);
         $jedinica_mere = $jedinica_mere !== null ? trim((string)$jedinica_mere) : null;
 
+        $lokacijaOpis = $getCell($row, ['lokacija_na_objektu_opis', 'lokacija opis', 'lokacija_opis']);
+        $lokacijaSlika = $getCell($row, ['lokacija_na_objektu_slika', 'lokacija slika', 'lokacija_plan_slika', 'lokacija_slike']);
+        $lokacijaPinX = $getCell($row, ['lokacija_pin_x', 'pin_x', 'x', 'koordinata_x']);
+        $lokacijaPinY = $getCell($row, ['lokacija_pin_y', 'pin_y', 'y', 'koordinata_y']);
+
+        $lokacijaPinX = is_string($lokacijaPinX) ? str_replace(',', '.', trim($lokacijaPinX)) : $lokacijaPinX;
+        $lokacijaPinY = is_string($lokacijaPinY) ? str_replace(',', '.', trim($lokacijaPinY)) : $lokacijaPinY;
+        $lokacijaPinX = ($lokacijaPinX === '' || $lokacijaPinX === null) ? null : (float) $lokacijaPinX;
+        $lokacijaPinY = ($lokacijaPinY === '' || $lokacijaPinY === null) ? null : (float) $lokacijaPinY;
+
         Log::info('Dinamika import: creating Dinamika row', [
             'project_id' => $this->extra['project_id'] ?? null,
             'sifra' => $row['sifra'] ?? null,
@@ -333,6 +342,10 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
             'realni_pocetak' => $realni_pocetak,  // Datum početka radova
             'realni_kraj' => $realni_kraj,  // Datum kraja radova
             'napomene' => $napomeneNormalized !== '' ? $napomeneNormalized : null,
+            'lokacija_na_objektu_opis' => $lokacijaOpis ? trim((string) $lokacijaOpis) : null,
+            'lokacija_na_objektu_slika' => $lokacijaSlika ? trim((string) $lokacijaSlika) : null,
+            'lokacija_pin_x' => $lokacijaPinX,
+            'lokacija_pin_y' => $lokacijaPinY,
             'planirana_vrednost_radova' => $price,
             'vrednost_radova_izlazna_ponuda' => $izlaznaPrice ?? null,
             'verzija_br' => $this->extra['verzija_br'] ?? 1,

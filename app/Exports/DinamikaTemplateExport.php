@@ -28,7 +28,11 @@ class DinamikaTemplateExport implements FromArray, WithHeadings, WithStyles, Wit
                 '2.5.2026',                    // datum_pocetka_radova
                 '6.5.2026',                    // datum_kraja_radova
                 50000.00,                      // cena
-                ''                             // napomene
+                '',                            // napomene
+                'Ulaz A, etaža 2',             // lokacija_na_objektu_opis
+                'https://example.com/plan-a',  // lokacija_na_objektu_slika
+                34.1250,                       // lokacija_pin_x
+                57.7800                        // lokacija_pin_y
             ],
             [
                 '',
@@ -42,7 +46,11 @@ class DinamikaTemplateExport implements FromArray, WithHeadings, WithStyles, Wit
                 '2.5.2026',
                 '4.5.2026',
                 25000.00,
-                'Rano ujutro'
+                'Rano ujutro',
+                '',
+                '',
+                '',
+                ''
             ],
             [
                 '',
@@ -56,6 +64,10 @@ class DinamikaTemplateExport implements FromArray, WithHeadings, WithStyles, Wit
                 '3.5.2026',
                 '6.5.2026',
                 25000.00,
+                '',
+                '',
+                '',
+                '',
                 ''
             ],
         ];
@@ -75,7 +87,11 @@ class DinamikaTemplateExport implements FromArray, WithHeadings, WithStyles, Wit
             'realni_pocetak',
             'realni_kraj',
             'cena',
-            'napomene'
+            'napomene',
+            'lokacija_na_objektu_opis',
+            'lokacija_na_objektu_slika',
+            'lokacija_pin_x',
+            'lokacija_pin_y'
         ];
     }
 
@@ -116,6 +132,10 @@ class DinamikaTemplateExport implements FromArray, WithHeadings, WithStyles, Wit
             'J' => 15,  // realni_kraj
             'K' => 15,  // cena
             'L' => 35,  // napomene
+            'M' => 35,  // lokacija_na_objektu_opis
+            'N' => 40,  // lokacija_na_objektu_slika
+            'O' => 14,  // lokacija_pin_x
+            'P' => 14,  // lokacija_pin_y
         ];
     }
 }
