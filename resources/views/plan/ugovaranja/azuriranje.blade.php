@@ -520,7 +520,6 @@ document.addEventListener('DOMContentLoaded', function(){
     });
 
     // Filter odobrene ponude prema izabranoj stavci plana
-    const planSelect = document.getElementById('plan_id');
     const odobrenaSelect = document.getElementById('odobrena_ponuda_file_id');
     function filterOdobrenaOptions() {
         if (!planSelect || !odobrenaSelect) return;

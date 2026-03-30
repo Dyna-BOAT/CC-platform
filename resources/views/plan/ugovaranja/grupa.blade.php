@@ -94,10 +94,50 @@
         </td>
         <td>
             <small>Ugovor</small><br />
-            @php $lastUgov = $item->poslednjiUgovorPodizvodjac; @endphp
+            @php
+                $ugovori = $item->ugovoriPodizvodjaca ?? collect();
+                $lastUgov = $item->poslednjiUgovorPodizvodjac;
+            @endphp
+
+            @if(($ugovori?->count() ?? 0) > 0)
+                <div class="small text-muted mb-1">Ugovori: {{ $ugovori->count() }}</div>
+                <ul class="mb-1 ps-3">
+                    @foreach($ugovori as $u)
+                        <li class="mb-1">
+                            @if(!empty($u->google_file_id))
+                                <a href="https://drive.google.com/file/d/{{ $u->google_file_id }}/view"
+                                   target="_blank"
+                                   class="text-decoration-none fw-semibold">
+                                    <i class="bi bi-file-earmark-pdf"></i>
+                                    {{ optional($u->partner)->naziv ?? ('Ugovor #' . $u->id) }}
+                                </a>
+                            @else
+                                <span class="fw-semibold">{{ optional($u->partner)->naziv ?? ('Ugovor #' . $u->id) }}</span>
+                                <span class="text-muted">(nema fajla)</span>
+                            @endif
+
+                            @if(($u->aneksi?->count() ?? 0) > 0)
+                                <div class="mt-1">
+                                    <span class="text-muted" style="font-size: 12px;">Aneksi:</span>
+                                    @foreach($u->aneksi as $ax)
+                                        @if(!empty($ax->path))
+                                            <a href="{{ Storage::disk($ax->storage_disk)->url($ax->path) }}"
+                                               target="_blank"
+                                               class="btn btn-xs btn-outline-info ms-1">
+                                                {{ $ax->original_name ? 'Aneks' : 'Aneks' }}
+                                            </a>
+                                        @endif
+                                    @endforeach
+                                </div>
+                            @endif
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+
             @if($lastUgov)
             <a href="https://drive.google.com/file/d/{{ $lastUgov->google_file_id }}/view" target="_blank" class="text-decoration-none fw-semibold">
-                <i class="bi bi-file-earmark-pdf"></i> Pogledaj ugovor
+                <i class="bi bi-file-earmark-pdf"></i> Pogledaj ugovor (poslednji)
             </a>
             <!-- <br><small class="text-muted">Uploadovan: {{ $lastUgov->created_at->format('d.m.Y') }}</small> -->
 
