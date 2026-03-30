@@ -103,7 +103,7 @@
                     @if(auth()->user()->hasAnyRole(['admin', 'superadmin', 'Koordinator projekta', 'Project Manager']))
                         <button
                             type="button"
-                            class="btn btn-outline-success btn-sm js-open-dinamika-import"
+                            class="btn btn-outline-dark btn-sm js-open-dinamika-import"
                             data-project-id="{{ $project->id }}"
                             data-project-name="{{ e($project->name) }}"
                             data-bs-toggle="modal"
