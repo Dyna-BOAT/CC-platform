@@ -96,6 +96,11 @@ class DinamikaIzvodjenja extends Model
         return $this->belongsTo(PlanUgovaranja::class);
     }
 
+    public function planLinks()
+    {
+        return $this->hasMany(DinamikaPlanLink::class, 'dinamika_id');
+    }
+
         public function grupaRadova()
     {
         return $this->belongsTo(GrupaRadova::class);

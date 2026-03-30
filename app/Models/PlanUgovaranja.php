@@ -78,6 +78,11 @@ class PlanUgovaranja extends Model
     {
         return $this->hasMany(DinamikaIzvodjenja::class, 'plan_ugovaranja_id');
     }
+
+    public function dinamikaLinks()
+    {
+        return $this->hasMany(\App\Models\DinamikaPlanLink::class, 'plan_id');
+    }
     public function parent()
     {
         return $this->belongsTo(PlanUgovaranja::class, 'parent_id');

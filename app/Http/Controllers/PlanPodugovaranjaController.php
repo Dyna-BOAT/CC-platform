@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Collection;
+use App\Models\DinamikaPlanLink;
 
 class PlanPodugovaranjaController extends Controller
 {
@@ -895,29 +896,69 @@ class PlanPodugovaranjaController extends Controller
             $toAdd = array_values(array_diff($desiredIds, $currentlyAssignedIds));
             $toRemove = array_values(array_diff($currentlyAssignedIds, $desiredIds));
 
+            // NEW: keep a separate link record per tip_angazovanja so dinamika can be on both plans
             if (!empty($toAdd)) {
-                DinamikaIzvodjenja::where('project_id', $plan->project_id)
-                    ->whereIn('id', $toAdd)
-                    ->update([
-                        'plan_ugovaranja_id' => $plan->id,
-                        'odobrena_lista_ponuda_id' => $plan->odobrena_lista_ponuda_id,
-                        ...(Schema::hasColumn('dinamika_izvodjenjas', 'dopunska_ponuda')
-                            ? ['dopunska_ponuda' => $dopunskaPonuda]
-                            : []),
-                    ]);
+                $rows = [];
+                foreach ($toAdd as $did) {
+                    $rows[] = [
+                        'project_id' => (int) $plan->project_id,
+                        'dinamika_id' => (int) $did,
+                        'plan_id' => (int) $plan->id,
+                        'tip_angazovanja' => $tipAngazovanja ?: null,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ];
+                }
+                // insert ignore duplicates (unique: dinamika_id+plan_id+tip)
+                try {
+                    \DB::table('dinamika_plan_links')->insertOrIgnore($rows);
+                } catch (\Throwable $e) {
+                    // keep going; FK path remains for backward compatibility
+                }
+
+                // Backward compatibility: only write plan_ugovaranja_id for "rad" and "radimaterijal"
+                if (in_array($tipAngazovanja, ['rad', 'radimaterijal'], true) || empty($tipAngazovanja)) {
+                    DinamikaIzvodjenja::where('project_id', $plan->project_id)
+                        ->whereIn('id', $toAdd)
+                        ->update([
+                            'plan_ugovaranja_id' => $plan->id,
+                            'odobrena_lista_ponuda_id' => $plan->odobrena_lista_ponuda_id,
+                            ...(Schema::hasColumn('dinamika_izvodjenjas', 'dopunska_ponuda')
+                                ? ['dopunska_ponuda' => $dopunskaPonuda]
+                                : []),
+                        ]);
+                }
             }
 
             if (!empty($toRemove)) {
+                // remove link records for this plan + tip
+                try {
+                    \DB::table('dinamika_plan_links')
+                        ->where('plan_id', $plan->id)
+                        ->whereIn('dinamika_id', $toRemove)
+                        ->where(function ($q) use ($tipAngazovanja) {
+                            if ($tipAngazovanja === null || $tipAngazovanja === '') {
+                                $q->whereNull('tip_angazovanja')->orWhere('tip_angazovanja', '');
+                            } else {
+                                $q->where('tip_angazovanja', $tipAngazovanja);
+                            }
+                        })
+                        ->delete();
+                } catch (\Throwable $e) {}
+
                 // skidamo vezu sa plana (nemamo "prethodni plan" pa vraćamo na null)
-                DinamikaIzvodjenja::where('project_id', $plan->project_id)
-                    ->whereIn('id', $toRemove)
-                    ->update([
-                        'plan_ugovaranja_id' => null,
-                        'odobrena_lista_ponuda_id' => null,
-                        ...(Schema::hasColumn('dinamika_izvodjenjas', 'dopunska_ponuda')
-                            ? ['dopunska_ponuda' => false]
-                            : []),
-                    ]);
+                // Backward compatibility: only clear FK for rad/radimaterijal (or empty tip)
+                if (in_array($tipAngazovanja, ['rad', 'radimaterijal'], true) || empty($tipAngazovanja)) {
+                    DinamikaIzvodjenja::where('project_id', $plan->project_id)
+                        ->whereIn('id', $toRemove)
+                        ->update([
+                            'plan_ugovaranja_id' => null,
+                            'odobrena_lista_ponuda_id' => null,
+                            ...(Schema::hasColumn('dinamika_izvodjenjas', 'dopunska_ponuda')
+                                ? ['dopunska_ponuda' => false]
+                                : []),
+                        ]);
+                }
             }
 
             // popuni kategorije na planu ako fale (prva izabrana dinamika)
