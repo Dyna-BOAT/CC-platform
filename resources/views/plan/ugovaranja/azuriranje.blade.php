@@ -338,14 +338,24 @@ document.addEventListener('DOMContentLoaded', function(){
         if (usloviEl && (usloviEl.value === '' || usloviEl.dataset.autofilled === '1')) { usloviEl.value = uslovi; usloviEl.dataset.autofilled = '1'; }
         if (napEl && (napEl.value === '' || napEl.dataset.autofilled === '1')) { napEl.value = napomene; napEl.dataset.autofilled = '1'; }
 
-        // If supplier_id not chosen manually, prefill from plan
-        if (supEl && (!supEl.value || supEl.dataset.autofilled === '1') && partnerId) {
-            supEl.value = partnerId;
-            supEl.dataset.autofilled = '1';
+        // Kooperant / Dobavljač: preuzmi sa plana ako postoji, u suprotnom ostavi placeholder (omogući ručnu pretragu)
+        if (supEl && (!supEl.value || supEl.dataset.autofilled === '1')) {
+            if (partnerId) {
+                supEl.value = partnerId;
+                supEl.dataset.autofilled = '1';
+            } else if (supEl.dataset.autofilled === '1') {
+                supEl.value = '';
+                delete supEl.dataset.autofilled;
+            }
         }
-        if (kooperantInput && (!kooperantInput.value || kooperantInput.dataset.autofilled === '1') && partnerName) {
-            kooperantInput.value = partnerName;
-            kooperantInput.dataset.autofilled = '1';
+        if (kooperantInput && (!kooperantInput.value || kooperantInput.dataset.autofilled === '1')) {
+            if (partnerName) {
+                kooperantInput.value = partnerName;
+                kooperantInput.dataset.autofilled = '1';
+            } else if (kooperantInput.dataset.autofilled === '1') {
+                kooperantInput.value = '';
+                delete kooperantInput.dataset.autofilled;
+            }
         }
     }
     if (planSelect) {
@@ -432,13 +442,23 @@ document.addEventListener('DOMContentLoaded', function(){
         const supEl = document.getElementById('supplier_id');
         const kooperantInput = document.getElementById('kooperant_search');
 
-        if (supEl && (!supEl.value || supEl.dataset.autofilled === '1') && partnerId) {
-            supEl.value = partnerId;
-            supEl.dataset.autofilled = '1';
+        if (supEl && (!supEl.value || supEl.dataset.autofilled === '1')) {
+            if (partnerId) {
+                supEl.value = partnerId;
+                supEl.dataset.autofilled = '1';
+            } else if (supEl.dataset.autofilled === '1') {
+                supEl.value = '';
+                delete supEl.dataset.autofilled;
+            }
         }
-        if (kooperantInput && (!kooperantInput.value || kooperantInput.dataset.autofilled === '1') && partnerName) {
-            kooperantInput.value = partnerName;
-            kooperantInput.dataset.autofilled = '1';
+        if (kooperantInput && (!kooperantInput.value || kooperantInput.dataset.autofilled === '1')) {
+            if (partnerName) {
+                kooperantInput.value = partnerName;
+                kooperantInput.dataset.autofilled = '1';
+            } else if (kooperantInput.dataset.autofilled === '1') {
+                kooperantInput.value = '';
+                delete kooperantInput.dataset.autofilled;
+            }
         }
     }
     if (odobrenaSelectAuto) {
