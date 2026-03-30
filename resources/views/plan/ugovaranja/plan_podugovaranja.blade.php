@@ -199,7 +199,7 @@
             @if($grupeCounts->isNotEmpty())
                 <div class="px-3 py-2 border-bottom bg-success">
                     <div class="small text-muted mb-1">Brzi odabir po grupi radova:</div>
-                    <div class="d-flex flex-wrap gap-2 text-dark large">
+                    <div class="d-flex flex-wrap gap-2 text-dark large font-weight-bold">
                         @foreach($grupeCounts as $grupaId => $g)
                             @php
                                 $grupaPredlog = ($g['count'] ?? 0) >= $predlogThreshold;
