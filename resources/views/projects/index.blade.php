@@ -96,6 +96,20 @@
                     </a>
                     @endif
 
+                    {{-- Import dinamike (Excel) direktno sa liste projekata --}}
+                    @if(auth()->user()->hasAnyRole(['admin', 'superadmin', 'Koordinator projekta', 'Project Manager']))
+                        <button
+                            type="button"
+                            class="btn btn-outline-success btn-sm js-open-dinamika-import"
+                            data-project-id="{{ $project->id }}"
+                            data-project-name="{{ e($project->name) }}"
+                            data-bs-toggle="modal"
+                            data-bs-target="#dinamikaImportModal"
+                        >
+                            <small>📥 Import dinamike</small>
+                        </button>
+                    @endif
+
                     <!-- Matrica komunikacije i Finansije -->
                     <a href="{{ route('projects.communication-plan', $project->id) }}" class="btn btn-outline-dark btn-sm"><small>Matrica komunikacije</small></a>
                     <!-- Dokumentacija -->
@@ -245,6 +259,54 @@
     <!-- Pagination -->
 
 </div>
+
+<!-- Modal: Import dinamike (Excel) -->
+<div class="modal fade" id="dinamikaImportModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Import dinamike izvođenja</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
+            </div>
+            <form method="POST" action="{{ route('dinamika.import') }}" enctype="multipart/form-data" id="dinamikaImportForm">
+                @csrf
+                <input type="hidden" name="project_id" id="dinamika_import_project_id" value="">
+                <div class="modal-body">
+                    <div class="alert alert-info py-2 mb-3">
+                        Projekat: <strong id="dinamika_import_project_name">—</strong>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Excel fajl</label>
+                        <input type="file" name="file" class="form-control" accept=".xlsx,.xls,.csv" required>
+                        <div class="form-text">Podržano: .xlsx, .xls, .csv</div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Otkaži</button>
+                    <button type="submit" class="btn btn-success">Import</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const idInput = document.getElementById('dinamika_import_project_id');
+    const nameEl = document.getElementById('dinamika_import_project_name');
+
+    document.querySelectorAll('.js-open-dinamika-import').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            const pid = this.getAttribute('data-project-id') || '';
+            const pname = this.getAttribute('data-project-name') || '—';
+            if (idInput) idInput.value = pid;
+            if (nameEl) nameEl.textContent = pname;
+        });
+    });
+});
+</script>
+@endpush
 
 <!-- Modal za dodavanje novog projekta -->
 @if(auth()->user()->hasAnyRole(['admin','superadmin', 'izvrsni']))
