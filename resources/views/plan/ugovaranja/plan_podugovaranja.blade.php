@@ -171,8 +171,8 @@
                 });
         @endphp
 
-        <div class="card mb-3">
-            <div class="card-header alert alert-success d-flex justify-content-between align-items-center">
+        <div class="card mb-3 alert alert-success">
+            <div class="card-header d-flex justify-content-between align-items-center">
                 <div>
                     <strong>{{ $faza }}</strong>
                     <span class="text-muted small">({{ $stavke->count() }} stavki)</span>
