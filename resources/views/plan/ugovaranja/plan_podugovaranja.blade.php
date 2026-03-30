@@ -88,6 +88,57 @@
         </div>
     </div>
 
+    <!-- Modal: Dodaj na plan (opcije + pregled selekcije) -->
+    <div class="modal fade" id="assignPlanModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Dodaj na plan</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-2">
+                        <div class="col-md-4">
+                            <label class="form-label">Tip</label>
+                            <select id="assign_tip" class="form-select">
+                                <option value="">—</option>
+                                <option value="rad">Rad</option>
+                                <option value="materijal">Materijal</option>
+                                <option value="radimaterijal">Rad i materijal</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Redni broj predmera</label>
+                            <input type="text" id="assign_predmer_rb" class="form-control" placeholder="npr. 1.2.15">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Krajnji datum podugovaranja</label>
+                            <input type="date" id="assign_krajnji_datum" class="form-control">
+                        </div>
+                    </div>
+
+                    <hr class="my-3">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <div class="fw-semibold">Izabrane stavke dinamike (<span id="assignModalCount">0</span>)</div>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" id="assignModalUncheckAll">Odčekiraj sve</button>
+                    </div>
+                    <div class="mt-2 border rounded" style="max-height: 280px; overflow:auto;">
+                        <ul class="list-group list-group-flush" id="assignModalList">
+                            <li class="list-group-item text-muted small">Nema selektovanih stavki.</li>
+                        </ul>
+                    </div>
+                    <div class="small text-muted mt-2">
+                        Možete odčekirati stavke iz liste pre slanja.
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
+                    <button type="button" class="btn btn-primary" id="assignModalConfirm">Potvrdi dodavanje</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     @forelse($stavkePoFazama as $faza => $stavke)
         @php
             $fazaKey = md5($faza);
@@ -271,6 +322,20 @@ document.addEventListener('DOMContentLoaded', function () {
     const assignMsg = document.getElementById('assignMsg');
     const autoSuggestToggle = document.getElementById('autoSuggestToggle');
 
+    const assignModalEl = document.getElementById('assignPlanModal');
+    const assignModalList = document.getElementById('assignModalList');
+    const assignModalCount = document.getElementById('assignModalCount');
+    const assignModalUncheckAll = document.getElementById('assignModalUncheckAll');
+    const assignModalConfirm = document.getElementById('assignModalConfirm');
+    const assignTipEl = document.getElementById('assign_tip');
+    const assignPredmerEl = document.getElementById('assign_predmer_rb');
+    const assignKrajnjiEl = document.getElementById('assign_krajnji_datum');
+
+    let assignModal = null;
+    if (assignModalEl && window.bootstrap) {
+        assignModal = new bootstrap.Modal(assignModalEl);
+    }
+
     function formatRs(value) {
         return Number(value || 0).toLocaleString('sr-RS', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
@@ -290,6 +355,44 @@ document.addEventListener('DOMContentLoaded', function () {
         if (selectedValueEl) selectedValueEl.textContent = formatRs(total);
         // Ako plan nije izabran, kreiramo novi plan na backendu prilikom klika "Dodaj na plan"
         if (assignBtn) assignBtn.disabled = (count < 1);
+    }
+
+    function renderAssignModalList() {
+        if (!assignModalList) return;
+        const selected = getSelectedCheckboxes();
+        if (assignModalCount) assignModalCount.textContent = String(selected.length);
+        assignModalList.innerHTML = '';
+
+        if (selected.length < 1) {
+            const li = document.createElement('li');
+            li.className = 'list-group-item text-muted small';
+            li.textContent = 'Nema selektovanih stavki.';
+            assignModalList.appendChild(li);
+            return;
+        }
+
+        selected.forEach(function (cb) {
+            const row = cb.closest('tr');
+            const sifra = row ? (row.children[1]?.textContent || '').trim() : '';
+            const opis = row ? (row.children[2]?.textContent || '').trim() : '';
+
+            const li = document.createElement('li');
+            li.className = 'list-group-item d-flex justify-content-between align-items-start gap-2';
+            li.dataset.id = cb.value;
+            li.innerHTML = `
+                <div>
+                    <div class="fw-semibold">${sifra || ('#' + cb.value)}</div>
+                    <div class="small text-muted">${opis || ''}</div>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-danger">Odčekiraj</button>
+            `;
+            li.querySelector('button').addEventListener('click', function () {
+                cb.checked = false;
+                updateSelectionSummary();
+                renderAssignModalList();
+            });
+            assignModalList.appendChild(li);
+        });
     }
 
     if (filterInput) {
@@ -388,20 +491,45 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     if (assignBtn) {
-        assignBtn.addEventListener('click', async function () {
+        assignBtn.addEventListener('click', function () {
+            const count = getSelectedCheckboxes().length;
+            if (count < 1) {
+                if (assignMsg) assignMsg.textContent = 'Izaberite bar jednu stavku dinamike.';
+                return;
+            }
+            renderAssignModalList();
+            if (assignModal) assignModal.show();
+        });
+    }
+
+    if (assignModalUncheckAll) {
+        assignModalUncheckAll.addEventListener('click', function () {
+            getSelectedCheckboxes().forEach(function (cb) { cb.checked = false; });
+            updateSelectionSummary();
+            renderAssignModalList();
+        });
+    }
+
+    if (assignModalConfirm) {
+        assignModalConfirm.addEventListener('click', async function () {
             const selected = getSelectedCheckboxes().map(cb => cb.value);
             const planId = planSelectEl ? planSelectEl.value : '';
-            if (selected.length < 1) { if (assignMsg) assignMsg.textContent = 'Izaberite bar jednu stavku dinamike.'; return; }
+            if (selected.length < 1) {
+                renderAssignModalList();
+                return;
+            }
 
             const fd = new FormData();
             fd.append('_token', document.querySelector('meta[name="csrf-token"]').getAttribute('content'));
-            if (planId) {
-                fd.append('plan_id', planId);
-            }
+            if (planId) fd.append('plan_id', planId);
             selected.forEach(function (id) { fd.append('dinamika_ids[]', id); });
 
+            if (assignTipEl && assignTipEl.value) fd.append('tip_angazovanja', assignTipEl.value);
+            if (assignPredmerEl && assignPredmerEl.value) fd.append('predmer_rb', assignPredmerEl.value.trim());
+            if (assignKrajnjiEl && assignKrajnjiEl.value) fd.append('krajnji_datum_podugovaranja', assignKrajnjiEl.value);
+
             try {
-                assignBtn.disabled = true;
+                assignModalConfirm.disabled = true;
                 if (assignMsg) assignMsg.textContent = 'Dodavanje stavki na plan...';
                 const res = await fetch('{{ route("plan.podugovaranja.assign-dinamika", $project->id) }}', {
                     method: 'POST',
@@ -415,13 +543,14 @@ document.addEventListener('DOMContentLoaded', function () {
                     const err = (json && (json.error || json.message)) ? (json.error || json.message) : ('HTTP ' + res.status);
                     throw new Error(err);
                 }
+                if (assignModal) assignModal.hide();
                 if (assignMsg) assignMsg.textContent = planId
                     ? 'Stavke su uspešno dodeljene na plan.'
                     : 'Kreirana je nova stavka plana i stavke su dodeljene.';
                 setTimeout(function () { window.location.reload(); }, 700);
             } catch (e) {
                 if (assignMsg) assignMsg.textContent = 'Greška: ' + (e && e.message ? e.message : 'nepoznato');
-                updateSelectionSummary();
+                assignModalConfirm.disabled = false;
             }
         });
     }

@@ -815,6 +815,10 @@ class PlanPodugovaranjaController extends Controller
             'plan_id' => 'nullable|integer|exists:plan_ugovaranjas,id',
             'dinamika_ids' => 'required|array|min:1',
             'dinamika_ids.*' => 'integer|exists:dinamika_izvodjenjas,id',
+            'tip_angazovanja' => 'nullable|in:rad,materijal,radimaterijal',
+            'predmer_rb' => 'nullable|string|max:255',
+            'krajnji_datum_podugovaranja' => 'nullable|date',
+            'dopinska_ponuda' => 'nullable|boolean',
         ]);
 
         $dinamikaIds = array_values(array_unique(array_map('intval', (array) $request->input('dinamika_ids', []))));
@@ -836,14 +840,18 @@ class PlanPodugovaranjaController extends Controller
                 ->firstOrFail();
         }
 
-        DB::transaction(function () use (&$plan, $projectId, $dinamike) {
+        $tipAngazovanja = $request->input('tip_angazovanja');
+        $predmerRb = $request->input('predmer_rb');
+        $krajnjiDatumPod = $request->input('krajnji_datum_podugovaranja');
+        $dopinskaPonuda = $request->input('dopinska_ponuda');
+        DB::transaction(function () use (&$plan, $projectId, $dinamike, $tipAngazovanja, $predmerRb, $krajnjiDatumPod) {
             // Ako nije izabrana stavka plana, kreiraj novu i dodeli stavke dinamike na nju
             if (!$plan) {
                 $first = $dinamike->first();
                 $verzija = (int) ($dinamike->max('verzija_br') ?? 1);
                 $sifra = trim((string) ($first->sifra_ugovaranja ?? $first->sifra ?? ''));
 
-                $plan = PlanUgovaranja::createIfHasSifra([
+                $createData = [
                     'project_id' => $projectId,
                     'user_id' => (string) auth()->id(),
                     'parent_id' => '0',
@@ -859,7 +867,20 @@ class PlanPodugovaranjaController extends Controller
                     'kraj_ir' => $dinamike->max('kraj_ir'),
                     'verzija_dinamike_br' => $verzija,
                     'opis' => 'Plan podugovaranja (auto) — ' . \Illuminate\Support\Str::limit((string) ($first->opis_radova ?? ''), 60),
-                ]);
+                ];
+
+                if (!empty($tipAngazovanja) && Schema::hasColumn('plan_ugovaranjas', 'vrsta_obracuna')) {
+                    $createData['vrsta_obracuna'] = $tipAngazovanja;
+                }
+                if (!empty($predmerRb) && Schema::hasColumn('plan_ugovaranjas', 'sifra')) {
+                    $createData['sifra'] = $predmerRb;
+                }
+                if (!empty($krajnjiDatumPod) && Schema::hasColumn('plan_ugovaranjas', 'krajnji_datum_odobrenje_podizvodjaca')) {
+                    // using existing column for this deadline
+                    $createData['krajnji_datum_odobrenje_podizvodjaca'] = $krajnjiDatumPod;
+                }
+
+                $plan = PlanUgovaranja::createIfHasSifra($createData);
             }
 
             $desiredIds = $dinamike->pluck('id')->all();
@@ -904,6 +925,19 @@ class PlanPodugovaranjaController extends Controller
             // ako plan ima odobren dokument, dopuni kooperanta/vrednost/ponudu i status
             $this->fillPlanFromApprovedDocument($plan);
 
+            // apply optional metadata updates (for existing plan too)
+            if (!empty($tipAngazovanja) && Schema::hasColumn('plan_ugovaranjas', 'vrsta_obracuna')) {
+                $plan->vrsta_obracuna = $tipAngazovanja;
+            }
+            if (!empty($predmerRb) && Schema::hasColumn('plan_ugovaranjas', 'sifra')) {
+                $plan->sifra = $predmerRb;
+            }
+            if (!empty($krajnjiDatumPod) && Schema::hasColumn('plan_ugovaranjas', 'krajnji_datum_odobrenje_podizvodjaca')) {
+                $plan->krajnji_datum_odobrenje_podizvodjaca = $krajnjiDatumPod;
+            }
+            if (!empty($dopinskaPonuda) && Schema::hasColumn('plan_ugovaranjas', 'dopinska_ponuda')) {
+                $plan->dopinska_ponuda = $dopinskaPonuda;
+            }
             // refresh dates range based on assigned dinamika (if any)
             $remaining = DinamikaIzvodjenja::where('project_id', $plan->project_id)
                 ->where('plan_ugovaranja_id', $plan->id)

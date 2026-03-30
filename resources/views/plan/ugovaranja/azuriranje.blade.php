@@ -12,8 +12,8 @@
         </div>
     </div>
 
-    <div class="row">
-        <div class="col-md-5">
+    <div class="row g-3">
+        <div class="col-lg-5">
             <div class="card mb-3">
                 <div class="card-body">
                     <h5 class="card-title">Upload ugovora / aneksa</h5>
@@ -215,10 +215,16 @@
                             <span id="uploadMsg" class="text-muted align-self-center"></span>
                         </div>
                     </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-7">
+            <div class="card mb-3">
+                <div class="card-body">
+                    <h5 class="card-title">Postojeći ugovori i aneksi</h5>
 
                     @if($documents->count())
-                        <hr />
-                        <h6>Postojeći ugovori i aneksi</h6>
                         <div class="row g-3">
                             @foreach($documents as $d)
                                 @php
@@ -286,11 +292,12 @@
                                 </div>
                             @endforeach
                         </div>
+                    @else
+                        <div class="text-muted">Nema unetih ugovora za ovaj projekat.</div>
                     @endif
                 </div>
             </div>
         </div>
-
     </div>
 </div>
 
