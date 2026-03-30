@@ -324,12 +324,13 @@ document.addEventListener('DOMContentLoaded', function(){
         const supEl = document.getElementById('supplier_id');
         const kooperantInput = document.getElementById('kooperant_search');
 
-        if (vrednostEl && (vrednostEl.value === '' || vrednostEl.dataset.autofilled === '1')) {
+        // On plan pick: always prefill these fields from plan
+        if (vrednostEl) {
             vrednostEl.value = vrednost;
             vrednostEl.dataset.autofilled = '1';
         }
-        if (valutaEl && (valutaEl.value === '' || valutaEl.dataset.autofilled === '1')) {
-            if (valuta) valutaEl.value = valuta;
+        if (valutaEl) {
+            valutaEl.value = valuta;
             valutaEl.dataset.autofilled = '1';
         }
         if (pocEl && (pocEl.value === '' || pocEl.dataset.autofilled === '1')) { pocEl.value = pocetak; pocEl.dataset.autofilled = '1'; }
@@ -438,6 +439,17 @@ document.addEventListener('DOMContentLoaded', function(){
     const odobrenaSelectAuto = document.getElementById('odobrena_ponuda_file_id');
     function fillKooperantFromOdobrena() {
         if (!odobrenaSelectAuto) return;
+        // If plan already has partner set, do not override kooperant from approved-offer
+        if (planSelect && planSelect.options && planSelect.selectedIndex >= 0) {
+            const planOpt = planSelect.options[planSelect.selectedIndex];
+            if (planOpt) {
+                const planPartnerId = planOpt.getAttribute('data-partner-id') || '';
+                const planPartnerName = planOpt.getAttribute('data-partner-name') || '';
+                if (planPartnerId || planPartnerName) {
+                    return;
+                }
+            }
+        }
         const opt = odobrenaSelectAuto.options[odobrenaSelectAuto.selectedIndex];
         if (!opt) return;
         const partnerId = opt.getAttribute('data-partner-id') || '';
