@@ -818,7 +818,7 @@ class PlanPodugovaranjaController extends Controller
             'tip_angazovanja' => 'nullable|in:rad,materijal,radimaterijal',
             'predmer_rb' => 'nullable|string|max:255',
             'krajnji_datum_podugovaranja' => 'nullable|date',
-            'dopinska_ponuda' => 'nullable|boolean',
+            'dopunska_ponuda' => 'nullable|boolean',
         ]);
 
         $dinamikaIds = array_values(array_unique(array_map('intval', (array) $request->input('dinamika_ids', []))));
@@ -843,8 +843,8 @@ class PlanPodugovaranjaController extends Controller
         $tipAngazovanja = $request->input('tip_angazovanja');
         $predmerRb = $request->input('predmer_rb');
         $krajnjiDatumPod = $request->input('krajnji_datum_podugovaranja');
-        $dopinskaPonuda = $request->input('dopinska_ponuda');
-        DB::transaction(function () use (&$plan, $projectId, $dinamike, $tipAngazovanja, $predmerRb, $krajnjiDatumPod) {
+        $dopunskaPonuda = (bool) $request->boolean('dopunska_ponuda', false);
+        DB::transaction(function () use (&$plan, $projectId, $dinamike, $tipAngazovanja, $predmerRb, $krajnjiDatumPod, $dopunskaPonuda) {
             // Ako nije izabrana stavka plana, kreiraj novu i dodeli stavke dinamike na nju
             if (!$plan) {
                 $first = $dinamike->first();
@@ -879,6 +879,9 @@ class PlanPodugovaranjaController extends Controller
                     // using existing column for this deadline
                     $createData['krajnji_datum_odobrenje_podizvodjaca'] = $krajnjiDatumPod;
                 }
+                if (Schema::hasColumn('plan_ugovaranjas', 'dopunska_ponuda')) {
+                    $createData['dopunska_ponuda'] = $dopunskaPonuda;
+                }
 
                 $plan = PlanUgovaranja::createIfHasSifra($createData);
             }
@@ -898,6 +901,9 @@ class PlanPodugovaranjaController extends Controller
                     ->update([
                         'plan_ugovaranja_id' => $plan->id,
                         'odobrena_lista_ponuda_id' => $plan->odobrena_lista_ponuda_id,
+                        ...(Schema::hasColumn('dinamika_izvodjenjas', 'dopunska_ponuda')
+                            ? ['dopunska_ponuda' => $dopunskaPonuda]
+                            : []),
                     ]);
             }
 
@@ -908,6 +914,9 @@ class PlanPodugovaranjaController extends Controller
                     ->update([
                         'plan_ugovaranja_id' => null,
                         'odobrena_lista_ponuda_id' => null,
+                        ...(Schema::hasColumn('dinamika_izvodjenjas', 'dopunska_ponuda')
+                            ? ['dopunska_ponuda' => false]
+                            : []),
                     ]);
             }
 
@@ -935,8 +944,15 @@ class PlanPodugovaranjaController extends Controller
             if (!empty($krajnjiDatumPod) && Schema::hasColumn('plan_ugovaranjas', 'krajnji_datum_odobrenje_podizvodjaca')) {
                 $plan->krajnji_datum_odobrenje_podizvodjaca = $krajnjiDatumPod;
             }
-            if (!empty($dopinskaPonuda) && Schema::hasColumn('plan_ugovaranjas', 'dopinska_ponuda')) {
-                $plan->dopinska_ponuda = $dopinskaPonuda;
+            if (Schema::hasColumn('plan_ugovaranjas', 'dopunska_ponuda')) {
+                $plan->dopunska_ponuda = $dopunskaPonuda;
+            }
+
+            // Ensure all currently assigned dinamika rows reflect the flag (not only newly added)
+            if (Schema::hasColumn('dinamika_izvodjenjas', 'dopunska_ponuda')) {
+                DinamikaIzvodjenja::where('project_id', $plan->project_id)
+                    ->where('plan_ugovaranja_id', $plan->id)
+                    ->update(['dopunska_ponuda' => $dopunskaPonuda]);
             }
             // refresh dates range based on assigned dinamika (if any)
             $remaining = DinamikaIzvodjenja::where('project_id', $plan->project_id)

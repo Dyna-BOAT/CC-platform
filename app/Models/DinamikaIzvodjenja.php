@@ -52,6 +52,7 @@ class DinamikaIzvodjenja extends Model
         'jedinica_mere',
         'kolicina',
         'odobrena_lista_ponuda_id',
+        'dopunska_ponuda',
     ];
 
     protected $casts = [
@@ -63,6 +64,7 @@ class DinamikaIzvodjenja extends Model
         'vrednost_radova_izlazna_ponuda' => 'decimal:2',
         'updated_by' => 'integer',
         'odobrena_lista_ponuda_id' => 'integer',
+        'dopunska_ponuda' => 'boolean',
         'copied_from_id' => 'integer',
         'is_changed' => 'boolean',
         'pocetak_ir' => 'date',

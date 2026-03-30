@@ -31,6 +31,7 @@ class PlanUgovaranja extends Model
         'predlog_ugovaranja',
 
         'vrsta_obracuna',
+        'dopunska_ponuda',
         'ponuda_poslata',
         'ponuda_odbijena',
         'razlog_odbijanja_ponude',
@@ -64,6 +65,7 @@ class PlanUgovaranja extends Model
     protected $casts = [
         'vrednost_radova' => 'decimal:2',
         'odobrena_lista_ponuda_id' => 'integer',
+        'dopunska_ponuda' => 'boolean',
         // document presence is kept on UgovorPodizvodjac; no casts here
     ];
 

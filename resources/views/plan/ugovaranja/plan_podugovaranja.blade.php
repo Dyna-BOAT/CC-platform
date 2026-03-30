@@ -115,6 +115,12 @@
                             <label class="form-label">Krajnji datum podugovaranja</label>
                             <input type="date" id="assign_krajnji_datum" class="form-control">
                         </div>
+                        <div class="col-12">
+                            <div class="form-check mt-1">
+                                <input class="form-check-input" type="checkbox" id="assign_dopunska_ponuda">
+                                <label class="form-check-label" for="assign_dopunska_ponuda">Dopunska ponuda</label>
+                            </div>
+                        </div>
                     </div>
 
                     <hr class="my-3">
@@ -330,6 +336,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const assignTipEl = document.getElementById('assign_tip');
     const assignPredmerEl = document.getElementById('assign_predmer_rb');
     const assignKrajnjiEl = document.getElementById('assign_krajnji_datum');
+    const assignDopunskaEl = document.getElementById('assign_dopunska_ponuda');
 
     let assignModal = null;
     if (assignModalEl && window.bootstrap) {
@@ -527,6 +534,7 @@ document.addEventListener('DOMContentLoaded', function () {
             if (assignTipEl && assignTipEl.value) fd.append('tip_angazovanja', assignTipEl.value);
             if (assignPredmerEl && assignPredmerEl.value) fd.append('predmer_rb', assignPredmerEl.value.trim());
             if (assignKrajnjiEl && assignKrajnjiEl.value) fd.append('krajnji_datum_podugovaranja', assignKrajnjiEl.value);
+            if (assignDopunskaEl && assignDopunskaEl.checked) fd.append('dopunska_ponuda', '1');
 
             try {
                 assignModalConfirm.disabled = true;
