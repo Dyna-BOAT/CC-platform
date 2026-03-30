@@ -330,7 +330,7 @@ document.addEventListener('DOMContentLoaded', function(){
             vrednostEl.dataset.autofilled = '1';
         }
         if (valutaEl) {
-            valutaEl.value = valuta;
+            valutaEl.value = (valuta || '').toString().trim().toUpperCase();
             valutaEl.dataset.autofilled = '1';
         }
         if (pocEl && (pocEl.value === '' || pocEl.dataset.autofilled === '1')) { pocEl.value = pocetak; pocEl.dataset.autofilled = '1'; }
@@ -381,7 +381,12 @@ document.addEventListener('DOMContentLoaded', function(){
         if (ugovorIdInput) ugovorIdInput.value = '';
 
         planSelect.value = planId || '';
-        planSelect.dispatchEvent(new Event('change', { bubbles: true }));
+        // Explicitly run autofill + filtering (do not rely only on change event)
+        try {
+            planSelect.dispatchEvent(new Event('change', { bubbles: true }));
+        } catch (e) {}
+        try { fillFromPlan(); } catch (e) {}
+        try { filterOdobrenaOptions(); } catch (e) {}
         setPickedPlanVisual(planId);
         // keep approved-offer options in sync with chosen plan
         if (typeof filterOdobrenaOptions === 'function') {
@@ -416,14 +421,14 @@ document.addEventListener('DOMContentLoaded', function(){
             const planId = this.getAttribute('data-plan-id') || '';
             const ugovorId = this.getAttribute('data-ugovor-id') || '';
 
-            // set type=anex
-            if (docTypeInput) docTypeInput.value = 'anex';
             // set selected plan
             if (planId) {
                 pickPlan(planId);
             }
             // set ugovor id
             if (ugovorIdInput) ugovorIdInput.value = ugovorId;
+            // set type=anex (after pickPlan, because pickPlan resets to ugovor)
+            if (docTypeInput) docTypeInput.value = 'anex';
 
             // for anex, odobrena ponuda is not required, so clear it (optional)
             const odobrenaSel = document.getElementById('odobrena_ponuda_file_id');
