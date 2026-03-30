@@ -330,7 +330,9 @@ document.addEventListener('DOMContentLoaded', function(){
             vrednostEl.dataset.autofilled = '1';
         }
         if (valutaEl) {
-            valutaEl.value = (valuta || '').toString().trim().toUpperCase();
+            const v = (valuta || '').toString().trim().toUpperCase();
+            // Only allow known values from select, otherwise keep "(preuzmi sa plana)"
+            valutaEl.value = (v === 'EUR' || v === 'RSD') ? v : '';
             valutaEl.dataset.autofilled = '1';
         }
         if (pocEl && (pocEl.value === '' || pocEl.dataset.autofilled === '1')) { pocEl.value = pocetak; pocEl.dataset.autofilled = '1'; }
@@ -604,10 +606,14 @@ document.addEventListener('DOMContentLoaded', function(){
             const planId = opt.getAttribute('data-plan-id') || '';
             opt.hidden = !!pid && planId !== pid;
         });
-        // auto-select first matching option
+        // auto-select matching option for selected plan
         if (pid) {
-            const firstMatch = opts.find((o, i) => i > 0 && !o.hidden);
-            odobrenaSelect.value = firstMatch ? firstMatch.value : '';
+            const exact = opts.find((o, i) => i > 0 && (o.getAttribute('data-plan-id') || '') === pid);
+            const firstVisible = opts.find((o, i) => i > 0 && !o.hidden);
+            const chosen = exact || firstVisible || null;
+            odobrenaSelect.value = chosen ? chosen.value : '';
+        } else {
+            odobrenaSelect.value = '';
         }
         fillKooperantFromOdobrena();
     }
