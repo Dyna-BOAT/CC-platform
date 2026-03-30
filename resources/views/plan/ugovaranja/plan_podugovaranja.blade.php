@@ -40,7 +40,7 @@
             <small class="text-muted">Pretraga radi po koloni „Opis radova“ u svim fazama.</small>
             <div class="form-check mt-2">
                 <input class="form-check-input" type="checkbox" id="togglePrikaziDodeljene" {{ !empty($prikaziDodeljene) ? 'checked' : '' }}>
-                <label class="form-check-label" for="togglePrikaziDodeljene">
+                <label class="form-check-label badge bg-danger" for="togglePrikaziDodeljene">
                     Prikaži i već dodeljene stavke (one koje već imaju stavku plana)
                 </label>
             </div>
