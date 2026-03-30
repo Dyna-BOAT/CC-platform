@@ -95,7 +95,10 @@
                         <small>📊 Dinamika izvođenja</small>
                     </a>
                     @endif
-
+                    <!-- Matrica komunikacije i Finansije -->
+                    <a href="{{ route('projects.communication-plan', $project->id) }}" class="btn btn-outline-dark btn-sm"><small>Matrica komunikacije</small></a>
+                    <!-- Dokumentacija -->
+                    <a href="{{ route('projects.show', $project) }}" class="btn btn-outline-dark btn-sm"><small>Dokumentacija</small></a>
                     {{-- Import dinamike (Excel) direktno sa liste projekata --}}
                     @if(auth()->user()->hasAnyRole(['admin', 'superadmin', 'Koordinator projekta', 'Project Manager']))
                         <button
@@ -109,12 +112,6 @@
                             <small>📥 Import dinamike</small>
                         </button>
                     @endif
-
-                    <!-- Matrica komunikacije i Finansije -->
-                    <a href="{{ route('projects.communication-plan', $project->id) }}" class="btn btn-outline-dark btn-sm"><small>Matrica komunikacije</small></a>
-                    <!-- Dokumentacija -->
-                    <a href="{{ route('projects.show', $project) }}" class="btn btn-outline-dark btn-sm"><small>Dokumentacija</small></a>
-
                     @if($project->tender_id)
                     <a href="{{ route('projects.sendUpitPonuda', $project->id) }}" class="btn btn-outline-dark btn-sm">
                         <small>Slanje upita za ponudu</small>
