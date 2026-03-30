@@ -24,13 +24,11 @@
                     <form id="uploadForm" enctype="multipart/form-data">
                         @csrf
                         <input type="hidden" name="ugovor_podizvodjac_id" id="ugovor_podizvodjac_id" value="" />
+                        <input type="hidden" name="type" id="doc_type" value="ugovor" />
                         <div class="mb-2">
-                            <label class="form-label">Tip dokumenta</label>
-                            <select name="type" class="form-select">
-                                <option value="ugovor">Ugovor</option>
-                                <option value="anex">Aneks</option>
-                                <option value="other">Ostalo</option>
-                            </select>
+                            <div class="small text-muted">
+                                Tip dokumenta: <strong>Ugovor</strong> (Aneks se dodaje preko dugmeta <strong>Dodaj aneks</strong> na listi ugovora)
+                            </div>
                         </div>
                         <div class="mb-2">
                             <label class="form-label">Stavka plana ugovaranja <span class="text-danger">*</span></label>
@@ -303,6 +301,7 @@ document.addEventListener('DOMContentLoaded', function(){
 
     // Autofill ugovor fields from selected plan stavka
     const planSelect = document.getElementById('plan_id');
+    const docTypeInput = document.getElementById('doc_type');
     function fillFromPlan() {
         if (!planSelect) return;
         const opt = planSelect.options[planSelect.selectedIndex];
@@ -375,6 +374,11 @@ document.addEventListener('DOMContentLoaded', function(){
     }
     function pickPlan(planId) {
         if (!planSelect) return;
+        // Default behavior: picking a plan prepares the form for a new UGOVOR
+        if (docTypeInput) docTypeInput.value = 'ugovor';
+        const ugovorIdInput = document.getElementById('ugovor_podizvodjac_id');
+        if (ugovorIdInput) ugovorIdInput.value = '';
+
         planSelect.value = planId || '';
         planSelect.dispatchEvent(new Event('change', { bubbles: true }));
         setPickedPlanVisual(planId);
@@ -406,14 +410,13 @@ document.addEventListener('DOMContentLoaded', function(){
 
     // Quick action: "Dodaj aneks" from existing ugovor card
     const ugovorIdInput = document.getElementById('ugovor_podizvodjac_id');
-    const typeSelect = document.querySelector('#uploadForm select[name="type"]');
     document.querySelectorAll('.pick-aneks').forEach(function (btn) {
         btn.addEventListener('click', function () {
             const planId = this.getAttribute('data-plan-id') || '';
             const ugovorId = this.getAttribute('data-ugovor-id') || '';
 
             // set type=anex
-            if (typeSelect) typeSelect.value = 'anex';
+            if (docTypeInput) docTypeInput.value = 'anex';
             // set selected plan
             if (planId) {
                 pickPlan(planId);
