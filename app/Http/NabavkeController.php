@@ -11,6 +11,7 @@ use App\Models\PlanNabavka;
 use App\Models\Nalog;
 use App\Models\NalogItem;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\DB;
 
 class NabavkeController extends Controller
 {
@@ -65,10 +66,8 @@ class NabavkeController extends Controller
 
         $fileName = 'nalog_' . ($project->id ?? 'project') . '_' . now()->format('Ymd_His') . '.xlsx';
         if ($request->has('save') && $request->input('save')) {
-            $nalogCode = 'NALOG-' . ($project->id ?? 'project') . '-' . now()->format('YmdHis');
-
             $nalogData = [
-                'nalog' => $nalogCode,
+                'nalog' => null, // set below (per-project increment)
                 'datum_naloga' => now(),
                 'projekat' => $project->id ?? null,
                 'project_id' => $project->id ?? null,
@@ -81,27 +80,75 @@ class NabavkeController extends Controller
             ];
 
             try {
-                $nalog = Nalog::create($nalogData);
-
-                // Store items in relational table (avoid JSON as source of truth)
-                try {
-                    $rb = 1;
-                    foreach ($items as $it) {
-                        $naziv = trim((string)($it['naziv'] ?? ''));
-                        if ($naziv === '') continue;
-                        NalogItem::create([
-                            'nalog_id' => $nalog->id,
-                            'rb' => $rb++,
-                            'naziv' => $naziv,
-                            'jedinica' => $it['jedinica'] ?? null,
-                            'kolicina' => $it['kolicina'] ?? null,
-                            'napomena' => $it['napomena'] ?? null,
-                            'created_by' => auth()->id() ?? null,
-                        ]);
+                $nalog = DB::transaction(function () use ($nalogData, $items, $project) {
+                    $projectId = (int) ($project->id ?? 0);
+                    if ($projectId <= 0) {
+                        throw new \RuntimeException('Project ID is missing for nalog numbering.');
                     }
-                } catch (\Throwable $ie) {
-                    \Log::warning('Nalog: snimanje stavki nije uspelo: ' . $ie->getMessage());
-                }
+
+                    // Per-project increment: NALOG-{projectId}-{0001}
+                    // Ignore legacy timestamp suffixes (14 digits) by accepting only up to 6 digits.
+                    $prefix = 'NALOG-' . $projectId . '-';
+                    $recentCodes = Nalog::query()
+                        ->where(function ($qb) use ($projectId) {
+                            $qb->where('project_id', $projectId)
+                               ->orWhere('projekat', $projectId);
+                        })
+                        ->where('nalog', 'like', $prefix . '%')
+                        ->orderByDesc('id')
+                        ->lockForUpdate()
+                        ->limit(300)
+                        ->pluck('nalog');
+
+                    $maxSeq = 0;
+                    foreach ($recentCodes as $code) {
+                        if (!is_string($code) || !str_starts_with($code, $prefix)) {
+                            continue;
+                        }
+                        $suffix = substr($code, strlen($prefix));
+                        if ($suffix === '' || !ctype_digit($suffix)) {
+                            continue;
+                        }
+                        // legacy format: YYYYMMDDHHIISS (14 digits) -> skip
+                        if (strlen($suffix) > 6) {
+                            continue;
+                        }
+                        $n = (int) $suffix;
+                        if ($n > $maxSeq) {
+                            $maxSeq = $n;
+                        }
+                    }
+
+                    $nextSeq = $maxSeq + 1;
+                    $nalogCode = $prefix . str_pad((string) $nextSeq, 4, '0', STR_PAD_LEFT);
+
+                    $data = $nalogData;
+                    $data['nalog'] = $nalogCode;
+
+                    $nalog = Nalog::create($data);
+
+                    // Store items in relational table (avoid JSON as source of truth)
+                    try {
+                        $rb = 1;
+                        foreach ($items as $it) {
+                            $naziv = trim((string)($it['naziv'] ?? ''));
+                            if ($naziv === '') continue;
+                            NalogItem::create([
+                                'nalog_id' => $nalog->id,
+                                'rb' => $rb++,
+                                'naziv' => $naziv,
+                                'jedinica' => $it['jedinica'] ?? null,
+                                'kolicina' => $it['kolicina'] ?? null,
+                                'napomena' => $it['napomena'] ?? null,
+                                'created_by' => auth()->id() ?? null,
+                            ]);
+                        }
+                    } catch (\Throwable $ie) {
+                        \Log::warning('Nalog: snimanje stavki nije uspelo: ' . $ie->getMessage());
+                    }
+
+                    return $nalog;
+                });
 
                 try {
                     $rolesToNotify = [
@@ -142,10 +189,10 @@ class NabavkeController extends Controller
             }
 
             if ($request->ajax() || $request->wantsJson()) {
-                return response()->json(['success' => true, 'nalog' => $nalogCode]);
+                return response()->json(['success' => true, 'nalog' => $nalog->nalog]);
             }
 
-            return redirect()->route('nabavke.nalozi')->with('success', 'Nalog sačuvan: ' . $nalogCode);
+            return redirect()->route('nabavke.nalozi')->with('success', 'Nalog sačuvan: ' . ($nalog->nalog ?? ''));
         }
 
         return Excel::download(new NalogExport($rows), $fileName);
