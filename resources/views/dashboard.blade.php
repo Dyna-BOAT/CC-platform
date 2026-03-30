@@ -28,6 +28,7 @@
                 'Rukovodilac sektora MEP',
                 'Plan i anlaiza',
                 'Istraživanje i razvoj',
+                'Rukovodilac službe nabavke'
             ]))
                 <a href="{{ route('tenders.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     Lista tendera
@@ -110,6 +111,7 @@
                 'Koordinator projekta','Referent službe nabavke',
                 'Referent tehnicke pripreme', 'Menadžer gradilišne dokumentacije',
                 'Istraživanje i razvoj',
+                'Rukovodilac službe nabavke'
             ]))
                 <a href="{{ route('nabavke.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     Nabavke
@@ -141,6 +143,8 @@
             {{-- Meta opcije partnera --}}
             @if(Auth::user()->hasRole(['admin','Rukovodilac službe nabavke', 'Referent službe nabavke',
             'Rukovodilac sektora za MEP',
+            'Rukovodilac službe nabavke',
+            'Koordinator projekta',
             'Istraživanje i razvoj',]))
                 <a href="{{ route('admin.partners.meta.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     Meta opcije partnera
