@@ -86,7 +86,9 @@
     <label class="form-label">Odgovorna osoba</label>
     <div>
       <label class="me-3"><input type="radio" name="responsible" value="rukovodilac" checked> Rukovodilac gradilista (mobilizacija)</label>
-      <label><input type="radio" name="responsible" value="kolege"> Kolege (nabavke)</label>
+      @if(Auth::user()->hasRole(['Rukovodilac službe nabavke', 'Referent službe nabavke']))
+      <label><input type="radio" name="responsible" value="kolege">Kolege (nabavke)</label>
+      @endif
     </div>
   </div>
 
