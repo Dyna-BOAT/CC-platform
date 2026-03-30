@@ -81,7 +81,7 @@
                     </div>
                 </div>
                 <div class="col-lg-2 d-grid">
-                    <button id="assignBtn" class="btn btn-sm btn-primary" type="button" disabled>Dodaj na plan</button>
+                    <button id="assignBtn" class="btn btn-sm btn-outline-dark btn-sm" type="button" disabled>Dodaj na plan</button>
                 </div>
             </div>
             <div id="assignMsg" class="small text-muted mt-2"></div>
@@ -172,7 +172,7 @@
         @endphp
 
         <div class="card mb-3">
-            <div class="card-header bg-light d-flex justify-content-between align-items-center">
+            <div class="card-header alert alert-success d-flex justify-content-between align-items-center">
                 <div>
                     <strong>{{ $faza }}</strong>
                     <span class="text-muted small">({{ $stavke->count() }} stavki)</span>
@@ -197,7 +197,7 @@
                 </div>
             </div>
             @if($grupeCounts->isNotEmpty())
-                <div class="px-3 py-2 border-bottom bg-white">
+                <div class="px-3 py-2 border-bottom bg-success">
                     <div class="small text-muted mb-1">Brzi odabir po grupi radova:</div>
                     <div class="d-flex flex-wrap gap-2">
                         @foreach($grupeCounts as $grupaId => $g)
@@ -227,7 +227,7 @@
             <div class="card-body p-0">
                 <div class="table-responsive">
                     <table class="table table-sm table-bordered align-middle mb-0">
-                        <thead class="table-light">
+                        <thead class="table-success">
                             <tr>
                                 <th style="width:40px;"></th>
                                 <th>Šifra</th>
