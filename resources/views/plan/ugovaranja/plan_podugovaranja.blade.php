@@ -204,7 +204,7 @@
                             @php
                                 $grupaPredlog = ($g['count'] ?? 0) >= $predlogThreshold;
                             @endphp
-                            <div class="form-check form-check-inline m-0">
+                            <div class="form-check form-check-inline m-0 badge bg-light text-dark">
                                 <input
                                     class="form-check-input grupa-select-all"
                                     type="checkbox"
@@ -216,7 +216,7 @@
                                 <label class="form-check-label small" for="grupa_{{ $fazaKey }}_{{ $grupaId }}">
                                     {{ $g['label'] }} ({{ $g['count'] }})
                                     @if($grupaPredlog)
-                                        <span class="badge bg-light text-dark border ms-1">predlog</span>
+                                        <span class=" text-dark border ms-1">predlog</span>
                                     @endif
                                 </label>
                             </div>
