@@ -15,6 +15,12 @@
                         <li class="list-group-item"><a href="{{ route('uputstvo.tenderski-proces') }}" class="text-primary">Tenderski proces</a></li>
                         <li class="list-group-item"><a href="{{ route('uputstvo.plan-ugovaranja') }}" class="text-primary">Plan ugovaranja</a></li>
                         <li class="list-group-item"><a href="{{ route('uputstvo.import-dinamike') }}" class="text-primary">Priprema i import dinamike izvođenja za potrebe praćenja projekta</a></li>
+                        <li class="list-group-item d-flex justify-content-between align-items-center flex-wrap gap-2">
+                            <span>Import poslovnog partnera i kontakata (Excel template)</span>
+                            <a href="{{ route('partners.export-template') }}" class="btn btn-sm btn-outline-success" target="_blank">
+                                <i class="bi bi-file-earmark-excel"></i> Preuzmi template
+                            </a>
+                        </li>
                         <li class="list-group-item"><a href="{{ route('uputstvo.kreiranje-kategorija') }}" class="text-primary">Kreiranje kategorija radova</a></li>
                         <li class="list-group-item"><a href="{{ route('uputstvo.organizacija-dokumentacije') }}" class="text-primary">Dokumentacija</a></li>
                         <li class="list-group-item"><a href="{{ route('uputstvo.obavestenja') }}" class="text-primary">Obaveštenja</a></li>

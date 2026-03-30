@@ -8,9 +8,16 @@ use App\Models\Kategorije\PozicijaRadova;
 use App\Models\Kategorije\VrstaRadova;
 use App\Models\PoslovniPartner;
 use Illuminate\Http\Request;
+use Maatwebsite\Excel\Facades\Excel;
 
 class PoslovniPartnerController extends Controller
 {
+    public function exportTemplate()
+    {
+        $fileName = 'poslovni_partner_i_kontakti_template.xlsx';
+        return Excel::download(new \App\Exports\PoslovniPartnerKontaktTemplateExport(), $fileName);
+    }
+
     public function index(Request $request)
     {
         $query = PoslovniPartner::with('updatedBy');
