@@ -51,7 +51,7 @@
         <div class="card-body">
             <div class="row g-2 align-items-end">
                 <div class="col-lg-7">
-                    <label for="planSelect" class="form-label mb-1"><strong>Dodavanje na plan ugovaranja</strong></label>
+                    <label for="planSelect" class="form-label mb-1"><strong>Dodavanje na plan podugovaranja</strong></label>
                     <select id="planSelect" class="form-select form-select-sm">
                         <option value="">— Izaberite stavku plana ugovaranja —</option>
                         @foreach($planStavke as $plan)
@@ -93,7 +93,7 @@
         <div class="modal-dialog modal-lg">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title">Dodaj na plan</h5>
+                    <h5 class="modal-title">Dodaj na plan podugovaranja</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
@@ -236,6 +236,7 @@
                                 <th>Napomena</th>
                                 <th>Početak IR</th>
                                 <th>Kraj IR</th>
+                                <th>Dodeljeno</th>
                                 <th>Status</th>
                                 <th class="text-end">Planirana vrednost</th>
                             </tr>
@@ -268,6 +269,17 @@
                                     <td>{{ $stavka->napomene ?: '-' }}</td>
                                     <td>{{ $stavka->pocetak_ir ? \Carbon\Carbon::parse($stavka->pocetak_ir)->format('d.m.Y') : '-' }}</td>
                                     <td>{{ $stavka->kraj_ir ? \Carbon\Carbon::parse($stavka->kraj_ir)->format('d.m.Y') : '-' }}</td>
+                                    <td>
+                                        @if(!empty($stavka->assigned_izvodjenje))
+                                            <span class="badge bg-primary">Izvođenje</span>
+                                        @endif
+                                        @if(!empty($stavka->assigned_nabavka))
+                                            <span class="badge bg-success">Nabavka</span>
+                                        @endif
+                                        @if(empty($stavka->assigned_izvodjenje) && empty($stavka->assigned_nabavka))
+                                            <span class="text-muted">—</span>
+                                        @endif
+                                    </td>
                                     <td>{{ $stavka->status_aktivnosti ?? '-' }}</td>
                                     <td class="text-end">
                                         @if($stavka->planirana_vrednost_radova !== null && (float) $stavka->planirana_vrednost_radova > 0)

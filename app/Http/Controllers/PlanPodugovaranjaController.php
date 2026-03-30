@@ -91,12 +91,41 @@ class PlanPodugovaranjaController extends Controller
 
         $dinamikaStavke = \App\Http\Controllers\PlanUgovaranjaController::fetchDinamikaForProject($projectId);
 
-        // Default: show only unassigned dinamika items (not yet linked to a plan item).
-        // If user opts in, also show already assigned items (read-only in UI).
+        // Mark assignment status using the new pivot links (dinamika_plan_links)
+        $dinamikaIds = $dinamikaStavke->pluck('id')->filter()->map(fn ($v) => (int) $v)->all();
+        $tipsByDinamika = [];
+        if (!empty($dinamikaIds) && Schema::hasTable('dinamika_plan_links')) {
+            $links = \DB::table('dinamika_plan_links')
+                ->where('project_id', (int) $projectId)
+                ->whereIn('dinamika_id', $dinamikaIds)
+                ->get(['dinamika_id', 'tip_angazovanja']);
+
+            foreach ($links as $lnk) {
+                $did = (int) ($lnk->dinamika_id ?? 0);
+                if ($did <= 0) continue;
+                $tip = (string) ($lnk->tip_angazovanja ?? '');
+                if (!isset($tipsByDinamika[$did])) $tipsByDinamika[$did] = [];
+                if ($tip !== '' && !in_array($tip, $tipsByDinamika[$did], true)) {
+                    $tipsByDinamika[$did][] = $tip;
+                }
+            }
+        }
+
+        $dinamikaStavke = $dinamikaStavke->map(function ($stavka) use ($tipsByDinamika) {
+            $did = (int) ($stavka->id ?? 0);
+            $tips = $tipsByDinamika[$did] ?? [];
+            $stavka->assigned_tips = $tips;
+            $stavka->assigned_izvodjenje = in_array('rad', $tips, true) || in_array('radimaterijal', $tips, true) || !empty($stavka->plan_ugovaranja_id);
+            $stavka->assigned_nabavka = in_array('materijal', $tips, true);
+            $stavka->assigned_any = $stavka->assigned_izvodjenje || $stavka->assigned_nabavka;
+            return $stavka;
+        });
+
+        // Default: show only unassigned dinamika items (not yet linked to any plan via pivot)
         if (!$prikaziDodeljene) {
             $dinamikaStavke = $dinamikaStavke
                 ->filter(function ($stavka) {
-                    return empty($stavka->plan_ugovaranja_id);
+                    return empty($stavka->assigned_any);
                 })
                 ->values();
         }
