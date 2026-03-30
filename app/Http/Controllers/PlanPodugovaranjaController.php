@@ -256,13 +256,18 @@ class PlanPodugovaranjaController extends Controller
 
     public function upload(Request $request, $projectId)
     {
-        $request->validate([
+        $type = (string) ($request->input('type') ?? '');
+        $isAneks = $type === 'anex';
+
+        $rules = [
             'file' => 'required|file|max:10240',
             'type' => 'nullable|string',
             'supplier_id' => 'nullable|integer',
             'version' => 'nullable|integer',
             'plan_id' => 'required|integer|exists:plan_ugovaranjas,id',
-            'odobrena_ponuda_file_id' => 'required|integer|exists:plan_ugovaranja_files,id',
+            // for aneks we attach to an existing ugovor, so approved offer is not mandatory here
+            'odobrena_ponuda_file_id' => $isAneks ? 'nullable|integer|exists:plan_ugovaranja_files,id' : 'required|integer|exists:plan_ugovaranja_files,id',
+            'ugovor_podizvodjac_id' => $isAneks ? 'required|integer|exists:ugovor_podizvodjacs,id' : 'nullable|integer|exists:ugovor_podizvodjacs,id',
             'vrednost' => 'nullable|numeric',
             'valuta' => 'nullable|string|max:10',
             'uslovi_placanja' => 'nullable|string|max:5000',
@@ -278,55 +283,30 @@ class PlanPodugovaranjaController extends Controller
             'dobro_izvrsenje_posla' => 'nullable|boolean',
             'garancija_garantni_rok' => 'nullable|boolean',
             'depozit' => 'nullable|boolean',
-        ]);
+        ];
+
+        $request->validate($rules);
 
         $file = $request->file('file');
         $disk = 'public';
         $path = $file->store("podugovaranja/{$projectId}", $disk);
 
         $planId = (int) $request->input('plan_id');
-        $type = $request->input('type');
 
         $created = null;
         if ($planId) {
             $plan = PlanUgovaranja::where('project_id', $projectId)->where('id', $planId)->first();
             if ($plan) {
-                // ensure selected approved offer file belongs to this plan and is eligible (1:1)
-                $odobrenaFileId = (int) $request->input('odobrena_ponuda_file_id');
-                $odobrenaFile = PlanUgovaranjaFile::where('id', $odobrenaFileId)
-                    ->where('plan_ugovaranja_id', $plan->id)
-                    ->where('type', 'odobrena_ponuda')
-                    ->first();
-                if (!$odobrenaFile) {
-                    return response()->json(['error' => 'Odobrena ponuda nije na izabranoj stavci plana.'], 422);
-                }
-                if (UgovorPodizvodjac::where('odobrena_ponuda_file_id', $odobrenaFile->id)->exists()) {
-                    return response()->json(['error' => 'Ova odobrena ponuda je već povezana sa ugovorom (1:1).'], 422);
-                }
+                if ($isAneks) {
+                    $ugovorId = (int) $request->input('ugovor_podizvodjac_id');
+                    $ugovor = UgovorPodizvodjac::where('id', $ugovorId)
+                        ->where('plan_ugovaranja_id', $plan->id)
+                        ->first();
 
-                $ugovor = UgovorPodizvodjac::create([
-                    'plan_ugovaranja_id' => $plan->id,
-                    'odobrena_ponuda_file_id' => $odobrenaFile->id,
-                    'poslovni_partner_id' => $request->input('supplier_id') ?: ($plan->poslovni_partner_id ?? null),
-                    'google_file_id' => null,
-                    'vrednost' => $request->input('vrednost') ?? 0,
-                    'valuta' => $request->input('valuta') ?: ($plan->valuta ?? null),
-                    'uslovi_placanja' => $request->input('uslovi_placanja') ?: ($plan->dinamika_placanja ?? null),
-                    'avans' => (bool) $request->boolean('avans', false),
-                    'avans_iznos' => $request->input('avans_iznos'),
-                    'pocetak' => $request->input('pocetak') ?: ($plan->pocetak_ir ?? null),
-                    'kraj' => $request->input('kraj') ?: ($plan->kraj_ir ?? null),
-                    'napomene' => $request->input('napomene') ?: ($plan->napomene ?? null),
-                    'bznr' => (bool) $request->boolean('bznr', false),
-                    'otpad' => (bool) $request->boolean('otpad', false),
-                    'bankarska_garancija' => (bool) $request->boolean('bankarska_garancija', false),
-                    'menica' => (bool) $request->boolean('menica', false),
-                    'dobro_izvrsenje_posla' => (bool) $request->boolean('dobro_izvrsenje_posla', false),
-                    'garancija_garantni_rok' => (bool) $request->boolean('garancija_garantni_rok', false),
-                    'depozit' => (bool) $request->boolean('depozit', false),
-                ]);
+                    if (!$ugovor) {
+                        return response()->json(['error' => 'Ugovor nije pronađen za izabranu stavku plana.'], 422);
+                    }
 
-                if ($type === 'anex') {
                     $anex = AnexUgovorPodizvodjac::create([
                         'ugovor_podizvodjac_id' => $ugovor->id,
                         'original_name' => $file->getClientOriginalName(),
@@ -336,6 +316,41 @@ class PlanPodugovaranjaController extends Controller
                     ]);
                     $created = $anex;
                 } else {
+                    // ensure selected approved offer file belongs to this plan and is eligible (1:1)
+                    $odobrenaFileId = (int) $request->input('odobrena_ponuda_file_id');
+                    $odobrenaFile = PlanUgovaranjaFile::where('id', $odobrenaFileId)
+                        ->where('plan_ugovaranja_id', $plan->id)
+                        ->where('type', 'odobrena_ponuda')
+                        ->first();
+                    if (!$odobrenaFile) {
+                        return response()->json(['error' => 'Odobrena ponuda nije na izabranoj stavci plana.'], 422);
+                    }
+                    if (UgovorPodizvodjac::where('odobrena_ponuda_file_id', $odobrenaFile->id)->exists()) {
+                        return response()->json(['error' => 'Ova odobrena ponuda je već povezana sa ugovorom (1:1).'], 422);
+                    }
+
+                    $ugovor = UgovorPodizvodjac::create([
+                        'plan_ugovaranja_id' => $plan->id,
+                        'odobrena_ponuda_file_id' => $odobrenaFile->id,
+                        'poslovni_partner_id' => $request->input('supplier_id') ?: ($plan->poslovni_partner_id ?? null),
+                        'google_file_id' => null,
+                        'vrednost' => $request->input('vrednost') ?? 0,
+                        'valuta' => $request->input('valuta') ?: ($plan->valuta ?? null),
+                        'uslovi_placanja' => $request->input('uslovi_placanja') ?: ($plan->dinamika_placanja ?? null),
+                        'avans' => (bool) $request->boolean('avans', false),
+                        'avans_iznos' => $request->input('avans_iznos'),
+                        'pocetak' => $request->input('pocetak') ?: ($plan->pocetak_ir ?? null),
+                        'kraj' => $request->input('kraj') ?: ($plan->kraj_ir ?? null),
+                        'napomene' => $request->input('napomene') ?: ($plan->napomene ?? null),
+                        'bznr' => (bool) $request->boolean('bznr', false),
+                        'otpad' => (bool) $request->boolean('otpad', false),
+                        'bankarska_garancija' => (bool) $request->boolean('bankarska_garancija', false),
+                        'menica' => (bool) $request->boolean('menica', false),
+                        'dobro_izvrsenje_posla' => (bool) $request->boolean('dobro_izvrsenje_posla', false),
+                        'garancija_garantni_rok' => (bool) $request->boolean('garancija_garantni_rok', false),
+                        'depozit' => (bool) $request->boolean('depozit', false),
+                    ]);
+
                     PlanUgovaranjaFile::create([
                         'plan_ugovaranja_id' => $plan->id,
                         'type' => $type ?? 'ugovor',
@@ -347,7 +362,7 @@ class PlanPodugovaranjaController extends Controller
             }
         }
 
-        $docType = ($type === 'anex') ? 'anex' : 'ugovor';
+        $docType = $isAneks ? 'anex' : 'ugovor';
         return response()->json([
             'success' => true,
             'document_id' => $created ? $created->id : null,

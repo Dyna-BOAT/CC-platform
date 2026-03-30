@@ -23,6 +23,7 @@
                     </div>
                     <form id="uploadForm" enctype="multipart/form-data">
                         @csrf
+                        <input type="hidden" name="ugovor_podizvodjac_id" id="ugovor_podizvodjac_id" value="" />
                         <div class="mb-2">
                             <label class="form-label">Tip dokumenta</label>
                             <select name="type" class="form-select">
@@ -237,6 +238,12 @@
                                                 <small class="text-muted">{{ $d->created_at?->format('d.m.Y H:i') ?? '-' }}</small>
                                             </div>
                                             <div class="d-flex gap-2">
+                                                <button type="button"
+                                                        class="btn btn-sm btn-outline-primary pick-aneks"
+                                                        data-plan-id="{{ $d->plan_ugovaranja_id }}"
+                                                        data-ugovor-id="{{ $d->id }}">
+                                                    Dodaj aneks
+                                                </button>
                                                 @if($planFile)
                                                     <a href="{{ Storage::disk('public')->url($planFile->filename) }}" target="_blank" class="btn btn-sm btn-outline-secondary">
                                                         Pogledaj ugovor
@@ -386,6 +393,33 @@ document.addEventListener('DOMContentLoaded', function(){
     if (planSelect && planSelect.value) {
         setPickedPlanVisual(planSelect.value);
     }
+
+    // Quick action: "Dodaj aneks" from existing ugovor card
+    const ugovorIdInput = document.getElementById('ugovor_podizvodjac_id');
+    const typeSelect = document.querySelector('#uploadForm select[name="type"]');
+    document.querySelectorAll('.pick-aneks').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            const planId = this.getAttribute('data-plan-id') || '';
+            const ugovorId = this.getAttribute('data-ugovor-id') || '';
+
+            // set type=anex
+            if (typeSelect) typeSelect.value = 'anex';
+            // set selected plan
+            if (planId) {
+                pickPlan(planId);
+            }
+            // set ugovor id
+            if (ugovorIdInput) ugovorIdInput.value = ugovorId;
+
+            // for anex, odobrena ponuda is not required, so clear it (optional)
+            const odobrenaSel = document.getElementById('odobrena_ponuda_file_id');
+            if (odobrenaSel) odobrenaSel.value = '';
+
+            // scroll to upload form
+            const formEl = document.getElementById('uploadForm');
+            if (formEl) formEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+    });
 
     // Fallback autofill from selected approved-offer file (when plan has no partner set)
     const odobrenaSelectAuto = document.getElementById('odobrena_ponuda_file_id');
