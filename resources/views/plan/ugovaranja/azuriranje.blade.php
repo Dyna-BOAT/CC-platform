@@ -33,7 +33,48 @@
                         </div>
                         <div class="mb-2">
                             <label class="form-label">Stavka plana ugovaranja <span class="text-danger">*</span></label>
-                            <select name="plan_id" id="plan_id" class="form-select">
+                            <input type="search" id="plan_search" class="form-control mb-2" placeholder="Pretraži stavke plana (šifra/kategorija/partner)..." autocomplete="off">
+
+                            <div class="border rounded p-2" style="max-height: 320px; overflow-y: auto;">
+                                @isset($planStavkeSaOdobrenom)
+                                    @forelse($planStavkeSaOdobrenom as $ps)
+                                        @php
+                                            $gr = optional($ps->grupaRadova)->naziv ?? optional($ps->grupaRadova)->sifra ?? '';
+                                            $vr = optional($ps->vrstaRadova)->naziv ?? optional($ps->vrstaRadova)->sifra ?? '';
+                                            $po = optional($ps->pozicijaRadova)->naziv ?? optional($ps->pozicijaRadova)->sifra ?? '';
+                                            $kategorije = array_filter([$gr, $vr, $po]);
+                                            $partnerName = (string) (optional($ps->poslovniPartner)->naziv ?? $ps->kooperant ?? '');
+                                            $sifra = (string) ($ps->sifra_ugovaranja ?? $ps->id);
+                                            $searchBlob = strtolower(trim($sifra . ' ' . implode(' ', $kategorije) . ' ' . $partnerName));
+                                        @endphp
+                                        <button
+                                            type="button"
+                                            class="btn btn-outline-secondary w-100 text-start mb-2 plan-pick"
+                                            data-plan-id="{{ $ps->id }}"
+                                            data-search="{{ e($searchBlob) }}"
+                                        >
+                                            <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+                                                <div>
+                                                    <div class="fw-semibold">{{ $sifra }}</div>
+                                                    <div class="small text-muted">
+                                                        {{ implode(' / ', $kategorije) ?: ('Plan #' . $ps->id) }}
+                                                        @if($partnerName !== '') — {{ $partnerName }} @endif
+                                                    </div>
+                                                </div>
+                                                <div class="small text-muted">
+                                                    @if($ps->pocetak_ir) {{ \Carbon\Carbon::parse($ps->pocetak_ir)->format('d.m.Y') }} @endif
+                                                    @if($ps->kraj_ir) — {{ \Carbon\Carbon::parse($ps->kraj_ir)->format('d.m.Y') }} @endif
+                                                </div>
+                                            </div>
+                                        </button>
+                                    @empty
+                                        <div class="text-muted small">Nema stavki plana sa odobrenom ponudom.</div>
+                                    @endforelse
+                                @endisset
+                            </div>
+
+                            {{-- Hidden select stays as the canonical form field + data carrier for autofill --}}
+                            <select name="plan_id" id="plan_id" class="form-select d-none">
                                 <option value="">— Izaberite stavku plana —</option>
                                 @isset($planStavkeSaOdobrenom)
                                     @foreach($planStavkeSaOdobrenom as $ps)
@@ -177,39 +218,69 @@
                     </form>
 
                     @if($documents->count())
-                    <hr />
-                    <h6>Postojeći ugovori i aneksi</h6>
-                    <ul class="list-group list-group-flush">
-                        @foreach($documents as $d)
-                        <li class="list-group-item">
-                            <div class="d-flex justify-content-between align-items-start">
-                                <div>
-                                    <strong>Ugovor</strong> — {{ optional($d->partner)->naziv ?? 'Kooperant #' . ($d->poslovni_partner_id ?? '-') }}<br>
-                                    <small class="text-muted">{{ $d->created_at->format('d.m.Y H:i') }}</small>
-                                </div>
-                                <div class="d-flex gap-2">
-                                    @php
-                                        $planFile = null;
-                                        if ($d->plan_ugovaranja_id) {
-                                            $plan = \App\Models\PlanUgovaranja::find($d->plan_ugovaranja_id);
-                                            $planFile = $plan ? $plan->files()->where('type', 'ugovor')->latest()->first() : null;
-                                        }
-                                    @endphp
-                                    @if($planFile)
-                                        <a href="{{ Storage::disk($planFile->filename ? 'public' : 'public')->url($planFile->filename) }}" target="_blank" class="btn btn-sm btn-outline-secondary">Pogledaj ugovor</a>
-                                    @endif
-                                    @if($d->aneksi && $d->aneksi->count())
-                                        <div class="btn-group">
-                                            @foreach($d->aneksi as $ax)
-                                                <a href="{{ Storage::disk($ax->storage_disk)->url($ax->path) }}" target="_blank" class="btn btn-sm btn-outline-info">Aneks</a>
-                                            @endforeach
+                        <hr />
+                        <h6>Postojeći ugovori i aneksi</h6>
+                        <div class="row g-3">
+                            @foreach($documents as $d)
+                                @php
+                                    $planFile = null;
+                                    if ($d->plan_ugovaranja_id) {
+                                        $plan = \App\Models\PlanUgovaranja::find($d->plan_ugovaranja_id);
+                                        $planFile = $plan ? $plan->files()->where('type', 'ugovor')->latest()->first() : null;
+                                    }
+                                @endphp
+                                <div class="col-12">
+                                    <div class="card shadow-sm">
+                                        <div class="card-header bg-light d-flex justify-content-between align-items-start flex-wrap gap-2">
+                                            <div>
+                                                <strong>Ugovor</strong> — {{ optional($d->partner)->naziv ?? 'Kooperant #' . ($d->poslovni_partner_id ?? '-') }}<br>
+                                                <small class="text-muted">{{ $d->created_at?->format('d.m.Y H:i') ?? '-' }}</small>
+                                            </div>
+                                            <div class="d-flex gap-2">
+                                                @if($planFile)
+                                                    <a href="{{ Storage::disk('public')->url($planFile->filename) }}" target="_blank" class="btn btn-sm btn-outline-secondary">
+                                                        Pogledaj ugovor
+                                                    </a>
+                                                @endif
+                                            </div>
                                         </div>
-                                    @endif
+
+                                        <div class="card-body">
+                                            @if(($d->aneksi?->count() ?? 0) > 0)
+                                                <div class="table-responsive">
+                                                    <table class="table table-sm table-hover mb-0">
+                                                        <thead class="table-light">
+                                                            <tr>
+                                                                <th style="width: 140px;">Datum</th>
+                                                                <th>Dokument</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            @foreach($d->aneksi as $ax)
+                                                                <tr>
+                                                                    <td>{{ $ax->created_at?->format('d.m.Y') ?? '-' }}</td>
+                                                                    <td>
+                                                                        @if(!empty($ax->path))
+                                                                            <a href="{{ Storage::disk($ax->storage_disk)->url($ax->path) }}" target="_blank">
+                                                                                {{ $ax->original_name ?? 'Aneks' }}
+                                                                            </a>
+                                                                        @else
+                                                                            <span class="text-muted">-</span>
+                                                                        @endif
+                                                                    </td>
+                                                                </tr>
+                                                            @endforeach
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            @else
+                                                <div class="text-muted small">Nema aneksa.</div>
+                                            @endif
+                                        </div>
+                                    </div>
                                 </div>
-                            </div>
-                        </li>
-                        @endforeach
-                    </ul>
+                            @endforeach
+                        </div>
                     @endif
                 </div>
             </div>
@@ -273,6 +344,47 @@ document.addEventListener('DOMContentLoaded', function(){
     if (planSelect) {
         planSelect.addEventListener('change', fillFromPlan);
         fillFromPlan();
+    }
+
+    // Plan picker UI (non-dropdown)
+    const planSearch = document.getElementById('plan_search');
+    const planPickButtons = Array.from(document.querySelectorAll('.plan-pick'));
+    function setPickedPlanVisual(planId) {
+        planPickButtons.forEach(function (b) {
+            const isActive = (b.getAttribute('data-plan-id') || '') === String(planId || '');
+            b.classList.toggle('btn-outline-secondary', !isActive);
+            b.classList.toggle('btn-primary', isActive);
+        });
+    }
+    function pickPlan(planId) {
+        if (!planSelect) return;
+        planSelect.value = planId || '';
+        planSelect.dispatchEvent(new Event('change', { bubbles: true }));
+        setPickedPlanVisual(planId);
+        // keep approved-offer options in sync with chosen plan
+        if (typeof filterOdobrenaOptions === 'function') {
+            filterOdobrenaOptions();
+        }
+    }
+    planPickButtons.forEach(function (b) {
+        b.addEventListener('click', function () {
+            const planId = this.getAttribute('data-plan-id') || '';
+            pickPlan(planId);
+        });
+    });
+    if (planSearch) {
+        planSearch.addEventListener('input', function () {
+            const q = (this.value || '').trim().toLowerCase();
+            planPickButtons.forEach(function (b) {
+                const blob = (b.getAttribute('data-search') || '').toLowerCase();
+                b.style.display = (!q || blob.includes(q)) ? '' : 'none';
+            });
+        });
+    }
+
+    // If there is already a selected plan (e.g. browser restores state), sync highlight
+    if (planSelect && planSelect.value) {
+        setPickedPlanVisual(planSelect.value);
     }
 
     // Fallback autofill from selected approved-offer file (when plan has no partner set)
