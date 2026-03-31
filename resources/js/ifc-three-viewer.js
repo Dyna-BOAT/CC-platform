@@ -147,6 +147,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
   const raycaster = new THREE.Raycaster();
   const mouse = new THREE.Vector2();
   const highlightMat = new THREE.MeshBasicMaterial({ color: 0xffd000, transparent: true, opacity: 0.35, depthTest: false });
+  const dimMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.0 });
   let pickEnabled = false;
   let lastPick = null; // { point, expressId, ifcType }
   let highlightSubset = null;
@@ -334,19 +335,21 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
 
   async function computeElementDimensions(expressId) {
     if (!ifcModel) return null;
+    if (typeof expressId !== 'number' || !Number.isFinite(expressId) || expressId <= 0) return null;
     try {
+      const tmpId = `dim_tmp_${expressId}`;
       // Create a temporary subset mesh for the single element and measure its bounding box
       const subset = ifcModel.createSubset({
         scene,
         ids: [expressId],
-        removePrevious: true,
-        customID: 'dim_tmp'
+        material: dimMat,
+        customID: tmpId
       });
       const box = new THREE.Box3().setFromObject(subset);
       const size = new THREE.Vector3();
       box.getSize(size);
       // cleanup
-      try { ifcModel.removeSubset(undefined, 'dim_tmp'); } catch (e) {}
+      try { ifcModel.removeSubset(dimMat, tmpId); } catch (e) {}
       return size;
     } catch (e) {
       return null;
