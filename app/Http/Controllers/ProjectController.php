@@ -6,6 +6,7 @@ use Google_Client;
 use Google\Service\Drive as GoogleServiceDrive;
 use App\Models\CommunicationPlan;
 use App\Models\Konto;
+use App\Models\IfcModel;
 use App\Models\Project;
 use App\Models\ProjectFolder;
 use App\Models\FolderRole;
@@ -58,11 +59,29 @@ class ProjectController extends Controller
         '400 Izmene' => 'tehnicki',
     ];
 
-    public function ifcPreview(Project $project)
+    public function ifcPreview(Request $request, Project $project)
     {
-        $ifcFileName = $project->id . ".ifc";
+        $selectedModelId = $request->query('model');
 
-        return view('3Dmodel.ifcPreview', compact('ifcFileName'));
+        $model = null;
+        if ($selectedModelId) {
+            $model = IfcModel::where('project_id', $project->id)->where('id', $selectedModelId)->first();
+        }
+        if (!$model) {
+            // Default: always show latest uploaded version
+            $model = IfcModel::where('project_id', $project->id)->orderByDesc('version')->first();
+        }
+        if (!$model) {
+            // Fallback to legacy path: storage/ifc/{project_id}.ifc
+            $ifcFileName = $project->id . ".ifc";
+            return view('3Dmodel.ifcPreview', compact('ifcFileName'));
+        }
+
+        $ifcUrl = \Storage::disk($model->storage_disk)->url($model->path);
+        return view('3Dmodel.ifcPreview', [
+            'ifcUrl' => $ifcUrl,
+            'model' => $model,
+        ]);
     }
 
     private function getGoogleClient(Project $project)

@@ -21,8 +21,8 @@
 
 <script>
     document.addEventListener('DOMContentLoaded', () => {
-        // Serve from same origin (requires storage:link and file present)
-        window.ifcFileUrl = "{{ asset('storage/ifc/' . ($ifcFileName ?? '1.ifc')) }}";
+        // Serve from same origin (storage:link required)
+        window.ifcFileUrl = "{{ $ifcUrl ?? asset('storage/ifc/' . ($ifcFileName ?? '1.ifc')) }}";
         // Use ThreeJS + IFCLoader (web-ifc-three) instead of web-ifc-viewer wrapper
         window.initIfcThreeViewer(window.ifcFileUrl);
     });

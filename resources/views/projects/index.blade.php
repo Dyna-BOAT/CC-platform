@@ -112,6 +112,12 @@
                             <small>📥 Import dinamike</small>
                         </button>
                     @endif
+                    {{-- IFC modeli (upload + verzije) --}}
+                    @if(auth()->user()->hasAnyRole(['admin', 'superadmin', 'Koordinator projekta', 'Project Manager']))
+                        <a href="{{ route('ifc-models.index', $project->id) }}" class="btn btn-outline-dark btn-sm">
+                            <small>🏗️ IFC model</small>
+                        </a>
+                    @endif
                     @if($project->tender_id)
                     <a href="{{ route('projects.sendUpitPonuda', $project->id) }}" class="btn btn-outline-dark btn-sm">
                         <small>Slanje upita za ponudu</small>

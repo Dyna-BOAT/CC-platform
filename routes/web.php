@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use App\Http\Controllers\Admin\UserRoleController;
 use App\Http\Controllers\ProjectController;
+use App\Http\Controllers\IfcModelController;
 use App\Http\Controllers\GoogleAuthController;
 use App\Http\Controllers\GoogleOAuthController;
 use App\Http\Controllers\KontoController;
@@ -472,6 +473,12 @@ Route::middleware(['auth'])->group(function () {
 });
 
 Route::get('/model/{project}/ifc-preview', [ProjectController::class, 'ifcPreview'])->name('model.ifc-preview');
+
+    // IFC models (upload + versions)
+    Route::get('/projects/{project}/ifc-models', [IfcModelController::class, 'index'])->name('ifc-models.index');
+    Route::post('/projects/{project}/ifc-models', [IfcModelController::class, 'store'])->name('ifc-models.store');
+    Route::post('/projects/{project}/ifc-models/{model}/active', [IfcModelController::class, 'setActive'])->name('ifc-models.active');
+    Route::get('/projects/{project}/ifc-models/{model}/download', [IfcModelController::class, 'download'])->name('ifc-models.download');
 
 
 

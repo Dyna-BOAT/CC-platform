@@ -1,0 +1,88 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\IfcModel;
+use App\Models\Project;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+
+class IfcModelController extends Controller
+{
+    public function index(Project $project)
+    {
+        $models = IfcModel::where('project_id', $project->id)
+            ->orderByDesc('version')
+            ->get();
+
+        return view('3Dmodel.manage', compact('project', 'models'));
+    }
+
+    public function store(Request $request, Project $project)
+    {
+        $request->validate([
+            'file' => ['required', 'file', 'mimes:ifc,ifczip,zip', 'max:512000'], // up to ~500MB
+            'make_active' => ['nullable', 'boolean'],
+        ]);
+
+        $file = $request->file('file');
+        $disk = 'public';
+
+        $model = DB::transaction(function () use ($project, $file, $disk, $request) {
+            $nextVersion = (int) (IfcModel::where('project_id', $project->id)->lockForUpdate()->max('version') ?? 0) + 1;
+
+            $dir = "ifc/{$project->id}/v{$nextVersion}";
+            $path = $file->storeAs($dir, $file->hashName(), $disk);
+
+            $m = IfcModel::create([
+                'project_id' => $project->id,
+                'version' => $nextVersion,
+                'original_name' => $file->getClientOriginalName(),
+                'storage_disk' => $disk,
+                'path' => $path,
+                'uploaded_by' => Auth::id(),
+                'is_active' => false,
+            ]);
+
+            if ($request->boolean('make_active') || !IfcModel::where('project_id', $project->id)->where('is_active', true)->exists()) {
+                IfcModel::where('project_id', $project->id)->update(['is_active' => false]);
+                $m->is_active = true;
+                $m->save();
+            }
+
+            return $m;
+        });
+
+        return redirect()
+            ->route('ifc-models.index', $project->id)
+            ->with('success', "Model uploadovan (v{$model->version}).");
+    }
+
+    public function setActive(Project $project, IfcModel $model)
+    {
+        abort_unless($model->project_id === $project->id, 404);
+
+        DB::transaction(function () use ($project, $model) {
+            IfcModel::where('project_id', $project->id)->update(['is_active' => false]);
+            $model->is_active = true;
+            $model->save();
+        });
+
+        return redirect()
+            ->route('ifc-models.index', $project->id)
+            ->with('success', "Aktivna verzija je v{$model->version}.");
+    }
+
+    public function download(Project $project, IfcModel $model)
+    {
+        abort_unless($model->project_id === $project->id, 404);
+        if (!Storage::disk($model->storage_disk)->exists($model->path)) {
+            abort(404);
+        }
+
+        return Storage::disk($model->storage_disk)->download($model->path, $model->original_name ?: basename($model->path));
+    }
+}
+
