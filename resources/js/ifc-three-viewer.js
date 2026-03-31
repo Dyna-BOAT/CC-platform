@@ -52,7 +52,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
     <div style="padding:10px 12px; display:flex; justify-content:space-between; align-items:center; gap:8px; border-bottom:1px solid rgba(0,0,0,0.06);">
       <div style="font-weight:600;">IFC alatke</div>
       <div style="display:flex; gap:8px; align-items:center;">
-        <button type="button" id="ifcPickToggle" style="border:1px solid rgba(0,0,0,0.12); background:#111827; color:white; padding:6px 10px; border-radius:10px; font-size:12px;">Pick: ON</button>
+        <button type="button" id="ifcPickToggle" style="border:1px solid rgba(0,0,0,0.12); background:white; color:#111827; padding:6px 10px; border-radius:10px; font-size:12px;">Pick: OFF</button>
         <button type="button" id="ifcSectionToggle" style="border:1px solid rgba(0,0,0,0.12); background:white; color:#111827; padding:6px 10px; border-radius:10px; font-size:12px;">Section: OFF</button>
       </div>
     </div>
@@ -141,7 +141,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
   const raycaster = new THREE.Raycaster();
   const mouse = new THREE.Vector2();
   const highlightMat = new THREE.MeshBasicMaterial({ color: 0xffd000, transparent: true, opacity: 0.35, depthTest: false });
-  let pickEnabled = true;
+  let pickEnabled = false;
   let lastPick = null; // { point, expressId, ifcType }
   let highlightSubset = null;
 
@@ -350,6 +350,11 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
     const el = document.getElementById('ifcMsg');
     if (el) el.textContent = text || '';
   }
+
+  // Default state on every page refresh
+  setPickEnabled(false);
+  setSection(false);
+  setMsg('');
 
   document.getElementById('ifcPickToggle')?.addEventListener('click', () => setPickEnabled(!pickEnabled));
   document.getElementById('ifcSectionToggle')?.addEventListener('click', () => setSection(!sectionEnabled));
