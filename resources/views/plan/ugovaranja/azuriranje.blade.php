@@ -680,8 +680,8 @@ document.addEventListener('DOMContentLoaded', function(){
     filterOdobrenaOptions();
 
     // keep header + upload state in sync
-    const fileInput = document.querySelector('#uploadForm input[type="file"][name="file"]');
-    if (fileInput) fileInput.addEventListener('change', syncHeaderBadges);
+    const fileInputEl = document.querySelector('#uploadForm input[type="file"][name="file"]');
+    if (fileInputEl) fileInputEl.addEventListener('change', syncHeaderBadges);
     const odSel = document.getElementById('odobrena_ponuda_file_id');
     if (odSel) odSel.addEventListener('change', syncHeaderBadges);
     const kooperantInput = document.getElementById('kooperant_search');
