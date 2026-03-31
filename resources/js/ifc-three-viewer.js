@@ -56,6 +56,14 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
         <button type="button" id="ifcSectionToggle" style="border:1px solid rgba(0,0,0,0.12); background:white; color:#111827; padding:6px 10px; border-radius:10px; font-size:12px;">Section: OFF</button>
       </div>
     </div>
+    <div style="padding:10px 12px; display:flex; gap:8px; flex-wrap:wrap; border-bottom:1px solid rgba(0,0,0,0.06); align-items:center;">
+      <div style="font-size:12px; font-weight:600; width:100%;">Osnove / etaže</div>
+      <select id="ifcStoreySelect" style="flex:1; min-width:180px; border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">
+        <option value="">— učitavam etaže… —</option>
+      </select>
+      <button type="button" id="ifcStoreyIsolate" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">Prikaži samo</button>
+      <button type="button" id="ifcStoreyReset" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">Prikaži sve</button>
+    </div>
     <div style="padding:10px 12px; display:flex; gap:8px; flex-wrap:wrap; border-bottom:1px solid rgba(0,0,0,0.06);">
       <button type="button" id="ifcCopyRef" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">Kopiraj referencu</button>
       <span id="ifcMsg" style="font-size:12px; color:#6b7280; align-self:center;"></span>
@@ -132,6 +140,100 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
   let pickEnabled = true;
   let lastPick = null; // { point, expressId, ifcType }
   let highlightSubset = null;
+
+  // Storeys (etaže) isolate support
+  const storeySelect = document.getElementById('ifcStoreySelect');
+  const storeyIsolateBtn = document.getElementById('ifcStoreyIsolate');
+  const storeyResetBtn = document.getElementById('ifcStoreyReset');
+  const storeyCustomId = 'storey_isolate';
+  const storeyMap = new Map(); // storeyExpressId -> { name, ids: number[] }
+
+  function traverseStoreys(node, outStoreys) {
+    if (!node || typeof node !== 'object') return;
+    const type = node.type || node.ifcType || node.Type || '';
+    const name = node.Name?.value || node.name || node.LongName?.value || node.GlobalId?.value || '';
+    const expressID = node.expressID ?? node.expressId ?? node.id ?? null;
+    const children = node.children || node.Children || [];
+
+    // IFC.js returns type like "IFCBUILDINGSTOREY"
+    if (String(type).toUpperCase() === 'IFCBUILDINGSTOREY' && expressID !== null) {
+      outStoreys.push({ expressID: Number(expressID), name: String(name || `Storey #${expressID}`), node });
+    }
+    if (Array.isArray(children)) {
+      children.forEach((c) => traverseStoreys(c, outStoreys));
+    }
+  }
+
+  function collectExpressIdsFromNode(node, out) {
+    if (!node || typeof node !== 'object') return;
+    const expressID = node.expressID ?? node.expressId ?? null;
+    if (typeof expressID === 'number') out.push(expressID);
+    const children = node.children || node.Children || [];
+    if (Array.isArray(children)) children.forEach((c) => collectExpressIdsFromNode(c, out));
+  }
+
+  async function initStoreyList() {
+    if (!storeySelect || !ifcModel) return;
+    try {
+      const spatial = await ifcModel.getSpatialStructure();
+      const storeys = [];
+      traverseStoreys(spatial, storeys);
+
+      storeyMap.clear();
+      storeySelect.innerHTML = '';
+      storeySelect.appendChild(new Option('— izaberi etažu —', ''));
+
+      storeys.forEach((s) => {
+        const ids = [];
+        // Collect expressIDs of elements contained under this storey node
+        collectExpressIdsFromNode(s.node, ids);
+        // Remove the storey node id itself
+        const filtered = ids.filter((id) => id !== s.expressID);
+        storeyMap.set(String(s.expressID), { name: s.name, ids: Array.from(new Set(filtered)) });
+        storeySelect.appendChild(new Option(s.name, String(s.expressID)));
+      });
+
+      if (storeys.length === 0) {
+        storeySelect.appendChild(new Option('(nema etaža u IFC)', ''));
+      }
+    } catch (e) {
+      storeySelect.innerHTML = '';
+      storeySelect.appendChild(new Option('(greška pri učitavanju etaža)', ''));
+      console.error('Storey list error:', e);
+    }
+  }
+
+  function resetStoreyIsolation() {
+    if (!ifcModel) return;
+    try {
+      ifcModel.removeSubset(undefined, storeyCustomId);
+    } catch (e) {}
+    ifcModel.visible = true;
+    setMsg('Prikaz: sve');
+  }
+
+  function isolateStorey(storeyExpressIdStr) {
+    if (!ifcModel) return;
+    const entry = storeyMap.get(String(storeyExpressIdStr || ''));
+    if (!entry || !entry.ids || entry.ids.length === 0) {
+      setMsg('Etaža nema elemenata (ili nije parsirano)');
+      return;
+    }
+    // Hide full model and show subset for the chosen storey
+    ifcModel.visible = false;
+    try {
+      ifcModel.createSubset({
+        scene,
+        ids: entry.ids,
+        removePrevious: true,
+        customID: storeyCustomId
+      });
+      setMsg(`Prikaz: ${entry.name}`);
+    } catch (e) {
+      console.error('Storey isolate error:', e);
+      setMsg('Greška pri izolaciji etaže');
+    }
+  }
 
   // Section plane
   let sectionEnabled = false;
@@ -235,6 +337,13 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
     }
   });
 
+  storeyIsolateBtn?.addEventListener('click', () => {
+    const v = storeySelect?.value || '';
+    if (!v) return;
+    isolateStorey(v);
+  });
+  storeyResetBtn?.addEventListener('click', () => resetStoreyIsolation());
+
   renderer.domElement.addEventListener('click', async (event) => {
     if (!pickEnabled || !ifcModel) return;
     const rect = renderer.domElement.getBoundingClientRect();
@@ -265,6 +374,9 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
       scene.add(sectionHelper);
     }
   });
+
+  // Build storey list once model is loaded
+  try { await initStoreyList(); } catch (e) {}
 
   function onResize() {
     const w = container.clientWidth || window.innerWidth;
