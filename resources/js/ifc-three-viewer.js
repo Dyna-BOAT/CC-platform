@@ -213,6 +213,8 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
       ifcModel.removeSubset(undefined, storeyCustomId);
     } catch (e) {}
     ifcModel.visible = true;
+    // Also clear section planes when returning to "show all"
+    setSection(false);
     setMsg('Prikaz: sve');
   }
 
@@ -293,6 +295,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
     ref.textContent =
       `ExpressID: ${lastPick.expressId}\n` +
       `IFC Type: ${lastPick.ifcType}\n` +
+      (lastPick?.dims ? `Dims XYZ (m): ${lastPick.dims.x.toFixed(3)}, ${lastPick.dims.y.toFixed(3)}, ${lastPick.dims.z.toFixed(3)}\n` : '') +
       `World XYZ: ${p.x.toFixed(3)}, ${p.y.toFixed(3)}, ${p.z.toFixed(3)}\n` +
       `URL: ${location.pathname}`;
   }
@@ -312,6 +315,27 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
         customID: 'highlight'
       });
     } catch (e) {}
+  }
+
+  async function computeElementDimensions(expressId) {
+    if (!ifcModel) return null;
+    try {
+      // Create a temporary subset mesh for the single element and measure its bounding box
+      const subset = ifcModel.createSubset({
+        scene,
+        ids: [expressId],
+        removePrevious: true,
+        customID: 'dim_tmp'
+      });
+      const box = new THREE.Box3().setFromObject(subset);
+      const size = new THREE.Vector3();
+      box.getSize(size);
+      // cleanup
+      try { ifcModel.removeSubset(undefined, 'dim_tmp'); } catch (e) {}
+      return size;
+    } catch (e) {
+      return null;
+    }
   }
 
   function setPickEnabled(on) {
@@ -363,7 +387,8 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
 
     const expressId = ifcModel.getExpressId(geom, faceIndex);
     const ifcType = await Promise.resolve(ifcModel.getIfcType(expressId));
-    lastPick = { point: hit.point.clone(), expressId, ifcType: ifcType || '-' };
+    const dims = await computeElementDimensions(expressId);
+    lastPick = { point: hit.point.clone(), expressId, ifcType: ifcType || '-', dims };
     updateRefBox();
     await highlightExpressId(expressId);
     await updateProps(expressId);

@@ -474,13 +474,7 @@ Route::middleware(['auth'])->group(function () {
 
 Route::get('/model/{project}/ifc-preview', [ProjectController::class, 'ifcPreview'])->name('model.ifc-preview');
 
-    // IFC models (upload + versions)
-    Route::get('/projects/{project}/ifc-models', [IfcModelController::class, 'index'])->name('ifc-models.index');
-    Route::post('/projects/{project}/ifc-models', [IfcModelController::class, 'store'])->name('ifc-models.store');
-    Route::post('/projects/{project}/ifc-models/{model}/active', [IfcModelController::class, 'setActive'])->name('ifc-models.active');
-    Route::get('/projects/{project}/ifc-models/{model}/download', [IfcModelController::class, 'download'])->name('ifc-models.download');
-
-    // Alternative path (preferred): keep IFC tooling under /model/*
+    // IFC tooling under /model/*
     Route::get('/model/{project}/ifc-models', [IfcModelController::class, 'index'])->name('model.ifc-models.index');
     Route::post('/model/{project}/ifc-models', [IfcModelController::class, 'store'])->name('model.ifc-models.store');
     Route::post('/model/{project}/ifc-models/{model}/active', [IfcModelController::class, 'setActive'])->name('model.ifc-models.active');
