@@ -30,6 +30,45 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
 
   container.innerHTML = '';
 
+  // UI overlay
+  const ui = document.createElement('div');
+  ui.id = 'ifc-ui';
+  ui.style.cssText = [
+    'position:fixed',
+    'top:12px',
+    'right:12px',
+    'z-index:9999',
+    'width:360px',
+    'max-width:calc(100vw - 24px)',
+    'background:rgba(255,255,255,0.95)',
+    'border:1px solid rgba(0,0,0,0.08)',
+    'box-shadow:0 10px 30px rgba(0,0,0,0.12)',
+    'border-radius:12px',
+    'overflow:hidden',
+    'font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif',
+    'color:#111827'
+  ].join(';');
+  ui.innerHTML = `
+    <div style="padding:10px 12px; display:flex; justify-content:space-between; align-items:center; gap:8px; border-bottom:1px solid rgba(0,0,0,0.06);">
+      <div style="font-weight:600;">IFC alatke</div>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <button type="button" id="ifcPickToggle" style="border:1px solid rgba(0,0,0,0.12); background:#111827; color:white; padding:6px 10px; border-radius:10px; font-size:12px;">Pick: ON</button>
+        <button type="button" id="ifcSectionToggle" style="border:1px solid rgba(0,0,0,0.12); background:white; color:#111827; padding:6px 10px; border-radius:10px; font-size:12px;">Section: OFF</button>
+      </div>
+    </div>
+    <div style="padding:10px 12px; display:flex; gap:8px; flex-wrap:wrap; border-bottom:1px solid rgba(0,0,0,0.06);">
+      <button type="button" id="ifcCopyRef" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">Kopiraj referencu</button>
+      <span id="ifcMsg" style="font-size:12px; color:#6b7280; align-self:center;"></span>
+    </div>
+    <div style="padding:10px 12px; max-height:58vh; overflow:auto;">
+      <div style="font-size:12px; color:#6b7280; margin-bottom:6px;">Klikni na element da dobiješ koordinate i properties.</div>
+      <div id="ifcRef" style="font-size:12px; line-height:1.35; white-space:pre-wrap; background:#f9fafb; border:1px solid rgba(0,0,0,0.06); padding:8px; border-radius:10px;">—</div>
+      <div style="margin-top:10px; font-weight:600; font-size:12px;">Properties</div>
+      <pre id="ifcProps" style="margin:6px 0 0; font-size:11px; line-height:1.35; background:#0b1020; color:#e5e7eb; padding:10px; border-radius:10px; overflow:auto; max-height:42vh;">—</pre>
+    </div>
+  `;
+  document.body.appendChild(ui);
+
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xf6f7f9);
 
@@ -43,6 +82,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
   renderer.setPixelRatio(window.devicePixelRatio || 1);
   renderer.setSize(width, height);
   // Color management differs across three versions; keep defaults for compatibility.
+  renderer.localClippingEnabled = true;
   container.appendChild(renderer.domElement);
 
   const controls = new OrbitControls(camera, renderer.domElement);
@@ -84,6 +124,147 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
   } catch (err) {
     console.error('Error loading IFC (threejs):', err);
   }
+
+  // Pick + highlight + properties
+  const raycaster = new THREE.Raycaster();
+  const mouse = new THREE.Vector2();
+  const highlightMat = new THREE.MeshBasicMaterial({ color: 0xffd000, transparent: true, opacity: 0.35, depthTest: false });
+  let pickEnabled = true;
+  let lastPick = null; // { point, expressId, ifcType }
+  let highlightSubset = null;
+
+  // Section plane
+  let sectionEnabled = false;
+  let sectionPlane = null;
+  let sectionHelper = null;
+  function setSection(enabled) {
+    sectionEnabled = !!enabled;
+    const btn = document.getElementById('ifcSectionToggle');
+    if (btn) btn.textContent = sectionEnabled ? 'Section: ON' : 'Section: OFF';
+    if (btn) btn.style.background = sectionEnabled ? '#111827' : 'white';
+    if (btn) btn.style.color = sectionEnabled ? 'white' : '#111827';
+    if (!sectionEnabled) {
+      renderer.clippingPlanes = [];
+      if (sectionHelper) {
+        scene.remove(sectionHelper);
+        sectionHelper = null;
+      }
+      sectionPlane = null;
+    } else {
+      // if we already have a pick, create plane through it
+      if (lastPick?.point) {
+        const normal = new THREE.Vector3().subVectors(camera.position, lastPick.point).normalize();
+        sectionPlane = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, lastPick.point);
+        renderer.clippingPlanes = [sectionPlane];
+        if (sectionHelper) scene.remove(sectionHelper);
+        sectionHelper = new THREE.PlaneHelper(sectionPlane, 5, 0x111827);
+        scene.add(sectionHelper);
+      }
+    }
+  }
+
+  async function updateProps(expressId) {
+    const pre = document.getElementById('ifcProps');
+    if (!pre || !ifcModel) return;
+    try {
+      const props = await ifcModel.getItemProperties(expressId, true);
+      const psets = await ifcModel.getPropertySets(expressId, true);
+      const typeProps = await ifcModel.getTypeProperties(expressId, true);
+      pre.textContent = JSON.stringify({ props, psets, typeProps }, null, 2);
+    } catch (e) {
+      pre.textContent = String(e?.message || e);
+    }
+  }
+
+  function updateRefBox() {
+    const ref = document.getElementById('ifcRef');
+    if (!ref) return;
+    if (!lastPick) {
+      ref.textContent = '—';
+      return;
+    }
+    const p = lastPick.point;
+    ref.textContent =
+      `ExpressID: ${lastPick.expressId}\n` +
+      `IFC Type: ${lastPick.ifcType}\n` +
+      `World XYZ: ${p.x.toFixed(3)}, ${p.y.toFixed(3)}, ${p.z.toFixed(3)}\n` +
+      `URL: ${location.pathname}`;
+  }
+
+  async function highlightExpressId(expressId) {
+    if (!ifcModel) return;
+    try {
+      if (highlightSubset) {
+        ifcModel.removeSubset(highlightMat, 'highlight');
+        highlightSubset = null;
+      }
+      highlightSubset = ifcModel.createSubset({
+        scene,
+        ids: [expressId],
+        removePrevious: true,
+        material: highlightMat,
+        customID: 'highlight'
+      });
+    } catch (e) {}
+  }
+
+  function setPickEnabled(on) {
+    pickEnabled = !!on;
+    const btn = document.getElementById('ifcPickToggle');
+    if (btn) btn.textContent = pickEnabled ? 'Pick: ON' : 'Pick: OFF';
+    if (btn) btn.style.background = pickEnabled ? '#111827' : 'white';
+    if (btn) btn.style.color = pickEnabled ? 'white' : '#111827';
+  }
+
+  function setMsg(text) {
+    const el = document.getElementById('ifcMsg');
+    if (el) el.textContent = text || '';
+  }
+
+  document.getElementById('ifcPickToggle')?.addEventListener('click', () => setPickEnabled(!pickEnabled));
+  document.getElementById('ifcSectionToggle')?.addEventListener('click', () => setSection(!sectionEnabled));
+  document.getElementById('ifcCopyRef')?.addEventListener('click', async () => {
+    if (!lastPick) return;
+    try {
+      await navigator.clipboard.writeText(document.getElementById('ifcRef')?.textContent || '');
+      setMsg('Kopirano');
+      setTimeout(() => setMsg(''), 800);
+    } catch (e) {
+      setMsg('Ne mogu da kopiram (clipboard)');
+      setTimeout(() => setMsg(''), 1200);
+    }
+  });
+
+  renderer.domElement.addEventListener('click', async (event) => {
+    if (!pickEnabled || !ifcModel) return;
+    const rect = renderer.domElement.getBoundingClientRect();
+    mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+    mouse.y = -(((event.clientY - rect.top) / rect.height) * 2 - 1);
+    raycaster.setFromCamera(mouse, camera);
+    const hits = raycaster.intersectObject(ifcModel, true);
+    if (!hits || hits.length === 0) return;
+    const hit = hits[0];
+    const faceIndex = hit.faceIndex ?? null;
+    const geom = hit.object?.geometry;
+    if (faceIndex === null || !geom) return;
+
+    const expressId = ifcModel.getExpressId(geom, faceIndex);
+    const ifcType = await Promise.resolve(ifcModel.getIfcType(expressId));
+    lastPick = { point: hit.point.clone(), expressId, ifcType: ifcType || '-' };
+    updateRefBox();
+    await highlightExpressId(expressId);
+    await updateProps(expressId);
+
+    // Update section plane position when enabled
+    if (sectionEnabled) {
+      const normal = new THREE.Vector3().subVectors(camera.position, lastPick.point).normalize();
+      sectionPlane = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, lastPick.point);
+      renderer.clippingPlanes = [sectionPlane];
+      if (sectionHelper) scene.remove(sectionHelper);
+      sectionHelper = new THREE.PlaneHelper(sectionPlane, 5, 0x111827);
+      scene.add(sectionHelper);
+    }
+  });
 
   function onResize() {
     const w = container.clientWidth || window.innerWidth;
