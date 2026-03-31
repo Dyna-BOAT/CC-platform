@@ -37,7 +37,8 @@ window.initIfcViewer = async function (ifcPath) {
             // Some servers/storage don't support HEAD; ignore and try normal load
         }
 
-        await viewer.IFC.loadIfcUrl(url);
+        // Fit-to-frame is crucial: models can be far from origin / huge scale
+        await viewer.IFC.loadIfcUrl(url, true);
         viewer.context.renderer.postProduction.active = true;
         console.log(`IFC fajl "${url}" učitan uspešno.`);
     } catch (err) {
