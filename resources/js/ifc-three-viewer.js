@@ -117,6 +117,10 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
   } catch (e) {}
   // web-ifc expects a directory path; it will request web-ifc.wasm under it
   loader.ifcManager.setWasmPath('/wasm/');
+  // Silence noisy internal warnings from web-ifc triangulation/contours
+  try {
+    loader.ifcManager.ifcAPI.SetLogLevel(0);
+  } catch (e) {}
 
   if (!ifcUrl) {
     console.error('IFC URL not provided');
