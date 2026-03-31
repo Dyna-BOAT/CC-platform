@@ -150,6 +150,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
   let pickEnabled = false;
   let lastPick = null; // { point, expressId, ifcType }
   let highlightSubset = null;
+  let pickSeq = 0;
 
   // Storeys (etaže) isolate support
   const storeySelect = document.getElementById('ifcStoreySelect');
@@ -405,6 +406,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
 
   renderer.domElement.addEventListener('click', async (event) => {
     if (!pickEnabled || !ifcModel) return;
+    const mySeq = ++pickSeq;
     const rect = renderer.domElement.getBoundingClientRect();
     mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
     mouse.y = -(((event.clientY - rect.top) / rect.height) * 2 - 1);
@@ -417,12 +419,24 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
     if (faceIndex === null || !geom) return;
 
     const expressId = ifcModel.getExpressId(geom, faceIndex);
-    const ifcType = await Promise.resolve(ifcModel.getIfcType(expressId));
-    const dims = await computeElementDimensions(expressId);
-    lastPick = { point: hit.point.clone(), expressId, ifcType: ifcType || '-', dims };
+    // Set immediately so UI updates fast; fill dims/properties async
+    lastPick = { point: hit.point.clone(), expressId, ifcType: '-', dims: null };
     updateRefBox();
+
+    const ifcType = await Promise.resolve(ifcModel.getIfcType(expressId));
+    if (mySeq !== pickSeq) return; // user clicked another element
+    lastPick.ifcType = ifcType || '-';
+    updateRefBox();
+
+    const dims = await computeElementDimensions(expressId);
+    if (mySeq !== pickSeq) return;
+    lastPick.dims = dims;
+    updateRefBox();
+
     await highlightExpressId(expressId);
+    if (mySeq !== pickSeq) return;
     await updateProps(expressId);
+    if (mySeq !== pickSeq) return;
 
     // Update section plane position when enabled
     if (sectionEnabled) {
