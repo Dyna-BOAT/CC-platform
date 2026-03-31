@@ -21,9 +21,9 @@
   "dependencies": {
     "20": "^3.1.9",
     "laravel-precognition-alpine": "^0.7.2",
-    "three": "^0.135.0",
-    "web-ifc": "^0.0.71",
-    "web-ifc-viewer": "^1.0.218"
+    "three": "^0.149.0",
+    "web-ifc": "^0.0.39",
+    "web-ifc-three": "^0.0.125"
   },
   "name": "collision",
   "description": "<p align=\"center\"><a href=\"https://laravel.com\" target=\"_blank\"><img src=\"https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg\" width=\"400\" alt=\"Laravel Logo\"></a></p>",
