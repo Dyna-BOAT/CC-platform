@@ -23,7 +23,17 @@ class IfcModelController extends Controller
     public function store(Request $request, Project $project)
     {
         $request->validate([
-            'file' => ['required', 'file', 'mimes:ifc,ifczip,zip', 'max:512000'], // up to ~500MB
+            'file' => [
+                'required',
+                'file',
+                'max:512000', // up to ~500MB
+                function ($attribute, $value, $fail) {
+                    $ext = strtolower((string) $value->getClientOriginalExtension());
+                    if (!in_array($ext, ['ifc', 'ifczip', 'zip'], true)) {
+                        $fail('Fajl mora imati ekstenziju .ifc, .ifczip ili .zip.');
+                    }
+                },
+            ],
             'make_active' => ['nullable', 'boolean'],
         ]);
 
