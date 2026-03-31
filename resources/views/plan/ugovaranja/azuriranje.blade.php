@@ -684,8 +684,8 @@ function initAzuUgovaranjaPage(){
     if (fileInputEl) fileInputEl.addEventListener('change', syncHeaderBadges);
     const odSel = document.getElementById('odobrena_ponuda_file_id');
     if (odSel) odSel.addEventListener('change', syncHeaderBadges);
-    const kooperantInput = document.getElementById('kooperant_search');
-    if (kooperantInput) kooperantInput.addEventListener('input', syncHeaderBadges);
+    const kooperantInputEl2 = document.getElementById('kooperant_search');
+    if (kooperantInputEl2) kooperantInputEl2.addEventListener('input', syncHeaderBadges);
     if (planSelect) planSelect.addEventListener('change', syncHeaderBadges);
     syncHeaderBadges();
 }
