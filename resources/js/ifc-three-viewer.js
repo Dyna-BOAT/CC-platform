@@ -66,10 +66,16 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
     </div>
     <div style="padding:10px 12px; display:flex; gap:8px; flex-wrap:wrap; border-bottom:1px solid rgba(0,0,0,0.06);">
       <button type="button" id="ifcCopyRef" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">Kopiraj referencu</button>
+      <button type="button" id="ifcCopyDims" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">Kopiraj dimenzije</button>
       <span id="ifcMsg" style="font-size:12px; color:#6b7280; align-self:center;"></span>
     </div>
     <div style="padding:10px 12px; max-height:58vh; overflow:auto;">
       <div style="font-size:12px; color:#6b7280; margin-bottom:6px;">Klikni na element da dobiješ koordinate i properties.</div>
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
+        <div style="font-weight:600; font-size:12px;">Dimenzije (bounding box)</div>
+        <span class="text-muted" style="font-size:11px;">XYZ u metrima</span>
+      </div>
+      <div id="ifcDims" style="font-size:12px; line-height:1.35; white-space:pre-wrap; background:#f9fafb; border:1px solid rgba(0,0,0,0.06); padding:8px; border-radius:10px; margin-bottom:10px;">—</div>
       <div id="ifcRef" style="font-size:12px; line-height:1.35; white-space:pre-wrap; background:#f9fafb; border:1px solid rgba(0,0,0,0.06); padding:8px; border-radius:10px;">—</div>
       <div style="margin-top:10px; font-weight:600; font-size:12px;">Properties</div>
       <pre id="ifcProps" style="margin:6px 0 0; font-size:11px; line-height:1.35; background:#0b1020; color:#e5e7eb; padding:10px; border-radius:10px; overflow:auto; max-height:42vh;">—</pre>
@@ -286,16 +292,24 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
 
   function updateRefBox() {
     const ref = document.getElementById('ifcRef');
+    const dimsEl = document.getElementById('ifcDims');
     if (!ref) return;
     if (!lastPick) {
       ref.textContent = '—';
+      if (dimsEl) dimsEl.textContent = '—';
       return;
     }
     const p = lastPick.point;
+    if (dimsEl) {
+      if (lastPick?.dims) {
+        dimsEl.textContent = `${lastPick.dims.x.toFixed(3)} × ${lastPick.dims.y.toFixed(3)} × ${lastPick.dims.z.toFixed(3)} m`;
+      } else {
+        dimsEl.textContent = '—';
+      }
+    }
     ref.textContent =
       `ExpressID: ${lastPick.expressId}\n` +
       `IFC Type: ${lastPick.ifcType}\n` +
-      (lastPick?.dims ? `Dims XYZ (m): ${lastPick.dims.x.toFixed(3)}, ${lastPick.dims.y.toFixed(3)}, ${lastPick.dims.z.toFixed(3)}\n` : '') +
       `World XYZ: ${p.x.toFixed(3)}, ${p.y.toFixed(3)}, ${p.z.toFixed(3)}\n` +
       `URL: ${location.pathname}`;
   }
@@ -366,6 +380,18 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
       setTimeout(() => setMsg(''), 800);
     } catch (e) {
       setMsg('Ne mogu da kopiram (clipboard)');
+      setTimeout(() => setMsg(''), 1200);
+    }
+  });
+  document.getElementById('ifcCopyDims')?.addEventListener('click', async () => {
+    if (!lastPick?.dims) return;
+    const text = `${lastPick.dims.x.toFixed(3)} × ${lastPick.dims.y.toFixed(3)} × ${lastPick.dims.z.toFixed(3)} m`;
+    try {
+      await navigator.clipboard.writeText(text);
+      setMsg('Dimenzije kopirane');
+      setTimeout(() => setMsg(''), 900);
+    } catch (e) {
+      setMsg('Ne mogu da kopiram dimenzije');
       setTimeout(() => setMsg(''), 1200);
     }
   });
