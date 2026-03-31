@@ -102,5 +102,35 @@ class IfcModelController extends Controller
 
         return Storage::disk($model->storage_disk)->download($model->path, $model->original_name ?: basename($model->path));
     }
+
+    public function destroy(Project $project, IfcModel $model)
+    {
+        abort_unless($model->project_id === $project->id, 404);
+
+        DB::transaction(function () use ($project, $model) {
+            $wasActive = (bool) $model->is_active;
+
+            try {
+                Storage::disk($model->storage_disk)->delete($model->path);
+            } catch (\Throwable $e) {
+                // ignore storage errors; record will still be deleted
+            }
+
+            $model->delete();
+
+            if ($wasActive) {
+                $next = IfcModel::where('project_id', $project->id)->orderByDesc('version')->first();
+                if ($next) {
+                    IfcModel::where('project_id', $project->id)->update(['is_active' => false]);
+                    $next->is_active = true;
+                    $next->save();
+                }
+            }
+        });
+
+        return redirect()
+            ->route('model.ifc-models.index', $project->id)
+            ->with('success', 'Verzija je obrisana.');
+    }
 }
 

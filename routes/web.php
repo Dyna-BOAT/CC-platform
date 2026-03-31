@@ -479,6 +479,7 @@ Route::get('/model/{project}/ifc-preview', [ProjectController::class, 'ifcPrevie
     Route::post('/model/{project}/ifc-models', [IfcModelController::class, 'store'])->name('model.ifc-models.store');
     Route::post('/model/{project}/ifc-models/{model}/active', [IfcModelController::class, 'setActive'])->name('model.ifc-models.active');
     Route::get('/model/{project}/ifc-models/{model}/download', [IfcModelController::class, 'download'])->name('model.ifc-models.download');
+    Route::delete('/model/{project}/ifc-models/{model}', [IfcModelController::class, 'destroy'])->name('model.ifc-models.destroy');
 
 
 

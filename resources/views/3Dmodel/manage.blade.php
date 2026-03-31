@@ -89,6 +89,11 @@
                                                 <a class="btn btn-sm btn-outline-secondary" href="{{ route('model.ifc-models.download', [$project->id, $m->id]) }}">
                                                     Download
                                                 </a>
+                                                <form method="POST" action="{{ route('model.ifc-models.destroy', [$project->id, $m->id]) }}" class="d-inline" onsubmit="return confirm('Obrisati verziju v{{ $m->version }}?');">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button class="btn btn-sm btn-outline-danger">Delete</button>
+                                                </form>
                                                 @if(!$m->is_active)
                                                     <form method="POST" action="{{ route('model.ifc-models.active', [$project->id, $m->id]) }}" class="d-inline">
                                                         @csrf
