@@ -33,7 +33,7 @@
             <div class="card">
                 <div class="card-body">
                     <h5 class="card-title">Upload nove verzije</h5>
-                    <form method="POST" action="{{ route('ifc-models.store', $project->id) }}" enctype="multipart/form-data">
+                    <form method="POST" action="{{ route('model.ifc-models.store', $project->id) }}" enctype="multipart/form-data">
                         @csrf
                         <div class="mb-2">
                             <label class="form-label">IFC fajl <span class="text-danger">*</span></label>
@@ -86,11 +86,11 @@
                                                 <a class="btn btn-sm btn-outline-primary" href="{{ route('model.ifc-preview', ['project' => $project->id]) }}?model={{ $m->id }}">
                                                     Prikaži
                                                 </a>
-                                                <a class="btn btn-sm btn-outline-secondary" href="{{ route('ifc-models.download', [$project->id, $m->id]) }}">
+                                                <a class="btn btn-sm btn-outline-secondary" href="{{ route('model.ifc-models.download', [$project->id, $m->id]) }}">
                                                     Download
                                                 </a>
                                                 @if(!$m->is_active)
-                                                    <form method="POST" action="{{ route('ifc-models.active', [$project->id, $m->id]) }}" class="d-inline">
+                                                    <form method="POST" action="{{ route('model.ifc-models.active', [$project->id, $m->id]) }}" class="d-inline">
                                                         @csrf
                                                         <button class="btn btn-sm btn-success">Postavi aktivno</button>
                                                     </form>

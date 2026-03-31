@@ -113,7 +113,7 @@
                         </button>
                     @endif
                     {{-- IFC modeli (upload + verzije) --}}
-                    <a href="{{ route('ifc-models.index', $project->id) }}" class="btn btn-outline-dark btn-sm">
+                    <a href="{{ route('model.ifc-models.index', $project->id) }}" class="btn btn-outline-dark btn-sm">
                         <small>🏗️ IFC model</small>
                     </a>
                     @if($project->tender_id)

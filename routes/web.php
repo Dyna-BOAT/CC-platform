@@ -480,6 +480,12 @@ Route::get('/model/{project}/ifc-preview', [ProjectController::class, 'ifcPrevie
     Route::post('/projects/{project}/ifc-models/{model}/active', [IfcModelController::class, 'setActive'])->name('ifc-models.active');
     Route::get('/projects/{project}/ifc-models/{model}/download', [IfcModelController::class, 'download'])->name('ifc-models.download');
 
+    // Alternative path (preferred): keep IFC tooling under /model/*
+    Route::get('/model/{project}/ifc-models', [IfcModelController::class, 'index'])->name('model.ifc-models.index');
+    Route::post('/model/{project}/ifc-models', [IfcModelController::class, 'store'])->name('model.ifc-models.store');
+    Route::post('/model/{project}/ifc-models/{model}/active', [IfcModelController::class, 'setActive'])->name('model.ifc-models.active');
+    Route::get('/model/{project}/ifc-models/{model}/download', [IfcModelController::class, 'download'])->name('model.ifc-models.download');
+
 
 
 Route::get('/dinamika-import', [DinamikaIzvodjenjaController::class, 'showImportForm'])->name('dinamika.import.form');
