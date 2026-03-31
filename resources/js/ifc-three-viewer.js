@@ -54,6 +54,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
       <div style="display:flex; gap:8px; align-items:center;">
         <button type="button" id="ifcPickToggle" style="border:1px solid rgba(0,0,0,0.12); background:white; color:#111827; padding:6px 10px; border-radius:10px; font-size:12px;">Pick: OFF</button>
         <button type="button" id="ifcMeasureToggle" style="border:1px solid rgba(0,0,0,0.12); background:white; color:#111827; padding:6px 10px; border-radius:10px; font-size:12px;">Merenje: OFF</button>
+        <button type="button" id="ifcPanToggle" style="border:1px solid rgba(0,0,0,0.12); background:white; color:#111827; padding:6px 10px; border-radius:10px; font-size:12px;">Pan: OFF</button>
         <button type="button" id="ifcSectionToggle" style="border:1px solid rgba(0,0,0,0.12); background:white; color:#111827; padding:6px 10px; border-radius:10px; font-size:12px;">Section: OFF</button>
       </div>
     </div>
@@ -109,6 +110,12 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.dampingFactor = 0.05;
+  // Default controls: left=rotate, middle=zoom, right=pan
+  controls.mouseButtons = {
+    LEFT: THREE.MOUSE.ROTATE,
+    MIDDLE: THREE.MOUSE.DOLLY,
+    RIGHT: THREE.MOUSE.PAN,
+  };
 
   // Lights
   scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 1.1));
@@ -167,6 +174,19 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
   let measureLine = null;
   let measureMarkerA = null;
   let measureMarkerB = null;
+  let panEnabled = false;
+
+  function setPanEnabled(on) {
+    panEnabled = !!on;
+    const btn = document.getElementById('ifcPanToggle');
+    if (btn) btn.textContent = panEnabled ? 'Pan: ON' : 'Pan: OFF';
+    if (btn) btn.style.background = panEnabled ? '#111827' : 'white';
+    if (btn) btn.style.color = panEnabled ? 'white' : '#111827';
+
+    // When enabled, make left-drag pan (useful for trackpad/mouse without right button)
+    controls.mouseButtons.LEFT = panEnabled ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
+    controls.update();
+  }
 
   function setMeasureEnabled(on) {
     measureEnabled = !!on;
@@ -417,6 +437,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
   setPickEnabled(false);
   setSection(false);
   setMeasureEnabled(false);
+  setPanEnabled(false);
   setMsg('');
   clearMeasurement();
 
@@ -425,6 +446,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
     setMeasureEnabled(!measureEnabled);
     clearMeasurement();
   });
+  document.getElementById('ifcPanToggle')?.addEventListener('click', () => setPanEnabled(!panEnabled));
   document.getElementById('ifcSectionToggle')?.addEventListener('click', () => setSection(!sectionEnabled));
   document.getElementById('ifcCopyRef')?.addEventListener('click', async () => {
     if (!lastPick) return;
