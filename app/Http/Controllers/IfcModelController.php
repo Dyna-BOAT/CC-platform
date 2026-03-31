@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class IfcModelController extends Controller
 {
@@ -44,7 +45,14 @@ class IfcModelController extends Controller
             $nextVersion = (int) (IfcModel::where('project_id', $project->id)->lockForUpdate()->max('version') ?? 0) + 1;
 
             $dir = "ifc/{$project->id}/v{$nextVersion}";
-            $path = $file->storeAs($dir, $file->hashName(), $disk);
+            // Keep a stable, correct extension (.ifc/.ifczip/.zip). Some servers detect IFC as octet-stream,
+            // so Laravel's hashName() may end up with a wrong extension like .txt.
+            $ext = strtolower((string) $file->getClientOriginalExtension());
+            if ($ext === '') {
+                $ext = 'ifc';
+            }
+            $filename = Str::uuid()->toString() . '.' . $ext;
+            $path = $file->storeAs($dir, $filename, $disk);
 
             $m = IfcModel::create([
                 'project_id' => $project->id,
