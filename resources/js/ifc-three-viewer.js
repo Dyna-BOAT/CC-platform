@@ -53,6 +53,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
       <div style="font-weight:600;">IFC alatke</div>
       <div style="display:flex; gap:8px; align-items:center;">
         <button type="button" id="ifcPickToggle" style="border:1px solid rgba(0,0,0,0.12); background:white; color:#111827; padding:6px 10px; border-radius:10px; font-size:12px;">Pick: OFF</button>
+        <button type="button" id="ifcMeasureToggle" style="border:1px solid rgba(0,0,0,0.12); background:white; color:#111827; padding:6px 10px; border-radius:10px; font-size:12px;">Merenje: OFF</button>
         <button type="button" id="ifcSectionToggle" style="border:1px solid rgba(0,0,0,0.12); background:white; color:#111827; padding:6px 10px; border-radius:10px; font-size:12px;">Section: OFF</button>
       </div>
     </div>
@@ -67,15 +68,21 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
     <div style="padding:10px 12px; display:flex; gap:8px; flex-wrap:wrap; border-bottom:1px solid rgba(0,0,0,0.06);">
       <button type="button" id="ifcCopyRef" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">Kopiraj referencu</button>
       <button type="button" id="ifcCopyDims" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">Kopiraj dimenzije</button>
+      <button type="button" id="ifcCopyMeasure" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">Kopiraj merenje</button>
       <span id="ifcMsg" style="font-size:12px; color:#6b7280; align-self:center;"></span>
     </div>
     <div style="padding:10px 12px; max-height:58vh; overflow:auto;">
       <div style="font-size:12px; color:#6b7280; margin-bottom:6px;">Klikni na element da dobiješ koordinate i properties.</div>
       <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
-        <div style="font-weight:600; font-size:12px;">Dimenzije (bounding box)</div>
+        <div style="font-weight:600; font-size:12px;">Gabarit elementa (XYZ)</div>
         <span class="text-muted" style="font-size:11px;">XYZ u metrima</span>
       </div>
       <div id="ifcDims" style="font-size:12px; line-height:1.35; white-space:pre-wrap; background:#f9fafb; border:1px solid rgba(0,0,0,0.06); padding:8px; border-radius:10px; margin-bottom:10px;">—</div>
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
+        <div style="font-weight:600; font-size:12px;">Merenje</div>
+        <button type="button" id="ifcMeasureClear" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:4px 8px; border-radius:10px; font-size:11px;">Očisti</button>
+      </div>
+      <div id="ifcMeasure" style="font-size:12px; line-height:1.35; white-space:pre-wrap; background:#f9fafb; border:1px solid rgba(0,0,0,0.06); padding:8px; border-radius:10px; margin-bottom:10px;">—</div>
       <div id="ifcRef" style="font-size:12px; line-height:1.35; white-space:pre-wrap; background:#f9fafb; border:1px solid rgba(0,0,0,0.06); padding:8px; border-radius:10px;">—</div>
       <div style="margin-top:10px; font-weight:600; font-size:12px;">Properties</div>
       <pre id="ifcProps" style="margin:6px 0 0; font-size:11px; line-height:1.35; background:#0b1020; color:#e5e7eb; padding:10px; border-radius:10px; overflow:auto; max-height:42vh;">—</pre>
@@ -152,6 +159,43 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
   let lastPick = null; // { point, expressId, ifcType }
   let highlightSubset = null;
   let pickSeq = 0;
+
+  // Measurement tool (2 points)
+  let measureEnabled = false;
+  let measureA = null;
+  let measureB = null;
+  let measureLine = null;
+  let measureMarkerA = null;
+  let measureMarkerB = null;
+
+  function setMeasureEnabled(on) {
+    measureEnabled = !!on;
+    const btn = document.getElementById('ifcMeasureToggle');
+    if (btn) btn.textContent = measureEnabled ? 'Merenje: ON' : 'Merenje: OFF';
+    if (btn) btn.style.background = measureEnabled ? '#111827' : 'white';
+    if (btn) btn.style.color = measureEnabled ? 'white' : '#111827';
+  }
+
+  function updateMeasureBox() {
+    const el = document.getElementById('ifcMeasure');
+    if (!el) return;
+    if (!measureA) { el.textContent = 'Klikni tačku A'; return; }
+    if (!measureB) { el.textContent = `A: ${measureA.x.toFixed(3)}, ${measureA.y.toFixed(3)}, ${measureA.z.toFixed(3)}\nKlikni tačku B`; return; }
+    const d = measureA.distanceTo(measureB);
+    el.textContent =
+      `A: ${measureA.x.toFixed(3)}, ${measureA.y.toFixed(3)}, ${measureA.z.toFixed(3)}\n` +
+      `B: ${measureB.x.toFixed(3)}, ${measureB.y.toFixed(3)}, ${measureB.z.toFixed(3)}\n` +
+      `Dužina: ${d.toFixed(3)} m`;
+  }
+
+  function clearMeasurement() {
+    measureA = null;
+    measureB = null;
+    if (measureLine) { scene.remove(measureLine); measureLine.geometry?.dispose?.(); measureLine.material?.dispose?.(); measureLine = null; }
+    if (measureMarkerA) { scene.remove(measureMarkerA); measureMarkerA.geometry?.dispose?.(); measureMarkerA.material?.dispose?.(); measureMarkerA = null; }
+    if (measureMarkerB) { scene.remove(measureMarkerB); measureMarkerB.geometry?.dispose?.(); measureMarkerB.material?.dispose?.(); measureMarkerB = null; }
+    updateMeasureBox();
+  }
 
   // Storeys (etaže) isolate support
   const storeySelect = document.getElementById('ifcStoreySelect');
@@ -372,9 +416,15 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
   // Default state on every page refresh
   setPickEnabled(false);
   setSection(false);
+  setMeasureEnabled(false);
   setMsg('');
+  clearMeasurement();
 
   document.getElementById('ifcPickToggle')?.addEventListener('click', () => setPickEnabled(!pickEnabled));
+  document.getElementById('ifcMeasureToggle')?.addEventListener('click', () => {
+    setMeasureEnabled(!measureEnabled);
+    clearMeasurement();
+  });
   document.getElementById('ifcSectionToggle')?.addEventListener('click', () => setSection(!sectionEnabled));
   document.getElementById('ifcCopyRef')?.addEventListener('click', async () => {
     if (!lastPick) return;
@@ -399,6 +449,22 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
       setTimeout(() => setMsg(''), 1200);
     }
   });
+  document.getElementById('ifcCopyMeasure')?.addEventListener('click', async () => {
+    if (!measureA || !measureB) return;
+    const d = measureA.distanceTo(measureB);
+    const text = `A(${measureA.x.toFixed(3)}, ${measureA.y.toFixed(3)}, ${measureA.z.toFixed(3)}) ` +
+      `B(${measureB.x.toFixed(3)}, ${measureB.y.toFixed(3)}, ${measureB.z.toFixed(3)}) ` +
+      `D=${d.toFixed(3)}m`;
+    try {
+      await navigator.clipboard.writeText(text);
+      setMsg('Merenje kopirano');
+      setTimeout(() => setMsg(''), 900);
+    } catch (e) {
+      setMsg('Ne mogu da kopiram merenje');
+      setTimeout(() => setMsg(''), 1200);
+    }
+  });
+  document.getElementById('ifcMeasureClear')?.addEventListener('click', () => clearMeasurement());
 
   storeyIsolateBtn?.addEventListener('click', () => {
     const v = storeySelect?.value || '';
@@ -408,7 +474,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
   storeyResetBtn?.addEventListener('click', () => resetStoreyIsolation());
 
   renderer.domElement.addEventListener('click', async (event) => {
-    if (!pickEnabled || !ifcModel) return;
+    if (!ifcModel) return;
     const mySeq = ++pickSeq;
     const rect = renderer.domElement.getBoundingClientRect();
     mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
@@ -417,6 +483,41 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
     const hits = raycaster.intersectObject(ifcModel, true);
     if (!hits || hits.length === 0) return;
     const hit = hits[0];
+
+    // Measurement has priority when enabled
+    if (measureEnabled) {
+      const p = hit.point.clone();
+      if (!measureA) {
+        measureA = p;
+        const m = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 16), new THREE.MeshBasicMaterial({ color: 0x111827 }));
+        m.position.copy(measureA);
+        scene.add(m);
+        measureMarkerA = m;
+      } else if (!measureB) {
+        measureB = p;
+        const m = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 16), new THREE.MeshBasicMaterial({ color: 0x2563eb }));
+        m.position.copy(measureB);
+        scene.add(m);
+        measureMarkerB = m;
+
+        const geom = new THREE.BufferGeometry().setFromPoints([measureA, measureB]);
+        const mat = new THREE.LineBasicMaterial({ color: 0x2563eb });
+        measureLine = new THREE.Line(geom, mat);
+        scene.add(measureLine);
+      } else {
+        // third click restarts
+        clearMeasurement();
+        measureA = p;
+        const m = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 16), new THREE.MeshBasicMaterial({ color: 0x111827 }));
+        m.position.copy(measureA);
+        scene.add(m);
+        measureMarkerA = m;
+      }
+      updateMeasureBox();
+      return;
+    }
+
+    if (!pickEnabled) return;
     const faceIndex = hit.faceIndex ?? null;
     const geom = hit.object?.geometry;
     if (faceIndex === null || !geom) return;
