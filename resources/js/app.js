@@ -19,7 +19,11 @@ window.initIfcViewer = async function (ifcPath) {
     container.innerHTML = '';
 
     const viewer = new IfcViewerAPI({ container });
-    viewer.IFC.setWasmPath('/js/');
+    // Force single-thread mode to avoid MT wasm/worker incompatibilities
+    try { viewer.IFC.loader.ifcManager.useWebWorkers(false); } catch (e) {}
+    // Must be awaited (async) to avoid race conditions
+    // Use /wasm/ so it's isolated from other JS assets/CDN caching rules
+    await viewer.IFC.setWasmPath('/wasm/');
     // viewer.IFC.setWasmPath('/wasm/web-ifc.wasm');
     viewer.grid.setGrid();
     viewer.axes.setAxes();
