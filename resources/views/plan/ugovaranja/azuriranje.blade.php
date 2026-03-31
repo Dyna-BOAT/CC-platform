@@ -14,9 +14,17 @@
 
     <div class="row g-3">
         <div class="col-lg-5">
-            <div class="card mb-3">
+            <div class="card mb-3" style="position: sticky; top: 12px;">
                 <div class="card-body">
-                    <h5 class="card-title">Upload ugovora / aneksa</h5>
+                    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+                        <h5 class="card-title mb-0">Ažuriranje ugovaranja</h5>
+                        <span class="badge bg-secondary" id="modeBadge">Režim: Ugovor</span>
+                    </div>
+                    <div class="mt-2 d-flex flex-wrap gap-2 small">
+                        <span class="badge bg-light text-dark border" id="selectedPlanBadge">Stavka plana: —</span>
+                        <span class="badge bg-light text-dark border" id="selectedOdobrenaBadge">Odobrena ponuda: —</span>
+                        <span class="badge bg-light text-dark border" id="selectedKooperantBadge">Kooperant: —</span>
+                    </div>
                     <div class="alert alert-info py-2">
                         Ova forma služi za <strong>dodavanje ugovora/aneksa na stavku plana ugovaranja</strong>
                         samo kada stavka plana ima <strong>odobrenu ponudu</strong>.
@@ -211,7 +219,7 @@
                             <input type="file" name="file" class="form-control" required />
                         </div>
                         <div class="d-flex gap-2">
-                            <button type="button" id="uploadBtn" class="btn btn-primary">Upload</button>
+                            <button type="button" id="uploadBtn" class="btn btn-primary" disabled>Upload</button>
                             <span id="uploadMsg" class="text-muted align-self-center"></span>
                         </div>
                     </form>
@@ -309,6 +317,43 @@ document.addEventListener('DOMContentLoaded', function(){
     // Autofill ugovor fields from selected plan stavka
     const planSelect = document.getElementById('plan_id');
     const docTypeInput = document.getElementById('doc_type');
+
+    const modeBadge = document.getElementById('modeBadge');
+    const selectedPlanBadge = document.getElementById('selectedPlanBadge');
+    const selectedOdobrenaBadge = document.getElementById('selectedOdobrenaBadge');
+    const selectedKooperantBadge = document.getElementById('selectedKooperantBadge');
+    const uploadBtn = document.getElementById('uploadBtn');
+
+    function syncHeaderBadges() {
+        const pid = planSelect ? (planSelect.value || '') : '';
+        const planOpt = (planSelect && planSelect.selectedIndex >= 0) ? planSelect.options[planSelect.selectedIndex] : null;
+        const planText = planOpt ? (planOpt.textContent || '').trim() : '';
+
+        const odSel = document.getElementById('odobrena_ponuda_file_id');
+        const odOpt = (odSel && odSel.selectedIndex >= 0) ? odSel.options[odSel.selectedIndex] : null;
+        const odText = odOpt && (odSel.value || '') ? (odOpt.textContent || '').trim() : '';
+
+        const kooperantInput = document.getElementById('kooperant_search');
+        const kooperantText = (kooperantInput && kooperantInput.value) ? kooperantInput.value.trim() : '';
+
+        const type = docTypeInput ? (docTypeInput.value || 'ugovor') : 'ugovor';
+        if (modeBadge) {
+            modeBadge.textContent = type === 'anex' ? 'Režim: Aneks' : 'Režim: Ugovor';
+            modeBadge.className = 'badge ' + (type === 'anex' ? 'bg-info text-dark' : 'bg-secondary');
+        }
+        if (selectedPlanBadge) selectedPlanBadge.textContent = 'Stavka plana: ' + (pid ? planText : '—');
+        if (selectedOdobrenaBadge) selectedOdobrenaBadge.textContent = 'Odobrena ponuda: ' + (odText || (type === 'anex' ? '(nije obavezno)' : '—'));
+        if (selectedKooperantBadge) selectedKooperantBadge.textContent = 'Kooperant: ' + (kooperantText || '—');
+
+        // Enable Upload only when required fields are present
+        const fileInput = document.querySelector('#uploadForm input[type="file"][name="file"]');
+        const hasFile = !!(fileInput && fileInput.files && fileInput.files.length > 0);
+        const isAneks = type === 'anex';
+        const hasPlan = !!pid;
+        const hasOdobrena = !!(odSel && odSel.value);
+        const canUpload = hasPlan && hasFile && (isAneks || hasOdobrena);
+        if (uploadBtn) uploadBtn.disabled = !canUpload;
+    }
     function fillFromPlan() {
         if (!planSelect) return;
         const opt = planSelect.options[planSelect.selectedIndex];
@@ -366,6 +411,8 @@ document.addEventListener('DOMContentLoaded', function(){
                 delete kooperantInput.dataset.autofilled;
             }
         }
+
+        syncHeaderBadges();
     }
     if (planSelect) {
         planSelect.addEventListener('change', fillFromPlan);
@@ -401,6 +448,7 @@ document.addEventListener('DOMContentLoaded', function(){
         if (typeof filterOdobrenaOptions === 'function') {
             filterOdobrenaOptions();
         }
+        syncHeaderBadges();
     }
     planPickButtons.forEach(function (b) {
         b.addEventListener('click', function () {
@@ -446,6 +494,8 @@ document.addEventListener('DOMContentLoaded', function(){
             // scroll to upload form
             const formEl = document.getElementById('uploadForm');
             if (formEl) formEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+            syncHeaderBadges();
         });
     });
 
@@ -489,6 +539,8 @@ document.addEventListener('DOMContentLoaded', function(){
                 delete kooperantInput.dataset.autofilled;
             }
         }
+
+        syncHeaderBadges();
     }
     if (odobrenaSelectAuto) {
         odobrenaSelectAuto.addEventListener('change', fillKooperantFromOdobrena);
@@ -626,6 +678,16 @@ document.addEventListener('DOMContentLoaded', function(){
     }
     if (planSelect) planSelect.addEventListener('change', filterOdobrenaOptions);
     filterOdobrenaOptions();
+
+    // keep header + upload state in sync
+    const fileInput = document.querySelector('#uploadForm input[type="file"][name="file"]');
+    if (fileInput) fileInput.addEventListener('change', syncHeaderBadges);
+    const odSel = document.getElementById('odobrena_ponuda_file_id');
+    if (odSel) odSel.addEventListener('change', syncHeaderBadges);
+    const kooperantInput = document.getElementById('kooperant_search');
+    if (kooperantInput) kooperantInput.addEventListener('input', syncHeaderBadges);
+    if (planSelect) planSelect.addEventListener('change', syncHeaderBadges);
+    syncHeaderBadges();
 });
 </script>
 @endpush
