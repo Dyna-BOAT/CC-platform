@@ -311,7 +311,7 @@
 
 @push('scripts')
 <script>
-document.addEventListener('DOMContentLoaded', function(){
+function initAzuUgovaranjaPage(){
     let selectedOdobrenaFileId = null;
 
     // Autofill ugovor fields from selected plan stavka
@@ -688,7 +688,14 @@ document.addEventListener('DOMContentLoaded', function(){
     if (kooperantInput) kooperantInput.addEventListener('input', syncHeaderBadges);
     if (planSelect) planSelect.addEventListener('change', syncHeaderBadges);
     syncHeaderBadges();
-});
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initAzuUgovaranjaPage);
+} else {
+    // Handles cases where this view is injected after initial load
+    try { initAzuUgovaranjaPage(); } catch (e) { console.error(e); }
+}
 </script>
 @endpush
 
