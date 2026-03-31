@@ -67,8 +67,8 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
   try {
     loader.ifcManager.useWebWorkers(false);
   } catch (e) {}
-  // Important: path must contain web-ifc.wasm (and optionally mt+worker)
-  loader.ifcManager.setWasmPath('/wasm/');
+  // Point directly to wasm file to avoid any path resolution/MT selection issues
+  loader.ifcManager.setWasmPath('/wasm/web-ifc.wasm');
 
   if (!ifcUrl) {
     console.error('IFC URL not provided');
