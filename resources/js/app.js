@@ -4,6 +4,7 @@ import Alpine from 'alpinejs';
 import Precognition from 'laravel-precognition-alpine';
 import { IfcViewerAPI } from 'web-ifc-viewer';
 import { Box3, Vector3 } from 'three';
+import './ifc-three-viewer';
 
 window.Alpine = Alpine;
 Alpine.plugin(Precognition);
