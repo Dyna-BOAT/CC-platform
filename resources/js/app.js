@@ -3,6 +3,7 @@ import './bootstrap';
 import Alpine from 'alpinejs';
 import Precognition from 'laravel-precognition-alpine';
 import { IfcViewerAPI } from 'web-ifc-viewer';
+import { Box3, Vector3 } from 'three';
 
 window.Alpine = Alpine;
 Alpine.plugin(Precognition);
@@ -37,10 +38,47 @@ window.initIfcViewer = async function (ifcPath) {
             // Some servers/storage don't support HEAD; ignore and try normal load
         }
 
-        // Fit-to-frame is crucial: models can be far from origin / huge scale
-        await viewer.IFC.loadIfcUrl(url, true);
+        const model = await viewer.IFC.loadIfcUrl(url, true);
         viewer.context.renderer.postProduction.active = true;
         console.log(`IFC fajl "${url}" učitan uspešno.`);
+
+        // Diagnostics: ensure something is actually in the scene
+        const models = (viewer?.context?.items?.ifcModels) || [];
+        console.log('IFC models in context:', models.length);
+        if (models.length > 0) {
+            const first = models[0];
+            try {
+                first.visible = true;
+                first.traverse((obj) => {
+                    if (obj && obj.material) {
+                        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+                        mats.forEach((m) => {
+                            if (!m) return;
+                            m.transparent = false;
+                            m.opacity = 1;
+                            m.depthWrite = true;
+                            m.needsUpdate = true;
+                        });
+                    }
+                });
+            } catch (e) {}
+
+            try {
+                const box = new Box3().setFromObject(first);
+                const size = new Vector3();
+                box.getSize(size);
+                console.log('IFC bbox size:', size);
+                // If the model is extremely small/large or off-center, refit again after next frame
+                setTimeout(() => {
+                    try { viewer.context.fitToFrame(); } catch (e) {}
+                }, 50);
+                setTimeout(() => {
+                    try { viewer.context.fitToFrame(); } catch (e) {}
+                }, 300);
+            } catch (e) {}
+        } else {
+            console.warn('IFC loaded but no models attached to context.items.ifcModels');
+        }
     } catch (err) {
         console.error('Greška pri učitavanju IFC fajla:', err);
     }
