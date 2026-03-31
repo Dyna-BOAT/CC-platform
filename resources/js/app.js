@@ -26,9 +26,20 @@ window.initIfcViewer = async function (ifcPath) {
     // viewer.context.renderer.postProduction.active = true;
 
     try {
-        await viewer.IFC.loadIfcUrl(ifcFileUrl);
+        const url = ifcPath || window.ifcFileUrl;
+        if (!url) throw new Error('IFC URL not provided');
+
+        // quick sanity check: if the file is not reachable, surface it
+        try {
+            const head = await fetch(url, { method: 'HEAD', credentials: 'same-origin' });
+            if (!head.ok) throw new Error(`IFC file not reachable (HTTP ${head.status})`);
+        } catch (e) {
+            // Some servers/storage don't support HEAD; ignore and try normal load
+        }
+
+        await viewer.IFC.loadIfcUrl(url);
         viewer.context.renderer.postProduction.active = true;
-        console.log(`IFC fajl "${ifcPath}" učitan uspešno.`);
+        console.log(`IFC fajl "${url}" učitan uspešno.`);
     } catch (err) {
         console.error('Greška pri učitavanju IFC fajla:', err);
     }

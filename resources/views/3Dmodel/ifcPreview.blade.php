@@ -21,9 +21,9 @@
 
 <script>
     document.addEventListener('DOMContentLoaded', () => {
-        // window.initIfcViewer("{{ asset('storage/ifc/1.ifc') }}");
-        window.ifcFileUrl = "http://localhost:8001/storage/ifc/1.ifc";
-        window.initIfcViewer();
+        // Serve from same origin (requires storage:link and file present)
+        window.ifcFileUrl = "{{ asset('storage/ifc/' . ($ifcFileName ?? '1.ifc')) }}";
+        window.initIfcViewer(window.ifcFileUrl);
     });
 </script>
 
