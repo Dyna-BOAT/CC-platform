@@ -26,17 +26,15 @@
                         <span class="badge bg-light text-dark border" id="selectedKooperantBadge">Kooperant: —</span>
                     </div>
                     <div class="alert alert-info py-2">
-                        Ova forma služi za <strong>dodavanje ugovora/aneksa na stavku plana ugovaranja</strong>
-                        samo kada stavka plana ima <strong>odobrenu ponudu</strong>.
+                        Ova forma služi za <strong>dodavanje ugovora</strong> na stavku plana ugovaranja (uz <strong>odobrenu ponudu</strong>).
+                        <br>
+                        <span class="text-muted">Aneks se dodaje kroz posebnu formu (dugme <strong>Dodaj aneks</strong> na listi ugovora).</span>
                     </div>
                     <form id="uploadForm" enctype="multipart/form-data">
                         @csrf
-                        <input type="hidden" name="ugovor_podizvodjac_id" id="ugovor_podizvodjac_id" value="" />
                         <input type="hidden" name="type" id="doc_type" value="ugovor" />
                         <div class="mb-2">
-                            <div class="small text-muted">
-                                Tip dokumenta: <strong>Ugovor</strong> (Aneks se dodaje preko dugmeta <strong>Dodaj aneks</strong> na listi ugovora)
-                            </div>
+                            <div class="small text-muted">Tip dokumenta: <strong>Ugovor</strong></div>
                         </div>
                         <div class="mb-2">
                             <label class="form-label">Stavka plana ugovaranja <span class="text-danger">*</span></label>
@@ -252,8 +250,11 @@
                                             <div class="d-flex gap-2">
                                                 <button type="button"
                                                         class="btn btn-sm btn-outline-primary pick-aneks"
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#anexModal"
                                                         data-plan-id="{{ $d->plan_ugovaranja_id }}"
-                                                        data-ugovor-id="{{ $d->id }}">
+                                                        data-ugovor-id="{{ $d->id }}"
+                                                        data-partner-name="{{ e(optional($d->partner)->naziv ?? '') }}">
                                                     Dodaj aneks
                                                 </button>
                                                 @if($planFile)
@@ -307,6 +308,38 @@
             </div>
         </div>
     </div>
+
+    {{-- Aneks modal (separate form) --}}
+    <div class="modal fade" id="anexModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div>
+                        <h5 class="modal-title mb-0">Dodaj aneks</h5>
+                        <div class="small text-muted" id="anexModalSubtitle">—</div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <form method="POST" action="{{ route('plan.podugovaranja.upload', [$project->id]) }}" enctype="multipart/form-data">
+                    @csrf
+                    <input type="hidden" name="type" value="anex">
+                    <input type="hidden" name="ugovor_podizvodjac_id" id="anex_ugovor_id" value="">
+                    <input type="hidden" name="plan_id" id="anex_plan_id" value="">
+                    <div class="modal-body">
+                        <div class="mb-2">
+                            <label class="form-label">Aneks dokument <span class="text-danger">*</span></label>
+                            <input type="file" name="file" class="form-control" required>
+                            <div class="form-text">Aneks se vezuje na izabrani ugovor (sa desne strane).</div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Otkaži</button>
+                        <button type="submit" class="btn btn-primary">Sačuvaj aneks</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
 </div>
 
 @push('scripts')
@@ -336,22 +369,21 @@ function initAzuUgovaranjaPage(){
         const kooperantInput = document.getElementById('kooperant_search');
         const kooperantText = (kooperantInput && kooperantInput.value) ? kooperantInput.value.trim() : '';
 
-        const type = docTypeInput ? (docTypeInput.value || 'ugovor') : 'ugovor';
+        const type = 'ugovor';
         if (modeBadge) {
-            modeBadge.textContent = type === 'anex' ? 'Režim: Aneks' : 'Režim: Ugovor';
-            modeBadge.className = 'badge ' + (type === 'anex' ? 'bg-info text-dark' : 'bg-secondary');
+            modeBadge.textContent = 'Režim: Ugovor';
+            modeBadge.className = 'badge bg-secondary';
         }
         if (selectedPlanBadge) selectedPlanBadge.textContent = 'Stavka plana: ' + (pid ? planText : '—');
-        if (selectedOdobrenaBadge) selectedOdobrenaBadge.textContent = 'Odobrena ponuda: ' + (odText || (type === 'anex' ? '(nije obavezno)' : '—'));
+        if (selectedOdobrenaBadge) selectedOdobrenaBadge.textContent = 'Odobrena ponuda: ' + (odText || '—');
         if (selectedKooperantBadge) selectedKooperantBadge.textContent = 'Kooperant: ' + (kooperantText || '—');
 
         // Enable Upload only when required fields are present
         const fileInput = document.querySelector('#uploadForm input[type="file"][name="file"]');
         const hasFile = !!(fileInput && fileInput.files && fileInput.files.length > 0);
-        const isAneks = type === 'anex';
         const hasPlan = !!pid;
         const hasOdobrena = !!(odSel && odSel.value);
-        const canUpload = hasPlan && hasFile && (isAneks || hasOdobrena);
+        const canUpload = hasPlan && hasFile && hasOdobrena;
         if (uploadBtn) uploadBtn.disabled = !canUpload;
     }
     function fillFromPlan() {
@@ -431,10 +463,7 @@ function initAzuUgovaranjaPage(){
     }
     function pickPlan(planId) {
         if (!planSelect) return;
-        // Default behavior: picking a plan prepares the form for a new UGOVOR
         if (docTypeInput) docTypeInput.value = 'ugovor';
-        const ugovorIdInput = document.getElementById('ugovor_podizvodjac_id');
-        if (ugovorIdInput) ugovorIdInput.value = '';
 
         planSelect.value = planId || '';
         // Explicitly run autofill + filtering (do not rely only on change event)
@@ -471,33 +500,25 @@ function initAzuUgovaranjaPage(){
         setPickedPlanVisual(planSelect.value);
     }
 
-    // Quick action: "Dodaj aneks" from existing ugovor card
-    const ugovorIdInput = document.getElementById('ugovor_podizvodjac_id');
-    document.querySelectorAll('.pick-aneks').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            const planId = this.getAttribute('data-plan-id') || '';
-            const ugovorId = this.getAttribute('data-ugovor-id') || '';
+    // Aneks modal: populate hidden inputs from clicked button
+    const anexModalEl = document.getElementById('anexModal');
+    if (anexModalEl) {
+        anexModalEl.addEventListener('show.bs.modal', function (event) {
+            const trigger = event.relatedTarget;
+            if (!trigger) return;
+            const planId = trigger.getAttribute('data-plan-id') || '';
+            const ugovorId = trigger.getAttribute('data-ugovor-id') || '';
+            const partnerName = trigger.getAttribute('data-partner-name') || '';
 
-            // set selected plan
-            if (planId) {
-                pickPlan(planId);
-            }
-            // set ugovor id
-            if (ugovorIdInput) ugovorIdInput.value = ugovorId;
-            // set type=anex (after pickPlan, because pickPlan resets to ugovor)
-            if (docTypeInput) docTypeInput.value = 'anex';
+            const planInput = document.getElementById('anex_plan_id');
+            const ugovorInput = document.getElementById('anex_ugovor_id');
+            if (planInput) planInput.value = planId;
+            if (ugovorInput) ugovorInput.value = ugovorId;
 
-            // for anex, odobrena ponuda is not required, so clear it (optional)
-            const odobrenaSel = document.getElementById('odobrena_ponuda_file_id');
-            if (odobrenaSel) odobrenaSel.value = '';
-
-            // scroll to upload form
-            const formEl = document.getElementById('uploadForm');
-            if (formEl) formEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-
-            syncHeaderBadges();
+            const sub = document.getElementById('anexModalSubtitle');
+            if (sub) sub.textContent = (partnerName ? partnerName + ' — ' : '') + (ugovorId ? ('Ugovor #' + ugovorId) : '—');
         });
-    });
+    }
 
     // Fallback autofill from selected approved-offer file (when plan has no partner set)
     const odobrenaSelectAuto = document.getElementById('odobrena_ponuda_file_id');
