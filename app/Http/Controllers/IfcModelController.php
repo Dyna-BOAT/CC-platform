@@ -66,7 +66,7 @@ class IfcModelController extends Controller
         });
 
         return redirect()
-            ->route('ifc-models.index', $project->id)
+            ->route('model.ifc-models.index', $project->id)
             ->with('success', "Model uploadovan (v{$model->version}).");
     }
 
@@ -81,7 +81,7 @@ class IfcModelController extends Controller
         });
 
         return redirect()
-            ->route('ifc-models.index', $project->id)
+            ->route('model.ifc-models.index', $project->id)
             ->with('success', "Aktivna verzija je v{$model->version}.");
     }
 
