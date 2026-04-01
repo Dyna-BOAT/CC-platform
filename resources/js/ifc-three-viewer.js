@@ -59,6 +59,11 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
       </div>
     </div>
     <div style="padding:10px 12px; display:flex; gap:8px; flex-wrap:wrap; border-bottom:1px solid rgba(0,0,0,0.06); align-items:center;">
+      <button type="button" id="ifcFocusModel" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">Fokusiraj model</button>
+      <button type="button" id="ifcResetView" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">Reset pogled</button>
+      <span style="font-size:11px; color:#6b7280;">Double‑click: fokus · Shift+drag: pan</span>
+    </div>
+    <div style="padding:10px 12px; display:flex; gap:8px; flex-wrap:wrap; border-bottom:1px solid rgba(0,0,0,0.06); align-items:center;">
       <div style="font-size:12px; font-weight:600; width:100%;">Osnove / etaže</div>
       <select id="ifcStoreySelect" style="flex:1; min-width:180px; border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">
         <option value="">— učitavam etaže… —</option>
@@ -101,7 +106,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
   camera.position.set(8, 8, 8);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(window.devicePixelRatio || 1);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(width, height);
   // Color management differs across three versions; keep defaults for compatibility.
   renderer.localClippingEnabled = true;
@@ -110,12 +115,25 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.dampingFactor = 0.05;
+  controls.rotateSpeed = 0.6;
+  controls.zoomSpeed = 1.15;
+  controls.panSpeed = 0.85;
+  controls.minDistance = 0.3;
+  controls.maxDistance = 5000;
+  // Prevent flipping under the model too easily
+  controls.maxPolarAngle = Math.PI * 0.495;
   // Default controls: left=rotate, middle=zoom, right=pan
   controls.mouseButtons = {
     LEFT: THREE.MOUSE.ROTATE,
     MIDDLE: THREE.MOUSE.DOLLY,
     RIGHT: THREE.MOUSE.PAN,
   };
+  // Keep navigation intuitive: zoom towards cursor (supported in newer three versions)
+  try { controls.zoomToCursor = true; } catch (e) {}
+
+  // View presets
+  const initialCameraPos = camera.position.clone();
+  const initialTarget = controls.target.clone();
 
   // Lights
   scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 1.1));
@@ -160,7 +178,15 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
   // Pick + highlight + properties
   const raycaster = new THREE.Raycaster();
   const mouse = new THREE.Vector2();
-  const highlightMat = new THREE.MeshBasicMaterial({ color: 0xffd000, transparent: true, opacity: 0.35, depthTest: false });
+  const highlightMat = new THREE.MeshBasicMaterial({
+    color: 0xffd000,
+    transparent: true,
+    opacity: 0.35,
+    depthTest: true,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
   const dimMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.0 });
   let pickEnabled = false;
   let lastPick = null; // { point, expressId, ifcType }
@@ -433,6 +459,26 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
     if (el) el.textContent = text || '';
   }
 
+  function focusAtPoint(point) {
+    if (!point) return;
+    // Preserve camera offset relative to current target to avoid sudden jumps
+    const offset = camera.position.clone().sub(controls.target);
+    controls.target.copy(point);
+    camera.position.copy(point.clone().add(offset));
+    controls.update();
+  }
+
+  function resetView() {
+    camera.position.copy(initialCameraPos);
+    controls.target.copy(initialTarget);
+    controls.update();
+  }
+
+  function focusModel() {
+    if (!ifcModel) return;
+    fitCameraToObject(camera, controls, ifcModel);
+  }
+
   // Default state on every page refresh
   setPickEnabled(false);
   setSection(false);
@@ -441,6 +487,8 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
   setMsg('');
   clearMeasurement();
 
+  document.getElementById('ifcFocusModel')?.addEventListener('click', () => focusModel());
+  document.getElementById('ifcResetView')?.addEventListener('click', () => resetView());
   document.getElementById('ifcPickToggle')?.addEventListener('click', () => setPickEnabled(!pickEnabled));
   document.getElementById('ifcMeasureToggle')?.addEventListener('click', () => {
     setMeasureEnabled(!measureEnabled);
@@ -494,6 +542,33 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
     isolateStorey(v);
   });
   storeyResetBtn?.addEventListener('click', () => resetStoreyIsolation());
+
+  // Double-click focuses orbit target at clicked point (helps not getting "lost" while rotating)
+  renderer.domElement.addEventListener('dblclick', (event) => {
+    if (!ifcModel) return;
+    const rect = renderer.domElement.getBoundingClientRect();
+    mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+    mouse.y = -(((event.clientY - rect.top) / rect.height) * 2 - 1);
+    raycaster.setFromCamera(mouse, camera);
+    const hits = raycaster.intersectObject(ifcModel, true);
+    if (!hits || hits.length === 0) return;
+    focusAtPoint(hits[0].point);
+    setMsg('Fokusirano');
+    setTimeout(() => setMsg(''), 700);
+  });
+
+  // Shift + left drag pans (without needing right mouse button)
+  renderer.domElement.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    if (!e.shiftKey) return;
+    if (panEnabled) return; // already mapped to left button
+    controls.mouseButtons.LEFT = THREE.MOUSE.PAN;
+  });
+  renderer.domElement.addEventListener('pointerup', (e) => {
+    if (e.button !== 0) return;
+    if (panEnabled) return;
+    controls.mouseButtons.LEFT = THREE.MOUSE.ROTATE;
+  });
 
   renderer.domElement.addEventListener('click', async (event) => {
     if (!ifcModel) return;
@@ -583,6 +658,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
     const h = container.clientHeight || window.innerHeight;
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(w, h);
   }
   window.addEventListener('resize', onResize);
