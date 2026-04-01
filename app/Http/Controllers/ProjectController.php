@@ -69,7 +69,17 @@ class ProjectController extends Controller
         }
         if (!$model) {
             // Default: always show latest uploaded version
-            $model = IfcModel::where('project_id', $project->id)->orderByDesc('version')->first();
+            $candidates = IfcModel::where('project_id', $project->id)->orderByDesc('version')->get();
+            foreach ($candidates as $cand) {
+                try {
+                    if (\Storage::disk($cand->storage_disk)->exists($cand->path)) {
+                        $model = $cand;
+                        break;
+                    }
+                } catch (\Throwable $e) {
+                    // ignore and try next
+                }
+            }
         }
         if (!$model) {
             // Fallback to legacy path: storage/ifc/{project_id}.ifc
