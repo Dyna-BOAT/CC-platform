@@ -41,3 +41,9 @@ public/storage
 # IFC wasm artifacts (served from /public/wasm/, not tracked)
 public/js/web-ifc*.wasm
 public/js/web-ifc*.worker.js
+
+# Windows Zone.Identifier
+*:Zone.Identifier
+
+# Windows Zone.Identifier
+*:Zone.Identifier

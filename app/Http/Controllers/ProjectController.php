@@ -61,24 +61,14 @@ class ProjectController extends Controller
 
     public function ifcPreview(Request $request, Project $project)
     {
-        $selectedModelId = $request->query('model');
-
-        $model = null;
-        if ($selectedModelId) {
-            $model = IfcModel::where('project_id', $project->id)->where('id', $selectedModelId)->first();
-        }
-        if (!$model) {
-            // Default: always show latest uploaded version
-            $candidates = IfcModel::where('project_id', $project->id)->orderByDesc('version')->get();
-            foreach ($candidates as $cand) {
-                try {
-                    if (\Storage::disk($cand->storage_disk)->exists($cand->path)) {
-                        $model = $cand;
-                        break;
-                    }
-                } catch (\Throwable $e) {
-                    // ignore and try next
+        $model = IfcModel::where('project_id', $project->id)->first();
+        if ($model) {
+            try {
+                if (!\Storage::disk($model->storage_disk)->exists($model->path)) {
+                    $model = null;
                 }
+            } catch (\Throwable $e) {
+                $model = null;
             }
         }
         if (!$model) {
@@ -88,6 +78,13 @@ class ProjectController extends Controller
         }
 
         $ifcUrl = \Storage::disk($model->storage_disk)->url($model->path);
+        // Ensure same-origin fetch in browser: avoid absolute URLs that may include "www." and trigger CORS.
+        if (is_string($ifcUrl) && preg_match('#^https?://#i', $ifcUrl)) {
+            $parts = parse_url($ifcUrl);
+            $path = $parts['path'] ?? $ifcUrl;
+            $query = isset($parts['query']) ? ('?' . $parts['query']) : '';
+            $ifcUrl = $path . $query;
+        }
         return view('3Dmodel.ifcPreview', [
             'ifcUrl' => $ifcUrl,
             'model' => $model,
