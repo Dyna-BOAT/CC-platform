@@ -331,6 +331,18 @@
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+    // Defensive cleanup: if a Bootstrap modal backdrop gets stuck (e.g. after navigation),
+    // it can leave the whole page dimmed.
+    try {
+        const anyShownModal = document.querySelector('.modal.show');
+        if (!anyShownModal) {
+            document.body.classList.remove('modal-open');
+            document.body.style.removeProperty('overflow');
+            document.body.style.removeProperty('padding-right');
+            document.querySelectorAll('.modal-backdrop').forEach((b) => b.remove());
+        }
+    } catch (e) {}
+
     const filterInput = document.getElementById('opisFilter');
     const togglePrikaziDodeljene = document.getElementById('togglePrikaziDodeljene');
     const selectedCountEl = document.getElementById('selectedCount');
