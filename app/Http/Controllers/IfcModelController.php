@@ -12,8 +12,32 @@ use Illuminate\Support\Str;
 
 class IfcModelController extends Controller
 {
+    private function canManageIfc(Project $project): bool
+    {
+        $u = Auth::user();
+        if (! $u) return false;
+        if ($u->hasAnyRole(['admin', 'superadmin'])) return true;
+        if ($u->hasAnyRole(['Rukovodilac sektora projektovanja'])) return true;
+
+        // Project designer on communication matrix
+        return $project->communicationPlan()
+            ->where('user_id', $u->id)
+            ->where(function ($q) {
+                $q->whereRaw('LOWER(contributor_role) LIKE ?', ['%projektant%'])
+                  ->orWhereRaw('LOWER(position) LIKE ?', ['%projektant%']);
+            })
+            ->exists();
+    }
+
+    private function assertCanManage(Project $project): void
+    {
+        abort_unless($this->canManageIfc($project), 403);
+    }
+
     public function index(Project $project)
     {
+        $this->assertCanManage($project);
+
         $models = IfcModel::where('project_id', $project->id)
             ->orderByDesc('version')
             ->get();
@@ -23,6 +47,8 @@ class IfcModelController extends Controller
 
     public function store(Request $request, Project $project)
     {
+        $this->assertCanManage($project);
+
         $request->validate([
             'file' => [
                 'required',
@@ -80,6 +106,8 @@ class IfcModelController extends Controller
 
     public function setActive(Project $project, IfcModel $model)
     {
+        $this->assertCanManage($project);
+
         abort_unless($model->project_id === $project->id, 404);
 
         DB::transaction(function () use ($project, $model) {
@@ -95,6 +123,8 @@ class IfcModelController extends Controller
 
     public function download(Project $project, IfcModel $model)
     {
+        $this->assertCanManage($project);
+
         abort_unless($model->project_id === $project->id, 404);
         if (!Storage::disk($model->storage_disk)->exists($model->path)) {
             abort(404);
@@ -105,6 +135,8 @@ class IfcModelController extends Controller
 
     public function destroy(Project $project, IfcModel $model)
     {
+        $this->assertCanManage($project);
+
         abort_unless($model->project_id === $project->id, 404);
 
         DB::transaction(function () use ($project, $model) {

@@ -113,9 +113,24 @@
                         </button>
                     @endif
                     {{-- IFC modeli (upload + verzije) --}}
-                    <a href="{{ route('model.ifc-models.index', $project->id) }}" class="btn btn-outline-dark btn-sm">
-                        <small>🏗️ IFC model</small>
-                    </a>
+                    @php
+                        $u = auth()->user();
+                        $isAdmin = $u && $u->hasAnyRole(['admin', 'superadmin']);
+                        $isHeadDesign = $u && $u->hasAnyRole(['Rukovodilac sektora projektovanja']);
+                        $isDesignerOnMatrix = (bool) ($project->communicationPlan ?? collect())
+                            ->first(function ($cp) use ($u) {
+                                if (!$u) return false;
+                                if ((int) ($cp->user_id ?? 0) !== (int) $u->id) return false;
+                                $cr = mb_strtolower((string) ($cp->contributor_role ?? ''), 'UTF-8');
+                                return $cr !== '' && str_contains($cr, 'projektant');
+                            });
+                        $canManageIfc = $isAdmin || $isHeadDesign || $isDesignerOnMatrix;
+                    @endphp
+                    @if($canManageIfc)
+                        <a href="{{ route('model.ifc-models.index', $project->id) }}" class="btn btn-outline-dark btn-sm">
+                            <small>🏗️ IFC model</small>
+                        </a>
+                    @endif
                     @if($project->tender_id)
                     <a href="{{ route('projects.sendUpitPonuda', $project->id) }}" class="btn btn-outline-dark btn-sm">
                         <small>Slanje upita za ponudu</small>

@@ -61,6 +61,12 @@ class ProjectController extends Controller
 
     public function ifcPreview(Request $request, Project $project)
     {
+        // Viewing is allowed for anyone on the communication matrix for this project, plus admin/superadmin.
+        $u = auth()->user();
+        $isAdmin = $u && $u->hasAnyRole(['admin', 'superadmin']);
+        $onMatrix = $u && $project->communicationPlan()->where('user_id', $u->id)->exists();
+        abort_unless($isAdmin || $onMatrix, 403);
+
         $model = IfcModel::where('project_id', $project->id)->first();
         if ($model) {
             try {
