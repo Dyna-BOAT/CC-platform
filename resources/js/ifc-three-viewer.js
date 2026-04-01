@@ -166,8 +166,20 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
   }
 
   let ifcModel = null;
+  // If model coordinates are very large (georeferenced), raycasting/measurement can become imprecise.
+  // We recenter the model around origin for numerical stability and keep an offset for reporting.
+  let modelOffset = new THREE.Vector3(0, 0, 0);
   try {
     ifcModel = await loader.loadAsync(ifcUrl);
+    try {
+      const box = new THREE.Box3().setFromObject(ifcModel);
+      const center = box.getCenter(new THREE.Vector3());
+      // Only recenter if the model is far from origin
+      if (Number.isFinite(center.x) && (Math.abs(center.x) + Math.abs(center.y) + Math.abs(center.z) > 1000)) {
+        modelOffset.copy(center);
+        ifcModel.position.sub(center);
+      }
+    } catch (e) {}
     scene.add(ifcModel);
     fitCameraToObject(camera, controls, ifcModel);
     console.log(`IFC loaded (threejs): ${ifcUrl}`);
@@ -189,7 +201,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
   });
   const dimMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.0 });
   let pickEnabled = false;
-  let lastPick = null; // { point, expressId, ifcType }
+  let lastPick = null; // { point, expressId, ifcType } point is in viewer coords (recentered)
   let highlightSubset = null;
   let pickSeq = 0;
 
@@ -226,11 +238,13 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
     const el = document.getElementById('ifcMeasure');
     if (!el) return;
     if (!measureA) { el.textContent = 'Klikni tačku A'; return; }
-    if (!measureB) { el.textContent = `A: ${measureA.x.toFixed(3)}, ${measureA.y.toFixed(3)}, ${measureA.z.toFixed(3)}\nKlikni tačku B`; return; }
+    const A = measureA.clone().add(modelOffset);
+    if (!measureB) { el.textContent = `A: ${A.x.toFixed(3)}, ${A.y.toFixed(3)}, ${A.z.toFixed(3)}\nKlikni tačku B`; return; }
+    const B = measureB.clone().add(modelOffset);
     const d = measureA.distanceTo(measureB);
     el.textContent =
-      `A: ${measureA.x.toFixed(3)}, ${measureA.y.toFixed(3)}, ${measureA.z.toFixed(3)}\n` +
-      `B: ${measureB.x.toFixed(3)}, ${measureB.y.toFixed(3)}, ${measureB.z.toFixed(3)}\n` +
+      `A: ${A.x.toFixed(3)}, ${A.y.toFixed(3)}, ${A.z.toFixed(3)}\n` +
+      `B: ${B.x.toFixed(3)}, ${B.y.toFixed(3)}, ${B.z.toFixed(3)}\n` +
       `Dužina: ${d.toFixed(3)} m`;
   }
 
@@ -391,7 +405,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
       if (dimsEl) dimsEl.textContent = '—';
       return;
     }
-    const p = lastPick.point;
+    const p = lastPick.point.clone().add(modelOffset);
     if (dimsEl) {
       if (lastPick?.dims) {
         dimsEl.textContent = `${lastPick.dims.x.toFixed(3)} × ${lastPick.dims.y.toFixed(3)} × ${lastPick.dims.z.toFixed(3)} m`;
@@ -522,8 +536,10 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
   document.getElementById('ifcCopyMeasure')?.addEventListener('click', async () => {
     if (!measureA || !measureB) return;
     const d = measureA.distanceTo(measureB);
-    const text = `A(${measureA.x.toFixed(3)}, ${measureA.y.toFixed(3)}, ${measureA.z.toFixed(3)}) ` +
-      `B(${measureB.x.toFixed(3)}, ${measureB.y.toFixed(3)}, ${measureB.z.toFixed(3)}) ` +
+    const A = measureA.clone().add(modelOffset);
+    const B = measureB.clone().add(modelOffset);
+    const text = `A(${A.x.toFixed(3)}, ${A.y.toFixed(3)}, ${A.z.toFixed(3)}) ` +
+      `B(${B.x.toFixed(3)}, ${B.y.toFixed(3)}, ${B.z.toFixed(3)}) ` +
       `D=${d.toFixed(3)}m`;
     try {
       await navigator.clipboard.writeText(text);
