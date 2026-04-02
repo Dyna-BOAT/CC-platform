@@ -17,6 +17,7 @@ class IfcModelController extends Controller
         $u = Auth::user();
         if (! $u) return false;
         if ($u->hasAnyRole(['admin', 'superadmin'])) return true;
+        if ($u->hasAnyRole(['Koordinator projekta'])) return true;
 
         return $project->communicationPlan()->where('user_id', $u->id)->exists();
     }
@@ -26,6 +27,7 @@ class IfcModelController extends Controller
         $u = Auth::user();
         if (! $u) return false;
         if ($u->hasAnyRole(['admin', 'superadmin'])) return true;
+        if ($u->hasAnyRole(['Koordinator projekta'])) return true;
         if ($u->hasAnyRole(['Rukovodilac sektora projektovanja'])) return true;
 
         // Project designer on communication matrix

@@ -67,14 +67,39 @@ class ProjectController extends Controller
         $onMatrix = $u && $project->communicationPlan()->where('user_id', $u->id)->exists();
         abort_unless($isAdmin || $onMatrix, 403);
 
-        $model = IfcModel::where('project_id', $project->id)->first();
-        if ($model) {
-            try {
-                if (!\Storage::disk($model->storage_disk)->exists($model->path)) {
+        $selectedModelId = $request->query('model');
+
+        $model = null;
+        if ($selectedModelId) {
+            $model = IfcModel::where('project_id', $project->id)
+                ->where('id', $selectedModelId)
+                ->first();
+            if ($model) {
+                try {
+                    if (!\Storage::disk($model->storage_disk)->exists($model->path)) {
+                        $model = null;
+                    }
+                } catch (\Throwable $e) {
                     $model = null;
                 }
-            } catch (\Throwable $e) {
-                $model = null;
+            }
+        }
+
+        if (!$model) {
+            // Default: active, otherwise latest existing version.
+            $candidates = IfcModel::where('project_id', $project->id)
+                ->orderByDesc('is_active')
+                ->orderByDesc('version')
+                ->get();
+            foreach ($candidates as $cand) {
+                try {
+                    if (\Storage::disk($cand->storage_disk)->exists($cand->path)) {
+                        $model = $cand;
+                        break;
+                    }
+                } catch (\Throwable $e) {
+                    // ignore and try next
+                }
             }
         }
         if (!$model) {
