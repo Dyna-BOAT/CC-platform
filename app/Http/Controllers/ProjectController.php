@@ -64,7 +64,12 @@ class ProjectController extends Controller
         // Viewing is allowed for anyone on the communication matrix for this project, plus admin/superadmin.
         $u = auth()->user();
         $isAdmin = $u && $u->hasAnyRole(['admin', 'superadmin']);
-        $onMatrix = $u && $project->communicationPlan()->where('user_id', $u->id)->exists();
+        $onMatrix = $u && $project->communicationPlan()
+            ->where(function ($q) use ($u) {
+                $q->where('user_id', $u->id)
+                  ->orWhere('email', $u->email);
+            })
+            ->exists();
         abort_unless($isAdmin || $onMatrix, 403);
 
         $selectedModelId = $request->query('model');

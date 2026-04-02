@@ -117,7 +117,9 @@
                         $u = auth()->user();
                         $isAdmin = $u && $u->hasAnyRole(['admin', 'superadmin']);
                         $isKoordinator = $u && $u->hasAnyRole(['Koordinator projekta']);
-                        $onMatrix = $u && (bool) ($project->communicationPlan ?? collect())->first(fn($cp) => (int) ($cp->user_id ?? 0) === (int) $u->id);
+                        $onMatrix = $u && (bool) ($project->communicationPlan ?? collect())->first(function ($cp) use ($u) {
+                            return ((int) ($cp->user_id ?? 0) === (int) $u->id) || ((string) ($cp->email ?? '') === (string) $u->email);
+                        });
                     @endphp
                     @if($isAdmin || $isKoordinator || $onMatrix)
                         <a href="{{ route('model.ifc-models.index', $project->id) }}" class="btn btn-outline-dark btn-sm">

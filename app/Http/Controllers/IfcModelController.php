@@ -19,7 +19,12 @@ class IfcModelController extends Controller
         if ($u->hasAnyRole(['admin', 'superadmin'])) return true;
         if ($u->hasAnyRole(['Koordinator projekta'])) return true;
 
-        return $project->communicationPlan()->where('user_id', $u->id)->exists();
+        return $project->communicationPlan()
+            ->where(function ($q) use ($u) {
+                $q->where('user_id', $u->id)
+                  ->orWhere('email', $u->email);
+            })
+            ->exists();
     }
 
     private function canManageIfc(Project $project): bool
@@ -32,7 +37,10 @@ class IfcModelController extends Controller
 
         // Project designer on communication matrix
         return $project->communicationPlan()
-            ->where('user_id', $u->id)
+            ->where(function ($q) use ($u) {
+                $q->where('user_id', $u->id)
+                  ->orWhere('email', $u->email);
+            })
             ->where(function ($q) {
                 $q->whereRaw('LOWER(contributor_role) LIKE ?', ['%projektant%'])
                   ->orWhereRaw('LOWER(position) LIKE ?', ['%projektant%']);
