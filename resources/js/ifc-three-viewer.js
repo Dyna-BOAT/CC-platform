@@ -54,6 +54,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
       <div style="display:flex; gap:8px; align-items:center;">
         <button type="button" id="ifcPickToggle" style="border:1px solid rgba(0,0,0,0.12); background:white; color:#111827; padding:6px 10px; border-radius:10px; font-size:12px;">Pick: OFF</button>
         <button type="button" id="ifcMeasureToggle" style="border:1px solid rgba(0,0,0,0.12); background:white; color:#111827; padding:6px 10px; border-radius:10px; font-size:12px;">Merenje: OFF</button>
+        <button type="button" id="ifcGapToggle" style="border:1px solid rgba(0,0,0,0.12); background:white; color:#111827; padding:6px 10px; border-radius:10px; font-size:12px;">GAP: OFF</button>
         <button type="button" id="ifcPanToggle" style="border:1px solid rgba(0,0,0,0.12); background:white; color:#111827; padding:6px 10px; border-radius:10px; font-size:12px;">Pan: OFF</button>
         <button type="button" id="ifcSectionToggle" style="border:1px solid rgba(0,0,0,0.12); background:white; color:#111827; padding:6px 10px; border-radius:10px; font-size:12px;">Section: OFF</button>
       </div>
@@ -237,6 +238,8 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
   let measureMarkerA = null;
   let measureMarkerB = null;
   let panEnabled = false;
+  let gapEnabled = false;
+  let lastHover = null; // { point: THREE.Vector3, distance: number, ts: number }
 
   function setPanEnabled(on) {
     panEnabled = !!on;
@@ -256,6 +259,18 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
     if (btn) btn.textContent = measureEnabled ? 'Merenje: ON' : 'Merenje: OFF';
     if (btn) btn.style.background = measureEnabled ? '#111827' : 'white';
     if (btn) btn.style.color = measureEnabled ? 'white' : '#111827';
+  }
+
+  function setGapEnabled(on) {
+    gapEnabled = !!on;
+    const btn = document.getElementById('ifcGapToggle');
+    if (btn) btn.textContent = gapEnabled ? 'GAP: ON' : 'GAP: OFF';
+    if (btn) btn.style.background = gapEnabled ? '#111827' : 'white';
+    if (btn) btn.style.color = gapEnabled ? 'white' : '#111827';
+    if (!gapEnabled) {
+      lastHover = null;
+      setMsg('');
+    }
   }
 
   function updateMeasureBox() {
@@ -619,6 +634,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
   setPickEnabled(false);
   setSection(false);
   setMeasureEnabled(false);
+  setGapEnabled(false);
   setPanEnabled(false);
   setMsg('');
   clearMeasurement();
@@ -630,6 +646,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
     setMeasureEnabled(!measureEnabled);
     clearMeasurement();
   });
+  document.getElementById('ifcGapToggle')?.addEventListener('click', () => setGapEnabled(!gapEnabled));
   document.getElementById('ifcPanToggle')?.addEventListener('click', () => setPanEnabled(!panEnabled));
   document.getElementById('ifcSectionToggle')?.addEventListener('click', () => setSection(!sectionEnabled));
   document.getElementById('ifcSectionBoxToggle')?.addEventListener('click', () => setSectionBoxEnabled(!sectionBoxEnabled));
@@ -713,6 +730,25 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
     controls.mouseButtons.LEFT = THREE.MOUSE.ROTATE;
   });
 
+  // GAP hover: distance from cursor ray to nearest element hit (first intersection)
+  renderer.domElement.addEventListener('mousemove', (event) => {
+    if (!gapEnabled) return;
+    if (!ifcModel) return;
+    const rect = renderer.domElement.getBoundingClientRect();
+    mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+    mouse.y = -(((event.clientY - rect.top) / rect.height) * 2 - 1);
+    raycaster.setFromCamera(mouse, camera);
+    const hits = raycaster.intersectObject(ifcModel, true);
+    if (!hits || hits.length === 0) {
+      lastHover = null;
+      setMsg('GAP: —');
+      return;
+    }
+    const hit = hits[0];
+    lastHover = { point: hit.point.clone(), distance: Number(hit.distance || 0), ts: Date.now() };
+    setMsg(`GAP: ${lastHover.distance.toFixed(3)} m`);
+  });
+
   renderer.domElement.addEventListener('click', async (event) => {
     if (!ifcModel) return;
     const mySeq = ++pickSeq;
@@ -726,7 +762,10 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
 
     // Measurement has priority when enabled
     if (measureEnabled) {
-      const p = hit.point.clone();
+      // Snap to latest hover hit (more precise), otherwise fall back to click hit
+      const p = (lastHover && (Date.now() - (lastHover.ts || 0) < 1500) && lastHover.point)
+        ? lastHover.point.clone()
+        : hit.point.clone();
       if (!measureA) {
         measureA = p;
         const m = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 16), new THREE.MeshBasicMaterial({ color: 0x111827 }));
