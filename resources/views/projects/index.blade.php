@@ -100,7 +100,7 @@
                     <!-- Dokumentacija -->
                     <a href="{{ route('projects.show', $project) }}" class="btn btn-outline-dark btn-sm"><small>Dokumentacija</small></a>
                     {{-- Import dinamike (Excel) direktno sa liste projekata --}}
-                    @if(auth()->user()->hasAnyRole(['admin', 'superadmin', 'Koordinator projekta', 'Project Manager']))
+                    @if(auth()->user()->hasAnyRole(['admin', 'superadmin', 'Koordinator projekta', 'Project Manager', 'Menadžer gradilišne dokumentacije']))
                         <button
                             type="button"
                             class="btn btn-outline-dark btn-sm js-open-dinamika-import"
