@@ -33,6 +33,11 @@
             <div class="card">
                 <div class="card-body">
                     <h5 class="card-title">Upload nove verzije</h5>
+                    @if(!($canManage ?? false))
+                        <div class="alert alert-warning mb-0">
+                            Nemate pravo da uploadujete/menjate modele. Možete samo da pregledate i preuzmete postojeće verzije.
+                        </div>
+                    @else
                     <form method="POST" action="{{ route('model.ifc-models.store', $project->id) }}" enctype="multipart/form-data">
                         @csrf
                         <div class="mb-2">
@@ -46,6 +51,7 @@
                         </div>
                         <button class="btn btn-primary">Upload</button>
                     </form>
+                    @endif
                 </div>
             </div>
         </div>
@@ -89,16 +95,18 @@
                                                 <a class="btn btn-sm btn-outline-secondary" href="{{ route('model.ifc-models.download', [$project->id, $m->id]) }}">
                                                     Download
                                                 </a>
-                                                <form method="POST" action="{{ route('model.ifc-models.destroy', [$project->id, $m->id]) }}" class="d-inline" onsubmit="return confirm('Obrisati verziju v{{ $m->version }}?');">
-                                                    @csrf
-                                                    @method('DELETE')
-                                                    <button class="btn btn-sm btn-outline-danger">Delete</button>
-                                                </form>
-                                                @if(!$m->is_active)
-                                                    <form method="POST" action="{{ route('model.ifc-models.active', [$project->id, $m->id]) }}" class="d-inline">
+                                                @if(($canManage ?? false))
+                                                    <form method="POST" action="{{ route('model.ifc-models.destroy', [$project->id, $m->id]) }}" class="d-inline" onsubmit="return confirm('Obrisati verziju v{{ $m->version }}?');">
                                                         @csrf
-                                                        <button class="btn btn-sm btn-success">Postavi aktivno</button>
+                                                        @method('DELETE')
+                                                        <button class="btn btn-sm btn-outline-danger">Delete</button>
                                                     </form>
+                                                    @if(!$m->is_active)
+                                                        <form method="POST" action="{{ route('model.ifc-models.active', [$project->id, $m->id]) }}" class="d-inline">
+                                                            @csrf
+                                                            <button class="btn btn-sm btn-success">Postavi aktivno</button>
+                                                        </form>
+                                                    @endif
                                                 @endif
                                             </td>
                                         </tr>

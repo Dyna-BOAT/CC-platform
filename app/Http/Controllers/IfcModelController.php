@@ -12,6 +12,15 @@ use Illuminate\Support\Str;
 
 class IfcModelController extends Controller
 {
+    private function canViewIfc(Project $project): bool
+    {
+        $u = Auth::user();
+        if (! $u) return false;
+        if ($u->hasAnyRole(['admin', 'superadmin'])) return true;
+
+        return $project->communicationPlan()->where('user_id', $u->id)->exists();
+    }
+
     private function canManageIfc(Project $project): bool
     {
         $u = Auth::user();
@@ -34,15 +43,21 @@ class IfcModelController extends Controller
         abort_unless($this->canManageIfc($project), 403);
     }
 
+    private function assertCanView(Project $project): void
+    {
+        abort_unless($this->canViewIfc($project), 403);
+    }
+
     public function index(Project $project)
     {
-        $this->assertCanManage($project);
+        $this->assertCanView($project);
 
         $models = IfcModel::where('project_id', $project->id)
             ->orderByDesc('version')
             ->get();
 
-        return view('3Dmodel.manage', compact('project', 'models'));
+        $canManage = $this->canManageIfc($project);
+        return view('3Dmodel.manage', compact('project', 'models', 'canManage'));
     }
 
     public function store(Request $request, Project $project)
@@ -123,7 +138,7 @@ class IfcModelController extends Controller
 
     public function download(Project $project, IfcModel $model)
     {
-        $this->assertCanManage($project);
+        $this->assertCanView($project);
 
         abort_unless($model->project_id === $project->id, 404);
         if (!Storage::disk($model->storage_disk)->exists($model->path)) {
