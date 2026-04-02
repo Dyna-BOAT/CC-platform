@@ -55,6 +55,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
         <button type="button" id="ifcPickToggle" style="border:1px solid rgba(0,0,0,0.12); background:white; color:#111827; padding:6px 10px; border-radius:10px; font-size:12px;">Pick: OFF</button>
         <button type="button" id="ifcMeasureToggle" style="border:1px solid rgba(0,0,0,0.12); background:white; color:#111827; padding:6px 10px; border-radius:10px; font-size:12px;">Merenje: OFF</button>
         <button type="button" id="ifcGapToggle" style="border:1px solid rgba(0,0,0,0.12); background:white; color:#111827; padding:6px 10px; border-radius:10px; font-size:12px;">GAP: OFF</button>
+        <button type="button" id="ifcSnapToggle" style="border:1px solid rgba(0,0,0,0.12); background:white; color:#111827; padding:6px 10px; border-radius:10px; font-size:12px;">Snap: OFF</button>
         <button type="button" id="ifcPanToggle" style="border:1px solid rgba(0,0,0,0.12); background:white; color:#111827; padding:6px 10px; border-radius:10px; font-size:12px;">Pan: OFF</button>
         <button type="button" id="ifcSectionToggle" style="border:1px solid rgba(0,0,0,0.12); background:white; color:#111827; padding:6px 10px; border-radius:10px; font-size:12px;">Section: OFF</button>
       </div>
@@ -248,6 +249,9 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
   let panEnabled = false;
   let gapEnabled = false;
   let lastHover = null; // { point: THREE.Vector3, distance: number, ts: number, expressId?: number, ifcType?: string }
+  let snapEnabled = false;
+  const snapThresholdPx = 10;
+  let snapMarker = null;
   let measureLockedExpressId = null;
   let measureLockSubset = null;
   const measureLockMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.0 });
@@ -283,6 +287,15 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
       lastHover = null;
       setMsg('');
     }
+  }
+
+  function setSnapEnabled(on) {
+    snapEnabled = !!on;
+    const btn = document.getElementById('ifcSnapToggle');
+    if (btn) btn.textContent = snapEnabled ? 'Snap: ON' : 'Snap: OFF';
+    if (btn) btn.style.background = snapEnabled ? '#111827' : 'white';
+    if (btn) btn.style.color = snapEnabled ? 'white' : '#111827';
+    if (!snapEnabled && snapMarker) snapMarker.visible = false;
   }
 
   function updateMeasureBox() {
@@ -717,6 +730,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
   setSection(false);
   setMeasureEnabled(false);
   setGapEnabled(false);
+  setSnapEnabled(false);
   setPanEnabled(false);
   setMsg('');
   clearMeasurement();
@@ -729,6 +743,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
     clearMeasurement();
   });
   document.getElementById('ifcGapToggle')?.addEventListener('click', () => setGapEnabled(!gapEnabled));
+  document.getElementById('ifcSnapToggle')?.addEventListener('click', () => setSnapEnabled(!snapEnabled));
   document.getElementById('ifcPanToggle')?.addEventListener('click', () => setPanEnabled(!panEnabled));
   document.getElementById('ifcSectionToggle')?.addEventListener('click', () => setSection(!sectionEnabled));
   document.getElementById('ifcSectionBoxToggle')?.addEventListener('click', () => setSectionBoxEnabled(!sectionBoxEnabled));
@@ -828,6 +843,69 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
     controls.mouseButtons.LEFT = THREE.MOUSE.ROTATE;
   });
 
+  function ensureSnapMarker() {
+    if (snapMarker) return;
+    const geom = new THREE.SphereGeometry(0.06, 12, 12);
+    const mat = new THREE.MeshBasicMaterial({ color: 0x10b981 });
+    snapMarker = new THREE.Mesh(geom, mat);
+    snapMarker.visible = false;
+    scene.add(snapMarker);
+  }
+
+  function getNearestVertexSnap(hit, clientX, clientY) {
+    if (!snapEnabled) return null;
+    if (!hit || !hit.object || !hit.object.geometry) return null;
+    const faceIndex = hit.faceIndex ?? null;
+    if (faceIndex === null) return null;
+    const geom = hit.object.geometry;
+    const posAttr = geom.attributes?.position;
+    if (!posAttr) return null;
+
+    const idxAttr = geom.index;
+    const tri = faceIndex * 3;
+    let i0, i1, i2;
+    if (idxAttr) {
+      i0 = idxAttr.getX(tri);
+      i1 = idxAttr.getX(tri + 1);
+      i2 = idxAttr.getX(tri + 2);
+    } else {
+      i0 = tri;
+      i1 = tri + 1;
+      i2 = tri + 2;
+    }
+
+    const v0 = new THREE.Vector3().fromBufferAttribute(posAttr, i0);
+    const v1 = new THREE.Vector3().fromBufferAttribute(posAttr, i1);
+    const v2 = new THREE.Vector3().fromBufferAttribute(posAttr, i2);
+
+    // local -> world
+    hit.object.updateMatrixWorld?.(true);
+    v0.applyMatrix4(hit.object.matrixWorld);
+    v1.applyMatrix4(hit.object.matrixWorld);
+    v2.applyMatrix4(hit.object.matrixWorld);
+
+    const rect = renderer.domElement.getBoundingClientRect();
+    const mx = clientX - rect.left;
+    const my = clientY - rect.top;
+
+    const candidates = [v0, v1, v2];
+    let best = null;
+    let bestD = Infinity;
+    const w = rect.width || 1;
+    const h = rect.height || 1;
+    for (const v of candidates) {
+      const p = v.clone().project(camera);
+      const sx = (p.x * 0.5 + 0.5) * w;
+      const sy = (-p.y * 0.5 + 0.5) * h;
+      const d = Math.hypot(sx - mx, sy - my);
+      if (d < bestD) { bestD = d; best = v; }
+    }
+    if (best && bestD <= snapThresholdPx) {
+      return { point: best, px: bestD };
+    }
+    return null;
+  }
+
   // GAP hover: distance from cursor ray to nearest element hit (first intersection)
   renderer.domElement.addEventListener('mousemove', (event) => {
     if (!gapEnabled) return;
@@ -847,10 +925,18 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
     const expressId = (targetObj === ifcModel) ? getExpressIdFromHit(hit) : measureLockedExpressId;
     let ifcType = '-';
     try { if (expressId) ifcType = ifcModel.getIfcType(expressId) || '-'; } catch (e) {}
-    lastHover = { point: hit.point.clone(), distance: Number(hit.distance || 0), ts: Date.now(), expressId: expressId || undefined, ifcType };
+    const snap = getNearestVertexSnap(hit, event.clientX, event.clientY);
+    const pPoint = snap?.point ? snap.point.clone() : hit.point.clone();
+    lastHover = { point: pPoint, distance: Number(hit.distance || 0), ts: Date.now(), expressId: expressId || undefined, ifcType, snapType: snap ? 'VERTEX' : undefined };
+    ensureSnapMarker();
+    if (snapMarker) {
+      snapMarker.visible = !!snap;
+      if (snap) snapMarker.position.copy(pPoint);
+    }
     const lockTxt = measureLockedExpressId ? ` · LOCK #${measureLockedExpressId}` : '';
     const elTxt = expressId ? ` · #${expressId} ${ifcType}` : '';
-    setMsg(`GAP: ${lastHover.distance.toFixed(3)} m${elTxt}${lockTxt}`);
+    const snapTxt = snap ? ` · SNAP: VERTEX` : '';
+    setMsg(`GAP: ${lastHover.distance.toFixed(3)} m${elTxt}${lockTxt}${snapTxt}`);
   });
 
   renderer.domElement.addEventListener('click', async (event) => {
