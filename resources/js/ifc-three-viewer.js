@@ -108,7 +108,15 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
       </div>
       <div id="ifcDims" style="font-size:12px; line-height:1.35; white-space:pre-wrap; background:#f9fafb; border:1px solid rgba(0,0,0,0.06); padding:8px; border-radius:10px; margin-bottom:10px;">—</div>
       <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
-        <div style="font-weight:600; font-size:12px;">Merenje</div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <div style="font-weight:600; font-size:12px;">Merenje</div>
+          <select id="ifcMeasureAxis" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:4px 8px; border-radius:10px; font-size:11px;">
+            <option value="3d">3D</option>
+            <option value="x">X</option>
+            <option value="y">Y</option>
+            <option value="z">Z</option>
+          </select>
+        </div>
         <button type="button" id="ifcMeasureClear" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:4px 8px; border-radius:10px; font-size:11px;">Očisti</button>
       </div>
       <div id="ifcMeasure" style="font-size:12px; line-height:1.35; white-space:pre-wrap; background:#f9fafb; border:1px solid rgba(0,0,0,0.06); padding:8px; border-radius:10px; margin-bottom:10px;">—</div>
@@ -239,7 +247,11 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
   let measureMarkerB = null;
   let panEnabled = false;
   let gapEnabled = false;
-  let lastHover = null; // { point: THREE.Vector3, distance: number, ts: number }
+  let lastHover = null; // { point: THREE.Vector3, distance: number, ts: number, expressId?: number, ifcType?: string }
+  let measureLockedExpressId = null;
+  let measureLockSubset = null;
+  const measureLockMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.0 });
+  let measureAxis = '3d'; // '3d' | 'x' | 'y' | 'z'
 
   function setPanEnabled(on) {
     panEnabled = !!on;
@@ -280,20 +292,71 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
     const A = measureA.clone().add(modelOffset);
     if (!measureB) { el.textContent = `A: ${A.x.toFixed(3)}, ${A.y.toFixed(3)}, ${A.z.toFixed(3)}\nKlikni tačku B`; return; }
     const B = measureB.clone().add(modelOffset);
-    const d = measureA.distanceTo(measureB);
+    const dx = (measureB.x - measureA.x);
+    const dy = (measureB.y - measureA.y);
+    const dz = (measureB.z - measureA.z);
+    const d3 = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    const dAxis =
+      measureAxis === 'x' ? Math.abs(dx) :
+      measureAxis === 'y' ? Math.abs(dy) :
+      measureAxis === 'z' ? Math.abs(dz) :
+      d3;
+    const axisLabel = measureAxis === '3d' ? '3D' : measureAxis.toUpperCase();
     el.textContent =
       `A: ${A.x.toFixed(3)}, ${A.y.toFixed(3)}, ${A.z.toFixed(3)}\n` +
       `B: ${B.x.toFixed(3)}, ${B.y.toFixed(3)}, ${B.z.toFixed(3)}\n` +
-      `Dužina: ${d.toFixed(3)} m`;
+      `ΔX: ${dx.toFixed(3)} m\n` +
+      `ΔY: ${dy.toFixed(3)} m\n` +
+      `ΔZ: ${dz.toFixed(3)} m\n` +
+      `Dužina (${axisLabel}): ${dAxis.toFixed(3)} m`;
   }
 
   function clearMeasurement() {
     measureA = null;
     measureB = null;
+    measureLockedExpressId = null;
+    if (measureLockSubset && ifcModel) {
+      try { ifcModel.removeSubset(measureLockMat, 'measure_lock'); } catch (e) {}
+      measureLockSubset = null;
+    }
     if (measureLine) { scene.remove(measureLine); measureLine.geometry?.dispose?.(); measureLine.material?.dispose?.(); measureLine = null; }
     if (measureMarkerA) { scene.remove(measureMarkerA); measureMarkerA.geometry?.dispose?.(); measureMarkerA.material?.dispose?.(); measureMarkerA = null; }
     if (measureMarkerB) { scene.remove(measureMarkerB); measureMarkerB.geometry?.dispose?.(); measureMarkerB.material?.dispose?.(); measureMarkerB = null; }
     updateMeasureBox();
+  }
+
+  function getExpressIdFromHit(hit) {
+    try {
+      const faceIndex = hit?.faceIndex ?? null;
+      const geom = hit?.object?.geometry;
+      if (!ifcModel || faceIndex === null || !geom) return null;
+      const id = ifcModel.getExpressId(geom, faceIndex);
+      return (typeof id === 'number' && Number.isFinite(id)) ? id : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function lockMeasurementToExpressId(expressId) {
+    if (!ifcModel) return;
+    if (typeof expressId !== 'number' || !Number.isFinite(expressId) || expressId <= 0) return;
+    if (measureLockedExpressId === expressId && measureLockSubset) return;
+    measureLockedExpressId = expressId;
+    try {
+      if (measureLockSubset) {
+        try { ifcModel.removeSubset(measureLockMat, 'measure_lock'); } catch (e) {}
+        measureLockSubset = null;
+      }
+      measureLockSubset = ifcModel.createSubset({
+        scene,
+        ids: [expressId],
+        removePrevious: true,
+        material: measureLockMat,
+        customID: 'measure_lock'
+      });
+    } catch (e) {
+      measureLockSubset = null;
+    }
   }
 
   // Storeys (etaže) isolate support
@@ -679,12 +742,23 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
   });
   document.getElementById('ifcCopyMeasure')?.addEventListener('click', async () => {
     if (!measureA || !measureB) return;
-    const d = measureA.distanceTo(measureB);
+    const dx = (measureB.x - measureA.x);
+    const dy = (measureB.y - measureA.y);
+    const dz = (measureB.z - measureA.z);
+    const d3 = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    const dAxis =
+      measureAxis === 'x' ? Math.abs(dx) :
+      measureAxis === 'y' ? Math.abs(dy) :
+      measureAxis === 'z' ? Math.abs(dz) :
+      d3;
+    const axisLabel = measureAxis === '3d' ? '3D' : measureAxis.toUpperCase();
     const A = measureA.clone().add(modelOffset);
     const B = measureB.clone().add(modelOffset);
-    const text = `A(${A.x.toFixed(3)}, ${A.y.toFixed(3)}, ${A.z.toFixed(3)}) ` +
+    const text =
+      `A(${A.x.toFixed(3)}, ${A.y.toFixed(3)}, ${A.z.toFixed(3)}) ` +
       `B(${B.x.toFixed(3)}, ${B.y.toFixed(3)}, ${B.z.toFixed(3)}) ` +
-      `D=${d.toFixed(3)}m`;
+      `dX=${dx.toFixed(3)} dY=${dy.toFixed(3)} dZ=${dz.toFixed(3)} ` +
+      `D(${axisLabel})=${dAxis.toFixed(3)}m`;
     try {
       await navigator.clipboard.writeText(text);
       setMsg('Merenje kopirano');
@@ -695,6 +769,11 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
     }
   });
   document.getElementById('ifcMeasureClear')?.addEventListener('click', () => clearMeasurement());
+  document.getElementById('ifcMeasureAxis')?.addEventListener('change', (e) => {
+    const v = String(e?.target?.value || '3d').toLowerCase();
+    measureAxis = (v === 'x' || v === 'y' || v === 'z') ? v : '3d';
+    updateMeasureBox();
+  });
 
   storeyIsolateBtn?.addEventListener('click', () => {
     const v = storeySelect?.value || '';
@@ -738,15 +817,21 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
     mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
     mouse.y = -(((event.clientY - rect.top) / rect.height) * 2 - 1);
     raycaster.setFromCamera(mouse, camera);
-    const hits = raycaster.intersectObject(ifcModel, true);
+    const targetObj = (measureLockedExpressId && measureLockSubset) ? measureLockSubset : ifcModel;
+    const hits = raycaster.intersectObject(targetObj, true);
     if (!hits || hits.length === 0) {
       lastHover = null;
       setMsg('GAP: —');
       return;
     }
     const hit = hits[0];
-    lastHover = { point: hit.point.clone(), distance: Number(hit.distance || 0), ts: Date.now() };
-    setMsg(`GAP: ${lastHover.distance.toFixed(3)} m`);
+    const expressId = (targetObj === ifcModel) ? getExpressIdFromHit(hit) : measureLockedExpressId;
+    let ifcType = '-';
+    try { if (expressId) ifcType = ifcModel.getIfcType(expressId) || '-'; } catch (e) {}
+    lastHover = { point: hit.point.clone(), distance: Number(hit.distance || 0), ts: Date.now(), expressId: expressId || undefined, ifcType };
+    const lockTxt = measureLockedExpressId ? ` · LOCK #${measureLockedExpressId}` : '';
+    const elTxt = expressId ? ` · #${expressId} ${ifcType}` : '';
+    setMsg(`GAP: ${lastHover.distance.toFixed(3)} m${elTxt}${lockTxt}`);
   });
 
   renderer.domElement.addEventListener('click', async (event) => {
@@ -762,10 +847,28 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
 
     // Measurement has priority when enabled
     if (measureEnabled) {
-      // Snap to latest hover hit (more precise), otherwise fall back to click hit
-      const p = (lastHover && (Date.now() - (lastHover.ts || 0) < 1500) && lastHover.point)
-        ? lastHover.point.clone()
-        : hit.point.clone();
+      // First click locks the element, next points snap only to that element
+      if (!measureLockedExpressId) {
+        const id = (lastHover && (Date.now() - (lastHover.ts || 0) < 1500) && lastHover.expressId)
+          ? lastHover.expressId
+          : getExpressIdFromHit(hit);
+        if (id) {
+          lockMeasurementToExpressId(id);
+          setMsg(`Merenje: LOCK #${id}`);
+        }
+      }
+
+      // Snap to locked element if available; otherwise use hover/click
+      let p = null;
+      if (measureLockedExpressId && measureLockSubset) {
+        const lockHits = raycaster.intersectObject(measureLockSubset, true);
+        if (lockHits && lockHits.length) p = lockHits[0].point.clone();
+      }
+      if (!p) {
+        p = (lastHover && (Date.now() - (lastHover.ts || 0) < 1500) && lastHover.point)
+          ? lastHover.point.clone()
+          : hit.point.clone();
+      }
       if (!measureA) {
         measureA = p;
         const m = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 16), new THREE.MeshBasicMaterial({ color: 0x111827 }));
