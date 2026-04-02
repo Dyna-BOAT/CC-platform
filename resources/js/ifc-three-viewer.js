@@ -845,7 +845,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
 
   function ensureSnapMarker() {
     if (snapMarker) return;
-    const geom = new THREE.SphereGeometry(0.06, 12, 12);
+    const geom = new THREE.SphereGeometry(0.03, 12, 12);
     const mat = new THREE.MeshBasicMaterial({ color: 0x10b981 });
     snapMarker = new THREE.Mesh(geom, mat);
     snapMarker.visible = false;
@@ -976,13 +976,13 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
       }
       if (!measureA) {
         measureA = p;
-        const m = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 16), new THREE.MeshBasicMaterial({ color: 0x111827 }));
+        const m = new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 16), new THREE.MeshBasicMaterial({ color: 0x111827 }));
         m.position.copy(measureA);
         scene.add(m);
         measureMarkerA = m;
       } else if (!measureB) {
         measureB = p;
-        const m = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 16), new THREE.MeshBasicMaterial({ color: 0x2563eb }));
+        const m = new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 16), new THREE.MeshBasicMaterial({ color: 0x2563eb }));
         m.position.copy(measureB);
         scene.add(m);
         measureMarkerB = m;
@@ -996,7 +996,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
         // third click restarts
         clearMeasurement();
         measureA = p;
-        const m = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 16), new THREE.MeshBasicMaterial({ color: 0x111827 }));
+        const m = new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 16), new THREE.MeshBasicMaterial({ color: 0x111827 }));
         m.position.copy(measureA);
         scene.add(m);
         measureMarkerA = m;
