@@ -63,6 +63,28 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
       <button type="button" id="ifcResetView" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">Reset pogled</button>
       <span style="font-size:11px; color:#6b7280;">Double‑click: fokus · Shift+drag: pan</span>
     </div>
+    <div style="padding:10px 12px; border-bottom:1px solid rgba(0,0,0,0.06);">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+        <div style="font-size:12px; font-weight:600;">Section Box</div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <button type="button" id="ifcSectionBoxToggle" style="border:1px solid rgba(0,0,0,0.12); background:white; color:#111827; padding:6px 10px; border-radius:10px; font-size:12px;">Box: OFF</button>
+          <button type="button" id="ifcSectionBoxReset" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">Reset box</button>
+        </div>
+      </div>
+      <div id="ifcSectionBoxControls" style="margin-top:8px; display:none; gap:8px; flex-wrap:wrap;">
+        <div style="width:100%;">
+          <div style="font-size:11px; color:#6b7280;">Pomeri granice kutije (u metrima). Kad je Box ON, običan Section se gasi.</div>
+        </div>
+        <div style="display:grid; grid-template-columns:56px 1fr 62px; gap:6px; align-items:center; width:100%;">
+          <div style="font-size:11px;">Xmin</div><input id="sb_xmin" type="range" step="0.01"><input id="sb_xmin_n" type="number" step="0.01" style="width:62px;">
+          <div style="font-size:11px;">Xmax</div><input id="sb_xmax" type="range" step="0.01"><input id="sb_xmax_n" type="number" step="0.01" style="width:62px;">
+          <div style="font-size:11px;">Ymin</div><input id="sb_ymin" type="range" step="0.01"><input id="sb_ymin_n" type="number" step="0.01" style="width:62px;">
+          <div style="font-size:11px;">Ymax</div><input id="sb_ymax" type="range" step="0.01"><input id="sb_ymax_n" type="number" step="0.01" style="width:62px;">
+          <div style="font-size:11px;">Zmin</div><input id="sb_zmin" type="range" step="0.01"><input id="sb_zmin_n" type="number" step="0.01" style="width:62px;">
+          <div style="font-size:11px;">Zmax</div><input id="sb_zmax" type="range" step="0.01"><input id="sb_zmax_n" type="number" step="0.01" style="width:62px;">
+        </div>
+      </div>
+    </div>
     <div style="padding:10px 12px; display:flex; gap:8px; flex-wrap:wrap; border-bottom:1px solid rgba(0,0,0,0.06); align-items:center;">
       <div style="font-size:12px; font-weight:600; width:100%;">Osnove / etaže</div>
       <select id="ifcStoreySelect" style="flex:1; min-width:180px; border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">
@@ -169,6 +191,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
   // If model coordinates are very large (georeferenced), raycasting/measurement can become imprecise.
   // We recenter the model around origin for numerical stability and keep an offset for reporting.
   let modelOffset = new THREE.Vector3(0, 0, 0);
+  let modelBox = null; // Box3 in viewer coords
   try {
     ifcModel = await loader.loadAsync(ifcUrl);
     try {
@@ -181,6 +204,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
       }
     } catch (e) {}
     scene.add(ifcModel);
+    try { modelBox = new THREE.Box3().setFromObject(ifcModel); } catch (e) {}
     fitCameraToObject(camera, controls, ifcModel);
     console.log(`IFC loaded (threejs): ${ifcUrl}`);
   } catch (err) {
@@ -383,6 +407,104 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
     }
   }
 
+  // Section box (6 planes)
+  let sectionBoxEnabled = false;
+  let sectionBoxHelper = null;
+  const sb = { xmin: 0, xmax: 0, ymin: 0, ymax: 0, zmin: 0, zmax: 0 };
+
+  function setSectionBoxEnabled(on) {
+    sectionBoxEnabled = !!on;
+    const btn = document.getElementById('ifcSectionBoxToggle');
+    const controlsEl = document.getElementById('ifcSectionBoxControls');
+    if (btn) btn.textContent = sectionBoxEnabled ? 'Box: ON' : 'Box: OFF';
+    if (btn) btn.style.background = sectionBoxEnabled ? '#111827' : 'white';
+    if (btn) btn.style.color = sectionBoxEnabled ? 'white' : '#111827';
+    if (controlsEl) controlsEl.style.display = sectionBoxEnabled ? 'flex' : 'none';
+
+    if (sectionBoxEnabled) {
+      // avoid conflicting clipping sources
+      if (sectionEnabled) setSection(false);
+      applySectionBoxClipping();
+    } else {
+      renderer.clippingPlanes = [];
+      if (sectionBoxHelper) {
+        scene.remove(sectionBoxHelper);
+        sectionBoxHelper = null;
+      }
+    }
+  }
+
+  function applySectionBoxClipping() {
+    if (!sectionBoxEnabled) return;
+    // Ensure min <= max
+    if (sb.xmin > sb.xmax) [sb.xmin, sb.xmax] = [sb.xmax, sb.xmin];
+    if (sb.ymin > sb.ymax) [sb.ymin, sb.ymax] = [sb.ymax, sb.ymin];
+    if (sb.zmin > sb.zmax) [sb.zmin, sb.zmax] = [sb.zmax, sb.zmin];
+
+    // Planes are in world space (viewer coords); keep points inside box
+    const planes = [
+      new THREE.Plane(new THREE.Vector3(1, 0, 0), -sb.xmin),   // x >= xmin
+      new THREE.Plane(new THREE.Vector3(-1, 0, 0), sb.xmax),   // x <= xmax
+      new THREE.Plane(new THREE.Vector3(0, 1, 0), -sb.ymin),   // y >= ymin
+      new THREE.Plane(new THREE.Vector3(0, -1, 0), sb.ymax),   // y <= ymax
+      new THREE.Plane(new THREE.Vector3(0, 0, 1), -sb.zmin),   // z >= zmin
+      new THREE.Plane(new THREE.Vector3(0, 0, -1), sb.zmax),   // z <= zmax
+    ];
+    renderer.clippingPlanes = planes;
+
+    // helper box
+    try {
+      const b = new THREE.Box3(
+        new THREE.Vector3(sb.xmin, sb.ymin, sb.zmin),
+        new THREE.Vector3(sb.xmax, sb.ymax, sb.zmax)
+      );
+      if (sectionBoxHelper) scene.remove(sectionBoxHelper);
+      sectionBoxHelper = new THREE.Box3Helper(b, 0x111827);
+      sectionBoxHelper.material.transparent = true;
+      sectionBoxHelper.material.opacity = 0.45;
+      scene.add(sectionBoxHelper);
+    } catch (e) {}
+  }
+
+  function initSectionBoxFromModel() {
+    if (!modelBox) return;
+    sb.xmin = modelBox.min.x; sb.xmax = modelBox.max.x;
+    sb.ymin = modelBox.min.y; sb.ymax = modelBox.max.y;
+    sb.zmin = modelBox.min.z; sb.zmax = modelBox.max.z;
+
+    const pairs = [
+      ['sb_xmin', 'sb_xmin_n', 'xmin'],
+      ['sb_xmax', 'sb_xmax_n', 'xmax'],
+      ['sb_ymin', 'sb_ymin_n', 'ymin'],
+      ['sb_ymax', 'sb_ymax_n', 'ymax'],
+      ['sb_zmin', 'sb_zmin_n', 'zmin'],
+      ['sb_zmax', 'sb_zmax_n', 'zmax'],
+    ];
+    pairs.forEach(([rid, nid, key]) => {
+      const r = document.getElementById(rid);
+      const n = document.getElementById(nid);
+      if (!r || !n) return;
+      const min = modelBox.min[key[0]]; // x/y/z
+      const max = modelBox.max[key[0]];
+      r.min = String(min);
+      r.max = String(max);
+      n.min = String(min);
+      n.max = String(max);
+      r.value = String(sb[key]);
+      n.value = String(sb[key]);
+      const onChange = (val) => {
+        const v = Number(val);
+        if (!Number.isFinite(v)) return;
+        sb[key] = v;
+        r.value = String(v);
+        n.value = String(v);
+        applySectionBoxClipping();
+      };
+      r.addEventListener('input', () => onChange(r.value));
+      n.addEventListener('change', () => onChange(n.value));
+    });
+  }
+
   async function updateProps(expressId) {
     const pre = document.getElementById('ifcProps');
     if (!pre || !ifcModel) return;
@@ -510,6 +632,11 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
   });
   document.getElementById('ifcPanToggle')?.addEventListener('click', () => setPanEnabled(!panEnabled));
   document.getElementById('ifcSectionToggle')?.addEventListener('click', () => setSection(!sectionEnabled));
+  document.getElementById('ifcSectionBoxToggle')?.addEventListener('click', () => setSectionBoxEnabled(!sectionBoxEnabled));
+  document.getElementById('ifcSectionBoxReset')?.addEventListener('click', () => {
+    initSectionBoxFromModel();
+    if (sectionBoxEnabled) applySectionBoxClipping();
+  });
   document.getElementById('ifcCopyRef')?.addEventListener('click', async () => {
     if (!lastPick) return;
     try {
@@ -668,6 +795,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
 
   // Build storey list once model is loaded
   try { await initStoreyList(); } catch (e) {}
+  try { initSectionBoxFromModel(); } catch (e) {}
 
   function onResize() {
     const w = container.clientWidth || window.innerWidth;
