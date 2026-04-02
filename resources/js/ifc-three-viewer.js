@@ -325,6 +325,25 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
     updateMeasureBox();
   }
 
+  function buildMeasurePolylinePoints(a, b) {
+    if (!a || !b) return [];
+    const A = a.clone();
+    const B = b.clone();
+    if (measureAxis === 'x') {
+      const P = new THREE.Vector3(B.x, A.y, A.z);
+      return [A, P, B];
+    }
+    if (measureAxis === 'y') {
+      const P = new THREE.Vector3(A.x, B.y, A.z);
+      return [A, P, B];
+    }
+    if (measureAxis === 'z') {
+      const P = new THREE.Vector3(A.x, A.y, B.z);
+      return [A, P, B];
+    }
+    return [A, B]; // 3D
+  }
+
   function getExpressIdFromHit(hit) {
     try {
       const faceIndex = hit?.faceIndex ?? null;
@@ -882,7 +901,8 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
         scene.add(m);
         measureMarkerB = m;
 
-        const geom = new THREE.BufferGeometry().setFromPoints([measureA, measureB]);
+        const pts = buildMeasurePolylinePoints(measureA, measureB);
+        const geom = new THREE.BufferGeometry().setFromPoints(pts);
         const mat = new THREE.LineBasicMaterial({ color: 0x2563eb });
         measureLine = new THREE.Line(geom, mat);
         scene.add(measureLine);
