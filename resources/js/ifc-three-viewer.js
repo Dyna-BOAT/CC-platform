@@ -21,7 +21,7 @@ function fitCameraToObject(camera, controls, object, offset = 1.25) {
   controls.update();
 }
 
-window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
+window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
   const container = document.getElementById('viewer-container');
   if (!container) {
     console.error('viewer-container not found');
@@ -192,34 +192,69 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
     loader.ifcManager.ifcAPI.SetLogLevel(0);
   } catch (e) {}
 
-  if (!ifcUrl) {
-    console.error('IFC URL not provided');
+  const ifcUrls = Array.isArray(ifcUrlOrUrls)
+    ? ifcUrlOrUrls.filter(Boolean)
+    : (ifcUrlOrUrls ? [ifcUrlOrUrls] : []);
+
+  if (ifcUrls.length === 0) {
+    console.error('IFC URL(s) not provided');
     return;
   }
 
-  let ifcModel = null;
+  // Federated loading: multiple IFCs (ARCH/HVAC/EL/Plumbing...) into one scene group.
+  // Many viewer operations (pick/measure/props) must use the model that was actually hit.
+  const modelGroup = new THREE.Group();
+  modelGroup.name = 'ifc_federated_group';
+  scene.add(modelGroup);
+
+  /** @type {any[]} */
+  const ifcModels = [];
+  const ifcModelSet = new Set();
+
+  function getModelFromObject(obj) {
+    let cur = obj;
+    while (cur) {
+      if (ifcModelSet.has(cur)) return cur;
+      cur = cur.parent;
+    }
+    return null;
+  }
+
   // If model coordinates are very large (georeferenced), raycasting/measurement can become imprecise.
-  // We recenter the model around origin for numerical stability and keep an offset for reporting.
+  // We recenter the whole federated group around origin for numerical stability and keep an offset for reporting.
   let modelOffset = new THREE.Vector3(0, 0, 0);
   let modelBox = null; // Box3 in viewer coords
-  try {
-    ifcModel = await loader.loadAsync(ifcUrl);
+
+  for (const url of ifcUrls) {
     try {
-      const box = new THREE.Box3().setFromObject(ifcModel);
-      const center = box.getCenter(new THREE.Vector3());
-      // Only recenter if the model is far from origin
-      if (Number.isFinite(center.x) && (Math.abs(center.x) + Math.abs(center.y) + Math.abs(center.z) > 1000)) {
-        modelOffset.copy(center);
-        ifcModel.position.sub(center);
-      }
-    } catch (e) {}
-    scene.add(ifcModel);
-    try { modelBox = new THREE.Box3().setFromObject(ifcModel); } catch (e) {}
-    fitCameraToObject(camera, controls, ifcModel);
-    console.log(`IFC loaded (threejs): ${ifcUrl}`);
-  } catch (err) {
-    console.error('Error loading IFC (threejs):', err);
+      const m = await loader.loadAsync(url);
+      m.userData = m.userData || {};
+      m.userData.__ifcUrl = url;
+      modelGroup.add(m);
+      ifcModels.push(m);
+      ifcModelSet.add(m);
+      console.log(`IFC loaded (threejs): ${url}`);
+    } catch (err) {
+      console.error('Error loading IFC (threejs):', url, err);
+    }
   }
+
+  const hasAnyModel = ifcModels.length > 0;
+  if (!hasAnyModel) return;
+
+  // Recenter group if far from origin
+  try {
+    const box = new THREE.Box3().setFromObject(modelGroup);
+    modelBox = box.clone();
+    const center = box.getCenter(new THREE.Vector3());
+    if (Number.isFinite(center.x) && (Math.abs(center.x) + Math.abs(center.y) + Math.abs(center.z) > 1000)) {
+      modelOffset.copy(center);
+      modelGroup.position.sub(center);
+      modelBox = new THREE.Box3().setFromObject(modelGroup);
+    }
+  } catch (e) {}
+
+  fitCameraToObject(camera, controls, modelGroup);
 
   // Pick + highlight + properties
   const raycaster = new THREE.Raycaster();
@@ -235,7 +270,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
   });
   const dimMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.0 });
   let pickEnabled = false;
-  let lastPick = null; // { point, expressId, ifcType } point is in viewer coords (recentered)
+  let lastPick = null; // { point, expressId, ifcType, model } point is in viewer coords (recentered)
   let highlightSubset = null;
   let pickSeq = 0;
 
@@ -250,9 +285,11 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
   let gapEnabled = false;
   let lastHover = null; // { point: THREE.Vector3, distance: number, ts: number, expressId?: number, ifcType?: string }
   let snapEnabled = false;
-  const snapThresholdPx = 10;
+  /** Max screen px for snap (fallback / secondary check) */
+  const snapThresholdPx = 14;
   let snapMarker = null;
   let measureLockedExpressId = null;
+  let measureLockedModel = null;
   let measureLockSubset = null;
   const measureLockMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.0 });
   let measureAxis = '3d'; // '3d' | 'x' | 'y' | 'z'
@@ -315,23 +352,28 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
       measureAxis === 'z' ? Math.abs(dz) :
       d3;
     const axisLabel = measureAxis === '3d' ? '3D' : measureAxis.toUpperCase();
+    const dxCm = dx * 100;
+    const dyCm = dy * 100;
+    const dzCm = dz * 100;
+    const dAxisCm = dAxis * 100;
     el.textContent =
       `A: ${A.x.toFixed(3)}, ${A.y.toFixed(3)}, ${A.z.toFixed(3)}\n` +
       `B: ${B.x.toFixed(3)}, ${B.y.toFixed(3)}, ${B.z.toFixed(3)}\n` +
-      `ΔX: ${dx.toFixed(3)} m\n` +
-      `ΔY: ${dy.toFixed(3)} m\n` +
-      `ΔZ: ${dz.toFixed(3)} m\n` +
-      `Dužina (${axisLabel}): ${dAxis.toFixed(3)} m`;
+      `ΔX: ${dxCm.toFixed(1)} cm\n` +
+      `ΔY: ${dyCm.toFixed(1)} cm\n` +
+      `ΔZ: ${dzCm.toFixed(1)} cm\n` +
+      `Dužina (${axisLabel}): ${dAxisCm.toFixed(1)} cm`;
   }
 
   function clearMeasurement() {
     measureA = null;
     measureB = null;
     measureLockedExpressId = null;
-    if (measureLockSubset && ifcModel) {
-      try { ifcModel.removeSubset(measureLockMat, 'measure_lock'); } catch (e) {}
+    if (measureLockSubset && measureLockedModel) {
+      try { measureLockedModel.removeSubset(measureLockMat, 'measure_lock'); } catch (e) {}
       measureLockSubset = null;
     }
+    measureLockedModel = null;
     if (measureLine) { scene.remove(measureLine); measureLine.geometry?.dispose?.(); measureLine.material?.dispose?.(); measureLine = null; }
     if (measureMarkerA) { scene.remove(measureMarkerA); measureMarkerA.geometry?.dispose?.(); measureMarkerA.material?.dispose?.(); measureMarkerA = null; }
     if (measureMarkerB) { scene.remove(measureMarkerB); measureMarkerB.geometry?.dispose?.(); measureMarkerB.material?.dispose?.(); measureMarkerB = null; }
@@ -361,22 +403,25 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
     try {
       const faceIndex = hit?.faceIndex ?? null;
       const geom = hit?.object?.geometry;
-      if (!ifcModel || faceIndex === null || !geom) return null;
-      const id = ifcModel.getExpressId(geom, faceIndex);
+      const model = getModelFromObject(hit?.object) || ifcModels[0] || null;
+      if (!model || faceIndex === null || !geom) return null;
+      const id = model.getExpressId(geom, faceIndex);
       return (typeof id === 'number' && Number.isFinite(id)) ? id : null;
     } catch (e) {
       return null;
     }
   }
 
-  function lockMeasurementToExpressId(expressId) {
+  function lockMeasurementToExpressId(expressId, model) {
+    const ifcModel = model || ifcModels[0] || null;
     if (!ifcModel) return;
     if (typeof expressId !== 'number' || !Number.isFinite(expressId) || expressId <= 0) return;
-    if (measureLockedExpressId === expressId && measureLockSubset) return;
+    if (measureLockedExpressId === expressId && measureLockSubset && measureLockedModel === ifcModel) return;
     measureLockedExpressId = expressId;
+    measureLockedModel = ifcModel;
     try {
       if (measureLockSubset) {
-        try { ifcModel.removeSubset(measureLockMat, 'measure_lock'); } catch (e) {}
+        try { measureLockedModel?.removeSubset(measureLockMat, 'measure_lock'); } catch (e) {}
         measureLockSubset = null;
       }
       measureLockSubset = ifcModel.createSubset({
@@ -423,7 +468,15 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
   }
 
   async function initStoreyList() {
-    if (!storeySelect || !ifcModel) return;
+    if (!storeySelect || ifcModels.length === 0) return;
+    if (ifcModels.length > 1) {
+      storeySelect.innerHTML = '';
+      storeySelect.appendChild(new Option('(etaže: dostupno samo za 1 IFC)', ''));
+      if (storeyIsolateBtn) storeyIsolateBtn.disabled = true;
+      if (storeyResetBtn) storeyResetBtn.disabled = true;
+      return;
+    }
+    const ifcModel = ifcModels[0];
     try {
       const spatial = await ifcModel.getSpatialStructure();
       const storeys = [];
@@ -454,7 +507,8 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
   }
 
   function resetStoreyIsolation() {
-    if (!ifcModel) return;
+    if (ifcModels.length === 0) return;
+    const ifcModel = ifcModels[0];
     try {
       ifcModel.removeSubset(undefined, storeyCustomId);
     } catch (e) {}
@@ -465,7 +519,8 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
   }
 
   function isolateStorey(storeyExpressIdStr) {
-    if (!ifcModel) return;
+    if (ifcModels.length === 0) return;
+    const ifcModel = ifcModels[0];
     const entry = storeyMap.get(String(storeyExpressIdStr || ''));
     if (!entry || !entry.ids || entry.ids.length === 0) {
       setMsg('Etaža nema elemenata (ili nije parsirano)');
@@ -617,7 +672,9 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
 
   async function updateProps(expressId) {
     const pre = document.getElementById('ifcProps');
-    if (!pre || !ifcModel) return;
+    if (!pre) return;
+    const ifcModel = lastPick?.ifcModel || ifcModels[0] || null;
+    if (!ifcModel) return;
     try {
       const props = await ifcModel.getItemProperties(expressId, true);
       const psets = await ifcModel.getPropertySets(expressId, true);
@@ -653,6 +710,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
   }
 
   async function highlightExpressId(expressId) {
+    const ifcModel = lastPick?.ifcModel || ifcModels[0] || null;
     if (!ifcModel) return;
     try {
       if (highlightSubset) {
@@ -670,6 +728,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
   }
 
   async function computeElementDimensions(expressId) {
+    const ifcModel = lastPick?.ifcModel || ifcModels[0] || null;
     if (!ifcModel) return null;
     if (typeof expressId !== 'number' || !Number.isFinite(expressId) || expressId <= 0) return null;
     try {
@@ -721,8 +780,8 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
   }
 
   function focusModel() {
-    if (!ifcModel) return;
-    fitCameraToObject(camera, controls, ifcModel);
+    if (ifcModels.length === 0) return;
+    fitCameraToObject(camera, controls, modelGroup);
   }
 
   // Default state on every page refresh
@@ -788,11 +847,15 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
     const axisLabel = measureAxis === '3d' ? '3D' : measureAxis.toUpperCase();
     const A = measureA.clone().add(modelOffset);
     const B = measureB.clone().add(modelOffset);
+    const dxCm = dx * 100;
+    const dyCm = dy * 100;
+    const dzCm = dz * 100;
+    const dAxisCm = dAxis * 100;
     const text =
       `A(${A.x.toFixed(3)}, ${A.y.toFixed(3)}, ${A.z.toFixed(3)}) ` +
       `B(${B.x.toFixed(3)}, ${B.y.toFixed(3)}, ${B.z.toFixed(3)}) ` +
-      `dX=${dx.toFixed(3)} dY=${dy.toFixed(3)} dZ=${dz.toFixed(3)} ` +
-      `D(${axisLabel})=${dAxis.toFixed(3)}m`;
+      `dX=${dxCm.toFixed(1)}cm dY=${dyCm.toFixed(1)}cm dZ=${dzCm.toFixed(1)}cm ` +
+      `D(${axisLabel})=${dAxisCm.toFixed(1)}cm`;
     try {
       await navigator.clipboard.writeText(text);
       setMsg('Merenje kopirano');
@@ -818,12 +881,12 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
 
   // Double-click focuses orbit target at clicked point (helps not getting "lost" while rotating)
   renderer.domElement.addEventListener('dblclick', (event) => {
-    if (!ifcModel) return;
+    if (ifcModels.length === 0) return;
     const rect = renderer.domElement.getBoundingClientRect();
     mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
     mouse.y = -(((event.clientY - rect.top) / rect.height) * 2 - 1);
     raycaster.setFromCamera(mouse, camera);
-    const hits = raycaster.intersectObject(ifcModel, true);
+    const hits = raycaster.intersectObject(modelGroup, true);
     if (!hits || hits.length === 0) return;
     focusAtPoint(hits[0].point);
     setMsg('Fokusirano');
@@ -887,21 +950,48 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
     const rect = renderer.domElement.getBoundingClientRect();
     const mx = clientX - rect.left;
     const my = clientY - rect.top;
+    const w = rect.width || 1;
+    const h = rect.height || 1;
+
+    const ray = raycaster.ray;
+    const distHit = Number(hit.distance || 0);
+    const fovRad = (camera.fov * Math.PI) / 180;
+    // ~meters per pixel at hit depth (vertical)
+    const metersPerPixel = (2 * Math.tan(fovRad / 2) * distHit) / h;
+    const maxDistWorld = Math.max(0.004, metersPerPixel * snapThresholdPx);
 
     const candidates = [v0, v1, v2];
     let best = null;
-    let bestD = Infinity;
-    const w = rect.width || 1;
-    const h = rect.height || 1;
+    let bestRayD = Infinity;
+    let bestPx = Infinity;
+    for (const v of candidates) {
+      const rayD = ray.distanceToPoint(v);
+      const p = v.clone().project(camera);
+      const sx = (p.x * 0.5 + 0.5) * w;
+      const sy = (-p.y * 0.5 + 0.5) * h;
+      const px = Math.hypot(sx - mx, sy - my);
+      if (rayD < bestRayD) {
+        bestRayD = rayD;
+        bestPx = px;
+        best = v;
+      }
+    }
+    // Primary: vertex closest to camera ray in 3D (stable on oblique faces)
+    if (best && bestRayD <= maxDistWorld) {
+      return { point: best, px: bestPx, rayD: bestRayD };
+    }
+    // Fallback: screen-space only (tighter px) if 3D test misses
+    let best2 = null;
+    let bestD2 = Infinity;
     for (const v of candidates) {
       const p = v.clone().project(camera);
       const sx = (p.x * 0.5 + 0.5) * w;
       const sy = (-p.y * 0.5 + 0.5) * h;
       const d = Math.hypot(sx - mx, sy - my);
-      if (d < bestD) { bestD = d; best = v; }
+      if (d < bestD2) { bestD2 = d; best2 = v; }
     }
-    if (best && bestD <= snapThresholdPx) {
-      return { point: best, px: bestD };
+    if (best2 && bestD2 <= snapThresholdPx - 2) {
+      return { point: best2, px: bestD2, rayD: null };
     }
     return null;
   }
@@ -909,12 +999,12 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
   // GAP hover: distance from cursor ray to nearest element hit (first intersection)
   renderer.domElement.addEventListener('mousemove', (event) => {
     if (!gapEnabled) return;
-    if (!ifcModel) return;
+    if (ifcModels.length === 0) return;
     const rect = renderer.domElement.getBoundingClientRect();
     mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
     mouse.y = -(((event.clientY - rect.top) / rect.height) * 2 - 1);
     raycaster.setFromCamera(mouse, camera);
-    const targetObj = (measureLockedExpressId && measureLockSubset) ? measureLockSubset : ifcModel;
+    const targetObj = (measureLockedExpressId && measureLockSubset) ? measureLockSubset : modelGroup;
     const hits = raycaster.intersectObject(targetObj, true);
     if (!hits || hits.length === 0) {
       lastHover = null;
@@ -922,9 +1012,10 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
       return;
     }
     const hit = hits[0];
-    const expressId = (targetObj === ifcModel) ? getExpressIdFromHit(hit) : measureLockedExpressId;
+    const hitModel = getModelFromObject(hit?.object) || ifcModels[0] || null;
+    const expressId = (targetObj === modelGroup) ? getExpressIdFromHit(hit) : measureLockedExpressId;
     let ifcType = '-';
-    try { if (expressId) ifcType = ifcModel.getIfcType(expressId) || '-'; } catch (e) {}
+    try { if (expressId && hitModel) ifcType = hitModel.getIfcType(expressId) || '-'; } catch (e) {}
     const snap = getNearestVertexSnap(hit, event.clientX, event.clientY);
     const pPoint = snap?.point ? snap.point.clone() : hit.point.clone();
     lastHover = { point: pPoint, distance: Number(hit.distance || 0), ts: Date.now(), expressId: expressId || undefined, ifcType, snapType: snap ? 'VERTEX' : undefined };
@@ -940,15 +1031,17 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
   });
 
   renderer.domElement.addEventListener('click', async (event) => {
-    if (!ifcModel) return;
+    if (ifcModels.length === 0) return;
     const mySeq = ++pickSeq;
     const rect = renderer.domElement.getBoundingClientRect();
     mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
     mouse.y = -(((event.clientY - rect.top) / rect.height) * 2 - 1);
     raycaster.setFromCamera(mouse, camera);
-    const hits = raycaster.intersectObject(ifcModel, true);
+    const hits = raycaster.intersectObject(modelGroup, true);
     if (!hits || hits.length === 0) return;
     const hit = hits[0];
+    const hitModel = getModelFromObject(hit?.object) || ifcModels[0] || null;
+    if (!hitModel) return;
 
     // Measurement has priority when enabled
     if (measureEnabled) {
@@ -958,7 +1051,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
           ? lastHover.expressId
           : getExpressIdFromHit(hit);
         if (id) {
-          lockMeasurementToExpressId(id);
+          lockMeasurementToExpressId(id, hitModel);
           setMsg(`Merenje: LOCK #${id}`);
         }
       }
@@ -1010,12 +1103,12 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrl) {
     const geom = hit.object?.geometry;
     if (faceIndex === null || !geom) return;
 
-    const expressId = ifcModel.getExpressId(geom, faceIndex);
+    const expressId = hitModel.getExpressId(geom, faceIndex);
     // Set immediately so UI updates fast; fill dims/properties async
-    lastPick = { point: hit.point.clone(), expressId, ifcType: '-', dims: null };
+    lastPick = { point: hit.point.clone(), expressId, ifcType: '-', dims: null, ifcModel: hitModel };
     updateRefBox();
 
-    const ifcType = await Promise.resolve(ifcModel.getIfcType(expressId));
+    const ifcType = await Promise.resolve(hitModel.getIfcType(expressId));
     if (mySeq !== pickSeq) return; // user clicked another element
     lastPick.ifcType = ifcType || '-';
     updateRefBox();

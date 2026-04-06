@@ -72,58 +72,49 @@ class ProjectController extends Controller
             ->exists();
         abort_unless($isAdmin || $onMatrix, 403);
 
-        $selectedModelId = $request->query('model');
+        // Load ALL uploaded models for the project (ARCH/HVAC/EL/Plumbing...) into a single federated scene.
+        // Order: active first, then newest versions.
+        $candidates = IfcModel::where('project_id', $project->id)
+            ->orderByDesc('is_active')
+            ->orderByDesc('version')
+            ->get();
 
-        $model = null;
-        if ($selectedModelId) {
-            $model = IfcModel::where('project_id', $project->id)
-                ->where('id', $selectedModelId)
-                ->first();
-            if ($model) {
-                try {
-                    if (!\Storage::disk($model->storage_disk)->exists($model->path)) {
-                        $model = null;
-                    }
-                } catch (\Throwable $e) {
-                    $model = null;
+        $models = [];
+        foreach ($candidates as $cand) {
+            try {
+                if (!\Storage::disk($cand->storage_disk)->exists($cand->path)) {
+                    continue;
                 }
+                $url = \Storage::disk($cand->storage_disk)->url($cand->path);
+                // Ensure same-origin fetch in browser: avoid absolute URLs that may include "www." and trigger CORS.
+                if (is_string($url) && preg_match('#^https?://#i', $url)) {
+                    $parts = parse_url($url);
+                    $path = $parts['path'] ?? $url;
+                    $query = isset($parts['query']) ? ('?' . $parts['query']) : '';
+                    $url = $path . $query;
+                }
+                $models[] = [
+                    'id' => $cand->id,
+                    'version' => $cand->version,
+                    'original_name' => $cand->original_name,
+                    'is_active' => (bool) $cand->is_active,
+                    'url' => $url,
+                ];
+            } catch (\Throwable $e) {
+                // ignore and try next
             }
         }
 
-        if (!$model) {
-            // Default: active, otherwise latest existing version.
-            $candidates = IfcModel::where('project_id', $project->id)
-                ->orderByDesc('is_active')
-                ->orderByDesc('version')
-                ->get();
-            foreach ($candidates as $cand) {
-                try {
-                    if (\Storage::disk($cand->storage_disk)->exists($cand->path)) {
-                        $model = $cand;
-                        break;
-                    }
-                } catch (\Throwable $e) {
-                    // ignore and try next
-                }
-            }
-        }
-        if (!$model) {
+        if (count($models) === 0) {
             // Fallback to legacy path: storage/ifc/{project_id}.ifc
             $ifcFileName = $project->id . ".ifc";
             return view('3Dmodel.ifcPreview', compact('ifcFileName'));
         }
 
-        $ifcUrl = \Storage::disk($model->storage_disk)->url($model->path);
-        // Ensure same-origin fetch in browser: avoid absolute URLs that may include "www." and trigger CORS.
-        if (is_string($ifcUrl) && preg_match('#^https?://#i', $ifcUrl)) {
-            $parts = parse_url($ifcUrl);
-            $path = $parts['path'] ?? $ifcUrl;
-            $query = isset($parts['query']) ? ('?' . $parts['query']) : '';
-            $ifcUrl = $path . $query;
-        }
+        $ifcUrls = array_values(array_map(fn ($m) => $m['url'], $models));
         return view('3Dmodel.ifcPreview', [
-            'ifcUrl' => $ifcUrl,
-            'model' => $model,
+            'ifcUrls' => $ifcUrls,
+            'ifcModels' => $models,
         ]);
     }
 
