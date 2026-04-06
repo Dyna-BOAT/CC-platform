@@ -6,10 +6,10 @@
     <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
         <div>
             <h4 class="mb-0">IFC modeli — {{ $project->name }}</h4>
-            <div class="text-muted small">Upload verzija i izbor aktivnog modela za prikaz.</div>
+            <div class="text-muted small">Upload IFC disciplina (ARCH/HVAC/EL/Plumbing...). 3D prikaz učitava sve modele projekta zajedno.</div>
         </div>
         <div class="d-flex gap-2">
-            <a href="{{ route('model.ifc-preview', $project->id) }}" class="btn btn-sm btn-outline-primary">Prikaži aktivni model</a>
+            <a href="{{ route('model.ifc-preview', $project->id) }}" class="btn btn-sm btn-outline-primary">Otvori 3D (svi modeli)</a>
             <a href="{{ route('projects.show', $project->id) }}" class="btn btn-sm btn-secondary">Nazad na projekat</a>
         </div>
     </div>
@@ -45,10 +45,6 @@
                             <input type="file" class="form-control" name="file" accept=".ifc,.ifczip,.zip" required>
                             <div class="form-text">Preporuka: `.ifc`. Ako je zip, mora da sadrži IFC (ručno ćemo uvesti kasnije).</div>
                         </div>
-                        <div class="form-check mb-3">
-                            <input class="form-check-input" type="checkbox" value="1" id="make_active" name="make_active" checked>
-                            <label class="form-check-label" for="make_active">Postavi kao aktivan</label>
-                        </div>
                         <button class="btn btn-primary">Upload</button>
                     </form>
                     @endif
@@ -79,9 +75,6 @@
                                         <tr>
                                             <td>
                                                 <span class="fw-semibold">v{{ $m->version }}</span>
-                                                @if($m->is_active)
-                                                    <span class="badge bg-success ms-1">Aktivno</span>
-                                                @endif
                                             </td>
                                             <td class="small">
                                                 <div class="fw-semibold">{{ $m->original_name ?? basename($m->path) }}</div>
@@ -89,9 +82,7 @@
                                             </td>
                                             <td class="small">{{ $m->created_at?->format('d.m.Y H:i') ?? '-' }}</td>
                                             <td class="text-end">
-                                                <a class="btn btn-sm btn-outline-primary" href="{{ route('model.ifc-preview', ['project' => $project->id]) }}?model={{ $m->id }}">
-                                                    Prikaži
-                                                </a>
+                                                <a class="btn btn-sm btn-outline-primary" href="{{ route('model.ifc-preview', ['project' => $project->id]) }}">3D (svi)</a>
                                                 <a class="btn btn-sm btn-outline-secondary" href="{{ route('model.ifc-models.download', [$project->id, $m->id]) }}">
                                                     Download
                                                 </a>
@@ -101,12 +92,6 @@
                                                         @method('DELETE')
                                                         <button class="btn btn-sm btn-outline-danger">Delete</button>
                                                     </form>
-                                                    @if(!$m->is_active)
-                                                        <form method="POST" action="{{ route('model.ifc-models.active', [$project->id, $m->id]) }}" class="d-inline">
-                                                            @csrf
-                                                            <button class="btn btn-sm btn-success">Postavi aktivno</button>
-                                                        </form>
-                                                    @endif
                                                 @endif
                                             </td>
                                         </tr>
