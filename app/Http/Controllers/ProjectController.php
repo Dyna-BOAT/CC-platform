@@ -72,16 +72,34 @@ class ProjectController extends Controller
             ->exists();
         abort_unless($isAdmin || $onMatrix, 403);
 
-        // Load ALL uploaded models for the project (ARCH/HVAC/EL/Plumbing...) into a single federated scene.
+        // Federated preview: load ALL uploaded models for the project (ARCH/HVAC/EL/Plumbing...) into one scene.
+        // Optional: load a single model with ?model={id} (or a subset with ?models=1,2,3).
         // Order: active first, then newest versions.
         $candidates = IfcModel::where('project_id', $project->id)
             ->orderByDesc('is_active')
             ->orderByDesc('version')
             ->get();
 
+        $selectedIds = [];
+        $single = $request->query('model');
+        $multi = $request->query('models');
+        if ($single !== null && $single !== '') {
+            $selectedIds = [(int) $single];
+        } elseif (is_string($multi) && trim($multi) !== '') {
+            $selectedIds = array_values(array_filter(array_map(
+                fn ($v) => (int) trim((string) $v),
+                preg_split('/\s*,\s*/', $multi, -1, PREG_SPLIT_NO_EMPTY) ?: []
+            )));
+        } elseif (is_array($multi)) {
+            $selectedIds = array_values(array_filter(array_map(fn ($v) => (int) $v, $multi)));
+        }
+
         $models = [];
         foreach ($candidates as $cand) {
             try {
+                if (!empty($selectedIds) && !in_array((int) $cand->id, $selectedIds, true)) {
+                    continue;
+                }
                 if (!\Storage::disk($cand->storage_disk)->exists($cand->path)) {
                     continue;
                 }

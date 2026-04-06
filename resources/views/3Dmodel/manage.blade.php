@@ -83,6 +83,7 @@
                                             <td class="small">{{ $m->created_at?->format('d.m.Y H:i') ?? '-' }}</td>
                                             <td class="text-end">
                                                 <a class="btn btn-sm btn-outline-primary" href="{{ route('model.ifc-preview', ['project' => $project->id]) }}">3D (svi)</a>
+                                                <a class="btn btn-sm btn-outline-primary" href="{{ route('model.ifc-preview', ['project' => $project->id]) }}?model={{ $m->id }}">3D (ovaj)</a>
                                                 <a class="btn btn-sm btn-outline-secondary" href="{{ route('model.ifc-models.download', [$project->id, $m->id]) }}">
                                                     Download
                                                 </a>
