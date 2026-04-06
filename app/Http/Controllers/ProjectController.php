@@ -85,6 +85,12 @@ class ProjectController extends Controller
                 if (!\Storage::disk($cand->storage_disk)->exists($cand->path)) {
                     continue;
                 }
+                // web-ifc-three IFCLoader in browser loads plain .ifc.
+                // We accept .zip/.ifczip uploads in manage UI, but those require server-side extract or client-side unzip.
+                $ext = strtolower(pathinfo((string) $cand->path, PATHINFO_EXTENSION));
+                if ($ext !== 'ifc') {
+                    continue;
+                }
                 $url = \Storage::disk($cand->storage_disk)->url($cand->path);
                 // Ensure same-origin fetch in browser: avoid absolute URLs that may include "www." and trigger CORS.
                 if (is_string($url) && preg_match('#^https?://#i', $url)) {
@@ -98,6 +104,7 @@ class ProjectController extends Controller
                     'version' => $cand->version,
                     'original_name' => $cand->original_name,
                     'is_active' => (bool) $cand->is_active,
+                    'ext' => $ext,
                     'url' => $url,
                 ];
             } catch (\Throwable $e) {
