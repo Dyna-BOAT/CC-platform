@@ -589,6 +589,8 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/partners/create', [PoslovniPartnerController::class, 'create'])->name('partners.create');
     Route::post('/partners', [PoslovniPartnerController::class, 'store'])->name('partners.store');
     Route::get('/partners/export-template', [PoslovniPartnerController::class, 'exportTemplate'])->name('partners.export-template');
+    Route::get('/partners/import', [PoslovniPartnerController::class, 'importForm'])->name('partners.import.form');
+    Route::post('/partners/import', [PoslovniPartnerController::class, 'import'])->name('partners.import');
     Route::get('/partners/{partner}/edit', [PoslovniPartnerController::class, 'edit'])->name('partners.edit');
     Route::put('/partners/{partner}', [PoslovniPartnerController::class, 'update'])->name('partners.update');
     Route::get(

@@ -12,6 +12,9 @@
                 <a href="{{ route('admin.notifications.subscriptions') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     Upravljaj obaveštenjima
                 </a><br />
+                <a href="{{ route('partners.import.form') }}" class="btn btn-outline-dark mb-2 col-md-6">
+                    Uvezi poslovne partnere
+                </a><br />
                 <a href="{{ route('structure') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     Sistemska obavestenja
                 </a><br />
@@ -24,6 +27,9 @@
             @if(Auth::user()->hasRole(['admin']) && !Auth::user()->hasRole('superadmin'))
                 <a href="{{ route('admin.notifications.subscriptions') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     Upravljaj obaveštenjima
+                </a><br />
+                <a href="{{ route('partners.import.form') }}" class="btn btn-outline-dark mb-2 col-md-6">
+                    Uvezi poslovne partnere
                 </a><br />
             @endif
 

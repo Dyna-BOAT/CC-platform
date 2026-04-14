@@ -6,8 +6,10 @@ use App\Models\Kategorije\GrupaRadova;
 use App\Models\Kategorije\PodpozicijaRadova;
 use App\Models\Kategorije\PozicijaRadova;
 use App\Models\Kategorije\VrstaRadova;
+use App\Models\KontaktOsoba;
 use App\Models\PoslovniPartner;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Maatwebsite\Excel\Facades\Excel;
 
 class PoslovniPartnerController extends Controller
@@ -16,6 +18,36 @@ class PoslovniPartnerController extends Controller
     {
         $fileName = 'poslovni_partner_i_kontakti_template.xlsx';
         return Excel::download(new \App\Exports\PoslovniPartnerKontaktTemplateExport(), $fileName);
+    }
+
+    public function importForm()
+    {
+        return view('partners.import');
+    }
+
+    public function import(Request $request)
+    {
+        $request->validate([
+            'file' => 'required|file|mimes:xlsx,xls,csv',
+        ]);
+
+        $import = new \App\Imports\PoslovniPartnerKontaktImport(auth()->id());
+
+        DB::beginTransaction();
+        try {
+            Excel::import($import, $request->file('file'));
+            DB::commit();
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            return back()->with('error', 'Greška pri importu: ' . $e->getMessage());
+        }
+
+        $result = $import->result();
+
+        return redirect()
+            ->route('partners.import.form')
+            ->with('success', "Import završen. Partneri: {$result['partners_created']} kreirano, {$result['partners_updated']} ažurirano. Kontakti: {$result['contacts_created']} kreirano.")
+            ->with('import_errors', $result['errors']);
     }
 
     public function index(Request $request)

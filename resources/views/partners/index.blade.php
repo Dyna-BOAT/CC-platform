@@ -5,7 +5,11 @@
 <div class="container">
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h5>Poslovni Partneri</h5>
-        <a href="{{ route('partners.create') }}" class="btn btn-primary">Dodaj Novog Partnera</a>
+        <div class="d-flex gap-2">
+            <a href="{{ route('partners.import.form') }}" class="btn btn-outline-dark">Import (Excel)</a>
+            <a href="{{ route('partners.export-template') }}" class="btn btn-outline-secondary">Template</a>
+            <a href="{{ route('partners.create') }}" class="btn btn-primary">Dodaj Novog Partnera</a>
+        </div>
     </div>
 
     <!-- Search and Filter Form -->
