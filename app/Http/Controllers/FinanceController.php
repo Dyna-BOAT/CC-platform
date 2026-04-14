@@ -37,20 +37,65 @@ class FinanceController extends Controller
         // Fast connectivity probe: /finansije/{project}?ping=1
         // Avoids long-running queries (prevents nginx 504) and prints only connection status.
         if ($request->boolean('ping')) {
+            $connName = 'sqlsrv_finance';
+            $host = (string) (config("database.connections.$connName.host") ?? '');
+            $port = (string) (config("database.connections.$connName.port") ?? '1433');
+            $hostForTcp = $host;
+            // If host is a named instance (host\\instance), TCP port probing is ambiguous without fixed port.
+            if (str_contains($hostForTcp, '\\')) {
+                $hostForTcp = explode('\\', $hostForTcp, 2)[0];
+            }
+
+            // Quick TCP probe first (2s) so PHP-FPM doesn't hang waiting on SQL connect.
+            $tcpOk = false;
+            $tcpError = null;
+            if ($hostForTcp !== '' && $port !== '') {
+                $errno = 0;
+                $errstr = '';
+                $fp = @stream_socket_client("tcp://{$hostForTcp}:{$port}", $errno, $errstr, 2);
+                if ($fp) {
+                    $tcpOk = true;
+                    fclose($fp);
+                } else {
+                    $tcpError = trim($errstr) !== '' ? $errstr : ("connect failed (errno $errno)");
+                }
+            } else {
+                $tcpError = 'Missing host/port in config (DB_FIN_HOST/DB_FIN_PORT).';
+            }
+
+            if (!$tcpOk) {
+                return response()->json([
+                    'ok' => false,
+                    'connection' => $connName,
+                    'project_id' => $project->id,
+                    'host' => $host,
+                    'port' => $port,
+                    'tcp_ok' => false,
+                    'error' => 'TCP probe failed: ' . $tcpError,
+                    'hint' => 'SQL Server port is not reachable from the web server (firewall/port/instance).',
+                ], 200);
+            }
+
             try {
-                $row = DB::connection('sqlsrv_finance')->selectOne('SELECT 1 AS ok');
+                $row = DB::connection($connName)->selectOne('SELECT 1 AS ok');
                 $ok = (int) ($row->ok ?? 0) === 1;
                 return response()->json([
                     'ok' => $ok,
-                    'connection' => 'sqlsrv_finance',
+                    'connection' => $connName,
                     'project_id' => $project->id,
                     'message' => $ok ? 'SQL Server connection OK' : 'SQL Server connection returned unexpected result',
+                    'host' => $host,
+                    'port' => $port,
+                    'tcp_ok' => true,
                 ]);
             } catch (\Throwable $e) {
                 return response()->json([
                     'ok' => false,
-                    'connection' => 'sqlsrv_finance',
+                    'connection' => $connName,
                     'project_id' => $project->id,
+                    'host' => $host,
+                    'port' => $port,
+                    'tcp_ok' => true,
                     'error' => $e->getMessage(),
                 ], 500);
             }
