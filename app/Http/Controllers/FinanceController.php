@@ -127,6 +127,7 @@ class FinanceController extends Controller
             'ukupno_duguje'    => $relatedKonto->flatten()->sum('duguje'),
         ];
 
-        return view('finances.finansijskiPresek', compact('projectData', 'debugKontoRows', 'debugKontoError'));
+        return response()->json(['ok' => true, 'message' => 'ping without db']);
+        // return view('finances.finansijskiPresek', compact('projectData', 'debugKontoRows', 'debugKontoError'));
     }
 }
