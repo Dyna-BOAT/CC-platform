@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Konto;
 use App\Models\Project;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class FinanceController extends Controller
@@ -31,8 +32,30 @@ class FinanceController extends Controller
         return view('finances.finansije', compact('projects', 'projectsCollection'));
     }
 
-    public function finansijskiPresek(Project $project)
+    public function finansijskiPresek(Request $request, Project $project)
     {
+        // Fast connectivity probe: /finansije/{project}?ping=1
+        // Avoids long-running queries (prevents nginx 504) and prints only connection status.
+        if ($request->boolean('ping')) {
+            try {
+                $row = DB::connection('sqlsrv_finance')->selectOne('SELECT 1 AS ok');
+                $ok = (int) ($row->ok ?? 0) === 1;
+                return response()->json([
+                    'ok' => $ok,
+                    'connection' => 'sqlsrv_finance',
+                    'project_id' => $project->id,
+                    'message' => $ok ? 'SQL Server connection OK' : 'SQL Server connection returned unexpected result',
+                ]);
+            } catch (\Throwable $e) {
+                return response()->json([
+                    'ok' => false,
+                    'connection' => 'sqlsrv_finance',
+                    'project_id' => $project->id,
+                    'error' => $e->getMessage(),
+                ], 500);
+            }
+        }
+
         // SQL Server: prikaz svih stavki knjiženja za zavodni broj projekta
         $zavodniBroj = trim((string) ($project->zavodni_broj ?? ''));
 
