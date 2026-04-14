@@ -37,7 +37,8 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
     'position:fixed',
     'top:12px',
     'right:12px',
-    'z-index:9999',
+    // Keep overlay above canvas but below Bootstrap modal/backdrop (defaults ~1050-1055)
+    'z-index:1030',
     'width:360px',
     'max-width:calc(100vw - 24px)',
     'background:rgba(255,255,255,0.95)',
@@ -127,6 +128,156 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
     </div>
   `;
   document.body.appendChild(ui);
+
+  // Element details modal (Bootstrap 5 if available)
+  const modalHost = document.createElement('div');
+  modalHost.id = 'ifcElementModalHost';
+  modalHost.innerHTML = `
+    <style>
+      /* Ensure modal is above our viewer overlay */
+      #ifcElementModal { z-index: 20050; }
+      .modal-backdrop { z-index: 20040; }
+    </style>
+    <div class="modal fade" id="ifcElementModal" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+          <div class="modal-header">
+            <div>
+              <h5 class="modal-title mb-0">Detalji elementa</h5>
+              <div id="ifcElementModalSub" class="small text-muted"></div>
+            </div>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <div id="ifcElementModalBody"></div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Zatvori</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(modalHost);
+
+  function showElementModal({ title, sub, sections }) {
+    const modalEl = document.getElementById('ifcElementModal');
+    const bodyEl = document.getElementById('ifcElementModalBody');
+    const subEl = document.getElementById('ifcElementModalSub');
+    if (!modalEl || !bodyEl) return;
+
+    modalEl.querySelector('.modal-title').textContent = title || 'Detalji elementa';
+    if (subEl) subEl.textContent = sub || '';
+
+    const renderKV = (obj) => {
+      const entries = Object.entries(obj || {}).filter(([, v]) => v !== null && v !== undefined && v !== '');
+      if (entries.length === 0) return `<div class="text-muted small">Nema podataka.</div>`;
+      return `
+        <div class="table-responsive">
+          <table class="table table-sm table-striped align-middle mb-0">
+            <tbody>
+              ${entries.map(([k, v]) => `<tr><th style="width:45%;">${escapeHtml(k)}</th><td>${escapeHtml(String(v))}</td></tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    };
+
+    bodyEl.innerHTML = (sections || []).map((s) => `
+      <div class="mb-3">
+        <div class="fw-semibold mb-1">${escapeHtml(s.title)}</div>
+        ${renderKV(s.data)}
+      </div>
+    `).join('');
+
+    try {
+      const bs = window.bootstrap;
+      if (bs?.Modal) {
+        bs.Modal.getOrCreateInstance(modalEl).show();
+      } else {
+        // Fallback: if Bootstrap JS isn't available, just show the block inside the side panel
+        setMsg('Modal nije dostupan (bootstrap)');
+      }
+    } catch (e) {}
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
+  }
+
+  function unwrapIfcValue(v) {
+    if (v == null) return null;
+    if (typeof v === 'object' && 'value' in v) return v.value;
+    return v;
+  }
+
+  function psetName(pset) {
+    return pset?.Name?.value ?? pset?.Name ?? null;
+  }
+
+  function psetPropsToMap(pset) {
+    const out = {};
+    const props = pset?.HasProperties ?? [];
+    for (const p of props) {
+      const key = p?.Name?.value ?? p?.Name;
+      if (!key) continue;
+      out[key] = unwrapIfcValue(p?.NominalValue);
+    }
+    return out;
+  }
+
+  function pickPset(psets, name) {
+    return (psets ?? []).find((p) => psetName(p) === name) ?? null;
+  }
+
+  function buildReadableSectionsFromPsets(psets) {
+    const dimensions = psetPropsToMap(pickPset(psets, 'Dimensions'));
+    const materials = psetPropsToMap(pickPset(psets, 'Materials and Finishes'));
+    const constraints = psetPropsToMap(pickPset(psets, 'Constraints'));
+    const other = psetPropsToMap(pickPset(psets, 'Other'));
+
+    return [
+      {
+        title: 'Dimensions',
+        data: {
+          'Area': dimensions['Area'],
+          'Perimeter': dimensions['Perimeter'],
+          'Thickness': dimensions['Thickness'],
+          'Volume': dimensions['Volume'],
+          'Elevation at Bottom': dimensions['Elevation at Bottom'],
+          'Elevation at Top': dimensions['Elevation at Top'],
+        }
+      },
+      {
+        title: 'Materials',
+        data: {
+          'Structural Material': materials['Structural Material'],
+        }
+      },
+      {
+        title: 'Level',
+        data: {
+          'Level': constraints['Level'],
+          'Height Offset From Level': constraints['Height Offset From Level'],
+        }
+      },
+      {
+        title: 'Revit export set (Other)',
+        data: {
+          'Category': other['Category'],
+          'Family': other['Family'],
+          'Family and Type': other['Family and Type'],
+          'Type': other['Type'],
+          'Type Id': other['Type Id'],
+        }
+      },
+    ];
+  }
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xf6f7f9);
@@ -686,6 +837,22 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
       const psets = await ifcModel.getPropertySets(expressId, true);
       const typeProps = await ifcModel.getTypeProperties(expressId, true);
       pre.textContent = JSON.stringify({ props, psets, typeProps }, null, 2);
+
+      // Show a clean modal summary for the picked element
+      const name = props?.Name?.value || props?.Name || props?.ObjectType?.value || '';
+      const gid = props?.GlobalId?.value || '';
+      const tag = props?.Tag?.value || '';
+      const sub = [
+        gid ? `GlobalId: ${gid}` : null,
+        tag ? `Tag: ${tag}` : null,
+        `ExpressID: ${expressId}`,
+      ].filter(Boolean).join(' · ');
+      const sections = buildReadableSectionsFromPsets(psets);
+      showElementModal({
+        title: name ? String(name) : 'Detalji elementa',
+        sub,
+        sections
+      });
     } catch (e) {
       pre.textContent = String(e?.message || e);
     }
