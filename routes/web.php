@@ -6,6 +6,7 @@ use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use App\Http\Controllers\Admin\UserRoleController;
+use App\Http\Controllers\Admin\NotificationSubscriptionController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\IfcModelController;
 use App\Http\Controllers\GoogleAuthController;
@@ -122,6 +123,14 @@ Route::delete('/admin/roles/{role}', [UserRoleController::class, 'deleteRole'])
 Route::get('/admin/access-rules', [\App\Http\Controllers\Admin\AccessRulesController::class, 'index'])
     ->middleware(['auth', 'verified'])
     ->name('admin.access-rules.index');
+
+Route::get('/admin/notifications/subscriptions', [NotificationSubscriptionController::class, 'index'])
+    ->middleware(['auth', 'verified', 'role:admin|superadmin'])
+    ->name('admin.notifications.subscriptions');
+
+Route::post('/admin/notifications/subscriptions', [NotificationSubscriptionController::class, 'update'])
+    ->middleware(['auth', 'verified', 'role:admin|superadmin'])
+    ->name('admin.notifications.subscriptions.update');
 
 Route::get('/dashboard', function () {
     return view('dashboard');

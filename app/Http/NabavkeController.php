@@ -175,6 +175,10 @@ class NabavkeController extends Controller
                     }
                     $projectName = $project->name ?? 'Nepoznato';
                     $creatorName = auth()->user()->name ?? 'Nepoznat';
+                    $usersToNotify = \App\Support\NotificationSubscriptions::filterUsers(
+                        $usersToNotify,
+                        \App\Notifications\NalogCreatedNotification::class
+                    );
                     foreach ($usersToNotify as $u) {
                         $u->notify(new \App\Notifications\NalogCreatedNotification($nalog, $projectName, $creatorName));
                     }
@@ -276,6 +280,10 @@ class NabavkeController extends Controller
                         ->unique('id')
                         ->values();
 
+                        $recipients = \App\Support\NotificationSubscriptions::filterUsers(
+                            $recipients,
+                            \App\Notifications\NalogStatusPorucenoNotification::class
+                        );
                     foreach ($recipients as $u) {
                         $u->notify(new \App\Notifications\NalogStatusPorucenoNotification($nalog, $projectName, $changedByName));
                     }
@@ -309,6 +317,10 @@ class NabavkeController extends Controller
                     })
                     ->get();
 
+                $usersToNotify = \App\Support\NotificationSubscriptions::filterUsers(
+                    $usersToNotify,
+                    \App\Notifications\NalogStatusIsporucenoNotification::class
+                );
                 foreach ($usersToNotify as $u) {
                     $u->notify(new \App\Notifications\NalogStatusIsporucenoNotification($nalog, $projectName, $changedByName));
                 }

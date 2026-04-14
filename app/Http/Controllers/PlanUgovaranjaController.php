@@ -792,6 +792,10 @@ class PlanUgovaranjaController extends Controller
                             $projectName = $project->name;
                             // die(dd($project));
                             $usersToNotify = \App\Models\User::role(['admin', 'Pravnik'])->get();
+                            $usersToNotify = \App\Support\NotificationSubscriptions::filterUsers(
+                                $usersToNotify,
+                                \App\Notifications\KooperantChangedNotification::class
+                            );
                             foreach ($usersToNotify as $user) {
                                 $user->notify(new \App\Notifications\KooperantChangedNotification($projectId, $projectName, $plan, $newKooperant));
                             }

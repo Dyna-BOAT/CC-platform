@@ -812,6 +812,11 @@ class DinamikaIzvodjenjaController extends Controller
 
         \Log::info("Notification: Total recipients", ['count' => $recipients->count(), 'izmene_count' => count($izmene)]);
 
+        $recipients = \App\Support\NotificationSubscriptions::filterUsers(
+            $recipients,
+            \App\Notifications\DinamikaVersionConfirmed::class
+        );
+
         // Send notification to each recipient
         foreach ($recipients as $user) {
             try {

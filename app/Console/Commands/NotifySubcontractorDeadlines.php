@@ -6,6 +6,7 @@ use App\Models\CommunicationPlan;
 use App\Models\PlanUgovaranja;
 use App\Models\User;
 use App\Notifications\SubcontractorDeadlineNotification;
+use App\Support\NotificationSubscriptions;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 use Carbon\Carbon;
@@ -68,6 +69,9 @@ class NotifySubcontractorDeadlines extends Command
                     $user = User::where('email', $userEmail)->first();
 
                     if ($user) {
+                        if (!NotificationSubscriptions::shouldSendTo($user, SubcontractorDeadlineNotification::class)) {
+                            continue;
+                        }
                         $user->notify(new SubcontractorDeadlineNotification($item));
                         Log::info("✅ Poslata notifikacija korisniku: {$userEmail}");
                     } else {
