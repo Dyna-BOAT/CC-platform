@@ -744,6 +744,55 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
   let sectionBoxHelper = null;
   const sb = { xmin: 0, xmax: 0, ymin: 0, ymax: 0, zmin: 0, zmax: 0 };
 
+  function isPointInsideSectionBox(p) {
+    if (!sectionBoxEnabled) return true;
+    if (!p) return false;
+    // small tolerance to avoid edge flicker
+    const eps = 1e-6;
+    const xmin = Math.min(sb.xmin, sb.xmax) - eps;
+    const xmax = Math.max(sb.xmin, sb.xmax) + eps;
+    const ymin = Math.min(sb.ymin, sb.ymax) - eps;
+    const ymax = Math.max(sb.ymin, sb.ymax) + eps;
+    const zmin = Math.min(sb.zmin, sb.zmax) - eps;
+    const zmax = Math.max(sb.zmin, sb.zmax) + eps;
+    return (p.x >= xmin && p.x <= xmax && p.y >= ymin && p.y <= ymax && p.z >= zmin && p.z <= zmax);
+  }
+
+  function pickFirstVisibleHit(hits) {
+    if (!hits || hits.length === 0) return null;
+    if (!sectionBoxEnabled) return hits[0];
+    for (const h of hits) {
+      if (h?.point && isPointInsideSectionBox(h.point)) return h;
+    }
+    // fallback: return first hit if none are inside (should be rare)
+    return hits[0];
+  }
+
+  function adjustCameraForSectionBox() {
+    if (!sectionBoxEnabled) return;
+    try {
+      const min = new THREE.Vector3(
+        Math.min(sb.xmin, sb.xmax),
+        Math.min(sb.ymin, sb.ymax),
+        Math.min(sb.zmin, sb.zmax),
+      );
+      const max = new THREE.Vector3(
+        Math.max(sb.xmin, sb.xmax),
+        Math.max(sb.ymin, sb.ymax),
+        Math.max(sb.zmin, sb.zmax),
+      );
+      const diag = min.distanceTo(max);
+      if (!Number.isFinite(diag) || diag <= 0) return;
+      // Make near plane small enough for close zoom into a cropped region
+      camera.near = Math.max(0.01, diag / 5000);
+      camera.far = Math.max(camera.near * 5000, diag * 50);
+      camera.updateProjectionMatrix();
+      // allow very close zoom after cropping
+      controls.minDistance = Math.min(0.05, Math.max(0.005, diag / 2000));
+      controls.update();
+    } catch (e) {}
+  }
+
   function setSectionBoxEnabled(on) {
     sectionBoxEnabled = !!on;
     const btn = document.getElementById('ifcSectionBoxToggle');
@@ -757,6 +806,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
       // avoid conflicting clipping sources
       if (sectionEnabled) setSection(false);
       applySectionBoxClipping();
+      adjustCameraForSectionBox();
     } else {
       renderer.clippingPlanes = [];
       if (sectionBoxHelper) {
@@ -783,6 +833,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
       new THREE.Plane(new THREE.Vector3(0, 0, -1), sb.zmax),   // z <= zmax
     ];
     renderer.clippingPlanes = planes;
+    adjustCameraForSectionBox();
 
     // helper box
     try {
@@ -1107,8 +1158,9 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
     mouse.y = -(((event.clientY - rect.top) / rect.height) * 2 - 1);
     raycaster.setFromCamera(mouse, camera);
     const hits = raycaster.intersectObject(modelGroup, true);
-    if (!hits || hits.length === 0) return;
-    focusAtPoint(hits[0].point);
+    const hit = pickFirstVisibleHit(hits);
+    if (!hit) return;
+    focusAtPoint(hit.point);
     setMsg('Fokusirano');
     setTimeout(() => setMsg(''), 700);
   });
@@ -1226,12 +1278,12 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
     raycaster.setFromCamera(mouse, camera);
     const targetObj = (measureLockedExpressId && measureLockSubset) ? measureLockSubset : modelGroup;
     const hits = raycaster.intersectObject(targetObj, true);
-    if (!hits || hits.length === 0) {
+    const hit = pickFirstVisibleHit(hits);
+    if (!hit) {
       lastHover = null;
       setMsg('GAP: —');
       return;
     }
-    const hit = hits[0];
     const hitModel = getModelFromObject(hit?.object) || ifcModels[0] || null;
     const expressId = (targetObj === modelGroup) ? getExpressIdFromHit(hit) : measureLockedExpressId;
     let ifcType = '-';
@@ -1258,8 +1310,8 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
     mouse.y = -(((event.clientY - rect.top) / rect.height) * 2 - 1);
     raycaster.setFromCamera(mouse, camera);
     const hits = raycaster.intersectObject(modelGroup, true);
-    if (!hits || hits.length === 0) return;
-    const hit = hits[0];
+    const hit = pickFirstVisibleHit(hits);
+    if (!hit) return;
     const hitModel = getModelFromObject(hit?.object) || ifcModels[0] || null;
     if (!hitModel) return;
 
@@ -1280,7 +1332,8 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
       let p = null;
       if (measureLockedExpressId && measureLockSubset) {
         const lockHits = raycaster.intersectObject(measureLockSubset, true);
-        if (lockHits && lockHits.length) p = lockHits[0].point.clone();
+        const lockHit = pickFirstVisibleHit(lockHits);
+        if (lockHit) p = lockHit.point.clone();
       }
       if (!p) {
         p = (lastHover && (Date.now() - (lastHover.ts || 0) < 1500) && lastHover.point)
