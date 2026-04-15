@@ -98,6 +98,41 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
       </div>
 
       <details class="ifc-acc ifc-section" open>
+        <summary>Pick <span style="color:#6b7280; font-weight:400;">›</span></summary>
+        <div class="ifc-acc-content" id="tool_pick"></div>
+      </details>
+
+      <details class="ifc-acc ifc-section">
+        <summary>Merenje <span style="color:#6b7280; font-weight:400;">›</span></summary>
+        <div class="ifc-acc-content" id="tool_measure"></div>
+      </details>
+
+      <details class="ifc-acc ifc-section">
+        <summary>GAP <span style="color:#6b7280; font-weight:400;">›</span></summary>
+        <div class="ifc-acc-content" id="tool_gap"></div>
+      </details>
+
+      <details class="ifc-acc ifc-section">
+        <summary>Snap <span style="color:#6b7280; font-weight:400;">›</span></summary>
+        <div class="ifc-acc-content" id="tool_snap"></div>
+      </details>
+
+      <details class="ifc-acc ifc-section">
+        <summary>Pan <span style="color:#6b7280; font-weight:400;">›</span></summary>
+        <div class="ifc-acc-content" id="tool_pan"></div>
+      </details>
+
+      <details class="ifc-acc ifc-section">
+        <summary>Section <span style="color:#6b7280; font-weight:400;">›</span></summary>
+        <div class="ifc-acc-content" id="tool_section"></div>
+      </details>
+
+      <details class="ifc-acc ifc-section">
+        <summary>Prozori <span style="color:#6b7280; font-weight:400;">›</span></summary>
+        <div class="ifc-acc-content" id="tool_windows"></div>
+      </details>
+
+      <details class="ifc-acc ifc-section" open>
         <summary>Pick / Info <span style="color:#6b7280; font-weight:400;">›</span></summary>
         <div class="ifc-acc-content">
           <div style="font-size:12px; color:#6b7280; margin-bottom:6px;">Pick ON → klikni element</div>
@@ -172,6 +207,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
             <button type="button" id="ifcClashToggle" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">Clash: OFF</button>
             <button type="button" id="ifcClashRun" style="border:1px solid rgba(0,0,0,0.12); background:#111827; color:white; padding:6px 10px; border-radius:10px; font-size:12px; display:none;">Run</button>
             <button type="button" id="ifcClashClear" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px; display:none;">Clear</button>
+            <button type="button" id="ifcClashExport" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px; display:none;">Export</button>
           </div>
           <div id="ifcClashControls" style="display:none; gap:8px; flex-wrap:wrap;">
             <div style="display:flex; gap:8px; width:100%;">
@@ -202,6 +238,73 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
     </div>
   `;
   document.body.appendChild(ui);
+
+  // Move tool buttons into their own accordions (harmonike)
+  (function relocateToolButtons() {
+    const move = (id, targetId) => {
+      const el = document.getElementById(id);
+      const tgt = document.getElementById(targetId);
+      if (!el || !tgt) return;
+      // Standardize button styling a bit (keep existing)
+      el.style.display = 'inline-block';
+      tgt.appendChild(el);
+    };
+
+    // Create small rows for nicer spacing
+    const ensureRow = (targetId) => {
+      const tgt = document.getElementById(targetId);
+      if (!tgt) return null;
+      if (tgt.dataset.rowReady) return tgt;
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex; gap:8px; flex-wrap:wrap; align-items:center;';
+      tgt.appendChild(row);
+      tgt.dataset.rowReady = '1';
+      tgt._row = row;
+      return tgt;
+    };
+
+    const rowPick = ensureRow('tool_pick');
+    const rowMeasure = ensureRow('tool_measure');
+    const rowGap = ensureRow('tool_gap');
+    const rowSnap = ensureRow('tool_snap');
+    const rowPan = ensureRow('tool_pan');
+    const rowSection = ensureRow('tool_section');
+    const rowWindows = ensureRow('tool_windows');
+
+    // helper to append into the created row
+    const moveIntoRow = (id, tgt) => {
+      const el = document.getElementById(id);
+      if (!el || !tgt?._row) return;
+      el.style.display = 'inline-block';
+      tgt._row.appendChild(el);
+    };
+
+    moveIntoRow('ifcPickToggle', rowPick);
+    moveIntoRow('ifcMeasureToggle', rowMeasure);
+    moveIntoRow('ifcGapToggle', rowGap);
+    moveIntoRow('ifcSnapToggle', rowSnap);
+    moveIntoRow('ifcPanToggle', rowPan);
+    moveIntoRow('ifcSectionToggle', rowSection);
+    moveIntoRow('ifcWindowsToggle', rowWindows);
+
+    // Optional helper text
+    const addHint = (tgt, text) => {
+      if (!tgt) return;
+      const hint = document.createElement('div');
+      hint.textContent = text;
+      hint.style.cssText = 'font-size:11px; color:#6b7280; margin-top:6px;';
+      tgt.appendChild(hint);
+    };
+    addHint(rowPick, 'Pick ON → klikni element');
+    addHint(rowMeasure, 'Klikni tačku A pa B');
+    addHint(rowGap, 'Hover prikazuje distance do prvog hit-a');
+    addHint(rowSnap, 'Vertex snap (koristi se u GAP/merenju)');
+    addHint(rowSection, 'Seče ravan kroz pick tačku');
+    addHint(rowWindows, 'Isticanje IFCWINDOW elemenata');
+
+    // After moving out, header should only keep collapse button.
+    // (If any tool button remained in header, it will just stay there.)
+  })();
 
   // Element details modal (Bootstrap 5 if available)
   const modalHost = document.createElement('div');
@@ -1181,13 +1284,69 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
     const controlsEl = document.getElementById('ifcClashControls');
     const runBtn = document.getElementById('ifcClashRun');
     const clearBtn = document.getElementById('ifcClashClear');
+    const exportBtn = document.getElementById('ifcClashExport');
     if (btn) btn.textContent = clashEnabled ? 'Clash: ON' : 'Clash: OFF';
     if (btn) btn.style.background = clashEnabled ? '#111827' : 'white';
     if (btn) btn.style.color = clashEnabled ? 'white' : '#111827';
     if (controlsEl) controlsEl.style.display = clashEnabled ? 'flex' : 'none';
     if (runBtn) runBtn.style.display = clashEnabled ? 'inline-block' : 'none';
     if (clearBtn) clearBtn.style.display = clashEnabled ? 'inline-block' : 'none';
+    if (exportBtn) exportBtn.style.display = clashEnabled ? 'inline-block' : 'none';
     if (clashEnabled) ensureClashUI();
+  }
+
+  function downloadText(filename, text, mime = 'text/plain') {
+    const blob = new Blob([text], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2500);
+  }
+
+  function clashReportRows() {
+    return (clashState.results || []).map((r, idx) => ({
+      index: idx + 1,
+      modelA: r.modelA?.userData?.__ifcUrl || '',
+      modelB: r.modelB?.userData?.__ifcUrl || '',
+      aExpressId: r.aId,
+      bExpressId: r.bId,
+      x: r.point?.x ?? null,
+      y: r.point?.y ?? null,
+      z: r.point?.z ?? null,
+      mode: r.softMm ? 'soft' : 'hard',
+      softMm: r.softMm ?? null,
+    }));
+  }
+
+  function exportClashReport() {
+    const rows = clashReportRows();
+    if (!rows.length) {
+      setMsg('Nema clash rezultata za export');
+      setTimeout(() => setMsg(''), 1000);
+      return;
+    }
+    const ts = new Date().toISOString().replace(/[:.]/g, '-');
+    // JSON
+    downloadText(`clash-report-${ts}.json`, JSON.stringify(rows, null, 2), 'application/json');
+    // CSV
+    const headers = Object.keys(rows[0]);
+    const esc = (v) => {
+      if (v === null || v === undefined) return '';
+      const s = String(v);
+      if (/[,"\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+      return s;
+    };
+    const csv = [
+      headers.join(','),
+      ...rows.map((r) => headers.map((h) => esc(r[h])).join(',')),
+    ].join('\n');
+    downloadText(`clash-report-${ts}.csv`, csv, 'text/csv');
+    setMsg('Exportovan JSON + CSV');
+    setTimeout(() => setMsg(''), 1200);
   }
 
   function clearClashMarkers() {
@@ -1517,6 +1676,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
     setMsg('Clash cleared');
     setTimeout(() => setMsg(''), 800);
   });
+  document.getElementById('ifcClashExport')?.addEventListener('click', () => exportClashReport());
   document.getElementById('ifcClashRun')?.addEventListener('click', async () => {
     if (clashState.running) return;
     if (ifcModels.length < 2) {
