@@ -124,7 +124,13 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
         <button type="button" id="ifcMeasureClear" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:4px 8px; border-radius:10px; font-size:11px;">Očisti</button>
       </div>
       <div id="ifcMeasure" style="font-size:12px; line-height:1.35; white-space:pre-wrap; background:#f9fafb; border:1px solid rgba(0,0,0,0.06); padding:8px; border-radius:10px; margin-bottom:10px;">—</div>
-      <div id="ifcRef" style="font-size:12px; line-height:1.35; white-space:pre-wrap; background:#f9fafb; border:1px solid rgba(0,0,0,0.06); padding:8px; border-radius:10px;">—</div>
+      <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:8px; background:#f9fafb; border:1px solid rgba(0,0,0,0.06); padding:8px; border-radius:10px;">
+        <div id="ifcRef" style="font-size:12px; line-height:1.35; white-space:pre-wrap; flex:1;">—</div>
+        <button type="button" id="ifcHidePickedInline" title="Sakrij izabrani element (do reset-a)"
+          style="display:none; border:1px solid rgba(220,38,38,0.35); background:white; color:#dc2626; padding:2px 8px; border-radius:10px; font-size:12px; line-height:1;">
+          ✕
+        </button>
+      </div>
       <div style="margin-top:10px; font-weight:600; font-size:12px;">Properties</div>
       <pre id="ifcProps" style="margin:6px 0 0; font-size:11px; line-height:1.35; background:#0b1020; color:#e5e7eb; padding:10px; border-radius:10px; overflow:auto; max-height:42vh;">—</pre>
     </div>
@@ -993,10 +999,12 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
   function updateRefBox() {
     const ref = document.getElementById('ifcRef');
     const dimsEl = document.getElementById('ifcDims');
+    const hideBtn = document.getElementById('ifcHidePickedInline');
     if (!ref) return;
     if (!lastPick) {
       ref.textContent = '—';
       if (dimsEl) dimsEl.textContent = '—';
+      if (hideBtn) hideBtn.style.display = 'none';
       return;
     }
     const p = lastPick.point.clone().add(modelOffset);
@@ -1012,6 +1020,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
       `IFC Type: ${lastPick.ifcType}\n` +
       `World XYZ: ${p.x.toFixed(3)}, ${p.y.toFixed(3)}, ${p.z.toFixed(3)}\n` +
       `URL: ${location.pathname}`;
+    if (hideBtn) hideBtn.style.display = 'inline-block';
   }
 
   async function highlightExpressId(expressId) {
@@ -1215,6 +1224,10 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
   });
 
   document.getElementById('ifcHidePicked')?.addEventListener('click', async () => {
+    await hidePickedElement();
+  });
+
+  document.getElementById('ifcHidePickedInline')?.addEventListener('click', async () => {
     await hidePickedElement();
   });
 
