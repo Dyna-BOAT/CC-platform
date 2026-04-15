@@ -52,7 +52,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
     'right:12px',
     // Keep overlay above canvas but below Bootstrap modal/backdrop (defaults ~1050-1055)
     'z-index:1030',
-    'width:360px',
+    'width:320px',
     'max-width:calc(100vw - 24px)',
     'background:rgba(255,255,255,0.95)',
     'border:1px solid rgba(0,0,0,0.08)',
@@ -63,9 +63,23 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
     'color:#111827'
   ].join(';');
   ui.innerHTML = `
+    <style>
+      #ifc-ui.ifc-collapsed { width: 56px !important; }
+      #ifc-ui.ifc-collapsed .ifc-panel-body { display:none !important; }
+      #ifc-ui .ifc-panel-body { max-height: 78vh; overflow: auto; }
+      #ifc-ui .ifc-section { border-bottom:1px solid rgba(0,0,0,0.06); }
+      #ifc-ui details.ifc-acc > summary { list-style:none; cursor:pointer; padding:10px 12px; font-weight:600; font-size:12px; display:flex; align-items:center; justify-content:space-between; }
+      #ifc-ui details.ifc-acc > summary::-webkit-details-marker { display:none; }
+      #ifc-ui details.ifc-acc[open] > summary { background:rgba(0,0,0,0.03); }
+      #ifc-ui .ifc-acc-content { padding:10px 12px; }
+      #ifc-ui .ifc-resizer { position:absolute; left:-6px; top:0; bottom:0; width:12px; cursor:ew-resize; }
+      #ifc-ui.ifc-collapsed .ifc-resizer { display:none; }
+    </style>
+    <div class="ifc-resizer" id="ifcResizer" title="Promeni širinu"></div>
     <div style="padding:10px 12px; display:flex; justify-content:space-between; align-items:center; gap:8px; border-bottom:1px solid rgba(0,0,0,0.06);">
-      <div style="font-weight:600;">IFC alatke</div>
+      <div style="font-weight:600;">IFC</div>
       <div style="display:flex; gap:8px; align-items:center;">
+        <button type="button" id="ifcCollapseToggle" style="border:1px solid rgba(0,0,0,0.12); background:white; color:#111827; padding:6px 10px; border-radius:10px; font-size:12px;" title="Sklopi/raširi panel">≡</button>
         <button type="button" id="ifcPickToggle" style="border:1px solid rgba(0,0,0,0.12); background:white; color:#111827; padding:6px 10px; border-radius:10px; font-size:12px;">Pick: OFF</button>
         <button type="button" id="ifcMeasureToggle" style="border:1px solid rgba(0,0,0,0.12); background:white; color:#111827; padding:6px 10px; border-radius:10px; font-size:12px;">Merenje: OFF</button>
         <button type="button" id="ifcGapToggle" style="border:1px solid rgba(0,0,0,0.12); background:white; color:#111827; padding:6px 10px; border-radius:10px; font-size:12px;">GAP: OFF</button>
@@ -75,80 +89,18 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
         <button type="button" id="ifcWindowsToggle" style="border:1px solid rgba(0,0,0,0.12); background:#111827; color:white; padding:6px 10px; border-radius:10px; font-size:12px;">Prozori: ON</button>
       </div>
     </div>
-    <div style="padding:10px 12px; display:flex; gap:8px; flex-wrap:wrap; border-bottom:1px solid rgba(0,0,0,0.06); align-items:center;">
-      <button type="button" id="ifcFocusModel" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">Fokusiraj model</button>
-      <button type="button" id="ifcResetView" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">Reset pogled</button>
-      <span style="font-size:11px; color:#6b7280;">Double‑click: fokus · Shift+drag: pan</span>
-    </div>
-    <div style="padding:10px 12px; border-bottom:1px solid rgba(0,0,0,0.06);">
-      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
-        <div style="font-size:12px; font-weight:600;">Section Box</div>
-        <div style="display:flex; gap:8px; align-items:center;">
-          <button type="button" id="ifcSectionBoxToggle" style="border:1px solid rgba(0,0,0,0.12); background:white; color:#111827; padding:6px 10px; border-radius:10px; font-size:12px;">Box: OFF</button>
-          <button type="button" id="ifcSectionBoxReset" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">Reset box</button>
-        </div>
+    <div class="ifc-panel-body">
+      <div style="padding:10px 12px; display:flex; gap:8px; flex-wrap:wrap; border-bottom:1px solid rgba(0,0,0,0.06); align-items:center;">
+        <button type="button" id="ifcFocusModel" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">Fokusiraj</button>
+        <button type="button" id="ifcResetView" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">Reset</button>
+        <span style="font-size:11px; color:#6b7280;">dblclick fokus · Shift+drag pan</span>
+        <span id="ifcMsg" style="font-size:12px; color:#6b7280; align-self:center;"></span>
       </div>
-      <div id="ifcSectionBoxControls" style="margin-top:8px; display:none; gap:8px; flex-wrap:wrap;">
-        <div style="width:100%;">
-          <div style="font-size:11px; color:#6b7280;">Pomeri granice kutije (u metrima). Kad je Box ON, običan Section se gasi.</div>
-        </div>
-        <div style="display:grid; grid-template-columns:56px 1fr 62px; gap:6px; align-items:center; width:100%;">
-          <div style="font-size:11px;">Xmin</div><input id="sb_xmin" type="range" step="0.01"><input id="sb_xmin_n" type="number" step="0.01" style="width:62px;">
-          <div style="font-size:11px;">Xmax</div><input id="sb_xmax" type="range" step="0.01"><input id="sb_xmax_n" type="number" step="0.01" style="width:62px;">
-          <div style="font-size:11px;">Ymin</div><input id="sb_ymin" type="range" step="0.01"><input id="sb_ymin_n" type="number" step="0.01" style="width:62px;">
-          <div style="font-size:11px;">Ymax</div><input id="sb_ymax" type="range" step="0.01"><input id="sb_ymax_n" type="number" step="0.01" style="width:62px;">
-          <div style="font-size:11px;">Zmin</div><input id="sb_zmin" type="range" step="0.01"><input id="sb_zmin_n" type="number" step="0.01" style="width:62px;">
-          <div style="font-size:11px;">Zmax</div><input id="sb_zmax" type="range" step="0.01"><input id="sb_zmax_n" type="number" step="0.01" style="width:62px;">
-        </div>
-      </div>
-    </div>
-    <div style="padding:10px 12px; display:flex; gap:8px; flex-wrap:wrap; border-bottom:1px solid rgba(0,0,0,0.06); align-items:center;">
-      <div style="font-size:12px; font-weight:600; width:100%;">Osnove / etaže</div>
-      <select id="ifcStoreySelect" style="flex:1; min-width:180px; border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">
-        <option value="">— učitavam etaže… —</option>
-      </select>
-      <button type="button" id="ifcStoreyIsolate" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">Prikaži samo</button>
-      <button type="button" id="ifcStoreyReset" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">Prikaži sve</button>
-    </div>
-    <div style="padding:10px 12px; display:flex; gap:8px; flex-wrap:wrap; border-bottom:1px solid rgba(0,0,0,0.06);">
-      <button type="button" id="ifcCopyRef" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">Kopiraj referencu</button>
-      <button type="button" id="ifcCopyDims" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">Kopiraj dimenzije</button>
-      <button type="button" id="ifcCopyMeasure" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">Kopiraj merenje</button>
-      <span id="ifcMsg" style="font-size:12px; color:#6b7280; align-self:center;"></span>
-    </div>
-    <div style="padding:10px 12px; border-bottom:1px solid rgba(0,0,0,0.06);">
-      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
-        <div style="font-size:12px; font-weight:600;">Clash detection (v1)</div>
-        <div style="display:flex; gap:8px; align-items:center;">
-          <button type="button" id="ifcClashToggle" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">Clash: OFF</button>
-          <button type="button" id="ifcClashRun" style="border:1px solid rgba(0,0,0,0.12); background:#111827; color:white; padding:6px 10px; border-radius:10px; font-size:12px; display:none;">Run</button>
-          <button type="button" id="ifcClashClear" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px; display:none;">Clear</button>
-        </div>
-      </div>
-      <div id="ifcClashControls" style="margin-top:8px; display:none; gap:8px; flex-wrap:wrap;">
-        <div style="display:flex; gap:8px; width:100%;">
-          <select id="ifcClashModelA" style="flex:1; border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;"></select>
-          <select id="ifcClashModelB" style="flex:1; border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;"></select>
-        </div>
-        <div style="display:flex; gap:8px; width:100%; align-items:center;">
-          <select id="ifcClashMode" style="width:120px; border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">
-            <option value="hard">Hard</option>
-            <option value="soft">Soft</option>
-          </select>
-          <div style="display:flex; align-items:center; gap:6px; flex:1;">
-            <span style="font-size:11px; color:#6b7280; min-width:90px;">Soft (mm)</span>
-            <input id="ifcClashSoftMm" type="number" value="50" min="1" step="1" style="width:110px; border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">
-            <span style="font-size:11px; color:#6b7280;">AABB</span>
-          </div>
-        </div>
-        <div style="font-size:11px; color:#6b7280; width:100%;">
-          v1 radi AABB preklapanje (brzo). Može imati false-positive; služi za prvi pregled konflikata.
-        </div>
-        <div id="ifcClashList" style="width:100%; max-height:220px; overflow:auto; border:1px solid rgba(0,0,0,0.06); border-radius:10px; background:#fff;"></div>
-      </div>
-    </div>
-    <div style="padding:10px 12px; max-height:58vh; overflow:auto;">
-      <div style="font-size:12px; color:#6b7280; margin-bottom:6px;">Klikni na element da dobiješ koordinate i properties.</div>
+
+      <details class="ifc-acc ifc-section" open>
+        <summary>Pick / Info <span style="color:#6b7280; font-weight:400;">›</span></summary>
+        <div class="ifc-acc-content">
+          <div style="font-size:12px; color:#6b7280; margin-bottom:6px;">Pick ON → klikni element</div>
       <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
         <div style="font-weight:600; font-size:12px;">Gabarit elementa (XYZ)</div>
         <span class="text-muted" style="font-size:11px;">XYZ u metrima</span>
@@ -176,6 +128,77 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
       </div>
       <div style="margin-top:10px; font-weight:600; font-size:12px;">Properties</div>
       <pre id="ifcProps" style="margin:6px 0 0; font-size:11px; line-height:1.35; background:#0b1020; color:#e5e7eb; padding:10px; border-radius:10px; overflow:auto; max-height:42vh;">—</pre>
+        </div>
+      </details>
+
+      <details class="ifc-acc ifc-section">
+        <summary>Section / Box <span style="color:#6b7280; font-weight:400;">›</span></summary>
+        <div class="ifc-acc-content">
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <button type="button" id="ifcSectionBoxToggle" style="border:1px solid rgba(0,0,0,0.12); background:white; color:#111827; padding:6px 10px; border-radius:10px; font-size:12px;">Box: OFF</button>
+            <button type="button" id="ifcSectionBoxReset" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">Reset box</button>
+            <div style="font-size:11px; color:#6b7280;">Granice kutije (m)</div>
+          </div>
+          <div id="ifcSectionBoxControls" style="margin-top:8px; display:none; gap:8px; flex-wrap:wrap;">
+            <div style="display:grid; grid-template-columns:56px 1fr 62px; gap:6px; align-items:center; width:100%;">
+              <div style="font-size:11px;">Xmin</div><input id="sb_xmin" type="range" step="0.01"><input id="sb_xmin_n" type="number" step="0.01" style="width:62px;">
+              <div style="font-size:11px;">Xmax</div><input id="sb_xmax" type="range" step="0.01"><input id="sb_xmax_n" type="number" step="0.01" style="width:62px;">
+              <div style="font-size:11px;">Ymin</div><input id="sb_ymin" type="range" step="0.01"><input id="sb_ymin_n" type="number" step="0.01" style="width:62px;">
+              <div style="font-size:11px;">Ymax</div><input id="sb_ymax" type="range" step="0.01"><input id="sb_ymax_n" type="number" step="0.01" style="width:62px;">
+              <div style="font-size:11px;">Zmin</div><input id="sb_zmin" type="range" step="0.01"><input id="sb_zmin_n" type="number" step="0.01" style="width:62px;">
+              <div style="font-size:11px;">Zmax</div><input id="sb_zmax" type="range" step="0.01"><input id="sb_zmax_n" type="number" step="0.01" style="width:62px;">
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <details class="ifc-acc ifc-section">
+        <summary>Etaže <span style="color:#6b7280; font-weight:400;">›</span></summary>
+        <div class="ifc-acc-content">
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <select id="ifcStoreySelect" style="flex:1; min-width:180px; border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">
+              <option value="">— učitavam etaže… —</option>
+            </select>
+            <button type="button" id="ifcStoreyIsolate" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">Prikaži</button>
+            <button type="button" id="ifcStoreyReset" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">Sve</button>
+          </div>
+        </div>
+      </details>
+
+      <details class="ifc-acc ifc-section">
+        <summary>Clash (v1) <span style="color:#6b7280; font-weight:400;">›</span></summary>
+        <div class="ifc-acc-content">
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:8px;">
+            <button type="button" id="ifcClashToggle" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">Clash: OFF</button>
+            <button type="button" id="ifcClashRun" style="border:1px solid rgba(0,0,0,0.12); background:#111827; color:white; padding:6px 10px; border-radius:10px; font-size:12px; display:none;">Run</button>
+            <button type="button" id="ifcClashClear" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px; display:none;">Clear</button>
+          </div>
+          <div id="ifcClashControls" style="display:none; gap:8px; flex-wrap:wrap;">
+            <div style="display:flex; gap:8px; width:100%;">
+              <select id="ifcClashModelA" style="flex:1; border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;"></select>
+              <select id="ifcClashModelB" style="flex:1; border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;"></select>
+            </div>
+            <div style="display:flex; gap:8px; width:100%; align-items:center;">
+              <select id="ifcClashMode" style="width:120px; border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">
+                <option value="hard">Hard</option>
+                <option value="soft">Soft</option>
+              </select>
+              <div style="display:flex; align-items:center; gap:6px; flex:1;">
+                <span style="font-size:11px; color:#6b7280; min-width:72px;">Soft mm</span>
+                <input id="ifcClashSoftMm" type="number" value="50" min="1" step="1" style="width:110px; border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">
+              </div>
+            </div>
+            <div style="font-size:11px; color:#6b7280; width:100%;">AABB pregled (može false-positive).</div>
+            <div id="ifcClashList" style="width:100%; max-height:220px; overflow:auto; border:1px solid rgba(0,0,0,0.06); border-radius:10px; background:#fff;"></div>
+          </div>
+        </div>
+      </details>
+
+      <div style="padding:10px 12px; display:flex; gap:8px; flex-wrap:wrap; border-top:1px solid rgba(0,0,0,0.06);">
+        <button type="button" id="ifcCopyRef" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">Kopiraj ref</button>
+        <button type="button" id="ifcCopyDims" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">Kopiraj XYZ</button>
+        <button type="button" id="ifcCopyMeasure" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">Kopiraj merenje</button>
+      </div>
     </div>
   `;
   document.body.appendChild(ui);
@@ -1449,6 +1472,36 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
     measureAxis = (v === 'x' || v === 'y' || v === 'z') ? v : '3d';
     updateMeasureBox();
   });
+
+  // Collapse + resize sidebar
+  document.getElementById('ifcCollapseToggle')?.addEventListener('click', () => {
+    ui.classList.toggle('ifc-collapsed');
+  });
+  (function initResizer() {
+    const resizer = document.getElementById('ifcResizer');
+    if (!resizer) return;
+    let dragging = false;
+    let startX = 0;
+    let startW = 0;
+    const onMove = (e) => {
+      if (!dragging) return;
+      const dx = (e.clientX - startX);
+      const w = Math.max(260, Math.min(520, startW - dx));
+      ui.style.width = `${w}px`;
+    };
+    const onUp = () => {
+      dragging = false;
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+    };
+    resizer.addEventListener('mousedown', (e) => {
+      dragging = true;
+      startX = e.clientX;
+      startW = ui.getBoundingClientRect().width;
+      document.addEventListener('mousemove', onMove);
+      document.addEventListener('mouseup', onUp);
+    });
+  })();
 
   document.getElementById('ifcHidePicked')?.addEventListener('click', async () => {
     await hidePickedElement();
