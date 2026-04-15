@@ -224,6 +224,12 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
                 <input id="ifcClashSoftMm" type="number" value="50" min="1" step="1" style="width:110px; border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">
               </div>
             </div>
+            <div style="display:flex; gap:8px; width:100%; align-items:center;">
+              <div style="display:flex; align-items:center; gap:6px; flex:1;">
+                <span style="font-size:11px; color:#6b7280; min-width:72px;">Group mm</span>
+                <input id="ifcClashGroupTolMm" type="number" value="300" min="1" step="10" style="width:110px; border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">
+              </div>
+            </div>
             <div style="font-size:11px; color:#6b7280; width:100%;">AABB pregled (može false-positive).</div>
             <div id="ifcClashList" style="width:100%; max-height:220px; overflow:auto; border:1px solid rgba(0,0,0,0.06); border-radius:10px; background:#fff;"></div>
           </div>
@@ -693,6 +699,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
     running: false,
     markers: [],
     results: [],
+    grouped: [],
     aabbCache: new WeakMap(), // model -> Map(expressId -> THREE.Box3)
     listEl: null,
   };
@@ -1308,17 +1315,19 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
   }
 
   function clashReportRows() {
-    return (clashState.results || []).map((r, idx) => ({
-      index: idx + 1,
-      modelA: r.modelA?.userData?.__ifcUrl || '',
-      modelB: r.modelB?.userData?.__ifcUrl || '',
-      aExpressId: r.aId,
-      bExpressId: r.bId,
-      x: r.point?.x ?? null,
-      y: r.point?.y ?? null,
-      z: r.point?.z ?? null,
-      mode: r.softMm ? 'soft' : 'hard',
-      softMm: r.softMm ?? null,
+    // Grouped report (aExpressId + location tolerance)
+    return (clashState.grouped || []).map((g, idx) => ({
+      groupIndex: idx + 1,
+      modelA: g.modelA?.userData?.__ifcUrl || '',
+      modelB: g.modelB?.userData?.__ifcUrl || '',
+      aExpressId: g.aId,
+      bCount: g.bIds.length,
+      bExpressIds: g.bIds.join('|'),
+      x: g.center?.x ?? null,
+      y: g.center?.y ?? null,
+      z: g.center?.z ?? null,
+      mode: g.softMm ? 'soft' : 'hard',
+      softMm: g.softMm ?? null,
     }));
   }
 
@@ -1359,6 +1368,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
     }
     clashState.markers = [];
     clashState.results = [];
+    clashState.grouped = [];
     const list = clashState.listEl || document.getElementById('ifcClashList');
     if (list) list.innerHTML = '';
     // remove any previous clash highlight subsets
@@ -1423,6 +1433,61 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
     return inter.getCenter(new THREE.Vector3());
   }
 
+  function distance(a, b) {
+    if (!a || !b) return Infinity;
+    const dx = a.x - b.x;
+    const dy = a.y - b.y;
+    const dz = a.z - b.z;
+    return Math.sqrt(dx * dx + dy * dy + dz * dz);
+  }
+
+  function groupClashResults(results, tolM) {
+    const tol = Math.max(0, Number(tolM || 0));
+    const byA = new Map();
+    for (const r of results || []) {
+      if (!r || typeof r.aId !== 'number' || !r.point) continue;
+      const arr = byA.get(r.aId) || [];
+      arr.push(r);
+      byA.set(r.aId, arr);
+    }
+
+    const grouped = [];
+    for (const [aId, items] of byA.entries()) {
+      const clusters = [];
+      for (const it of items) {
+        let assigned = false;
+        if (tol > 0) {
+          for (const c of clusters) {
+            if (distance(c.center, it.point) <= tol) {
+              c.items.push(it);
+              const n = c.items.length;
+              c.center.lerp(it.point, 1 / n);
+              assigned = true;
+              break;
+            }
+          }
+        }
+        if (!assigned) clusters.push({ center: it.point.clone(), items: [it] });
+      }
+
+      for (const c of clusters) {
+        const bIds = Array.from(new Set(c.items.map(x => x.bId).filter(Boolean)));
+        grouped.push({
+          modelA: c.items[0].modelA,
+          modelB: c.items[0].modelB,
+          aId,
+          center: c.center,
+          items: c.items,
+          bIds,
+          softMm: c.items[0].softMm ?? null,
+        });
+      }
+    }
+
+    grouped.sort((g1, g2) => (g1.aId - g2.aId) || (g2.items.length - g1.items.length));
+    return grouped;
+  }
+
   async function getCandidateIdsForModel(ifcModel) {
     // v1: limited set of common clash-relevant types
     const types = [
@@ -1452,17 +1517,19 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
   function renderClashList() {
     const list = clashState.listEl || document.getElementById('ifcClashList');
     if (!list) return;
-    if (!clashState.results.length) {
+    if (!clashState.grouped?.length) {
       list.innerHTML = `<div style="padding:10px; font-size:12px; color:#6b7280;">Nema konflikata (u v1 AABB proveri).</div>`;
       return;
     }
-    list.innerHTML = clashState.results.slice(0, 200).map((r, idx) => {
-      const mm = r.softMm ? ` · d≈${r.softMm}mm` : '';
+    list.innerHTML = clashState.grouped.slice(0, 200).map((g, idx) => {
+      const mm = g.softMm ? ` · soft≈${g.softMm}mm` : '';
+      const p = g.center;
+      const loc = p ? ` @ ${p.x.toFixed(2)}, ${p.y.toFixed(2)}, ${p.z.toFixed(2)}` : '';
       return `
         <button type="button" data-idx="${idx}"
           style="width:100%; text-align:left; border:0; border-bottom:1px solid rgba(0,0,0,0.06); background:white; padding:8px 10px; font-size:12px; cursor:pointer;">
-          <div style="font-weight:600;">Clash #${idx + 1}${mm}</div>
-          <div style="color:#6b7280;">A#${r.aId} ↔ B#${r.bId}</div>
+          <div style="font-weight:600;">Grupa #${idx + 1}${mm}</div>
+          <div style="color:#6b7280;">A#${g.aId} · B×${g.bIds.length}${loc}</div>
         </button>
       `;
     }).join('');
@@ -1470,18 +1537,19 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
     list.querySelectorAll('button[data-idx]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const i = Number(btn.getAttribute('data-idx'));
-        const r = clashState.results[i];
-        if (!r) return;
+        const g = clashState.grouped[i];
+        if (!g) return;
         // focus
-        if (r.point) focusAtPoint(r.point);
-        // highlight both
+        if (g.center) focusAtPoint(g.center);
+        // highlight A + B group (bounded)
         try {
-          r.modelA.createSubset({ scene, ids: [r.aId], removePrevious: true, material: clashMatA, customID: 'clash_a' });
+          g.modelA.createSubset({ scene, ids: [g.aId], removePrevious: true, material: clashMatA, customID: 'clash_a' });
         } catch (e) {}
         try {
-          r.modelB.createSubset({ scene, ids: [r.bId], removePrevious: true, material: clashMatB, customID: 'clash_b' });
+          const ids = g.bIds.slice(0, 80);
+          g.modelB.createSubset({ scene, ids, removePrevious: true, material: clashMatB, customID: 'clash_b' });
         } catch (e) {}
-        setMsg(`Clash #${i + 1} fokus`);
+        setMsg(`Grupa #${i + 1} fokus`);
         setTimeout(() => setMsg(''), 900);
       });
     });
@@ -1756,8 +1824,11 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
       }
 
       clashState.results = results;
+      const groupTolMmEl = document.getElementById('ifcClashGroupTolMm');
+      const groupTolMm = Math.max(1, Number(groupTolMmEl?.value || 300));
+      clashState.grouped = groupClashResults(results, groupTolMm / 1000.0);
       renderClashList();
-      setMsg(`Clash: gotovo · ${results.length} konflikata`);
+      setMsg(`Clash: gotovo · ${clashState.grouped.length} grupa (${results.length} parova)`);
       setTimeout(() => setMsg(''), 1400);
     } catch (e) {
       setMsg(`Clash error: ${e?.message || e}`);
