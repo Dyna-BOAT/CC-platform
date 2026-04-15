@@ -1,7 +1,19 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { IFCLoader } from 'web-ifc-three/IFCLoader.js';
-import { IFCWINDOW } from 'web-ifc';
+import {
+  IFCWINDOW,
+  IFCWALL,
+  IFCWALLSTANDARDCASE,
+  IFCSLAB,
+  IFCBEAM,
+  IFCCOLUMN,
+  IFCPIPESEGMENT,
+  IFCDUCTSEGMENT,
+  IFCCABLECARRIERSEGMENT,
+  IFCFLOWFITTING,
+  IFCFLOWSEGMENT
+} from 'web-ifc';
 
 function fitCameraToObject(camera, controls, object, offset = 1.25) {
   const box = new THREE.Box3().setFromObject(object);
@@ -103,6 +115,37 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
       <button type="button" id="ifcCopyDims" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">Kopiraj dimenzije</button>
       <button type="button" id="ifcCopyMeasure" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">Kopiraj merenje</button>
       <span id="ifcMsg" style="font-size:12px; color:#6b7280; align-self:center;"></span>
+    </div>
+    <div style="padding:10px 12px; border-bottom:1px solid rgba(0,0,0,0.06);">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+        <div style="font-size:12px; font-weight:600;">Clash detection (v1)</div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <button type="button" id="ifcClashToggle" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">Clash: OFF</button>
+          <button type="button" id="ifcClashRun" style="border:1px solid rgba(0,0,0,0.12); background:#111827; color:white; padding:6px 10px; border-radius:10px; font-size:12px; display:none;">Run</button>
+          <button type="button" id="ifcClashClear" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px; display:none;">Clear</button>
+        </div>
+      </div>
+      <div id="ifcClashControls" style="margin-top:8px; display:none; gap:8px; flex-wrap:wrap;">
+        <div style="display:flex; gap:8px; width:100%;">
+          <select id="ifcClashModelA" style="flex:1; border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;"></select>
+          <select id="ifcClashModelB" style="flex:1; border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;"></select>
+        </div>
+        <div style="display:flex; gap:8px; width:100%; align-items:center;">
+          <select id="ifcClashMode" style="width:120px; border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">
+            <option value="hard">Hard</option>
+            <option value="soft">Soft</option>
+          </select>
+          <div style="display:flex; align-items:center; gap:6px; flex:1;">
+            <span style="font-size:11px; color:#6b7280; min-width:90px;">Soft (mm)</span>
+            <input id="ifcClashSoftMm" type="number" value="50" min="1" step="1" style="width:110px; border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">
+            <span style="font-size:11px; color:#6b7280;">AABB</span>
+          </div>
+        </div>
+        <div style="font-size:11px; color:#6b7280; width:100%;">
+          v1 radi AABB preklapanje (brzo). Može imati false-positive; služi za prvi pregled konflikata.
+        </div>
+        <div id="ifcClashList" style="width:100%; max-height:220px; overflow:auto; border:1px solid rgba(0,0,0,0.06); border-radius:10px; background:#fff;"></div>
+      </div>
     </div>
     <div style="padding:10px 12px; max-height:58vh; overflow:auto;">
       <div style="font-size:12px; color:#6b7280; margin-bottom:6px;">Klikni na element da dobiješ koordinate i properties.</div>
@@ -505,6 +548,8 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
     polygonOffsetUnits: -1,
   });
   const dimMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.0 });
+  const clashMatA = new THREE.MeshBasicMaterial({ color: 0xff4d4f, transparent: true, opacity: 0.35, depthTest: true });
+  const clashMatB = new THREE.MeshBasicMaterial({ color: 0x1677ff, transparent: true, opacity: 0.35, depthTest: true });
   const windowVisMat = new THREE.MeshBasicMaterial({
     color: 0x38bdf8,
     transparent: true,
@@ -517,6 +562,14 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
   let pickSeq = 0;
   let windowsVisible = true;
   const windowsCustomId = 'windows_vis';
+  let clashEnabled = false;
+  const clashState = {
+    running: false,
+    markers: [],
+    results: [],
+    aabbCache: new WeakMap(), // model -> Map(expressId -> THREE.Box3)
+    listEl: null,
+  };
 
   // Measurement tool (2 points)
   let measureEnabled = false;
@@ -1078,6 +1131,180 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
     if (el) el.textContent = text || '';
   }
 
+  function labelForModel(m, idx) {
+    const url = m?.userData?.__ifcUrl || '';
+    const short = url ? String(url).split('/').slice(-1)[0] : `Model ${idx + 1}`;
+    return `${idx + 1}: ${short}`;
+  }
+
+  function ensureClashUI() {
+    clashState.listEl = document.getElementById('ifcClashList');
+    const selA = document.getElementById('ifcClashModelA');
+    const selB = document.getElementById('ifcClashModelB');
+    if (!selA || !selB) return;
+    selA.innerHTML = '';
+    selB.innerHTML = '';
+    ifcModels.forEach((m, i) => {
+      const label = labelForModel(m, i);
+      selA.appendChild(new Option(label, String(i)));
+      selB.appendChild(new Option(label, String(i)));
+    });
+    if (ifcModels.length >= 2) selB.value = '1';
+  }
+
+  function setClashEnabled(on) {
+    clashEnabled = !!on;
+    const btn = document.getElementById('ifcClashToggle');
+    const controlsEl = document.getElementById('ifcClashControls');
+    const runBtn = document.getElementById('ifcClashRun');
+    const clearBtn = document.getElementById('ifcClashClear');
+    if (btn) btn.textContent = clashEnabled ? 'Clash: ON' : 'Clash: OFF';
+    if (btn) btn.style.background = clashEnabled ? '#111827' : 'white';
+    if (btn) btn.style.color = clashEnabled ? 'white' : '#111827';
+    if (controlsEl) controlsEl.style.display = clashEnabled ? 'flex' : 'none';
+    if (runBtn) runBtn.style.display = clashEnabled ? 'inline-block' : 'none';
+    if (clearBtn) clearBtn.style.display = clashEnabled ? 'inline-block' : 'none';
+    if (clashEnabled) ensureClashUI();
+  }
+
+  function clearClashMarkers() {
+    for (const m of clashState.markers) {
+      try {
+        scene.remove(m);
+        m.geometry?.dispose?.();
+        m.material?.dispose?.();
+      } catch (e) {}
+    }
+    clashState.markers = [];
+    clashState.results = [];
+    const list = clashState.listEl || document.getElementById('ifcClashList');
+    if (list) list.innerHTML = '';
+    // remove any previous clash highlight subsets
+    for (const mod of ifcModels) {
+      try { mod.removeSubset(clashMatA, 'clash_a'); } catch (e) {}
+      try { mod.removeSubset(clashMatB, 'clash_b'); } catch (e) {}
+    }
+  }
+
+  function createClashMarker(point) {
+    const geom = new THREE.SphereGeometry(0.06, 12, 12);
+    const mat = new THREE.MeshBasicMaterial({ color: 0xff4d4f });
+    const mesh = new THREE.Mesh(geom, mat);
+    mesh.position.copy(point);
+    mesh.renderOrder = 9999;
+    scene.add(mesh);
+    clashState.markers.push(mesh);
+    return mesh;
+  }
+
+  function getAabbCacheForModel(ifcModel) {
+    let m = clashState.aabbCache.get(ifcModel);
+    if (!m) {
+      m = new Map();
+      clashState.aabbCache.set(ifcModel, m);
+    }
+    return m;
+  }
+
+  async function computeElementAABB(ifcModel, expressId) {
+    const cache = getAabbCacheForModel(ifcModel);
+    if (cache.has(expressId)) return cache.get(expressId);
+    try {
+      const tmpId = `aabb_${expressId}_${Math.random().toString(16).slice(2)}`;
+      const subset = ifcModel.createSubset({
+        scene,
+        ids: [expressId],
+        material: dimMat,
+        customID: tmpId
+      });
+      const box = new THREE.Box3().setFromObject(subset);
+      try { ifcModel.removeSubset(dimMat, tmpId); } catch (e) {}
+      if (!box || !Number.isFinite(box.min.x)) return null;
+      cache.set(expressId, box);
+      return box;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function inflateBox(box, delta) {
+    if (!box) return null;
+    const b = box.clone();
+    b.min.addScalar(-delta);
+    b.max.addScalar(delta);
+    return b;
+  }
+
+  function intersectionCenter(a, b) {
+    const inter = a.clone().intersect(b);
+    if (inter.isEmpty()) return null;
+    return inter.getCenter(new THREE.Vector3());
+  }
+
+  async function getCandidateIdsForModel(ifcModel) {
+    // v1: limited set of common clash-relevant types
+    const types = [
+      IFCWALL,
+      IFCWALLSTANDARDCASE,
+      IFCSLAB,
+      IFCBEAM,
+      IFCCOLUMN,
+      IFCPIPESEGMENT,
+      IFCDUCTSEGMENT,
+      IFCCABLECARRIERSEGMENT,
+      IFCFLOWFITTING,
+      IFCFLOWSEGMENT,
+      IFCWINDOW
+    ];
+    const out = [];
+    for (const t of types) {
+      try {
+        const ids = await ifcModel.getAllItemsOfType(t, false);
+        if (Array.isArray(ids) && ids.length) out.push(...ids);
+      } catch (e) {}
+    }
+    // Unique + positive
+    return Array.from(new Set(out)).filter((n) => typeof n === 'number' && n > 0);
+  }
+
+  function renderClashList() {
+    const list = clashState.listEl || document.getElementById('ifcClashList');
+    if (!list) return;
+    if (!clashState.results.length) {
+      list.innerHTML = `<div style="padding:10px; font-size:12px; color:#6b7280;">Nema konflikata (u v1 AABB proveri).</div>`;
+      return;
+    }
+    list.innerHTML = clashState.results.slice(0, 200).map((r, idx) => {
+      const mm = r.softMm ? ` · d≈${r.softMm}mm` : '';
+      return `
+        <button type="button" data-idx="${idx}"
+          style="width:100%; text-align:left; border:0; border-bottom:1px solid rgba(0,0,0,0.06); background:white; padding:8px 10px; font-size:12px; cursor:pointer;">
+          <div style="font-weight:600;">Clash #${idx + 1}${mm}</div>
+          <div style="color:#6b7280;">A#${r.aId} ↔ B#${r.bId}</div>
+        </button>
+      `;
+    }).join('');
+
+    list.querySelectorAll('button[data-idx]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const i = Number(btn.getAttribute('data-idx'));
+        const r = clashState.results[i];
+        if (!r) return;
+        // focus
+        if (r.point) focusAtPoint(r.point);
+        // highlight both
+        try {
+          r.modelA.createSubset({ scene, ids: [r.aId], removePrevious: true, material: clashMatA, customID: 'clash_a' });
+        } catch (e) {}
+        try {
+          r.modelB.createSubset({ scene, ids: [r.bId], removePrevious: true, material: clashMatB, customID: 'clash_b' });
+        } catch (e) {}
+        setMsg(`Clash #${i + 1} fokus`);
+        setTimeout(() => setMsg(''), 900);
+      });
+    });
+  }
+
   async function applyWindowsVisibilityOverlay() {
     if (!windowsVisible) {
       // remove overlays
@@ -1229,6 +1456,102 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
 
   document.getElementById('ifcHidePickedInline')?.addEventListener('click', async () => {
     await hidePickedElement();
+  });
+
+  document.getElementById('ifcClashToggle')?.addEventListener('click', () => setClashEnabled(!clashEnabled));
+  document.getElementById('ifcClashClear')?.addEventListener('click', () => {
+    clearClashMarkers();
+    setMsg('Clash cleared');
+    setTimeout(() => setMsg(''), 800);
+  });
+  document.getElementById('ifcClashRun')?.addEventListener('click', async () => {
+    if (clashState.running) return;
+    if (ifcModels.length < 2) {
+      setMsg('Clash: potrebno je 2+ IFC modela');
+      setTimeout(() => setMsg(''), 1200);
+      return;
+    }
+    const selA = document.getElementById('ifcClashModelA');
+    const selB = document.getElementById('ifcClashModelB');
+    const modeEl = document.getElementById('ifcClashMode');
+    const softMmEl = document.getElementById('ifcClashSoftMm');
+    const ia = Number(selA?.value ?? 0);
+    const ib = Number(selB?.value ?? 1);
+    if (ia === ib) {
+      setMsg('Clash: izaberi 2 različita modela');
+      setTimeout(() => setMsg(''), 1200);
+      return;
+    }
+    const modelA = ifcModels[ia];
+    const modelB = ifcModels[ib];
+    const mode = String(modeEl?.value || 'hard');
+    const softMm = Math.max(1, Number(softMmEl?.value || 50));
+    const softDeltaM = softMm / 1000.0;
+
+    clearClashMarkers();
+    clashState.running = true;
+    setMsg('Clash: priprema…');
+
+    try {
+      const idsA = await getCandidateIdsForModel(modelA);
+      const idsB = await getCandidateIdsForModel(modelB);
+      const maxPerModel = 800; // v1 safety limit
+      const listA = idsA.slice(0, maxPerModel);
+      const listB = idsB.slice(0, maxPerModel);
+      if (idsA.length > maxPerModel || idsB.length > maxPerModel) {
+        setMsg(`Clash v1: limit ${maxPerModel}/model (A=${idsA.length}, B=${idsB.length})`);
+      } else {
+        setMsg(`Clash: A=${listA.length}, B=${listB.length}…`);
+      }
+
+      // Precompute AABBs for B (cache) to speed comparisons
+      const boxesB = [];
+      for (let i = 0; i < listB.length; i++) {
+        if (i % 40 === 0) setMsg(`Clash: priprema B ${i + 1}/${listB.length}`);
+        const b = await computeElementAABB(modelB, listB[i]);
+        if (b) boxesB.push({ id: listB[i], box: b });
+      }
+
+      const results = [];
+      for (let i = 0; i < listA.length; i++) {
+        if (i % 25 === 0) setMsg(`Clash: sken A ${i + 1}/${listA.length} · found ${results.length}`);
+        const aId = listA[i];
+        const aBox0 = await computeElementAABB(modelA, aId);
+        if (!aBox0) continue;
+        const aBox = (mode === 'soft') ? inflateBox(aBox0, softDeltaM) : aBox0;
+
+        for (const bb of boxesB) {
+          const bBox0 = bb.box;
+          const bBox = (mode === 'soft') ? inflateBox(bBox0, softDeltaM) : bBox0;
+          if (!aBox.intersectsBox(bBox)) continue;
+          // Marker at intersection center (AABB-based)
+          const c = intersectionCenter(aBox0, bBox0) || aBox0.getCenter(new THREE.Vector3()).lerp(bBox0.getCenter(new THREE.Vector3()), 0.5);
+          const marker = createClashMarker(c);
+          results.push({
+            modelA,
+            modelB,
+            aId,
+            bId: bb.id,
+            point: c,
+            marker,
+            softMm: (mode === 'soft') ? softMm : null
+          });
+          // keep v1 bounded
+          if (results.length >= 250) break;
+        }
+        if (results.length >= 250) break;
+      }
+
+      clashState.results = results;
+      renderClashList();
+      setMsg(`Clash: gotovo · ${results.length} konflikata`);
+      setTimeout(() => setMsg(''), 1400);
+    } catch (e) {
+      setMsg(`Clash error: ${e?.message || e}`);
+      setTimeout(() => setMsg(''), 2400);
+    } finally {
+      clashState.running = false;
+    }
   });
 
   storeyIsolateBtn?.addEventListener('click', () => {
@@ -1499,6 +1822,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
   try { await initStoreyList(); } catch (e) {}
   try { initSectionBoxFromModel(); } catch (e) {}
   try { await applyWindowsVisibilityOverlay(); } catch (e) {}
+  try { ensureClashUI(); } catch (e) {}
 
   function onResize() {
     const w = container.clientWidth || window.innerWidth;
