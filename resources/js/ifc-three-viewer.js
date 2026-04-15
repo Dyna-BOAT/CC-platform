@@ -148,7 +148,12 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
               <h5 class="modal-title mb-0">Detalji elementa</h5>
               <div id="ifcElementModalSub" class="small text-muted"></div>
             </div>
-            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            <div class="d-flex align-items-center gap-2">
+              <button type="button" id="ifcHidePicked" class="btn btn-sm btn-outline-danger" title="Sakrij element (do reset-a)">
+                ✕
+              </button>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
           </div>
           <div class="modal-body">
             <div id="ifcElementModalBody"></div>
@@ -279,6 +284,72 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
         }
       },
     ];
+  }
+
+  // Hide selected element support (until page reload/reset)
+  const hideState = new WeakMap(); // model -> { allIds: number[]|null, hidden: Set<number>, customID: string }
+  const visibleCustomId = 'visible_main';
+
+  function getHideStateForModel(m) {
+    let st = hideState.get(m);
+    if (!st) {
+      st = { allIds: null, hidden: new Set(), customID: visibleCustomId };
+      hideState.set(m, st);
+    }
+    return st;
+  }
+
+  function traverseAllNodes(node, out) {
+    if (!node || typeof node !== 'object') return;
+    const expressID = node.expressID ?? node.expressId ?? node.id ?? null;
+    if (typeof expressID === 'number' && Number.isFinite(expressID)) out.push(expressID);
+    const children = node.children || node.Children || [];
+    if (Array.isArray(children)) children.forEach((c) => traverseAllNodes(c, out));
+  }
+
+  async function ensureAllIds(ifcModel) {
+    const st = getHideStateForModel(ifcModel);
+    if (Array.isArray(st.allIds) && st.allIds.length) return st.allIds;
+    try {
+      const spatial = await ifcModel.getSpatialStructure();
+      const ids = [];
+      traverseAllNodes(spatial, ids);
+      // Remove duplicates + remove the spatial container IDs that aren't renderable (best-effort)
+      st.allIds = Array.from(new Set(ids)).filter((id) => typeof id === 'number' && id > 0);
+      return st.allIds;
+    } catch (e) {
+      // Fallback: can't compute; return null
+      st.allIds = [];
+      return st.allIds;
+    }
+  }
+
+  async function rebuildVisibleSubset(ifcModel) {
+    const st = getHideStateForModel(ifcModel);
+    const allIds = await ensureAllIds(ifcModel);
+    if (!allIds || allIds.length === 0) return;
+    const visibleIds = allIds.filter((id) => !st.hidden.has(id));
+    // When we use a visible subset, hide the original model mesh.
+    ifcModel.visible = false;
+    try {
+      ifcModel.createSubset({
+        scene,
+        ids: visibleIds,
+        removePrevious: true,
+        customID: st.customID,
+      });
+    } catch (e) {}
+  }
+
+  async function hidePickedElement() {
+    const ifcModel = lastPick?.ifcModel || ifcModels[0] || null;
+    const expressId = lastPick?.expressId ?? null;
+    if (!ifcModel || typeof expressId !== 'number' || !Number.isFinite(expressId)) return;
+    const st = getHideStateForModel(ifcModel);
+    st.hidden.add(expressId);
+    await rebuildVisibleSubset(ifcModel);
+    setMsg(`Sakriveno: #${expressId}`);
+    setTimeout(() => setMsg(''), 900);
   }
 
   const scene = new THREE.Scene();
@@ -1141,6 +1212,10 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
     const v = String(e?.target?.value || '3d').toLowerCase();
     measureAxis = (v === 'x' || v === 'y' || v === 'z') ? v : '3d';
     updateMeasureBox();
+  });
+
+  document.getElementById('ifcHidePicked')?.addEventListener('click', async () => {
+    await hidePickedElement();
   });
 
   storeyIsolateBtn?.addEventListener('click', () => {
