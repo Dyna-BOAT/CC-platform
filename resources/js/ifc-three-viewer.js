@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { IFCLoader } from 'web-ifc-three/IFCLoader.js';
+import { IFCWINDOW } from 'web-ifc';
 
 function fitCameraToObject(camera, controls, object, offset = 1.25) {
   const box = new THREE.Box3().setFromObject(object);
@@ -59,6 +60,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
         <button type="button" id="ifcSnapToggle" style="border:1px solid rgba(0,0,0,0.12); background:white; color:#111827; padding:6px 10px; border-radius:10px; font-size:12px;">Snap: OFF</button>
         <button type="button" id="ifcPanToggle" style="border:1px solid rgba(0,0,0,0.12); background:white; color:#111827; padding:6px 10px; border-radius:10px; font-size:12px;">Pan: OFF</button>
         <button type="button" id="ifcSectionToggle" style="border:1px solid rgba(0,0,0,0.12); background:white; color:#111827; padding:6px 10px; border-radius:10px; font-size:12px;">Section: OFF</button>
+        <button type="button" id="ifcWindowsToggle" style="border:1px solid rgba(0,0,0,0.12); background:#111827; color:white; padding:6px 10px; border-radius:10px; font-size:12px;">Prozori: ON</button>
       </div>
     </div>
     <div style="padding:10px 12px; display:flex; gap:8px; flex-wrap:wrap; border-bottom:1px solid rgba(0,0,0,0.06); align-items:center;">
@@ -426,10 +428,18 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
     polygonOffsetUnits: -1,
   });
   const dimMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.0 });
+  const windowVisMat = new THREE.MeshBasicMaterial({
+    color: 0x38bdf8,
+    transparent: true,
+    opacity: 0.35,
+    depthWrite: false,
+  });
   let pickEnabled = false;
   let lastPick = null; // { point, expressId, ifcType, model } point is in viewer coords (recentered)
   let highlightSubset = null;
   let pickSeq = 0;
+  let windowsVisible = true;
+  const windowsCustomId = 'windows_vis';
 
   // Measurement tool (2 points)
   let measureEnabled = false;
@@ -937,6 +947,33 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
     if (el) el.textContent = text || '';
   }
 
+  async function applyWindowsVisibilityOverlay() {
+    if (!windowsVisible) {
+      // remove overlays
+      for (const m of ifcModels) {
+        try { m.removeSubset(windowVisMat, windowsCustomId); } catch (e) {}
+      }
+      return;
+    }
+
+    // Create a translucent subset for IFCWINDOW to make windows readable without picking.
+    for (const m of ifcModels) {
+      try {
+        const ids = await m.getAllItemsOfType(IFCWINDOW, false);
+        if (!ids || ids.length === 0) continue;
+        m.createSubset({
+          scene,
+          ids,
+          removePrevious: true,
+          material: windowVisMat,
+          customID: windowsCustomId
+        });
+      } catch (e) {
+        // ignore for models without windows or if API differs
+      }
+    }
+  }
+
   function focusAtPoint(point) {
     if (!point) return;
     // Preserve camera offset relative to current target to avoid sudden jumps
@@ -978,6 +1015,16 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
   document.getElementById('ifcSnapToggle')?.addEventListener('click', () => setSnapEnabled(!snapEnabled));
   document.getElementById('ifcPanToggle')?.addEventListener('click', () => setPanEnabled(!panEnabled));
   document.getElementById('ifcSectionToggle')?.addEventListener('click', () => setSection(!sectionEnabled));
+  document.getElementById('ifcWindowsToggle')?.addEventListener('click', async () => {
+    windowsVisible = !windowsVisible;
+    const btn = document.getElementById('ifcWindowsToggle');
+    if (btn) btn.textContent = windowsVisible ? 'Prozori: ON' : 'Prozori: OFF';
+    if (btn) btn.style.background = windowsVisible ? '#111827' : 'white';
+    if (btn) btn.style.color = windowsVisible ? 'white' : '#111827';
+    await applyWindowsVisibilityOverlay();
+    setMsg(windowsVisible ? 'Prozori istaknuti' : 'Prozori normalno');
+    setTimeout(() => setMsg(''), 900);
+  });
   document.getElementById('ifcSectionBoxToggle')?.addEventListener('click', () => setSectionBoxEnabled(!sectionBoxEnabled));
   document.getElementById('ifcSectionBoxReset')?.addEventListener('click', () => {
     initSectionBoxFromModel();
@@ -1310,6 +1357,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
   // Build storey list once model is loaded
   try { await initStoreyList(); } catch (e) {}
   try { initSectionBoxFromModel(); } catch (e) {}
+  try { await applyWindowsVisibilityOverlay(); } catch (e) {}
 
   function onResize() {
     const w = container.clientWidth || window.innerWidth;
