@@ -196,31 +196,16 @@ class IfcModelController extends Controller
         }
 
         $disk = Storage::disk($model->storage_disk);
-        $fullPath = $disk->path($model->path);
-        $ext = strtolower(pathinfo($fullPath, PATHINFO_EXTENSION));
+        $ext = strtolower(pathinfo((string) $model->path, PATHINFO_EXTENSION));
+
+        $baseName = (string) (pathinfo((string) ($model->original_name ?: basename($model->path)), PATHINFO_FILENAME) ?: 'model');
+        $filename = $baseName . '.ifc';
 
         if ($ext === 'ifc') {
-            $filename = (string) (pathinfo((string) ($model->original_name ?: basename($model->path)), PATHINFO_FILENAME) ?: 'model') . '.ifc';
-            return $disk->response($model->path, $filename, [
-                'Content-Type' => 'application/octet-stream',
-                'Content-Disposition' => 'inline; filename="' . addslashes($filename) . '"',
-            ]);
-        }
-
-        if (in_array($ext, ['zip', 'ifczip'], true)) {
-            $entry = $this->findIfcEntryInZip($fullPath);
-            abort_unless(is_string($entry) && $entry !== '', 404, 'IFC fajl nije pronađen u ZIP/IFCZIP arhivi.');
-
-            $filename = (string) (pathinfo((string) ($model->original_name ?: basename($model->path)), PATHINFO_FILENAME) ?: 'model') . '.ifc';
-            return response()->stream(function () use ($fullPath, $entry) {
-                $zip = new ZipArchive();
-                $ok = $zip->open($fullPath);
-                if ($ok !== true) {
-                    return;
-                }
-                $stream = $zip->getStream($entry);
+            // Stream directly from the configured disk (works for local/S3/etc.)
+            return response()->stream(function () use ($disk, $model) {
+                $stream = $disk->readStream($model->path);
                 if (!is_resource($stream)) {
-                    $zip->close();
                     return;
                 }
                 while (!feof($stream)) {
@@ -228,11 +213,50 @@ class IfcModelController extends Controller
                     flush();
                 }
                 fclose($stream);
-                $zip->close();
             }, 200, [
                 'Content-Type' => 'application/octet-stream',
                 'Content-Disposition' => 'inline; filename="' . addslashes($filename) . '"',
             ]);
+        }
+
+        if (in_array($ext, ['zip', 'ifczip'], true)) {
+            // ZipArchive requires a real filesystem path. For non-local disks, download to temp first.
+            $tmp = tempnam(sys_get_temp_dir(), 'ifczip_');
+            abort_unless(is_string($tmp) && $tmp !== '', 500);
+            $tmpZip = $tmp . '.zip';
+            @rename($tmp, $tmpZip);
+
+            try {
+                $content = $disk->get($model->path);
+                file_put_contents($tmpZip, $content);
+
+                $entry = $this->findIfcEntryInZip($tmpZip);
+                abort_unless(is_string($entry) && $entry !== '', 404, 'IFC fajl nije pronađen u ZIP/IFCZIP arhivi.');
+
+                return response()->stream(function () use ($tmpZip, $entry) {
+                    $zip = new ZipArchive();
+                    $ok = $zip->open($tmpZip);
+                    if ($ok !== true) {
+                        return;
+                    }
+                    $stream = $zip->getStream($entry);
+                    if (!is_resource($stream)) {
+                        $zip->close();
+                        return;
+                    }
+                    while (!feof($stream)) {
+                        echo fread($stream, 1024 * 1024);
+                        flush();
+                    }
+                    fclose($stream);
+                    $zip->close();
+                }, 200, [
+                    'Content-Type' => 'application/octet-stream',
+                    'Content-Disposition' => 'inline; filename="' . addslashes($filename) . '"',
+                ]);
+            } finally {
+                try { @unlink($tmpZip); } catch (\Throwable $e) {}
+            }
         }
 
         abort(404);
