@@ -302,6 +302,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
             <button type="button" id="ifcStoreyIsolate" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">Prikaži</button>
             <button type="button" id="ifcStoreyReset" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">Sve</button>
           </div>
+          <div id="ifcModelWorstOffset" style="margin-top:10px; font-size:11px; color:#991b1b;"></div>
         </div>
       </details>
 
@@ -1463,6 +1464,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
     if (!wrap) return;
     wrap.innerHTML = '';
     const federationCenter = modelBox ? modelBox.getCenter(new THREE.Vector3()) : null;
+    let worst = null;
     ifcModels.forEach((m, idx) => {
       const url = m?.userData?.__ifcUrl || '';
       const box = new THREE.Box3().setFromObject(m);
@@ -1471,6 +1473,10 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
       const dx = federationCenter ? (center.x - federationCenter.x) : 0;
       const dy = federationCenter ? (center.y - federationCenter.y) : 0;
       const dz = federationCenter ? (center.z - federationCenter.z) : 0;
+      const offsetLen = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      if (!worst || offsetLen > worst.offsetLen) {
+        worst = { idx, offsetLen, name: labelForModel(m, idx), dx, dy, dz };
+      }
       const meta = getModelMetaByUrl(url);
       const row = document.createElement('div');
       row.style.cssText = 'border:1px solid rgba(0,0,0,0.06); border-radius:10px; background:#fff; padding:8px;';
@@ -1486,7 +1492,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
         <div style="font-size:11px; line-height:1.4;">
           center≈(${center.x.toFixed(2)}, ${center.y.toFixed(2)}, ${center.z.toFixed(2)})<br>
           size≈(${size.x.toFixed(2)}, ${size.y.toFixed(2)}, ${size.z.toFixed(2)})<br>
-          offset from federation≈(${dx.toFixed(2)}, ${dy.toFixed(2)}, ${dz.toFixed(2)})
+          offset from federation≈(${dx.toFixed(2)}, ${dy.toFixed(2)}, ${dz.toFixed(2)}) · |d|≈${offsetLen.toFixed(2)}
         </div>
       `;
       wrap.appendChild(row);
@@ -1510,6 +1516,12 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
       });
     });
     document.getElementById('ifcModelShowAll')?.addEventListener('click', () => isolateModel(null));
+    const worstEl = document.getElementById('ifcModelWorstOffset');
+    if (worstEl) {
+      worstEl.textContent = worst
+        ? `Najveće odstupanje: ${worst.name} · d≈${worst.offsetLen.toFixed(2)}m · Δ(${worst.dx.toFixed(2)}, ${worst.dy.toFixed(2)}, ${worst.dz.toFixed(2)})`
+        : '';
+    }
   }
 
   function ensureClashUI() {
