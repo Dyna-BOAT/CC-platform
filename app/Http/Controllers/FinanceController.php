@@ -101,6 +101,30 @@ class FinanceController extends Controller
             }
         }
 
+        // Fail-fast connectivity check (prevents nginx 504 when SQL Server is unreachable)
+        $connName = 'sqlsrv_finance';
+        $host = (string) (config("database.connections.$connName.host") ?? '');
+        $port = (string) (config("database.connections.$connName.port") ?? '1433');
+        $hostForTcp = $host;
+        if (str_contains($hostForTcp, '\\')) {
+            $hostForTcp = explode('\\', $hostForTcp, 2)[0];
+        }
+        $tcpOk = false;
+        $tcpError = null;
+        if ($hostForTcp !== '' && $port !== '') {
+            $errno = 0;
+            $errstr = '';
+            $fp = @stream_socket_client("tcp://{$hostForTcp}:{$port}", $errno, $errstr, 2);
+            if ($fp) {
+                $tcpOk = true;
+                fclose($fp);
+            } else {
+                $tcpError = trim($errstr) !== '' ? $errstr : ("connect failed (errno $errno)");
+            }
+        } else {
+            $tcpError = 'Missing host/port in config (DB_FIN_HOST/DB_FIN_PORT).';
+        }
+
         // SQL Server: prikaz svih stavki knjiženja za zavodni broj projekta
         $zavodniBroj = trim((string) ($project->zavodni_broj ?? ''));
 
@@ -108,6 +132,9 @@ class FinanceController extends Controller
         $debugKontoRows = collect();
         $debugKontoError = null;
         try {
+            if (!$tcpOk) {
+                throw new \RuntimeException('TCP probe failed: ' . $tcpError);
+            }
             $debugKontoRows = collect(
                 DB::connection('sqlsrv_finance')
                     ->table('fk_kp_konto')
@@ -172,7 +199,6 @@ class FinanceController extends Controller
             'ukupno_duguje'    => $relatedKonto->flatten()->sum('duguje'),
         ];
 
-        return response()->json(['ok' => true, 'message' => 'ping without db']);
-        // return view('finances.finansijskiPresek', compact('projectData', 'debugKontoRows', 'debugKontoError'));
+        return view('finances.finansijskiPresek', compact('projectData', 'debugKontoRows', 'debugKontoError'));
     }
 }
