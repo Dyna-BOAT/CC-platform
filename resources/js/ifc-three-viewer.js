@@ -17,6 +17,7 @@ import {
 
 function fitCameraToObject(camera, controls, object, offset = 1.25) {
   const box = new THREE.Box3().setFromObject(object);
+  if (box.isEmpty()) return;
   const size = box.getSize(new THREE.Vector3());
   const center = box.getCenter(new THREE.Vector3());
 
@@ -31,6 +32,23 @@ function fitCameraToObject(camera, controls, object, offset = 1.25) {
   camera.far = Math.max(5000, cameraZ * 20, maxDim * 50);
   camera.updateProjectionMatrix();
 
+  controls.target.copy(center);
+  controls.update();
+}
+
+function fitCameraToBox(camera, controls, box, offset = 1.35) {
+  if (!box || box.isEmpty()) return;
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  const maxDim = Math.max(size.x, size.y, size.z, 0.1);
+  const fov = (camera.fov * Math.PI) / 180;
+  let cameraZ = Math.abs((maxDim / 2) / Math.tan(fov / 2));
+  cameraZ *= offset;
+
+  camera.position.set(center.x, center.y + maxDim * 0.2, center.z + cameraZ);
+  camera.near = Math.max(0.01, maxDim / 100000);
+  camera.far = Math.max(5000, cameraZ * 20, maxDim * 50);
+  camera.updateProjectionMatrix();
   controls.target.copy(center);
   controls.update();
 }
@@ -1533,6 +1551,21 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
     }
   }
 
+  async function computeClashGroupBox(group) {
+    if (!group) return null;
+    const boxes = [];
+    const aBox = await computeElementAABB(group.modelA, group.aId);
+    if (aBox) boxes.push(aBox);
+    for (const id of (group.bIds || []).slice(0, 80)) {
+      const bBox = await computeElementAABB(group.modelB, id);
+      if (bBox) boxes.push(bBox);
+    }
+    if (!boxes.length) return null;
+    const merged = boxes[0].clone();
+    for (let i = 1; i < boxes.length; i++) merged.union(boxes[i]);
+    return merged;
+  }
+
   function inflateBox(box, delta) {
     if (!box) return null;
     const b = box.clone();
@@ -1653,9 +1686,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
         const i = Number(btn.getAttribute('data-idx'));
         const g = clashState.grouped[i];
         if (!g) return;
-        // focus
-        if (g.center) focusAtPoint(g.center);
-        // highlight A + B group (bounded)
+        // highlight A + B group first
         try {
           g.modelA.createSubset({ scene, ids: [g.aId], removePrevious: true, material: clashMatA, customID: 'clash_a' });
         } catch (e) {}
@@ -1663,6 +1694,13 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
           const ids = g.bIds.slice(0, 80);
           g.modelB.createSubset({ scene, ids, removePrevious: true, material: clashMatB, customID: 'clash_b' });
         } catch (e) {}
+        // focus on the actual clash element(s) bounds, fallback to center point
+        const clashBox = await computeClashGroupBox(g);
+        if (clashBox && !clashBox.isEmpty()) {
+          fitCameraToBox(camera, controls, clashBox);
+        } else if (g.center) {
+          focusAtPoint(g.center);
+        }
         setMsg(`Grupa #${i + 1} fokus`);
         setTimeout(() => setMsg(''), 900);
       });
