@@ -9,9 +9,32 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use ZipArchive;
 
 class IfcModelController extends Controller
 {
+    private function findIfcEntryInZip(string $zipFilePath): ?string
+    {
+        $zip = new ZipArchive();
+        $ok = $zip->open($zipFilePath);
+        if ($ok !== true) {
+            return null;
+        }
+
+        $entry = null;
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $stat = $zip->statIndex($i);
+            $name = is_array($stat) ? ($stat['name'] ?? null) : null;
+            if (!is_string($name) || $name === '') continue;
+            if (str_ends_with(strtolower($name), '.ifc')) {
+                $entry = $name;
+                break;
+            }
+        }
+        $zip->close();
+        return $entry;
+    }
+
     private function canViewIfc(Project $project): bool
     {
         $u = Auth::user();
@@ -156,6 +179,63 @@ class IfcModelController extends Controller
         }
 
         return Storage::disk($model->storage_disk)->download($model->path, $model->original_name ?: basename($model->path));
+    }
+
+    /**
+     * Return a browser-loadable IFC payload for this model.
+     * - If stored as .ifc: streams the IFC file.
+     * - If stored as .zip/.ifczip: streams the first .ifc found inside the archive.
+     */
+    public function file(Project $project, IfcModel $model)
+    {
+        $this->assertCanView($project);
+
+        abort_unless($model->project_id === $project->id, 404);
+        if (!Storage::disk($model->storage_disk)->exists($model->path)) {
+            abort(404);
+        }
+
+        $disk = Storage::disk($model->storage_disk);
+        $fullPath = $disk->path($model->path);
+        $ext = strtolower(pathinfo($fullPath, PATHINFO_EXTENSION));
+
+        if ($ext === 'ifc') {
+            $filename = (string) (pathinfo((string) ($model->original_name ?: basename($model->path)), PATHINFO_FILENAME) ?: 'model') . '.ifc';
+            return $disk->response($model->path, $filename, [
+                'Content-Type' => 'application/octet-stream',
+                'Content-Disposition' => 'inline; filename="' . addslashes($filename) . '"',
+            ]);
+        }
+
+        if (in_array($ext, ['zip', 'ifczip'], true)) {
+            $entry = $this->findIfcEntryInZip($fullPath);
+            abort_unless(is_string($entry) && $entry !== '', 404, 'IFC fajl nije pronađen u ZIP/IFCZIP arhivi.');
+
+            $filename = (string) (pathinfo((string) ($model->original_name ?: basename($model->path)), PATHINFO_FILENAME) ?: 'model') . '.ifc';
+            return response()->stream(function () use ($fullPath, $entry) {
+                $zip = new ZipArchive();
+                $ok = $zip->open($fullPath);
+                if ($ok !== true) {
+                    return;
+                }
+                $stream = $zip->getStream($entry);
+                if (!is_resource($stream)) {
+                    $zip->close();
+                    return;
+                }
+                while (!feof($stream)) {
+                    echo fread($stream, 1024 * 1024);
+                    flush();
+                }
+                fclose($stream);
+                $zip->close();
+            }, 200, [
+                'Content-Type' => 'application/octet-stream',
+                'Content-Disposition' => 'inline; filename="' . addslashes($filename) . '"',
+            ]);
+        }
+
+        abort(404);
     }
 
     public function destroy(Project $project, IfcModel $model)

@@ -648,7 +648,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
   if (!hasAnyModel) {
     const msg = document.createElement('div');
     msg.style.cssText = 'position:fixed; left:12px; bottom:12px; z-index:9999; background:rgba(17,24,39,0.92); color:white; padding:10px 12px; border-radius:10px; font-size:12px; max-width:520px;';
-    msg.textContent = 'Nijedan IFC nije učitan. Proveri da li su fajlovi .ifc (ZIP/IFCZIP se ne učitava direktno u browseru bez ekstrakcije).';
+    msg.textContent = 'Nijedan model nije učitan. Proveri Console/Network (IFC URL-ovi, 403/404, i da li se učitava web-ifc.wasm).';
     document.body.appendChild(msg);
     return;
   }
