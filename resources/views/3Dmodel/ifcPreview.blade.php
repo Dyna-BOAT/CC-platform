@@ -24,6 +24,7 @@
     document.addEventListener('DOMContentLoaded', () => {
         // Serve from same origin (storage:link required)
         window.ifcFileUrls = @json($ifcUrls ?? [($ifcUrl ?? asset('storage/ifc/' . ($ifcFileName ?? '1.ifc')))]);
+        window.ifcModelMeta = @json($ifcModels ?? []);
         // Use ThreeJS + IFCLoader (web-ifc-three) instead of web-ifc-viewer wrapper
         window.initIfcThreeViewer(window.ifcFileUrls);
     });

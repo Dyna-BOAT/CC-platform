@@ -740,7 +740,15 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
       modelGroup.add(m);
       ifcModels.push(m);
       ifcModelSet.add(m);
-      setLoadRow(url, 'ok', '');
+      // Add per-model bbox center to help diagnose alignment in federated views
+      try {
+        const b = new THREE.Box3().setFromObject(m);
+        const c = b.getCenter(new THREE.Vector3());
+        const s = b.getSize(new THREE.Vector3());
+        setLoadRow(url, 'ok', `center≈(${c.x.toFixed(2)}, ${c.y.toFixed(2)}, ${c.z.toFixed(2)}) · size≈(${s.x.toFixed(2)}, ${s.y.toFixed(2)}, ${s.z.toFixed(2)})`);
+      } catch (e) {
+        setLoadRow(url, 'ok', '');
+      }
       console.log(`IFC loaded (threejs): ${url}`);
     } catch (err) {
       const msg = String(err?.message || err);
@@ -768,6 +776,16 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
       modelGroup.position.sub(center);
       modelBox = new THREE.Box3().setFromObject(modelGroup);
     }
+    // Display whether we recentered the federated group
+    try {
+      const wrap = document.getElementById('ifcLoadStatus');
+      if (wrap) {
+        const note = document.createElement('div');
+        note.style.cssText = 'margin-top:8px; padding-top:8px; border-top:1px solid rgba(0,0,0,0.06); font-size:11px; color:#6b7280;';
+        note.textContent = `Federacija centar: (${center.x.toFixed(2)}, ${center.y.toFixed(2)}, ${center.z.toFixed(2)}) · recenter=${modelOffset.length() > 0 ? 'DA' : 'NE'}`;
+        wrap.appendChild(note);
+      }
+    } catch (e) {}
   } catch (e) {}
 
   fitCameraToObject(camera, controls, modelGroup);
@@ -1400,7 +1418,10 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
 
   function labelForModel(m, idx) {
     const url = m?.userData?.__ifcUrl || '';
-    const short = url ? String(url).split('/').slice(-1)[0] : `Model ${idx + 1}`;
+    const meta = Array.isArray(window.ifcModelMeta) ? window.ifcModelMeta : [];
+    const byUrl = meta.find((item) => item && item.url === url);
+    const savedName = byUrl?.original_name || byUrl?.name || '';
+    const short = savedName || (url ? String(url).split('/').slice(-1)[0] : `Model ${idx + 1}`);
     return `${idx + 1}: ${short}`;
   }
 
