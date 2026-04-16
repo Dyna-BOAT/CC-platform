@@ -88,7 +88,19 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
       }
       #ifc-ui .ifc-tb .ifc-ico { font-size:16px; line-height:1; }
       #ifc-ui .ifc-tb[aria-pressed="true"] { background:#111827; color:white; }
+      #ifc-ui .ifc-tb.ifc-tool-active {
+        box-shadow:0 0 0 3px rgba(17,24,39,0.12), 0 8px 20px rgba(17,24,39,0.18);
+        transform:translateX(2px);
+      }
       #ifc-ui .ifc-tb:focus { outline:2px solid rgba(59,130,246,0.45); outline-offset:2px; }
+      #ifc-ui .ifc-tool-panel { display:none; }
+      #ifc-ui .ifc-tool-panel.active { display:block; }
+      #ifc-ui .ifc-card {
+        background:#f9fafb;
+        border:1px solid rgba(0,0,0,0.06);
+        border-radius:10px;
+        padding:8px;
+      }
 
       /* Vertical floating toolbar (SketchUp-style) */
       #ifc-floatbar {
@@ -134,69 +146,75 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
       <div style="font-size:12px; color:#6b7280;">Toolbar levo</div>
     </div>
     <div class="ifc-panel-body">
-      <div style="padding:10px 12px; display:flex; gap:8px; flex-wrap:wrap; border-bottom:1px solid rgba(0,0,0,0.06); align-items:center;">
-        <button type="button" id="ifcFocusModel" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">Fokusiraj</button>
-        <button type="button" id="ifcResetView" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">Reset</button>
-        <span style="font-size:11px; color:#6b7280;">dblclick fokus · Shift+drag pan</span>
-        <span id="ifcMsg" style="font-size:12px; color:#6b7280; align-self:center;"></span>
+      <div style="padding:10px 12px; border-bottom:1px solid rgba(0,0,0,0.06);">
+        <div style="font-weight:600; font-size:12px; margin-bottom:8px;">Model</div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <button type="button" id="ifcFocusModel" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">Fokus model</button>
+          <button type="button" id="ifcResetView" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">Reset model</button>
+          <span style="font-size:11px; color:#6b7280;">dblclick fokus · Shift+drag pan</span>
+          <span id="ifcMsg" style="font-size:12px; color:#6b7280; align-self:center;"></span>
+        </div>
       </div>
       <div style="padding:10px 12px; border-bottom:1px solid rgba(0,0,0,0.06);">
         <div style="font-weight:600; font-size:12px; margin-bottom:6px;">Učitavanje modela</div>
         <div id="ifcLoadStatus" style="font-size:11px; line-height:1.35; color:#374151; max-height:140px; overflow:auto; background:#f9fafb; border:1px solid rgba(0,0,0,0.06); padding:8px; border-radius:10px;"></div>
       </div>
 
-      <details class="ifc-acc ifc-section">
-        <summary>GAP <span style="color:#6b7280; font-weight:400;">›</span></summary>
-        <div class="ifc-acc-content" id="tool_gap"></div>
-      </details>
-
-      <details class="ifc-acc ifc-section">
-        <summary>Snap <span style="color:#6b7280; font-weight:400;">›</span></summary>
-        <div class="ifc-acc-content" id="tool_snap"></div>
-      </details>
-
-      <details class="ifc-acc ifc-section">
-        <summary>Prozori <span style="color:#6b7280; font-weight:400;">›</span></summary>
-        <div class="ifc-acc-content" id="tool_windows"></div>
-      </details>
-
-      <details class="ifc-acc ifc-section" open>
-        <summary>Pick / Info <span style="color:#6b7280; font-weight:400;">›</span></summary>
-        <div class="ifc-acc-content">
-          <div style="font-size:12px; color:#6b7280; margin-bottom:6px;">Pick ON → klikni element</div>
-      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
-        <div style="font-weight:600; font-size:12px;">Gabarit elementa (XYZ)</div>
-        <span class="text-muted" style="font-size:11px;">XYZ u metrima</span>
-      </div>
-      <div id="ifcDims" style="font-size:12px; line-height:1.35; white-space:pre-wrap; background:#f9fafb; border:1px solid rgba(0,0,0,0.06); padding:8px; border-radius:10px; margin-bottom:10px;">—</div>
-      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
-        <div style="display:flex; align-items:center; gap:8px;">
-          <div style="font-weight:600; font-size:12px;">Merenje</div>
-          <select id="ifcMeasureAxis" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:4px 8px; border-radius:10px; font-size:11px;">
-            <option value="3d">3D</option>
-            <option value="x">X</option>
-            <option value="y">Y</option>
-            <option value="z">Z</option>
-          </select>
+      <div style="padding:10px 12px; border-bottom:1px solid rgba(0,0,0,0.06);">
+        <div style="font-weight:600; font-size:12px; margin-bottom:8px;">Aktivni alat</div>
+        <div id="ifcActiveToolLabel" style="margin-bottom:10px; display:inline-flex; align-items:center; gap:8px; padding:6px 10px; border-radius:999px; background:#111827; color:white; font-size:12px; font-weight:600;">
+          <span id="ifcActiveToolIcon">⌖</span>
+          <span id="ifcActiveToolText">Pick</span>
         </div>
-        <button type="button" id="ifcMeasureClear" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:4px 8px; border-radius:10px; font-size:11px;">Očisti</button>
-      </div>
-      <div id="ifcMeasure" style="font-size:12px; line-height:1.35; white-space:pre-wrap; background:#f9fafb; border:1px solid rgba(0,0,0,0.06); padding:8px; border-radius:10px; margin-bottom:10px;">—</div>
-      <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:8px; background:#f9fafb; border:1px solid rgba(0,0,0,0.06); padding:8px; border-radius:10px;">
-        <div id="ifcRef" style="font-size:12px; line-height:1.35; white-space:pre-wrap; flex:1;">—</div>
-        <button type="button" id="ifcHidePickedInline" title="Sakrij izabrani element (do reset-a)"
-          style="display:none; border:1px solid rgba(220,38,38,0.35); background:white; color:#dc2626; padding:2px 8px; border-radius:10px; font-size:12px; line-height:1;">
-          ✕
-        </button>
-      </div>
-      <div style="margin-top:10px; font-weight:600; font-size:12px;">Properties</div>
-      <pre id="ifcProps" style="margin:6px 0 0; font-size:11px; line-height:1.35; background:#0b1020; color:#e5e7eb; padding:10px; border-radius:10px; overflow:auto; max-height:42vh;">—</pre>
+        <div id="ifcToolPanel_pick" class="ifc-tool-panel active">
+          <div style="font-weight:600; font-size:13px; margin-bottom:6px;">Pick</div>
+          <div style="font-size:12px; color:#6b7280; margin-bottom:10px;">Klikni element da vidiš dimenzije, referencu i properties.</div>
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
+            <div style="font-weight:600; font-size:12px;">Gabarit elementa (XYZ)</div>
+            <span class="text-muted" style="font-size:11px;">XYZ u metrima</span>
+          </div>
+          <div id="ifcDims" class="ifc-card" style="font-size:12px; line-height:1.35; white-space:pre-wrap; margin-bottom:10px;">—</div>
+          <div class="ifc-card" style="display:flex; align-items:flex-start; justify-content:space-between; gap:8px;">
+            <div id="ifcRef" style="font-size:12px; line-height:1.35; white-space:pre-wrap; flex:1;">—</div>
+            <button type="button" id="ifcHidePickedInline" title="Sakrij izabrani element (do reset-a)"
+              style="display:none; border:1px solid rgba(220,38,38,0.35); background:white; color:#dc2626; padding:2px 8px; border-radius:10px; font-size:12px; line-height:1;">
+              ✕
+            </button>
+          </div>
+          <div style="margin-top:10px; font-weight:600; font-size:12px;">Properties</div>
+          <pre id="ifcProps" style="margin:6px 0 0; font-size:11px; line-height:1.35; background:#0b1020; color:#e5e7eb; padding:10px; border-radius:10px; overflow:auto; max-height:42vh;">—</pre>
         </div>
-      </details>
 
-      <details class="ifc-acc ifc-section">
-        <summary>Section / Box <span style="color:#6b7280; font-weight:400;">›</span></summary>
-        <div class="ifc-acc-content">
+        <div id="ifcToolPanel_measure" class="ifc-tool-panel">
+          <div style="font-weight:600; font-size:13px; margin-bottom:6px;">Measure</div>
+          <div style="font-size:12px; color:#6b7280; margin-bottom:10px;">Klikni dve tačke na modelu za merenje rastojanja.</div>
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <div style="font-weight:600; font-size:12px;">Osa merenja</div>
+              <select id="ifcMeasureAxis" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:4px 8px; border-radius:10px; font-size:11px;">
+                <option value="3d">3D</option>
+                <option value="x">X</option>
+                <option value="y">Y</option>
+                <option value="z">Z</option>
+              </select>
+            </div>
+            <button type="button" id="ifcMeasureClear" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:4px 8px; border-radius:10px; font-size:11px;">Očisti</button>
+          </div>
+          <div id="ifcMeasure" class="ifc-card" style="font-size:12px; line-height:1.35; white-space:pre-wrap;">—</div>
+        </div>
+
+        <div id="ifcToolPanel_pan" class="ifc-tool-panel">
+          <div style="font-weight:600; font-size:13px; margin-bottom:6px;">Pan</div>
+          <div class="ifc-card" style="font-size:12px; line-height:1.5;">
+            Pan prebacuje levi klik miša na pomeranje pogleda.<br>
+            Kada je isključen, levi klik se vraća na orbit/rotate.<br><br>
+            Savet: možeš i bez alata da koristiš <b>Shift + drag</b>.
+          </div>
+        </div>
+
+        <div id="ifcToolPanel_section" class="ifc-tool-panel">
+          <div style="font-weight:600; font-size:13px; margin-bottom:6px;">Section</div>
+          <div style="font-size:12px; color:#6b7280; margin-bottom:10px;">Section seče model kroz poslednju pick tačku. Box ograničava prikaz na region.</div>
           <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
             <button type="button" id="ifcSectionBoxToggle" style="border:1px solid rgba(0,0,0,0.12); background:white; color:#111827; padding:6px 10px; border-radius:10px; font-size:12px;">Box: OFF</button>
             <button type="button" id="ifcSectionBoxReset" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">Reset box</button>
@@ -213,24 +231,10 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
             </div>
           </div>
         </div>
-      </details>
 
-      <details class="ifc-acc ifc-section">
-        <summary>Etaže <span style="color:#6b7280; font-weight:400;">›</span></summary>
-        <div class="ifc-acc-content">
-          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-            <select id="ifcStoreySelect" style="flex:1; min-width:180px; border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">
-              <option value="">— učitavam etaže… —</option>
-            </select>
-            <button type="button" id="ifcStoreyIsolate" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">Prikaži</button>
-            <button type="button" id="ifcStoreyReset" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">Sve</button>
-          </div>
-        </div>
-      </details>
-
-      <details class="ifc-acc ifc-section">
-        <summary>Clash (v1) <span style="color:#6b7280; font-weight:400;">›</span></summary>
-        <div class="ifc-acc-content">
+        <div id="ifcToolPanel_clash" class="ifc-tool-panel">
+          <div style="font-weight:600; font-size:13px; margin-bottom:6px;">Clash</div>
+          <div style="font-size:12px; color:#6b7280; margin-bottom:10px;">Uporedi dva modela i pregledaj grupisane sudare.</div>
           <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:8px;">
             <button type="button" id="ifcClashRun" style="border:1px solid rgba(0,0,0,0.12); background:#111827; color:white; padding:6px 10px; border-radius:10px; font-size:12px; display:none;">Run</button>
             <button type="button" id="ifcClashClear" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px; display:none;">Clear</button>
@@ -259,6 +263,24 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
             </div>
             <div style="font-size:11px; color:#6b7280; width:100%;">AABB pregled (može false-positive).</div>
             <div id="ifcClashList" style="width:100%; max-height:220px; overflow:auto; border:1px solid rgba(0,0,0,0.06); border-radius:10px; background:#fff;"></div>
+          </div>
+        </div>
+      </div>
+
+      <details class="ifc-acc ifc-section">
+        <summary>Pomoćni alati i prikaz <span style="color:#6b7280; font-weight:400;">›</span></summary>
+        <div class="ifc-acc-content">
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+            <div id="tool_gap"></div>
+            <div id="tool_snap"></div>
+            <div id="tool_windows"></div>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <select id="ifcStoreySelect" style="flex:1; min-width:180px; border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">
+              <option value="">— učitavam etaže… —</option>
+            </select>
+            <button type="button" id="ifcStoreyIsolate" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">Prikaži</button>
+            <button type="button" id="ifcStoreyReset" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">Sve</button>
           </div>
         </div>
       </details>
@@ -796,9 +818,40 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
     if (titleOn || titleOff) btn.title = on ? (titleOn || btn.title) : (titleOff || btn.title);
   }
 
+  function setActiveToolPanel(name) {
+    const meta = {
+      pick: { icon: '⌖', text: 'Pick' },
+      measure: { icon: '📏', text: 'Measure' },
+      pan: { icon: '✋', text: 'Pan' },
+      section: { icon: '⧉', text: 'Section' },
+      clash: { icon: '⚡', text: 'Clash' },
+    };
+
+    ['pick', 'measure', 'pan', 'section', 'clash'].forEach((key) => {
+      const el = document.getElementById(`ifcToolPanel_${key}`);
+      if (!el) return;
+      el.classList.toggle('active', key === name);
+
+      const btnId =
+        key === 'pick' ? 'ifcPickToggle' :
+        key === 'measure' ? 'ifcMeasureToggle' :
+        key === 'pan' ? 'ifcPanToggle' :
+        key === 'section' ? 'ifcSectionToggle' :
+        'ifcClashToggle';
+      const btn = document.getElementById(btnId);
+      if (btn) btn.classList.toggle('ifc-tool-active', key === name);
+    });
+
+    const iconEl = document.getElementById('ifcActiveToolIcon');
+    const textEl = document.getElementById('ifcActiveToolText');
+    if (iconEl) iconEl.textContent = meta[name]?.icon || '⌖';
+    if (textEl) textEl.textContent = meta[name]?.text || 'Pick';
+  }
+
   function setPanEnabled(on) {
     panEnabled = !!on;
     setToolbarPressed('ifcPanToggle', panEnabled, 'Pan: ON', 'Pan: OFF');
+    if (panEnabled) setActiveToolPanel('pan');
 
     // When enabled, make left-drag pan (useful for trackpad/mouse without right button)
     controls.mouseButtons.LEFT = panEnabled ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
@@ -808,6 +861,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
   function setMeasureEnabled(on) {
     measureEnabled = !!on;
     setToolbarPressed('ifcMeasureToggle', measureEnabled, 'Merenje: ON', 'Merenje: OFF');
+    if (measureEnabled) setActiveToolPanel('measure');
   }
 
   function setGapEnabled(on) {
@@ -1045,6 +1099,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
   function setSection(enabled) {
     sectionEnabled = !!enabled;
     setToolbarPressed('ifcSectionToggle', sectionEnabled, 'Section: ON', 'Section: OFF');
+    if (sectionEnabled) setActiveToolPanel('section');
     if (!sectionEnabled) {
       renderer.clippingPlanes = [];
       if (sectionHelper) {
@@ -1317,6 +1372,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
   function setPickEnabled(on) {
     pickEnabled = !!on;
     setToolbarPressed('ifcPickToggle', pickEnabled, 'Pick: ON', 'Pick: OFF');
+    if (pickEnabled) setActiveToolPanel('pick');
   }
 
   function setMsg(text) {
@@ -1348,6 +1404,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
   function setClashEnabled(on) {
     clashEnabled = !!on;
     setToolbarPressed('ifcClashToggle', clashEnabled, 'Clash: ON', 'Clash: OFF');
+    if (clashEnabled) setActiveToolPanel('clash');
     const controlsEl = document.getElementById('ifcClashControls');
     const runBtn = document.getElementById('ifcClashRun');
     const clearBtn = document.getElementById('ifcClashClear');
@@ -1671,20 +1728,36 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
   setGapEnabled(false);
   setSnapEnabled(false);
   setPanEnabled(false);
+  setClashEnabled(false);
+  setActiveToolPanel('pick');
   setMsg('');
   clearMeasurement();
 
   document.getElementById('ifcFocusModel')?.addEventListener('click', () => focusModel());
   document.getElementById('ifcResetView')?.addEventListener('click', () => resetView());
-  document.getElementById('ifcPickToggle')?.addEventListener('click', () => setPickEnabled(!pickEnabled));
+  document.getElementById('ifcPickToggle')?.addEventListener('click', () => {
+    setActiveToolPanel('pick');
+    setPickEnabled(!pickEnabled);
+  });
   document.getElementById('ifcMeasureToggle')?.addEventListener('click', () => {
+    setActiveToolPanel('measure');
     setMeasureEnabled(!measureEnabled);
     clearMeasurement();
   });
+  document.getElementById('ifcPanToggle')?.addEventListener('click', () => {
+    setActiveToolPanel('pan');
+    setPanEnabled(!panEnabled);
+  });
+  document.getElementById('ifcSectionToggle')?.addEventListener('click', () => {
+    setActiveToolPanel('section');
+    setSection(!sectionEnabled);
+  });
+  document.getElementById('ifcClashToggle')?.addEventListener('click', () => {
+    setActiveToolPanel('clash');
+    setClashEnabled(!clashEnabled);
+  });
   document.getElementById('ifcGapToggle')?.addEventListener('click', () => setGapEnabled(!gapEnabled));
   document.getElementById('ifcSnapToggle')?.addEventListener('click', () => setSnapEnabled(!snapEnabled));
-  document.getElementById('ifcPanToggle')?.addEventListener('click', () => setPanEnabled(!panEnabled));
-  document.getElementById('ifcSectionToggle')?.addEventListener('click', () => setSection(!sectionEnabled));
   document.getElementById('ifcWindowsToggle')?.addEventListener('click', async () => {
     windowsVisible = !windowsVisible;
     const btn = document.getElementById('ifcWindowsToggle');
@@ -1800,7 +1873,6 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
     await hidePickedElement();
   });
 
-  document.getElementById('ifcClashToggle')?.addEventListener('click', () => setClashEnabled(!clashEnabled));
   document.getElementById('ifcClashClear')?.addEventListener('click', () => {
     clearClashMarkers();
     setMsg('Clash cleared');
