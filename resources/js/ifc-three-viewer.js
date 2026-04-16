@@ -26,8 +26,9 @@ function fitCameraToObject(camera, controls, object, offset = 1.25) {
   cameraZ *= offset;
 
   camera.position.set(center.x, center.y + maxDim * 0.25, center.z + cameraZ);
-  camera.near = Math.max(0.1, maxDim / 1000);
-  camera.far = Math.max(2000, cameraZ * 10);
+  // Be defensive for very large federated models: keep near plane small to avoid clipping everything.
+  camera.near = Math.max(0.01, maxDim / 100000);
+  camera.far = Math.max(5000, cameraZ * 20, maxDim * 50);
   camera.updateProjectionMatrix();
 
   controls.target.copy(center);
@@ -144,16 +145,6 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
         <div id="ifcLoadStatus" style="font-size:11px; line-height:1.35; color:#374151; max-height:140px; overflow:auto; background:#f9fafb; border:1px solid rgba(0,0,0,0.06); padding:8px; border-radius:10px;"></div>
       </div>
 
-      <details class="ifc-acc ifc-section" open>
-        <summary>Pick <span style="color:#6b7280; font-weight:400;">›</span></summary>
-        <div class="ifc-acc-content" id="tool_pick"></div>
-      </details>
-
-      <details class="ifc-acc ifc-section">
-        <summary>Merenje <span style="color:#6b7280; font-weight:400;">›</span></summary>
-        <div class="ifc-acc-content" id="tool_measure"></div>
-      </details>
-
       <details class="ifc-acc ifc-section">
         <summary>GAP <span style="color:#6b7280; font-weight:400;">›</span></summary>
         <div class="ifc-acc-content" id="tool_gap"></div>
@@ -162,16 +153,6 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
       <details class="ifc-acc ifc-section">
         <summary>Snap <span style="color:#6b7280; font-weight:400;">›</span></summary>
         <div class="ifc-acc-content" id="tool_snap"></div>
-      </details>
-
-      <details class="ifc-acc ifc-section">
-        <summary>Pan <span style="color:#6b7280; font-weight:400;">›</span></summary>
-        <div class="ifc-acc-content" id="tool_pan"></div>
-      </details>
-
-      <details class="ifc-acc ifc-section">
-        <summary>Section <span style="color:#6b7280; font-weight:400;">›</span></summary>
-        <div class="ifc-acc-content" id="tool_section"></div>
       </details>
 
       <details class="ifc-acc ifc-section">
@@ -1668,6 +1649,11 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
   }
 
   function resetView() {
+    // Prefer fitting to loaded model(s) if present; fallback to initial camera.
+    if (ifcModels.length > 0) {
+      fitCameraToObject(camera, controls, modelGroup);
+      return;
+    }
     camera.position.copy(initialCameraPos);
     controls.target.copy(initialTarget);
     controls.update();
