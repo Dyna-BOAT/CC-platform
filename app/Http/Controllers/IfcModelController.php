@@ -9,32 +9,9 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use ZipArchive;
 
 class IfcModelController extends Controller
 {
-    private function findIfcEntryInZip(string $zipFilePath): ?string
-    {
-        $zip = new ZipArchive();
-        $ok = $zip->open($zipFilePath);
-        if ($ok !== true) {
-            return null;
-        }
-
-        $entry = null;
-        for ($i = 0; $i < $zip->numFiles; $i++) {
-            $stat = $zip->statIndex($i);
-            $name = is_array($stat) ? ($stat['name'] ?? null) : null;
-            if (!is_string($name) || $name === '') continue;
-            if (str_ends_with(strtolower($name), '.ifc')) {
-                $entry = $name;
-                break;
-            }
-        }
-        $zip->close();
-        return $entry;
-    }
-
     private function canViewIfc(Project $project): bool
     {
         $u = Auth::user();
@@ -179,87 +156,6 @@ class IfcModelController extends Controller
         }
 
         return Storage::disk($model->storage_disk)->download($model->path, $model->original_name ?: basename($model->path));
-    }
-
-    /**
-     * Return a browser-loadable IFC payload for this model.
-     * - If stored as .ifc: streams the IFC file.
-     * - If stored as .zip/.ifczip: streams the first .ifc found inside the archive.
-     */
-    public function file(Project $project, IfcModel $model)
-    {
-        $this->assertCanView($project);
-
-        abort_unless($model->project_id === $project->id, 404);
-        if (!Storage::disk($model->storage_disk)->exists($model->path)) {
-            abort(404);
-        }
-
-        $disk = Storage::disk($model->storage_disk);
-        $ext = strtolower(pathinfo((string) $model->path, PATHINFO_EXTENSION));
-
-        $baseName = (string) (pathinfo((string) ($model->original_name ?: basename($model->path)), PATHINFO_FILENAME) ?: 'model');
-        $filename = $baseName . '.ifc';
-
-        if ($ext === 'ifc') {
-            // Stream directly from the configured disk (works for local/S3/etc.)
-            return response()->stream(function () use ($disk, $model) {
-                $stream = $disk->readStream($model->path);
-                if (!is_resource($stream)) {
-                    return;
-                }
-                while (!feof($stream)) {
-                    echo fread($stream, 1024 * 1024);
-                    flush();
-                }
-                fclose($stream);
-            }, 200, [
-                'Content-Type' => 'application/octet-stream',
-                'Content-Disposition' => 'inline; filename="' . addslashes($filename) . '"',
-            ]);
-        }
-
-        if (in_array($ext, ['zip', 'ifczip'], true)) {
-            // ZipArchive requires a real filesystem path. For non-local disks, download to temp first.
-            $tmp = tempnam(sys_get_temp_dir(), 'ifczip_');
-            abort_unless(is_string($tmp) && $tmp !== '', 500);
-            $tmpZip = $tmp . '.zip';
-            @rename($tmp, $tmpZip);
-
-            try {
-                $content = $disk->get($model->path);
-                file_put_contents($tmpZip, $content);
-
-                $entry = $this->findIfcEntryInZip($tmpZip);
-                abort_unless(is_string($entry) && $entry !== '', 404, 'IFC fajl nije pronađen u ZIP/IFCZIP arhivi.');
-
-                return response()->stream(function () use ($tmpZip, $entry) {
-                    $zip = new ZipArchive();
-                    $ok = $zip->open($tmpZip);
-                    if ($ok !== true) {
-                        return;
-                    }
-                    $stream = $zip->getStream($entry);
-                    if (!is_resource($stream)) {
-                        $zip->close();
-                        return;
-                    }
-                    while (!feof($stream)) {
-                        echo fread($stream, 1024 * 1024);
-                        flush();
-                    }
-                    fclose($stream);
-                    $zip->close();
-                }, 200, [
-                    'Content-Type' => 'application/octet-stream',
-                    'Content-Disposition' => 'inline; filename="' . addslashes($filename) . '"',
-                ]);
-            } finally {
-                try { @unlink($tmpZip); } catch (\Throwable $e) {}
-            }
-        }
-
-        abort(404);
     }
 
     public function destroy(Project $project, IfcModel $model)

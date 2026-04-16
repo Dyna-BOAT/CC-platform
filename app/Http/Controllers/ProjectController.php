@@ -104,11 +104,17 @@ class ProjectController extends Controller
                     continue;
                 }
                 $ext = strtolower(pathinfo((string) $cand->path, PATHINFO_EXTENSION));
-                if (!in_array($ext, ['ifc', 'zip', 'ifczip'], true)) {
+                if ($ext !== 'ifc') {
                     continue;
                 }
-                // Always serve an IFC payload from same origin (even if stored as ZIP/IFCZIP).
-                $url = route('model.ifc-models.file', [$project->id, $cand->id]);
+                $url = \Storage::disk($cand->storage_disk)->url($cand->path);
+                // Ensure same-origin fetch in browser: avoid absolute URLs that may include "www." and trigger CORS.
+                if (is_string($url) && preg_match('#^https?://#i', $url)) {
+                    $parts = parse_url($url);
+                    $path = $parts['path'] ?? $url;
+                    $query = isset($parts['query']) ? ('?' . $parts['query']) : '';
+                    $url = $path . $query;
+                }
                 $models[] = [
                     'id' => $cand->id,
                     'version' => $cand->version,

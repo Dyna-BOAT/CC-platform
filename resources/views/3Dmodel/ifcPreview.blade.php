@@ -18,14 +18,12 @@
 <div id="viewer-container"></div>
 
 @vite('resources/js/app.js')
+@vite('resources/js/ifc-three-viewer.js')
 
 <script>
     document.addEventListener('DOMContentLoaded', () => {
         // Serve from same origin (storage:link required)
         window.ifcFileUrls = @json($ifcUrls ?? [($ifcUrl ?? asset('storage/ifc/' . ($ifcFileName ?? '1.ifc')))]);
-        try {
-            console.log('IFC URLs:', window.ifcFileUrls, 'count=', Array.isArray(window.ifcFileUrls) ? window.ifcFileUrls.length : '(not array)');
-        } catch (e) {}
         // Use ThreeJS + IFCLoader (web-ifc-three) instead of web-ifc-viewer wrapper
         window.initIfcThreeViewer(window.ifcFileUrls);
     });
