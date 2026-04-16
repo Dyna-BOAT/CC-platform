@@ -52,7 +52,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
     'right:12px',
     // Keep overlay above canvas but below Bootstrap modal/backdrop (defaults ~1050-1055)
     'z-index:1030',
-    'width:320px',
+    'width:360px',
     'max-width:calc(100vw - 24px)',
     'background:rgba(255,255,255,0.95)',
     'border:1px solid rgba(0,0,0,0.08)',
@@ -74,20 +74,63 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
       #ifc-ui .ifc-acc-content { padding:10px 12px; }
       #ifc-ui .ifc-resizer { position:absolute; left:-6px; top:0; bottom:0; width:12px; cursor:ew-resize; }
       #ifc-ui.ifc-collapsed .ifc-resizer { display:none; }
+      #ifc-ui .ifc-tb {
+        width:40px; height:40px;
+        display:inline-flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+        border:1px solid rgba(0,0,0,0.12);
+        background:white;
+        color:#111827;
+        border-radius:12px;
+        font-size:11px;
+        line-height:1;
+        user-select:none;
+      }
+      #ifc-ui .ifc-tb .ifc-ico { font-size:16px; line-height:1; }
+      #ifc-ui .ifc-tb[aria-pressed="true"] { background:#111827; color:white; }
+      #ifc-ui .ifc-tb:focus { outline:2px solid rgba(59,130,246,0.45); outline-offset:2px; }
+
+      /* Vertical floating toolbar (SketchUp-style) */
+      #ifc-floatbar {
+        position:fixed;
+        top:120px;
+        left:12px;
+        z-index:1031;
+        display:flex;
+        flex-direction:column;
+        gap:8px;
+        padding:10px;
+        background:rgba(255,255,255,0.92);
+        border:1px solid rgba(0,0,0,0.08);
+        box-shadow:0 10px 30px rgba(0,0,0,0.12);
+        border-radius:14px;
+        backdrop-filter: blur(6px);
+      }
+      #ifc-floatbar .ifc-tb { width:44px; height:44px; border-radius:14px; }
     </style>
+    <div id="ifc-floatbar" aria-label="IFC toolbar">
+      <button type="button" id="ifcPickToggle" class="ifc-tb" title="Pick" aria-pressed="false">
+        <span class="ifc-ico">⌖</span><span>Pick</span>
+      </button>
+      <button type="button" id="ifcMeasureToggle" class="ifc-tb" title="Merenje" aria-pressed="false">
+        <span class="ifc-ico">📏</span><span>Meas</span>
+      </button>
+      <button type="button" id="ifcPanToggle" class="ifc-tb" title="Pan (Shift+drag)" aria-pressed="false">
+        <span class="ifc-ico">✋</span><span>Pan</span>
+      </button>
+      <button type="button" id="ifcSectionToggle" class="ifc-tb" title="Section" aria-pressed="false">
+        <span class="ifc-ico">⧉</span><span>Sec</span>
+      </button>
+      <button type="button" id="ifcClashToggle" class="ifc-tb" title="Clash" aria-pressed="false">
+        <span class="ifc-ico">⚡</span><span>Clash</span>
+      </button>
+      <button type="button" id="ifcCollapseToggle" class="ifc-tb" title="Sklopi/raširi panel" aria-pressed="false">
+        <span class="ifc-ico">≡</span><span>UI</span>
+      </button>
+    </div>
     <div class="ifc-resizer" id="ifcResizer" title="Promeni širinu"></div>
     <div style="padding:10px 12px; display:flex; justify-content:space-between; align-items:center; gap:8px; border-bottom:1px solid rgba(0,0,0,0.06);">
       <div style="font-weight:600;">IFC</div>
-      <div style="display:flex; gap:8px; align-items:center;">
-        <button type="button" id="ifcCollapseToggle" style="border:1px solid rgba(0,0,0,0.12); background:white; color:#111827; padding:6px 10px; border-radius:10px; font-size:12px;" title="Sklopi/raširi panel">≡</button>
-        <button type="button" id="ifcPickToggle" style="border:1px solid rgba(0,0,0,0.12); background:white; color:#111827; padding:6px 10px; border-radius:10px; font-size:12px;">Pick: OFF</button>
-        <button type="button" id="ifcMeasureToggle" style="border:1px solid rgba(0,0,0,0.12); background:white; color:#111827; padding:6px 10px; border-radius:10px; font-size:12px;">Merenje: OFF</button>
-        <button type="button" id="ifcGapToggle" style="border:1px solid rgba(0,0,0,0.12); background:white; color:#111827; padding:6px 10px; border-radius:10px; font-size:12px;">GAP: OFF</button>
-        <button type="button" id="ifcSnapToggle" style="border:1px solid rgba(0,0,0,0.12); background:white; color:#111827; padding:6px 10px; border-radius:10px; font-size:12px;">Snap: OFF</button>
-        <button type="button" id="ifcPanToggle" style="border:1px solid rgba(0,0,0,0.12); background:white; color:#111827; padding:6px 10px; border-radius:10px; font-size:12px;">Pan: OFF</button>
-        <button type="button" id="ifcSectionToggle" style="border:1px solid rgba(0,0,0,0.12); background:white; color:#111827; padding:6px 10px; border-radius:10px; font-size:12px;">Section: OFF</button>
-        <button type="button" id="ifcWindowsToggle" style="border:1px solid rgba(0,0,0,0.12); background:#111827; color:white; padding:6px 10px; border-radius:10px; font-size:12px;">Prozori: ON</button>
-      </div>
+      <div style="font-size:12px; color:#6b7280;">Toolbar levo</div>
     </div>
     <div class="ifc-panel-body">
       <div style="padding:10px 12px; display:flex; gap:8px; flex-wrap:wrap; border-bottom:1px solid rgba(0,0,0,0.06); align-items:center;">
@@ -95,6 +138,10 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
         <button type="button" id="ifcResetView" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">Reset</button>
         <span style="font-size:11px; color:#6b7280;">dblclick fokus · Shift+drag pan</span>
         <span id="ifcMsg" style="font-size:12px; color:#6b7280; align-self:center;"></span>
+      </div>
+      <div style="padding:10px 12px; border-bottom:1px solid rgba(0,0,0,0.06);">
+        <div style="font-weight:600; font-size:12px; margin-bottom:6px;">Učitavanje modela</div>
+        <div id="ifcLoadStatus" style="font-size:11px; line-height:1.35; color:#374151; max-height:140px; overflow:auto; background:#f9fafb; border:1px solid rgba(0,0,0,0.06); padding:8px; border-radius:10px;"></div>
       </div>
 
       <details class="ifc-acc ifc-section" open>
@@ -204,7 +251,6 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
         <summary>Clash (v1) <span style="color:#6b7280; font-weight:400;">›</span></summary>
         <div class="ifc-acc-content">
           <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:8px;">
-            <button type="button" id="ifcClashToggle" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">Clash: OFF</button>
             <button type="button" id="ifcClashRun" style="border:1px solid rgba(0,0,0,0.12); background:#111827; color:white; padding:6px 10px; border-radius:10px; font-size:12px; display:none;">Run</button>
             <button type="button" id="ifcClashClear" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px; display:none;">Clear</button>
             <button type="button" id="ifcClashExport" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px; display:none;">Export</button>
@@ -244,6 +290,44 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
     </div>
   `;
   document.body.appendChild(ui);
+
+  function shortUrl(u) {
+    try { return String(u).split('?')[0].split('/').slice(-1)[0] || String(u); } catch (e) { return String(u); }
+  }
+
+  function setLoadRow(url, state, extra) {
+    const wrap = document.getElementById('ifcLoadStatus');
+    if (!wrap) return;
+    wrap._rows = wrap._rows || new Map();
+    const key = String(url);
+    let row = wrap._rows.get(key);
+    if (!row) {
+      row = document.createElement('div');
+      row.style.cssText = 'display:flex; gap:8px; align-items:flex-start; padding:4px 0; border-bottom:1px dashed rgba(0,0,0,0.06);';
+      const left = document.createElement('div');
+      left.style.cssText = 'min-width:70px; font-weight:600;';
+      const right = document.createElement('div');
+      right.style.cssText = 'white-space:pre-wrap; word-break:break-word; flex:1;';
+      row._left = left;
+      row._right = right;
+      row.appendChild(left);
+      row.appendChild(right);
+      wrap.appendChild(row);
+      wrap._rows.set(key, row);
+    }
+    const label =
+      state === 'ok' ? 'OK' :
+      state === 'err' ? 'ERROR' :
+      state === 'skip' ? 'SKIP' :
+      'LOAD';
+    row._left.textContent = label;
+    row._left.style.color =
+      state === 'ok' ? '#065f46' :
+      state === 'err' ? '#b91c1c' :
+      state === 'skip' ? '#6b7280' :
+      '#374151';
+    row._right.textContent = `${shortUrl(url)}\n${String(url)}${extra ? `\n${extra}` : ''}`;
+  }
 
   // Move tool buttons into their own accordions (harmonike)
   (function relocateToolButtons() {
@@ -285,12 +369,8 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
       tgt._row.appendChild(el);
     };
 
-    moveIntoRow('ifcPickToggle', rowPick);
-    moveIntoRow('ifcMeasureToggle', rowMeasure);
     moveIntoRow('ifcGapToggle', rowGap);
     moveIntoRow('ifcSnapToggle', rowSnap);
-    moveIntoRow('ifcPanToggle', rowPan);
-    moveIntoRow('ifcSectionToggle', rowSection);
     moveIntoRow('ifcWindowsToggle', rowWindows);
 
     // Optional helper text
@@ -632,14 +712,18 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
 
   for (const url of ifcUrls) {
     try {
+      setLoadRow(url, 'load', '');
       const m = await loader.loadAsync(url);
       m.userData = m.userData || {};
       m.userData.__ifcUrl = url;
       modelGroup.add(m);
       ifcModels.push(m);
       ifcModelSet.add(m);
+      setLoadRow(url, 'ok', '');
       console.log(`IFC loaded (threejs): ${url}`);
     } catch (err) {
+      const msg = String(err?.message || err);
+      setLoadRow(url, 'err', msg);
       console.error('Error loading IFC (threejs):', url, err);
     }
   }
@@ -724,12 +808,16 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
   const measureLockMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.0 });
   let measureAxis = '3d'; // '3d' | 'x' | 'y' | 'z'
 
+  function setToolbarPressed(id, on, titleOn, titleOff) {
+    const btn = document.getElementById(id);
+    if (!btn) return;
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    if (titleOn || titleOff) btn.title = on ? (titleOn || btn.title) : (titleOff || btn.title);
+  }
+
   function setPanEnabled(on) {
     panEnabled = !!on;
-    const btn = document.getElementById('ifcPanToggle');
-    if (btn) btn.textContent = panEnabled ? 'Pan: ON' : 'Pan: OFF';
-    if (btn) btn.style.background = panEnabled ? '#111827' : 'white';
-    if (btn) btn.style.color = panEnabled ? 'white' : '#111827';
+    setToolbarPressed('ifcPanToggle', panEnabled, 'Pan: ON', 'Pan: OFF');
 
     // When enabled, make left-drag pan (useful for trackpad/mouse without right button)
     controls.mouseButtons.LEFT = panEnabled ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
@@ -738,10 +826,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
 
   function setMeasureEnabled(on) {
     measureEnabled = !!on;
-    const btn = document.getElementById('ifcMeasureToggle');
-    if (btn) btn.textContent = measureEnabled ? 'Merenje: ON' : 'Merenje: OFF';
-    if (btn) btn.style.background = measureEnabled ? '#111827' : 'white';
-    if (btn) btn.style.color = measureEnabled ? 'white' : '#111827';
+    setToolbarPressed('ifcMeasureToggle', measureEnabled, 'Merenje: ON', 'Merenje: OFF');
   }
 
   function setGapEnabled(on) {
@@ -978,10 +1063,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
   let sectionHelper = null;
   function setSection(enabled) {
     sectionEnabled = !!enabled;
-    const btn = document.getElementById('ifcSectionToggle');
-    if (btn) btn.textContent = sectionEnabled ? 'Section: ON' : 'Section: OFF';
-    if (btn) btn.style.background = sectionEnabled ? '#111827' : 'white';
-    if (btn) btn.style.color = sectionEnabled ? 'white' : '#111827';
+    setToolbarPressed('ifcSectionToggle', sectionEnabled, 'Section: ON', 'Section: OFF');
     if (!sectionEnabled) {
       renderer.clippingPlanes = [];
       if (sectionHelper) {
@@ -1253,10 +1335,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
 
   function setPickEnabled(on) {
     pickEnabled = !!on;
-    const btn = document.getElementById('ifcPickToggle');
-    if (btn) btn.textContent = pickEnabled ? 'Pick: ON' : 'Pick: OFF';
-    if (btn) btn.style.background = pickEnabled ? '#111827' : 'white';
-    if (btn) btn.style.color = pickEnabled ? 'white' : '#111827';
+    setToolbarPressed('ifcPickToggle', pickEnabled, 'Pick: ON', 'Pick: OFF');
   }
 
   function setMsg(text) {
@@ -1287,14 +1366,11 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
 
   function setClashEnabled(on) {
     clashEnabled = !!on;
-    const btn = document.getElementById('ifcClashToggle');
+    setToolbarPressed('ifcClashToggle', clashEnabled, 'Clash: ON', 'Clash: OFF');
     const controlsEl = document.getElementById('ifcClashControls');
     const runBtn = document.getElementById('ifcClashRun');
     const clearBtn = document.getElementById('ifcClashClear');
     const exportBtn = document.getElementById('ifcClashExport');
-    if (btn) btn.textContent = clashEnabled ? 'Clash: ON' : 'Clash: OFF';
-    if (btn) btn.style.background = clashEnabled ? '#111827' : 'white';
-    if (btn) btn.style.color = clashEnabled ? 'white' : '#111827';
     if (controlsEl) controlsEl.style.display = clashEnabled ? 'flex' : 'none';
     if (runBtn) runBtn.style.display = clashEnabled ? 'inline-block' : 'none';
     if (clearBtn) clearBtn.style.display = clashEnabled ? 'inline-block' : 'none';
