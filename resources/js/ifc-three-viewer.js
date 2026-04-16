@@ -293,6 +293,8 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
             <div id="tool_snap"></div>
             <div id="tool_windows"></div>
           </div>
+          <div style="font-weight:600; font-size:12px; margin-bottom:8px;">Modeli</div>
+          <div id="ifcModelDebugList" style="display:flex; flex-direction:column; gap:8px; margin-bottom:12px;"></div>
           <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
             <select id="ifcStoreySelect" style="flex:1; min-width:180px; border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">
               <option value="">— učitavam etaže… —</option>
@@ -314,6 +316,19 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
 
   function shortUrl(u) {
     try { return String(u).split('?')[0].split('/').slice(-1)[0] || String(u); } catch (e) { return String(u); }
+  }
+
+  function getModelMetaByUrl(url) {
+    const meta = Array.isArray(window.ifcModelMeta) ? window.ifcModelMeta : [];
+    return meta.find((item) => item && item.url === url) || null;
+  }
+
+  function getModelDisplayName(url, idx = null) {
+    const byUrl = getModelMetaByUrl(url);
+    const savedName = byUrl?.original_name || byUrl?.name || '';
+    if (savedName) return idx === null ? savedName : `${idx + 1}: ${savedName}`;
+    const fallback = url ? shortUrl(url) : `Model ${idx === null ? '' : idx + 1}`.trim();
+    return idx === null ? fallback : `${idx + 1}: ${fallback}`;
   }
 
   function setLoadRow(url, state, extra) {
@@ -347,7 +362,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
       state === 'err' ? '#b91c1c' :
       state === 'skip' ? '#6b7280' :
       '#374151';
-    row._right.textContent = `${shortUrl(url)}\n${String(url)}${extra ? `\n${extra}` : ''}`;
+    row._right.textContent = `${getModelDisplayName(url)}\n${String(url)}${extra ? `\n${extra}` : ''}`;
   }
 
   // Move tool buttons into their own accordions (harmonike)
@@ -716,6 +731,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
   /** @type {any[]} */
   const ifcModels = [];
   const ifcModelSet = new Set();
+  let isolatedModelIndex = null;
 
   function getModelFromObject(obj) {
     let cur = obj;
@@ -786,6 +802,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
         wrap.appendChild(note);
       }
     } catch (e) {}
+    renderModelDebugList();
   } catch (e) {}
 
   fitCameraToObject(camera, controls, modelGroup);
@@ -1418,11 +1435,81 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
 
   function labelForModel(m, idx) {
     const url = m?.userData?.__ifcUrl || '';
-    const meta = Array.isArray(window.ifcModelMeta) ? window.ifcModelMeta : [];
-    const byUrl = meta.find((item) => item && item.url === url);
-    const savedName = byUrl?.original_name || byUrl?.name || '';
-    const short = savedName || (url ? String(url).split('/').slice(-1)[0] : `Model ${idx + 1}`);
-    return `${idx + 1}: ${short}`;
+    return getModelDisplayName(url, idx);
+  }
+
+  function applyModelVisibilityState() {
+    ifcModels.forEach((m, idx) => {
+      m.visible = isolatedModelIndex === null ? true : idx === isolatedModelIndex;
+    });
+    renderModelDebugList();
+  }
+
+  function isolateModel(index) {
+    isolatedModelIndex = Number.isInteger(index) ? index : null;
+    applyModelVisibilityState();
+    if (isolatedModelIndex !== null && ifcModels[isolatedModelIndex]) {
+      fitCameraToObject(camera, controls, ifcModels[isolatedModelIndex]);
+      setMsg(`Izolovan model #${isolatedModelIndex + 1}`);
+    } else {
+      fitCameraToObject(camera, controls, modelGroup);
+      setMsg('Prikaz svih modela');
+    }
+    setTimeout(() => setMsg(''), 1000);
+  }
+
+  function renderModelDebugList() {
+    const wrap = document.getElementById('ifcModelDebugList');
+    if (!wrap) return;
+    wrap.innerHTML = '';
+    const federationCenter = modelBox ? modelBox.getCenter(new THREE.Vector3()) : null;
+    ifcModels.forEach((m, idx) => {
+      const url = m?.userData?.__ifcUrl || '';
+      const box = new THREE.Box3().setFromObject(m);
+      const center = box.getCenter(new THREE.Vector3());
+      const size = box.getSize(new THREE.Vector3());
+      const dx = federationCenter ? (center.x - federationCenter.x) : 0;
+      const dy = federationCenter ? (center.y - federationCenter.y) : 0;
+      const dz = federationCenter ? (center.z - federationCenter.z) : 0;
+      const meta = getModelMetaByUrl(url);
+      const row = document.createElement('div');
+      row.style.cssText = 'border:1px solid rgba(0,0,0,0.06); border-radius:10px; background:#fff; padding:8px;';
+      row.innerHTML = `
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
+          <div style="font-weight:600; font-size:12px;">${labelForModel(m, idx)}</div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" data-model-focus="${idx}" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:4px 8px; border-radius:10px; font-size:11px;">Fokus</button>
+            <button type="button" data-model-isolate="${idx}" style="border:1px solid rgba(0,0,0,0.12); background:${isolatedModelIndex === idx ? '#111827' : 'white'}; color:${isolatedModelIndex === idx ? 'white' : '#111827'}; padding:4px 8px; border-radius:10px; font-size:11px;">${isolatedModelIndex === idx ? 'Izolovan' : 'Izoluj'}</button>
+          </div>
+        </div>
+        <div style="font-size:11px; color:#6b7280; margin-bottom:4px;">${meta?.version ? `v${meta.version} · ` : ''}${url}</div>
+        <div style="font-size:11px; line-height:1.4;">
+          center≈(${center.x.toFixed(2)}, ${center.y.toFixed(2)}, ${center.z.toFixed(2)})<br>
+          size≈(${size.x.toFixed(2)}, ${size.y.toFixed(2)}, ${size.z.toFixed(2)})<br>
+          offset from federation≈(${dx.toFixed(2)}, ${dy.toFixed(2)}, ${dz.toFixed(2)})
+        </div>
+      `;
+      wrap.appendChild(row);
+    });
+
+    const resetRow = document.createElement('div');
+    resetRow.style.cssText = 'display:flex; justify-content:flex-end;';
+    resetRow.innerHTML = `<button type="button" id="ifcModelShowAll" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:5px 10px; border-radius:10px; font-size:11px;">Prikaži sve modele</button>`;
+    wrap.appendChild(resetRow);
+
+    wrap.querySelectorAll('[data-model-focus]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.getAttribute('data-model-focus'));
+        if (ifcModels[idx]) fitCameraToObject(camera, controls, ifcModels[idx]);
+      });
+    });
+    wrap.querySelectorAll('[data-model-isolate]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.getAttribute('data-model-isolate'));
+        isolateModel(isolatedModelIndex === idx ? null : idx);
+      });
+    });
+    document.getElementById('ifcModelShowAll')?.addEventListener('click', () => isolateModel(null));
   }
 
   function ensureClashUI() {
