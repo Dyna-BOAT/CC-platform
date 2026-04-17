@@ -272,7 +272,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
                 <option value="soft">Soft</option>
               </select>
               <label style="display:flex; align-items:center; gap:6px; font-size:12px; color:#374151; user-select:none;">
-                <input type="checkbox" id="ifcClashPrecise" checked>
+                <input type="checkbox" id="ifcClashPrecise">
                 Precizno (v2)
               </label>
               <div style="display:flex; align-items:center; gap:6px; flex:1;">
@@ -2006,10 +2006,10 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
     try {
       const geomA = meshA?.geometry;
       const geomB = meshB?.geometry;
-      if (!geomA || !geomB) return false;
+      if (!geomA || !geomB) return null;
       const bvhA = ensureBVH(geomA);
       const bvhB = ensureBVH(geomB);
-      if (!bvhA || !bvhB) return false;
+      if (!bvhA || !bvhB) return null;
 
       // Very small, fast intersection test: if bounding boxes don't intersect, skip.
       if (!geomA.boundingBox) geomA.computeBoundingBox();
@@ -2038,11 +2038,11 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
           tri.a.applyMatrix4(toB);
           tri.b.applyMatrix4(toB);
           tri.c.applyMatrix4(toB);
-          if (typeof bvhB.intersectsTriangle === 'function') {
-            if (bvhB.intersectsTriangle(tri)) {
-              hit = true;
-              return true;
-            }
+          // If this BVH doesn't support triangle tests in this build, fail-open.
+          if (typeof bvhB.intersectsTriangle !== 'function') return null;
+          if (bvhB.intersectsTriangle(tri)) {
+            hit = true;
+            return true;
           }
           return false;
         }
@@ -2050,7 +2050,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
 
       return hit;
     } catch (e) {
-      return false;
+      return null;
     }
   }
 
@@ -2354,7 +2354,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
 
           // v2: narrowphase confirmation for hard clashes (reduces false positives).
           // For soft clashes we keep the AABB-based logic for now.
-          if (precise && mode === 'hard') {
+              if (precise && mode === 'hard') {
             clashStats.narrowphaseTested++;
             // Build lightweight subset meshes for the two elements and test intersection.
             let subA = null;
@@ -2364,9 +2364,10 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
               subB = modelB.createSubset({ scene, ids: [bb.id], removePrevious: true, material: dimMat, customID: `clash_tmp_b_${bb.id}` });
               subA.updateMatrixWorld(true);
               subB.updateMatrixWorld(true);
-              const ok = meshesIntersectBVH(subA, subB);
-              if (!ok) continue;
-              clashStats.narrowphaseConfirmed++;
+                  const ok = meshesIntersectBVH(subA, subB);
+                  // ok === null => can't confirm (API mismatch / BVH build issue) -> keep AABB result (fail-open)
+                  if (ok === false) continue;
+                  if (ok === true) clashStats.narrowphaseConfirmed++;
             } catch (e) {
               // if precise fails, fallback to AABB behavior
             } finally {
