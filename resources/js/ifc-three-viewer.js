@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { IFCLoader } from 'web-ifc-three/IFCLoader.js';
+import { MeshBVH } from 'three-mesh-bvh';
 import {
   IFCWINDOW,
   IFCWALL,
@@ -270,6 +271,10 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
                 <option value="hard">Hard</option>
                 <option value="soft">Soft</option>
               </select>
+              <label style="display:flex; align-items:center; gap:6px; font-size:12px; color:#374151; user-select:none;">
+                <input type="checkbox" id="ifcClashPrecise" checked>
+                Precizno (v2)
+              </label>
               <div style="display:flex; align-items:center; gap:6px; flex:1;">
                 <span style="font-size:11px; color:#6b7280; min-width:72px;">Soft mm</span>
                 <input id="ifcClashSoftMm" type="number" value="50" min="1" step="1" style="width:110px; border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">
@@ -852,6 +857,8 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
     pairsTotal: 0,
     pairsPruned: 0,
     pairsIntersectAabb: 0,
+    narrowphaseTested: 0,
+    narrowphaseConfirmed: 0,
     rawResults: 0,
     groupedCount: 0,
     ms: 0,
@@ -1977,9 +1984,74 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
       `Pairs total: ${clashStats.pairsTotal}\n` +
       `Pairs pruned (no AABB): ${clashStats.pairsPruned}\n` +
       `Pairs intersect AABB: ${clashStats.pairsIntersectAabb}\n` +
+      `Narrowphase tested: ${clashStats.narrowphaseTested}\n` +
+      `Narrowphase confirmed: ${clashStats.narrowphaseConfirmed}\n` +
       `Results (raw): ${clashStats.rawResults}\n` +
       `Groups: ${clashStats.groupedCount}\n` +
       (sec ? `Time: ${sec}s` : '');
+  }
+
+  function ensureBVH(geom) {
+    if (!geom) return null;
+    if (geom.boundsTree) return geom.boundsTree;
+    try {
+      geom.boundsTree = new MeshBVH(geom, { lazyGeneration: false });
+      return geom.boundsTree;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function meshesIntersectBVH(meshA, meshB) {
+    try {
+      const geomA = meshA?.geometry;
+      const geomB = meshB?.geometry;
+      if (!geomA || !geomB) return false;
+      const bvhA = ensureBVH(geomA);
+      const bvhB = ensureBVH(geomB);
+      if (!bvhA || !bvhB) return false;
+
+      // Very small, fast intersection test: if bounding boxes don't intersect, skip.
+      if (!geomA.boundingBox) geomA.computeBoundingBox();
+      if (!geomB.boundingBox) geomB.computeBoundingBox();
+      const boxA = geomA.boundingBox.clone().applyMatrix4(meshA.matrixWorld);
+      const boxB = geomB.boundingBox.clone().applyMatrix4(meshB.matrixWorld);
+      if (!boxA.intersectsBox(boxB)) return false;
+
+      // Test triangles from A against BVH of B.
+      const invMat = new THREE.Matrix4().copy(meshB.matrixWorld).invert();
+      const toB = new THREE.Matrix4().multiplyMatrices(invMat, meshA.matrixWorld);
+
+      const tri = new THREE.Triangle();
+
+      let hit = false;
+      bvhA.shapecast({
+        boundsTraverseOrder: (box) => box,
+        intersectsBounds: (box) => {
+          // transform A bounds into B space for a tighter check
+          const b = box.clone().applyMatrix4(toB);
+          return bvhB.intersectsBox(b);
+        },
+        intersectsTriangle: (triA, triIndexA) => {
+          // triA is in A local space; move into B local space
+          tri.copy(triA);
+          tri.a.applyMatrix4(toB);
+          tri.b.applyMatrix4(toB);
+          tri.c.applyMatrix4(toB);
+          if (typeof bvhB.intersectsTriangle === 'function') {
+            if (bvhB.intersectsTriangle(tri)) {
+              hit = true;
+              return true;
+            }
+          }
+          return false;
+        }
+      });
+
+      return hit;
+    } catch (e) {
+      return false;
+    }
   }
 
   async function applyWindowsVisibilityOverlay() {
@@ -2224,6 +2296,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
     const mode = String(modeEl?.value || 'hard');
     const softMm = Math.max(1, Number(softMmEl?.value || 50));
     const softDeltaM = softMm / 1000.0;
+    const precise = !!document.getElementById('ifcClashPrecise')?.checked;
 
     clearClashMarkers();
     clashState.running = true;
@@ -2237,6 +2310,8 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
       clashStats.pairsTotal = 0;
       clashStats.pairsPruned = 0;
       clashStats.pairsIntersectAabb = 0;
+      clashStats.narrowphaseTested = 0;
+      clashStats.narrowphaseConfirmed = 0;
       clashStats.rawResults = 0;
       clashStats.groupedCount = 0;
       clashStats.ms = 0;
@@ -2276,6 +2351,30 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
           const bBox = (mode === 'soft') ? inflateBox(bBox0, softDeltaM) : bBox0;
           if (!aBox.intersectsBox(bBox)) { clashStats.pairsPruned++; continue; }
           clashStats.pairsIntersectAabb++;
+
+          // v2: narrowphase confirmation for hard clashes (reduces false positives).
+          // For soft clashes we keep the AABB-based logic for now.
+          if (precise && mode === 'hard') {
+            clashStats.narrowphaseTested++;
+            // Build lightweight subset meshes for the two elements and test intersection.
+            let subA = null;
+            let subB = null;
+            try {
+              subA = modelA.createSubset({ scene, ids: [aId], removePrevious: true, material: dimMat, customID: `clash_tmp_a_${aId}` });
+              subB = modelB.createSubset({ scene, ids: [bb.id], removePrevious: true, material: dimMat, customID: `clash_tmp_b_${bb.id}` });
+              subA.updateMatrixWorld(true);
+              subB.updateMatrixWorld(true);
+              const ok = meshesIntersectBVH(subA, subB);
+              if (!ok) continue;
+              clashStats.narrowphaseConfirmed++;
+            } catch (e) {
+              // if precise fails, fallback to AABB behavior
+            } finally {
+              try { modelA.removeSubset(dimMat, `clash_tmp_a_${aId}`); } catch (e) {}
+              try { modelB.removeSubset(dimMat, `clash_tmp_b_${bb.id}`); } catch (e) {}
+            }
+          }
+
           // Marker at intersection center (AABB-based)
           const c = intersectionCenter(aBox0, bBox0) || aBox0.getCenter(new THREE.Vector3()).lerp(bBox0.getCenter(new THREE.Vector3()), 0.5);
           const marker = createClashMarker(c);
