@@ -121,8 +121,10 @@ return [
             'prefix_indexes' => true,
             'encrypt' => env('DB_FIN_ENCRYPT', 'true'),
             'trust_server_certificate' => env('DB_FIN_TRUST_SERVER_CERTIFICATE', 'true'),
+            // NOTE: PDO::ATTR_TIMEOUT is not supported by pdo_sqlsrv (causes IMSSP "unsupported attribute").
+            // Use the native SQLSRV option instead.
             'options' => array_filter([
-                PDO::ATTR_TIMEOUT => (int) env('DB_FIN_TIMEOUT', 5),
+                'LoginTimeout' => (int) env('DB_FIN_TIMEOUT', 5),
             ]),
         ],
 
@@ -142,7 +144,7 @@ return [
             'encrypt' => env('DB_FIN_ENCRYPT', 'true'),
             'trust_server_certificate' => env('DB_FIN_TRUST_SERVER_CERTIFICATE', 'true'),
             'options' => array_filter([
-                PDO::ATTR_TIMEOUT => (int) env('DB_FIN_TIMEOUT', 5),
+                'LoginTimeout' => (int) env('DB_FIN_TIMEOUT', 5),
             ]),
         ],
     ],
