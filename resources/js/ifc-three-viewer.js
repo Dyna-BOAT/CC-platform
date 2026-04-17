@@ -1854,10 +1854,11 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
       IFCWINDOW
     ];
     const out = [];
+    const perTypeLimit = 300; // avoid one dominant type (e.g. fittings) consuming the scan budget
     for (const t of types) {
       try {
         const ids = await ifcModel.getAllItemsOfType(t, false);
-        if (Array.isArray(ids) && ids.length) out.push(...ids);
+        if (Array.isArray(ids) && ids.length) out.push(...ids.slice(0, perTypeLimit));
       } catch (e) {}
     }
     // Unique + positive
