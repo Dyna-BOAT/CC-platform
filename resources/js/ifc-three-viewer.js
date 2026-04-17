@@ -275,6 +275,10 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
                 <input type="checkbox" id="ifcClashPrecise">
                 Precizno (v2)
               </label>
+              <label style="display:flex; align-items:center; gap:6px; font-size:12px; color:#374151; user-select:none;">
+                <input type="checkbox" id="ifcClashIncludeFittings">
+                Spojnice cevi
+              </label>
               <div style="display:flex; align-items:center; gap:6px; flex:1;">
                 <span style="font-size:11px; color:#6b7280; min-width:72px;">Soft mm</span>
                 <input id="ifcClashSoftMm" type="number" value="50" min="1" step="1" style="width:110px; border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;">
@@ -1838,7 +1842,8 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
     return grouped;
   }
 
-  async function getCandidateIdsForModel(ifcModel) {
+  async function getCandidateIdsForModel(ifcModel, opts = {}) {
+    const includeFittings = !!opts.includeFittings;
     // v1: limited set of common clash-relevant types
     const types = [
       IFCWALL,
@@ -1849,10 +1854,10 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
       IFCPIPESEGMENT,
       IFCDUCTSEGMENT,
       IFCCABLECARRIERSEGMENT,
-      IFCFLOWFITTING,
       IFCFLOWSEGMENT,
       IFCWINDOW
     ];
+    if (includeFittings) types.push(IFCFLOWFITTING);
     const out = [];
     const perTypeLimit = 300; // avoid one dominant type (e.g. fittings) consuming the scan budget
     for (const t of types) {
@@ -2298,6 +2303,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
     const softMm = Math.max(1, Number(softMmEl?.value || 50));
     const softDeltaM = softMm / 1000.0;
     const precise = !!document.getElementById('ifcClashPrecise')?.checked;
+    const includeFittings = !!document.getElementById('ifcClashIncludeFittings')?.checked;
 
     clearClashMarkers();
     clashState.running = true;
@@ -2317,8 +2323,8 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
       clashStats.groupedCount = 0;
       clashStats.ms = 0;
 
-      const idsA = await getCandidateIdsForModel(modelA);
-      const idsB = await getCandidateIdsForModel(modelB);
+      const idsA = await getCandidateIdsForModel(modelA, { includeFittings });
+      const idsB = await getCandidateIdsForModel(modelB, { includeFittings });
       const maxPerModel = 800; // v1 safety limit
       const listA = idsA.slice(0, maxPerModel);
       const listB = idsB.slice(0, maxPerModel);
