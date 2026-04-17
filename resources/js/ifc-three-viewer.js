@@ -1595,7 +1595,8 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
       const t = await ifcModel.getIfcType?.(expressId);
       if (t) out.type = String(t);
     } catch (e) {}
-    // Layer is not standardized across IFC exports; leave blank unless you later add a mapping.
+    // "Layer" is not standardized across IFC exports.
+    // We fill it with the model label (discipline/file) in the export caller.
     return out;
   }
 
@@ -1615,6 +1616,11 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
     const rows = [];
     for (let gi = 0; gi < grouped.length; gi++) {
       const g = grouped[gi];
+      const idxA = ifcModels.indexOf(g.modelA);
+      const idxB = ifcModels.indexOf(g.modelB);
+      const modelALabel = idxA >= 0 ? labelForModel(g.modelA, idxA) : (g.modelA?.userData?.__ifcUrl || 'Model A');
+      const modelBLabel = idxB >= 0 ? labelForModel(g.modelB, idxB) : (g.modelB?.userData?.__ifcUrl || 'Model B');
+      const distanceStr = g.softMm ? `${g.softMm}mm` : '0mm';
       const aInfo = await getIfcNameAndType(g.modelA, g.aId);
       const bIds = (g.bIds || []).slice(0, 500);
       for (let bi = 0; bi < bIds.length; bi++) {
@@ -1624,19 +1630,19 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
         rows.push({
           'Clash Name': `Clash-${gi + 1}`,
           'Status': 'Active',
-          'Distance': g.softMm ? `${g.softMm}mm` : '',
+          'Distance': distanceStr,
           'Grid Location': '',
           'Description': g.softMm ? 'soft' : 'hard',
           'Date Found': dateFound,
           'Clash Point': p ? `${p.x.toFixed(3)}, ${p.y.toFixed(3)}, ${p.z.toFixed(3)}` : '',
 
           'Item 1 ID': String(g.aId),
-          'Item 1 Layer': aInfo.layer || '',
+          'Item 1 Layer': modelALabel,
           'Item 1 Name': aInfo.name || '',
           'Item 1 Type': aInfo.type || '',
 
           'Item 2 ID': String(bId),
-          'Item 2 Layer': bInfo.layer || '',
+          'Item 2 Layer': modelBLabel,
           'Item 2 Name': bInfo.name || '',
           'Item 2 Type': bInfo.type || '',
         });
