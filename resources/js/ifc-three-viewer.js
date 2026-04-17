@@ -1570,14 +1570,11 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
   }
 
   function clashReportRows() {
-    // Grouped report (aExpressId + location tolerance)
+    // Legacy helper kept for backward compatibility (not used by the new export).
     return (clashState.grouped || []).map((g, idx) => ({
       groupIndex: idx + 1,
-      modelA: g.modelA?.userData?.__ifcUrl || '',
-      modelB: g.modelB?.userData?.__ifcUrl || '',
       aExpressId: g.aId,
       bCount: g.bIds.length,
-      bExpressIds: g.bIds.join('|'),
       x: g.center?.x ?? null,
       y: g.center?.y ?? null,
       z: g.center?.z ?? null,
@@ -1586,18 +1583,71 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
     }));
   }
 
-  function exportClashReport() {
-    const rows = clashReportRows();
-    if (!rows.length) {
+  async function getIfcNameAndType(ifcModel, expressId) {
+    const out = { name: '', type: '', layer: '' };
+    if (!ifcModel || typeof expressId !== 'number' || !Number.isFinite(expressId) || expressId <= 0) return out;
+    try {
+      const props = await ifcModel.getItemProperties(expressId, false);
+      out.name = props?.Name?.value || props?.LongName?.value || props?.ObjectType?.value || '';
+    } catch (e) {}
+    try {
+      // IFC type (best-effort)
+      const t = await ifcModel.getIfcType?.(expressId);
+      if (t) out.type = String(t);
+    } catch (e) {}
+    // Layer is not standardized across IFC exports; leave blank unless you later add a mapping.
+    return out;
+  }
+
+  async function exportClashReport() {
+    const grouped = clashState.grouped || [];
+    if (!grouped.length) {
       setMsg('Nema clash rezultata za export');
       setTimeout(() => setMsg(''), 1000);
       return;
     }
+
     const ts = new Date().toISOString().replace(/[:.]/g, '-');
+    const dateFound = new Date().toISOString();
+
+    // Match the example-style column set (where possible from IFC).
+    // One row per (Group, A, B) pair.
+    const rows = [];
+    for (let gi = 0; gi < grouped.length; gi++) {
+      const g = grouped[gi];
+      const aInfo = await getIfcNameAndType(g.modelA, g.aId);
+      const bIds = (g.bIds || []).slice(0, 500);
+      for (let bi = 0; bi < bIds.length; bi++) {
+        const bId = bIds[bi];
+        const bInfo = await getIfcNameAndType(g.modelB, bId);
+        const p = g.center ? g.center.clone().add(modelOffset) : null; // world coords
+        rows.push({
+          'Clash Name': `Clash-${gi + 1}`,
+          'Status': 'Active',
+          'Distance': g.softMm ? `${g.softMm}mm` : '',
+          'Grid Location': '',
+          'Description': g.softMm ? 'soft' : 'hard',
+          'Date Found': dateFound,
+          'Clash Point': p ? `${p.x.toFixed(3)}, ${p.y.toFixed(3)}, ${p.z.toFixed(3)}` : '',
+
+          'Item 1 ID': String(g.aId),
+          'Item 1 Layer': aInfo.layer || '',
+          'Item 1 Name': aInfo.name || '',
+          'Item 1 Type': aInfo.type || '',
+
+          'Item 2 ID': String(bId),
+          'Item 2 Layer': bInfo.layer || '',
+          'Item 2 Name': bInfo.name || '',
+          'Item 2 Type': bInfo.type || '',
+        });
+      }
+    }
+
     // JSON
     downloadText(`clash-report-${ts}.json`, JSON.stringify(rows, null, 2), 'application/json');
+
     // CSV
-    const headers = Object.keys(rows[0]);
+    const headers = Object.keys(rows[0] || {});
     const esc = (v) => {
       if (v === null || v === undefined) return '';
       const s = String(v);
@@ -1609,7 +1659,8 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
       ...rows.map((r) => headers.map((h) => esc(r[h])).join(',')),
     ].join('\n');
     downloadText(`clash-report-${ts}.csv`, csv, 'text/csv');
-    setMsg('Exportovan JSON + CSV');
+
+    setMsg('Exportovan clash report (JSON + CSV)');
     setTimeout(() => setMsg(''), 1200);
   }
 
