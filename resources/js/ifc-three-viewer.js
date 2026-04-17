@@ -259,6 +259,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
             <button type="button" id="ifcClashExport" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px; display:none;">Export</button>
             <button type="button" id="ifcClashIsolateOthers" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px; display:none;">Sakrij ostalo: OFF</button>
           </div>
+          <div id="ifcClashStats" class="ifc-card" style="font-size:11px; line-height:1.45; color:#374151; margin-bottom:10px; display:none;"></div>
           <div id="ifcClashControls" style="display:none; gap:8px; flex-wrap:wrap;">
             <div style="display:flex; gap:8px; width:100%;">
               <select id="ifcClashModelA" style="flex:1; border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;"></select>
@@ -844,6 +845,16 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
     grouped: [],
     aabbCache: new WeakMap(), // model -> Map(expressId -> THREE.Box3)
     listEl: null,
+  };
+  const clashStats = {
+    candidatesA: 0,
+    candidatesB: 0,
+    pairsTotal: 0,
+    pairsPruned: 0,
+    pairsIntersectAabb: 0,
+    rawResults: 0,
+    groupedCount: 0,
+    ms: 0,
   };
 
   // Measurement tool (2 points)
@@ -1688,6 +1699,11 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
       try { mod.removeSubset(clashMatA, 'clash_a'); } catch (e) {}
       try { mod.removeSubset(clashMatB, 'clash_b'); } catch (e) {}
     }
+    // Reset stats UI
+    try {
+      const el = document.getElementById('ifcClashStats');
+      if (el) { el.style.display = 'none'; el.textContent = ''; }
+    } catch (e) {}
   }
 
   function createClashMarker(point) {
@@ -1949,6 +1965,23 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
     });
   }
 
+  function renderClashStats() {
+    const el = document.getElementById('ifcClashStats');
+    if (!el) return;
+    const ms = Number(clashStats.ms || 0);
+    const sec = ms ? (ms / 1000).toFixed(2) : '';
+    el.style.display = 'block';
+    el.textContent =
+      `Model A candidates: ${clashStats.candidatesA}\n` +
+      `Model B candidates: ${clashStats.candidatesB}\n` +
+      `Pairs total: ${clashStats.pairsTotal}\n` +
+      `Pairs pruned (no AABB): ${clashStats.pairsPruned}\n` +
+      `Pairs intersect AABB: ${clashStats.pairsIntersectAabb}\n` +
+      `Results (raw): ${clashStats.rawResults}\n` +
+      `Groups: ${clashStats.groupedCount}\n` +
+      (sec ? `Time: ${sec}s` : '');
+  }
+
   async function applyWindowsVisibilityOverlay() {
     if (!windowsVisible) {
       // remove overlays
@@ -2197,11 +2230,25 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
     setMsg('Clash: priprema…');
 
     try {
+      const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+      // reset stats
+      clashStats.candidatesA = 0;
+      clashStats.candidatesB = 0;
+      clashStats.pairsTotal = 0;
+      clashStats.pairsPruned = 0;
+      clashStats.pairsIntersectAabb = 0;
+      clashStats.rawResults = 0;
+      clashStats.groupedCount = 0;
+      clashStats.ms = 0;
+
       const idsA = await getCandidateIdsForModel(modelA);
       const idsB = await getCandidateIdsForModel(modelB);
       const maxPerModel = 800; // v1 safety limit
       const listA = idsA.slice(0, maxPerModel);
       const listB = idsB.slice(0, maxPerModel);
+      clashStats.candidatesA = listA.length;
+      clashStats.candidatesB = listB.length;
+      clashStats.pairsTotal = listA.length * listB.length;
       if (idsA.length > maxPerModel || idsB.length > maxPerModel) {
         setMsg(`Clash v1: limit ${maxPerModel}/model (A=${idsA.length}, B=${idsB.length})`);
       } else {
@@ -2227,7 +2274,8 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
         for (const bb of boxesB) {
           const bBox0 = bb.box;
           const bBox = (mode === 'soft') ? inflateBox(bBox0, softDeltaM) : bBox0;
-          if (!aBox.intersectsBox(bBox)) continue;
+          if (!aBox.intersectsBox(bBox)) { clashStats.pairsPruned++; continue; }
+          clashStats.pairsIntersectAabb++;
           // Marker at intersection center (AABB-based)
           const c = intersectionCenter(aBox0, bBox0) || aBox0.getCenter(new THREE.Vector3()).lerp(bBox0.getCenter(new THREE.Vector3()), 0.5);
           const marker = createClashMarker(c);
@@ -2250,7 +2298,12 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
       const groupTolMmEl = document.getElementById('ifcClashGroupTolMm');
       const groupTolMm = Math.max(1, Number(groupTolMmEl?.value || 300));
       clashState.grouped = groupClashResults(results, groupTolMm / 1000.0);
+      clashStats.rawResults = results.length;
+      clashStats.groupedCount = clashState.grouped.length;
+      const t1 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+      clashStats.ms = Math.max(0, (t1 - t0));
       renderClashList();
+      renderClashStats();
       setMsg(`Clash: gotovo · ${clashState.grouped.length} grupa (${results.length} parova)`);
       setTimeout(() => setMsg(''), 1400);
     } catch (e) {
