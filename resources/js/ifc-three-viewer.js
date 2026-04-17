@@ -261,6 +261,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
             <button type="button" id="ifcClashIsolateOthers" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px; display:none;">Sakrij ostalo: OFF</button>
           </div>
           <div id="ifcClashStats" class="ifc-card" style="font-size:11px; line-height:1.45; color:#374151; margin-bottom:10px; display:none;"></div>
+          <div id="ifcClashDetails" class="ifc-card" style="font-size:12px; line-height:1.4; color:#111827; margin-bottom:10px; display:none;"></div>
           <div id="ifcClashControls" style="display:none; gap:8px; flex-wrap:wrap;">
             <div style="display:flex; gap:8px; width:100%;">
               <select id="ifcClashModelA" style="flex:1; border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px;"></select>
@@ -1726,6 +1727,11 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
       const el = document.getElementById('ifcClashStats');
       if (el) { el.style.display = 'none'; el.textContent = ''; }
     } catch (e) {}
+    // Reset details UI
+    try {
+      const el = document.getElementById('ifcClashDetails');
+      if (el) { el.style.display = 'none'; el.innerHTML = ''; }
+    } catch (e) {}
   }
 
   function closestPointsBetweenBoxes(a, b) {
@@ -2036,8 +2042,58 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
         }
         setMsg(`Grupa #${i + 1} fokus`);
         setTimeout(() => setMsg(''), 900);
+        renderClashDetails(g, i);
       });
     });
+  }
+
+  async function renderClashDetails(g, idx) {
+    const el = document.getElementById('ifcClashDetails');
+    if (!el) return;
+    el.style.display = 'block';
+    el.innerHTML = `<div style="font-weight:600; margin-bottom:6px;">Grupa #${(idx ?? 0) + 1} – elementi</div><div style="color:#6b7280;">Učitavam…</div>`;
+    try {
+      const idxA = ifcModels.indexOf(g.modelA);
+      const idxB = ifcModels.indexOf(g.modelB);
+      const modelALabel = idxA >= 0 ? labelForModel(g.modelA, idxA) : 'Model A';
+      const modelBLabel = idxB >= 0 ? labelForModel(g.modelB, idxB) : 'Model B';
+      const aInfo = await getIfcNameAndType(g.modelA, g.aId);
+      const bIds = Array.isArray(g.bIds) ? g.bIds.slice(0, 50) : [];
+      const bInfos = [];
+      for (const bId of bIds) {
+        const bi = await getIfcNameAndType(g.modelB, bId);
+        bInfos.push({ id: bId, info: bi });
+      }
+      const mm = g.softMm ? `soft≈${g.softMm}mm` : 'hard (0mm)';
+      const loc = g.center ? `${g.center.x.toFixed(2)}, ${g.center.y.toFixed(2)}, ${g.center.z.toFixed(2)}` : '-';
+      const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      el.innerHTML = `
+        <div style="display:flex; justify-content:space-between; gap:10px; align-items:baseline; margin-bottom:6px;">
+          <div style="font-weight:600;">Grupa #${(idx ?? 0) + 1}</div>
+          <div style="font-size:11px; color:#6b7280;">${mm} · @ ${esc(loc)}</div>
+        </div>
+        <div style="margin-bottom:8px;">
+          <div style="font-size:11px; color:#6b7280; margin-bottom:3px;">Item 1 (Model A)</div>
+          <div><span style="color:#6b7280;">Model:</span> ${esc(modelALabel)}</div>
+          <div><span style="color:#6b7280;">ExpressID:</span> ${esc(g.aId)}${aInfo.type ? ` · <span style="color:#6b7280;">Type:</span> ${esc(aInfo.type)}` : ''}</div>
+          ${aInfo.name ? `<div><span style="color:#6b7280;">Name:</span> ${esc(aInfo.name)}</div>` : ''}
+        </div>
+        <div>
+          <div style="font-size:11px; color:#6b7280; margin-bottom:3px;">Item 2 (Model B) – ${bInfos.length}${Array.isArray(g.bIds) && g.bIds.length > bInfos.length ? ` od ${g.bIds.length}` : ''}</div>
+          <div style="margin-bottom:6px;"><span style="color:#6b7280;">Model:</span> ${esc(modelBLabel)}</div>
+          <div style="max-height:160px; overflow:auto; border-top:1px solid rgba(0,0,0,0.06); padding-top:6px;">
+            ${bInfos.map(({ id, info }) => `
+              <div style="padding:4px 0; border-bottom:1px solid rgba(0,0,0,0.04);">
+                <div><span style="color:#6b7280;">ExpressID:</span> ${esc(id)}${info?.type ? ` · <span style="color:#6b7280;">Type:</span> ${esc(info.type)}` : ''}</div>
+                ${info?.name ? `<div style="color:#374151;"><span style="color:#6b7280;">Name:</span> ${esc(info.name)}</div>` : ''}
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    } catch (e) {
+      el.innerHTML = `<div style="font-weight:600; margin-bottom:6px;">Elementi</div><div style="color:#b91c1c;">Greška: ${String(e?.message || e)}</div>`;
+    }
   }
 
   function renderClashStats() {
