@@ -257,6 +257,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
             <button type="button" id="ifcClashRun" style="border:1px solid rgba(0,0,0,0.12); background:#111827; color:white; padding:6px 10px; border-radius:10px; font-size:12px; display:none;">Run</button>
             <button type="button" id="ifcClashClear" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px; display:none;">Clear</button>
             <button type="button" id="ifcClashExport" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px; display:none;">Export</button>
+            <button type="button" id="ifcClashIsolateOthers" style="border:1px solid rgba(0,0,0,0.12); background:white; padding:6px 10px; border-radius:10px; font-size:12px; display:none;">Sakrij ostalo: OFF</button>
           </div>
           <div id="ifcClashControls" style="display:none; gap:8px; flex-wrap:wrap;">
             <div style="display:flex; gap:8px; width:100%;">
@@ -1547,10 +1548,12 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
     const runBtn = document.getElementById('ifcClashRun');
     const clearBtn = document.getElementById('ifcClashClear');
     const exportBtn = document.getElementById('ifcClashExport');
+    const isolateBtn = document.getElementById('ifcClashIsolateOthers');
     if (controlsEl) controlsEl.style.display = clashEnabled ? 'flex' : 'none';
     if (runBtn) runBtn.style.display = clashEnabled ? 'inline-block' : 'none';
     if (clearBtn) clearBtn.style.display = clashEnabled ? 'inline-block' : 'none';
     if (exportBtn) exportBtn.style.display = clashEnabled ? 'inline-block' : 'none';
+    if (isolateBtn) isolateBtn.style.display = clashEnabled ? 'inline-block' : 'none';
     if (clashEnabled) ensureClashUI();
   }
 
@@ -1781,6 +1784,63 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
     return Array.from(new Set(out)).filter((n) => typeof n === 'number' && n > 0);
   }
 
+  let clashActiveIndex = null;
+  let clashIsolateOn = false;
+  let clashPrevVisibility = null; // { isolatedModelIndex: number|null, vis: boolean[] }
+
+  function setClashIsolateBtn(on) {
+    const btn = document.getElementById('ifcClashIsolateOthers');
+    if (!btn) return;
+    btn.textContent = on ? 'Sakrij ostalo: ON' : 'Sakrij ostalo: OFF';
+    btn.style.background = on ? '#111827' : 'white';
+    btn.style.color = on ? 'white' : '#111827';
+  }
+
+  function enableClashIsolation() {
+    if (clashIsolateOn) return;
+    if (clashActiveIndex === null) return;
+    const g = clashState.grouped?.[clashActiveIndex];
+    if (!g) return;
+
+    // Save current visibility state so we can restore it
+    clashPrevVisibility = {
+      isolatedModelIndex,
+      vis: ifcModels.map((m) => !!m.visible),
+    };
+
+    // Hide full models; keep clash subsets visible (they are separate meshes in scene)
+    isolatedModelIndex = null;
+    ifcModels.forEach((m) => { m.visible = false; });
+
+    clashIsolateOn = true;
+    setClashIsolateBtn(true);
+    renderModelDebugList();
+  }
+
+  function disableClashIsolation() {
+    if (!clashIsolateOn) return;
+    // Restore previous visibility (including any model isolation the user had)
+    if (clashPrevVisibility) {
+      isolatedModelIndex = clashPrevVisibility.isolatedModelIndex ?? null;
+      if (Array.isArray(clashPrevVisibility.vis) && clashPrevVisibility.vis.length === ifcModels.length) {
+        ifcModels.forEach((m, idx) => { m.visible = !!clashPrevVisibility.vis[idx]; });
+      } else {
+        ifcModels.forEach((m) => { m.visible = true; });
+      }
+    } else {
+      ifcModels.forEach((m) => { m.visible = true; });
+    }
+    clashPrevVisibility = null;
+    clashIsolateOn = false;
+    setClashIsolateBtn(false);
+    renderModelDebugList();
+  }
+
+  function toggleClashIsolation() {
+    if (clashIsolateOn) disableClashIsolation();
+    else enableClashIsolation();
+  }
+
   function renderClashList() {
     const list = clashState.listEl || document.getElementById('ifcClashList');
     if (!list) return;
@@ -1806,6 +1866,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
         const i = Number(btn.getAttribute('data-idx'));
         const g = clashState.grouped[i];
         if (!g) return;
+        clashActiveIndex = i;
         // highlight A + B group first
         try {
           g.modelA.createSubset({ scene, ids: [g.aId], removePrevious: true, material: clashMatA, customID: 'clash_a' });
@@ -1820,6 +1881,10 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
           fitCameraToBox(camera, controls, clashBox);
         } else if (g.center) {
           focusAtPoint(g.center);
+        }
+        // If user previously enabled "hide others", keep it consistent for the newly selected group
+        if (clashIsolateOn) {
+          enableClashIsolation();
         }
         setMsg(`Grupa #${i + 1} fokus`);
         setTimeout(() => setMsg(''), 900);
@@ -1913,6 +1978,15 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
   document.getElementById('ifcClashToggle')?.addEventListener('click', () => {
     setActiveToolPanel('clash');
     setClashEnabled(!clashEnabled);
+  });
+  document.getElementById('ifcClashIsolateOthers')?.addEventListener('click', () => {
+    // Require a selected group first
+    if (clashActiveIndex === null) {
+      setMsg('Izaberi clash grupu iz liste');
+      setTimeout(() => setMsg(''), 1000);
+      return;
+    }
+    toggleClashIsolation();
   });
   document.getElementById('ifcGapToggle')?.addEventListener('click', () => setGapEnabled(!gapEnabled));
   document.getElementById('ifcSnapToggle')?.addEventListener('click', () => setSnapEnabled(!snapEnabled));
