@@ -1696,8 +1696,19 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
     for (const m of clashState.markers) {
       try {
         scene.remove(m);
-        m.geometry?.dispose?.();
-        m.material?.dispose?.();
+        // dispose recursively (group, line, spheres...)
+        m.traverse?.((o) => {
+          try { o.geometry?.dispose?.(); } catch (e) {}
+          try {
+            if (Array.isArray(o.material)) o.material.forEach((mm) => mm?.dispose?.());
+            else o.material?.dispose?.();
+          } catch (e) {}
+        });
+        try { m.geometry?.dispose?.(); } catch (e) {}
+        try {
+          if (Array.isArray(m.material)) m.material.forEach((mm) => mm?.dispose?.());
+          else m.material?.dispose?.();
+        } catch (e) {}
       } catch (e) {}
     }
     clashState.markers = [];
@@ -1717,15 +1728,66 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
     } catch (e) {}
   }
 
-  function createClashMarker(point) {
-    const geom = new THREE.SphereGeometry(0.06, 12, 12);
-    const mat = new THREE.MeshBasicMaterial({ color: 0xff4d4f });
-    const mesh = new THREE.Mesh(geom, mat);
-    mesh.position.copy(point);
-    mesh.renderOrder = 9999;
-    scene.add(mesh);
-    clashState.markers.push(mesh);
-    return mesh;
+  function closestPointsBetweenBoxes(a, b) {
+    // Returns { a: Vector3, b: Vector3, mid: Vector3, dist: number, intersects: boolean }
+    const aMin = a.min, aMax = a.max, bMin = b.min, bMax = b.max;
+    const pa = new THREE.Vector3();
+    const pb = new THREE.Vector3();
+    for (const axis of ['x', 'y', 'z']) {
+      if (aMax[axis] < bMin[axis]) {
+        pa[axis] = aMax[axis];
+        pb[axis] = bMin[axis];
+      } else if (bMax[axis] < aMin[axis]) {
+        pa[axis] = aMin[axis];
+        pb[axis] = bMax[axis];
+      } else {
+        // overlap on this axis -> pick midpoint of overlap interval for both
+        const lo = Math.max(aMin[axis], bMin[axis]);
+        const hi = Math.min(aMax[axis], bMax[axis]);
+        const v = (lo + hi) / 2;
+        pa[axis] = v;
+        pb[axis] = v;
+      }
+    }
+    const mid = pa.clone().lerp(pb, 0.5);
+    const dist = pa.distanceTo(pb);
+    return { a: pa, b: pb, mid, dist, intersects: dist === 0 };
+  }
+
+  function createClashConnector(aBox, bBox) {
+    const { a, b, mid, dist } = closestPointsBetweenBoxes(aBox, bBox);
+    const g = new THREE.Group();
+    g.renderOrder = 9999;
+
+    const mkSphere = (p, r, color) => {
+      const geom = new THREE.SphereGeometry(r, 12, 12);
+      const mat = new THREE.MeshBasicMaterial({ color });
+      const mesh = new THREE.Mesh(geom, mat);
+      mesh.position.copy(p);
+      mesh.renderOrder = 9999;
+      return mesh;
+    };
+
+    // midpoint marker (always)
+    g.add(mkSphere(mid, 0.065, 0xff4d4f));
+
+    // endpoints + line only if there is a visible separation or to show direction (very short lines still ok)
+    g.add(mkSphere(a, 0.04, 0x2563eb));
+    g.add(mkSphere(b, 0.04, 0x16a34a));
+
+    const pts = [a, b];
+    const geom = new THREE.BufferGeometry().setFromPoints(pts);
+    const mat = new THREE.LineBasicMaterial({ color: 0xff4d4f, linewidth: 1 });
+    const line = new THREE.Line(geom, mat);
+    line.renderOrder = 9999;
+    g.add(line);
+
+    // tiny label by scaling visibility when distance is 0
+    if (dist === 0) line.visible = false;
+
+    scene.add(g);
+    clashState.markers.push(g);
+    return g;
   }
 
   function getAabbCacheForModel(ifcModel) {
@@ -2385,7 +2447,7 @@ window.initIfcThreeViewer = async function initIfcThreeViewer(ifcUrlOrUrls) {
 
           // Marker at intersection center (AABB-based)
           const c = intersectionCenter(aBox0, bBox0) || aBox0.getCenter(new THREE.Vector3()).lerp(bBox0.getCenter(new THREE.Vector3()), 0.5);
-          const marker = createClashMarker(c);
+          const marker = createClashConnector(aBox0, bBox0);
           results.push({
             modelA,
             modelB,
