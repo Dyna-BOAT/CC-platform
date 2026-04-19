@@ -1,0 +1,123 @@
+{{-- Izveštaj: rekurzivno stanje na Google Drive-u za projekat + brojači povezanih tabela u bazi --}}
+<button type="button" class="btn btn-sm btn-outline-secondary ms-2 mb-2" data-bs-toggle="modal"
+    data-bs-target="#documentationStatsModal" id="documentationStatsOpenBtn">
+    <small>Izveštaj Drive / baza</small>
+</button>
+
+<div class="modal fade" id="documentationStatsModal" tabindex="-1" aria-labelledby="documentationStatsModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="documentationStatsModalLabel">Analiza dokumentacije (Drive + baza)</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
+            </div>
+            <div class="modal-body">
+                <p class="text-muted small mb-2">
+                    Drive: rekurzivni broj fajlova i foldera od korena projekta na Google Drive-u.
+                    Baza: zapisi vezani za projekat (folderi projekta, fajlovi u <code>files</code>, alarmi, matrica, dinamika, itd.).
+                    Na velikim projektima učitavanje može potrajati.
+                </p>
+                <pre id="documentationStatsBody" class="bg-light border rounded p-3 small mb-0" style="max-height: 60vh; overflow: auto;">Kliknite ponovo na dugme ili otvorite izveštaj…</pre>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-sm btn-outline-primary" id="documentationStatsDownloadBtn" disabled>Preuzmi JSON</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Zatvori</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@push('scripts')
+<script>
+(function () {
+    const url = @json(route('projects.documentation-stats', $project));
+    const bodyEl = document.getElementById('documentationStatsBody');
+    const dlBtn = document.getElementById('documentationStatsDownloadBtn');
+    const modalEl = document.getElementById('documentationStatsModal');
+    if (!bodyEl || !modalEl) return;
+
+    let lastPayload = null;
+
+    function renderPayload(data) {
+        const d = data.drive || {};
+        const db = data.database || {};
+        const lines = [];
+        lines.push('=== PROJEKAT ===');
+        lines.push('ID: ' + (data.project && data.project.id));
+        lines.push('Naziv: ' + (data.project && data.project.name));
+        lines.push('Google folder ID: ' + (data.project && data.project.google_folder_id));
+        lines.push('');
+        lines.push('=== GOOGLE DRIVE (od korena projekta) ===');
+        if (!d.ok) {
+            lines.push('Greška / nedostaje konfiguracija: ' + (d.error || 'nepoznato'));
+        } else {
+            lines.push('Ukupno fajlova (rekurzivno): ' + d.files_total);
+            lines.push('Ukupno podfoldera (rekurzivno): ' + d.folders_total);
+            lines.push('');
+            lines.push('--- Po glavnom folderu (prvi nivo) ---');
+            const top = d.top_level || {};
+            const keys = Object.keys(top).sort();
+            if (!keys.length) {
+                lines.push('(nema podfoldera na prvom nivou ili struktura je prazna)');
+            }
+            keys.forEach(function (k) {
+                const v = top[k] || {};
+                lines.push(k + ': fajlova u stablu=' + (v.files_in_tree || 0) + ', podfoldera u stablu=' + (v.folders_in_tree || 0));
+            });
+        }
+        lines.push('');
+        lines.push('=== BAZA (povezano sa projektom) ===');
+        Object.keys(db).forEach(function (k) {
+            const v = db[k];
+            lines.push(k + ': ' + (v === null ? 'n/a' : v));
+        });
+        if (d.ok && typeof db.files_linked_to_project_folders === 'number') {
+            lines.push('');
+            lines.push('--- Napomena ---');
+            lines.push('Fajlova na Drive-u (celo stablo): ' + d.files_total);
+            lines.push('Redova u bazi (files vezani za project_folders): ' + db.files_linked_to_project_folders);
+            lines.push('Razlika je normalna ako fajlovi nisu registrovani u tabeli files.');
+        }
+        lines.push('');
+        lines.push('Generisano: ' + (data.generated_at || ''));
+        return lines.join('\n');
+    }
+
+    modalEl.addEventListener('show.bs.modal', function () {
+        bodyEl.textContent = 'Učitavam…';
+        if (dlBtn) dlBtn.disabled = true;
+        fetch(url, {
+            method: 'GET',
+            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            credentials: 'same-origin'
+        })
+            .then(function (r) {
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                return r.json();
+            })
+            .then(function (data) {
+                lastPayload = data;
+                bodyEl.textContent = renderPayload(data);
+                if (dlBtn) dlBtn.disabled = false;
+            })
+            .catch(function (e) {
+                bodyEl.textContent = 'Greška pri učitavanju izveštaja: ' + (e && e.message ? e.message : e);
+                lastPayload = null;
+                if (dlBtn) dlBtn.disabled = true;
+            });
+    });
+
+    if (dlBtn) {
+        dlBtn.addEventListener('click', function () {
+            if (!lastPayload) return;
+            const blob = new Blob([JSON.stringify(lastPayload, null, 2)], { type: 'application/json' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'documentation-stats-projekt-' + (lastPayload.project && lastPayload.project.id) + '.json';
+            a.click();
+            setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+        });
+    }
+})();
+</script>
+@endpush

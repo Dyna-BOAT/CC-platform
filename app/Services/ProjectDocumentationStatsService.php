@@ -1,0 +1,161 @@
+<?php
+
+namespace App\Services;
+
+use App\Http\Adapter\ProjectStorage;
+use App\Models\Alarm;
+use App\Models\CommunicationPlan;
+use App\Models\DinamikaIzvodjenja;
+use App\Models\File;
+use App\Models\IfcModel;
+use App\Models\Nalog;
+use App\Models\PlanNabavka;
+use App\Models\PlanUgovaranja;
+use App\Models\Project;
+use App\Models\ProjectFolder;
+use Illuminate\Contracts\Filesystem\Filesystem;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+class ProjectDocumentationStatsService
+{
+    public function __construct(
+        private ProjectStorage $projectStorage
+    ) {}
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function build(Project $project): array
+    {
+        $drive = $this->buildDriveSection($project);
+        $database = $this->buildDatabaseSection($project);
+
+        return [
+            'generated_at' => now()->toIso8601String(),
+            'project' => [
+                'id' => $project->id,
+                'name' => $project->name,
+                'google_folder_id' => $project->google_folder_id,
+            ],
+            'drive' => $drive,
+            'database' => $database,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function buildDriveSection(Project $project): array
+    {
+        $out = [
+            'ok' => false,
+            'error' => null,
+            'files_total' => 0,
+            'folders_total' => 0,
+            'top_level' => [],
+        ];
+
+        try {
+            if (! $project->google_folder_id) {
+                $out['error'] = 'Projekat nema podešen google_folder_id.';
+
+                return $out;
+            }
+
+            $disk = $this->projectStorage->getDiskForProject($project);
+            $out['ok'] = true;
+            $out['files_total'] = $this->countFilesRecursive($disk, '');
+            $out['folders_total'] = $this->countFoldersRecursive($disk, '');
+
+            $roots = collect($disk->directories('', false) ?: [])->sort()->values();
+            foreach ($roots as $dir) {
+                $name = basename($dir);
+                $out['top_level'][$name] = [
+                    'path' => $dir,
+                    'files_in_tree' => $this->countFilesRecursive($disk, $dir),
+                    'folders_in_tree' => $this->countFoldersRecursive($disk, $dir),
+                ];
+            }
+        } catch (\Throwable $e) {
+            $out['error'] = $e->getMessage();
+        }
+
+        return $out;
+    }
+
+    private function countFilesRecursive(Filesystem $disk, string $path): int
+    {
+        $n = count($disk->files($path, false) ?: []);
+        foreach ($disk->directories($path, false) ?: [] as $sub) {
+            $n += $this->countFilesRecursive($disk, $sub);
+        }
+
+        return $n;
+    }
+
+    private function countFoldersRecursive(Filesystem $disk, string $path): int
+    {
+        $dirs = collect($disk->directories($path, false) ?: []);
+        $n = $dirs->count();
+        foreach ($dirs as $sub) {
+            $n += $this->countFoldersRecursive($disk, $sub);
+        }
+
+        return $n;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function buildDatabaseSection(Project $project): array
+    {
+        $pid = $project->id;
+        $structureIds = ProjectFolder::where('project_id', $pid)->pluck('structure_folder_id')->filter()->values();
+
+        $dbFilesCount = 0;
+        if ($structureIds->isNotEmpty() && Schema::hasTable('files')) {
+            $dbFilesCount = File::whereIn('structure_folder_id', $structureIds)->count();
+        }
+
+        $folderRoles = 0;
+        if (Schema::hasTable('folder_roles')) {
+            $cols = Schema::getColumnListing('folder_roles');
+            if (in_array('project_folder_id', $cols, true)) {
+                $pfIds = ProjectFolder::where('project_id', $pid)->pluck('id');
+                if ($pfIds->isNotEmpty()) {
+                    $folderRoles = DB::table('folder_roles')
+                        ->whereIn('project_folder_id', $pfIds)
+                        ->count();
+                }
+            } elseif (in_array('project_id', $cols, true)) {
+                $folderRoles = DB::table('folder_roles')->where('project_id', $pid)->count();
+            }
+        }
+
+        return [
+            'project_folders' => ProjectFolder::where('project_id', $pid)->count(),
+            'files_linked_to_project_folders' => $dbFilesCount,
+            'alarms' => Schema::hasTable('alarms') ? Alarm::where('project_id', $pid)->count() : null,
+            'communication_plan_rows' => Schema::hasTable('communication_plans')
+                ? CommunicationPlan::whereIn('project_id', [$pid, (string) $pid])->count()
+                : null,
+            'dinamika_izvodjenja_rows' => Schema::hasTable('dinamika_izvodjenjas')
+                ? DinamikaIzvodjenja::where('project_id', $pid)->count()
+                : null,
+            'plan_nabavka_rows' => Schema::hasTable('plan_nabavkas')
+                ? PlanNabavka::where('project_id', $pid)->count()
+                : null,
+            'plan_ugovaranja_rows' => Schema::hasTable('plan_ugovaranjas')
+                ? PlanUgovaranja::where('project_id', $pid)->count()
+                : null,
+            'ifc_models' => Schema::hasTable('ifc_models')
+                ? IfcModel::where('project_id', $pid)->count()
+                : null,
+            'nalogs' => Schema::hasTable('nalogs')
+                ? Nalog::where('project_id', $pid)->count()
+                : null,
+            'folder_role_assignments' => $folderRoles,
+        ];
+    }
+}

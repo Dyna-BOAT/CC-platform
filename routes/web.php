@@ -44,6 +44,7 @@ use App\Http\Controllers\SituacijaIzlaznaController;
 use App\Http\Controllers\TenderController;
 use App\Http\Controllers\UgovorInvestitorController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\ProjectDocumentationReportController;
 use App\Http\NabavkeController as HttpNabavkeController;
 
 // Route::resource('projects', ProjectController::class);
@@ -420,6 +421,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/projects/{project}/download/{path}', [ProjectController::class, 'download'])
         ->where('path', '.*')
         ->name('projects.download');
+
+    Route::get('/projects/{project}/documentation-stats', ProjectDocumentationReportController::class)
+        ->name('projects.documentation-stats');
 
     Route::get('/projects/{project}/{parentFolder?}', [ProjectController::class, 'show'])
         ->name('projects.show');

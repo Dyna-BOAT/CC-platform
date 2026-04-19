@@ -17,6 +17,8 @@
     </a>
     @endif
 
+    @include('projects.partials.documentation-stats')
+
     <form action="{{ route('structure.create', $project) }}" method="POST" enctype="multipart/form-data" class="space-y-4">
         @csrf
 

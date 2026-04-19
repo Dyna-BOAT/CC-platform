@@ -12,6 +12,7 @@
             data-bs-target="#alarmModalFolder">
             <small style="font-weight:500;">Napravi folder <span style="box-shadow: 0 0 2px rgba(0,0,0,0.8);">📁</span></small>
         </button>
+        @include('projects.partials.documentation-stats')
     </div>
 </div>
 
