@@ -45,11 +45,13 @@ use App\Http\Controllers\TenderController;
 use App\Http\Controllers\UgovorInvestitorController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\ProjectDocumentationReportController;
+use App\Http\Controllers\ProjectPonudeIzvestajController;
 use App\Http\NabavkeController as HttpNabavkeController;
 
 // Route::resource('projects', ProjectController::class);
 
-Route::resource('tenders', TenderController::class);
+// index je namerno na /lista-tendera (auth grupa) kao tenders.index — ne duplirati sa GET /tenders
+Route::resource('tenders', TenderController::class)->except(['index']);
 
 //  Route::resource('lista-upita-ponuda', ListaPonudaController::class);
 
@@ -424,6 +426,9 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/projects/{project}/documentation-stats', ProjectDocumentationReportController::class)
         ->name('projects.documentation-stats');
+
+    Route::get('/projects/{project}/izvestaji-ponude', [ProjectPonudeIzvestajController::class, 'show'])
+        ->name('projects.ponude-izvestaj');
 
     Route::get('/projects/{project}/{parentFolder?}', [ProjectController::class, 'show'])
         ->name('projects.show');

@@ -68,6 +68,7 @@
                         $hasDinamika = \App\Models\DinamikaIzvodjenja::where('project_id', $project->id)->exists();
                     @endphp
                     <a href="{{ route('dinamika.manage', $project->id) }}" id="dinamikaLink" data-has-dinamika="{{ $hasDinamika ? '1' : '0' }}" class="btn btn-outline-dark btn-sm"><small>Dinamika izvođenja</small></a>
+                    <a href="{{ route('projects.ponude-izvestaj', $project->id) }}" class="btn btn-outline-dark btn-sm"><small>Izveštaji (ponude)</small></a>
                     @endif
                 @endif
                 <a href="{{ route('projects.communication-plan', $project->id) }}" class="btn btn-outline-dark btn-sm"><small>Matrica komunikacije</small></a>
