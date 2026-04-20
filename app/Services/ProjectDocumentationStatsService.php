@@ -141,16 +141,25 @@ class ProjectDocumentationStatsService
                 $filesDirect = count($disk->files($dir, false) ?: []);
                 $foldersDirect = count($disk->directories($dir, false) ?: []);
                 $children = [];
+                $emptyChildren = [];
                 // In shallow mode, also enumerate immediate child folders with direct file counts
                 try {
                     $childDirs = collect($disk->directories($dir, false) ?: [])->sort()->values();
                     foreach ($childDirs as $cd) {
+                        $cdFiles = count($disk->files($cd, false) ?: []);
+                        $cdDirs = count($disk->directories($cd, false) ?: []);
                         $children[] = [
                             'name' => basename($cd),
                             'path' => $cd,
-                            'files_direct' => count($disk->files($cd, false) ?: []),
-                            'folders_direct' => count($disk->directories($cd, false) ?: []),
+                            'files_direct' => $cdFiles,
+                            'folders_direct' => $cdDirs,
                         ];
+                        if ($cdFiles === 0 && $cdDirs === 0) {
+                            $emptyChildren[] = [
+                                'name' => basename($cd),
+                                'path' => $cd,
+                            ];
+                        }
                     }
                 } catch (\Throwable $e) {
                     // best-effort
@@ -162,8 +171,12 @@ class ProjectDocumentationStatsService
                     'files_in_tree' => null,
                     'folders_in_tree' => null,
                     'children' => $children,
+                    'empty_children' => $emptyChildren,
                     'non_empty_folders' => [],
                     'non_empty_truncated' => false,
+                    'empty_folders' => [],
+                    'empty_truncated' => false,
+                    'files_direct_sum_scanned' => 0,
                 ];
             }
 
@@ -179,6 +192,20 @@ class ProjectDocumentationStatsService
                 $list = $this->collectNonEmptyFoldersBudget($disk, $dir, $rootStart, $perRootSeconds, $maxNodes, $out, $localTrunc);
                 $out['top_level'][basename($dir)]['non_empty_folders'] = $list;
                 $out['top_level'][basename($dir)]['non_empty_truncated'] = $localTrunc;
+
+                // Also collect empty leaf folders (no files, no subfolders) under this root
+                $rootStart2 = microtime(true);
+                $localTrunc2 = false;
+                $empties = $this->collectEmptyLeafFoldersBudget($disk, $dir, $rootStart2, $perRootSeconds, $maxNodes, $out, $localTrunc2);
+                $out['top_level'][basename($dir)]['empty_folders'] = $empties;
+                $out['top_level'][basename($dir)]['empty_truncated'] = $localTrunc2;
+
+                // Sum direct files for scanned (non-empty) folders as an approximation of total uploaded files
+                $sumFiles = 0;
+                foreach ($list as $f) {
+                    $sumFiles += (int) ($f['files_direct'] ?? 0);
+                }
+                $out['top_level'][basename($dir)]['files_direct_sum_scanned'] = $sumFiles;
             }
 
             if ($deep && ! $out['truncated']) {
@@ -314,6 +341,50 @@ class ProjectDocumentationStatsService
             if (!empty($dirs)) {
                 sort($dirs);
                 // reverse so first comes out first (LIFO)
+                for ($i = count($dirs) - 1; $i >= 0; $i--) {
+                    $stack[] = [ 'path' => $dirs[$i], 'depth' => $depth + 1 ];
+                }
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * Collect empty leaf folders (0 files and 0 subfolders) under $rootPath.
+     *
+     * @return array<int, array{name:string,path:string,depth:int}>
+     */
+    private function collectEmptyLeafFoldersBudget(Filesystem $disk, string $rootPath, float $t0, float $maxSeconds, int $maxNodes, array &$out, bool &$localTruncated): array
+    {
+        $result = [];
+        $stack = [[ 'path' => $rootPath, 'depth' => 0 ]];
+
+        while (!empty($stack)) {
+            if ((microtime(true) - $t0) > $maxSeconds) { $localTruncated = true; break; }
+            if ($out['nodes_scanned'] >= $maxNodes) { $out['truncated'] = true; $localTruncated = true; break; }
+
+            $cur = array_pop($stack);
+            $path = (string) ($cur['path'] ?? '');
+            $depth = (int) ($cur['depth'] ?? 0);
+            $out['nodes_scanned']++;
+
+            $files = [];
+            $dirs = [];
+            try { $files = $disk->files($path, false) ?: []; } catch (\Throwable $e) { $files = []; }
+            try { $dirs = $disk->directories($path, false) ?: []; } catch (\Throwable $e) { $dirs = []; }
+
+            if (count($files) === 0 && count($dirs) === 0) {
+                $result[] = [
+                    'name' => basename($path),
+                    'path' => $path,
+                    'depth' => $depth,
+                ];
+                continue;
+            }
+
+            if (!empty($dirs)) {
+                sort($dirs);
                 for ($i = count($dirs) - 1; $i >= 0; $i--) {
                     $stack[] = [ 'path' => $dirs[$i], 'depth' => $depth + 1 ];
                 }

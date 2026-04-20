@@ -91,13 +91,30 @@
                             lines.push('  - ' + (c.name || c.path) + ': fajlova=' + (c.files_direct ?? 0) + ', podfoldera=' + (c.folders_direct ?? 0));
                         });
                     }
+                    const emptyCh = Array.isArray(v.empty_children) ? v.empty_children : [];
+                    if (emptyCh.length) {
+                        lines.push('  (Prazni podfolderi na prvom nivou: ' + emptyCh.length + ')');
+                    }
                     const ne = Array.isArray(v.non_empty_folders) ? v.non_empty_folders : [];
                     if (ne.length) {
                         const lt = !!v.non_empty_truncated;
                         lines.push('  --- Folderi (rekurzivno, samo oni koji imaju fajlove ili podfoldere)' + (lt ? ' · TRUNCATED' : '') + ' ---');
+                        const sumFiles = (v.files_direct_sum_scanned ?? null);
+                        if (typeof sumFiles === 'number') {
+                            lines.push('  Ukupno fajlova (zbir direktnih fajlova u skeniranim folderima): ' + sumFiles);
+                        }
                         ne.forEach(function (f) {
                             const indent = '  ' + '  '.repeat(Math.max(0, (f.depth || 0)));
                             lines.push(indent + '- ' + (f.path || f.name) + ': fajlova=' + (f.files_direct ?? 0) + ', podfoldera=' + (f.folders_direct ?? 0));
+                        });
+                    }
+                    const em = Array.isArray(v.empty_folders) ? v.empty_folders : [];
+                    if (em.length) {
+                        const et = !!v.empty_truncated;
+                        lines.push('  --- Prazni folderi (rekurzivno, 0 fajlova i 0 podfoldera)' + (et ? ' · TRUNCATED' : '') + ' ---');
+                        em.forEach(function (f) {
+                            const indent = '  ' + '  '.repeat(Math.max(0, (f.depth || 0)));
+                            lines.push(indent + '- ' + (f.path || f.name));
                         });
                     }
                 }
