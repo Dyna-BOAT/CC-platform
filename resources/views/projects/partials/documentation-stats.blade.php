@@ -58,8 +58,11 @@
             if (d.root_mode) {
                 lines.push('Root mode: ' + d.root_mode);
             }
-            lines.push('Ukupno fajlova (rekurzivno): ' + d.files_total);
-            lines.push('Ukupno podfoldera (rekurzivno): ' + d.folders_total);
+            const isDeep = !!d.deep;
+            const trunc = !!d.truncated;
+            lines.push('Režim: ' + (isDeep ? 'deep (rekurzivno)' : 'shallow (samo prvi nivo)') + (trunc ? ' · TRUNCATED' : ''));
+            lines.push('Ukupno fajlova: ' + d.files_total + (isDeep ? ' (rekurzivno)' : ' (direktno)'));
+            lines.push('Ukupno podfoldera: ' + d.folders_total + (isDeep ? ' (rekurzivno)' : ' (direktno)'));
             lines.push('');
             lines.push('--- Po glavnom folderu (prvi nivo) ---');
             const top = d.top_level || {};
@@ -69,7 +72,17 @@
             }
             keys.forEach(function (k) {
                 const v = top[k] || {};
-                lines.push(k + ': fajlova u stablu=' + (v.files_in_tree || 0) + ', podfoldera u stablu=' + (v.folders_in_tree || 0));
+                if (isDeep) {
+                    lines.push(k + ': fajlova u stablu=' + (v.files_in_tree ?? 0) + ', podfoldera u stablu=' + (v.folders_in_tree ?? 0));
+                } else {
+                    lines.push(k + ': fajlova direktno=' + (v.files_direct ?? 0) + ', podfoldera direktno=' + (v.folders_direct ?? 0));
+                    const ch = Array.isArray(v.children) ? v.children : [];
+                    if (ch.length) {
+                        ch.forEach(function (c) {
+                            lines.push('  - ' + (c.name || c.path) + ': fajlova=' + (c.files_direct ?? 0) + ', podfoldera=' + (c.folders_direct ?? 0));
+                        });
+                    }
+                }
             });
         }
         lines.push('');

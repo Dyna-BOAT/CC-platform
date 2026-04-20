@@ -82,13 +82,31 @@ class ProjectDocumentationStatsService
                 if ((microtime(true) - $t0) > $maxSeconds) { $out['truncated'] = true; break; }
                 $filesDirect = count($disk->files($dir, false) ?: []);
                 $foldersDirect = count($disk->directories($dir, false) ?: []);
+                $children = [];
+                // In shallow mode, also enumerate immediate child folders with direct file counts
+                try {
+                    $childDirs = collect($disk->directories($dir, false) ?: [])->sort()->values();
+                    foreach ($childDirs as $cd) {
+                        if ((microtime(true) - $t0) > $maxSeconds) { $out['truncated'] = true; break; }
+                        $children[] = [
+                            'name' => basename($cd),
+                            'path' => $cd,
+                            'files_direct' => count($disk->files($cd, false) ?: []),
+                            'folders_direct' => count($disk->directories($cd, false) ?: []),
+                        ];
+                    }
+                } catch (\Throwable $e) {
+                    // best-effort
+                }
                 $out['top_level'][$name] = [
                     'path' => $dir,
                     'files_direct' => $filesDirect,
                     'folders_direct' => $foldersDirect,
                     'files_in_tree' => null,
                     'folders_in_tree' => null,
+                    'children' => $children,
                 ];
+                if ($out['truncated']) break;
             }
 
             if ($deep && ! $out['truncated']) {
