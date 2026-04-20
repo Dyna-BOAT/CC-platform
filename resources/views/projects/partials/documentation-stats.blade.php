@@ -98,11 +98,24 @@
             credentials: 'same-origin'
         })
             .then(function (r) {
-                return r.json().then(function (data) {
+                return r.text().then(function (txt) {
+                    let data = null;
+                    try {
+                        data = txt ? JSON.parse(txt) : null;
+                    } catch (e) {
+                        data = null;
+                    }
                     if (!r.ok) {
-                        const msg = (data && (data.error || data.message)) ? (data.error || data.message) : ('HTTP ' + r.status);
+                        const msg = (data && (data.error || data.message))
+                            ? (data.error || data.message)
+                            : ('HTTP ' + r.status + ' (non-JSON response)');
                         const rid = data && data.rid ? (' (rid=' + data.rid + ')') : '';
-                        throw new Error(msg + rid);
+                        const hint = (!data && txt) ? ('\\nResponse preview: ' + txt.slice(0, 180)) : '';
+                        throw new Error(msg + rid + hint);
+                    }
+                    if (!data) {
+                        const hint = txt ? ('\\nResponse preview: ' + txt.slice(0, 180)) : '';
+                        throw new Error('Server returned non-JSON response.' + hint);
                     }
                     return data;
                 });
