@@ -6,6 +6,7 @@ use App\Models\Project;
 use App\Services\ProjectDocumentationStatsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
 class ProjectDocumentationReportController extends Controller
@@ -18,11 +19,15 @@ class ProjectDocumentationReportController extends Controller
 
         try {
             $deep = $request->boolean('deep');
-            // Keep a budget below nginx default timeouts.
-            $payload = $service->build($project, [
-                'deep' => $deep,
-                'max_seconds' => $deep ? 25.0 : 18.0,
-            ]);
+            $cacheKey = 'documentation-stats:' . $project->id . ':deep=' . ($deep ? '1' : '0');
+            $payload = Cache::remember($cacheKey, 120, function () use ($service, $project, $deep) {
+                // Keep a budget below nginx default timeouts.
+                return $service->build($project, [
+                    'deep' => $deep,
+                    'max_seconds' => $deep ? 18.0 : 6.0,
+                    'max_nodes' => $deep ? 20000 : 4000,
+                ]);
+            });
             return response()->json($payload);
         } catch (\Throwable $e) {
             $rid = bin2hex(random_bytes(6));

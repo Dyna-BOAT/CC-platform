@@ -14,6 +14,7 @@ use App\Models\PlanUgovaranja;
 use App\Models\Project;
 use App\Models\ProjectFolder;
 use Illuminate\Contracts\Filesystem\Filesystem;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -95,7 +96,9 @@ class ProjectDocumentationStatsService
             $out['roots_count'] = $roots->count();
             $out['roots_sample'] = $roots->take(20)->values()->all();
 
-            // If adapter root doesn't expose the expected 1.0–8.0 folders, try to locate them by name anywhere below.
+            // If adapter root doesn't expose the expected 1.0–8.0 folders, try to locate them by name.
+            // IMPORTANT: do NOT do full-tree search in shallow mode (can cause nginx 504). Only do it in deep mode,
+            // and cache the result so shallow mode can reuse it cheaply later.
             $rootByName = [];
             $rootNameHits = 0;
             foreach ($roots as $r) {
@@ -105,11 +108,19 @@ class ProjectDocumentationStatsService
                     $rootNameHits++;
                 }
             }
-            if ($rootNameHits < 4) {
+            $cacheKey = 'docstats:rootByName:' . $project->id;
+            $cached = Cache::get($cacheKey);
+            if (is_array($cached)) {
+                foreach ($cached as $nm => $pth) {
+                    if (is_string($nm) && is_string($pth) && $pth !== '') $rootByName[$nm] = $pth;
+                }
+            } elseif ($deep && $rootNameHits < 4) {
                 $found = $this->findFoldersByNamesBudget($disk, '', $expectedRootNames, $t0, $maxSeconds, $maxNodes, $out);
                 foreach ($found as $name => $path) {
                     if ($path) $rootByName[$name] = $path;
                 }
+                // cache for later shallow calls (best-effort)
+                Cache::put($cacheKey, $rootByName, 3600);
             }
 
             // Rebuild roots list in expected order if we found any.
