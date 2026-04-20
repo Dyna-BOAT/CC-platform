@@ -50,8 +50,19 @@ class ProjectDocumentationStatsService
     {
         $deep = (bool) ($opts['deep'] ?? false);
         $maxSeconds = (float) ($opts['max_seconds'] ?? 12.0);
-        $maxNodes = (int) ($opts['max_nodes'] ?? 2500);
+            $maxNodes = (int) ($opts['max_nodes'] ?? 12000);
         $t0 = microtime(true);
+
+        $expectedRootNames = [
+            '1.0 Administracija',
+            '2.0 Komunikacija',
+            '3.0 Projektovanje',
+            '4.0 Izvođenje',
+            '5.0 BZNR',
+            '6.0 Tehnički prijem',
+            '7.0 Primopredaja radova',
+            '8.0 Razno',
+        ];
 
         $out = [
             'ok' => false,
@@ -61,6 +72,8 @@ class ProjectDocumentationStatsService
             'deep' => $deep,
             'truncated' => false,
             'nodes_scanned' => 0,
+            'roots_count' => 0,
+            'roots_sample' => [],
             'files_total' => 0,
             'folders_total' => 0,
             'top_level' => [],
@@ -79,9 +92,41 @@ class ProjectDocumentationStatsService
             $out['ok'] = true;
 
             $roots = collect($disk->directories('', false) ?: [])->sort()->values();
+            $out['roots_count'] = $roots->count();
+            $out['roots_sample'] = $roots->take(20)->values()->all();
+
+            // If adapter root doesn't expose the expected 1.0–8.0 folders, try to locate them by name anywhere below.
+            $rootByName = [];
+            $rootNameHits = 0;
+            foreach ($roots as $r) {
+                $bn = basename($r);
+                if (in_array($bn, $expectedRootNames, true)) {
+                    $rootByName[$bn] = $r;
+                    $rootNameHits++;
+                }
+            }
+            if ($rootNameHits < 4) {
+                $found = $this->findFoldersByNamesBudget($disk, '', $expectedRootNames, $t0, $maxSeconds, $maxNodes, $out);
+                foreach ($found as $name => $path) {
+                    if ($path) $rootByName[$name] = $path;
+                }
+            }
+
+            // Rebuild roots list in expected order if we found any.
+            $resolvedRoots = [];
+            foreach ($expectedRootNames as $nm) {
+                if (!empty($rootByName[$nm])) $resolvedRoots[] = $rootByName[$nm];
+            }
+            if (count($resolvedRoots) >= 2) {
+                $roots = collect($resolvedRoots)->values();
+                $out['warning'] = ($out['warning'] ? ($out['warning'] . ' ') : '') .
+                    'Root folderi su određeni po nazivu (1.0–8.0) i pronađeni pretragom stabla; adapter root možda nije na vrhu projekta.';
+                $out['roots_count'] = $roots->count();
+                $out['roots_sample'] = $roots->take(20)->values()->all();
+            }
+
             foreach ($roots as $dir) {
                 $name = basename($dir);
-                if ((microtime(true) - $t0) > $maxSeconds) { $out['truncated'] = true; break; }
                 $filesDirect = count($disk->files($dir, false) ?: []);
                 $foldersDirect = count($disk->directories($dir, false) ?: []);
                 $children = [];
@@ -89,7 +134,6 @@ class ProjectDocumentationStatsService
                 try {
                     $childDirs = collect($disk->directories($dir, false) ?: [])->sort()->values();
                     foreach ($childDirs as $cd) {
-                        if ((microtime(true) - $t0) > $maxSeconds) { $out['truncated'] = true; break; }
                         $children[] = [
                             'name' => basename($cd),
                             'path' => $cd,
@@ -108,20 +152,22 @@ class ProjectDocumentationStatsService
                     'folders_in_tree' => null,
                     'children' => $children,
                     'non_empty_folders' => [],
+                    'non_empty_truncated' => false,
                 ];
-                if ($out['truncated']) break;
             }
 
             // Always provide a bounded "non-empty folder list" per root (helps auditing where docs actually are).
             // This avoids deep recursive counting but still shows all folders that contain docs or subfolders.
             $rootCount = max(1, count($roots));
-            $perRootSeconds = max(1.0, $maxSeconds / $rootCount);
+            $perRootSeconds = max(3.0, $maxSeconds / $rootCount);
             foreach ($roots as $dir) {
                 if (!isset($out['top_level'][basename($dir)])) continue;
                 // Give each root a fair share of time so we don't only fill the first root folder.
                 $rootStart = microtime(true);
-                $list = $this->collectNonEmptyFoldersBudget($disk, $dir, $rootStart, $perRootSeconds, $maxNodes, $out);
+                $localTrunc = false;
+                $list = $this->collectNonEmptyFoldersBudget($disk, $dir, $rootStart, $perRootSeconds, $maxNodes, $out, $localTrunc);
                 $out['top_level'][basename($dir)]['non_empty_folders'] = $list;
+                $out['top_level'][basename($dir)]['non_empty_truncated'] = $localTrunc;
             }
 
             if ($deep && ! $out['truncated']) {
@@ -221,14 +267,14 @@ class ProjectDocumentationStatsService
      *
      * @return array<int, array{name:string,path:string,depth:int,files_direct:int,folders_direct:int}>
      */
-    private function collectNonEmptyFoldersBudget(Filesystem $disk, string $rootPath, float $t0, float $maxSeconds, int $maxNodes, array &$out): array
+    private function collectNonEmptyFoldersBudget(Filesystem $disk, string $rootPath, float $t0, float $maxSeconds, int $maxNodes, array &$out, bool &$localTruncated): array
     {
         $result = [];
         $stack = [[ 'path' => $rootPath, 'depth' => 0 ]];
 
         while (!empty($stack)) {
-            if ((microtime(true) - $t0) > $maxSeconds) { $out['truncated'] = true; break; }
-            if ($out['nodes_scanned'] >= $maxNodes) { $out['truncated'] = true; break; }
+            if ((microtime(true) - $t0) > $maxSeconds) { $localTruncated = true; break; }
+            if ($out['nodes_scanned'] >= $maxNodes) { $out['truncated'] = true; $localTruncated = true; break; }
 
             $cur = array_pop($stack);
             $path = (string) ($cur['path'] ?? '');
@@ -264,6 +310,50 @@ class ProjectDocumentationStatsService
         }
 
         return $result;
+    }
+
+    /**
+     * Search for folder paths by their basename under the current adapter root.
+     *
+     * @param array<int,string> $names
+     * @return array<string, string|null> map name->path
+     */
+    private function findFoldersByNamesBudget(Filesystem $disk, string $startPath, array $names, float $t0, float $maxSeconds, int $maxNodes, array &$out): array
+    {
+        $want = array_fill_keys($names, true);
+        $found = array_fill_keys($names, null);
+        $remaining = count($want);
+
+        $stack = [$startPath];
+        while (!empty($stack)) {
+            if ((microtime(true) - $t0) > $maxSeconds) { $out['truncated'] = true; break; }
+            if ($out['nodes_scanned'] >= $maxNodes) { $out['truncated'] = true; break; }
+            if ($remaining <= 0) break;
+
+            $path = array_pop($stack);
+            $out['nodes_scanned']++;
+
+            $dirs = [];
+            try { $dirs = $disk->directories($path, false) ?: []; } catch (\Throwable $e) { $dirs = []; }
+            if (empty($dirs)) continue;
+
+            // stable order
+            sort($dirs);
+            foreach ($dirs as $d) {
+                if ((microtime(true) - $t0) > $maxSeconds) { $out['truncated'] = true; break 2; }
+                $bn = basename($d);
+                if (isset($want[$bn]) && $found[$bn] === null) {
+                    $found[$bn] = $d;
+                    $remaining--;
+                    if ($remaining <= 0) break 2;
+                }
+                // continue traversal
+                $stack[] = $d;
+                if ($out['nodes_scanned'] >= $maxNodes) { $out['truncated'] = true; break 2; }
+            }
+        }
+
+        return $found;
     }
 
     /**

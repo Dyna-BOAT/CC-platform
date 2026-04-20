@@ -64,6 +64,12 @@
             if (typeof d.nodes_scanned === 'number') {
                 lines.push('Nodes scanned: ' + d.nodes_scanned);
             }
+            if (typeof d.roots_count === 'number') {
+                lines.push('Root folders detected: ' + d.roots_count);
+            }
+            if (Array.isArray(d.roots_sample) && d.roots_sample.length) {
+                lines.push('Root sample: ' + d.roots_sample.slice(0, 10).join(' | '));
+            }
             lines.push('Ukupno fajlova: ' + d.files_total + (isDeep ? ' (rekurzivno)' : ' (direktno)'));
             lines.push('Ukupno podfoldera: ' + d.folders_total + (isDeep ? ' (rekurzivno)' : ' (direktno)'));
             lines.push('');
@@ -87,7 +93,8 @@
                     }
                     const ne = Array.isArray(v.non_empty_folders) ? v.non_empty_folders : [];
                     if (ne.length) {
-                        lines.push('  --- Folderi (rekurzivno, samo oni koji imaju fajlove ili podfoldere) ---');
+                        const lt = !!v.non_empty_truncated;
+                        lines.push('  --- Folderi (rekurzivno, samo oni koji imaju fajlove ili podfoldere)' + (lt ? ' · TRUNCATED' : '') + ' ---');
                         ne.forEach(function (f) {
                             const indent = '  ' + '  '.repeat(Math.max(0, (f.depth || 0)));
                             lines.push(indent + '- ' + (f.path || f.name) + ': fajlova=' + (f.files_direct ?? 0) + ', podfoldera=' + (f.folders_direct ?? 0));

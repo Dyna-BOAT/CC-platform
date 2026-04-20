@@ -21,7 +21,7 @@ class ProjectDocumentationReportController extends Controller
             // Keep a budget below nginx default timeouts.
             $payload = $service->build($project, [
                 'deep' => $deep,
-                'max_seconds' => $deep ? 20.0 : 8.0,
+                'max_seconds' => $deep ? 25.0 : 18.0,
             ]);
             return response()->json($payload);
         } catch (\Throwable $e) {
