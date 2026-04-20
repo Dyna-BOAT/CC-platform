@@ -82,6 +82,14 @@
                             lines.push('  - ' + (c.name || c.path) + ': fajlova=' + (c.files_direct ?? 0) + ', podfoldera=' + (c.folders_direct ?? 0));
                         });
                     }
+                    const ne = Array.isArray(v.non_empty_folders) ? v.non_empty_folders : [];
+                    if (ne.length) {
+                        lines.push('  --- Folderi (rekurzivno, samo oni koji imaju fajlove ili podfoldere) ---');
+                        ne.forEach(function (f) {
+                            const indent = '  ' + '  '.repeat(Math.max(0, (f.depth || 0)));
+                            lines.push(indent + '- ' + (f.path || f.name) + ': fajlova=' + (f.files_direct ?? 0) + ', podfoldera=' + (f.folders_direct ?? 0));
+                        });
+                    }
                 }
             });
         }

@@ -50,6 +50,7 @@ class ProjectDocumentationStatsService
     {
         $deep = (bool) ($opts['deep'] ?? false);
         $maxSeconds = (float) ($opts['max_seconds'] ?? 12.0);
+        $maxNodes = (int) ($opts['max_nodes'] ?? 2500);
         $t0 = microtime(true);
 
         $out = [
@@ -59,6 +60,7 @@ class ProjectDocumentationStatsService
             'root_mode' => null,
             'deep' => $deep,
             'truncated' => false,
+            'nodes_scanned' => 0,
             'files_total' => 0,
             'folders_total' => 0,
             'top_level' => [],
@@ -105,7 +107,18 @@ class ProjectDocumentationStatsService
                     'files_in_tree' => null,
                     'folders_in_tree' => null,
                     'children' => $children,
+                    'non_empty_folders' => [],
                 ];
+                if ($out['truncated']) break;
+            }
+
+            // Always provide a bounded "non-empty folder list" per root (helps auditing where docs actually are).
+            // This avoids deep recursive counting but still shows all folders that contain docs or subfolders.
+            foreach ($roots as $dir) {
+                if (!isset($out['top_level'][basename($dir)])) continue;
+                if ((microtime(true) - $t0) > $maxSeconds) { $out['truncated'] = true; break; }
+                $list = $this->collectNonEmptyFoldersBudget($disk, $dir, $t0, $maxSeconds, $maxNodes, $out);
+                $out['top_level'][basename($dir)]['non_empty_folders'] = $list;
                 if ($out['truncated']) break;
             }
 
@@ -198,6 +211,57 @@ class ProjectDocumentationStatsService
             if ($out['truncated']) break;
         }
         return $n;
+    }
+
+    /**
+     * Returns a flat list of folders under $rootPath (including the root itself)
+     * that have either direct files or direct subfolders.
+     *
+     * @return array<int, array{name:string,path:string,depth:int,files_direct:int,folders_direct:int}>
+     */
+    private function collectNonEmptyFoldersBudget(Filesystem $disk, string $rootPath, float $t0, float $maxSeconds, int $maxNodes, array &$out): array
+    {
+        $result = [];
+        $stack = [[ 'path' => $rootPath, 'depth' => 0 ]];
+
+        while (!empty($stack)) {
+            if ((microtime(true) - $t0) > $maxSeconds) { $out['truncated'] = true; break; }
+            if ($out['nodes_scanned'] >= $maxNodes) { $out['truncated'] = true; break; }
+
+            $cur = array_pop($stack);
+            $path = (string) ($cur['path'] ?? '');
+            $depth = (int) ($cur['depth'] ?? 0);
+            $out['nodes_scanned']++;
+
+            $files = [];
+            $dirs = [];
+            try { $files = $disk->files($path, false) ?: []; } catch (\Throwable $e) { $files = []; }
+            try { $dirs = $disk->directories($path, false) ?: []; } catch (\Throwable $e) { $dirs = []; }
+
+            $filesDirect = count($files);
+            $foldersDirect = count($dirs);
+
+            if ($filesDirect > 0 || $foldersDirect > 0) {
+                $result[] = [
+                    'name' => basename($path),
+                    'path' => $path,
+                    'depth' => $depth,
+                    'files_direct' => $filesDirect,
+                    'folders_direct' => $foldersDirect,
+                ];
+            }
+
+            // push children for traversal (sorted for stable output)
+            if (!empty($dirs)) {
+                sort($dirs);
+                // reverse so first comes out first (LIFO)
+                for ($i = count($dirs) - 1; $i >= 0; $i--) {
+                    $stack[] = [ 'path' => $dirs[$i], 'depth' => $depth + 1 ];
+                }
+            }
+        }
+
+        return $result;
     }
 
     /**
