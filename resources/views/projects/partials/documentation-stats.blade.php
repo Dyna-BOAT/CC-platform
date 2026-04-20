@@ -30,13 +30,14 @@
 @push('scripts')
 <script>
 (function () {
-    const url = @json(route('projects.documentation-stats', $project));
+    const baseUrl = @json(route('projects.documentation-stats', $project));
     const bodyEl = document.getElementById('documentationStatsBody');
     const dlBtn = document.getElementById('documentationStatsDownloadBtn');
     const modalEl = document.getElementById('documentationStatsModal');
     if (!bodyEl || !modalEl) return;
 
     let lastPayload = null;
+    let deep = false;
 
     function renderPayload(data) {
         const d = data.drive || {};
@@ -92,6 +93,7 @@
     modalEl.addEventListener('show.bs.modal', function () {
         bodyEl.textContent = 'Učitavam…';
         if (dlBtn) dlBtn.disabled = true;
+        const url = baseUrl + (baseUrl.includes('?') ? '&' : '?') + 'deep=' + (deep ? '1' : '0');
         fetch(url, {
             method: 'GET',
             headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
@@ -142,6 +144,15 @@
             a.click();
             setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
         });
+    }
+
+    // Toggle deep mode by Shift-clicking the open button (keeps UI minimal).
+    const openBtn = document.getElementById('documentationStatsOpenBtn');
+    if (openBtn) {
+        openBtn.addEventListener('click', function (e) {
+            if (e && e.shiftKey) deep = !deep;
+        });
+        openBtn.title = 'Shift+klik: deep režim (sporije, rekurzivno)';
     }
 })();
 </script>

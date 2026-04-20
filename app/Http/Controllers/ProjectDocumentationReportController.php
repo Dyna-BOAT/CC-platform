@@ -17,7 +17,12 @@ class ProjectDocumentationReportController extends Controller
         @set_time_limit(180);
 
         try {
-            $payload = $service->build($project);
+            $deep = $request->boolean('deep');
+            // Keep a budget below nginx default timeouts.
+            $payload = $service->build($project, [
+                'deep' => $deep,
+                'max_seconds' => $deep ? 20.0 : 8.0,
+            ]);
             return response()->json($payload);
         } catch (\Throwable $e) {
             $rid = bin2hex(random_bytes(6));

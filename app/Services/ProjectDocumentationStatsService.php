@@ -26,9 +26,9 @@ class ProjectDocumentationStatsService
     /**
      * @return array<string, mixed>
      */
-    public function build(Project $project): array
+    public function build(Project $project, array $opts = []): array
     {
-        $drive = $this->buildDriveSection($project);
+        $drive = $this->buildDriveSection($project, $opts);
         $database = $this->buildDatabaseSection($project);
 
         return [
@@ -46,13 +46,19 @@ class ProjectDocumentationStatsService
     /**
      * @return array<string, mixed>
      */
-    private function buildDriveSection(Project $project): array
+    private function buildDriveSection(Project $project, array $opts = []): array
     {
+        $deep = (bool) ($opts['deep'] ?? false);
+        $maxSeconds = (float) ($opts['max_seconds'] ?? 12.0);
+        $t0 = microtime(true);
+
         $out = [
             'ok' => false,
             'error' => null,
             'warning' => null,
             'root_mode' => null,
+            'deep' => $deep,
+            'truncated' => false,
             'files_total' => 0,
             'folders_total' => 0,
             'top_level' => [],
@@ -69,17 +75,46 @@ class ProjectDocumentationStatsService
                 $out['root_mode'] = 'project_google_folder_id';
             }
             $out['ok'] = true;
-            $out['files_total'] = $this->countFilesRecursive($disk, '');
-            $out['folders_total'] = $this->countFoldersRecursive($disk, '');
 
             $roots = collect($disk->directories('', false) ?: [])->sort()->values();
             foreach ($roots as $dir) {
                 $name = basename($dir);
+                if ((microtime(true) - $t0) > $maxSeconds) { $out['truncated'] = true; break; }
+                $filesDirect = count($disk->files($dir, false) ?: []);
+                $foldersDirect = count($disk->directories($dir, false) ?: []);
                 $out['top_level'][$name] = [
                     'path' => $dir,
-                    'files_in_tree' => $this->countFilesRecursive($disk, $dir),
-                    'folders_in_tree' => $this->countFoldersRecursive($disk, $dir),
+                    'files_direct' => $filesDirect,
+                    'folders_direct' => $foldersDirect,
+                    'files_in_tree' => null,
+                    'folders_in_tree' => null,
                 ];
+            }
+
+            if ($deep && ! $out['truncated']) {
+                // Deep scan can be expensive; keep a hard time budget to avoid nginx 504.
+                $filesTotal = 0;
+                $foldersTotal = 0;
+                foreach ($roots as $dir) {
+                    if ((microtime(true) - $t0) > $maxSeconds) { $out['truncated'] = true; break; }
+                    $name = basename($dir);
+                    $filesInTree = $this->countFilesRecursiveBudget($disk, $dir, $t0, $maxSeconds, $out);
+                    $foldersInTree = $this->countFoldersRecursiveBudget($disk, $dir, $t0, $maxSeconds, $out);
+                    $out['top_level'][$name]['files_in_tree'] = $filesInTree;
+                    $out['top_level'][$name]['folders_in_tree'] = $foldersInTree;
+                    $filesTotal += $filesInTree;
+                    $foldersTotal += $foldersInTree;
+                    if ($out['truncated']) break;
+                }
+                $out['files_total'] = $filesTotal;
+                $out['folders_total'] = $foldersTotal;
+            } else {
+                // Shallow totals: sum direct children only (fast).
+                $out['files_total'] = array_sum(array_map(fn ($v) => (int) ($v['files_direct'] ?? 0), $out['top_level']));
+                $out['folders_total'] = array_sum(array_map(fn ($v) => (int) ($v['folders_direct'] ?? 0), $out['top_level']));
+                if (! $deep) {
+                    $out['warning'] = ($out['warning'] ? ($out['warning'] . ' ') : '') . 'Prikazan je brzi (shallow) režim: broje se samo fajlovi/podfolderi prvog nivoa. Uključi deep=1 za rekurzivno brojanje.';
+                }
             }
 
             // Heuristic: if google_folder_id is missing but the expected folder naming exists, it's likely scoped.
@@ -119,6 +154,31 @@ class ProjectDocumentationStatsService
             $n += $this->countFoldersRecursive($disk, $sub);
         }
 
+        return $n;
+    }
+
+    private function countFilesRecursiveBudget(Filesystem $disk, string $path, float $t0, float $maxSeconds, array &$out): int
+    {
+        if ((microtime(true) - $t0) > $maxSeconds) { $out['truncated'] = true; return 0; }
+        $n = count($disk->files($path, false) ?: []);
+        foreach ($disk->directories($path, false) ?: [] as $sub) {
+            if ((microtime(true) - $t0) > $maxSeconds) { $out['truncated'] = true; break; }
+            $n += $this->countFilesRecursiveBudget($disk, $sub, $t0, $maxSeconds, $out);
+            if ($out['truncated']) break;
+        }
+        return $n;
+    }
+
+    private function countFoldersRecursiveBudget(Filesystem $disk, string $path, float $t0, float $maxSeconds, array &$out): int
+    {
+        if ((microtime(true) - $t0) > $maxSeconds) { $out['truncated'] = true; return 0; }
+        $dirs = $disk->directories($path, false) ?: [];
+        $n = count($dirs);
+        foreach ($dirs as $sub) {
+            if ((microtime(true) - $t0) > $maxSeconds) { $out['truncated'] = true; break; }
+            $n += $this->countFoldersRecursiveBudget($disk, $sub, $t0, $maxSeconds, $out);
+            if ($out['truncated']) break;
+        }
         return $n;
     }
 
