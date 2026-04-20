@@ -446,6 +446,10 @@ Route::middleware('auth')->group(function () {
     Route::post('/projects/{project}/upload-form', [GoogleAuthController::class, 'uploadForm'])->name('google.uploadForm');
     Route::post('/projects/{project}/drive-file/{file}/rename', [\App\Http\Controllers\DriveFileController::class, 'rename'])->name('projects.drive.rename');
 
+    Route::get('/finansije/konto', [FinanceController::class, 'kontoStavke'])
+        ->name('finances.kontoStavke')
+        ->middleware(CheckFinanceAccess::class);
+
     Route::get('/finansije/{project}', [FinanceController::class, 'finansijskiPresek'])
         ->name('finances.finansijskiPresek')
         ->middleware(CheckFinanceAccess::class);

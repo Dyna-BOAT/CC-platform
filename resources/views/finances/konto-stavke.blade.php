@@ -1,0 +1,124 @@
+@extends('layouts.app')
+@include('layouts.navigation')
+
+@section('content')
+<div class="container py-4">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <h1 class="h5 mb-0">Finansije – stavke naloga (filter po kontu)</h1>
+        <a href="{{ route('finances.finansije') }}" class="btn btn-sm btn-outline-secondary">← Nazad na Finansijski pregled</a>
+    </div>
+
+    @if(!empty($error))
+        <div class="alert alert-danger">
+            Greška pri čitanju iz FIN baze: {{ $error }}
+        </div>
+    @endif
+
+    <form method="GET" action="{{ route('finances.kontoStavke') }}" class="card card-body mb-3">
+        <div class="row g-2">
+            <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">Konto</label>
+                <input name="konto" value="{{ $filters['konto'] ?? '' }}" class="form-control form-control-sm" placeholder="npr. 450">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">Datum od</label>
+                <input type="date" name="datum_od" value="{{ $filters['datum_od'] ?? '' }}" class="form-control form-control-sm">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">Datum do</label>
+                <input type="date" name="datum_do" value="{{ $filters['datum_do'] ?? '' }}" class="form-control form-control-sm">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">Status</label>
+                <input name="status" value="{{ $filters['status'] ?? '' }}" class="form-control form-control-sm" placeholder="npr. KNJ">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">Tip</label>
+                <input name="tip" value="{{ $filters['tip'] ?? '' }}" class="form-control form-control-sm" placeholder="npr. UR">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">Broj naloga</label>
+                <input name="broj_naloga" value="{{ $filters['broj_naloga'] ?? '' }}" class="form-control form-control-sm" placeholder="npr. 2026/">
+            </div>
+
+            <div class="col-md-4">
+                <label class="form-label small text-muted mb-1">Partner</label>
+                <input name="partner" value="{{ $filters['partner'] ?? '' }}" class="form-control form-control-sm" placeholder="naziv partnera">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">PIB</label>
+                <input name="pib" value="{{ $filters['pib'] ?? '' }}" class="form-control form-control-sm" placeholder="PIB">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">Po strani</label>
+                <select name="per_page" class="form-select form-select-sm">
+                    @foreach([25,50,100,200] as $pp)
+                        <option value="{{ $pp }}" @selected(($filters['per_page'] ?? 50) == $pp)>{{ $pp }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="col-md-4 d-flex align-items-end gap-2">
+                <button class="btn btn-sm btn-primary" type="submit">Primeni filter</button>
+                <a class="btn btn-sm btn-outline-secondary" href="{{ route('finances.kontoStavke') }}">Reset</a>
+            </div>
+        </div>
+        <div class="small text-muted mt-2">
+            Napomena: „Poslato zahteva“ nije ovde; ovo je direktan pregled stavki knjiženja iz FIN baze po kontu i ostalim filterima.
+        </div>
+    </form>
+
+    <div class="table-responsive border rounded">
+        <table class="table table-sm table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Datum</th>
+                    <th>Broj naloga</th>
+                    <th>Status</th>
+                    <th>Tip</th>
+                    <th>RB</th>
+                    <th>Konto</th>
+                    <th>Partner</th>
+                    <th class="text-end">Duguje</th>
+                    <th class="text-end">Potražuje</th>
+                    <th>Valuta</th>
+                    <th>Opis</th>
+                    <th>OJ</th>
+                </tr>
+            </thead>
+            <tbody>
+                @forelse($rows as $r)
+                    <tr>
+                        <td class="text-nowrap">{{ $r->datum ? \Carbon\Carbon::parse($r->datum)->format('d.m.Y') : '' }}</td>
+                        <td class="text-nowrap">{{ $r->broj_naloga }}</td>
+                        <td class="text-nowrap">{{ $r->status }}</td>
+                        <td class="text-nowrap">{{ $r->tip }}</td>
+                        <td class="text-nowrap">{{ $r->rb }}</td>
+                        <td class="text-nowrap">
+                            <div class="fw-semibold">{{ $r->konto_broj }}</div>
+                            <div class="small text-muted">{{ $r->konto_naziv }}</div>
+                        </td>
+                        <td>
+                            <div class="fw-semibold">{{ $r->partner_naziv }}</div>
+                            <div class="small text-muted">{{ $r->pib }} · {{ $r->mesto }}</div>
+                        </td>
+                        <td class="text-end font-monospace">{{ $r->duguje }}</td>
+                        <td class="text-end font-monospace">{{ $r->potrazuje }}</td>
+                        <td class="text-nowrap">{{ $r->valuta }}</td>
+                        <td style="min-width:260px;">{{ $r->opis }}</td>
+                        <td class="text-nowrap">{{ $r->organizaciona_jedinica }}</td>
+                    </tr>
+                @empty
+                    <tr>
+                        <td colspan="12" class="text-center text-muted p-4">Nema rezultata za izabrane filtere.</td>
+                    </tr>
+                @endforelse
+            </tbody>
+        </table>
+    </div>
+
+    <div class="mt-3">
+        {{ $rows->links() }}
+    </div>
+</div>
+@endsection
+

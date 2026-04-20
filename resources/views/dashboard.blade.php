@@ -172,6 +172,9 @@
                 <a href="{{ route('finances.finansije') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     Finansijski pregled
                 </a><br />
+                <a href="{{ route('finances.kontoStavke') }}" class="btn btn-outline-dark mb-2 col-md-6">
+                    Finansije – po kontu
+                </a><br />
                 <a href="{{ route('kontos.import') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     Import konta
                 </a><br />

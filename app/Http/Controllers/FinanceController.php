@@ -6,6 +6,7 @@ use App\Models\Konto;
 use App\Models\Project;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 class FinanceController extends Controller
 {
@@ -200,5 +201,149 @@ class FinanceController extends Controller
         ];
 
         return view('finances.finansijskiPresek', compact('projectData', 'debugKontoRows', 'debugKontoError'));
+    }
+
+    public function kontoStavke(Request $request)
+    {
+        $data = $request->validate([
+            'konto' => 'nullable|string|max:50',
+            'datum_od' => 'nullable|date',
+            'datum_do' => 'nullable|date',
+            'status' => 'nullable|string|max:50',
+            'tip' => 'nullable|string|max:50',
+            'partner' => 'nullable|string|max:120',
+            'pib' => 'nullable|string|max:30',
+            'broj_naloga' => 'nullable|string|max:60',
+            'per_page' => 'nullable|integer|min:10|max:200',
+            'page' => 'nullable|integer|min:1',
+        ]);
+
+        $perPage = (int) ($data['per_page'] ?? 50);
+        $page = (int) ($data['page'] ?? 1);
+        $offset = ($page - 1) * $perPage;
+
+        $conn = 'sqlsrv_finance';
+        $dbName = (string) (config("database.connections.$conn.database") ?? '');
+        $dbName = $dbName !== '' ? $dbName : 'mAS2';
+        $schema = $dbName . '.dbo.';
+
+        // Base query (as requested) with dynamic filters
+        $where = [];
+        $params = [];
+
+        if (!empty($data['konto'])) {
+            $where[] = "k.broj LIKE ?";
+            $params[] = '%' . $data['konto'] . '%';
+        }
+        if (!empty($data['datum_od'])) {
+            $where[] = "n.datum >= ?";
+            $params[] = $data['datum_od'];
+        }
+        if (!empty($data['datum_do'])) {
+            $where[] = "n.datum <= ?";
+            $params[] = $data['datum_do'];
+        }
+        if (!empty($data['status'])) {
+            $where[] = "n.status = ?";
+            $params[] = $data['status'];
+        }
+        if (!empty($data['tip'])) {
+            $where[] = "n.tip = ?";
+            $params[] = $data['tip'];
+        }
+        if (!empty($data['partner'])) {
+            $where[] = "p.naziv LIKE ?";
+            $params[] = '%' . $data['partner'] . '%';
+        }
+        if (!empty($data['pib'])) {
+            $where[] = "p.pib LIKE ?";
+            $params[] = '%' . $data['pib'] . '%';
+        }
+        if (!empty($data['broj_naloga'])) {
+            $where[] = "n.broj LIKE ?";
+            $params[] = '%' . $data['broj_naloga'] . '%';
+        }
+
+        $whereSql = $where ? ('WHERE ' . implode(' AND ', $where)) : '';
+
+        $fromSql = "
+            FROM {$schema}fk_nk_stavka_naloga_za_knjizenje s
+            LEFT JOIN {$schema}fk_nk_nalog_za_knjizenje n
+                ON n.fk_nk_nalog_za_knjizenje_id = s.fk_nk_nalog_za_knjizenje_id
+            LEFT JOIN {$schema}fk_kp_konto k
+                ON k.fk_kp_konto_id = s.fk_kp_konto_id
+            LEFT JOIN {$schema}pp_poslovni_partner p
+                ON p.pp_poslovni_partner_id = s.pp_poslovni_partner_id
+            LEFT JOIN {$schema}pp_organizaciona_jedinica o
+                ON o.pp_organizaciona_jedinica_id = s.pp_organizaciona_jedinica_id
+        ";
+
+        $countSql = "SELECT COUNT(1) AS c {$fromSql} {$whereSql}";
+        $selectSql = "
+            SELECT
+                s.fk_nk_stavka_naloga_za_knjizenje_id,
+                n.fk_nk_nalog_za_knjizenje_id,
+                n.broj AS broj_naloga,
+                n.datum,
+                n.status,
+                n.tip,
+
+                s.rb,
+                s.datum_promene,
+                s.datum_nastanka_dpo,
+                s.rok_placanja,
+                s.broj_dokumenta,
+                s.duguje,
+                s.potrazuje,
+                s.dduguje,
+                s.dpotrazuje,
+                s.opis,
+                s.valuta,
+                s.kurs,
+                s.subanalitika,
+
+                k.broj AS konto_broj,
+                k.naziv AS konto_naziv,
+
+                p.naziv AS partner_naziv,
+                p.pib,
+                p.mesto,
+
+                o.naziv AS organizaciona_jedinica
+            {$fromSql}
+            {$whereSql}
+            ORDER BY n.datum DESC, s.rb
+            OFFSET ? ROWS FETCH NEXT ? ROWS ONLY
+        ";
+
+        $rows = collect();
+        $total = 0;
+        $error = null;
+        try {
+            $row = DB::connection($conn)->selectOne($countSql, $params);
+            $total = (int) ($row->c ?? 0);
+
+            $selectParams = array_merge($params, [$offset, $perPage]);
+            $rows = collect(DB::connection($conn)->select($selectSql, $selectParams));
+        } catch (\Throwable $e) {
+            $error = $e->getMessage();
+        }
+
+        $paginator = new LengthAwarePaginator(
+            $rows,
+            $total,
+            $perPage,
+            $page,
+            [
+                'path' => $request->url(),
+                'query' => $request->query(),
+            ]
+        );
+
+        return view('finances.konto-stavke', [
+            'rows' => $paginator,
+            'filters' => $data,
+            'error' => $error,
+        ]);
     }
 }
