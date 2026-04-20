@@ -64,13 +64,14 @@ class ProjectController extends Controller
         // Viewing is allowed for anyone on the communication matrix for this project, plus admin/superadmin.
         $u = auth()->user();
         $isAdmin = $u && $u->hasAnyRole(['admin', 'superadmin']);
+        $isPravnik = $u && $u->hasAnyRole(['Pravnik']);
         $onMatrix = $u && $project->communicationPlan()
             ->where(function ($q) use ($u) {
                 $q->where('user_id', $u->id)
                   ->orWhere('email', $u->email);
             })
             ->exists();
-        abort_unless($isAdmin || $onMatrix, 403);
+        abort_unless($isAdmin || $isPravnik || $onMatrix, 403);
 
         // Federated preview: load ALL uploaded models for the project (ARCH/HVAC/EL/Plumbing...) into one scene.
         // Optional: load a single model with ?model={id} (or a subset with ?models=1,2,3).
@@ -201,9 +202,6 @@ class ProjectController extends Controller
         $restrictedToMatrixRoles = [
             'Project Manager',
             'Menadžer gradilišne dokumentacije',
-            'Menadzer gradilisne dokumentacije',
-            'Menadyer gradilisne dokumentacije',
-            'Menadžer projekta',
             'Menadzer projekta',
         ];
 
@@ -465,7 +463,7 @@ class ProjectController extends Controller
 
                 $files = collect($disk->files($currentPath, false) ?: []);
                 $directories = collect($disk->directories($currentPath, false) ?: []);
-                // dd($directories);
+                
                 $folderMap = $dbFolders->mapWithKeys(fn($f) => [$f->structureFolder->path ?? '' => $f]);
 
                 $documents = $files->map(function ($f) use ($project, $currentPath) {

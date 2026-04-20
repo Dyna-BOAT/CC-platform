@@ -18,6 +18,7 @@ class IfcModelController extends Controller
         if (! $u) return false;
         if ($u->hasAnyRole(['admin', 'superadmin'])) return true;
         if ($u->hasAnyRole(['Koordinator projekta'])) return true;
+        if ($u->hasAnyRole(['Pravnik'])) return true;
 
         return $project->communicationPlan()
             ->where(function ($q) use ($u) {
