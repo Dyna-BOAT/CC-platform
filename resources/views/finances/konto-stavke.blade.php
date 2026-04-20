@@ -117,7 +117,7 @@
     </div>
 
     <div class="mt-3">
-        {{ $rows->links() }}
+        {{ $rows->links('pagination.custom') }}
     </div>
 </div>
 @endsection
