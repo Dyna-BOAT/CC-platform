@@ -92,8 +92,14 @@
             credentials: 'same-origin'
         })
             .then(function (r) {
-                if (!r.ok) throw new Error('HTTP ' + r.status);
-                return r.json();
+                return r.json().then(function (data) {
+                    if (!r.ok) {
+                        const msg = (data && (data.error || data.message)) ? (data.error || data.message) : ('HTTP ' + r.status);
+                        const rid = data && data.rid ? (' (rid=' + data.rid + ')') : '';
+                        throw new Error(msg + rid);
+                    }
+                    return data;
+                });
             })
             .then(function (data) {
                 lastPayload = data;

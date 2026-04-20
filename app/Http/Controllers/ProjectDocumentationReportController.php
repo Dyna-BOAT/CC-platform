@@ -6,6 +6,7 @@ use App\Models\Project;
 use App\Services\ProjectDocumentationStatsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 class ProjectDocumentationReportController extends Controller
 {
@@ -15,8 +16,22 @@ class ProjectDocumentationReportController extends Controller
 
         @set_time_limit(180);
 
-        $payload = $service->build($project);
-
-        return response()->json($payload);
+        try {
+            $payload = $service->build($project);
+            return response()->json($payload);
+        } catch (\Throwable $e) {
+            $rid = bin2hex(random_bytes(6));
+            Log::error('documentation-stats failed', [
+                'rid' => $rid,
+                'project_id' => $project->id,
+                'user_id' => $request->user()?->id,
+                'error' => $e->getMessage(),
+            ]);
+            return response()->json([
+                'ok' => false,
+                'rid' => $rid,
+                'error' => $e->getMessage(),
+            ], 500);
+        }
     }
 }
