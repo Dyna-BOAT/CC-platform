@@ -45,6 +45,29 @@
         <main class="flex-fill">
             <!-- <div class="container py-4"> -->
             <div>
+                @if (session('success') || session('error') || session('warning') || $errors->any())
+                    <div class="container py-3">
+                        @if (session('success'))
+                            <div class="alert alert-success mb-2">{{ session('success') }}</div>
+                        @endif
+                        @if (session('warning'))
+                            <div class="alert alert-warning mb-2">{{ session('warning') }}</div>
+                        @endif
+                        @if (session('error'))
+                            <div class="alert alert-danger mb-2">{{ session('error') }}</div>
+                        @endif
+                        @if ($errors->any())
+                            <div class="alert alert-danger mb-0">
+                                <div class="fw-semibold mb-1">Greške:</div>
+                                <ul class="mb-0">
+                                    @foreach ($errors->all() as $e)
+                                        <li>{{ $e }}</li>
+                                    @endforeach
+                                </ul>
+                            </div>
+                        @endif
+                    </div>
+                @endif
                 @isset($slot)
                 {{ $slot }}
                 @else

@@ -16,14 +16,29 @@ use Illuminate\Support\Facades\Schema;
 class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
 {
     protected $extra;
+    private int $rows = 0;
+    private int $imported = 0;
+    private int $skipped = 0;
+    private array $skipReasons = [];
 
     public function __construct(array $extra = [])
     {
         $this->extra = $extra;
     }
 
+    public function stats(): array
+    {
+        return [
+            'rows' => $this->rows,
+            'imported' => $this->imported,
+            'skipped' => $this->skipped,
+            'skip_reasons' => $this->skipReasons,
+        ];
+    }
+
     public function model(array $row)
     {
+        $this->rows++;
         $getCell = function (array $row, array $keys) {
             foreach ($keys as $k) {
                 if (isset($row[$k]) && trim((string)$row[$k]) !== '') return $row[$k];
@@ -38,11 +53,13 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
         // First column: sifra_ugovaranja (used to create PlanUgovaranja)
         // Second column: sifra (used to find kategorije for dinamika)
 
-        $sifra_ugovaranja_present = isset($row['sifra_ugovaranja']) && trim((string)$row['sifra_ugovaranja']) !== '';
-        $sifra_present = isset($row['sifra']) && trim((string)$row['sifra']) !== '';
+        $rawSifraU = $getCell($row, ['sifra_ugovaranja', 'šifra_ugovaranja', 'sifra ugovaranja', 'šifra ugovaranja']);
+        $rawSifra = $getCell($row, ['sifra', 'šifra', 'sifra ', 'šifra ']);
+        $sifra_ugovaranja_present = $rawSifraU !== null && trim((string)$rawSifraU) !== '';
+        $sifra_present = $rawSifra !== null && trim((string)$rawSifra) !== '';
 
         // Normalize "sifra" consistently (Excel often contains trailing dots/spaces)
-        $sifraNormalized = $row['sifra'] ?? null;
+        $sifraNormalized = $rawSifra ?? null;
         if (is_string($sifraNormalized)) {
             $sifraNormalized = trim($sifraNormalized);
             $sifraNormalized = rtrim($sifraNormalized, ". \t\n\r");
@@ -58,10 +75,14 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
         $napomeneNormalized = $napomeneNormalized !== null ? (string) $napomeneNormalized : '';
 
         // If neither identifier present, nothing to import
-        if (!$sifra_present && !$sifra_ugovaranja_present) return null;
+        if (!$sifra_present && !$sifra_ugovaranja_present) {
+            $this->skipped++;
+            $this->skipReasons['missing_sifra_and_sifra_ugovaranja'] = ($this->skipReasons['missing_sifra_and_sifra_ugovaranja'] ?? 0) + 1;
+            return null;
+        }
 
         // Get sifra_ugovaranja from first column (if exists) and normalize it
-        $sifra_ugovaranja = $row['sifra_ugovaranja'] ?? null;
+        $sifra_ugovaranja = $rawSifraU ?? null;
         if (is_string($sifra_ugovaranja)) {
             $sifra_ugovaranja = trim($sifra_ugovaranja);
             // remove trailing dots and spaces (e.g. "1.3.0.")
@@ -123,7 +144,11 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
 
         if (!$podpozicija_id && !$pozicija_id && !$vrsta_id && !$grupa_id) {
             // If there's no kategori mapping but we created a Plan above, still create dinamika only when 'sifra' exists
-            if (!$sifra_present) return null;
+            if (!$sifra_present) {
+                $this->skipped++;
+                $this->skipReasons['missing_kategorije_and_sifra'] = ($this->skipReasons['missing_kategorije_and_sifra'] ?? 0) + 1;
+                return null;
+            }
         }
 
         // Format datuma iz Excela
@@ -185,28 +210,30 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
             }
         }
 
-        // Realni početak radova (datum_pocetka_radova)
-        if (isset($row['datum_pocetka_radova']) && !empty($row['datum_pocetka_radova'])) {
+        // Realni početak radova (realni_pocetak / datum_pocetka_radova)
+        $rawRealPoc = $getCell($row, ['realni_pocetak', 'realni početak', 'datum_pocetka_radova', 'datum početka radova']);
+        if ($rawRealPoc) {
             try {
-                $realStartValue = is_numeric($row['datum_pocetka_radova']) ? (int)$row['datum_pocetka_radova'] : strtotime($row['datum_pocetka_radova']);
+                $realStartValue = is_numeric($rawRealPoc) ? (int)$rawRealPoc : strtotime($rawRealPoc);
                 if ($realStartValue) {
-                    $realni_pocetak = is_numeric($row['datum_pocetka_radova'])
+                    $realni_pocetak = is_numeric($rawRealPoc)
                         ? Carbon::createFromTimestamp(strtotime('1900-01-01') + ($realStartValue - 2) * 86400)->format('Y-m-d')
-                        : Carbon::parse($row['datum_pocetka_radova'])->format('Y-m-d');
+                        : Carbon::parse($rawRealPoc)->format('Y-m-d');
                 }
             } catch (\Exception $e) {
                 $realni_pocetak = null;
             }
         }
 
-        // Realni kraj radova (datum_kraja_radova)
-        if (isset($row['datum_kraja_radova']) && !empty($row['datum_kraja_radova'])) {
+        // Realni kraj radova (realni_kraj / datum_kraja_radova)
+        $rawRealKraj = $getCell($row, ['realni_kraj', 'realni kraj', 'datum_kraja_radova', 'datum kraja radova']);
+        if ($rawRealKraj) {
             try {
-                $realFinishValue = is_numeric($row['datum_kraja_radova']) ? (int)$row['datum_kraja_radova'] : strtotime($row['datum_kraja_radova']);
+                $realFinishValue = is_numeric($rawRealKraj) ? (int)$rawRealKraj : strtotime($rawRealKraj);
                 if ($realFinishValue) {
-                    $realni_kraj = is_numeric($row['datum_kraja_radova'])
+                    $realni_kraj = is_numeric($rawRealKraj)
                         ? Carbon::createFromTimestamp(strtotime('1900-01-01') + ($realFinishValue - 2) * 86400)->format('Y-m-d')
-                        : Carbon::parse($row['datum_kraja_radova'])->format('Y-m-d');
+                        : Carbon::parse($rawRealKraj)->format('Y-m-d');
                 }
             } catch (\Exception $e) {
                 $realni_kraj = null;
@@ -250,6 +277,8 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
                 ]);
             }
             
+            $this->skipped++;
+            $this->skipReasons['missing_sifra'] = ($this->skipReasons['missing_sifra'] ?? 0) + 1;
             return null;
         }
 
@@ -322,7 +351,7 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
             'verzija_br' => $this->extra['verzija_br'] ?? 1,
         ]);
 
-        return DinamikaIzvodjenja::create([
+        $m = DinamikaIzvodjenja::create([
             'project_id' => $this->extra['project_id'] ?? null,
             'tender_id' => $this->extra['tender_id'] ?? null,
             'user_id' => $this->extra['user_id'] ?? null,
@@ -356,6 +385,8 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
             'import_file_google_id' => $this->extra['import_file_google_id'] ?? null,
             'import_date' => $this->extra['import_date'] ?? null,
         ]);
+        $this->imported++;
+        return $m;
 
         // return PlanUgovaranja::create([
         //     'grupa_radova_id' => $row['grupa_radova_id'],

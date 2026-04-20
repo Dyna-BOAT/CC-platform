@@ -111,6 +111,7 @@ class DinamikaIzvodjenjaController extends Controller
     public function import(Request $request)
     {
         $request->validate([
+            'project_id' => 'required|exists:projects,id',
             'file' => 'required|mimes:xlsx,xls,csv'
         ]);
 
@@ -143,7 +144,7 @@ class DinamikaIzvodjenjaController extends Controller
         }
 
         try {
-            Excel::import(new DinamikaIzvodjenjaImport([
+            $import = new DinamikaIzvodjenjaImport([
                 'project_id' => $request->project_id,
                 'tender_id' => $request->tender_id,
                 'user_id' => Auth::id(),
@@ -155,15 +156,26 @@ class DinamikaIzvodjenjaController extends Controller
                 'import_date' => now(),
                 // Prefer plan values from the imported row when present
                 'prefer_imported_plan_data' => true,
-            ]), $request->file('file'));
-        } catch (\Maatwebsite\Excel\Excel $th) {
+            ]);
+            Excel::import($import, $request->file('file'));
+        } catch (\Throwable $e) {
+            return redirect()->back()->with('error', 'Greška pri importu dinamike: ' . $e->getMessage());
+        }
 
-            dd($th->getMessage());
+        $stats = method_exists($import, 'stats') ? $import->stats() : null;
+        if (is_array($stats) && (($stats['imported'] ?? 0) <= 0)) {
+            $msg = 'Import završen, ali nijedan red nije upisan. Proveri header i obaveznu kolonu sifra.';
+            $msg .= ' (rows=' . (int)($stats['rows'] ?? 0) . ', skipped=' . (int)($stats['skipped'] ?? 0) . ')';
+            return redirect()->back()->with('warning', $msg);
         }
 
         // NOVO PRAVILO: import dinamike NE radi automatsko uparivanje sa Planom ugovaranja.
         // Import samo kreira novu verziju stavki dinamike; uparivanje se radi kasnije ručno
         // na strani "Plan podugovaranja po fazama".
-        return redirect()->back()->with('success', 'Uspešno uvezeni podaci iz Excela! (bez automatskog uparivanja na Plan ugovaranja)');
+        $success = 'Uspešno uvezeni podaci iz Excela! (bez automatskog uparivanja na Plan ugovaranja)';
+        if (is_array($stats)) {
+            $success .= ' (rows=' . (int)($stats['rows'] ?? 0) . ', imported=' . (int)($stats['imported'] ?? 0) . ', skipped=' . (int)($stats['skipped'] ?? 0) . ')';
+        }
+        return redirect()->back()->with('success', $success);
     }
 }
