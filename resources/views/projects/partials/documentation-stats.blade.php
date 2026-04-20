@@ -51,6 +51,12 @@
         if (!d.ok) {
             lines.push('Greška / nedostaje konfiguracija: ' + (d.error || 'nepoznato'));
         } else {
+            if (d.warning) {
+                lines.push('Napomena: ' + d.warning);
+            }
+            if (d.root_mode) {
+                lines.push('Root mode: ' + d.root_mode);
+            }
             lines.push('Ukupno fajlova (rekurzivno): ' + d.files_total);
             lines.push('Ukupno podfoldera (rekurzivno): ' + d.folders_total);
             lines.push('');

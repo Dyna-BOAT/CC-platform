@@ -51,19 +51,23 @@ class ProjectDocumentationStatsService
         $out = [
             'ok' => false,
             'error' => null,
+            'warning' => null,
+            'root_mode' => null,
             'files_total' => 0,
             'folders_total' => 0,
             'top_level' => [],
         ];
 
         try {
-            if (! $project->google_folder_id) {
-                $out['error'] = 'Projekat nema podešen google_folder_id.';
-
-                return $out;
-            }
-
             $disk = $this->projectStorage->getDiskForProject($project);
+            if (! $project->google_folder_id) {
+                // In this codebase, listing can still work even if google_folder_id is empty (adapter root).
+                // We keep it explicit so we don't confuse "project root" with "Drive root".
+                $out['warning'] = 'Projekat nema podešen google_folder_id; Drive brojevi su izračunati od root-a koji ProjectStorage/adapter trenutno koristi.';
+                $out['root_mode'] = 'adapter_root';
+            } else {
+                $out['root_mode'] = 'project_google_folder_id';
+            }
             $out['ok'] = true;
             $out['files_total'] = $this->countFilesRecursive($disk, '');
             $out['folders_total'] = $this->countFoldersRecursive($disk, '');
@@ -76,6 +80,19 @@ class ProjectDocumentationStatsService
                     'files_in_tree' => $this->countFilesRecursive($disk, $dir),
                     'folders_in_tree' => $this->countFoldersRecursive($disk, $dir),
                 ];
+            }
+
+            // Heuristic: if google_folder_id is missing but the expected folder naming exists, it's likely scoped.
+            if (! $project->google_folder_id) {
+                $keys = array_keys($out['top_level']);
+                $expected = ['1.0 Administracija', '2.0 Komunikacija', '3.0 Projektovanje', '4.0 Izvođenje'];
+                $hits = 0;
+                foreach ($expected as $e) {
+                    if (in_array($e, $keys, true)) $hits++;
+                }
+                if ($hits >= 2) {
+                    $out['warning'] = ($out['warning'] ? ($out['warning'] . ' ') : '') . 'Detektovana je očekivana struktura root foldera (heuristika), pa je verovatno da je adapter već “scoped” na projekat.';
+                }
             }
         } catch (\Throwable $e) {
             $out['error'] = $e->getMessage();
