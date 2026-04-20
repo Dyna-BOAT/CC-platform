@@ -114,12 +114,14 @@ class ProjectDocumentationStatsService
 
             // Always provide a bounded "non-empty folder list" per root (helps auditing where docs actually are).
             // This avoids deep recursive counting but still shows all folders that contain docs or subfolders.
+            $rootCount = max(1, count($roots));
+            $perRootSeconds = max(1.0, $maxSeconds / $rootCount);
             foreach ($roots as $dir) {
                 if (!isset($out['top_level'][basename($dir)])) continue;
-                if ((microtime(true) - $t0) > $maxSeconds) { $out['truncated'] = true; break; }
-                $list = $this->collectNonEmptyFoldersBudget($disk, $dir, $t0, $maxSeconds, $maxNodes, $out);
+                // Give each root a fair share of time so we don't only fill the first root folder.
+                $rootStart = microtime(true);
+                $list = $this->collectNonEmptyFoldersBudget($disk, $dir, $rootStart, $perRootSeconds, $maxNodes, $out);
                 $out['top_level'][basename($dir)]['non_empty_folders'] = $list;
-                if ($out['truncated']) break;
             }
 
             if ($deep && ! $out['truncated']) {

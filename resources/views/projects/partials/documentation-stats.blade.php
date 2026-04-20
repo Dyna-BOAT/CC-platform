@@ -61,6 +61,9 @@
             const isDeep = !!d.deep;
             const trunc = !!d.truncated;
             lines.push('Režim: ' + (isDeep ? 'deep (rekurzivno)' : 'shallow (samo prvi nivo)') + (trunc ? ' · TRUNCATED' : ''));
+            if (typeof d.nodes_scanned === 'number') {
+                lines.push('Nodes scanned: ' + d.nodes_scanned);
+            }
             lines.push('Ukupno fajlova: ' + d.files_total + (isDeep ? ' (rekurzivno)' : ' (direktno)'));
             lines.push('Ukupno podfoldera: ' + d.folders_total + (isDeep ? ' (rekurzivno)' : ' (direktno)'));
             lines.push('');
