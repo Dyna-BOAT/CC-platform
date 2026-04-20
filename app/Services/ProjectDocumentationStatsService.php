@@ -113,9 +113,24 @@ class ProjectDocumentationStatsService
         $pid = $project->id;
         $structureIds = ProjectFolder::where('project_id', $pid)->pluck('structure_folder_id')->filter()->values();
 
-        $dbFilesCount = 0;
-        if ($structureIds->isNotEmpty() && Schema::hasTable('files')) {
-            $dbFilesCount = File::whereIn('structure_folder_id', $structureIds)->count();
+        $dbFilesCount = null;
+        if (Schema::hasTable('files')) {
+            $fileCols = Schema::getColumnListing('files');
+
+            // Preferred: structure_folder_id exists
+            if ($structureIds->isNotEmpty() && in_array('structure_folder_id', $fileCols, true)) {
+                $dbFilesCount = File::whereIn('structure_folder_id', $structureIds)->count();
+            } else {
+                // Fallbacks: some DBs store project folder id with a typo or different naming
+                $pfIds = ProjectFolder::where('project_id', $pid)->pluck('id')->filter()->values();
+                if ($pfIds->isNotEmpty()) {
+                    if (in_array('project_folder_id', $fileCols, true)) {
+                        $dbFilesCount = (int) DB::table('files')->whereIn('project_folder_id', $pfIds)->count();
+                    } elseif (in_array('project_fodler_id', $fileCols, true)) {
+                        $dbFilesCount = (int) DB::table('files')->whereIn('project_fodler_id', $pfIds)->count();
+                    }
+                }
+            }
         }
 
         $folderRoles = 0;
