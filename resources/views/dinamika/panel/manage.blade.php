@@ -245,10 +245,7 @@
                 <table class="table table-sm table-bordered table-hover">
                     <thead class="table-light">
                         <tr>
-                            <th>Grupa radova</th>
-                            <th>Vrsta radova</th>
-                            <th>Pozicija radova</th>
-                            <th>Podpozicija</th>
+                            <th>Kategorije</th>
                             <th>Opis radova</th>
                             <th>Napomena</th>
                             <th>Lokacija na objektu</th>
@@ -266,40 +263,15 @@
                         @foreach($dinamikaStavke as $stavka)
                         <tr>
                             <td>
-                                @if($stavka->grupaRadova)
-                                {{ $stavka->grupaRadova->sifra }} {{ $stavka->grupaRadova->naziv }}
-                                @elseif(!empty($stavka->grupa_radova_id))
-                                <span class="text-muted">#{{ $stavka->grupa_radova_id }}</span>
-                                @else
-                                <span class="text-muted">-</span>
-                                @endif
-                            </td>
-                            <td>
-                                @if($stavka->vrstaRadova)
-                                {{ $stavka->vrstaRadova->sifra }} {{ $stavka->vrstaRadova->naziv }}
-                                @elseif(!empty($stavka->vrsta_radova_id))
-                                <span class="text-muted">#{{ $stavka->vrsta_radova_id }}</span>
-                                @else
-                                <span class="text-muted">-</span>
-                                @endif
-                            </td>
-                            <td>
-                                @if($stavka->pozicijaRadova)
-                                {{ $stavka->pozicijaRadova->sifra }} {{ Str::limit($stavka->pozicijaRadova->naziv, 50) }}
-                                @elseif(!empty($stavka->pozicija_radova_id))
-                                <span class="text-muted">#{{ $stavka->pozicija_radova_id }}</span>
-                                @else
-                                <span class="text-muted">-</span>
-                                @endif
-                            </td>
-                            <td>
-                                @if($stavka->podpozicijaRadova)
-                                    {{ $stavka->podpozicijaRadova->sifra }} {{ $stavka->podpozicijaRadova->naziv }}
-                                @elseif(!empty($stavka->podpozicija_radova_id))
-                                    <span class="text-muted">#{{ $stavka->podpozicija_radova_id }}</span>
-                                @else
-                                    <span class="text-muted">-</span>
-                                @endif
+                                @php
+                                    $kategorije = implode(' / ', array_filter([
+                                        $stavka->grupaRadova ? ($stavka->grupaRadova->sifra . ' ' . $stavka->grupaRadova->naziv) : (!empty($stavka->grupa_radova_id) ? ('#' . $stavka->grupa_radova_id) : null),
+                                        $stavka->vrstaRadova ? ($stavka->vrstaRadova->sifra . ' ' . $stavka->vrstaRadova->naziv) : (!empty($stavka->vrsta_radova_id) ? ('#' . $stavka->vrsta_radova_id) : null),
+                                        $stavka->pozicijaRadova ? ($stavka->pozicijaRadova->sifra . ' ' . Str::limit($stavka->pozicijaRadova->naziv, 50)) : (!empty($stavka->pozicija_radova_id) ? ('#' . $stavka->pozicija_radova_id) : null),
+                                        $stavka->podpozicijaRadova ? ($stavka->podpozicijaRadova->sifra . ' ' . $stavka->podpozicijaRadova->naziv) : (!empty($stavka->podpozicija_radova_id) ? ('#' . $stavka->podpozicija_radova_id) : null),
+                                    ]));
+                                @endphp
+                                {!! $kategorije ? e($kategorije) : '<span class="text-muted">-</span>' !!}
                             </td>
                             <td>{{ Str::limit($stavka->opis_radova, 60) }}</td>
                             <td>{{ Str::limit($stavka->napomene, 40) ?: '-' }}</td>
