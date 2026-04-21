@@ -42,11 +42,6 @@ class TenderController extends Controller
         'Rukovodilac pravne službe',
     ];
 
-    public function __construct()
-    {
-        $this->middleware('auth');
-    }
-
     private function canViewTender(Tender $tender): bool
     {
         $u = auth()->user();
@@ -144,10 +139,13 @@ class TenderController extends Controller
     public function index(Request $request)
     {
         $user = auth()->user();
+        if (!$user) {
+            abort(403, 'Morate biti prijavljeni.');
+        }
         $query = Tender::query();
 
         // Ako korisnik nema globalnu ulogu za pregled, vidi samo tendere gde je u team-u
-        if (!$user || !$user->hasAnyRole(self::GLOBAL_TENDER_VIEW_ROLES)) {
+        if (!$user->hasAnyRole(self::GLOBAL_TENDER_VIEW_ROLES)) {
             $query->whereHas('teamMembers', function ($q) use ($user) {
                 $q->where('user_id', $user->id)->whereNotNull('user_id');
             });
