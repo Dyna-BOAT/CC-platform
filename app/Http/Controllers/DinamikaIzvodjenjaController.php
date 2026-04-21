@@ -144,7 +144,7 @@ class DinamikaIzvodjenjaController extends Controller
         }
 
         try {
-            $import = new DinamikaIzvodjenjaImport([
+            $baseExtra = [
                 'project_id' => $request->project_id,
                 'tender_id' => $request->tender_id,
                 'user_id' => Auth::id(),
@@ -156,8 +156,27 @@ class DinamikaIzvodjenjaController extends Controller
                 'import_date' => now(),
                 // Prefer plan values from the imported row when present
                 'prefer_imported_plan_data' => true,
-            ]);
-            Excel::import($import, $request->file('file'));
+            ];
+
+            $uploaded = $request->file('file');
+            $ext = strtolower($uploaded->getClientOriginalExtension() ?: '');
+
+            // CSV in SR locale is often ';' delimited. Try ';' first, then ','.
+            $importsToTry = [];
+            if ($ext === 'csv') {
+                $importsToTry[] = new DinamikaIzvodjenjaImport($baseExtra + ['csv_delimiter' => ';']);
+                $importsToTry[] = new DinamikaIzvodjenjaImport($baseExtra + ['csv_delimiter' => ',']);
+            } else {
+                $importsToTry[] = new DinamikaIzvodjenjaImport($baseExtra);
+            }
+
+            $import = null;
+            foreach ($importsToTry as $candidate) {
+                Excel::import($candidate, $uploaded);
+                $st = $candidate->stats();
+                $import = $candidate;
+                if (($st['imported'] ?? 0) > 0) break;
+            }
         } catch (\Throwable $e) {
             return redirect()->back()->with('error', 'Greška pri importu dinamike: ' . $e->getMessage());
         }
@@ -166,6 +185,16 @@ class DinamikaIzvodjenjaController extends Controller
         if (is_array($stats) && (($stats['imported'] ?? 0) <= 0)) {
             $msg = 'Import završen, ali nijedan red nije upisan. Proveri header i obaveznu kolonu sifra.';
             $msg .= ' (rows=' . (int)($stats['rows'] ?? 0) . ', skipped=' . (int)($stats['skipped'] ?? 0) . ')';
+            if (!empty($stats['skip_reasons']) && is_array($stats['skip_reasons'])) {
+                arsort($stats['skip_reasons']);
+                $top = array_slice($stats['skip_reasons'], 0, 5, true);
+                $pairs = [];
+                foreach ($top as $k => $v) $pairs[] = $k . '=' . $v;
+                if (!empty($pairs)) $msg .= ' reasons: ' . implode(', ', $pairs) . '.';
+            }
+            if (!empty($stats['first_row_keys']) && is_array($stats['first_row_keys'])) {
+                $msg .= ' headers: ' . implode(' | ', array_slice($stats['first_row_keys'], 0, 12)) . (count($stats['first_row_keys']) > 12 ? ' | ...' : '') . '.';
+            }
             return redirect()->back()->with('warning', $msg);
         }
 

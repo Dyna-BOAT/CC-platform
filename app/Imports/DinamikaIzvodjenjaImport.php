@@ -9,21 +9,31 @@ use App\Models\Kategorije\PozicijaRadova;
 use App\Models\Kategorije\VrstaRadova;
 use Carbon\Carbon;
 use Maatwebsite\Excel\Concerns\ToModel;
+use Maatwebsite\Excel\Concerns\WithCustomCsvSettings;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 
-class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
+class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow, WithCustomCsvSettings
 {
     protected $extra;
     private int $rows = 0;
     private int $imported = 0;
     private int $skipped = 0;
     private array $skipReasons = [];
+    private ?array $firstRowKeys = null;
 
     public function __construct(array $extra = [])
     {
         $this->extra = $extra;
+    }
+
+    public function getCsvSettings(): array
+    {
+        return [
+            'delimiter' => $this->extra['csv_delimiter'] ?? ',',
+            'enclosure' => '"',
+        ];
     }
 
     public function stats(): array
@@ -33,12 +43,16 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
             'imported' => $this->imported,
             'skipped' => $this->skipped,
             'skip_reasons' => $this->skipReasons,
+            'first_row_keys' => $this->firstRowKeys,
         ];
     }
 
     public function model(array $row)
     {
         $this->rows++;
+        if ($this->firstRowKeys === null) {
+            $this->firstRowKeys = array_slice(array_keys($row), 0, 30);
+        }
         $getCell = function (array $row, array $keys) {
             foreach ($keys as $k) {
                 if (isset($row[$k]) && trim((string)$row[$k]) !== '') return $row[$k];
