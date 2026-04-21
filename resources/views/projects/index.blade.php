@@ -16,7 +16,7 @@
             <button type="submit" class="btn btn-warning btn-outline-dark btn-sm ms-2">Filtriraj</button>
         </form>
 
-        @if(auth()->user()->hasAnyRole(['admin','superadmin', 'Direktor', 'Izvršni direktor']))
+        @if(auth()->user()->hasAnyRole(['admin','superadmin', 'Direktor', 'Izvršni direktor', 'Tehnicki direktor', 'Operativni', 'Rukovodilac projektnog biroa']))
         <!-- <button class="btn btn-success ms-auto small" data-bs-toggle="modal" data-bs-target="#createProjectModal">
             + Novi projekat
         </button> -->
@@ -320,7 +320,7 @@ document.addEventListener('DOMContentLoaded', function () {
 @endpush
 
 <!-- Modal za dodavanje novog projekta -->
-@if(auth()->user()->hasAnyRole(['admin','superadmin', 'izvrsni']))
+@if(auth()->user()->hasAnyRole(['admin','superadmin', 'izvrsni', 'Izvršni direktor', 'Direktor', 'Tehnicki direktor', 'Operativni', 'Rukovodilac projektnog biroa']))
 <div class="modal fade" id="createProjectModal" tabindex="-1" aria-labelledby="createProjectModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content">

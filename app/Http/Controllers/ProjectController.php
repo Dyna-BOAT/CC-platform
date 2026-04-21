@@ -64,14 +64,13 @@ class ProjectController extends Controller
         // Viewing is allowed for anyone on the communication matrix for this project, plus admin/superadmin.
         $u = auth()->user();
         $isAdmin = $u && $u->hasAnyRole(['admin', 'superadmin']);
-        $isPravnik = $u && $u->hasAnyRole(['Pravnik']);
         $onMatrix = $u && $project->communicationPlan()
             ->where(function ($q) use ($u) {
                 $q->where('user_id', $u->id)
                   ->orWhere('email', $u->email);
             })
             ->exists();
-        abort_unless($isAdmin || $isPravnik || $onMatrix, 403);
+        abort_unless($isAdmin || $onMatrix, 403);
 
         // Federated preview: load ALL uploaded models for the project (ARCH/HVAC/EL/Plumbing...) into one scene.
         // Optional: load a single model with ?model={id} (or a subset with ?models=1,2,3).
@@ -206,7 +205,16 @@ class ProjectController extends Controller
         ];
 
         // Lista uloga koje vide SVE projekte:
-        $rolesWithFullAccess = ['admin', 'superadmin', 'izvrsni direktor', 'tehnicki direktor', 'direktor', 'Direktor', 'Istraživanje i razvoj'];
+        $rolesWithFullAccess = [
+            'admin',
+            'superadmin',
+            'izvrsni direktor',
+            'tehnicki direktor',
+            'direktor',
+            'Direktor',
+            'Istraživanje i razvoj',
+            'Rukovodilac projektnog biroa',
+        ];
 
         $forceMatrixOnly = $user && $user->hasAnyRole($restrictedToMatrixRoles) && ! $user->hasAnyRole(['admin', 'superadmin']);
         if ($forceMatrixOnly || ($user && ! $user->hasAnyRole($rolesWithFullAccess))) {
@@ -244,6 +252,20 @@ class ProjectController extends Controller
     public function store(Request $request)
     {
         // dd($request);
+        $u = auth()->user();
+        $canCreateProjectRoles = [
+            'admin',
+            'superadmin',
+            'Direktor',
+            'Izvršni direktor',
+            'Tehnicki direktor',
+            'Operativni',
+            'Rukovodilac projektnog biroa',
+        ];
+        if (!$u || !$u->hasAnyRole($canCreateProjectRoles)) {
+            abort(403, 'Nemate dozvolu da dodate novi projekat.');
+        }
+
         if ($request->filled('zavodni_broj')) {
             $request->merge([
                 'name' => $request->zavodni_broj . ' ' . $request->tender_name
