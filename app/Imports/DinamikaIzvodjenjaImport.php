@@ -50,6 +50,36 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
             }
             return null;
         };
+        $sifraVariants = function ($code) {
+            if ($code === null) return [];
+            $c = is_string($code) ? trim($code) : (string) $code;
+            $c = rtrim($c, ". \t\n\r");
+            if ($c === '') return [];
+            $out = [$c];
+            if (str_contains($c, '.')) {
+                $parts = array_values(array_filter(explode('.', $c), fn ($p) => $p !== ''));
+                if (!empty($parts)) {
+                    $norm = [];
+                    foreach ($parts as $p) {
+                        $p = trim($p);
+                        if ($p === '') continue;
+                        // remove leading zeros but keep "0"
+                        $p2 = ltrim($p, '0');
+                        $norm[] = ($p2 === '') ? '0' : $p2;
+                    }
+                    if (!empty($norm)) {
+                        $alt = implode('.', $norm);
+                        $out[] = $alt;
+                    }
+                }
+            }
+            // unique, preserve order
+            $uniq = [];
+            foreach ($out as $v) {
+                if (!in_array($v, $uniq, true)) $uniq[] = $v;
+            }
+            return $uniq;
+        };
         // First column: sifra_ugovaranja (used to create PlanUgovaranja)
         // Second column: sifra (used to find kategorije for dinamika)
 
@@ -102,10 +132,12 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
         $vrsta_id = null;
         $pozicija_id = null;
         $podpozicija_id = null;
+        $sifraToLookup = $sifraNormalized ?? $rawSifra ?? ($row['sifra'] ?? null);
+        $lookupCodes = $sifraVariants($sifraToLookup);
 
         // 1. Try Podpozicija first
         $podpozicija = PodpozicijaRadova::with('pozicija.vrsta.grupa')
-            ->where('sifra', $sifraNormalized ?? ($row['sifra'] ?? null))
+            ->whereIn('sifra', !empty($lookupCodes) ? $lookupCodes : [(string) $sifraToLookup])
             ->first();
 
         if ($podpozicija) {
@@ -116,7 +148,7 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
         } else {
             // 2. Try Pozicija
             $pozicija = PozicijaRadova::with('vrsta.grupa')
-                ->where('sifra', $sifraNormalized ?? ($row['sifra'] ?? null))
+                ->whereIn('sifra', !empty($lookupCodes) ? $lookupCodes : [(string) $sifraToLookup])
                 ->first();
 
             if ($pozicija) {
@@ -126,7 +158,7 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
             } else {
                 // 3. Try Vrsta
                 $vrsta = VrstaRadova::with('grupa')
-                    ->where('sifra', $sifraNormalized ?? ($row['sifra'] ?? null))
+                    ->whereIn('sifra', !empty($lookupCodes) ? $lookupCodes : [(string) $sifraToLookup])
                     ->first();
 
                 if ($vrsta) {
@@ -134,7 +166,7 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow
                     $grupa_id = $vrsta->grupa->id ?? null;
                 } else {
                     // 4. Try Grupa
-                    $grupa = GrupaRadova::where('sifra', $sifraNormalized ?? ($row['sifra'] ?? null))->first();
+                    $grupa = GrupaRadova::whereIn('sifra', !empty($lookupCodes) ? $lookupCodes : [(string) $sifraToLookup])->first();
                     if ($grupa) {
                         $grupa_id = $grupa->id;
                     }

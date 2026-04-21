@@ -267,26 +267,40 @@
                         <tr>
                             <td>
                                 @if($stavka->grupaRadova)
-                                {{ $stavka->grupaRadova->naziv }}
+                                {{ $stavka->grupaRadova->sifra }} {{ $stavka->grupaRadova->naziv }}
+                                @elseif(!empty($stavka->grupa_radova_id))
+                                <span class="text-muted">#{{ $stavka->grupa_radova_id }}</span>
                                 @else
                                 <span class="text-muted">-</span>
                                 @endif
                             </td>
                             <td>
                                 @if($stavka->vrstaRadova)
-                                {{ $stavka->vrstaRadova->naziv }}
+                                {{ $stavka->vrstaRadova->sifra }} {{ $stavka->vrstaRadova->naziv }}
+                                @elseif(!empty($stavka->vrsta_radova_id))
+                                <span class="text-muted">#{{ $stavka->vrsta_radova_id }}</span>
                                 @else
                                 <span class="text-muted">-</span>
                                 @endif
                             </td>
                             <td>
                                 @if($stavka->pozicijaRadova)
-                                {{ Str::limit($stavka->pozicijaRadova->naziv, 50) }}
+                                {{ $stavka->pozicijaRadova->sifra }} {{ Str::limit($stavka->pozicijaRadova->naziv, 50) }}
+                                @elseif(!empty($stavka->pozicija_radova_id))
+                                <span class="text-muted">#{{ $stavka->pozicija_radova_id }}</span>
                                 @else
                                 <span class="text-muted">-</span>
                                 @endif
                             </td>
-                            <td>{{ $stavka->podpozicijaRadova->naziv ?? '-' }}</td>
+                            <td>
+                                @if($stavka->podpozicijaRadova)
+                                    {{ $stavka->podpozicijaRadova->sifra }} {{ $stavka->podpozicijaRadova->naziv }}
+                                @elseif(!empty($stavka->podpozicija_radova_id))
+                                    <span class="text-muted">#{{ $stavka->podpozicija_radova_id }}</span>
+                                @else
+                                    <span class="text-muted">-</span>
+                                @endif
+                            </td>
                             <td>{{ Str::limit($stavka->opis_radova, 60) }}</td>
                             <td>{{ Str::limit($stavka->napomene, 40) ?: '-' }}</td>
                             <td>{{ Str::limit($stavka->lokacija_na_objektu_opis, 40) ?: '-' }}</td>
