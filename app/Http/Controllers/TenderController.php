@@ -13,6 +13,65 @@ use Illuminate\Support\Str;
 
 class TenderController extends Controller
 {
+    private const GLOBAL_TENDER_VIEW_ROLES = [
+        'admin',
+        'superadmin',
+        'Direktor',
+        'Izvrsni direktor',
+        'Tehnicki direktor',
+        'Operativni',
+        'Rukovodilac službe tehnicke pripreme',
+        'Rukovodilac službe nabavke',
+        'Rukovodilac projektnog biroa',
+        'Rukovodilac sektora projektovanja',
+        'Rukovodilac pravne službe',
+        'Istraživanje i razvoj',
+    ];
+
+    private const TENDER_CREATE_ROLES = [
+        'admin',
+        'superadmin',
+        'Direktor',
+        'Izvrsni direktor',
+        'Tehnicki direktor',
+        'Operativni',
+        'Rukovodilac službe tehnicke pripreme',
+        'Rukovodilac službe nabavke',
+        'Rukovodilac projektnog biroa',
+        'Rukovodilac sektora projektovanja',
+        'Rukovodilac pravne službe',
+    ];
+
+    public function __construct()
+    {
+        $this->middleware('auth');
+    }
+
+    private function canViewTender(Tender $tender): bool
+    {
+        $u = auth()->user();
+        if (!$u) return false;
+        if ($u->hasAnyRole(self::GLOBAL_TENDER_VIEW_ROLES)) return true;
+
+        return $tender->teamMembers()->where('user_id', $u->id)->exists();
+    }
+
+    private function canManageTender(Tender $tender): bool
+    {
+        $u = auth()->user();
+        if (!$u) return false;
+        if ($u->hasAnyRole(['admin', 'superadmin'])) return true;
+
+        return (int) ($tender->created_by ?? 0) === (int) $u->id;
+    }
+
+    private function canCreateTender(): bool
+    {
+        $u = auth()->user();
+        if (!$u) return false;
+        return $u->hasAnyRole(self::TENDER_CREATE_ROLES);
+    }
+
     public function updatePonudaStatus(Request $request)
     {
         $request->validate([
@@ -87,9 +146,8 @@ class TenderController extends Controller
         $user = auth()->user();
         $query = Tender::query();
 
-        // Filtriraj da korisnik vidi samo tenders gde je u communication team-u
-        // osim ako je admin ili superadmin
-        if (!$user->hasRole(['superadmin', 'admin', 'Direktor', 'Izvrsni', 'Operativni', 'Rukovodilac službe tehničke pripreme'])) {
+        // Ako korisnik nema globalnu ulogu za pregled, vidi samo tendere gde je u team-u
+        if (!$user || !$user->hasAnyRole(self::GLOBAL_TENDER_VIEW_ROLES)) {
             $query->whereHas('teamMembers', function ($q) use ($user) {
                 $q->where('user_id', $user->id)->whereNotNull('user_id');
             });
@@ -98,7 +156,7 @@ class TenderController extends Controller
         if ($request->filled('statusFilter')) {
             $query->where('status', $request->statusFilter);
         }
-        $tenders = $query->orderBy('rok_za_predaju', 'desc')->with('teamMembers')->get();
+        $tenders = $query->orderBy('rok_za_predaju', 'desc')->with(['teamMembers', 'creator'])->get();
         $config = Tender::where('name', 'CONFIG')->first();
         $statusFilter = $request->input('statusFilter', '');
 
@@ -219,8 +277,16 @@ class TenderController extends Controller
 
     public function createFolder(Request $request)
     {
+        $tenderId = (int) ($request->tender_id ?? 0);
+        if ($tenderId > 0) {
+            $t = Tender::find($tenderId);
+            if ($t && !$this->canManageTender($t)) {
+                abort(403, 'Nemate dozvolu da menjate ovaj tender.');
+            }
+        }
+
         $folderName = trim($request->folder_name);
-        $currentPath = $path ?? ($request ? urldecode(Str::after($request->current_path, 'folders/')) : '');
+        $currentPath = $request ? urldecode(Str::after((string) $request->current_path, 'folders/')) : '';
         $newFolderPath = $currentPath
             ? $currentPath . '/' . $folderName
             : $folderName;
@@ -244,6 +310,14 @@ class TenderController extends Controller
             'folder_path' => 'required|string',
         ]);
 
+        $tenderId = (int) ($request->tender_id ?? 0);
+        if ($tenderId > 0) {
+            $t = Tender::find($tenderId);
+            if ($t && !$this->canManageTender($t)) {
+                abort(403, 'Nemate dozvolu da menjate ovaj tender.');
+            }
+        }
+
         try {
             $storage = new TenderStorage();
             $storage->deleteFolder($request->folder_path);
@@ -262,6 +336,9 @@ class TenderController extends Controller
         ]);
 
         $tender = Tender::findOrFail($request->tender_id);
+        if (!$this->canManageTender($tender)) {
+            abort(403, 'Nemate dozvolu da menjate ovaj tender.');
+        }
         $tenderStorage = new TenderStorage();
 
         $currentPath = trim($request->current_path ?? '', '/');
@@ -270,7 +347,7 @@ class TenderController extends Controller
             $currentPath = substr($currentPath, strlen('Tenderi/'));
         }
 
-        $folderPath = 'Tenderi/' . $tender->naziv;
+        $folderPath = 'Tenderi/' . $tender->name;
         if ($currentPath !== '') {
             $folderPath .= '/' . $currentPath;
         }
@@ -301,6 +378,14 @@ class TenderController extends Controller
             'file_path' => 'required|string',
         ]);
 
+        $tenderId = (int) ($request->tender_id ?? 0);
+        if ($tenderId > 0) {
+            $t = Tender::find($tenderId);
+            if ($t && !$this->canManageTender($t)) {
+                abort(403, 'Nemate dozvolu da menjate ovaj tender.');
+            }
+        }
+
         try {
             $storage = new TenderStorage();
             $storage->deleteFile($request->file_path);
@@ -316,8 +401,15 @@ class TenderController extends Controller
      */
     public function store(Request $request)
     {
+        if (!$this->canCreateTender()) {
+            abort(403, 'Nemate dozvolu da dodate novi tender.');
+        }
+
+        $data = $request->all();
+        $data['created_by'] = auth()->id();
+
         // dd($request);
-        Tender::create($request->all());
+        Tender::create($data);
 
         return redirect()->route('tenders.index')
             ->with('success', 'Tender created successfully.');
@@ -344,6 +436,9 @@ class TenderController extends Controller
      */
     public function update(Request $request, Tender $tender)
     {
+        if (!$this->canManageTender($tender)) {
+            abort(403, 'Nemate dozvolu da menjate ovaj tender.');
+        }
         $data = $request->all();
         // dd($data);
         try {
@@ -366,8 +461,8 @@ class TenderController extends Controller
 
     public function folder(Tender $tender, $path = '')
     {
-        if (!auth()->check()) {
-            abort(403, "Nemate pristup ovom folderu.");
+        if (!$this->canViewTender($tender)) {
+            abort(403, "Nemate pristup ovom tenderu.");
         }
 
         $storage = new \App\Http\Adapter\TenderStorage();

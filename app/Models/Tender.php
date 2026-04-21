@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class Tender extends Model
 {
     protected $fillable = [
+        'created_by',
         'name',
         'status',
         'zavodni_broj',
@@ -52,6 +53,12 @@ class Tender extends Model
     {
         return $this->hasMany(TenderDocument::class);
     }
+
+    public function creator()
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
     public function teamMembers()
     {
         return $this->hasMany(CommunicationPlan::class);

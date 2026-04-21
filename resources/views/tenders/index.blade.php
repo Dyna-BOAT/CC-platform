@@ -59,7 +59,7 @@
     <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header bg-light">
-                <h5 class="modal-title">Dodaj novi projekat</h5>
+                <h5 class="modal-title">Dodaj novi tender</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <form method="POST" action="{{ route('tenders.store') }}">
@@ -131,8 +131,13 @@
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Otkaži</button>
-                    @if(auth()->user()->hasAnyRole(['admin','superadmin', 'Direktor', 'izvršni', 'Rukovodilac sluzbe tehnicke pripreme']))
-                    <button type="submit" class="btn btn-warning btn-outline-dark">Sačuvaj projekat</button>
+                    @if(auth()->user()->hasAnyRole([
+                        'admin','superadmin',
+                        'Direktor','Izvrsni direktor','Tehnicki direktor','Operativni',
+                        'Rukovodilac službe tehnicke pripreme','Rukovodilac službe nabavke',
+                        'Rukovodilac projektnog biroa','Rukovodilac sektora projektovanja','Rukovodilac pravne službe'
+                    ]))
+                    <button type="submit" class="btn btn-warning btn-outline-dark">Sačuvaj tender</button>
                     @endif
                 </div>
             </form>
@@ -145,9 +150,16 @@
     <div class="row align-items-center mb-3">
         <div class="col d-flex align-items-center gap-2">
             <h5 class="mb-0">Lista tendera</h5>
-            <button class="btn btn-warning btn-outline-dark btn-sm" data-bs-toggle="modal" data-bs-target="#createProjectModal">
-                <small>+ Upiši tender</small>
-            </button>
+            @if(auth()->user()->hasAnyRole([
+                'admin','superadmin',
+                'Direktor','Izvrsni direktor','Tehnicki direktor','Operativni',
+                'Rukovodilac službe tehnicke pripreme','Rukovodilac službe nabavke',
+                'Rukovodilac projektnog biroa','Rukovodilac sektora projektovanja','Rukovodilac pravne službe'
+            ]))
+                <button class="btn btn-warning btn-outline-dark btn-sm" data-bs-toggle="modal" data-bs-target="#createProjectModal">
+                    <small>+ Upiši tender</small>
+                </button>
+            @endif
         </div>
         <div class="col-auto ms-auto">
             <form method="GET" action="{{ route('tenders.index') }}" class="d-flex align-items-center gap-2 mb-0">
@@ -195,6 +207,16 @@
                                 <tr>
                                     <td><strong>Rok za predaju:</strong></td>
                                     <td>{{ $tender->rok_za_predaju }}</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Kreirao:</strong></td>
+                                    <td>
+                                        @if($tender->creator)
+                                            {{ $tender->creator->name }}
+                                        @else
+                                            <span class="text-muted">—</span>
+                                        @endif
+                                    </td>
                                 </tr>
                                 <tr>
                                     <td><strong>Vrsta projekta:</strong></td>
