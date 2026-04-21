@@ -44,7 +44,8 @@
                 'Rukovodilac sektora MEP',
                 'Plan i anlaiza',
                 'Istraživanje i razvoj',
-                'Rukovodilac službe nabavke'
+                'Rukovodilac službe nabavke',
+                'Rukovodilac projektnog biroa'
             ]))
                 <a href="{{ route('tenders.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     Lista tendera
@@ -65,6 +66,7 @@
                 'Koordinator radova za HVAC',
                 'Koordinator radova za ViK',
                 'Istraživanje i razvoj',
+                'Rukovodilac projektnog biroa'
             ]))
                 <a href="{{ route('projects.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     Lista projekata
@@ -127,7 +129,8 @@
                 'Koordinator projekta','Referent službe nabavke',
                 'Referent tehnicke pripreme', 'Menadžer gradilišne dokumentacije',
                 'Istraživanje i razvoj',
-                'Rukovodilac službe nabavke'
+                'Rukovodilac službe nabavke',
+                'Rukovodilac projektnog biroa'
             ]))
                 <a href="{{ route('nabavke.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     Nabavke
@@ -147,6 +150,7 @@
                 'Koordinator radova za ViK',
                 'Direktor', 'Izvršni direktor', 'Zamenik direktora',
                 'Istraživanje i razvoj',
+                'Rukovodilac projektnog biroa'
             ]))
                 <a href="{{ route('partners.create') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     Dodavanje Poslovnog Partnera
@@ -161,6 +165,7 @@
             'Rukovodilac sektora za MEP',
             'Rukovodilac službe nabavke',
             'Koordinator projekta',
+            'Rukovodilac projektnog biroa',
             'Istraživanje i razvoj',]))
                 <a href="{{ route('admin.partners.meta.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     Meta opcije partnera
