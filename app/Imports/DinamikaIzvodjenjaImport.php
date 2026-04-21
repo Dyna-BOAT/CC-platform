@@ -66,10 +66,17 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow, WithCustomCsv
         };
         $sifraVariants = function ($code) {
             if ($code === null) return [];
-            $c = is_string($code) ? trim($code) : (string) $code;
-            $c = rtrim($c, ". \t\n\r");
+            $c = is_string($code) ? $code : (string) $code;
+            $c = str_replace(["\xc2\xa0", "\u{00A0}"], ' ', $c);
+            $c = trim(preg_replace('/\s+/', ' ', $c));
+            $c = rtrim($c, " \t\n\r");
             if ($c === '') return [];
             $out = [$c];
+            // include both with and without trailing dot (DB often stores trailing dot)
+            $noDot = rtrim($c, ".");
+            $withDot = rtrim($c, ".") . ".";
+            $out[] = $noDot;
+            $out[] = $withDot;
             if (str_contains($c, '.')) {
                 $parts = array_values(array_filter(explode('.', $c), fn ($p) => $p !== ''));
                 if (!empty($parts)) {
@@ -80,10 +87,15 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow, WithCustomCsv
                         // remove leading zeros but keep "0"
                         $p2 = ltrim($p, '0');
                         $norm[] = ($p2 === '') ? '0' : $p2;
+                        // also keep a 2-digit padded form (common in Excel exports)
+                        if (ctype_digit($p2) && strlen($p2) === 1) {
+                            $norm[] = str_pad($p2, 2, '0', STR_PAD_LEFT);
+                        }
                     }
                     if (!empty($norm)) {
                         $alt = implode('.', $norm);
                         $out[] = $alt;
+                        $out[] = rtrim($alt, ".") . ".";
                     }
                 }
             }
@@ -93,6 +105,16 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow, WithCustomCsv
                 if (!in_array($v, $uniq, true)) $uniq[] = $v;
             }
             return $uniq;
+        };
+
+        $splitSifraParts = function ($code) {
+            $c = is_string($code) ? $code : (string) $code;
+            $c = str_replace(["\xc2\xa0", "\u{00A0}"], ' ', $c);
+            $c = trim(preg_replace('/\s+/', ' ', $c));
+            $c = rtrim($c, ". \t\n\r");
+            if ($c === '') return [];
+            if (!str_contains($c, '.')) return [$c];
+            return array_values(array_filter(explode('.', $c), fn ($p) => trim($p) !== ''));
         };
         // First column: sifra_ugovaranja (used to create PlanUgovaranja)
         // Second column: sifra (used to find kategorije for dinamika)
@@ -183,6 +205,65 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow, WithCustomCsv
                     $grupa = GrupaRadova::whereIn('sifra', !empty($lookupCodes) ? $lookupCodes : [(string) $sifraToLookup])->first();
                     if ($grupa) {
                         $grupa_id = $grupa->id;
+                    }
+                }
+            }
+        }
+
+        // Fallback: derive hierarchy from sifra digits/parts:
+        // In our katalog:
+        // - Grupa = X.0.0.
+        // - Vrsta = X.Y.0.
+        // - Pozicija = X.Y.Z.
+        // - Podpozicija = X.Y.Z.W.
+        if (!$grupa_id || (!$vrsta_id && !$pozicija_id && !$podpozicija_id)) {
+            $parts = $splitSifraParts($sifraToLookup);
+            if (!empty($parts)) {
+                $codes = [];
+                $a = $parts[0] ?? null;
+                $b = $parts[1] ?? null;
+                $c = $parts[2] ?? null;
+                $d = $parts[3] ?? null;
+
+                if ($a !== null && $a !== '') {
+                    $codes['grupa'] = $a . '.0.0';
+                }
+                if ($a !== null && $a !== '' && $b !== null && $b !== '') {
+                    $codes['vrsta'] = $a . '.' . $b . '.0';
+                }
+                if ($a !== null && $a !== '' && $b !== null && $b !== '' && $c !== null && $c !== '') {
+                    $codes['pozicija'] = $a . '.' . $b . '.' . $c;
+                }
+                if ($a !== null && $a !== '' && $b !== null && $b !== '' && $c !== null && $c !== '' && $d !== null && $d !== '') {
+                    $codes['podpozicija'] = $a . '.' . $b . '.' . $c . '.' . $d;
+                }
+
+                if (!$grupa_id && !empty($codes['grupa'])) {
+                    $g = GrupaRadova::whereIn('sifra', $sifraVariants($codes['grupa']))->first();
+                    if ($g) $grupa_id = $g->id;
+                }
+                if (!$vrsta_id && !empty($codes['vrsta'])) {
+                    $v = VrstaRadova::with('grupa')->whereIn('sifra', $sifraVariants($codes['vrsta']))->first();
+                    if ($v) {
+                        $vrsta_id = $v->id;
+                        $grupa_id = $grupa_id ?: ($v->grupa->id ?? null);
+                    }
+                }
+                if (!$pozicija_id && !empty($codes['pozicija'])) {
+                    $p = PozicijaRadova::with('vrsta.grupa')->whereIn('sifra', $sifraVariants($codes['pozicija']))->first();
+                    if ($p) {
+                        $pozicija_id = $p->id;
+                        $vrsta_id = $vrsta_id ?: ($p->vrsta->id ?? null);
+                        $grupa_id = $grupa_id ?: ($p->vrsta->grupa->id ?? null);
+                    }
+                }
+                if (!$podpozicija_id && !empty($codes['podpozicija'])) {
+                    $pp = PodpozicijaRadova::with('pozicija.vrsta.grupa')->whereIn('sifra', $sifraVariants($codes['podpozicija']))->first();
+                    if ($pp) {
+                        $podpozicija_id = $pp->id;
+                        $pozicija_id = $pozicija_id ?: ($pp->pozicija->id ?? null);
+                        $vrsta_id = $vrsta_id ?: ($pp->pozicija->vrsta->id ?? null);
+                        $grupa_id = $grupa_id ?: ($pp->pozicija->vrsta->grupa->id ?? null);
                     }
                 }
             }
