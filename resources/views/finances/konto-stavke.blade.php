@@ -46,6 +46,10 @@
                 <input name="partner" value="{{ $filters['partner'] ?? '' }}" class="form-control form-control-sm" placeholder="naziv partnera">
             </div>
             <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">OJ</label>
+                <input name="oj" value="{{ $filters['oj'] ?? '' }}" class="form-control form-control-sm" placeholder="organizaciona jedinica">
+            </div>
+            <div class="col-md-2">
                 <label class="form-label small text-muted mb-1">PIB</label>
                 <input name="pib" value="{{ $filters['pib'] ?? '' }}" class="form-control form-control-sm" placeholder="PIB">
             </div>

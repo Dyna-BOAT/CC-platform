@@ -7,5 +7,13 @@
 return [
     'roles' => [
         'admin',
+        'superadmin',
+        'Direktor',
+        'Izvršni direktor',
+        'Zamenik direktora',
+        'Tehnicki direktor',
+        'Operativni',
+        'Istraživanje i razvoj',
+        'Rukovodilac projektnog biroa',
     ],
 ];

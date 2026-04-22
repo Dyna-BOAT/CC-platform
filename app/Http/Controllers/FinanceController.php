@@ -214,6 +214,7 @@ class FinanceController extends Controller
             'partner' => 'nullable|string|max:120',
             'pib' => 'nullable|string|max:30',
             'broj_naloga' => 'nullable|string|max:60',
+            'oj' => 'nullable|string|max:120',
             'per_page' => 'nullable|integer|min:10|max:200',
             'page' => 'nullable|integer|min:1',
         ]);
@@ -262,6 +263,10 @@ class FinanceController extends Controller
         if (!empty($data['broj_naloga'])) {
             $where[] = "n.broj LIKE ?";
             $params[] = '%' . $data['broj_naloga'] . '%';
+        }
+        if (!empty($data['oj'])) {
+            $where[] = "o.naziv LIKE ?";
+            $params[] = '%' . $data['oj'] . '%';
         }
 
         $whereSql = $where ? ('WHERE ' . implode(' AND ', $where)) : '';
