@@ -38,6 +38,7 @@ class DinamikaIzvodjenja extends Model
         'realni_pocetak',
         'realni_kraj',
         'status_aktivnosti',
+        'label',
         'planirana_vrednost_radova', //cena izlazne ponude
         'planirana_vrednost_rucno',
         'vrednost_radova_izlazna_ponuda',

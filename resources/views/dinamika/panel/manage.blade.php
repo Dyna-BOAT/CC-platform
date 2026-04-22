@@ -284,6 +284,11 @@
                                 <span class="badge bg-{{ $stavka->status_aktivnosti === 'zavrseno' ? 'success' : ($stavka->status_aktivnosti === 'u_toku' ? 'warning' : 'secondary') }}">
                                     {{ $stavka->status_aktivnosti ?? 'planirano' }}
                                 </span>
+                                @if(($stavka->label ?? '') === 'kriticna')
+                                    <span class="badge bg-danger ms-1">Kritična</span>
+                                @elseif(($stavka->label ?? '') === 'stop')
+                                    <span class="badge bg-dark ms-1">STOP</span>
+                                @endif
                                 <div class="mt-1">
                                     @if(empty($stavka->copied_from_id))
                                         <span class="badge bg-info text-dark">Novo</span>
@@ -319,6 +324,7 @@
                                     data-pocetak="{{ $stavka->pocetak_ir ? $stavka->pocetak_ir->format('Y-m-d') : '' }}"
                                     data-kraj="{{ $stavka->kraj_ir ? $stavka->kraj_ir->format('Y-m-d') : '' }}"
                                     data-status="{{ $stavka->status_aktivnosti }}"
+                                    data-label="{{ $stavka->label ?? '' }}"
                                     data-sifra-ugovaranja="{{ $stavka->sifra_ugovaranja }}"
                                     data-grupa-id="{{ $stavka->grupa_radova_id }}"
                                     data-grupa-sifra="{{ $stavka->grupaRadova->sifra ?? '' }}"
@@ -398,6 +404,15 @@
                                             <option value="u_toku">U toku</option>
                                             <option value="zavrseno">Završeno</option>
                                             <option value="odlozeno">Odloženo</option>
+                                        </select>
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <label for="{{ $stavka_id }}label" class="form-label">Label</label>
+                                        <select class="form-select" id="{{ $stavka_id }}label" name="label">
+                                            <option value="">—</option>
+                                            <option value="kriticna">Kritična</option>
+                                            <option value="stop">STOP</option>
                                         </select>
                                     </div>
 
@@ -932,6 +947,24 @@
                 }
                 // trigger change
                 try { statusEl.dispatchEvent(new Event('change')); } catch (e) {}
+            }
+            const labelEl = findField('label');
+            if (labelEl) {
+                const desiredLabel = data?.label ?? '';
+                let matched = false;
+                Array.from(labelEl.options).forEach(function(opt) {
+                    if (String(opt.value) === String(desiredLabel)) {
+                        opt.selected = true; matched = true;
+                    } else {
+                        opt.selected = false;
+                    }
+                });
+                if (!matched && desiredLabel) {
+                    Array.from(labelEl.options).forEach(function(opt) {
+                        if (String(opt.value).toLowerCase() === String(desiredLabel).toLowerCase()) opt.selected = true;
+                    });
+                }
+                try { labelEl.dispatchEvent(new Event('change')); } catch (e) {}
             }
             const opisEl = findField('opis_radova'); if (opisEl) opisEl.value = data?.opis_radova ?? '';
             const napomeneEl = findField('napomene'); if (napomeneEl) napomeneEl.value = data?.napomene ?? '';
