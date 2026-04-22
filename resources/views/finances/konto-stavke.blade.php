@@ -17,6 +17,14 @@
     <form method="GET" action="{{ route('finances.kontoStavke') }}" class="card card-body mb-3">
         <div class="row g-2">
             <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">Prikaz</label>
+                <select name="view" class="form-select form-select-sm">
+                    <option value="detaljno" @selected(($viewMode ?? 'detaljno') === 'detaljno')>Detaljno</option>
+                    <option value="grupisano_konto" @selected(($viewMode ?? 'detaljno') === 'grupisano_konto')>Grupisano (broj konta)</option>
+                    <option value="grupisano_grupa" @selected(($viewMode ?? 'detaljno') === 'grupisano_grupa')>Grupisano (grupa računa)</option>
+                </select>
+            </div>
+            <div class="col-md-2">
                 <label class="form-label small text-muted mb-1">Konto</label>
                 <input name="konto" value="{{ $filters['konto'] ?? '' }}" class="form-control form-control-sm" placeholder="npr. 450">
             </div>
@@ -72,52 +80,94 @@
     </form>
 
     <div class="table-responsive border rounded">
-        <table class="table table-sm table-hover align-middle mb-0">
-            <thead class="table-light">
-                <tr>
-                    <th>Datum</th>
-                    <th>Broj naloga</th>
-                    <th>Status</th>
-                    <th>Tip</th>
-                    <th>RB</th>
-                    <th>Konto</th>
-                    <th>Partner</th>
-                    <th class="text-end">Duguje</th>
-                    <th class="text-end">Potražuje</th>
-                    <th>Valuta</th>
-                    <th>Opis</th>
-                    <th>OJ</th>
-                </tr>
-            </thead>
-            <tbody>
-                @forelse($rows as $r)
+        @if(($viewMode ?? 'detaljno') === 'grupisano_konto' || ($viewMode ?? 'detaljno') === 'grupisano_grupa')
+            <table class="table table-sm table-hover align-middle mb-0">
+                <thead class="table-light">
                     <tr>
-                        <td class="text-nowrap">{{ $r->datum ? \Carbon\Carbon::parse($r->datum)->format('d.m.Y') : '' }}</td>
-                        <td class="text-nowrap">{{ $r->broj_naloga }}</td>
-                        <td class="text-nowrap">{{ $r->status }}</td>
-                        <td class="text-nowrap">{{ $r->tip }}</td>
-                        <td class="text-nowrap">{{ $r->rb }}</td>
-                        <td class="text-nowrap">
-                            <div class="fw-semibold">{{ $r->konto_broj }}</div>
-                            <div class="small text-muted">{{ $r->konto_naziv }}</div>
-                        </td>
-                        <td>
-                            <div class="fw-semibold">{{ $r->partner_naziv }}</div>
-                            <div class="small text-muted">{{ $r->pib }} · {{ $r->mesto }}</div>
-                        </td>
-                        <td class="text-end font-monospace">{{ $r->duguje }}</td>
-                        <td class="text-end font-monospace">{{ $r->potrazuje }}</td>
-                        <td class="text-nowrap">{{ $r->valuta }}</td>
-                        <td style="min-width:260px;">{{ $r->opis }}</td>
-                        <td class="text-nowrap">{{ $r->organizaciona_jedinica }}</td>
+                        <th>{{ ($viewMode ?? 'detaljno') === 'grupisano_konto' ? 'Konto' : 'Grupa računa' }}</th>
+                        <th>Naziv konta</th>
+                        <th class="text-end">Stavki</th>
+                        <th class="text-end">Duguje</th>
+                        <th class="text-end">Potražuje</th>
+                        <th class="text-end">Saldo</th>
                     </tr>
-                @empty
+                </thead>
+                <tbody>
+                    @forelse($rows as $r)
+                        @php
+                            $dug = (float) ($r->duguje ?? 0);
+                            $pot = (float) ($r->potrazuje ?? 0);
+                            $saldo = $dug - $pot;
+                        @endphp
+                        <tr>
+                            <td class="fw-semibold">
+                                @if(($viewMode ?? 'detaljno') === 'grupisano_konto')
+                                    {{ $r->konto_broj ?? '—' }}
+                                @else
+                                    {{ $r->grupa_racuna ?? '—' }}
+                                @endif
+                            </td>
+                            <td class="small text-muted">{{ $r->konto_naziv ?? '—' }}</td>
+                            <td class="text-end font-monospace">{{ (int) ($r->stavki ?? 0) }}</td>
+                            <td class="text-end font-monospace">{{ number_format($dug, 2, ',', '.') }}</td>
+                            <td class="text-end font-monospace">{{ number_format($pot, 2, ',', '.') }}</td>
+                            <td class="text-end font-monospace">{{ number_format($saldo, 2, ',', '.') }}</td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="6" class="text-center text-muted p-4">Nema rezultata za izabrane filtere.</td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        @else
+            <table class="table table-sm table-hover align-middle mb-0">
+                <thead class="table-light">
                     <tr>
-                        <td colspan="12" class="text-center text-muted p-4">Nema rezultata za izabrane filtere.</td>
+                        <th>Datum</th>
+                        <th>Broj naloga</th>
+                        <th>Status</th>
+                        <th>Tip</th>
+                        <th>RB</th>
+                        <th>Konto</th>
+                        <th>Partner</th>
+                        <th class="text-end">Duguje</th>
+                        <th class="text-end">Potražuje</th>
+                        <th>Valuta</th>
+                        <th>Opis</th>
+                        <th>OJ</th>
                     </tr>
-                @endforelse
-            </tbody>
-        </table>
+                </thead>
+                <tbody>
+                    @forelse($rows as $r)
+                        <tr>
+                            <td class="text-nowrap">{{ $r->datum ? \Carbon\Carbon::parse($r->datum)->format('d.m.Y') : '' }}</td>
+                            <td class="text-nowrap">{{ $r->broj_naloga }}</td>
+                            <td class="text-nowrap">{{ $r->status }}</td>
+                            <td class="text-nowrap">{{ $r->tip }}</td>
+                            <td class="text-nowrap">{{ $r->rb }}</td>
+                            <td class="text-nowrap">
+                                <div class="fw-semibold">{{ $r->konto_broj }}</div>
+                                <div class="small text-muted">{{ $r->konto_naziv }}</div>
+                            </td>
+                            <td>
+                                <div class="fw-semibold">{{ $r->partner_naziv }}</div>
+                                <div class="small text-muted">{{ $r->pib }} · {{ $r->mesto }}</div>
+                            </td>
+                            <td class="text-end font-monospace">{{ $r->duguje }}</td>
+                            <td class="text-end font-monospace">{{ $r->potrazuje }}</td>
+                            <td class="text-nowrap">{{ $r->valuta }}</td>
+                            <td style="min-width:260px;">{{ $r->opis }}</td>
+                            <td class="text-nowrap">{{ $r->organizaciona_jedinica }}</td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="12" class="text-center text-muted p-4">Nema rezultata za izabrane filtere.</td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        @endif
     </div>
 
     <div class="mt-3">

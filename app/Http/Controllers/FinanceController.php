@@ -215,10 +215,12 @@ class FinanceController extends Controller
             'pib' => 'nullable|string|max:30',
             'broj_naloga' => 'nullable|string|max:60',
             'oj' => 'nullable|string|max:120',
+            'view' => 'nullable|string|in:detaljno,grupisano_konto,grupisano_grupa',
             'per_page' => 'nullable|integer|min:10|max:200',
             'page' => 'nullable|integer|min:1',
         ]);
 
+        $viewMode = (string) ($data['view'] ?? 'detaljno');
         $perPage = (int) ($data['per_page'] ?? 50);
         $page = (int) ($data['page'] ?? 1);
         $offset = ($page - 1) * $perPage;
@@ -283,43 +285,69 @@ class FinanceController extends Controller
                 ON o.pp_organizaciona_jedinica_id = s.pp_organizaciona_jedinica_id
         ";
 
-        $countSql = "SELECT COUNT(1) AS c {$fromSql} {$whereSql}";
-        $selectSql = "
-            SELECT
-                s.fk_nk_stavka_naloga_za_knjizenje_id,
-                n.fk_nk_nalog_za_knjizenje_id,
-                n.broj AS broj_naloga,
-                n.datum,
-                n.status,
-                n.tip,
+        if ($viewMode === 'grupisano_konto' || $viewMode === 'grupisano_grupa') {
+            if ($viewMode === 'grupisano_konto') {
+                $groupExpr = "k.broj";
+                $groupAlias = "konto_broj";
+            } else {
+                // Grupa računa = prva cifra konta (1-9)
+                $groupExpr = "LEFT(k.broj, 1)";
+                $groupAlias = "grupa_racuna";
+            }
 
-                s.rb,
-                s.datum_promene,
-                s.datum_nastanka_dpo,
-                s.rok_placanja,
-                s.broj_dokumenta,
-                s.duguje,
-                s.potrazuje,
-                s.dduguje,
-                s.dpotrazuje,
-                s.opis,
-                s.valuta,
-                s.kurs,
-                s.subanalitika,
+            $countSql = "SELECT COUNT(1) AS c FROM (SELECT {$groupExpr} AS g {$fromSql} {$whereSql} GROUP BY {$groupExpr}) x";
+            $selectSql = "
+                SELECT
+                    {$groupExpr} AS {$groupAlias},
+                    MAX(k.naziv) AS konto_naziv,
+                    COUNT(1) AS stavki,
+                    SUM(COALESCE(s.duguje, 0)) AS duguje,
+                    SUM(COALESCE(s.potrazuje, 0)) AS potrazuje
+                {$fromSql}
+                {$whereSql}
+                GROUP BY {$groupExpr}
+                ORDER BY {$groupExpr} ASC
+                OFFSET ? ROWS FETCH NEXT ? ROWS ONLY
+            ";
+        } else {
+            $countSql = "SELECT COUNT(1) AS c {$fromSql} {$whereSql}";
+            $selectSql = "
+                SELECT
+                    s.fk_nk_stavka_naloga_za_knjizenje_id,
+                    n.fk_nk_nalog_za_knjizenje_id,
+                    n.broj AS broj_naloga,
+                    n.datum,
+                    n.status,
+                    n.tip,
 
-                k.broj AS konto_broj,
-                k.naziv AS konto_naziv,
+                    s.rb,
+                    s.datum_promene,
+                    s.datum_nastanka_dpo,
+                    s.rok_placanja,
+                    s.broj_dokumenta,
+                    s.duguje,
+                    s.potrazuje,
+                    s.dduguje,
+                    s.dpotrazuje,
+                    s.opis,
+                    s.valuta,
+                    s.kurs,
+                    s.subanalitika,
 
-                p.naziv AS partner_naziv,
-                p.pib,
-                p.mesto,
+                    k.broj AS konto_broj,
+                    k.naziv AS konto_naziv,
 
-                o.naziv AS organizaciona_jedinica
-            {$fromSql}
-            {$whereSql}
-            ORDER BY n.datum DESC, s.rb
-            OFFSET ? ROWS FETCH NEXT ? ROWS ONLY
-        ";
+                    p.naziv AS partner_naziv,
+                    p.pib,
+                    p.mesto,
+
+                    o.naziv AS organizaciona_jedinica
+                {$fromSql}
+                {$whereSql}
+                ORDER BY n.datum DESC, s.rb
+                OFFSET ? ROWS FETCH NEXT ? ROWS ONLY
+            ";
+        }
 
         $rows = collect();
         $total = 0;
@@ -349,6 +377,7 @@ class FinanceController extends Controller
             'rows' => $paginator,
             'filters' => $data,
             'error' => $error,
+            'viewMode' => $viewMode,
         ]);
     }
 }
