@@ -215,12 +215,14 @@ class FinanceController extends Controller
             'pib' => 'nullable|string|max:30',
             'broj_naloga' => 'nullable|string|max:60',
             'oj' => 'nullable|string|max:120',
-            'view' => 'nullable|string|in:detaljno,grupisano_konto,grupisano_grupa',
+            'view' => 'nullable|string|in:detaljno,grupisano_konto,grupisano_grupa,grupisano_nalog',
+            'compare_years' => 'nullable|boolean',
             'per_page' => 'nullable|integer|min:10|max:200',
             'page' => 'nullable|integer|min:1',
         ]);
 
         $viewMode = (string) ($data['view'] ?? 'detaljno');
+        $compareYears = (bool) ($data['compare_years'] ?? false);
         $perPage = (int) ($data['per_page'] ?? 50);
         $page = (int) ($data['page'] ?? 1);
         $offset = ($page - 1) * $perPage;
@@ -285,14 +287,54 @@ class FinanceController extends Controller
                 ON o.pp_organizaciona_jedinica_id = s.pp_organizaciona_jedinica_id
         ";
 
-        if ($viewMode === 'grupisano_konto' || $viewMode === 'grupisano_grupa') {
+        if ($viewMode === 'grupisano_konto' || $viewMode === 'grupisano_grupa' || $viewMode === 'grupisano_nalog') {
+            $years = [];
+            if ($compareYears) {
+                // If user provided date range, use that year span; otherwise, use last 3 years present in data.
+                try {
+                    if (!empty($data['datum_od']) && !empty($data['datum_do'])) {
+                        $y1 = (int) substr((string) $data['datum_od'], 0, 4);
+                        $y2 = (int) substr((string) $data['datum_do'], 0, 4);
+                        if ($y1 > 0 && $y2 > 0) {
+                            $min = min($y1, $y2);
+                            $max = max($y1, $y2);
+                            for ($y = $min; $y <= $max; $y++) $years[] = $y;
+                        }
+                    }
+                    if (empty($years)) {
+                        $yearsSql = "SELECT DISTINCT TOP 3 YEAR(n.datum) AS y {$fromSql} {$whereSql} ORDER BY YEAR(n.datum) DESC";
+                        $yrs = collect(DB::connection($conn)->select($yearsSql, $params))
+                            ->map(fn ($r) => (int) ($r->y ?? 0))
+                            ->filter(fn ($y) => $y > 0)
+                            ->values()
+                            ->all();
+                        $years = array_reverse($yrs); // ascending in UI
+                    }
+                } catch (\Throwable $e) {
+                    $years = [];
+                }
+            }
+
             if ($viewMode === 'grupisano_konto') {
                 $groupExpr = "k.broj";
                 $groupAlias = "konto_broj";
+            } elseif ($viewMode === 'grupisano_nalog') {
+                $groupExpr = "n.broj";
+                $groupAlias = "broj_naloga";
             } else {
                 // Grupa računa = prva cifra konta (1-9)
                 $groupExpr = "LEFT(k.broj, 1)";
                 $groupAlias = "grupa_racuna";
+            }
+
+            $yearSelect = '';
+            foreach ($years as $y) {
+                $y = (int) $y;
+                if ($y <= 0) continue;
+                $yearSelect .= ",
+                    SUM(CASE WHEN YEAR(n.datum) = {$y} THEN COALESCE(s.duguje, 0) ELSE 0 END) AS duguje_{$y},
+                    SUM(CASE WHEN YEAR(n.datum) = {$y} THEN COALESCE(s.potrazuje, 0) ELSE 0 END) AS potrazuje_{$y}
+                ";
             }
 
             $countSql = "SELECT COUNT(1) AS c FROM (SELECT {$groupExpr} AS g {$fromSql} {$whereSql} GROUP BY {$groupExpr}) x";
@@ -303,6 +345,7 @@ class FinanceController extends Controller
                     COUNT(1) AS stavki,
                     SUM(COALESCE(s.duguje, 0)) AS duguje,
                     SUM(COALESCE(s.potrazuje, 0)) AS potrazuje
+                    {$yearSelect}
                 {$fromSql}
                 {$whereSql}
                 GROUP BY {$groupExpr}
@@ -378,6 +421,7 @@ class FinanceController extends Controller
             'filters' => $data,
             'error' => $error,
             'viewMode' => $viewMode,
+            'compareYears' => $compareYears,
         ]);
     }
 }

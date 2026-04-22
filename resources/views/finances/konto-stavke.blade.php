@@ -21,8 +21,18 @@
                 <select name="view" class="form-select form-select-sm">
                     <option value="detaljno" @selected(($viewMode ?? 'detaljno') === 'detaljno')>Detaljno</option>
                     <option value="grupisano_konto" @selected(($viewMode ?? 'detaljno') === 'grupisano_konto')>Grupisano (broj konta)</option>
+                    <option value="grupisano_nalog" @selected(($viewMode ?? 'detaljno') === 'grupisano_nalog')>Grupisano (broj naloga)</option>
                     <option value="grupisano_grupa" @selected(($viewMode ?? 'detaljno') === 'grupisano_grupa')>Grupisano (grupa računa)</option>
                 </select>
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" value="1" id="compare_years" name="compare_years"
+                        @checked((bool)($compareYears ?? false))>
+                    <label class="form-check-label small text-muted" for="compare_years">
+                        Uporedno po godinama
+                    </label>
+                </div>
             </div>
             <div class="col-md-2">
                 <label class="form-label small text-muted mb-1">Konto</label>
@@ -80,16 +90,47 @@
     </form>
 
     <div class="table-responsive border rounded">
-        @if(($viewMode ?? 'detaljno') === 'grupisano_konto' || ($viewMode ?? 'detaljno') === 'grupisano_grupa')
+        @if(in_array(($viewMode ?? 'detaljno'), ['grupisano_konto','grupisano_nalog','grupisano_grupa'], true))
+            @php
+                $yearCols = [];
+                if (!empty($compareYears)) {
+                    foreach ((array) $rows as $rr) {
+                        foreach ((array) get_object_vars($rr) as $k => $v) {
+                            if (preg_match('/^(duguje|potrazuje)_(\\d{4})$/', (string) $k, $m)) {
+                                $yearCols[(int) $m[2]] = true;
+                            }
+                        }
+                    }
+                    $yearCols = array_keys($yearCols);
+                    sort($yearCols);
+                }
+            @endphp
             <table class="table table-sm table-hover align-middle mb-0">
                 <thead class="table-light">
                     <tr>
-                        <th>{{ ($viewMode ?? 'detaljno') === 'grupisano_konto' ? 'Konto' : 'Grupa računa' }}</th>
-                        <th>Naziv konta</th>
+                        <th>
+                            @if(($viewMode ?? 'detaljno') === 'grupisano_konto')
+                                Konto
+                            @elseif(($viewMode ?? 'detaljno') === 'grupisano_nalog')
+                                Broj naloga
+                            @else
+                                Grupa računa
+                            @endif
+                        </th>
+                        <th>
+                            @if(($viewMode ?? 'detaljno') === 'grupisano_nalog')
+                                (konto: naziv – informativno)
+                            @else
+                                Naziv konta
+                            @endif
+                        </th>
                         <th class="text-end">Stavki</th>
                         <th class="text-end">Duguje</th>
                         <th class="text-end">Potražuje</th>
                         <th class="text-end">Saldo</th>
+                        @foreach($yearCols as $y)
+                            <th class="text-end">Saldo {{ $y }}</th>
+                        @endforeach
                     </tr>
                 </thead>
                 <tbody>
@@ -103,6 +144,8 @@
                             <td class="fw-semibold">
                                 @if(($viewMode ?? 'detaljno') === 'grupisano_konto')
                                     {{ $r->konto_broj ?? '—' }}
+                                @elseif(($viewMode ?? 'detaljno') === 'grupisano_nalog')
+                                    {{ $r->broj_naloga ?? '—' }}
                                 @else
                                     {{ $r->grupa_racuna ?? '—' }}
                                 @endif
@@ -112,10 +155,18 @@
                             <td class="text-end font-monospace">{{ number_format($dug, 2, ',', '.') }}</td>
                             <td class="text-end font-monospace">{{ number_format($pot, 2, ',', '.') }}</td>
                             <td class="text-end font-monospace">{{ number_format($saldo, 2, ',', '.') }}</td>
+                            @foreach($yearCols as $y)
+                                @php
+                                    $dy = (float) ($r->{'duguje_'.$y} ?? 0);
+                                    $py = (float) ($r->{'potrazuje_'.$y} ?? 0);
+                                    $sy = $dy - $py;
+                                @endphp
+                                <td class="text-end font-monospace">{{ number_format($sy, 2, ',', '.') }}</td>
+                            @endforeach
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="text-center text-muted p-4">Nema rezultata za izabrane filtere.</td>
+                            <td colspan="{{ 6 + count($yearCols) }}" class="text-center text-muted p-4">Nema rezultata za izabrane filtere.</td>
                         </tr>
                     @endforelse
                 </tbody>
