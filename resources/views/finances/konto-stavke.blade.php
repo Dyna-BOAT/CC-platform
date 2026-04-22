@@ -94,8 +94,10 @@
             @php
                 $yearCols = [];
                 if (!empty($compareYears)) {
-                    foreach ((array) $rows as $rr) {
-                        foreach ((array) get_object_vars($rr) as $k => $v) {
+                    $items = method_exists($rows, 'items') ? $rows->items() : $rows;
+                    foreach ($items as $rr) {
+                        if (!is_object($rr)) continue;
+                        foreach (get_object_vars($rr) as $k => $v) {
                             if (preg_match('/^(duguje|potrazuje)_(\\d{4})$/', (string) $k, $m)) {
                                 $yearCols[(int) $m[2]] = true;
                             }
