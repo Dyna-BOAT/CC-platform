@@ -58,6 +58,10 @@
                 <label class="form-label small text-muted mb-1">Broj naloga</label>
                 <input name="broj_naloga" value="{{ $filters['broj_naloga'] ?? '' }}" class="form-control form-control-sm" placeholder="npr. 2026/">
             </div>
+            <div class="col-md-4">
+                <label class="form-label small text-muted mb-1">Opis</label>
+                <input name="opis" value="{{ $filters['opis'] ?? '' }}" class="form-control form-control-sm" placeholder="pretraga po opisu">
+            </div>
 
             <div class="col-md-4">
                 <label class="form-label small text-muted mb-1">Partner</label>
