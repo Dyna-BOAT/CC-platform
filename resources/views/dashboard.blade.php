@@ -45,7 +45,8 @@
                 'Plan i anlaiza',
                 'Istraživanje i razvoj',
                 'Rukovodilac službe nabavke',
-                'Rukovodilac projektnog biroa'
+                'Rukovodilac projektnog biroa',
+                'Pravnik'
             ]))
                 <a href="{{ route('tenders.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     Lista tendera
@@ -66,7 +67,8 @@
                 'Koordinator radova za HVAC',
                 'Koordinator radova za ViK',
                 'Istraživanje i razvoj',
-                'Rukovodilac projektnog biroa'
+                'Rukovodilac projektnog biroa',
+                'Pravnik'
             ]))
                 <a href="{{ route('projects.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     Lista projekata
@@ -139,7 +141,7 @@
 
             {{-- Poslovni partneri --}}
             @if(Auth::user()->hasRole([
-                'superadmin','admin',
+                'superadmin','admin', 'Pravnik',
                 'Rukovodilac službe tehnicke pripreme',
                 'Rukovodilac službe nabavke',
                 'Rukovodilac pravne službe',
