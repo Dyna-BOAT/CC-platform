@@ -20,6 +20,9 @@
             $colors = ['#007bff', '#28a745', '#ffc107', '#dc3545', '#6f42c1', '#20c997', '#fd7e14', '#e83e8c'];
             $canSeeMoney = auth()->user()->canSeeFinanceSensitiveValues();
             @endphp
+            <script>
+                window.__ganttGroupItemsMap = @json($groupItemsMap ?? []);
+            </script>
 
             <!-- Informacije o projektu -->
             <div class="card mb-4">
@@ -177,7 +180,14 @@
                                     @endphp
                                     <tr>
                                         <td style="position: sticky; left: 0; background: white; z-index: 5; color: #333;">
-                                            <strong style="color: #333;">{{ $item->grupaRadova->naziv ?? 'N/A' }}</strong>
+                                            <strong
+                                                class="js-grupa-open"
+                                                style="color: #333; cursor:pointer; text-decoration: underline;"
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#grupaStavkeModal"
+                                                data-grupa-id="{{ $item->grupa_radova_id }}"
+                                                data-grupa-naziv="{{ e($item->grupaRadova->naziv ?? 'N/A') }}"
+                                            >{{ $item->grupaRadova->naziv ?? 'N/A' }}</strong>
                                             @php
                                                 $ls = $item->group_label_source ?? null;
                                                 $lsLabel = is_array($ls) ? ($ls['label'] ?? null) : null;
@@ -457,6 +467,42 @@
                                     <div class="mb-0">
                                         <div class="text-muted small">Napomena (iz verzije gde je pomeren datum / STOP)</div>
                                         <div class="border rounded p-2 bg-light" style="white-space: pre-wrap;" id="odst_napomena">—</div>
+                                    </div>
+                                </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Grupa: Stavke Modal -->
+                    <div class="modal fade" id="grupaStavkeModal" tabindex="-1" aria-hidden="true">
+                        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+                            <div class="modal-content">
+                                <div class="modal-header">
+                                    <h5 class="modal-title">Stavke u grupi</h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                </div>
+                                <div class="modal-body">
+                                    <div class="mb-2">
+                                        <div class="text-muted small">Grupa radova</div>
+                                        <div class="fw-semibold" id="grupa_naziv">—</div>
+                                    </div>
+                                    <div class="table-responsive">
+                                        <table class="table table-sm table-striped align-middle mb-0">
+                                            <thead>
+                                                <tr>
+                                                    <th style="width: 90px;">PU ID</th>
+                                                    <th>Naziv</th>
+                                                    <th style="width: 220px;">Kooperant</th>
+                                                    <th style="width: 110px;">Status</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="grupa_stavke_tbody">
+                                                <tr><td colspan="4" class="text-muted">—</td></tr>
+                                            </tbody>
+                                        </table>
                                     </div>
                                 </div>
                                 <div class="modal-footer">
@@ -878,6 +924,46 @@
                 } else {
                     setText('odst_src_plan', '—');
                 }
+            });
+        });
+
+        // Grupa stavke modal fill
+        function escapeHtml(s) {
+            return String(s ?? '')
+                .replaceAll('&', '&amp;')
+                .replaceAll('<', '&lt;')
+                .replaceAll('>', '&gt;')
+                .replaceAll('"', '&quot;')
+                .replaceAll("'", '&#039;');
+        }
+
+        document.querySelectorAll('.js-grupa-open').forEach(function (el) {
+            el.addEventListener('click', function () {
+                const grupaId = this.getAttribute('data-grupa-id');
+                const grupaNaziv = this.getAttribute('data-grupa-naziv');
+                setText('grupa_naziv', grupaNaziv);
+
+                const tbody = document.getElementById('grupa_stavke_tbody');
+                if (!tbody) return;
+
+                const items = (window.__ganttGroupItemsMap && grupaId) ? (window.__ganttGroupItemsMap[grupaId] || []) : [];
+                if (!items.length) {
+                    tbody.innerHTML = '<tr><td colspan="4" class="text-muted">Nema stavki za prikaz.</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = items.map(function (it) {
+                    const id = escapeHtml(it.id);
+                    const naziv = escapeHtml(it.naziv);
+                    const koop = escapeHtml(it.kooperant ?? '—');
+                    const status = escapeHtml(it.status ?? '—');
+                    return `<tr>
+                        <td class="text-muted">#${id}</td>
+                        <td>${naziv}</td>
+                        <td>${koop}</td>
+                        <td>${status}</td>
+                    </tr>`;
+                }).join('');
             });
         });
     });

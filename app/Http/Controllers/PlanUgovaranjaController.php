@@ -1600,6 +1600,28 @@ class PlanUgovaranjaController extends Controller
             $item->group_label_source = $groupLabelSources[$item->grupa_radova_id] ?? null;
         }
 
+        // Stavke po grupi (za klik na naziv grupe na ganttu).
+        $groupItemsMap = $planItems
+            ->groupBy('grupa_radova_id')
+            ->map(function ($itemsInGroup) {
+                return $itemsInGroup->map(function ($it) {
+                    $naziv = optional($it->pozicijaRadova)->naziv
+                        ?? optional($it->vrstaRadova)->naziv
+                        ?? optional($it->grupaRadova)->naziv
+                        ?? ('PU #' . $it->id);
+                    $kooperant = optional(optional($it->odobrenaListaPonuda)->poslovniPartner)->naziv ?? null;
+                    return [
+                        'id' => $it->id,
+                        'naziv' => $naziv,
+                        'kooperant' => $kooperant,
+                        'status' => $it->status ?? null,
+                        'pocetak_ir' => $it->pocetak_ir,
+                        'kraj_ir' => $it->kraj_ir,
+                    ];
+                })->values()->all();
+            })
+            ->toArray();
+
         // Pronađi min i max datume za ceo projekat
         $minDate = null;
         $maxDate = null;
@@ -1698,6 +1720,7 @@ class PlanUgovaranjaController extends Controller
             'project',
             'ugovor',
             'planItems',
+            'groupItemsMap',
             'minDate',
             'maxDate',
             'ganttMonthlyMetrics',
