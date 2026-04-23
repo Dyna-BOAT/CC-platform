@@ -184,6 +184,7 @@
                 <th>% Radova</th>
                 <th>Datum naplate</th>
                 <th>Valuta</th>
+                <th>Vrednost</th>
                 <th>Kategorija</th>
                 <th>Dokument</th>
             </tr>
@@ -196,7 +197,14 @@
                 <td>{{ $s->kooperant?->naziv ?? 'N/A' }}</td>
                 <td>{{ $s->procenat_izvedenih_radova ? $s->procenat_izvedenih_radova . '%' : 'N/A' }}</td>
                 <td>{{ $s->datum_naplate?->format('d.m.Y') ?? 'N/A' }}</td>
-                <td>{{ $s->valuta ?? 'RSD' }}</td>
+                <td>{{ $s->valuta ?: 'RSD' }}</td>
+                <td>
+                    @if($s->vrednost !== null)
+                        {{ number_format((float)$s->vrednost, 2, ',', '.') }}
+                    @else
+                        N/A
+                    @endif
+                </td>
                 <td>
                     {{ $s->grupaRadova?->naziv ?? '' }}
                     / {{ $s->vrstaRadova?->naziv ?? '' }}
@@ -210,7 +218,7 @@
             </tr>
             @empty
             <tr>
-                <td colspan="5" class="text-center text-muted">Nema situacija</td>
+                <td colspan="10" class="text-center text-muted">Nema situacija</td>
             </tr>
             @endforelse
         </tbody>

@@ -42,6 +42,22 @@ class TenderController extends Controller
         'Rukovodilac pravne službe',
     ];
 
+    private const TENDER_EDIT_ROLES = [
+        'admin',
+        'superadmin',
+        'Direktor',
+        'Izvrsni direktor',
+        'Tehnicki direktor',
+        'Operativni',
+        'Rukovodilac službe tehnicke pripreme',
+        'Referent tehnicke pripreme',
+        'Rukovodilac službe nabavke',
+        'Rukovodilac projektnog biroa',
+        'Rukovodilac sektora projektovanja',
+        'Rukovodilac pravne službe',
+        'Koordinator projekta',
+    ];
+
     private function canViewTender(Tender $tender): bool
     {
         $u = auth()->user();
@@ -58,6 +74,14 @@ class TenderController extends Controller
         if ($u->hasAnyRole(['admin', 'superadmin'])) return true;
 
         return (int) ($tender->created_by ?? 0) === (int) $u->id;
+    }
+
+    private function canEditTender(Tender $tender): bool
+    {
+        $u = auth()->user();
+        if (!$u) return false;
+        if ($u->hasAnyRole(self::TENDER_EDIT_ROLES)) return true;
+        return $this->canManageTender($tender);
     }
 
     private function canCreateTender(): bool
@@ -434,7 +458,7 @@ class TenderController extends Controller
      */
     public function update(Request $request, Tender $tender)
     {
-        if (!$this->canManageTender($tender)) {
+        if (!$this->canEditTender($tender)) {
             abort(403, 'Nemate dozvolu da menjate ovaj tender.');
         }
         $data = $request->all();
