@@ -1561,6 +1561,45 @@ class PlanUgovaranjaController extends Controller
             }
         }
 
+        // Label na nivou grupe radova: ako bilo koja PU stavka u istoj grupi ima label (kriticna/stop),
+        // prikaži badge uz naziv grupe i omogući da se vidi na kojoj tačno PU stavci je label postavljen.
+        $groupLabelSources = [];
+        foreach ($planItems->groupBy('grupa_radova_id') as $grupaId => $itemsInGroup) {
+            if (!$grupaId) continue;
+
+            $planIds = $itemsInGroup->pluck('id')->filter()->values()->all();
+            if (empty($planIds)) continue;
+
+            $labelSrc = \App\Models\DinamikaIzvodjenja::whereIn('plan_ugovaranja_id', $planIds)
+                ->whereNotNull('label')
+                ->orderByRaw("CASE WHEN status_verzije = 'confirmed' THEN 0 ELSE 1 END")
+                ->orderBy('verzija_br', 'desc')
+                ->first();
+
+            if (!$labelSrc) continue;
+
+            $srcPlanItem = $itemsInGroup->firstWhere('id', $labelSrc->plan_ugovaranja_id);
+            $srcPlanNaziv = '';
+            if ($srcPlanItem) {
+                $srcPlanNaziv = optional($srcPlanItem->pozicijaRadova)->naziv
+                    ?? optional($srcPlanItem->grupaRadova)->naziv
+                    ?? '';
+            }
+
+            $groupLabelSources[$grupaId] = [
+                'id' => $labelSrc->id,
+                'verzija_br' => $labelSrc->verzija_br,
+                'label' => $labelSrc->label,
+                'napomene' => $labelSrc->napomene,
+                'plan_ugovaranja_id' => $labelSrc->plan_ugovaranja_id,
+                'plan_naziv' => $srcPlanNaziv,
+            ];
+        }
+
+        foreach ($planItems as $item) {
+            $item->group_label_source = $groupLabelSources[$item->grupa_radova_id] ?? null;
+        }
+
         // Pronađi min i max datume za ceo projekat
         $minDate = null;
         $maxDate = null;

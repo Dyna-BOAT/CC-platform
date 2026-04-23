@@ -179,10 +179,12 @@
                                         <td style="position: sticky; left: 0; background: white; z-index: 5; color: #333;">
                                             <strong style="color: #333;">{{ $item->grupaRadova->naziv ?? 'N/A' }}</strong>
                                             @php
-                                                $ls = $item->label_source ?? null;
+                                                $ls = $item->group_label_source ?? null;
                                                 $lsLabel = is_array($ls) ? ($ls['label'] ?? null) : null;
                                                 $lsNapomena = is_array($ls) ? ($ls['napomene'] ?? null) : null;
                                                 $lsVer = is_array($ls) ? ($ls['verzija_br'] ?? null) : null;
+                                                $lsSrcPlanId = is_array($ls) ? ($ls['plan_ugovaranja_id'] ?? null) : null;
+                                                $lsSrcPlanNaziv = is_array($ls) ? ($ls['plan_naziv'] ?? null) : null;
                                             @endphp
                                             @if($lsLabel === 'kriticna')
                                                 <span
@@ -191,12 +193,14 @@
                                                     data-bs-toggle="modal"
                                                     data-bs-target="#odstupanjeModal"
                                                     data-plan-id="{{ $item->id }}"
-                                                    data-plan-naziv="{{ e($item->pozicijaRadova->naziv ?? ($item->grupaRadova->naziv ?? '')) }}"
+                                                    data-plan-naziv="{{ e($item->grupaRadova->naziv ?? ($item->pozicijaRadova->naziv ?? '')) }}"
                                                     data-odstupanje-poc="{{ $odstupanjePocetka }}"
                                                     data-odstupanje-kraj="{{ $odstupanjeKraja }}"
                                                     data-src-ver="{{ $lsVer }}"
                                                     data-src-label="kriticna"
                                                     data-src-napomena="{{ e((string)($lsNapomena ?? '')) }}"
+                                                    data-src-plan-id="{{ $lsSrcPlanId }}"
+                                                    data-src-plan-naziv="{{ e((string)($lsSrcPlanNaziv ?? '')) }}"
                                                 >Kritična</span>
                                             @elseif($lsLabel === 'stop')
                                                 <span
@@ -205,12 +209,14 @@
                                                     data-bs-toggle="modal"
                                                     data-bs-target="#odstupanjeModal"
                                                     data-plan-id="{{ $item->id }}"
-                                                    data-plan-naziv="{{ e($item->pozicijaRadova->naziv ?? ($item->grupaRadova->naziv ?? '')) }}"
+                                                    data-plan-naziv="{{ e($item->grupaRadova->naziv ?? ($item->pozicijaRadova->naziv ?? '')) }}"
                                                     data-odstupanje-poc="{{ $odstupanjePocetka }}"
                                                     data-odstupanje-kraj="{{ $odstupanjeKraja }}"
                                                     data-src-ver="{{ $lsVer }}"
                                                     data-src-label="stop"
                                                     data-src-napomena="{{ e((string)($lsNapomena ?? '')) }}"
+                                                    data-src-plan-id="{{ $lsSrcPlanId }}"
+                                                    data-src-plan-naziv="{{ e((string)($lsSrcPlanNaziv ?? '')) }}"
                                                 >STOP</span>
                                             @endif
                                             <br>
@@ -423,8 +429,12 @@
                                 </div>
                                 <div class="modal-body">
                                     <div class="mb-2">
-                                        <div class="text-muted small">Plan stavka</div>
+                                        <div class="text-muted small">Grupa radova (Gantt red)</div>
                                         <div class="fw-semibold" id="odst_plan_naziv">—</div>
+                                    </div>
+                                    <div class="mb-2">
+                                        <div class="text-muted small">Label je postavljen na PU stavci</div>
+                                        <div class="fw-semibold" id="odst_src_plan">—</div>
                                     </div>
                                     <div class="row g-2 mb-3">
                                         <div class="col-md-4">
@@ -859,6 +869,15 @@
                 setText('odst_ver', this.getAttribute('data-src-ver'));
                 setText('odst_label', this.getAttribute('data-src-label'));
                 setText('odst_napomena', this.getAttribute('data-src-napomena'));
+
+                const spi = this.getAttribute('data-src-plan-id');
+                const spn = this.getAttribute('data-src-plan-naziv');
+                if (spi || spn) {
+                    const labelOn = `${spi ? ('#' + spi) : ''}${(spi && spn) ? ' — ' : ''}${spn ?? ''}`;
+                    setText('odst_src_plan', labelOn);
+                } else {
+                    setText('odst_src_plan', '—');
+                }
             });
         });
     });
