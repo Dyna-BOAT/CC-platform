@@ -655,7 +655,9 @@
                                     @if($mm !== null)
                                         <div class="mt-1 d-flex flex-column align-items-center gap-1">
                                             <span class="badge bg-dark" style="font-size: 9px; font-weight: 700; max-width: 100%; white-space: normal; line-height: 1.2;"
-                                                  title="Planirani trošak (PU po mesecu): zbir vrednost_radova sa stavki plana, raspoređen ovom mesecu proporcionalno planiranom trajanju stavke.">
+                                                  title="PU (planirani trošak po mesecu)
+Kako se računa: za svaku PU stavku uzme se vrednost_radova i raspodeli proporcionalno broju planiranih dana te stavke koji upadaju u ovaj mesec (presek intervala početak_ir–kraj_ir sa intervalom meseca). Zatim se sabere preko svih stavki.
+Izvor: Plan ugovaranja (vrednost_radova + početak_ir/kraj_ir).">
                                                 PU
                                                 @if($canSeeMoney)
                                                     @if(($mm['value_plan'] ?? 0) > 0)
@@ -670,16 +672,27 @@
                                             </span>
 
                                             <span class="badge bg-secondary" style="font-size: 9px; font-weight: 600; max-width: 100%; white-space: normal; line-height: 1.2;"
-                                                  title="Planirani procenat: udeo planiranih dana (plan ugovaranja) u mesecu / ukupan planirani obim.">
+                                                  title="plan % (udeo plana u mesecu)
+Šta znači: koliki deo ukupnog planiranog trajanja (zbir planiranih dana svih PU stavki) pada u ovaj mesec.
+Kako se računa: (planirani_dani_u_mesecu / ukupno_planiranih_dana) * 100.
+Izvor: Plan ugovaranja (početak_ir/kraj_ir).">
                                                 plan {{ number_format($mm['plan_percent'], 1) }}%
                                             </span>
                                             <span class="badge bg-primary" style="font-size: 9px; font-weight: 600; max-width: 100%; white-space: normal; line-height: 1.2;"
-                                                  title="Realan procenat: udeo izvedenog u mesecu (realni datumi iz dinamike; završene stavke = ceo plan; u toku bez realnih = od početka plana do danas) / isti ukupan planirani obim.">
+                                                  title="real % (udeo realizacije u mesecu)
+Šta znači: udeo „realizovanih dana“ koji pada u ovaj mesec, ali sa istim imeniteljem kao plan % (ukupno planiranih dana).
+Kako se računa: (realni_dani_u_mesecu / ukupno_planiranih_dana) * 100.
+Kako se uzima realni opseg po stavci: ako postoje realni_pocetak i realni_kraj (iz potvrđene dinamike) koristi se taj interval; ako je status stavke Završeno smatra se da je realizovano ceo plan (početak_ir–kraj_ir); inače se računa od početak_ir do min(kraj_ir, danas).
+Izvor: Dinamika (realni datumi) + status stavke plana.">
                                                 real {{ number_format($mm['real_percent'], 1) }}%
                                             </span>
 
                                             <span class="badge bg-success" style="font-size: 9px; font-weight: 700; max-width: 100%; white-space: normal; line-height: 1.2;"
-                                                  title="Naplaćeno (1. iteracija): zbir vrednosti izlaznih situacija po mesecu (datum_naplate → datum_izdavanja → datum).">
+                                                  title="Napl (naplaćeno od investitora)
+Šta znači: zbir naplaćenih izlaznih situacija/faktura u ovom mesecu (1. iteracija).
+Kako se računa: sabira se vrednost iz svih izlaznih situacija za projekat, grupisano po mesecu.
+Koji datum određuje mesec: datum_naplate (ako postoji), inače datum_izdavanja, inače datum.
+Izvor: lista izlaznih situacija (situacija_izlazna).">
                                                 Napl
                                                 @if($canSeeMoney)
                                                     {{ $naplaceno > 0 ? number_format($naplaceno, 0, ',', '.') : '—' }}
@@ -690,7 +703,11 @@
                                             </span>
 
                                             <span class="badge bg-warning text-dark" style="font-size: 9px; font-weight: 700; max-width: 100%; white-space: normal; line-height: 1.2;"
-                                                  title="Isplaćeno (1. iteracija): zbir vrednosti ulaznih faktura/situacija po mesecu (datum_naplate → datum_izdavanja → datum).">
+                                                  title="Ispl (isplaćeno kooperantima/dobavljačima)
+Šta znači: zbir isplaćenih ulaznih faktura/situacija u ovom mesecu (1. iteracija).
+Kako se računa: sabira se vrednost iz svih ulaznih faktura/situacija za projekat, grupisano po mesecu.
+Koji datum određuje mesec: datum_naplate (ako postoji), inače datum_izdavanja, inače datum.
+Izvor: lista ulaznih faktura/situacija (situacija_ulazna).">
                                                 Ispl
                                                 @if($canSeeMoney)
                                                     {{ $isplaceno > 0 ? number_format($isplaceno, 0, ',', '.') : '—' }}
@@ -701,7 +718,11 @@
                                             </span>
 
                                             <span class="badge bg-danger" style="font-size: 9px; font-weight: 700; max-width: 100%; white-space: normal; line-height: 1.2;"
-                                                  title="Plan avansa: zbir avans_iznos sa ugovora podizvođača (avans=true) u mesecu početka ugovora (fallback na početak plana).">
+                                                  title="Avans (plan avansa)
+Šta znači: planirani avansi prema podizvođačima/dobavljačima u ovom mesecu.
+Kako se računa: sabira se avans_iznos sa ugovora podizvođača gde je avans=true.
+Koji datum određuje mesec: mesec početka ugovora (ugovor.pocetak); ako nije unet, koristi se početak plana (plan.pocetak_ir) povezane stavke.
+Izvor: ugovori podizvođača (ugovor_podizvodjacs) + veza na plan ugovaranja.">
                                                 Avans
                                                 @if($canSeeMoney)
                                                     {{ $planAvans > 0 ? number_format($planAvans, 0, ',', '.') : '—' }}
