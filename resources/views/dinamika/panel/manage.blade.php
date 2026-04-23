@@ -406,18 +406,18 @@
                                 $stavka_id = $prefix . $stavka->id . '_';
                                 @endphp
 
-                                <div class="row g-3">
-                                    <div class="col-md-6">
-                                        <label for="{{ $stavka_id }}sifra_ugovaranja" class="form-label">Šifra ugovaranja</label>
+                                <div class="row g-2">
+                                    <div class="col-12 col-md-6">
+                                        <label for="{{ $stavka_id }}sifra_ugovaranja" class="form-label small mb-1">Šifra ugovaranja</label>
                                         <input type="text"
-                                            class="form-control"
+                                            class="form-control form-control-sm"
                                             id="{{ $stavka_id }}sifra_ugovaranja"
                                             name="sifra_ugovaranja">
                                     </div>
 
-                                    <div class="col-md-6">
-                                        <label for="{{ $stavka_id }}status_aktivnosti" class="form-label">Status aktivnosti</label>
-                                        <select class="form-select" id="{{ $stavka_id }}status_aktivnosti" name="status_aktivnosti">
+                                    <div class="col-12 col-md-6">
+                                        <label for="{{ $stavka_id }}status_aktivnosti" class="form-label small mb-1">Status aktivnosti</label>
+                                        <select class="form-select form-select-sm" id="{{ $stavka_id }}status_aktivnosti" name="status_aktivnosti">
                                             <option value="">Izaberi...</option>
                                             <option value="planirano">Planirano</option>
                                             <option value="u_toku">U toku</option>
@@ -426,57 +426,94 @@
                                         </select>
                                     </div>
 
-                                    <div class="col-md-6">
-                                        <label for="{{ $stavka_id }}label" class="form-label">Label</label>
-                                        <select class="form-select" id="{{ $stavka_id }}label" name="label">
+                                    <div class="col-12 col-md-6">
+                                        <label for="{{ $stavka_id }}label" class="form-label small mb-1">Label</label>
+                                        <select class="form-select form-select-sm" id="{{ $stavka_id }}label" name="label">
                                             <option value="">—</option>
                                             <option value="kriticna">Kritična</option>
                                             <option value="stop">STOP</option>
                                         </select>
                                     </div>
 
-                                    <div class="col-md-6">
-                                        <label for="{{ $stavka_id }}grupa_radova_id" class="form-label">Grupa radova <span class="text-danger">*</span></label>
-                                        <input type="text" class="form-control"
+                                    <div class="col-12 col-md-6">
+                                        <label for="{{ $stavka_id }}grupa_radova_id" class="form-label small mb-1">Grupa radova <span class="text-danger">*</span></label>
+                                        <input type="text" class="form-control form-control-sm"
                                             id="{{ $stavka_id }}grupa_radova_id" name="grupa_radova_id" readonly
                                             value="{{ $stavka->grupaRadova ? $stavka->grupaRadova->sifra . ' - ' . $stavka->grupaRadova->naziv : '' }}">
                                     </div>
 
-                                    <div class="col-md-6">
-                                        <label for="{{ $stavka_id }}vrsta_radova_id" class="form-label">Vrsta radova <span class="text-danger">*</span></label>
-                                        <input type="text" class="form-control"
+                                    <div class="col-12 col-md-6">
+                                        <label for="{{ $stavka_id }}vrsta_radova_id" class="form-label small mb-1">Vrsta radova <span class="text-danger">*</span></label>
+                                        <input type="text" class="form-control form-control-sm"
                                             id="{{ $stavka_id }}vrsta_radova_id" name="vrsta_radova_id" readonly
                                             value="{{ $stavka->vrstaRadova ? $stavka->vrstaRadova->sifra . ' - ' . $stavka->vrstaRadova->naziv : '' }}">    
                                     </div>
 
-                                    <div class="col-md-6">
-                                        <label for="{{ $stavka_id }}pozicija_radova_id" class="form-label">Pozicija radova</label>
-                                        <input type="text" class="form-control"
+                                    <div class="col-12 col-md-6">
+                                        <label for="{{ $stavka_id }}pozicija_radova_id" class="form-label small mb-1">Pozicija radova</label>
+                                        <input type="text" class="form-control form-control-sm"
                                             id="{{ $stavka_id }}pozicija_radova_id" name="pozicija_radova_id" readonly
                                             value="{{ $stavka->pozicijaRadova ? $stavka->pozicijaRadova->sifra . ' - ' . $stavka->pozicijaRadova->naziv : '' }}">
                                     </div>
 
-                                    <div class="col-md-6">
-                                        <label for="{{ $stavka_id }}podpozicija_radova_id" class="form-label">Podpozicija radova</label>
-                                            <select class="form-select" id="{{ $stavka_id }}podpozicija_radova_id" name="podpozicija_radova_id" readonly>
+                                    <div class="col-12 col-md-6">
+                                        <label for="{{ $stavka_id }}podpozicija_radova_id" class="form-label small mb-1">Podpozicija radova</label>
+                                            <select class="form-select form-select-sm" id="{{ $stavka_id }}podpozicija_radova_id" name="podpozicija_radova_id" readonly>
                                                 <option value="">Izaberi podpoziciju...</option>
                                                 @foreach($podpozicije as $podpozicija)
-                                                <option value="{{ $podpozicija->id }}">{{ $podpozicija->naziv }}</option>
+                                                <option value="{{ $podpozicija->id }}">{{ $podpozicija->sifra }} - {{ $podpozicija->naziv }}</option>
                                                 @endforeach
                                             </select>
                                     </div>
 
+                                    {{-- Datumi odmah ispod kategorija (bolje za pregled i mobilni) --}}
+                                    <div class="col-12 col-md-6">
+                                        <label for="{{ $stavka_id }}pocetak_ir" class="form-label small mb-1">Početak IR</label>
+                                        <input type="date"
+                                            class="form-control form-control-sm"
+                                            id="{{ $stavka_id }}pocetak_ir"
+                                            name="pocetak_ir"
+                                            value="{{ $stavka->pocetak_ir ? $stavka->pocetak_ir->format('Y-m-d') : '' }}">
+                                    </div>
+
+                                    <div class="col-12 col-md-6">
+                                        <label for="{{ $stavka_id }}kraj_ir" class="form-label small mb-1">Kraj IR</label>
+                                        <input type="date"
+                                            class="form-control form-control-sm"
+                                            id="{{ $stavka_id }}kraj_ir"
+                                            name="kraj_ir"
+                                            value="{{ $stavka->kraj_ir ? $stavka->kraj_ir->format('Y-m-d') : '' }}">
+                                    </div>
+
+                                    <div class="col-12 col-md-6">
+                                        <label for="{{ $stavka_id }}realni_pocetak" class="form-label small mb-1">Realni početak</label>
+                                        <input type="date"
+                                            class="form-control form-control-sm"
+                                            id="{{ $stavka_id }}realni_pocetak"
+                                            name="realni_pocetak"
+                                            value="{{ $stavka->realni_pocetak ? $stavka->realni_pocetak->format('Y-m-d') : '' }}">
+                                    </div>
+
+                                    <div class="col-12 col-md-6">
+                                        <label for="{{ $stavka_id }}realni_kraj" class="form-label small mb-1">Realni kraj</label>
+                                        <input type="date"
+                                            class="form-control form-control-sm"
+                                            id="{{ $stavka_id }}realni_kraj"
+                                            name="realni_kraj"
+                                            value="{{ $stavka->realni_kraj ? $stavka->realni_kraj->format('Y-m-d') : '' }}">
+                                    </div>
+
                                     <div class="col-12">
-                                        <label for="{{ $stavka_id }}opis_radova" class="form-label">Opis radova</label>
-                                        <textarea class="form-control"
+                                        <label for="{{ $stavka_id }}opis_radova" class="form-label small mb-1">Opis radova</label>
+                                        <textarea class="form-control form-control-sm"
                                             id="{{ $stavka_id }}opis_radova"
                                             name="opis_radova"
                                             rows="3"></textarea>
                                     </div>
 
                                     <div class="col-12">
-                                        <label for="{{ $stavka_id }}napomene" class="form-label">Napomene</label>
-                                        <textarea class="form-control"
+                                        <label for="{{ $stavka_id }}napomene" class="form-label small mb-1">Napomene</label>
+                                        <textarea class="form-control form-control-sm"
                                             id="{{ $stavka_id }}napomene"
                                             name="napomene"
                                             rows="2"></textarea>
@@ -484,10 +521,10 @@
 
                                     {{-- Lokacija na objektu (privremeno isključeno) --}}
 
-                                    <div class="col-md-12">
-                                        <label for="{{ $stavka_id }}dokument_izmene" class="form-label">Dokument izmene (PDF/JPG/PNG)</label>
+                                    <div class="col-12">
+                                        <label for="{{ $stavka_id }}dokument_izmene" class="form-label small mb-1">Dokument izmene (PDF/JPG/PNG)</label>
                                         <input type="file"
-                                            class="form-control"
+                                            class="form-control form-control-sm"
                                             id="{{ $stavka_id }}dokument_izmene"
                                             name="dokument_izmene"
                                             accept=".pdf,.jpg,.jpeg,.png">
@@ -497,42 +534,6 @@
                                                 <a href="{{ $stavka->dokument_izmene_path }}" target="_blank">Otvori</a>
                                             </div>
                                         @endif
-                                    </div>
-
-                                    <div class="col-md-6">
-                                        <label for="{{ $stavka_id }}pocetak_ir" class="form-label">Početak IR</label>
-                                        <input type="date"
-                                            class="form-control"
-                                            id="{{ $stavka_id }}pocetak_ir"
-                                            name="pocetak_ir"
-                                            value="{{ $stavka->pocetak_ir ? $stavka->pocetak_ir->format('Y-m-d') : '' }}">
-                                    </div>
-
-                                    <div class="col-md-6">
-                                        <label for="{{ $stavka_id }}kraj_ir" class="form-label">Kraj IR</label>
-                                        <input type="date"
-                                            class="form-control"
-                                            id="{{ $stavka_id }}kraj_ir"
-                                            name="kraj_ir"
-                                            value="{{ $stavka->kraj_ir ? $stavka->kraj_ir->format('Y-m-d') : '' }}">
-                                    </div>
-
-                                    <div class="col-md-6">
-                                        <label for="{{ $stavka_id }}realni_pocetak" class="form-label">Realni početak</label>
-                                        <input type="date"
-                                            class="form-control"
-                                            id="{{ $stavka_id }}realni_pocetak"
-                                            name="realni_pocetak"
-                                            value="{{ $stavka->realni_pocetak ? $stavka->realni_pocetak->format('Y-m-d') : '' }}">
-                                    </div>
-
-                                    <div class="col-md-6">
-                                        <label for="{{ $stavka_id }}realni_kraj" class="form-label">Realni kraj</label>
-                                        <input type="date"
-                                            class="form-control"
-                                            id="{{ $stavka_id }}realni_kraj"
-                                            name="realni_kraj"
-                                            value="{{ $stavka->realni_kraj ? $stavka->realni_kraj->format('Y-m-d') : '' }}">
                                     </div>
 
                                     <!-- <div class="col-md-12">
