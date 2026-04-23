@@ -85,7 +85,7 @@
             </div>
             <div class="col-md-4 d-flex align-items-end gap-2">
                 <button class="btn btn-sm btn-primary" type="submit">Primeni filter</button>
-                <a class="btn btn-sm btn-outline-secondary" href="{{ route('finances.kontoStavke') }}">Reset</a>
+                <a class="btn btn-sm btn-outline-secondary" href="{{ route('finances.kontoStavke') }}">Poništi filtere</a>
             </div>
         </div>
         <div class="small text-muted mt-2">

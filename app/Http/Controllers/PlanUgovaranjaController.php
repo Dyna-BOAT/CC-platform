@@ -1540,6 +1540,25 @@ class PlanUgovaranjaController extends Controller
                     'realni_kraj' => $odst->realni_kraj,
                 ];
             }
+
+            // Label source: najnovija potvrđena dinamika sa labelom (kriticna/stop),
+            // nezavisno od odstupanja, da bismo je prikazali na ganttu.
+            $labelSrc = \App\Models\DinamikaIzvodjenja::where('plan_ugovaranja_id', $item->id)
+                ->where('status_verzije', 'confirmed')
+                ->whereNotNull('label')
+                ->orderBy('verzija_br', 'desc')
+                ->first();
+            $item->label_source = null;
+            if ($labelSrc) {
+                $item->label_source = [
+                    'id' => $labelSrc->id,
+                    'verzija_br' => $labelSrc->verzija_br,
+                    'label' => $labelSrc->label,
+                    'napomene' => $labelSrc->napomene,
+                    'realni_pocetak' => $labelSrc->realni_pocetak,
+                    'realni_kraj' => $labelSrc->realni_kraj,
+                ];
+            }
         }
 
         // Pronađi min i max datume za ceo projekat

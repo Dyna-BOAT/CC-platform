@@ -177,7 +177,43 @@
                                     @endphp
                                     <tr>
                                         <td style="position: sticky; left: 0; background: white; z-index: 5; color: #333;">
-                                            <strong style="color: #333;">{{ $item->grupaRadova->naziv ?? 'N/A' }}</strong><br>
+                                            <strong style="color: #333;">{{ $item->grupaRadova->naziv ?? 'N/A' }}</strong>
+                                            @php
+                                                $ls = $item->label_source ?? null;
+                                                $lsLabel = is_array($ls) ? ($ls['label'] ?? null) : null;
+                                                $lsNapomena = is_array($ls) ? ($ls['napomene'] ?? null) : null;
+                                                $lsVer = is_array($ls) ? ($ls['verzija_br'] ?? null) : null;
+                                            @endphp
+                                            @if($lsLabel === 'kriticna')
+                                                <span
+                                                    class="badge bg-danger ms-1 js-odstupanje-open"
+                                                    style="font-size: 10px; cursor:pointer;"
+                                                    data-bs-toggle="modal"
+                                                    data-bs-target="#odstupanjeModal"
+                                                    data-plan-id="{{ $item->id }}"
+                                                    data-plan-naziv="{{ e($item->pozicijaRadova->naziv ?? ($item->grupaRadova->naziv ?? '')) }}"
+                                                    data-odstupanje-poc="{{ $odstupanjePocetka }}"
+                                                    data-odstupanje-kraj="{{ $odstupanjeKraja }}"
+                                                    data-src-ver="{{ $lsVer }}"
+                                                    data-src-label="kriticna"
+                                                    data-src-napomena="{{ e((string)($lsNapomena ?? '')) }}"
+                                                >Kritična</span>
+                                            @elseif($lsLabel === 'stop')
+                                                <span
+                                                    class="badge bg-dark ms-1 js-odstupanje-open"
+                                                    style="font-size: 10px; cursor:pointer;"
+                                                    data-bs-toggle="modal"
+                                                    data-bs-target="#odstupanjeModal"
+                                                    data-plan-id="{{ $item->id }}"
+                                                    data-plan-naziv="{{ e($item->pozicijaRadova->naziv ?? ($item->grupaRadova->naziv ?? '')) }}"
+                                                    data-odstupanje-poc="{{ $odstupanjePocetka }}"
+                                                    data-odstupanje-kraj="{{ $odstupanjeKraja }}"
+                                                    data-src-ver="{{ $lsVer }}"
+                                                    data-src-label="stop"
+                                                    data-src-napomena="{{ e((string)($lsNapomena ?? '')) }}"
+                                                >STOP</span>
+                                            @endif
+                                            <br>
                                             <small style="color: #555;">
                                                 @php
                                                 $dinamikaVrednost = $item->dinamike->sum(function($d){ return $d->planirana_vrednost_radova ?? 0; });
