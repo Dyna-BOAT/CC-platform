@@ -52,6 +52,14 @@
         </div>
     </div>
 
+    @if(session('success'))
+        <div class="alert alert-success">{{ session('success') }}</div>
+    @endif
+
+    <form method="POST" action="{{ route('projects.licna-karta.save', $project) }}">
+        @csrf
+        @method('PUT')
+
     <div class="card">
         <div class="card-header bg-light">
             <strong>Sekcije (za dopunu)</strong>
@@ -64,15 +72,21 @@
                     </tr>
                     <tr>
                         <td style="width: 35%;" class="fw-semibold text-muted">Stadijum i datumi dobijanja projektne dokumentacije</td>
-                        <td class="text-muted">—</td>
+                        <td>
+                            <textarea name="pd_stadijum_i_datumi" class="form-control form-control-sm" rows="2">{{ old('pd_stadijum_i_datumi', $licnaKarta->pd_stadijum_i_datumi ?? '') }}</textarea>
+                        </td>
                     </tr>
                     <tr>
                         <td class="fw-semibold text-muted">Status PZI</td>
-                        <td class="text-muted">—</td>
+                        <td>
+                            <textarea name="pd_status_pzi" class="form-control form-control-sm" rows="2">{{ old('pd_status_pzi', $licnaKarta->pd_status_pzi ?? '') }}</textarea>
+                        </td>
                     </tr>
                     <tr>
                         <td class="fw-semibold text-muted">Razrada projekta – za šta je potrebna</td>
-                        <td class="text-muted">—</td>
+                        <td>
+                            <textarea name="pd_razrada_projekta" class="form-control form-control-sm" rows="2">{{ old('pd_razrada_projekta', $licnaKarta->pd_razrada_projekta ?? '') }}</textarea>
+                        </td>
                     </tr>
 
                     <tr class="table-info">
@@ -80,7 +94,9 @@
                     </tr>
                     <tr>
                         <td class="fw-semibold text-muted">Građevinska dozvola</td>
-                        <td class="text-muted">—</td>
+                        <td>
+                            <textarea name="odobrenja_gradjevinska_dozvola" class="form-control form-control-sm" rows="2">{{ old('odobrenja_gradjevinska_dozvola', $licnaKarta->odobrenja_gradjevinska_dozvola ?? '') }}</textarea>
+                        </td>
                     </tr>
 
                     <tr class="table-info">
@@ -88,23 +104,33 @@
                     </tr>
                     <tr>
                         <td class="fw-semibold text-muted">Osnovni parametri (ponuda)</td>
-                        <td class="text-muted">—</td>
+                        <td>
+                            <textarea name="tep0_osnovni_parametri" class="form-control form-control-sm" rows="2">{{ old('tep0_osnovni_parametri', $licnaKarta->tep0_osnovni_parametri ?? '') }}</textarea>
+                        </td>
                     </tr>
                     <tr>
                         <td class="fw-semibold text-muted">Očekivani prihod po TEP-u (EUR)</td>
-                        <td class="text-muted">—</td>
+                        <td>
+                            <textarea name="tep0_ocekivani_prihod" class="form-control form-control-sm" rows="2">{{ old('tep0_ocekivani_prihod', $licnaKarta->tep0_ocekivani_prihod ?? '') }}</textarea>
+                        </td>
                     </tr>
                     <tr>
                         <td class="fw-semibold text-muted">Očekivani trošak (EUR)</td>
-                        <td class="text-muted">—</td>
+                        <td>
+                            <textarea name="tep0_ocekivani_trosak" class="form-control form-control-sm" rows="2">{{ old('tep0_ocekivani_trosak', $licnaKarta->tep0_ocekivani_trosak ?? '') }}</textarea>
+                        </td>
                     </tr>
                     <tr>
                         <td class="fw-semibold text-muted">Planirani pokazatelji po TEP-u (profit/rizik/ukupno)</td>
-                        <td class="text-muted">—</td>
+                        <td>
+                            <textarea name="tep0_planirani_pokazatelji" class="form-control form-control-sm" rows="2">{{ old('tep0_planirani_pokazatelji', $licnaKarta->tep0_planirani_pokazatelji ?? '') }}</textarea>
+                        </td>
                     </tr>
                     <tr>
                         <td class="fw-semibold text-muted">Definisani opšti trošak gradilišta (% od ugovorene vrednosti)</td>
-                        <td class="text-muted">—</td>
+                        <td>
+                            <textarea name="tep0_opsti_trosak_gradilista" class="form-control form-control-sm" rows="2">{{ old('tep0_opsti_trosak_gradilista', $licnaKarta->tep0_opsti_trosak_gradilista ?? '') }}</textarea>
+                        </td>
                     </tr>
 
                     <tr class="table-info">
@@ -112,19 +138,33 @@
                     </tr>
                     <tr>
                         <td class="fw-semibold text-muted">Dinamika i rokovi završetka radova</td>
-                        <td class="text-muted">—</td>
+                        <td>
+                            <textarea name="kor_dinamika_i_rokovi" class="form-control form-control-sm" rows="2">{{ old('kor_dinamika_i_rokovi', $licnaKarta->kor_dinamika_i_rokovi ?? '') }}</textarea>
+                        </td>
                     </tr>
                     <tr>
                         <td class="fw-semibold text-muted">Trenutni i potencijalni rizici i potrebne korektivne mere</td>
-                        <td class="text-muted">—</td>
+                        <td>
+                            <textarea name="kor_rizici_i_korektivne" class="form-control form-control-sm" rows="2">{{ old('kor_rizici_i_korektivne', $licnaKarta->kor_rizici_i_korektivne ?? '') }}</textarea>
+                        </td>
                     </tr>
                     <tr>
                         <td class="fw-semibold text-muted">Plan realizacija i troškova</td>
-                        <td class="text-muted">—</td>
+                        <td>
+                            <textarea name="kor_plan_realizacija_i_troskova" class="form-control form-control-sm" rows="2">{{ old('kor_plan_realizacija_i_troskova', $licnaKarta->kor_plan_realizacija_i_troskova ?? '') }}</textarea>
+                        </td>
                     </tr>
                     <tr>
                         <td class="fw-semibold text-muted">Cash-flow</td>
-                        <td class="text-muted">—</td>
+                        <td>
+                            <textarea name="kor_cash_flow" class="form-control form-control-sm" rows="2">{{ old('kor_cash_flow', $licnaKarta->kor_cash_flow ?? '') }}</textarea>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="fw-semibold text-muted">Međurokovi definisani ugovorom (npr. fasada/instalacije/zanatski)</td>
+                        <td>
+                            <textarea name="kor_medjurokovi" class="form-control form-control-sm" rows="3">{{ old('kor_medjurokovi', $licnaKarta->kor_medjurokovi ?? '') }}</textarea>
+                        </td>
                     </tr>
 
                     <tr class="table-info">
@@ -132,11 +172,15 @@
                     </tr>
                     <tr>
                         <td class="fw-semibold text-muted">Korekcija tehnologije</td>
-                        <td class="text-muted">—</td>
+                        <td>
+                            <textarea name="elem_korekcija_tehnologije" class="form-control form-control-sm" rows="2">{{ old('elem_korekcija_tehnologije', $licnaKarta->elem_korekcija_tehnologije ?? '') }}</textarea>
+                        </td>
                     </tr>
                     <tr>
                         <td class="fw-semibold text-muted">Izmena materijalizacije</td>
-                        <td class="text-muted">—</td>
+                        <td>
+                            <textarea name="elem_izmena_materijalizacije" class="form-control form-control-sm" rows="2">{{ old('elem_izmena_materijalizacije', $licnaKarta->elem_izmena_materijalizacije ?? '') }}</textarea>
+                        </td>
                     </tr>
 
                     <tr class="table-info">
@@ -144,20 +188,30 @@
                     </tr>
                     <tr>
                         <td class="fw-semibold text-muted">Stanje bezbednosti, zdravlja i okoline na radovima</td>
-                        <td class="text-muted">—</td>
+                        <td>
+                            <textarea name="stanje_bzo" class="form-control form-control-sm" rows="2">{{ old('stanje_bzo', $licnaKarta->stanje_bzo ?? '') }}</textarea>
+                        </td>
                     </tr>
                     <tr>
                         <td class="fw-semibold text-muted">Kontrola kvaliteta izvođenja radova</td>
-                        <td class="text-muted">—</td>
+                        <td>
+                            <textarea name="stanje_kontrola_kvaliteta" class="form-control form-control-sm" rows="2">{{ old('stanje_kontrola_kvaliteta', $licnaKarta->stanje_kontrola_kvaliteta ?? '') }}</textarea>
+                        </td>
                     </tr>
                     <tr>
                         <td class="fw-semibold text-muted">Dinamika radova: planirano i izvršeno</td>
-                        <td class="text-muted">—</td>
+                        <td>
+                            <textarea name="stanje_dinamika_planirano_izvrseno" class="form-control form-control-sm" rows="2">{{ old('stanje_dinamika_planirano_izvrseno', $licnaKarta->stanje_dinamika_planirano_izvrseno ?? '') }}</textarea>
+                        </td>
                     </tr>
                 </tbody>
             </table>
         </div>
+        <div class="card-footer bg-white d-flex justify-content-end gap-2">
+            <button type="submit" class="btn btn-primary btn-sm">Sačuvaj</button>
+        </div>
     </div>
+</form>
 </div>
 @endsection
 

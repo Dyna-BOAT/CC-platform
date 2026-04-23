@@ -396,6 +396,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/projects/{project}/licna-karta', [ProjectController::class, 'licnaKarta'])
         ->name('projects.licna-karta')
         ->middleware('role:Pravnik|Direktor|admin|superadmin');
+    Route::put('/projects/{project}/licna-karta', [ProjectController::class, 'saveLicnaKarta'])
+        ->name('projects.licna-karta.save')
+        ->middleware('role:Pravnik|Direktor|admin|superadmin');
     // Route::get('/projects/{project}', [ProjectController::class, 'show'])->name('projects.show');
 
     // Route::get('/projects/{project}/root', [ProjectController::class, 'rootFolders'])

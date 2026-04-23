@@ -20,6 +20,7 @@ use Google\Exception;
 use Google\Service\Drive\DriveFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
+use App\Models\ProjectLicnaKarta;
 use Throwable;
 
 class ProjectController extends Controller
@@ -471,8 +472,50 @@ class ProjectController extends Controller
         }
 
         $ugovor = $project->ugovorInvestitora()->first();
+        $licnaKarta = ProjectLicnaKarta::where('project_id', $project->id)->first();
 
-        return view('projects.licna-karta', compact('project', 'ugovor'));
+        return view('projects.licna-karta', compact('project', 'ugovor', 'licnaKarta'));
+    }
+
+    public function saveLicnaKarta(Request $request, Project $project)
+    {
+        if (!Auth::check()) {
+            abort(403, "Nemate pristup ovom projektu.");
+        }
+        if (!auth()->user()?->hasAnyRole(['Pravnik', 'Direktor', 'admin', 'superadmin'])) {
+            abort(403, "Nemate dozvolu za ličnu kartu projekta.");
+        }
+
+        $validated = $request->validate([
+            'pd_stadijum_i_datumi' => 'nullable|string|max:20000',
+            'pd_status_pzi' => 'nullable|string|max:20000',
+            'pd_razrada_projekta' => 'nullable|string|max:20000',
+            'odobrenja_gradjevinska_dozvola' => 'nullable|string|max:20000',
+            'tep0_osnovni_parametri' => 'nullable|string|max:20000',
+            'tep0_ocekivani_prihod' => 'nullable|string|max:20000',
+            'tep0_ocekivani_trosak' => 'nullable|string|max:20000',
+            'tep0_planirani_pokazatelji' => 'nullable|string|max:20000',
+            'tep0_opsti_trosak_gradilista' => 'nullable|string|max:20000',
+            'kor_dinamika_i_rokovi' => 'nullable|string|max:20000',
+            'kor_rizici_i_korektivne' => 'nullable|string|max:20000',
+            'kor_plan_realizacija_i_troskova' => 'nullable|string|max:20000',
+            'kor_cash_flow' => 'nullable|string|max:20000',
+            'kor_medjurokovi' => 'nullable|string|max:20000',
+            'elem_korekcija_tehnologije' => 'nullable|string|max:20000',
+            'elem_izmena_materijalizacije' => 'nullable|string|max:20000',
+            'stanje_bzo' => 'nullable|string|max:20000',
+            'stanje_kontrola_kvaliteta' => 'nullable|string|max:20000',
+            'stanje_dinamika_planirano_izvrseno' => 'nullable|string|max:20000',
+        ]);
+
+        ProjectLicnaKarta::updateOrCreate(
+            ['project_id' => $project->id],
+            array_merge($validated, ['updated_by' => auth()->id()])
+        );
+
+        return redirect()
+            ->route('projects.licna-karta', $project)
+            ->with('success', 'Lična karta projekta je sačuvana.');
     }
 
     public function show(Project $project)
