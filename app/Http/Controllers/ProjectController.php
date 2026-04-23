@@ -518,6 +518,18 @@ class ProjectController extends Controller
             ->with('success', 'Lična karta projekta je sačuvana.');
     }
 
+    public function mesecnoPracenje(Project $project)
+    {
+        if (!Auth::check()) {
+            abort(403, "Nemate pristup ovom projektu.");
+        }
+        if (!auth()->user()?->hasAnyRole(['Pravnik', 'Direktor', 'admin', 'superadmin'])) {
+            abort(403, "Nemate dozvolu za mesečno praćenje projekta.");
+        }
+
+        return view('projects.mesecno-pracenje', compact('project'));
+    }
+
     public function show(Project $project)
     {
         if (!Auth::check()) {

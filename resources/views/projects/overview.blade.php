@@ -45,6 +45,18 @@
                     </div>
                 </div>
             </div>
+
+            <div class="col-md-6 col-lg-4">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <h5 class="card-title">📅 Mesečno praćenje</h5>
+                        <p class="card-text text-muted">Mesečni pregled statusa projekta</p>
+                        <a href="{{ route('projects.mesecno-pracenje', $project) }}" class="btn btn-outline-dark btn-sm w-100">
+                            Otvori
+                        </a>
+                    </div>
+                </div>
+            </div>
         @endif
 
         <!-- Ugovori -->
