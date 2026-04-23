@@ -32,6 +32,21 @@
 
     <!-- Project Sections -->
     <div class="row g-3">
+        <!-- Lična karta -->
+        @if(auth()->user()?->hasAnyRole(['Pravnik', 'Direktor', 'admin', 'superadmin']))
+            <div class="col-md-6 col-lg-4">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <h5 class="card-title">🪪 Lična karta</h5>
+                        <p class="card-text text-muted">Pregled ključnih informacija i sekcija projekta</p>
+                        <a href="{{ route('projects.licna-karta', $project) }}" class="btn btn-outline-dark btn-sm w-100">
+                            Otvori
+                        </a>
+                    </div>
+                </div>
+            </div>
+        @endif
+
         <!-- Ugovori -->
         @if(auth()->user()->hasAnyRole(['admin','superadmin', 'izvrsni direktor', 'tehnicki direktor', 'direktor', 'Project Manager', 'Rukovodilac pravne službe']))
         <div class="col-md-6 col-lg-4">

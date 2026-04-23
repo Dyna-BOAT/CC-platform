@@ -461,6 +461,20 @@ class ProjectController extends Controller
         return view('projects.overview', compact('project'));
     }
 
+    public function licnaKarta(Project $project)
+    {
+        if (!Auth::check()) {
+            abort(403, "Nemate pristup ovom projektu.");
+        }
+        if (!auth()->user()?->hasAnyRole(['Pravnik', 'Direktor', 'admin', 'superadmin'])) {
+            abort(403, "Nemate dozvolu za ličnu kartu projekta.");
+        }
+
+        $ugovor = $project->ugovorInvestitora()->first();
+
+        return view('projects.licna-karta', compact('project', 'ugovor'));
+    }
+
     public function show(Project $project)
     {
         if (!Auth::check()) {

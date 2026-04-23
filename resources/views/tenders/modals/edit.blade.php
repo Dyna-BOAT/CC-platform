@@ -69,7 +69,17 @@
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Otkaži</button>
-                    <button type="submit" class="btn btn-warning btn-outline-dark">Sačuvaj izmene</button>
+                    @if(auth()->user()->hasAnyRole([
+                        'admin','superadmin',
+                        'Direktor','Izvrsni direktor','Tehnicki direktor','Operativni',
+                        'Rukovodilac službe tehnicke pripreme','Rukovodilac sluzbe tehnicke pripreme',
+                        'Referent tehnicke pripreme',
+                        'Rukovodilac službe nabavke','Rukovodilac sluzbe nabavke',
+                        'Rukovodilac projektnog biroa','Rukovodilac sektora projektovanja','Rukovodilac pravne službe',
+                        'Koordinator projekta'
+                    ]))
+                        <button type="submit" class="btn btn-warning btn-outline-dark">Sačuvaj izmene</button>
+                    @endif
                 </div>
             </form>
         </div>
