@@ -11,6 +11,8 @@ use App\Models\PoslovniPartner;
 use App\Models\Project;
 use App\Models\Tender;
 use App\Models\UgovorPodizvodjac;
+use App\Models\SituacijaUlazna;
+use App\Models\SituacijaIzlazna;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -1438,6 +1440,37 @@ class PlanUgovaranjaController extends Controller
         return $result;
     }
 
+    private function cashflowBucketMonthKey($row): ?string
+    {
+        try {
+            $d = null;
+            if (!empty($row->datum_naplate)) {
+                $d = Carbon::parse($row->datum_naplate);
+            } elseif (!empty($row->datum_izdavanja)) {
+                $d = Carbon::parse($row->datum_izdavanja);
+            } elseif (!empty($row->datum)) {
+                $d = Carbon::parse($row->datum);
+            }
+            return $d ? $d->format('Y-m') : null;
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    /**
+     * Stub za SQL kontrolu (sledeća iteracija): ovde će se uvesti upit ka sqlsrv_finance
+     * (stvarno plaćeno/naplaćeno). Za sada vraća prazne nizove da UI i kontroler imaju stabilan interfejs.
+     *
+     * @return array{isplaceno_by_month: array<string, float>, naplaceno_by_month: array<string, float>}
+     */
+    private function computeCashflowFromSqlFinance(Project $project): array
+    {
+        return [
+            'isplaceno_by_month' => [],
+            'naplaceno_by_month' => [],
+        ];
+    }
+
     /**
      * Prikaži linearni gantt prikaz za ceo projekat
      */
@@ -1660,6 +1693,60 @@ class PlanUgovaranjaController extends Controller
 
         $ganttMonthlyMetrics = $this->computeGanttMonthlyMetrics($planItems, $minDate, $maxDate);
 
+        // Realizacija po mesecu (1. iteracija): iz ulaznih/izlaznih situacija po projektu.
+        $ganttIsplacenoByMonth = [];
+        $ganttNaplacenoByMonth = [];
+
+        try {
+            $ulazne = SituacijaUlazna::where('project_id', $project->id)->get(['datum', 'datum_izdavanja', 'datum_naplate', 'vrednost', 'valuta']);
+            foreach ($ulazne as $u) {
+                $k = $this->cashflowBucketMonthKey($u);
+                if (!$k) continue;
+                $ganttIsplacenoByMonth[$k] = ($ganttIsplacenoByMonth[$k] ?? 0) + (float) ($u->vrednost ?? 0);
+            }
+        } catch (\Throwable $e) {
+            // keep gantt rendering even if situacija schema differs
+        }
+
+        try {
+            $izlazne = SituacijaIzlazna::where('project_id', $project->id)->get(['datum', 'datum_izdavanja', 'datum_naplate', 'vrednost', 'valuta']);
+            foreach ($izlazne as $i) {
+                $k = $this->cashflowBucketMonthKey($i);
+                if (!$k) continue;
+                $ganttNaplacenoByMonth[$k] = ($ganttNaplacenoByMonth[$k] ?? 0) + (float) ($i->vrednost ?? 0);
+            }
+        } catch (\Throwable $e) {
+            // ignore
+        }
+
+        // Plan avansa po mesecu: iz ugovora podizvođača (avans=true, avans_iznos)
+        $ganttPlanAvansByMonth = [];
+        try {
+            $ugovori = UgovorPodizvodjac::query()
+                ->where('avans', true)
+                ->whereHas('planUgovaranja', function ($q) use ($project) {
+                    $q->where('project_id', $project->id);
+                })
+                ->with(['planUgovaranja:id,project_id,pocetak_ir'])
+                ->get(['id', 'plan_ugovaranja_id', 'avans_iznos', 'pocetak']);
+
+            foreach ($ugovori as $ug) {
+                $d = null;
+                if (!empty($ug->pocetak)) {
+                    $d = Carbon::parse($ug->pocetak);
+                } elseif (!empty($ug->planUgovaranja?->pocetak_ir)) {
+                    $d = Carbon::parse($ug->planUgovaranja->pocetak_ir);
+                }
+                if (!$d) continue;
+                $k = $d->format('Y-m');
+                $amt = (float) ($ug->avans_iznos ?? 0);
+                if ($amt <= 0) continue;
+                $ganttPlanAvansByMonth[$k] = ($ganttPlanAvansByMonth[$k] ?? 0) + $amt;
+            }
+        } catch (\Throwable $e) {
+            // ignore
+        }
+
         // Zbirno ispred prikaza po mesecima.
         // Ukupno PU = zbir vrednost_radova sa stavki plana ugovaranja.
         $ganttTotalPuPlan = (float) $planItems->sum(function ($item) {
@@ -1724,6 +1811,9 @@ class PlanUgovaranjaController extends Controller
             'minDate',
             'maxDate',
             'ganttMonthlyMetrics',
+            'ganttIsplacenoByMonth',
+            'ganttNaplacenoByMonth',
+            'ganttPlanAvansByMonth',
             'ganttTotalPuPlan',
             'ganttTotalUracunatoInvestitor',
             'ganttSummaryValuta',

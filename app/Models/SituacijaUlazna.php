@@ -19,6 +19,7 @@ class SituacijaUlazna extends Model
         'datum_naplate',
         'valuta',
         'procenat_izvedenih_radova',
+        'vrednost',
         'project_id',
         'kooperant_id',
         'grupa_radova_id',
@@ -32,6 +33,7 @@ class SituacijaUlazna extends Model
         'datum_izdavanja' => 'date',
         'datum_naplate' => 'date',
         'procenat_izvedenih_radova' => 'decimal:2',
+        'vrednost' => 'decimal:2',
     ];
 
     /**

@@ -49,6 +49,16 @@
             @csrf
             <div class="row g-3">
 
+                <div class="col-md-2">
+                    <label class="form-label mb-1"><small>Tip</small></label>
+                    <select name="tip" class="form-control">
+                        <option value="">(nije definisano)</option>
+                        <option value="avans">Avans</option>
+                        <option value="privremena">Privremena</option>
+                        <option value="konacna">Konačna</option>
+                    </select>
+                </div>
+
                 <div class="col-md-4">
                     <label class="form-label mb-1"><small>Naziv situacije</small></label>
                     <input type="text" name="naziv" class="form-control" placeholder="Naziv situacije" required>
@@ -170,6 +180,7 @@
         <thead class="table-light">
             <tr>
                 <th>Datum</th>
+                <th>Tip</th>
                 <th>Naziv</th>
                 <th>Broj projekta</th>
                 <th>Investitor</th>
@@ -186,8 +197,9 @@
             @forelse($situacije as $s)
             <tr>
                 <td>{{ $s->datum?->format('d.m.Y') ?? 'N/A' }}</td>
+                <td>{{ $s->tip ?? '—' }}</td>
                 <td>{{ $s->naziv }}</td>
-                <td>{{ $p->broj_projekta ?? '-' }}</td>
+                <td>{{ $s->broj_projekta ?? ($project->zavodni_broj ?? '-') }}</td>
                 <td>{{ $s->investitor?->naziv ?? 'N/A' }}</td>
                 <td>{{ $s->procenat_izvedenih_radova ? $s->procenat_izvedenih_radova . '%' : 'N/A' }}</td>
                 <td>{{ $s->datum_naplate?->format('d.m.Y') ?? 'N/A' }}</td>
@@ -196,7 +208,7 @@
                 <td>
                     {{ $s->grupaRadova?->naziv ?? '' }}
                     / {{ $s->vrstaRadova?->naziv ?? '' }}
-                    / {{ $s->pozicijaRadova?->opis ?? '' }}
+                    / {{ $s->pozicijaRadova?->naziv ?? '' }}
                 </td>
                 <td>
                     @if($s->file_path)

@@ -76,10 +76,12 @@
                     <input type="text" name="oznaka_projekta" class="form-control" value="{{ $project->zavodni_broj }}" readonly>
                 </div>
                 <div class="col-md-4">
-                    <label class="form-label mb-1"><small>Tip fakture</small></label>
-                    <select name="tip_fakture" id="tipFakture" class="form-control">
-                        <option value="faktura">Faktura</option>
-                        <option value="situacija">Situacija</option>
+                    <label class="form-label mb-1"><small>Tip</small></label>
+                    <select name="tip" class="form-control">
+                        <option value="">(nije definisano)</option>
+                        <option value="avans">Avans</option>
+                        <option value="privremena">Privremena</option>
+                        <option value="konacna">Konačna</option>
                     </select>
                 </div>
                 <div class="col-md-4">

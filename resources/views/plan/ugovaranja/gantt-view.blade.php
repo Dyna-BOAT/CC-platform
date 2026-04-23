@@ -645,6 +645,9 @@
                                     $monthWidthPercent = ($monthDays / $totalDays) * 100;
                                     $monthKey = $month->format('Y-m');
                                     $mm = $ganttMonthlyMetrics[$monthKey] ?? null;
+                                    $naplaceno = (float) (($ganttNaplacenoByMonth[$monthKey] ?? 0) ?: 0);
+                                    $isplaceno = (float) (($ganttIsplacenoByMonth[$monthKey] ?? 0) ?: 0);
+                                    $planAvans = (float) (($ganttPlanAvansByMonth[$monthKey] ?? 0) ?: 0);
                                     $currency = $timelineCurrency;
                                 @endphp
                                 <div style="width: {{ $monthWidthPercent }}%; text-align: center; border-right: 1px solid #ddd; padding: 4px 2px; vertical-align: top;">
@@ -673,6 +676,39 @@
                                             <span class="badge bg-primary" style="font-size: 9px; font-weight: 600; max-width: 100%; white-space: normal; line-height: 1.2;"
                                                   title="Realan procenat: udeo izvedenog u mesecu (realni datumi iz dinamike; završene stavke = ceo plan; u toku bez realnih = od početka plana do danas) / isti ukupan planirani obim.">
                                                 real {{ number_format($mm['real_percent'], 1) }}%
+                                            </span>
+
+                                            <span class="badge bg-success" style="font-size: 9px; font-weight: 700; max-width: 100%; white-space: normal; line-height: 1.2;"
+                                                  title="Naplaćeno (1. iteracija): zbir vrednosti izlaznih situacija po mesecu (datum_naplate → datum_izdavanja → datum).">
+                                                Napl
+                                                @if($canSeeMoney)
+                                                    {{ $naplaceno > 0 ? number_format($naplaceno, 0, ',', '.') : '—' }}
+                                                @else
+                                                    —
+                                                @endif
+                                                {{ $currency }}
+                                            </span>
+
+                                            <span class="badge bg-warning text-dark" style="font-size: 9px; font-weight: 700; max-width: 100%; white-space: normal; line-height: 1.2;"
+                                                  title="Isplaćeno (1. iteracija): zbir vrednosti ulaznih faktura/situacija po mesecu (datum_naplate → datum_izdavanja → datum).">
+                                                Ispl
+                                                @if($canSeeMoney)
+                                                    {{ $isplaceno > 0 ? number_format($isplaceno, 0, ',', '.') : '—' }}
+                                                @else
+                                                    —
+                                                @endif
+                                                {{ $currency }}
+                                            </span>
+
+                                            <span class="badge bg-danger" style="font-size: 9px; font-weight: 700; max-width: 100%; white-space: normal; line-height: 1.2;"
+                                                  title="Plan avansa: zbir avans_iznos sa ugovora podizvođača (avans=true) u mesecu početka ugovora (fallback na početak plana).">
+                                                Avans
+                                                @if($canSeeMoney)
+                                                    {{ $planAvans > 0 ? number_format($planAvans, 0, ',', '.') : '—' }}
+                                                @else
+                                                    —
+                                                @endif
+                                                {{ $currency }}
                                             </span>
                                         </div>
                                     @endif

@@ -104,6 +104,7 @@ class SituacijaIzlaznaController extends Controller
 
         // Validate input
         $validated = $request->validate([
+            'tip' => 'nullable|string|max:50',
             'naziv' => 'required|string|max:255',
             'bar' => 'nullable|string|max:255',
             'datum' => 'nullable|date',
