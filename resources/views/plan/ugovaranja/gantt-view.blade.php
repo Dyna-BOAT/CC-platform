@@ -476,6 +476,24 @@
                         </div>
                     </div>
 
+                    <!-- Cash flow info modal -->
+                    <div class="modal fade" id="cashflowInfoModal" tabindex="-1" aria-hidden="true">
+                        <div class="modal-dialog modal-md modal-dialog-centered modal-dialog-scrollable">
+                            <div class="modal-content">
+                                <div class="modal-header">
+                                    <h5 class="modal-title" id="cf_modal_title">Detalji</h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                </div>
+                                <div class="modal-body">
+                                    <div class="border rounded p-2 bg-light" style="white-space: pre-wrap;" id="cf_modal_body">—</div>
+                                </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- Grupa: Stavke Modal -->
                     <div class="modal fade" id="grupaStavkeModal" tabindex="-1" aria-hidden="true">
                         <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
@@ -654,11 +672,11 @@
                                     <strong>{{ $month->format('M Y') }}</strong>
                                     @if($mm !== null)
                                         <div class="mt-1 d-flex flex-column align-items-center gap-1">
-                                            <span class="badge bg-dark" style="font-size: 9px; font-weight: 700; max-width: 100%; white-space: normal; line-height: 1.2;"
-                                                  title="PU (planirani trošak po mesecu)
-Kako se računa: za svaku PU stavku uzme se vrednost_radova i raspodeli proporcionalno broju planiranih dana te stavke koji upadaju u ovaj mesec (presek intervala početak_ir–kraj_ir sa intervalom meseca). Zatim se sabere preko svih stavki.
-Izvor: Plan ugovaranja (vrednost_radova + početak_ir/kraj_ir).">
-                                                PU
+                                            <span class="badge bg-dark js-cashflow-info"
+                                                  style="font-size: 9px; font-weight: 700; max-width: 100%; white-space: normal; line-height: 1.2; cursor:pointer;"
+                                                  data-cf-title="PU"
+                                                  data-cf-body="PU (planirani trošak po mesecu)\n\nKako se računa: za svaku PU stavku uzme se vrednost_radova i raspodeli proporcionalno broju planiranih dana te stavke koji upadaju u ovaj mesec (presek intervala početak_ir–kraj_ir sa intervalom meseca). Zatim se sabere preko svih stavki.\n\nIzvor: Plan ugovaranja (vrednost_radova + početak_ir/kraj_ir).">
+                                                PU <span class="ms-1" style="font-weight: 900; font-size: 10px; line-height: 1;">i</span>
                                                 @if($canSeeMoney)
                                                     @if(($mm['value_plan'] ?? 0) > 0)
                                                         {{ number_format($mm['value_plan'], 0, ',', '.') }}
@@ -671,29 +689,24 @@ Izvor: Plan ugovaranja (vrednost_radova + početak_ir/kraj_ir).">
                                                 {{ $currency }}
                                             </span>
 
-                                            <span class="badge bg-secondary" style="font-size: 9px; font-weight: 600; max-width: 100%; white-space: normal; line-height: 1.2;"
-                                                  title="plan % (udeo plana u mesecu)
-Šta znači: koliki deo ukupnog planiranog trajanja (zbir planiranih dana svih PU stavki) pada u ovaj mesec.
-Kako se računa: (planirani_dani_u_mesecu / ukupno_planiranih_dana) * 100.
-Izvor: Plan ugovaranja (početak_ir/kraj_ir).">
-                                                plan {{ number_format($mm['plan_percent'], 1) }}%
+                                            <span class="badge bg-secondary js-cashflow-info"
+                                                  style="font-size: 9px; font-weight: 600; max-width: 100%; white-space: normal; line-height: 1.2; cursor:pointer;"
+                                                  data-cf-title="plan %"
+                                                  data-cf-body="plan % (udeo plana u mesecu)\n\nŠta znači: koliki deo ukupnog planiranog trajanja (zbir planiranih dana svih PU stavki) pada u ovaj mesec.\n\nKako se računa: (planirani_dani_u_mesecu / ukupno_planiranih_dana) * 100.\n\nIzvor: Plan ugovaranja (početak_ir/kraj_ir).">
+                                                plan {{ number_format($mm['plan_percent'], 1) }}% <span class="ms-1" style="font-weight: 900; font-size: 10px; line-height: 1;">i</span>
                                             </span>
-                                            <span class="badge bg-primary" style="font-size: 9px; font-weight: 600; max-width: 100%; white-space: normal; line-height: 1.2;"
-                                                  title="real % (udeo realizacije u mesecu)
-Šta znači: udeo „realizovanih dana“ koji pada u ovaj mesec, ali sa istim imeniteljem kao plan % (ukupno planiranih dana).
-Kako se računa: (realni_dani_u_mesecu / ukupno_planiranih_dana) * 100.
-Kako se uzima realni opseg po stavci: ako postoje realni_pocetak i realni_kraj (iz potvrđene dinamike) koristi se taj interval; ako je status stavke Završeno smatra se da je realizovano ceo plan (početak_ir–kraj_ir); inače se računa od početak_ir do min(kraj_ir, danas).
-Izvor: Dinamika (realni datumi) + status stavke plana.">
-                                                real {{ number_format($mm['real_percent'], 1) }}%
+                                            <span class="badge bg-primary js-cashflow-info"
+                                                  style="font-size: 9px; font-weight: 600; max-width: 100%; white-space: normal; line-height: 1.2; cursor:pointer;"
+                                                  data-cf-title="real %"
+                                                  data-cf-body="real % (udeo realizacije u mesecu)\n\nŠta znači: udeo „realizovanih dana“ koji pada u ovaj mesec, ali sa istim imeniteljem kao plan % (ukupno planiranih dana).\n\nKako se računa: (realni_dani_u_mesecu / ukupno_planiranih_dana) * 100.\n\nKako se uzima realni opseg po stavci: ako postoje realni_pocetak i realni_kraj (iz potvrđene dinamike) koristi se taj interval; ako je status stavke Završeno smatra se da je realizovano ceo plan (početak_ir–kraj_ir); inače se računa od početak_ir do min(kraj_ir, danas).\n\nIzvor: Dinamika (realni datumi) + status stavke plana.">
+                                                real {{ number_format($mm['real_percent'], 1) }}% <span class="ms-1" style="font-weight: 900; font-size: 10px; line-height: 1;">i</span>
                                             </span>
 
-                                            <span class="badge bg-success" style="font-size: 9px; font-weight: 700; max-width: 100%; white-space: normal; line-height: 1.2;"
-                                                  title="Napl (naplaćeno od investitora)
-Šta znači: zbir naplaćenih izlaznih situacija/faktura u ovom mesecu (1. iteracija).
-Kako se računa: sabira se vrednost iz svih izlaznih situacija za projekat, grupisano po mesecu.
-Koji datum određuje mesec: datum_naplate (ako postoji), inače datum_izdavanja, inače datum.
-Izvor: lista izlaznih situacija (situacija_izlazna).">
-                                                Napl
+                                            <span class="badge bg-success js-cashflow-info"
+                                                  style="font-size: 9px; font-weight: 700; max-width: 100%; white-space: normal; line-height: 1.2; cursor:pointer;"
+                                                  data-cf-title="Napl"
+                                                  data-cf-body="Napl (naplaćeno od investitora)\n\nŠta znači: zbir naplaćenih izlaznih situacija/faktura u ovom mesecu (1. iteracija).\n\nKako se računa: sabira se vrednost iz svih izlaznih situacija za projekat, grupisano po mesecu.\n\nKoji datum određuje mesec: datum_naplate (ako postoji), inače datum_izdavanja, inače datum.\n\nIzvor: lista izlaznih situacija (situacija_izlazna).">
+                                                Napl <span class="ms-1" style="font-weight: 900; font-size: 10px; line-height: 1;">i</span>
                                                 @if($canSeeMoney)
                                                     {{ $naplaceno > 0 ? number_format($naplaceno, 0, ',', '.') : '—' }}
                                                 @else
@@ -702,13 +715,11 @@ Izvor: lista izlaznih situacija (situacija_izlazna).">
                                                 {{ $currency }}
                                             </span>
 
-                                            <span class="badge bg-warning text-dark" style="font-size: 9px; font-weight: 700; max-width: 100%; white-space: normal; line-height: 1.2;"
-                                                  title="Ispl (isplaćeno kooperantima/dobavljačima)
-Šta znači: zbir isplaćenih ulaznih faktura/situacija u ovom mesecu (1. iteracija).
-Kako se računa: sabira se vrednost iz svih ulaznih faktura/situacija za projekat, grupisano po mesecu.
-Koji datum određuje mesec: datum_naplate (ako postoji), inače datum_izdavanja, inače datum.
-Izvor: lista ulaznih faktura/situacija (situacija_ulazna).">
-                                                Ispl
+                                            <span class="badge bg-warning text-dark js-cashflow-info"
+                                                  style="font-size: 9px; font-weight: 700; max-width: 100%; white-space: normal; line-height: 1.2; cursor:pointer;"
+                                                  data-cf-title="Ispl"
+                                                  data-cf-body="Ispl (isplaćeno kooperantima/dobavljačima)\n\nŠta znači: zbir isplaćenih ulaznih faktura/situacija u ovom mesecu (1. iteracija).\n\nKako se računa: sabira se vrednost iz svih ulaznih faktura/situacija za projekat, grupisano po mesecu.\n\nKoji datum određuje mesec: datum_naplate (ako postoji), inače datum_izdavanja, inače datum.\n\nIzvor: lista ulaznih faktura/situacija (situacija_ulazna).">
+                                                Ispl <span class="ms-1" style="font-weight: 900; font-size: 10px; line-height: 1;">i</span>
                                                 @if($canSeeMoney)
                                                     {{ $isplaceno > 0 ? number_format($isplaceno, 0, ',', '.') : '—' }}
                                                 @else
@@ -717,13 +728,11 @@ Izvor: lista ulaznih faktura/situacija (situacija_ulazna).">
                                                 {{ $currency }}
                                             </span>
 
-                                            <span class="badge bg-danger" style="font-size: 9px; font-weight: 700; max-width: 100%; white-space: normal; line-height: 1.2;"
-                                                  title="Avans (plan avansa)
-Šta znači: planirani avansi prema podizvođačima/dobavljačima u ovom mesecu.
-Kako se računa: sabira se avans_iznos sa ugovora podizvođača gde je avans=true.
-Koji datum određuje mesec: mesec početka ugovora (ugovor.pocetak); ako nije unet, koristi se početak plana (plan.pocetak_ir) povezane stavke.
-Izvor: ugovori podizvođača (ugovor_podizvodjacs) + veza na plan ugovaranja.">
-                                                Avans
+                                            <span class="badge bg-danger js-cashflow-info"
+                                                  style="font-size: 9px; font-weight: 700; max-width: 100%; white-space: normal; line-height: 1.2; cursor:pointer;"
+                                                  data-cf-title="Avans"
+                                                  data-cf-body="Avans (plan avansa)\n\nŠta znači: planirani avansi prema podizvođačima/dobavljačima u ovom mesecu.\n\nKako se računa: sabira se avans_iznos sa ugovora podizvođača gde je avans=true.\n\nKoji datum određuje mesec: mesec početka ugovora (ugovor.pocetak); ako nije unet, koristi se početak plana (plan.pocetak_ir) povezane stavke.\n\nIzvor: ugovori podizvođača (ugovor_podizvodjacs) + veza na plan ugovaranja.">
+                                                Avans <span class="ms-1" style="font-weight: 900; font-size: 10px; line-height: 1;">i</span>
                                                 @if($canSeeMoney)
                                                     {{ $planAvans > 0 ? number_format($planAvans, 0, ',', '.') : '—' }}
                                                 @else
@@ -1021,6 +1030,19 @@ Izvor: ugovori podizvođača (ugovor_podizvodjacs) + veza na plan ugovaranja.">
                         <td>${status}</td>
                     </tr>`;
                 }).join('');
+            });
+        });
+
+        // Cash flow badge click -> modal popup
+        const cfModalEl = document.getElementById('cashflowInfoModal');
+        const cfModal = cfModalEl ? new bootstrap.Modal(cfModalEl) : null;
+        document.querySelectorAll('.js-cashflow-info').forEach(function (el) {
+            el.addEventListener('click', function (e) {
+                e.preventDefault();
+                if (!cfModal) return;
+                setText('cf_modal_title', this.getAttribute('data-cf-title') || 'Detalji');
+                setText('cf_modal_body', this.getAttribute('data-cf-body') || '—');
+                cfModal.show();
             });
         });
     });
