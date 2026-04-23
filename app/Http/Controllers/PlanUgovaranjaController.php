@@ -1501,6 +1501,45 @@ class PlanUgovaranjaController extends Controller
                     'realni_kraj' => $realnaVerzija->realni_kraj,
                 ];
             }
+
+            // Izvor odstupanja / napomene: verzija dinamike gde je pomeran datum ili je dodata STOP labela.
+            // Pravilo: uzmi najnoviju potvrđenu verziju za ovu stavku koja ima:
+            // - label=stop, ili
+            // - realni datumi, ili
+            // - is_changed=1 (ako kolona postoji)
+            $odstupanjeQuery = \App\Models\DinamikaIzvodjenja::where('plan_ugovaranja_id', $item->id)
+                ->where('status_verzije', 'confirmed')
+                ->where(function ($q) {
+                    $q->where('label', 'stop')
+                      ->orWhereNotNull('realni_pocetak')
+                      ->orWhereNotNull('realni_kraj');
+                })
+                ->orderBy('verzija_br', 'desc');
+
+            try {
+                if (\Schema::hasColumn('dinamika_izvodjenjas', 'is_changed')) {
+                    $odstupanjeQuery->where(function ($q) {
+                        $q->orWhere('is_changed', 1);
+                    });
+                }
+            } catch (\Throwable $e) {
+                // ignore schema checks
+            }
+
+            $odst = $odstupanjeQuery->first();
+            $item->odstupanje_source = null;
+            if ($odst) {
+                $item->odstupanje_source = [
+                    'id' => $odst->id,
+                    'verzija_br' => $odst->verzija_br,
+                    'label' => $odst->label,
+                    'napomene' => $odst->napomene,
+                    'pocetak_ir' => $odst->pocetak_ir,
+                    'kraj_ir' => $odst->kraj_ir,
+                    'realni_pocetak' => $odst->realni_pocetak,
+                    'realni_kraj' => $odst->realni_kraj,
+                ];
+            }
         }
 
         // Pronađi min i max datume za ceo projekat

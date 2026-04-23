@@ -168,6 +168,12 @@
                                             $odstupanjePocetka = $realniPocetak->diffInDays($planiraniPocetak, false);
                                             $odstupanjeKraja = $realniKraj->diffInDays($planiraniKraj, false);
                                         }
+
+                                        // Popup source (napomena/STOP) iz dinamike
+                                        $src = $item->odstupanje_source ?? null;
+                                        $srcLabel = is_array($src) ? ($src['label'] ?? null) : null;
+                                        $srcNapomena = is_array($src) ? ($src['napomene'] ?? null) : null;
+                                        $srcVer = is_array($src) ? ($src['verzija_br'] ?? null) : null;
                                     @endphp
                                     <tr>
                                         <td style="position: sticky; left: 0; background: white; z-index: 5; color: #333;">
@@ -255,9 +261,37 @@
                                             <span>{{ $trajanje }}d</span>
                                             @if($odstupanjeKraja !== null)
                                                 <br>
-                                                <small class="badge bg-{{ $odstupanjeKraja > 0 ? 'danger' : ($odstupanjeKraja < 0 ? 'success' : 'secondary') }}">
+                                                <small
+                                                    class="badge bg-{{ $odstupanjeKraja > 0 ? 'danger' : ($odstupanjeKraja < 0 ? 'success' : 'secondary') }} js-odstupanje-open"
+                                                    style="cursor: pointer;"
+                                                    data-bs-toggle="modal"
+                                                    data-bs-target="#odstupanjeModal"
+                                                    data-plan-id="{{ $item->id }}"
+                                                    data-plan-naziv="{{ e($item->pozicijaRadova->naziv ?? ($item->grupaRadova->naziv ?? '')) }}"
+                                                    data-odstupanje-poc="{{ $odstupanjePocetka }}"
+                                                    data-odstupanje-kraj="{{ $odstupanjeKraja }}"
+                                                    data-src-ver="{{ $srcVer }}"
+                                                    data-src-label="{{ e((string)($srcLabel ?? '')) }}"
+                                                    data-src-napomena="{{ e((string)($srcNapomena ?? '')) }}"
+                                                >
                                                     {{ $odstupanjeKraja > 0 ? '+' : '' }}{{ $odstupanjeKraja }}d
                                                 </small>
+                                            @endif
+                                            @if($srcLabel === 'stop')
+                                                <br>
+                                                <small
+                                                    class="badge bg-dark js-odstupanje-open"
+                                                    style="cursor:pointer;"
+                                                    data-bs-toggle="modal"
+                                                    data-bs-target="#odstupanjeModal"
+                                                    data-plan-id="{{ $item->id }}"
+                                                    data-plan-naziv="{{ e($item->pozicijaRadova->naziv ?? ($item->grupaRadova->naziv ?? '')) }}"
+                                                    data-odstupanje-poc="{{ $odstupanjePocetka }}"
+                                                    data-odstupanje-kraj="{{ $odstupanjeKraja }}"
+                                                    data-src-ver="{{ $srcVer }}"
+                                                    data-src-label="stop"
+                                                    data-src-napomena="{{ e((string)($srcNapomena ?? '')) }}"
+                                                >STOP</small>
                                             @endif
                                         </td>
                                         <td class="text-center small">
@@ -320,9 +354,19 @@
                                                         $maxRight = max($planiraniLeftPercent + $planiraniWidthPercent, $realniLeftPercent + $realniWidthPercent);
                                                         $odstupanjeWidth = $maxRight - $minLeft;
                                                     @endphp
-                                                    <div style="position: absolute; left: {{ $minLeft }}%; width: {{ $odstupanjeWidth }}%; height: 2px; background: #dc3545; top: 31px;" 
+                                                    <div class="js-odstupanje-open"
+                                                         style="position: absolute; left: {{ $minLeft }}%; width: {{ $odstupanjeWidth }}%; height: 2px; background: #dc3545; top: 31px; cursor:pointer;" 
                                                          title="Odstupanje: Početak {{ $odstupanjePocetka > 0 ? '+' : '' }}{{ $odstupanjePocetka }}d, Kraj {{ $odstupanjeKraja > 0 ? '+' : '' }}{{ $odstupanjeKraja }}d"
-                                                         data-bs-toggle="tooltip">
+                                                         data-bs-toggle="modal"
+                                                         data-bs-target="#odstupanjeModal"
+                                                         data-plan-id="{{ $item->id }}"
+                                                         data-plan-naziv="{{ e($item->pozicijaRadova->naziv ?? ($item->grupaRadova->naziv ?? '')) }}"
+                                                         data-odstupanje-poc="{{ $odstupanjePocetka }}"
+                                                         data-odstupanje-kraj="{{ $odstupanjeKraja }}"
+                                                         data-src-ver="{{ $srcVer }}"
+                                                         data-src-label="{{ e((string)($srcLabel ?? '')) }}"
+                                                         data-src-napomena="{{ e((string)($srcNapomena ?? '')) }}"
+                                                    >
                                                     </div>
                                                 @endif
                                             </div>
@@ -331,6 +375,49 @@
                                 @endforeach
                             </tbody>
                         </table>
+                    </div>
+                    
+                    <!-- Odstupanje Modal -->
+                    <div class="modal fade" id="odstupanjeModal" tabindex="-1" aria-hidden="true">
+                        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+                            <div class="modal-content">
+                                <div class="modal-header">
+                                    <h5 class="modal-title">Odstupanje (Dinamika)</h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                </div>
+                                <div class="modal-body">
+                                    <div class="mb-2">
+                                        <div class="text-muted small">Plan stavka</div>
+                                        <div class="fw-semibold" id="odst_plan_naziv">—</div>
+                                    </div>
+                                    <div class="row g-2 mb-3">
+                                        <div class="col-md-4">
+                                            <div class="text-muted small">Odstupanje početka</div>
+                                            <div class="fw-semibold" id="odst_poc">—</div>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <div class="text-muted small">Odstupanje kraja</div>
+                                            <div class="fw-semibold" id="odst_kraj">—</div>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <div class="text-muted small">Verzija dinamike</div>
+                                            <div class="fw-semibold" id="odst_ver">—</div>
+                                        </div>
+                                    </div>
+                                    <div class="mb-3">
+                                        <div class="text-muted small">Label</div>
+                                        <div class="fw-semibold" id="odst_label">—</div>
+                                    </div>
+                                    <div class="mb-0">
+                                        <div class="text-muted small">Napomena (iz verzije gde je pomeren datum / STOP)</div>
+                                        <div class="border rounded p-2 bg-light" style="white-space: pre-wrap;" id="odst_napomena">—</div>
+                                    </div>
+                                </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
                     <!-- Ukupno pre prikaza po mesecima -->
@@ -717,6 +804,26 @@
         var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
         var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
             return new bootstrap.Tooltip(tooltipTriggerEl);
+        });
+
+        // Odstupanje modal fill
+        function setText(id, v) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.textContent = (v === null || v === undefined || String(v).trim() === '') ? '—' : String(v);
+        }
+
+        document.querySelectorAll('.js-odstupanje-open').forEach(function (el) {
+            el.addEventListener('click', function () {
+                setText('odst_plan_naziv', this.getAttribute('data-plan-naziv'));
+                const op = this.getAttribute('data-odstupanje-poc');
+                const ok = this.getAttribute('data-odstupanje-kraj');
+                setText('odst_poc', (op !== null && op !== '' ? ((Number(op) > 0 ? '+' : '') + op + 'd') : '—'));
+                setText('odst_kraj', (ok !== null && ok !== '' ? ((Number(ok) > 0 ? '+' : '') + ok + 'd') : '—'));
+                setText('odst_ver', this.getAttribute('data-src-ver'));
+                setText('odst_label', this.getAttribute('data-src-label'));
+                setText('odst_napomena', this.getAttribute('data-src-napomena'));
+            });
         });
     });
 </script>
