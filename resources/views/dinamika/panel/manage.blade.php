@@ -281,9 +281,28 @@
                             <td>{{ $stavka->realni_pocetak ? \Carbon\Carbon::parse($stavka->realni_pocetak)->format('d.m.Y') : '-' }}</td>
                             <td>{{ $stavka->realni_kraj ? \Carbon\Carbon::parse($stavka->realni_kraj)->format('d.m.Y') : '-' }}</td>
                             <td>
+                                @php
+                                    $planStart = $stavka->pocetak_ir ? \Carbon\Carbon::parse($stavka->pocetak_ir) : null;
+                                    $planEnd = $stavka->kraj_ir ? \Carbon\Carbon::parse($stavka->kraj_ir) : null;
+                                    $realStart = $stavka->realni_pocetak ? \Carbon\Carbon::parse($stavka->realni_pocetak) : null;
+                                    $realEnd = $stavka->realni_kraj ? \Carbon\Carbon::parse($stavka->realni_kraj) : null;
+
+                                    $startDelayDays = ($planStart && $realStart && $realStart->gt($planStart))
+                                        ? $planStart->diffInDays($realStart)
+                                        : null;
+                                    $endDelayDays = ($planEnd && $realEnd && $realEnd->gt($planEnd))
+                                        ? $planEnd->diffInDays($realEnd)
+                                        : null;
+                                @endphp
                                 <span class="badge bg-{{ $stavka->status_aktivnosti === 'zavrseno' ? 'success' : ($stavka->status_aktivnosti === 'u_toku' ? 'warning' : 'secondary') }}">
                                     {{ $stavka->status_aktivnosti ?? 'planirano' }}
                                 </span>
+                                @if($startDelayDays !== null && $startDelayDays > 0)
+                                    <span class="badge bg-danger ms-1">Kasni start +{{ (int) $startDelayDays }}d</span>
+                                @endif
+                                @if($endDelayDays !== null && $endDelayDays > 0)
+                                    <span class="badge bg-danger ms-1">Kasni kraj +{{ (int) $endDelayDays }}d</span>
+                                @endif
                                 @if(($stavka->label ?? '') === 'kriticna')
                                     <span class="badge bg-danger ms-1">Kritična</span>
                                 @elseif(($stavka->label ?? '') === 'stop')
