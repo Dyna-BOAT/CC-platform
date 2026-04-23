@@ -203,8 +203,14 @@
                 <td>{{ $s->investitor?->naziv ?? 'N/A' }}</td>
                 <td>{{ $s->procenat_izvedenih_radova ? $s->procenat_izvedenih_radova . '%' : 'N/A' }}</td>
                 <td>{{ $s->datum_naplate?->format('d.m.Y') ?? 'N/A' }}</td>
-                <td>{{ $s->valuta ?? 'RSD' }}</td>
-                <td>{{ $s->vrednost ? number_format($s->vrednost, 2, ',', '.') : 'N/A' }}</td>
+                <td>{{ $s->valuta ?: 'RSD' }}</td>
+                <td>
+                    @if($s->vrednost !== null)
+                        {{ number_format((float)$s->vrednost, 2, ',', '.') }}
+                    @else
+                        N/A
+                    @endif
+                </td>
                 <td>
                     {{ $s->grupaRadova?->naziv ?? '' }}
                     / {{ $s->vrstaRadova?->naziv ?? '' }}
@@ -235,7 +241,7 @@
             </tr>
             @empty
             <tr>
-                <td colspan="10" class="text-center text-muted">Nema situacija</td>
+                <td colspan="12" class="text-center text-muted">Nema situacija</td>
             </tr>
             @endforelse
         </tbody>
