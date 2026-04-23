@@ -1541,11 +1541,11 @@ class PlanUgovaranjaController extends Controller
                 ];
             }
 
-            // Label source: najnovija potvrđena dinamika sa labelom (kriticna/stop),
-            // nezavisno od odstupanja, da bismo je prikazali na ganttu.
+            // Label source: najnovija dinamika sa labelom (kriticna/stop) za ovu PU stavku.
+            // Preferiraj confirmed, ali ako ne postoji, uzmi najnoviju (npr. draft).
             $labelSrc = \App\Models\DinamikaIzvodjenja::where('plan_ugovaranja_id', $item->id)
-                ->where('status_verzije', 'confirmed')
                 ->whereNotNull('label')
+                ->orderByRaw("CASE WHEN status_verzije = 'confirmed' THEN 0 ELSE 1 END")
                 ->orderBy('verzija_br', 'desc')
                 ->first();
             $item->label_source = null;
