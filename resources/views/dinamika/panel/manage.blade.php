@@ -436,34 +436,31 @@
                                     </div>
 
                                     <div class="col-12 col-md-6">
-                                        <label for="{{ $stavka_id }}grupa_radova_id" class="form-label small mb-1">Grupa radova <span class="text-danger">*</span></label>
-                                        <input type="text" class="form-control form-control-sm"
-                                            id="{{ $stavka_id }}grupa_radova_id" name="grupa_radova_id" readonly
-                                            value="{{ $stavka->grupaRadova ? $stavka->grupaRadova->sifra . ' - ' . $stavka->grupaRadova->naziv : '' }}">
+                                        <label class="form-label small mb-1">Grupa radova <span class="text-danger">*</span></label>
+                                        <input type="hidden" id="{{ $stavka_id }}grupa_radova_id" name="grupa_radova_id" value="{{ $stavka->grupa_radova_id }}">
+                                        <input type="text" class="form-control form-control-sm" readonly
+                                            value="{{ $stavka->grupaRadova ? ($stavka->grupaRadova->sifra . ' - ' . $stavka->grupaRadova->naziv) : '' }}">
                                     </div>
 
                                     <div class="col-12 col-md-6">
-                                        <label for="{{ $stavka_id }}vrsta_radova_id" class="form-label small mb-1">Vrsta radova <span class="text-danger">*</span></label>
-                                        <input type="text" class="form-control form-control-sm"
-                                            id="{{ $stavka_id }}vrsta_radova_id" name="vrsta_radova_id" readonly
-                                            value="{{ $stavka->vrstaRadova ? $stavka->vrstaRadova->sifra . ' - ' . $stavka->vrstaRadova->naziv : '' }}">    
+                                        <label class="form-label small mb-1">Vrsta radova <span class="text-danger">*</span></label>
+                                        <input type="hidden" id="{{ $stavka_id }}vrsta_radova_id" name="vrsta_radova_id" value="{{ $stavka->vrsta_radova_id }}">
+                                        <input type="text" class="form-control form-control-sm" readonly
+                                            value="{{ $stavka->vrstaRadova ? ($stavka->vrstaRadova->sifra . ' - ' . $stavka->vrstaRadova->naziv) : '' }}">
                                     </div>
 
                                     <div class="col-12 col-md-6">
-                                        <label for="{{ $stavka_id }}pozicija_radova_id" class="form-label small mb-1">Pozicija radova</label>
-                                        <input type="text" class="form-control form-control-sm"
-                                            id="{{ $stavka_id }}pozicija_radova_id" name="pozicija_radova_id" readonly
-                                            value="{{ $stavka->pozicijaRadova ? $stavka->pozicijaRadova->sifra . ' - ' . $stavka->pozicijaRadova->naziv : '' }}">
+                                        <label class="form-label small mb-1">Pozicija radova</label>
+                                        <input type="hidden" id="{{ $stavka_id }}pozicija_radova_id" name="pozicija_radova_id" value="{{ $stavka->pozicija_radova_id }}">
+                                        <input type="text" class="form-control form-control-sm" readonly
+                                            value="{{ $stavka->pozicijaRadova ? ($stavka->pozicijaRadova->sifra . ' - ' . $stavka->pozicijaRadova->naziv) : '' }}">
                                     </div>
 
                                     <div class="col-12 col-md-6">
-                                        <label for="{{ $stavka_id }}podpozicija_radova_id" class="form-label small mb-1">Podpozicija radova</label>
-                                            <select class="form-select form-select-sm" id="{{ $stavka_id }}podpozicija_radova_id" name="podpozicija_radova_id" readonly>
-                                                <option value="">Izaberi podpoziciju...</option>
-                                                @foreach($podpozicije as $podpozicija)
-                                                <option value="{{ $podpozicija->id }}">{{ $podpozicija->sifra }} - {{ $podpozicija->naziv }}</option>
-                                                @endforeach
-                                            </select>
+                                        <label class="form-label small mb-1">Podpozicija radova</label>
+                                        <input type="hidden" id="{{ $stavka_id }}podpozicija_radova_id" name="podpozicija_radova_id" value="{{ $stavka->podpozicija_radova_id }}">
+                                        <input type="text" class="form-control form-control-sm" readonly
+                                            value="{{ $stavka->podpozicijaRadova ? ($stavka->podpozicijaRadova->sifra . ' - ' . $stavka->podpozicijaRadova->naziv) : '' }}">
                                     </div>
 
                                     {{-- Datumi odmah ispod kategorija (bolje za pregled i mobilni) --}}
