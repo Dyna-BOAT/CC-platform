@@ -65,8 +65,8 @@
                 </div>
 
                 <div class="col-md-2">
-                    <label class="form-label mb-1"><small>BAR</small></label>
-                    <input type="text" name="bar" class="form-control" placeholder="BAR / broj">
+                    <label class="form-label mb-1"><small>Broj računa</small></label>
+                    <input type="text" name="bar" class="form-control" placeholder="Broj računa">
                 </div>
 
                 <div class="col-md-2">
@@ -292,7 +292,7 @@
                         </div>
 
                         <div class="col-md-3">
-                            <label class="form-label"><small>Broj situacije (BAR)</small></label>
+                            <label class="form-label"><small>Broj računa</small></label>
                             <input type="text" id="invoice_bar" name="bar" class="form-control" readonly>
                         </div>
 
