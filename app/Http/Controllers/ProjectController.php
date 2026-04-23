@@ -167,7 +167,11 @@ class ProjectController extends Controller
     {
         $positions = DB::table('position_on_projects')->get();
         $roles = Role::all();
-        $communicationPlan = CommunicationPlan::where('project_id', $project->id)->get();
+        $communicationPlan = CommunicationPlan::where('project_id', $project->id)
+            ->orderBy('inactive')
+            ->orderBy('company_name')
+            ->orderBy('name')
+            ->get();
 
         return view('projects.communication.plan', compact('project', 'positions', 'roles', 'communicationPlan'));
     }
@@ -549,7 +553,35 @@ class ProjectController extends Controller
 
         $ganttAutofill = $this->buildMesecnoPracenjeAutofillFromGantt($project, $year, $month);
 
-        return view('projects.mesecno-pracenje', compact('project', 'entry', 'entries', 'year', 'month', 'ganttAutofill'));
+        $monthStart = \Carbon\Carbon::create($year, $month, 1)->startOfMonth()->startOfDay();
+        $monthEnd = $monthStart->copy()->endOfMonth()->endOfDay();
+
+        // Tim na projektu: ko je došao / otišao u izabranom mesecu (na osnovu communication_plans)
+        $teamArrived = CommunicationPlan::query()
+            ->where('project_id', $project->id)
+            ->whereBetween('created_at', [$monthStart, $monthEnd])
+            ->orderBy('company_name')
+            ->orderBy('name')
+            ->get(['id', 'company_name', 'contributor_role', 'position', 'name', 'email', 'phone', 'inactive', 'created_at', 'updated_at']);
+
+        $teamLeft = CommunicationPlan::query()
+            ->where('project_id', $project->id)
+            ->where('inactive', true)
+            ->whereBetween('updated_at', [$monthStart, $monthEnd])
+            ->orderBy('company_name')
+            ->orderBy('name')
+            ->get(['id', 'company_name', 'contributor_role', 'position', 'name', 'email', 'phone', 'inactive', 'created_at', 'updated_at']);
+
+        return view('projects.mesecno-pracenje', compact(
+            'project',
+            'entry',
+            'entries',
+            'year',
+            'month',
+            'ganttAutofill',
+            'teamArrived',
+            'teamLeft'
+        ));
     }
 
     private function buildMesecnoPracenjeAutofillFromGantt(Project $project, int $year, int $month): array

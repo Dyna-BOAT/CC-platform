@@ -42,15 +42,19 @@
                             <th>Email <input type="email" name="email" value="" class="form-control" /> </th>
                             <th>Telefon <input type="text" name="phone" value="" class="form-control" /></th>
                             <input type="text" name="project_id" value="{{ $project->id }}" hidden />
+                            <th>Status</th>
                             <th><input type="submit" name="submit" class="btn btn-secondary mt-4 mb-3" value="Sačuvaj"></th>
                         </tr>
                     </form>
                     @else
                     <tr>
+                        <th>Firma</th>
+                        <th>Uloga</th>
                         <th>Pozicija na projektu</th>
                         <th>Ime i Prezime</th>
                         <th>Email </th>
                         <th>Telefon</th>
+                        <th>Status</th>
                     </tr>
                     @endif
                 </thead>
@@ -63,6 +67,13 @@
                         <td>{{ $plan->name }}</td>
                         <td>{{ $plan->email }}</td>
                         <td>{{ $plan->phone }}</td>
+                        <td>
+                            @if($plan->inactive)
+                                <span class="badge text-bg-secondary">Nije više na projektu</span>
+                            @else
+                                <span class="badge text-bg-success">Aktivan</span>
+                            @endif
+                        </td>
                         {{-- Actions (Edit / Delete) --}}
                         <td>
                             @if(auth()->user()->hasAnyRole(['admin','superadmin', 'Koordinator projekta']))
@@ -116,6 +127,12 @@
                                             <label class="form-label">Telefon</label>
                                             <input name="phone" class="form-control" value="{{ $plan->phone }}">
                                         </div>
+                                        <div class="form-check mt-3">
+                                            <input class="form-check-input" type="checkbox" name="inactive" value="1" id="inactive-{{ $plan->id }}" @checked((bool) $plan->inactive)>
+                                            <label class="form-check-label" for="inactive-{{ $plan->id }}">
+                                                Nije više na projektu
+                                            </label>
+                                        </div>
                                     </div>
                                     <div class="modal-footer">
                                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
@@ -167,6 +184,12 @@
                                                     tr.children[3].textContent = data.communicationPlan.name || '';
                                                     tr.children[4].textContent = data.communicationPlan.email || '';
                                                     tr.children[5].textContent = data.communicationPlan.phone || '';
+                                                    const statusCell = tr.children[6];
+                                                    if (statusCell) {
+                                                        statusCell.innerHTML = (data.communicationPlan.inactive)
+                                                            ? '<span class="badge text-bg-secondary">Nije više na projektu</span>'
+                                                            : '<span class="badge text-bg-success">Aktivan</span>';
+                                                    }
                                                 }
                                             }
                                         }

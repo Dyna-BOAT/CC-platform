@@ -82,8 +82,10 @@ class CommunicationPlanController extends Controller
             'name' => 'nullable|string|max:255',
             'phone' => 'nullable|string|max:50',
             'email' => 'nullable|email|max:255',
+            'inactive' => 'nullable|boolean',
         ]);
 
+        $data['inactive'] = (bool) ($data['inactive'] ?? false);
         $communicationPlan->update($data);
 
         if ($request->ajax()) return response()->json(['success' => true, 'communicationPlan' => $communicationPlan]);

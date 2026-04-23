@@ -12,6 +12,7 @@ class CommunicationPlan extends Model
         'project_id',
         'tender_id',
         'user_id',
+        'inactive',
         'company_name',
         'contributor_role',
         'position',

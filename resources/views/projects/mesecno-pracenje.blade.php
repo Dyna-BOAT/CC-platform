@@ -88,6 +88,50 @@
                                     <td style="width:35%" class="fw-semibold text-muted">Tim na projektu – UNETI STRUKTURU PROJEKTA</td>
                                     <td>
                                         <textarea name="tim_struktura" class="form-control form-control-sm" rows="3">{{ old('tim_struktura', $entry->tim_struktura ?? '') }}</textarea>
+                                        <div class="mt-2">
+                                            <div class="small text-muted mb-1">
+                                                Pregled za {{ str_pad((string)($month ?? ''), 2, '0', STR_PAD_LEFT) }}/{{ $year ?? '' }} (automatski iz matrice komunikacije):
+                                            </div>
+                                            <div class="row g-2">
+                                                <div class="col-12 col-md-6">
+                                                    <div class="border rounded p-2 bg-light">
+                                                        <div class="fw-semibold small mb-1">Došli na projekat ({{ count($teamArrived ?? []) }})</div>
+                                                        @if(!empty($teamArrived) && count($teamArrived) > 0)
+                                                            <ul class="mb-0 ps-3 small">
+                                                                @foreach($teamArrived as $p)
+                                                                    <li>
+                                                                        <span class="fw-semibold">{{ $p->name }}</span>
+                                                                        <span class="text-muted">— {{ $p->position ?: 'bez pozicije' }}</span>
+                                                                    </li>
+                                                                @endforeach
+                                                            </ul>
+                                                        @else
+                                                            <div class="text-muted small">Nema promena.</div>
+                                                        @endif
+                                                    </div>
+                                                </div>
+                                                <div class="col-12 col-md-6">
+                                                    <div class="border rounded p-2 bg-light">
+                                                        <div class="fw-semibold small mb-1">Otišli sa projekta ({{ count($teamLeft ?? []) }})</div>
+                                                        @if(!empty($teamLeft) && count($teamLeft) > 0)
+                                                            <ul class="mb-0 ps-3 small">
+                                                                @foreach($teamLeft as $p)
+                                                                    <li>
+                                                                        <span class="fw-semibold">{{ $p->name }}</span>
+                                                                        <span class="text-muted">— {{ $p->position ?: 'bez pozicije' }}</span>
+                                                                    </li>
+                                                                @endforeach
+                                                            </ul>
+                                                        @else
+                                                            <div class="text-muted small">Nema promena.</div>
+                                                        @endif
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="small text-muted mt-1">
+                                                Napomena: „Otišli“ se računa kada je u matrici čekirano <em>Nije više na projektu</em> (promena u tom mesecu).
+                                            </div>
+                                        </div>
                                     </td>
                                 </tr>
 
