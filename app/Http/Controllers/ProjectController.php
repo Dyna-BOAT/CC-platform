@@ -21,6 +21,7 @@ use Google\Service\Drive\DriveFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use App\Models\ProjectLicnaKarta;
+use App\Models\ProjectMesecnoPracenje;
 use Throwable;
 
 class ProjectController extends Controller
@@ -527,7 +528,69 @@ class ProjectController extends Controller
             abort(403, "Nemate dozvolu za mesečno praćenje projekta.");
         }
 
-        return view('projects.mesecno-pracenje', compact('project'));
+        $year = (int) request()->query('year', (int) now()->format('Y'));
+        $month = (int) request()->query('month', (int) now()->format('n'));
+        $month = max(1, min(12, $month));
+
+        $entry = ProjectMesecnoPracenje::where('project_id', $project->id)
+            ->where('year', $year)
+            ->where('month', $month)
+            ->first();
+
+        $entries = ProjectMesecnoPracenje::where('project_id', $project->id)
+            ->orderBy('year', 'desc')
+            ->orderBy('month', 'desc')
+            ->get(['id', 'year', 'month', 'updated_at', 'updated_by']);
+
+        return view('projects.mesecno-pracenje', compact('project', 'entry', 'entries', 'year', 'month'));
+    }
+
+    public function saveMesecnoPracenje(Request $request, Project $project)
+    {
+        if (!Auth::check()) {
+            abort(403, "Nemate pristup ovom projektu.");
+        }
+        if (!auth()->user()?->hasAnyRole(['Pravnik', 'Direktor', 'admin', 'superadmin'])) {
+            abort(403, "Nemate dozvolu za mesečno praćenje projekta.");
+        }
+
+        $validated = $request->validate([
+            'year' => 'required|integer|min:2000|max:2100',
+            'month' => 'required|integer|min:1|max:12',
+            'tim_struktura' => 'nullable|string|max:20000',
+            'datum_pocetka_radova' => 'nullable|date',
+            'medjurokovi' => 'nullable|string|max:20000',
+            'kasnjenje_dana' => 'nullable|integer',
+            'kriticne_pozicije' => 'nullable|string|max:20000',
+            'plan_realizacija_i_troskova' => 'nullable|string|max:20000',
+            'cash_flow_planirana' => 'nullable|string|max:20000',
+            'cash_flow_ostvarena' => 'nullable|string|max:20000',
+            'b_dinamika_korekcija_tehnologije' => 'nullable|string|max:20000',
+            'b_dinamika_izmena_materijalizacije' => 'nullable|string|max:20000',
+            'b_dinamika_broj_izvrsilaca_pozicija' => 'nullable|string|max:20000',
+            'b_dinamika_broj_izvrsilaca' => 'nullable|integer',
+            'c_poslovni_korekcija_tehnologije' => 'nullable|string|max:20000',
+            'c_poslovni_izmena_materijalizacije' => 'nullable|string|max:20000',
+            'c_poslovni_prevremeno_ugovaranje' => 'nullable|string|max:20000',
+            'period_od' => 'nullable|date',
+            'period_do' => 'nullable|date',
+            'd_bzo_pracenje' => 'nullable|string|max:20000',
+            'd_kvalitet_vrsta_broj_smernice' => 'nullable|string|max:20000',
+            'd_dinamika_status_kriticne' => 'nullable|string|max:20000',
+            'e_note' => 'nullable|string|max:20000',
+        ]);
+
+        $year = (int) $validated['year'];
+        $month = (int) $validated['month'];
+
+        ProjectMesecnoPracenje::updateOrCreate(
+            ['project_id' => $project->id, 'year' => $year, 'month' => $month],
+            array_merge($validated, ['updated_by' => auth()->id()])
+        );
+
+        return redirect()
+            ->route('projects.mesecno-pracenje', [$project, 'year' => $year, 'month' => $month])
+            ->with('success', 'Mesečno praćenje je sačuvano.');
     }
 
     public function show(Project $project)

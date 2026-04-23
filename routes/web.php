@@ -402,6 +402,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/projects/{project}/mesecno-pracenje', [ProjectController::class, 'mesecnoPracenje'])
         ->name('projects.mesecno-pracenje')
         ->middleware('role:Pravnik|Direktor|admin|superadmin');
+    Route::put('/projects/{project}/mesecno-pracenje', [ProjectController::class, 'saveMesecnoPracenje'])
+        ->name('projects.mesecno-pracenje.save')
+        ->middleware('role:Pravnik|Direktor|admin|superadmin');
     // Route::get('/projects/{project}', [ProjectController::class, 'show'])->name('projects.show');
 
     // Route::get('/projects/{project}/root', [ProjectController::class, 'rootFolders'])
