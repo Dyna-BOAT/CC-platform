@@ -22,6 +22,11 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use App\Models\ProjectLicnaKarta;
 use App\Models\ProjectMesecnoPracenje;
+use App\Models\PlanUgovaranja;
+use App\Models\DinamikaIzvodjenja;
+use App\Models\SituacijaUlazna;
+use App\Models\SituacijaIzlazna;
+use App\Models\UgovorPodizvodjac;
 use Throwable;
 
 class ProjectController extends Controller
@@ -542,7 +547,161 @@ class ProjectController extends Controller
             ->orderBy('month', 'desc')
             ->get(['id', 'year', 'month', 'updated_at', 'updated_by']);
 
-        return view('projects.mesecno-pracenje', compact('project', 'entry', 'entries', 'year', 'month'));
+        $ganttAutofill = $this->buildMesecnoPracenjeAutofillFromGantt($project, $year, $month);
+
+        return view('projects.mesecno-pracenje', compact('project', 'entry', 'entries', 'year', 'month', 'ganttAutofill'));
+    }
+
+    private function buildMesecnoPracenjeAutofillFromGantt(Project $project, int $year, int $month): array
+    {
+        $monthStart = \Carbon\Carbon::create($year, $month, 1)->startOfMonth()->startOfDay();
+        $monthEnd = $monthStart->copy()->endOfMonth()->startOfDay();
+
+        $planItems = PlanUgovaranja::query()
+            ->where('project_id', $project->id)
+            ->whereNotNull('pocetak_ir')
+            ->whereNotNull('kraj_ir')
+            ->get(['id', 'grupa_radova_id', 'pocetak_ir', 'kraj_ir', 'vrednost_radova', 'status']);
+
+        $totalPlanDays = 0;
+        foreach ($planItems as $it) {
+            try {
+                $p0 = \Carbon\Carbon::parse($it->pocetak_ir)->startOfDay();
+                $p1 = \Carbon\Carbon::parse($it->kraj_ir)->startOfDay();
+                if ($p1->lt($p0)) continue;
+                $totalPlanDays += $p0->diffInDays($p1) + 1;
+            } catch (\Throwable $e) {
+                continue;
+            }
+        }
+
+        $planDaysInMonth = 0;
+        $realDaysInMonth = 0;
+        $puValuePlanMonth = 0.0;
+
+        foreach ($planItems as $it) {
+            try {
+                $p0 = \Carbon\Carbon::parse($it->pocetak_ir)->startOfDay();
+                $p1 = \Carbon\Carbon::parse($it->kraj_ir)->startOfDay();
+                if ($p1->lt($p0)) continue;
+                $itemPlanDays = $p0->diffInDays($p1) + 1;
+
+                $ov0 = $p0->max($monthStart);
+                $ov1 = $p1->min($monthEnd);
+                $planOverlap = $ov1->lt($ov0) ? 0 : ($ov0->diffInDays($ov1) + 1);
+                $planDaysInMonth += $planOverlap;
+
+                $planValue = (float) ($it->vrednost_radova ?? 0);
+                if ($planValue > 0 && $itemPlanDays > 0 && $planOverlap > 0) {
+                    $puValuePlanMonth += $planValue * ($planOverlap / $itemPlanDays);
+                }
+
+                // real range per item: prefer confirmed real dates; else if Zavrseno -> plan; else plan to min(today, plan end)
+                $r0 = null; $r1 = null;
+                $rv = DinamikaIzvodjenja::where('plan_ugovaranja_id', $it->id)
+                    ->where('status_verzije', 'confirmed')
+                    ->whereNotNull('realni_pocetak')
+                    ->whereNotNull('realni_kraj')
+                    ->orderBy('verzija_br', 'desc')
+                    ->first(['realni_pocetak', 'realni_kraj']);
+                if ($rv) {
+                    $r0 = \Carbon\Carbon::parse($rv->realni_pocetak)->startOfDay();
+                    $r1 = \Carbon\Carbon::parse($rv->realni_kraj)->startOfDay();
+                } else {
+                    $st = mb_strtolower(trim((string) ($it->status ?? '')));
+                    if ($st === 'zavrseno') {
+                        $r0 = $p0->copy();
+                        $r1 = $p1->copy();
+                    } else {
+                        $now = now()->startOfDay();
+                        $r0 = $p0->copy();
+                        $r1 = $p1->copy()->min($now);
+                    }
+                }
+
+                if ($r0 && $r1 && !$r1->lt($r0)) {
+                    $rov0 = $r0->max($monthStart);
+                    $rov1 = $r1->min($monthEnd);
+                    $realOverlap = $rov1->lt($rov0) ? 0 : ($rov0->diffInDays($rov1) + 1);
+                    $realDaysInMonth += $realOverlap;
+                }
+            } catch (\Throwable $e) {
+                continue;
+            }
+        }
+
+        $planPercent = $totalPlanDays > 0 ? round(($planDaysInMonth / $totalPlanDays) * 100, 1) : 0.0;
+        $realPercent = $totalPlanDays > 0 ? round(($realDaysInMonth / $totalPlanDays) * 100, 1) : 0.0;
+
+        // Naplaceno / Isplaceno / Avans (isto kao u Ganttu)
+        $naplaceno = 0.0;
+        $isplaceno = 0.0;
+        $avans = 0.0;
+
+        $bucketMonthKey = sprintf('%04d-%02d', $year, $month);
+        try {
+            $izlazne = SituacijaIzlazna::where('project_id', $project->id)->get(['datum', 'datum_izdavanja', 'datum_naplate', 'vrednost']);
+            foreach ($izlazne as $r) {
+                $d = $r->datum_naplate ?? $r->datum_izdavanja ?? $r->datum;
+                if (!$d) continue;
+                $k = \Carbon\Carbon::parse($d)->format('Y-m');
+                if ($k === $bucketMonthKey) $naplaceno += (float) ($r->vrednost ?? 0);
+            }
+        } catch (\Throwable $e) {}
+
+        try {
+            $ulazne = SituacijaUlazna::where('project_id', $project->id)->get(['datum', 'datum_izdavanja', 'datum_naplate', 'vrednost']);
+            foreach ($ulazne as $r) {
+                $d = $r->datum_naplate ?? $r->datum_izdavanja ?? $r->datum;
+                if (!$d) continue;
+                $k = \Carbon\Carbon::parse($d)->format('Y-m');
+                if ($k === $bucketMonthKey) $isplaceno += (float) ($r->vrednost ?? 0);
+            }
+        } catch (\Throwable $e) {}
+
+        try {
+            $planIds = $planItems->pluck('id')->all();
+            if (!empty($planIds)) {
+                $ugovori = UgovorPodizvodjac::query()
+                    ->where('avans', true)
+                    ->whereIn('plan_ugovaranja_id', $planIds)
+                    ->get(['avans_iznos', 'pocetak', 'plan_ugovaranja_id']);
+                foreach ($ugovori as $u) {
+                    $d = $u->pocetak ?: ($planItems->firstWhere('id', $u->plan_ugovaranja_id)?->pocetak_ir);
+                    if (!$d) continue;
+                    $k = \Carbon\Carbon::parse($d)->format('Y-m');
+                    if ($k === $bucketMonthKey) $avans += (float) ($u->avans_iznos ?? 0);
+                }
+            }
+        } catch (\Throwable $e) {}
+
+        // Kritične pozicije: grupe koje imaju label stop/kriticna (prefer confirmed)
+        $kriticne = [];
+        try {
+            $grouped = $planItems->groupBy('grupa_radova_id');
+            foreach ($grouped as $grupaId => $itemsInGroup) {
+                if (!$grupaId) continue;
+                $ids = $itemsInGroup->pluck('id')->all();
+                $ls = DinamikaIzvodjenja::whereIn('plan_ugovaranja_id', $ids)
+                    ->whereNotNull('label')
+                    ->orderByRaw("CASE WHEN status_verzije = 'confirmed' THEN 0 ELSE 1 END")
+                    ->orderBy('verzija_br', 'desc')
+                    ->first(['label']);
+                if ($ls && in_array($ls->label, ['kriticna', 'stop'], true)) {
+                    $kriticne[] = "Grupa #{$grupaId}: " . strtoupper((string) $ls->label);
+                }
+            }
+        } catch (\Throwable $e) {}
+
+        return [
+            'plan_percent' => $planPercent,
+            'real_percent' => $realPercent,
+            'pu_value_plan' => round($puValuePlanMonth, 2),
+            'naplaceno' => round($naplaceno, 2),
+            'isplaceno' => round($isplaceno, 2),
+            'avans' => round($avans, 2),
+            'kriticne_pozicije' => $kriticne,
+        ];
     }
 
     public function saveMesecnoPracenje(Request $request, Project $project)

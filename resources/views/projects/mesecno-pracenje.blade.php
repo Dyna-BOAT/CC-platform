@@ -65,6 +65,9 @@
         </div>
 
         <div class="col-12 col-lg-8">
+            <script>
+                window.__ganttAutofill = @json($ganttAutofill ?? []);
+            </script>
             <form method="POST" action="{{ route('projects.mesecno-pracenje.save', $project) }}">
                 @csrf
                 @method('PUT')
@@ -90,6 +93,25 @@
 
                                 <tr class="table-info">
                                     <td colspan="2" class="fw-bold">2.A Korektivne mere projekta (mesečni unos)</td>
+                                </tr>
+                                <tr>
+                                    <td class="fw-semibold text-muted">Preuzmi iz Gantt dijagrama</td>
+                                    <td>
+                                        <div class="d-flex flex-wrap align-items-center gap-2">
+                                            <button type="button" class="btn btn-outline-primary btn-sm" id="btnFillFromGantt">Popuni iz Gantt-a</button>
+                                            <span class="small text-muted">
+                                                Predlog: PU={{ number_format((float)($ganttAutofill['pu_value_plan'] ?? 0), 0, ',', '.') }},
+                                                plan={{ number_format((float)($ganttAutofill['plan_percent'] ?? 0), 1, ',', '.') }}%,
+                                                real={{ number_format((float)($ganttAutofill['real_percent'] ?? 0), 1, ',', '.') }}%,
+                                                Napl={{ number_format((float)($ganttAutofill['naplaceno'] ?? 0), 0, ',', '.') }},
+                                                Ispl={{ number_format((float)($ganttAutofill['isplaceno'] ?? 0), 0, ',', '.') }},
+                                                Avans={{ number_format((float)($ganttAutofill['avans'] ?? 0), 0, ',', '.') }}
+                                            </span>
+                                        </div>
+                                        <div class="small text-muted mt-1">
+                                            Popunjava polja <strong>Kašnjenje</strong>, <strong>Kritične pozicije</strong>, <strong>Plan realizacija i troškova</strong> i <strong>Cash-flow</strong> za izabrani mesec. Ručni unos možeš posle da dopuniš.
+                                        </div>
+                                    </td>
                                 </tr>
                                 <tr>
                                     <td class="fw-semibold text-muted">Datum početka radova (zapisnik o primopredaji gradilišta)</td>
@@ -233,4 +255,51 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const btn = document.getElementById('btnFillFromGantt');
+    if (!btn) return;
+    btn.addEventListener('click', function () {
+        const a = window.__ganttAutofill || {};
+
+        const kasnjenje = document.querySelector('input[name="kasnjenje_dana"]');
+        const kriticne = document.querySelector('textarea[name="kriticne_pozicije"]');
+        const planRT = document.querySelector('textarea[name="plan_realizacija_i_troskova"]');
+        const cfPlan = document.querySelector('textarea[name="cash_flow_planirana"]');
+        const cfReal = document.querySelector('textarea[name="cash_flow_ostvarena"]');
+
+        if (kasnjenje && (kasnjenje.value === '' || kasnjenje.value === null)) {
+            // Kašnjenje: za 1. iteraciju nema pouzdanog dana iz gantta; ostavljamo prazno.
+        }
+
+        if (kriticne) {
+            const lines = (a.kriticne_pozicije || []).map(String);
+            if (kriticne.value.trim() === '' && lines.length) {
+                kriticne.value = lines.join('\n');
+            }
+        }
+
+        if (planRT && planRT.value.trim() === '') {
+            const pu = Number(a.pu_value_plan || 0);
+            const pp = Number(a.plan_percent || 0);
+            const rp = Number(a.real_percent || 0);
+            planRT.value = `Status radova: plan ${pp.toFixed(1)}% / real ${rp.toFixed(1)}% (PU ~ ${Math.round(pu)})`;
+        }
+
+        if (cfPlan && cfPlan.value.trim() === '') {
+            const pu = Number(a.pu_value_plan || 0);
+            const av = Number(a.avans || 0);
+            cfPlan.value = `PU (plan) ~ ${Math.round(pu)}; Plan avansa ~ ${Math.round(av)}`;
+        }
+        if (cfReal && cfReal.value.trim() === '') {
+            const napl = Number(a.naplaceno || 0);
+            const ispl = Number(a.isplaceno || 0);
+            cfReal.value = `Naplaćeno ~ ${Math.round(napl)}; Isplaćeno ~ ${Math.round(ispl)}`;
+        }
+    });
+});
+</script>
+@endpush
 
