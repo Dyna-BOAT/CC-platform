@@ -7,13 +7,17 @@ use App\Models\Project;
 use App\Models\ProjectCommAttachment;
 use App\Models\ProjectCommMailMts;
 use App\Models\ProjectCommMailMs;
+use App\Models\ProjectCommMailObavestenja;
+use App\Models\ProjectCommMailTd;
+use App\Models\ProjectCommMailDopisi;
 use App\Models\ProjectCommMailRfc;
 use App\Models\ProjectCommMailRfi;
 use App\Models\ProjectCommMailTrm;
 use App\Services\MailService;
+use Google\Service\Drive as GoogleServiceDrive;
+use Google\Service\Drive\DriveFile;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class ProjectCommunicationController extends Controller
@@ -56,14 +60,171 @@ class ProjectCommunicationController extends Controller
             ->orderBy('name')
             ->get();
 
+        // Base folders for Drive picking (4.0 Izvođenje)
+        $driveBases = [
+            '4.0 Izvođenje',
+            '4.0 Izvodjenje',
+        ];
+
         // Lists (latest 50 each) + eager attachments
         $rfi = ProjectCommMailRfi::query()->where('project_id', $project->id)->latest()->with('attachments')->limit(50)->get();
         $rfc = ProjectCommMailRfc::query()->where('project_id', $project->id)->latest()->with('attachments')->limit(50)->get();
         $ms  = ProjectCommMailMs::query()->where('project_id', $project->id)->latest()->with('attachments')->limit(50)->get();
         $mts = ProjectCommMailMts::query()->where('project_id', $project->id)->latest()->with('attachments')->limit(50)->get();
         $trm = ProjectCommMailTrm::query()->where('project_id', $project->id)->latest()->with('attachments')->limit(50)->get();
+        $obavestenja = ProjectCommMailObavestenja::query()->where('project_id', $project->id)->latest()->with('attachments')->limit(50)->get();
+        $dopisi = ProjectCommMailDopisi::query()->where('project_id', $project->id)->latest()->with('attachments')->limit(50)->get();
+        $td = ProjectCommMailTd::query()->where('project_id', $project->id)->latest()->with('attachments')->limit(50)->get();
 
-        return view('projects.communication.mail', compact('project', 'matrixPeople', 'rfi', 'rfc', 'ms', 'mts', 'trm'));
+        return view('projects.communication.mail', compact(
+            'project',
+            'matrixPeople',
+            'driveBases',
+            'rfi',
+            'rfc',
+            'ms',
+            'mts',
+            'trm',
+            'obavestenja',
+            'dopisi',
+            'td'
+        ));
+    }
+
+    private function getDriveServiceForProject(Project $project): GoogleServiceDrive
+    {
+        /** @var \App\Http\Controllers\GoogleAuthController $ga */
+        $ga = app()->make(\App\Http\Controllers\GoogleAuthController::class);
+        return $ga->getDriveServiceForProject($project);
+    }
+
+    private function getOrCreateFolderId(GoogleServiceDrive $service, string $path, string $parentId, bool $create): ?string
+    {
+        $parts = array_filter(explode('/', trim($path, '/')), fn ($s) => strlen(trim($s)) > 0);
+        $currentParent = $parentId ?: 'root';
+
+        foreach ($parts as $part) {
+            $query = sprintf(
+                "mimeType='application/vnd.google-apps.folder' and name='%s' and '%s' in parents and trashed=false",
+                addslashes($part),
+                $currentParent
+            );
+            $folders = $service->files->listFiles([
+                'q' => $query,
+                'spaces' => 'drive',
+                'fields' => 'files(id, name)',
+                'pageSize' => 1,
+            ]);
+
+            if (count($folders->files) > 0) {
+                $currentParent = $folders->files[0]->id;
+            } else {
+                if (!$create) return null;
+                $folder = $service->files->create(new DriveFile([
+                    'name' => $part,
+                    'mimeType' => 'application/vnd.google-apps.folder',
+                    'parents' => [$currentParent],
+                ]), ['fields' => 'id']);
+                $currentParent = $folder->id;
+            }
+        }
+
+        return $currentParent;
+    }
+
+    public function driveList(Project $project, Request $request)
+    {
+        if (!Auth::check()) abort(403);
+        if (!$this->userCanAccess($project)) abort(403);
+
+        $path = trim((string) $request->query('path', ''), '/');
+        if ($path === '') return response()->json(['dirs' => [], 'files' => []]);
+
+        $service = $this->getDriveServiceForProject($project);
+        $rootId = $project->google_folder_id ?? 'root';
+        $folderId = $this->getOrCreateFolderId($service, $path, $rootId, false);
+        if (!$folderId) return response()->json(['dirs' => [], 'files' => []]);
+
+        $dirsResp = $service->files->listFiles([
+            'q' => sprintf("mimeType='application/vnd.google-apps.folder' and '%s' in parents and trashed=false", $folderId),
+            'fields' => 'files(id,name)',
+            'pageSize' => 200,
+        ]);
+        $filesResp = $service->files->listFiles([
+            'q' => sprintf("'%s' in parents and trashed=false", $folderId),
+            'fields' => 'files(id,name,webViewLink,mimeType)',
+            'pageSize' => 200,
+        ]);
+
+        $dirs = [];
+        foreach ($dirsResp->getFiles() as $f) $dirs[] = ['id' => $f->id, 'name' => $f->name];
+        $files = [];
+        foreach ($filesResp->getFiles() as $f) {
+            if (($f->mimeType ?? '') === 'application/vnd.google-apps.folder') continue;
+            $files[] = ['id' => $f->id, 'name' => $f->name, 'url' => $f->webViewLink];
+        }
+
+        return response()->json(['dirs' => $dirs, 'files' => $files]);
+    }
+
+    private function listKeyToDriveBaseFolder(string $key): string
+    {
+        return match ($key) {
+            'ms' => '2.0 Komunikacija/2.01 IZLAZ/2.01.02 Podnesci materijala ( MS )',
+            'mts' => '2.0 Komunikacija/2.03 IZLAZ/2.01.03 Metodologija radova ( MTS )',
+            'rfi' => '2.0 Komunikacija/2.04 IZLAZ/2.01.03 Upit za informaciju ( RFI )',
+            'rfc' => '2.0 Komunikacija/2.05 IZLAZ/2.01.03 Upit za informaciju ( RFC )',
+            'trm' => '2.0 Komunikacija/2.06 IZLAZ/2.01.03 Upit za informaciju ( TRM )',
+            'obavestenja' => '2.0 Komunikacija/2.01 IZLAZ/2.01.01 Obaveštenja',
+            'dopisi' => '2.0 Komunikacija/2.01 IZLAZ/2.01.07 Dopisi',
+            'td' => '2.0 Komunikacija/2.01 IZLAZ/2.01.08 Tehnička dokumentacija ( TD )',
+            default => '2.0 Komunikacija',
+        };
+    }
+
+    private function uploadToDrive(Project $project, string $folderPath, \Illuminate\Http\UploadedFile $file): array
+    {
+        $service = $this->getDriveServiceForProject($project);
+        $rootId = $project->google_folder_id ?? 'root';
+        $folderId = $this->getOrCreateFolderId($service, $folderPath, $rootId, true);
+        if (!$folderId) {
+            throw new \RuntimeException('Ne mogu da napravim/pročitam Drive folder: ' . $folderPath);
+        }
+
+        $fileName = $file->getClientOriginalName();
+        $mimeType = $file->getMimeType();
+        $content = file_get_contents($file->getRealPath());
+
+        $fileMetadata = new DriveFile([
+            'name' => $fileName,
+            'parents' => [$folderId],
+        ]);
+
+        $created = $service->files->create($fileMetadata, [
+            'data' => $content,
+            'mimeType' => $mimeType,
+            'uploadType' => 'multipart',
+            'fields' => 'id, webViewLink, name',
+        ]);
+
+        return [
+            'id' => $created->id,
+            'name' => $created->name,
+            'webViewLink' => $created->webViewLink,
+            'folder_id' => $folderId,
+        ];
+    }
+
+    private function computeSeqFor(Project $project, string $listKey): string
+    {
+        $n = match ($listKey) {
+            'obavestenja' => ProjectCommMailObavestenja::where('project_id', $project->id)->count(),
+            'dopisi' => ProjectCommMailDopisi::where('project_id', $project->id)->count(),
+            'td' => ProjectCommMailTd::where('project_id', $project->id)->count(),
+            default => null,
+        };
+        if ($n === null) return '';
+        return str_pad((string)($n + 1), 4, '0', STR_PAD_LEFT);
     }
 
     public function send(Project $project, Request $request)
@@ -82,11 +243,16 @@ class ProjectCommunicationController extends Controller
             'cc_recipients.*' => 'integer|exists:communication_plans,id',
             'subject' => 'required|string|max:255',
             'body' => 'required|string|max:50000',
+            'drive_doc_ids' => 'nullable|array',
+            'drive_doc_ids.*' => 'string|max:128',
             'log_rfi' => 'nullable|boolean',
             'log_rfc' => 'nullable|boolean',
             'log_ms' => 'nullable|boolean',
             'log_mts' => 'nullable|boolean',
             'log_trm' => 'nullable|boolean',
+            'log_obavestenja' => 'nullable|boolean',
+            'log_dopisi' => 'nullable|boolean',
+            'log_td' => 'nullable|boolean',
             'attachments' => 'nullable',
             'attachments.*' => 'file|max:20480',
         ]);
@@ -97,6 +263,9 @@ class ProjectCommunicationController extends Controller
             'ms'  => (bool) ($data['log_ms'] ?? false),
             'mts' => (bool) ($data['log_mts'] ?? false),
             'trm' => (bool) ($data['log_trm'] ?? false),
+            'obavestenja' => (bool) ($data['log_obavestenja'] ?? false),
+            'dopisi' => (bool) ($data['log_dopisi'] ?? false),
+            'td' => (bool) ($data['log_td'] ?? false),
         ];
         if (!in_array(true, $logTargets, true)) {
             // Default: if nothing checked, log into RFI (most common)
@@ -138,11 +307,36 @@ class ProjectCommunicationController extends Controller
 
         $ccEmailsAll = $ccRecipients->pluck('email')->filter()->unique()->values()->all();
 
+        // Picked drive docs (from 4.0 Izvođenje): store as links + append to body
+        $pickedDriveLinks = [];
+        $pickedDocIds = array_values(array_unique(array_filter((array)($data['drive_doc_ids'] ?? []))));
+        if (!empty($pickedDocIds)) {
+            $service = $this->getDriveServiceForProject($project);
+            foreach ($pickedDocIds as $fid) {
+                try {
+                    $f = $service->files->get($fid, ['fields' => 'id,name,webViewLink']);
+                    if ($f && $f->webViewLink) {
+                        $pickedDriveLinks[] = ['id' => $f->id, 'name' => $f->name, 'url' => $f->webViewLink];
+                    }
+                } catch (\Throwable $e) {
+                    // ignore
+                }
+            }
+        }
+
+        $bodyFinal = (string) $data['body'];
+        if (!empty($pickedDriveLinks)) {
+            $bodyFinal .= "\n\nDokumentacija (Drive, 4.0 Izvođenje):\n";
+            foreach ($pickedDriveLinks as $l) {
+                $bodyFinal .= "- {$l['name']}: {$l['url']}\n";
+            }
+        }
+
         foreach ($toRecipients as $p) {
             try {
                 // 1: Send email (1 per recipient)
                 $ccForThisTo = array_values(array_filter($ccEmailsAll, fn ($e) => $e !== $p->email));
-                $mailService->sendUpit($sender, $p->email, $data['subject'], $data['body'], $attachments, $ccForThisTo);
+                $mailService->sendUpit($sender, $p->email, $data['subject'], $bodyFinal, $attachments, $ccForThisTo);
                 $sent++;
 
                 // 2: Persist to selected lists
@@ -153,7 +347,7 @@ class ProjectCommunicationController extends Controller
                     'to_name' => $p->name,
                     'to_position' => $p->position,
                     'subject' => $data['subject'],
-                    'body' => $data['body'],
+                    'body' => $bodyFinal,
                     'meta' => [
                         'communication_plan_id' => $p->id,
                         'company_name' => $p->company_name,
@@ -168,29 +362,63 @@ class ProjectCommunicationController extends Controller
                 if ($logTargets['ms'])  $createdMsgs[] = ProjectCommMailMs::create($payload);
                 if ($logTargets['mts']) $createdMsgs[] = ProjectCommMailMts::create($payload);
                 if ($logTargets['trm']) $createdMsgs[] = ProjectCommMailTrm::create($payload);
+                if ($logTargets['obavestenja']) $createdMsgs[] = ProjectCommMailObavestenja::create($payload);
+                if ($logTargets['dopisi']) $createdMsgs[] = ProjectCommMailDopisi::create($payload);
+                if ($logTargets['td']) $createdMsgs[] = ProjectCommMailTd::create($payload);
 
-                // 3: Save attachments to storage + link them to each created msg
-                if (!empty($attachments)) {
+                // 3a) Save picked drive docs as attachment-links in DB
+                if (!empty($pickedDriveLinks)) {
                     foreach ($createdMsgs as $msg) {
-                        $type = $msg->getTable(); // rfi/rfc/ms/mts/trm table
-                        foreach ($attachments as $file) {
-                            if (!$file || !$file->isValid()) continue;
-                            $safeName = Str::slug(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME));
-                            $ext = $file->getClientOriginalExtension();
-                            $finalName = $safeName . '-' . now()->format('YmdHis') . '-' . Str::random(6) . ($ext ? ".{$ext}" : '');
-                            $path = "project-comm/{$project->id}/{$type}/{$msg->id}/{$finalName}";
-                            Storage::disk('public')->putFileAs(dirname($path), $file, basename($path));
-
+                        $type = $msg->getTable();
+                        foreach ($pickedDriveLinks as $l) {
                             ProjectCommAttachment::create([
                                 'message_table' => $type,
                                 'message_id' => $msg->id,
-                                'original_name' => $file->getClientOriginalName(),
-                                'mime' => $file->getMimeType(),
-                                'size' => $file->getSize(),
-                                'storage_disk' => 'public',
-                                'path' => $path,
-                                'url' => Storage::disk('public')->url($path),
+                                'source' => 'drive_pick',
+                                'drive_file_id' => $l['id'] ?? null,
+                                'original_name' => $l['name'] ?? 'Drive dokument',
+                                'url' => $l['url'] ?? null,
                             ]);
+                        }
+                    }
+                }
+
+                // 3b) Upload local attachments to Drive in target folder based on list.
+                if (!empty($attachments)) {
+                    // pick first selected list as drive target
+                    $listKey = collect($logTargets)->filter()->keys()->first() ?: 'rfi';
+                    $baseFolder = $this->listKeyToDriveBaseFolder((string)$listKey);
+                    $seq = in_array($listKey, ['obavestenja','dopisi','td'], true) ? $this->computeSeqFor($project, $listKey) : '';
+                    $driveFolder = $seq ? trim($baseFolder . '/' . $seq, '/') : $baseFolder;
+
+                    foreach ($createdMsgs as $msg) {
+                        $type = $msg->getTable();
+                        foreach ($attachments as $file) {
+                            if (!$file || !$file->isValid()) continue;
+                            try {
+                                $up = $this->uploadToDrive($project, $driveFolder, $file);
+                                ProjectCommAttachment::create([
+                                    'message_table' => $type,
+                                    'message_id' => $msg->id,
+                                    'source' => 'drive',
+                                    'drive_file_id' => $up['id'] ?? null,
+                                    'drive_folder_id' => $up['folder_id'] ?? null,
+                                    'original_name' => $file->getClientOriginalName(),
+                                    'mime' => $file->getMimeType(),
+                                    'size' => $file->getSize(),
+                                    'url' => $up['webViewLink'] ?? null,
+                                ]);
+                            } catch (\Throwable $e) {
+                                ProjectCommAttachment::create([
+                                    'message_table' => $type,
+                                    'message_id' => $msg->id,
+                                    'source' => 'local',
+                                    'original_name' => $file->getClientOriginalName(),
+                                    'mime' => $file->getMimeType(),
+                                    'size' => $file->getSize(),
+                                    'url' => null,
+                                ]);
+                            }
                         }
                     }
                 }

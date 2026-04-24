@@ -11,6 +11,9 @@ class ProjectCommAttachment extends Model
     protected $fillable = [
         'message_table',
         'message_id',
+        'source',
+        'drive_file_id',
+        'drive_folder_id',
         'original_name',
         'mime',
         'size',

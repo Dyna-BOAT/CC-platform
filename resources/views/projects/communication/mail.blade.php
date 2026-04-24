@@ -107,6 +107,18 @@
                                 <input class="form-check-input" type="checkbox" name="log_trm" value="1" @checked(old('log_trm'))>
                                 <span class="form-check-label">TRM</span>
                             </label>
+                            <label class="form-check">
+                                <input class="form-check-input" type="checkbox" name="log_obavestenja" value="1" @checked(old('log_obavestenja'))>
+                                <span class="form-check-label">Obaveštenja</span>
+                            </label>
+                            <label class="form-check">
+                                <input class="form-check-input" type="checkbox" name="log_dopisi" value="1" @checked(old('log_dopisi'))>
+                                <span class="form-check-label">Dopisi</span>
+                            </label>
+                            <label class="form-check">
+                                <input class="form-check-input" type="checkbox" name="log_td" value="1" @checked(old('log_td'))>
+                                <span class="form-check-label">TD</span>
+                            </label>
                         </div>
                         <div class="small text-muted mt-1">Ako ništa ne čekiraš, poruka se upisuje u RFI.</div>
                     </div>
@@ -118,8 +130,16 @@
 
                     <div class="col-12">
                         <label class="form-label fw-semibold">Prilozi</label>
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                            <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#drivePickModal">
+                                Dodaj sa Drive (4.0 Izvođenje)
+                            </button>
+                            <span class="small text-muted">Izabrani Drive fajlovi će se dodati kao linkovi u poruku i u evidenciju.</span>
+                        </div>
                         <input type="file" class="form-control" name="attachments[]" multiple>
-                        <div class="small text-muted mt-1">Maks 20MB po fajlu.</div>
+                        <div class="small text-muted mt-1">
+                            Maks 20MB po fajlu. Lokalni prilozi se čuvaju i na Google Drive u `2.0 Komunikacija/...` (po izabranoj listi).
+                        </div>
                     </div>
 
                     <div class="col-12 text-end">
@@ -137,6 +157,9 @@
             ['key' => 'ms',  'label' => 'MS',  'rows' => $ms ?? collect()],
             ['key' => 'mts', 'label' => 'MTS', 'rows' => $mts ?? collect()],
             ['key' => 'trm', 'label' => 'TRM', 'rows' => $trm ?? collect()],
+            ['key' => 'obavestenja', 'label' => 'Obaveštenja', 'rows' => $obavestenja ?? collect()],
+            ['key' => 'dopisi', 'label' => 'Dopisi', 'rows' => $dopisi ?? collect()],
+            ['key' => 'td', 'label' => 'TD', 'rows' => $td ?? collect()],
         ];
     @endphp
 
@@ -218,6 +241,47 @@
 </div>
 @endsection
 
+<!-- Drive pick modal -->
+<div class="modal fade" id="drivePickModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Dodaj dokument sa Drive (4.0 Izvođenje)</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-2 align-items-end">
+                    <div class="col-12 col-md-5">
+                        <label class="form-label small mb-1">Base folder</label>
+                        <select class="form-select form-select-sm" id="driveBase">
+                            @foreach(($driveBases ?? ['4.0 Izvođenje']) as $b)
+                                <option value="{{ $b }}">{{ $b }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-5">
+                        <label class="form-label small mb-1">Podfolder (relativno)</label>
+                        <input class="form-control form-control-sm" id="driveSub" placeholder="npr. 4.06 Nabavka">
+                    </div>
+                    <div class="col-12 col-md-2">
+                        <button class="btn btn-outline-primary btn-sm w-100" type="button" id="btnDriveLoad">Učitaj</button>
+                    </div>
+                </div>
+
+                <hr>
+                <div class="small text-muted mb-2">Fajlovi</div>
+                <div id="driveFiles" class="border rounded p-2" style="max-height: 260px; overflow:auto;">
+                    <div class="text-muted small">Učitaj folder da vidiš fajlove.</div>
+                </div>
+                <div class="small text-muted mt-2">Izabrani fajlovi će se dodati u poruku kao linkovi.</div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Zatvori</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 @push('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', function(){
@@ -238,6 +302,69 @@ document.addEventListener('DOMContentLoaded', function(){
             if (to) to.checked = false;
         });
     });
+
+    const btnLoad = document.getElementById('btnDriveLoad');
+    const driveFiles = document.getElementById('driveFiles');
+    const baseEl = document.getElementById('driveBase');
+    const subEl = document.getElementById('driveSub');
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+
+    // hidden wrapper inside the form
+    const form = document.querySelector('form[action="{{ route('projects.communication.mail.send', $project) }}"]');
+    const hiddenWrapId = 'driveHiddenWrapper';
+    let hiddenWrap = document.getElementById(hiddenWrapId);
+    if (!hiddenWrap && form) {
+        hiddenWrap = document.createElement('div');
+        hiddenWrap.id = hiddenWrapId;
+        form.appendChild(hiddenWrap);
+    }
+
+    function syncHiddenDriveIds() {
+        if (!hiddenWrap) return;
+        hiddenWrap.innerHTML = '';
+        driveFiles.querySelectorAll('input[type="checkbox"][data-drive-id]').forEach(cb => {
+            if (!cb.checked) return;
+            const inp = document.createElement('input');
+            inp.type = 'hidden';
+            inp.name = 'drive_doc_ids[]';
+            inp.value = cb.dataset.driveId;
+            hiddenWrap.appendChild(inp);
+        });
+    }
+
+    if (btnLoad) {
+        btnLoad.addEventListener('click', async function(){
+            const base = (baseEl?.value || '').trim();
+            const sub = (subEl?.value || '').trim().replace(/^\/+|\/+$/g, '');
+            const path = sub ? (base + '/' + sub) : base;
+            if (!path) return;
+            driveFiles.innerHTML = '<div class="text-muted small">Učitavam...</div>';
+            try {
+                const url = `{{ route('projects.communication.mail.drive-list', $project) }}?path=${encodeURIComponent(path)}`;
+                const res = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrf }});
+                const data = await res.json();
+                const files = data.files || [];
+                if (files.length === 0) {
+                    driveFiles.innerHTML = '<div class="text-muted small">Nema fajlova u folderu.</div>';
+                    return;
+                }
+                driveFiles.innerHTML = files.map(f => {
+                    const safeName = (f.name || '').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+                    return `
+                        <label class="d-flex gap-2 align-items-start mb-1 small">
+                            <input type="checkbox" data-drive-id="${f.id}">
+                            <span>${safeName}</span>
+                        </label>
+                    `;
+                }).join('');
+                driveFiles.querySelectorAll('input[type="checkbox"][data-drive-id]').forEach(cb => {
+                    cb.addEventListener('change', syncHiddenDriveIds);
+                });
+            } catch (e) {
+                driveFiles.innerHTML = '<div class="text-danger small">Greška pri učitavanju.</div>';
+            }
+        });
+    }
 });
 </script>
 @endpush

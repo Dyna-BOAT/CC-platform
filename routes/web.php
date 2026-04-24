@@ -375,6 +375,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/projects/{project}/plan-komunikacije', [ProjectController::class, 'communicationPlan'])->name('projects.communication-plan');
     Route::get('/projects/{project}/komunikacija', [ProjectCommunicationController::class, 'index'])->name('projects.communication.mail');
     Route::post('/projects/{project}/komunikacija', [ProjectCommunicationController::class, 'send'])->name('projects.communication.mail.send');
+    Route::get('/projects/{project}/komunikacija/drive-list', [ProjectCommunicationController::class, 'driveList'])
+        ->name('projects.communication.mail.drive-list');
 
     // Store communication plan entry for a project
     Route::post('/projects/{project}/communication-plan', [CommunicationPlanController::class, 'store'])
