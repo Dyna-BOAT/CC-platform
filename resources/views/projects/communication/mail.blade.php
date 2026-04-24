@@ -50,9 +50,18 @@
                             <div class="row g-2">
                                 @foreach(($matrixPeople ?? []) as $p)
                                     <div class="col-12 col-md-6">
-                                        <label class="d-flex gap-2 align-items-start">
-                                            <input class="form-check-input mt-1" type="checkbox" name="recipients[]" value="{{ $p->id }}">
-                                            <span>
+                                        <div class="d-flex gap-2 align-items-start">
+                                            <div class="d-flex flex-column gap-1">
+                                                <label class="form-check mb-0 small">
+                                                    <input class="form-check-input js-to" type="checkbox" name="to_recipients[]" value="{{ $p->id }}">
+                                                    <span class="form-check-label">To</span>
+                                                </label>
+                                                <label class="form-check mb-0 small">
+                                                    <input class="form-check-input js-cc" type="checkbox" name="cc_recipients[]" value="{{ $p->id }}">
+                                                    <span class="form-check-label">CC</span>
+                                                </label>
+                                            </div>
+                                            <div>
                                                 <div class="fw-semibold">
                                                     {{ $p->name ?? '—' }}
                                                     @if($p->inactive)
@@ -61,8 +70,8 @@
                                                 </div>
                                                 <div class="small text-muted">{{ $p->position ?? '—' }} • {{ $p->email ?? 'bez email-a' }}</div>
                                                 <div class="small text-muted">{{ $p->company_name ?? '' }} • {{ $p->contributor_role ?? '' }}</div>
-                                            </span>
-                                        </label>
+                                            </div>
+                                        </div>
                                     </div>
                                 @endforeach
                             </div>
@@ -208,4 +217,28 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function(){
+    // Prevent selecting same person as To and CC
+    document.querySelectorAll('.js-to').forEach(el => {
+        el.addEventListener('change', function(){
+            if (!this.checked) return;
+            const id = this.value;
+            const cc = document.querySelector('.js-cc[value="' + id + '"]');
+            if (cc) cc.checked = false;
+        });
+    });
+    document.querySelectorAll('.js-cc').forEach(el => {
+        el.addEventListener('change', function(){
+            if (!this.checked) return;
+            const id = this.value;
+            const to = document.querySelector('.js-to[value="' + id + '"]');
+            if (to) to.checked = false;
+        });
+    });
+});
+</script>
+@endpush
 

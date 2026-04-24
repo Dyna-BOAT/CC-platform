@@ -76,8 +76,10 @@ class ProjectCommunicationController extends Controller
         }
 
         $data = $request->validate([
-            'recipients' => 'required|array|min:1',
-            'recipients.*' => 'integer|exists:communication_plans,id',
+            'to_recipients' => 'required|array|min:1',
+            'to_recipients.*' => 'integer|exists:communication_plans,id',
+            'cc_recipients' => 'nullable|array',
+            'cc_recipients.*' => 'integer|exists:communication_plans,id',
             'subject' => 'required|string|max:255',
             'body' => 'required|string|max:50000',
             'log_rfi' => 'nullable|boolean',
@@ -106,14 +108,23 @@ class ProjectCommunicationController extends Controller
             return back()->with('error', 'Korisnik nema povezan Gmail nalog. Molimo povežite Gmail nalog u profilu.');
         }
 
-        $recipients = CommunicationPlan::query()
+        $toRecipients = CommunicationPlan::query()
             ->where('project_id', $project->id)
-            ->whereIn('id', $data['recipients'])
+            ->whereIn('id', $data['to_recipients'])
             ->get(['id', 'name', 'email', 'position', 'company_name', 'inactive']);
 
-        $recipients = $recipients->filter(fn ($p) => !empty($p->email));
-        if ($recipients->isEmpty()) {
+        $toRecipients = $toRecipients->filter(fn ($p) => !empty($p->email));
+        if ($toRecipients->isEmpty()) {
             return back()->with('error', 'Nema validnih email adresa za izabrane primaoce.');
+        }
+
+        $ccRecipients = collect();
+        if (!empty($data['cc_recipients'] ?? [])) {
+            $ccRecipients = CommunicationPlan::query()
+                ->where('project_id', $project->id)
+                ->whereIn('id', $data['cc_recipients'])
+                ->get(['id', 'name', 'email'])
+                ->filter(fn ($p) => !empty($p->email));
         }
 
         $attachments = $request->file('attachments', []);
@@ -125,10 +136,13 @@ class ProjectCommunicationController extends Controller
         $sent = 0;
         $errors = [];
 
-        foreach ($recipients as $p) {
+        $ccEmailsAll = $ccRecipients->pluck('email')->filter()->unique()->values()->all();
+
+        foreach ($toRecipients as $p) {
             try {
                 // 1: Send email (1 per recipient)
-                $mailService->sendUpit($sender, $p->email, $data['subject'], $data['body'], $attachments, []);
+                $ccForThisTo = array_values(array_filter($ccEmailsAll, fn ($e) => $e !== $p->email));
+                $mailService->sendUpit($sender, $p->email, $data['subject'], $data['body'], $attachments, $ccForThisTo);
                 $sent++;
 
                 // 2: Persist to selected lists
@@ -144,6 +158,7 @@ class ProjectCommunicationController extends Controller
                         'communication_plan_id' => $p->id,
                         'company_name' => $p->company_name,
                         'inactive' => (bool) $p->inactive,
+                        'cc' => $ccForThisTo,
                     ],
                 ];
 
