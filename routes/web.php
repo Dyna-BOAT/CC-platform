@@ -18,6 +18,7 @@ use App\Http\Controllers\AlarmController;
 use App\Http\Controllers\AnalizaPonudaController;
 use App\Http\Controllers\AnexUgovorInvestitorController;
 use App\Http\Controllers\CommunicationPlanController;
+use App\Http\Controllers\ProjectCommunicationController;
 use App\Http\Controllers\Dinamika\DinamikaIzvodjenjaController as DinamikaDinamikaIzvodjenjaController;
 use App\Http\Controllers\DinamikaIzvodjenjaController;
 use App\Http\Controllers\Document\CreateDriveStructureController;
@@ -372,6 +373,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/nabavke', [NabavkeController::class, 'index'])->name('nabavke.index');
 
     Route::get('/projects/{project}/plan-komunikacije', [ProjectController::class, 'communicationPlan'])->name('projects.communication-plan');
+    Route::get('/projects/{project}/komunikacija', [ProjectCommunicationController::class, 'index'])->name('projects.communication.mail');
+    Route::post('/projects/{project}/komunikacija', [ProjectCommunicationController::class, 'send'])->name('projects.communication.mail.send');
 
     // Store communication plan entry for a project
     Route::post('/projects/{project}/communication-plan', [CommunicationPlanController::class, 'store'])

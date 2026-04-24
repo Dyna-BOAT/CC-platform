@@ -178,9 +178,8 @@
             @if(Auth::user()->hasAnyRole([
                 'superadmin','admin',
                 'Direktor','Izvršni direktor','Zamenik direktora',
-                'Tehnicki direktor','Operativni',
-                'Istraživanje i razvoj',
-                'Rukovodilac projektnog biroa',
+                'Operativni',
+
             ]))
                 <a href="{{ route('finances.finansije') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     Finansijski pregled

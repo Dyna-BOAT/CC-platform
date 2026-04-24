@@ -164,6 +164,9 @@
                     <a href="{{ route('projects.communication-plan', $project->id) }}" class="btn btn-outline-dark btn-sm w-100">
                         Otvori
                     </a>
+                    <a href="{{ route('projects.communication.mail', $project->id) }}" class="btn btn-outline-primary btn-sm w-100 mt-1">
+                        ✉️ Komunikacija (mail)
+                    </a>
                 </div>
             </div>
         </div>

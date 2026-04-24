@@ -1,0 +1,26 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class ProjectCommAttachment extends Model
+{
+    protected $table = 'project_comm_attachments';
+
+    protected $fillable = [
+        'message_table',
+        'message_id',
+        'original_name',
+        'mime',
+        'size',
+        'storage_disk',
+        'path',
+        'url',
+    ];
+
+    protected $casts = [
+        'size' => 'integer',
+    ];
+}
+
