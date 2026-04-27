@@ -141,8 +141,24 @@
                                         TRM – transmitali<br />
 
                                         Dopisi – ostala korespondencija<br />
+                                    </ul>
+                                    <hr>
+                                    <ul>
                                         <li><strong>2.02 ULAZ</strong> – sva dokumenta primljena na projekat</li>
                                         Obaveštenja, Odgovori, Dopisi, Nalozi – sve pristiglo od investitora, nadzora, organa<br />
+                                    </ul>
+                                    <hr>
+                                    <ul>
+                                        <li><strong>2.03 Protokol sa sastanka (MoM)</strong></li>
+                                        <li><strong>2.04 Matrica Komunikacije</strong></li>
+                                    </ul>
+                                    <hr>
+                                    <ul>
+                                        <li><strong>2.05 Organigram</strong></li>
+                                    </ul>
+                                    <hr>
+                                    <ul>
+                                        <li><strong>2.06 Podizvođači</strong></li>
                                     </ul>
                                     <p class="text-muted">Služi za dokazivanje toka komunikacije i sledljivosti odluka.</p>
 
@@ -413,6 +429,15 @@
                                                 </a>
                                             </li>
                                         </ul>
+                                        <ul>
+                                            <li><strong>4.10 Građevinski dnevnik</strong></li>
+                                        </ul>
+                                        <ul>
+                                            <li><strong>4.11 Karneti</strong></li>
+                                        </ul>
+                                        <ul>
+                                            <li><strong>4.12 Magacin</strong></li>
+                                        </ul>
                                     </div>
                                 </div>
                             </div>
@@ -484,6 +509,61 @@
                                 <div class="accordion-body">
                                     <p><strong>Folder za dokumentaciju potrebnu za tehnički pregled.</strong></p>
                                     <p class="text-muted">Uključuje upotrebnu dozvolu i zvanični završetak projekta.</p>
+                                    <ul>
+                                        <li><strong>6.01 Astetno-tehnička dokumentacija</strong></li>
+                                    </ul>
+                                    <hr>
+                                    <ul>
+                                        <li><strong>6.02 Građevinski dnevnik</strong></li>
+                                    </ul>
+                                    <hr>
+                                    <ul>
+                                        <li><strong>6.03 Građevinske knjige</strong></li>
+                                    </ul>
+                                    <hr>
+                                    <ul>
+                                        <li><strong>6.04 Geodetski elaborati</strong></li>
+                                    </ul>
+                                    <hr>
+                                    <ul>
+                                        <li><strong>6.05 Izjave OIR</strong></li>
+                                    </ul>
+                                    <hr>
+                                    <ul>
+                                        <li><strong>6.06 Opšta dokumentacija</strong></li>
+                                    </ul>
+                                    <hr>
+                                    <ul>
+                                        <li><strong>6.07 Rešenje nadzor</strong></li>
+                                    </ul>
+                                    <hr>
+                                    <ul>
+                                        <li><strong>6.08 Rešenje OIR</strong></li>
+                                    </ul>
+                                    <hr>
+                                    <ul>
+                                        <li><strong>6.09 Primopredajni zapisnici</strong></li>
+                                    </ul>
+                                    <hr>
+                                    <ul>
+                                        <li><strong>6.10 Lista primedbi</strong></li>
+                                    </ul>
+                                    <hr>
+                                    <ul>
+                                        <li><strong>6.11 Glavni zapisnik o primopredaji objekta</strong></li>
+                                    </ul>
+                                    <hr>
+                                    <ul>
+                                        <li><strong>6.12 Ugledni primeri dokumentacije</strong></li>
+                                    </ul>
+                                    <hr>
+                                    <ul>
+                                        <li><strong>6.13 Ugovori Kooperanata</strong></li>
+                                    </ul>
+                                    <hr>
+                                    <ul>
+                                        <li><strong>6.14 Odgovori o rezultatima inspekcijskog nadzora</strong></li>
+                                    </ul>
                                 </div>
                             </div>
                         </div>
@@ -499,6 +579,21 @@
                                 <div class="accordion-body">
                                     <p><strong>Folder za dokumentaciju vezanu za kontrolu izvedenih radova.</strong></p>
                                     <p class="text-muted">Sadrži dokumenta za zvaničnu primopredaju objekta.</p>
+                                    <ul>
+                                        <li><strong>7.01 Zapsinici o kontroli izvedenih radova</strong></li>
+                                    </ul>
+                                    <hr>
+                                    <ul>
+                                        <li><strong>7.02 Liste primedbi (Snag)</strong></li>
+                                    </ul>
+                                    <hr>
+                                    <ul>
+                                        <li><strong>7.03 Zapisnici otklanjanje primedbi (Desnag)</strong></li>
+                                    </ul>
+                                    <hr>
+                                    <ul>
+                                        <li><strong>7.04 Primoprodajni zapisnici</strong></li>
+                                    </ul>
                                 </div>
                             </div>
                         </div>
