@@ -64,13 +64,7 @@ class TenderController extends Controller
     {
         $u = auth()->user();
         if (!$u) return false;
-        if ($u->hasAnyRole(['admin', 'superadmin', 'Direktor', 'direktor', 'Izvrsni direktor', 'izvrsni direktor', 'Tehnicki direktor', 'tehnicki direktor'])) return true;
-
-        // Istraživanje i razvoj: vidi samo svoje tendere + gde je u timu
-        if ($u->hasAnyRole(['Istraživanje i razvoj'])) {
-            if ((int) ($tender->created_by ?? 0) === (int) $u->id) return true;
-            return $tender->teamMembers()->where('user_id', $u->id)->exists();
-        }
+        if ($u->hasAnyRole(['admin', 'superadmin', 'Direktor', 'direktor', 'Izvrsni direktor', 'izvrsni direktor', 'Tehnicki direktor', 'tehnicki direktor', 'Istraživanje i razvoj'])) return true;
 
         // Special rule: If tender was created by "Rukovodilac projektnog biroa",
         // it is visible only to the creator and users in the tender team.
@@ -192,19 +186,9 @@ class TenderController extends Controller
         }
         $query = Tender::query();
 
-        // Istraživanje i razvoj: vidi samo svoje tendere + gde je u timu (admin/director bypass gore)
-        if ($user->hasAnyRole(['Istraživanje i razvoj']) && ! $user->hasAnyRole(['admin', 'superadmin', 'Direktor', 'direktor', 'Izvrsni direktor', 'izvrsni direktor', 'Tehnicki direktor', 'tehnicki direktor'])) {
-            $query->where(function ($q) use ($user) {
-                $q->where('created_by', $user->id)
-                  ->orWhereHas('teamMembers', function ($tm) use ($user) {
-                      $tm->where('user_id', $user->id)->whereNotNull('user_id');
-                  });
-            });
-        }
-
         // Special restriction: tenders created by "Rukovodilac projektnog biroa" are visible
         // only to creator + tender team (admin/director bypass).
-        if (!$user->hasAnyRole(['admin', 'superadmin', 'Direktor', 'direktor', 'Izvrsni direktor', 'izvrsni direktor', 'Tehnicki direktor', 'tehnicki direktor'])) {
+        if (!$user->hasAnyRole(['admin', 'superadmin', 'Direktor', 'direktor', 'Izvrsni direktor', 'izvrsni direktor', 'Tehnicki direktor', 'tehnicki direktor', 'Istraživanje i razvoj'])) {
             $rpbIds = [];
             try {
                 $rpbIds = User::role('Rukovodilac projektnog biroa')->pluck('id')->map(fn ($v) => (int) $v)->all();
