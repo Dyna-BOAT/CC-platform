@@ -138,7 +138,8 @@
                         'Referent tehnicke pripreme',
                         'Rukovodilac službe nabavke','Rukovodilac sluzbe nabavke',
                         'Rukovodilac projektnog biroa','Rukovodilac sektora projektovanja','Rukovodilac pravne službe',
-                        'Koordinator projekta'
+                        'Koordinator projekta',
+                        'Istraživanje i razvoj'
                     ]))
                     <button type="submit" class="btn btn-warning btn-outline-dark">Sačuvaj tender</button>
                     @endif
@@ -159,7 +160,8 @@
                 'Rukovodilac službe tehnicke pripreme','Rukovodilac sluzbe tehnicke pripreme',
                 'Referent tehnicke pripreme',
                 'Rukovodilac službe nabavke','Rukovodilac sluzbe nabavke',
-                'Rukovodilac projektnog biroa','Rukovodilac sektora projektovanja','Rukovodilac pravne službe'
+                'Rukovodilac projektnog biroa','Rukovodilac sektora projektovanja','Rukovodilac pravne službe',
+                'Istraživanje i razvoj'
             ]))
                 <button class="btn btn-warning btn-outline-dark btn-sm" data-bs-toggle="modal" data-bs-target="#createProjectModal">
                     <small>+ Upiši tender</small>
