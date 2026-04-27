@@ -111,6 +111,31 @@
                     @endif
                 </div>
 
+                <div class="col-md-4">
+                    <label class="form-label mb-1"><small>Ugovor / Aneks (investitor)</small></label>
+                    <select name="ugovor_investitor_id" class="form-control">
+                        <option value="">(auto / nije izabrano)</option>
+                        @foreach(($ugovoriInvestitor ?? []) as $u)
+                            <option value="{{ $u->id }}">
+                                Ugovor #{{ $u->id }} — {{ optional($u->poslovniPartner)->naziv ?? 'partner' }}
+                                ({{ $u->valuta_placanja ?? $u->valuta ?? '—' }})
+                            </option>
+                        @endforeach
+                    </select>
+                    <div class="form-text">Ako postoji više ugovora/aneksa za istog partnera na projektu, izaberi tačan ugovor.</div>
+                    @if(!empty($anexiInvestitor) && count($anexiInvestitor) > 0)
+                        <select name="anex_ugovor_investitor_id" class="form-control mt-1">
+                            <option value="">(opciono: veži aneks)</option>
+                            @foreach(($anexiInvestitor ?? []) as $a)
+                                <option value="{{ $a->id }}">
+                                    Aneks #{{ $a->id }} — Ugovor #{{ $a->ugovor_investitor_id ?? '—' }}
+                                    ({{ $a->valuta_placanja ?? '—' }})
+                                </option>
+                            @endforeach
+                        </select>
+                    @endif
+                </div>
+
                 <!-- <div class="col-md-4">
                     <label class="form-label mb-1"><small>Grupa radova</small></label>
                     <select name="grupa_radova_id" class="form-control">

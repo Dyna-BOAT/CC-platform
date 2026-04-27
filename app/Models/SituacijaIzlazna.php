@@ -23,6 +23,8 @@ class SituacijaIzlazna extends Model
         'procenat_izvedenih_radova',
         'project_id',
         'investitor_id',
+        'ugovor_investitor_id',
+        'anex_ugovor_investitor_id',
         'grupa_radova_id',
         'vrsta_radova_id',
         'pozicija_radova_id',

@@ -22,6 +22,7 @@ class SituacijaUlazna extends Model
         'vrednost',
         'project_id',
         'kooperant_id',
+        'ugovor_podizvodjac_id',
         'grupa_radova_id',
         'vrsta_radova_id',
         'pozicija_radova_id',

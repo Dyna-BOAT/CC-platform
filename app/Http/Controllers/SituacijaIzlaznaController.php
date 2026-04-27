@@ -9,6 +9,8 @@ use App\Models\SituacijaIzlazna;
 use App\Models\DinamikaIzvodjenja;
 use App\Models\Project;
 use App\Models\PoslovniPartner;
+use App\Models\UgovorInvestitor;
+use App\Models\AnexUgovorInvestitor;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\DB;
@@ -20,6 +22,11 @@ class SituacijaIzlaznaController extends Controller
         // Get investitor from project's ugovor investitora
         $ugovor = $project->ugovorInvestitora()->first();
         $investitor = $ugovor ? $ugovor->poslovniPartner : null;
+        $ugovoriInvestitor = $project->ugovorInvestitora()
+            ->with('anexi')
+            ->orderBy('created_at', 'desc')
+            ->get();
+        $anexiInvestitor = $ugovoriInvestitor->flatMap(fn ($u) => $u->anexi)->values();
 
         $query = SituacijaIzlazna::where('project_id', $project->id);
 
@@ -92,7 +99,9 @@ class SituacijaIzlaznaController extends Controller
             'vrste',
             'pozicije',
             'investitor',
-            'dinamikaItems'
+            'dinamikaItems',
+            'ugovoriInvestitor',
+            'anexiInvestitor'
         ));
     }
 
@@ -114,6 +123,8 @@ class SituacijaIzlaznaController extends Controller
             'procenat_izvedenih_radova' => 'nullable|numeric',
             'opis' => 'nullable|string',
             'vrednost' => 'nullable|numeric',
+            'ugovor_investitor_id' => 'nullable|integer',
+            'anex_ugovor_investitor_id' => 'nullable|integer',
             'grupa_radova_id' => 'nullable|integer',
             'vrsta_radova_id' => 'nullable|integer',
             'pozicija_radova_id' => 'nullable|integer',
@@ -124,6 +135,20 @@ class SituacijaIzlaznaController extends Controller
         $data = $validated;
         $data['project_id'] = $project->id;
         $data['investitor_id'] = $investitorId;
+
+        // Validate that selected contract/anex belongs to this project (best-effort)
+        if (!empty($data['ugovor_investitor_id'])) {
+            $ok = UgovorInvestitor::where('id', (int) $data['ugovor_investitor_id'])
+                ->where('project_id', $project->id)
+                ->exists();
+            if (!$ok) $data['ugovor_investitor_id'] = null;
+        }
+        if (!empty($data['anex_ugovor_investitor_id'])) {
+            $ok = AnexUgovorInvestitor::where('id', (int) $data['anex_ugovor_investitor_id'])
+                ->where('project_id', $project->id)
+                ->exists();
+            if (!$ok) $data['anex_ugovor_investitor_id'] = null;
+        }
 
         // Remove presentation-only fields that are not DB columns
         if (array_key_exists('broj_projekta', $data)) {

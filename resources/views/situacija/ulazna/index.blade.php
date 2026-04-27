@@ -131,6 +131,22 @@
                     <div id="kooperantFormSuggestions" class="list-group position-absolute" style="z-index:99; width:100%; max-height:240px; overflow:auto; display:none;"></div>
                 </div>
 
+                <div class="col-md-4">
+                    <label class="form-label mb-1"><small>Ugovor (podizvođač) — opcionalno</small></label>
+                    <select name="ugovor_podizvodjac_id" id="ugovorPodizvodjacSelect" class="form-control">
+                        <option value="">(nije izabrano)</option>
+                        @foreach(($ugovoriPodizvodjaci ?? []) as $u)
+                            <option value="{{ $u->id }}" data-partner-id="{{ (int) ($u->poslovni_partner_id ?? 0) }}">
+                                Ugovor #{{ $u->id }} — {{ number_format((float)($u->vrednost ?? 0), 2, ',', '.') }} {{ $u->valuta ?? '—' }}
+                                @if($u->pocetak || $u->kraj)
+                                    ({{ $u->pocetak?->format('d.m.Y') ?? '—' }}–{{ $u->kraj?->format('d.m.Y') ?? '—' }})
+                                @endif
+                            </option>
+                        @endforeach
+                    </select>
+                    <div class="form-text">Ako kooperant ima više ugovora/aneksa, izaberi tačan ugovor.</div>
+                </div>
+
                 {{-- Dinamički dropdown za Grupa/Vrsta/Pozicija --}}
                 <div class="col-md-4">
                     <label class="form-label mb-1"><small>Grupa radova</small></label>
@@ -233,6 +249,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const kooperantFilterIdInput = document.getElementById('filterKooperantId');
     const kooperantNameInput = document.getElementById('kooperantName');
     const kooperantIdFormInput = document.getElementById('kooperantIdForm');
+    const ugovorPodSelect = document.getElementById('ugovorPodizvodjacSelect');
     // backward-compat: some scripts expect an element with id 'kooperantId'
     const kooperantIdLegacy = document.getElementById('kooperantId');
     const suggestionsBox = document.getElementById('kooperantSuggestions');
@@ -344,6 +361,14 @@ document.addEventListener('DOMContentLoaded', function() {
                             if (kooperantIdFormInput) kooperantIdFormInput.value = id;
                             // also set legacy element if present for other scripts
                             if (kooperantIdLegacy) kooperantIdLegacy.value = id;
+                            if (ugovorPodSelect) {
+                                Array.from(ugovorPodSelect.options).forEach((o, idx) => {
+                                    if (idx === 0) return;
+                                    const pid = parseInt(o.getAttribute('data-partner-id') || '0', 10);
+                                    o.hidden = pid !== parseInt(id, 10);
+                                });
+                                ugovorPodSelect.value = '';
+                            }
                             suggestionsBox.style.display = 'none';
                             suggestionsBox.innerHTML = '';
                             // fetch categories for selected kooperant
@@ -406,6 +431,14 @@ document.addEventListener('DOMContentLoaded', function() {
                                 if (kooperantFilterIdInput) kooperantFilterIdInput.value = id;
                                 if (kooperantSearch) kooperantSearch.value = name;
                                 if (kooperantIdLegacy) kooperantIdLegacy.value = id;
+                                if (ugovorPodSelect) {
+                                    Array.from(ugovorPodSelect.options).forEach((o, idx) => {
+                                        if (idx === 0) return;
+                                        const pid = parseInt(o.getAttribute('data-partner-id') || '0', 10);
+                                        o.hidden = pid !== parseInt(id, 10);
+                                    });
+                                    ugovorPodSelect.value = '';
+                                }
                                 kooperantFormSuggestions.style.display = 'none';
                                 kooperantFormSuggestions.innerHTML = '';
                                 fetchCategories(id);

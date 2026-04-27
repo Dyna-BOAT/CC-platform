@@ -10,6 +10,7 @@ use App\Models\Project;
 use App\Models\PlanUgovaranja;
 use App\Models\PoslovniPartner;
 use App\Models\SituacijaIzlazna;
+use App\Models\UgovorPodizvodjac;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -47,6 +48,12 @@ class SituacijaUlaznaController extends Controller
             ->distinct()
             ->pluck('kooperant');
         $kooperanti = PoslovniPartner::whereIn('naziv', $kooperantiPU)->get();
+
+        // Ugovori podizvođača (za dropdown po kooperantu)
+        $ugovoriPodizvodjaci = UgovorPodizvodjac::query()
+            ->whereIn('poslovni_partner_id', $kooperanti->pluck('id')->all())
+            ->orderBy('created_at', 'desc')
+            ->get(['id', 'poslovni_partner_id', 'vrednost', 'valuta', 'pocetak', 'kraj']);
         // dd($kooperanti);
         $query = SituacijaUlazna::where('project_id', $project->id)
             ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'kooperant']);
@@ -86,7 +93,8 @@ class SituacijaUlaznaController extends Controller
             'grupe',
             'vrste',
             'pozicije',
-            'kooperanti'
+            'kooperanti',
+            'ugovoriPodizvodjaci'
         ));
     }
 
@@ -107,10 +115,22 @@ class SituacijaUlaznaController extends Controller
             'vrsta_radova_id' => 'nullable|integer',
             'pozicija_radova_id' => 'nullable|integer',
             'kooperant_id' => 'nullable|integer',
+            'ugovor_podizvodjac_id' => 'nullable|integer',
         ]);
 
         $data = $validated;
         $data['project_id'] = $project->id;
+
+        // Ensure ugovor_podizvodjac matches selected kooperant (best-effort)
+        if (!empty($data['ugovor_podizvodjac_id'])) {
+            $q = UgovorPodizvodjac::where('id', (int) $data['ugovor_podizvodjac_id']);
+            if (!empty($data['kooperant_id'])) {
+                $q->where('poslovni_partner_id', (int) $data['kooperant_id']);
+            }
+            if (!$q->exists()) {
+                $data['ugovor_podizvodjac_id'] = null;
+            }
+        }
 
         if ($request->hasFile('file')) {
             $data['file_path'] = $request->file('file')
