@@ -28,6 +28,33 @@ class SituacijaIzlaznaController extends Controller
             ->get();
         $anexiInvestitor = $ugovoriInvestitor->flatMap(fn ($u) => $u->anexi)->values();
 
+        // KPI: ostalo za naplatu (ugovoreno - fakturisano)
+        $ugovorenoRsd = 0.0;
+        $ugovorenaValuta = $ugovor?->valuta_placanja ?? $ugovor?->valuta ?? null;
+        try {
+            $ugovorenoRsd += (float) ($ugovor?->vrednost_ugovora ?? 0);
+        } catch (\Throwable $e) {}
+        try {
+            $ugovorenoRsd += (float) ($anexiInvestitor->sum('vrednost_ugovora') ?? 0);
+        } catch (\Throwable $e) {}
+
+        $fakturisanoRsd = 0.0;
+        $fakturisanoOther = [];
+        try {
+            $rows = SituacijaIzlazna::where('project_id', $project->id)->get(['vrednost', 'valuta']);
+            foreach ($rows as $r) {
+                $val = (float) ($r->vrednost ?? 0);
+                $cur = (string) ($r->valuta ?? 'RSD');
+                if ($cur === 'RSD' || $cur === '') {
+                    $fakturisanoRsd += $val;
+                } else {
+                    $fakturisanoOther[$cur] = ($fakturisanoOther[$cur] ?? 0) + $val;
+                }
+            }
+        } catch (\Throwable $e) {}
+
+        $ostaloZaNaplatuRsd = max(0.0, $ugovorenoRsd - $fakturisanoRsd);
+
         $query = SituacijaIzlazna::where('project_id', $project->id);
 
         // Fetch latest dinamika version items for this project to populate multi-select
@@ -101,7 +128,12 @@ class SituacijaIzlaznaController extends Controller
             'investitor',
             'dinamikaItems',
             'ugovoriInvestitor',
-            'anexiInvestitor'
+            'anexiInvestitor',
+            'ugovorenoRsd',
+            'ugovorenaValuta',
+            'fakturisanoRsd',
+            'fakturisanoOther',
+            'ostaloZaNaplatuRsd'
         ));
     }
 

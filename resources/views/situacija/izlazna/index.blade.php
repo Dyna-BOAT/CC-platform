@@ -45,6 +45,34 @@
     <div class="card-body">
         <h5 class="mb-3">Nova izlazna situacija</h5>
 
+        <div class="alert alert-light border mb-3">
+            <div class="row g-2 align-items-center">
+                <div class="col-12 col-md-4">
+                    <div class="small text-muted">Ugovoreno (RSD)</div>
+                    <div class="fw-semibold">{{ number_format((float)($ugovorenoRsd ?? 0), 2, ',', '.') }} RSD</div>
+                </div>
+                <div class="col-12 col-md-4">
+                    <div class="small text-muted">Fakturisano (RSD)</div>
+                    <div class="fw-semibold">{{ number_format((float)($fakturisanoRsd ?? 0), 2, ',', '.') }} RSD</div>
+                    @if(!empty($fakturisanoOther))
+                        <div class="small text-muted">
+                            Ostale valute:
+                            @foreach(($fakturisanoOther ?? []) as $cur => $sum)
+                                <span class="ms-1">{{ number_format((float)$sum, 2, ',', '.') }} {{ $cur }}</span>
+                            @endforeach
+                        </div>
+                    @endif
+                </div>
+                <div class="col-12 col-md-4">
+                    <div class="small text-muted">Ostalo za naplatu (RSD)</div>
+                    <div class="fw-bold">{{ number_format((float)($ostaloZaNaplatuRsd ?? 0), 2, ',', '.') }} RSD</div>
+                </div>
+            </div>
+            <div class="small text-muted mt-2">
+                Računa se kao <strong>ugovoreno (osnovni ugovor + anexi)</strong> minus <strong>ukupno fakturisano</strong> iz izlaznih situacija (RSD).
+            </div>
+        </div>
+
         <form method="POST" action="{{ route('situacija-izlazna.store', $project) }}" enctype="multipart/form-data">
             @csrf
             <div class="row g-3">
