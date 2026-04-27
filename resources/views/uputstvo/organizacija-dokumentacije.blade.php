@@ -106,7 +106,7 @@
                                     </ul>
                                     <hr>
                                     <ul>
-                                        <li>1.11 Otpremnice materijala _ Prebaciti iz Administracije u Nabavke</li>
+                                        <li>1.11 Otpremnice materijala _ cuvaju se 4.0 Izvodjenje / 4.06 Nabavka</li>
                                     </ul>
                                     <hr>
                                     <ul>
@@ -280,7 +280,7 @@
                                     </ul>
                                     <hr>
                                     <ul>
-                                        <li>4.07.0 Dinamički plan</li>
+                                        <li>4.07 Dinamički plan</li>
                                         <ul>
                                             <li>4.07.1 Dvonedeljni</li>
                                         </ul>
@@ -291,10 +291,6 @@
                                             <li>4.07.3 Importi za Plan ugovaranja - <span>pr. naziv fajla PRJ_Dinamicki_plan_JJ_2026_02_20_v01 pri čemu su oznake JJ inicijali</span>
                                             </li>
                                         </ul>
-                                    </ul>
-                                    <hr>
-                                    <ul>
-                                        <li>4.07 Dinamički planovi</li>
                                     </ul>
                                     <hr>
                                     <ul>
@@ -315,7 +311,7 @@
 
                                     <!-- Šabloni i obrasci za preuzimanje (izvođenje) -->
                                     <div class="mt-4">
-                                        <h6 class="mb-2"><i class="bi bi-download"></i> Šabloni i obrasci</h6>
+                                        <h6 class="mb-2"><i class="bi bi-download"></i>Šabloni i obrasci</h6>
                                         <ul class="list-group">
                                             <li class="list-group-item">
                                                 <a href="{{ asset('sabloniIzvodjenje/' . rawurlencode('Propratno pismo primer.docx')) }}" download class="text-decoration-none">
@@ -502,7 +498,7 @@
                         <div class="accordion-item">
                             <h2 class="accordion-header">
                                 <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#prijem">
-                                    <i class="bi bi-folder text-dark me-2"></i> <strong>6.0 Tehnički prijem</strong>
+                                    <i class="bi bi-folder text-dark me-2"></i><strong>6.0 Tehnički prijem</strong>
                                 </button>
                             </h2>
                             <div id="prijem" class="accordion-collapse collapse" data-bs-parent="#folderStructure">
@@ -510,7 +506,7 @@
                                     <p><strong>Folder za dokumentaciju potrebnu za tehnički pregled.</strong></p>
                                     <p class="text-muted">Uključuje upotrebnu dozvolu i zvanični završetak projekta.</p>
                                     <ul>
-                                        <li><strong>6.01 Astetno-tehnička dokumentacija</strong></li>
+                                        <li><strong>6.01 Atestno-tehnička dokumentacija</strong></li>
                                     </ul>
                                     <hr>
                                     <ul>
