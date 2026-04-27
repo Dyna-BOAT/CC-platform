@@ -375,8 +375,6 @@ Route::middleware('auth')->group(function () {
     Route::get('/projects/{project}/plan-komunikacije', [ProjectController::class, 'communicationPlan'])->name('projects.communication-plan');
     Route::get('/projects/{project}/komunikacija', [ProjectCommunicationController::class, 'index'])->name('projects.communication.mail');
     Route::post('/projects/{project}/komunikacija', [ProjectCommunicationController::class, 'send'])->name('projects.communication.mail.send');
-    Route::get('/projects/{project}/komunikacija/drive-list', [ProjectCommunicationController::class, 'driveList'])
-        ->name('projects.communication.mail.drive-list');
 
     // Store communication plan entry for a project
     Route::post('/projects/{project}/communication-plan', [CommunicationPlanController::class, 'store'])
@@ -595,6 +593,8 @@ Route::post('/analiza-ponuda/saglasnost/{ponudaDokument}', [AnalizaPonudaControl
 
 Route::post('/analiza-ponuda/update-kategorije/{ponuda}', [AnalizaPonudaController::class, 'updateKategorije'])
     ->name('analiza.update-kategorije');
+Route::post('/analiza-ponuda/revidovanje/{ponuda}', [AnalizaPonudaController::class, 'setRevidovanje'])
+    ->name('analiza.set-revidovanje');
 
 Route::post('/analiza-ponuda/{tender}/dodaj-ponudu', [AnalizaPonudaController::class, 'dodajPonudu'])
     ->name('analiza.dodaj-ponudu');

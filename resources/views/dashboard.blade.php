@@ -37,7 +37,7 @@
             @if(Auth::user()->hasRole([
                 'superadmin', 'admin', 'Direktor', 
                 'Rukovodilac službe tehnicke pripreme', 
-                'Rukovodilac službe nabavke', `
+                'Rukovodilac službe nabavke',
                 'izvrsni', 'Koordinator projekta',
                 'Referent tehnicke pripreme',
                 'Pravnik', 'Direktor', 'direktor',
@@ -100,12 +100,13 @@
             @endif
 
             {{-- Dinamika izvođenja --}}
-            <!-- @php
+            {{--
+            @php
                 $canAccessDinamika = false;
 
                 // Direktori i admini uvek mogu
                 if(Auth::user()->hasRole([
-                    'superadmin','admin', 
+                    'superadmin','admin',
                     'Direktor',
                     'Izvršni direktor',
                     'Zamenik direktora',
@@ -113,7 +114,7 @@
                     'Koordinator projekta'
                 ])) {
                     $canAccessDinamika = true;
-                } 
+                }
                 // Koordinator projekta i Plan i analiza mogu samo ako imaju zapis u komunikaciji
                 elseif(Auth::user()->hasRole(['Koordinator projekta','Plan i analiza'])) {
                     $canAccessDinamika = \App\Models\CommunicationPlan::where('user_id', Auth::id())->exists();
@@ -124,7 +125,8 @@
                 <a href="{{ route('dinamika.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     <i class="bi bi-calendar-check"></i> Dinamika izvođenja
                 </a><br />
-            @endif -->
+            @endif
+            --}}
 
             {{-- Nabavke --}}
             @if(Auth::user()->hasRole([

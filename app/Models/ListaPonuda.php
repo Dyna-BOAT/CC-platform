@@ -21,6 +21,7 @@ class ListaPonuda extends Model
         'user_id',
         'odobrio_user_id',
         'finalna',
+        'revidovanje',
         'plan_ugovaranja_id',
         'poslovni_partner_id',
         'poslovni_partner_name',
@@ -39,6 +40,7 @@ class ListaPonuda extends Model
         'materijal' => 'boolean',
         'radimaterijal' => 'boolean',
         'rad' => 'boolean',
+        'revidovanje' => 'boolean',
         'vrednost_radova' => 'decimal:2',
     ];
 

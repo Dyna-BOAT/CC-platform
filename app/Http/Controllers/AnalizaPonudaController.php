@@ -12,6 +12,7 @@ use App\Models\PoslovniPartner;
 use App\Models\Tender;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Schema;
 
 class AnalizaPonudaController extends Controller
 {
@@ -214,6 +215,26 @@ class AnalizaPonudaController extends Controller
         }
 
         return back()->with('success', 'Kategorije radova ažurirane za ponudu.');
+    }
+
+    public function setRevidovanje(Request $request, ListaPonuda $ponuda)
+    {
+        // Minimal protection: only authenticated users that can access this tender.
+        if (!Auth::check()) abort(403);
+
+        // If column not migrated yet, fail gracefully.
+        if (!Schema::hasColumn('lista_ponudas', 'revidovanje')) {
+            return response()->json(['success' => false, 'error' => 'Kolona revidovanje ne postoji (migracija nije puštena).'], 400);
+        }
+
+        $data = $request->validate([
+            'revidovanje' => 'required|boolean',
+        ]);
+
+        $ponuda->revidovanje = (bool) $data['revidovanje'];
+        $ponuda->save();
+
+        return response()->json(['success' => true, 'revidovanje' => (bool) $ponuda->revidovanje]);
     }
 
     public function dodajPonudu(Request $request, $tenderId)

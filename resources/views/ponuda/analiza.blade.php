@@ -71,6 +71,7 @@
                             <th>Datum</th>
                             <th>Vrednost</th>
                             <th>Tip angažovanja</th>
+                            <th>Revidovanje</th>
                             <th>Kategorije radova</th>
                             <th>Fajlovi &mdash; levo: uracunato; desno: odobrena (saglasnost)</th>
                         </tr>
@@ -106,6 +107,13 @@
                                     </select>
                                     <button type="button" class="btn btn-sm btn-outline-dark btn-save-tip-angazovanja" data-ponuda-id="{{ $ponuda->id }}">Izmeni</button>
                                 </div>
+                            </td>
+                            <td class="text-center">
+                                <input type="checkbox"
+                                       class="form-check-input revidovanje-checkbox"
+                                       data-ponuda-id="{{ $ponuda->id }}"
+                                       @checked((bool)($ponuda->revidovanje ?? false))>
+                                <div class="small text-muted mt-1">Vraćeno na reviziju</div>
                             </td>
                             <td>
                                 @php
@@ -503,6 +511,7 @@
     td, th { vertical-align: middle; }
     .uracunato-checkbox, .odobrena-checkbox { transform: scale(1); margin: 0 2px; accent-color: #0dcaf0; border: 1px solid grey; }
     .odobrena-checkbox:checked { accent-color: #198754; }
+    .revidovanje-checkbox { transform: scale(1.05); accent-color: #fd7e14; border: 1px solid grey; }
     .accordion-button:not(.collapsed) { background-color: #e9ecef; color: #000; }
     .accordion-button { font-size: 0.85rem; }
 </style>
@@ -511,6 +520,7 @@
 document.addEventListener('DOMContentLoaded', function() {
     var uploadUrl = '{{ url("analiza-ponuda/saglasnost") }}';
     var tipBaseUrl = '{{ url("ponude") }}';
+    var revidBaseUrl = '{{ url("analiza-ponuda/revidovanje") }}';
 
     document.querySelectorAll('.btn-save-tip-angazovanja').forEach(function(btn) {
         btn.addEventListener('click', function() {
@@ -532,6 +542,33 @@ document.addEventListener('DOMContentLoaded', function() {
                 window.location.reload();
             }).catch(function() {
                 alert('Nije uspelo čuvanje tipa angažovanja.');
+            });
+        });
+    });
+
+    // Revidovanje (vraćeno na reviziju)
+    document.querySelectorAll('.revidovanje-checkbox').forEach(function(cb) {
+        cb.addEventListener('change', function() {
+            var ponudaId = this.getAttribute('data-ponuda-id');
+            var checked = this.checked;
+            fetch(revidBaseUrl + '/' + ponudaId, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+                },
+                body: JSON.stringify({ revidovanje: checked })
+            }).then(function(r) {
+                return r.json().then(function(j){ return { ok: r.ok, json: j }; });
+            }).then(function(out) {
+                if (!out.ok || !out.json || !out.json.success) {
+                    alert((out.json && out.json.error) ? out.json.error : 'Greška pri čuvanju revidovanja.');
+                    cb.checked = !checked;
+                }
+            }).catch(function() {
+                alert('Greška pri mreži.');
+                cb.checked = !checked;
             });
         });
     });
