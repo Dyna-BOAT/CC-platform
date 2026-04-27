@@ -6,6 +6,7 @@ use App\Http\Adapter\TenderStorage;
 use App\Models\Tender;
 use App\Models\TenderDocument;
 use App\Models\TenderPonuda;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Exception;
@@ -62,6 +63,22 @@ class TenderController extends Controller
     {
         $u = auth()->user();
         if (!$u) return false;
+        if ($u->hasAnyRole(['admin', 'superadmin', 'Direktor', 'direktor', 'Izvrsni direktor', 'izvrsni direktor', 'Tehnicki direktor', 'tehnicki direktor'])) return true;
+
+        // Special rule: If tender was created by "Rukovodilac projektnog biroa",
+        // it is visible only to the creator and users in the tender team.
+        try {
+            $createdByRpb = $tender->created_by
+                ? User::role('Rukovodilac projektnog biroa')->whereKey((int) $tender->created_by)->exists()
+                : false;
+        } catch (\Throwable $e) {
+            $createdByRpb = false;
+        }
+        if ($createdByRpb) {
+            if ((int) $tender->created_by === (int) $u->id) return true;
+            return $tender->teamMembers()->where('user_id', $u->id)->exists();
+        }
+
         if ($u->hasAnyRole(self::GLOBAL_TENDER_VIEW_ROLES)) return true;
 
         return $tender->teamMembers()->where('user_id', $u->id)->exists();
@@ -167,6 +184,27 @@ class TenderController extends Controller
             abort(403, 'Morate biti prijavljeni.');
         }
         $query = Tender::query();
+
+        // Special restriction: tenders created by "Rukovodilac projektnog biroa" are visible
+        // only to creator + tender team (admin/director bypass).
+        if (!$user->hasAnyRole(['admin', 'superadmin', 'Direktor', 'direktor', 'Izvrsni direktor', 'izvrsni direktor', 'Tehnicki direktor', 'tehnicki direktor'])) {
+            $rpbIds = [];
+            try {
+                $rpbIds = User::role('Rukovodilac projektnog biroa')->pluck('id')->map(fn ($v) => (int) $v)->all();
+            } catch (\Throwable $e) {
+                $rpbIds = [];
+            }
+
+            if (!empty($rpbIds)) {
+                $query->where(function ($q) use ($rpbIds, $user) {
+                    $q->whereNotIn('created_by', $rpbIds)
+                        ->orWhere('created_by', $user->id)
+                        ->orWhereHas('teamMembers', function ($tm) use ($user) {
+                            $tm->where('user_id', $user->id)->whereNotNull('user_id');
+                        });
+                });
+            }
+        }
 
         // Ako korisnik nema globalnu ulogu za pregled, vidi samo tendere gde je u team-u
         if (!$user->hasAnyRole(self::GLOBAL_TENDER_VIEW_ROLES)) {

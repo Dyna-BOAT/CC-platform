@@ -18,10 +18,33 @@ use Google\Service\Drive as GoogleServiceDrive;
 use Google\Service\Drive\DriveFile;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class ProjectCommunicationController extends Controller
 {
+    private function tableExists(string $table): bool
+    {
+        try {
+            return Schema::hasTable($table);
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    private function cols(string $table, array $cols): array
+    {
+        $out = [];
+        foreach ($cols as $c) {
+            try {
+                if (Schema::hasColumn($table, $c)) $out[] = $c;
+            } catch (\Throwable $e) {
+                // ignore
+            }
+        }
+        return $out;
+    }
+
     private function userCanAccess(Project $project): bool
     {
         $u = Auth::user();
@@ -66,15 +89,33 @@ class ProjectCommunicationController extends Controller
             '4.0 Izvodjenje',
         ];
 
-        // Lists (latest 50 each) + eager attachments
-        $rfi = ProjectCommMailRfi::query()->where('project_id', $project->id)->latest()->with('attachments')->limit(50)->get();
-        $rfc = ProjectCommMailRfc::query()->where('project_id', $project->id)->latest()->with('attachments')->limit(50)->get();
-        $ms  = ProjectCommMailMs::query()->where('project_id', $project->id)->latest()->with('attachments')->limit(50)->get();
-        $mts = ProjectCommMailMts::query()->where('project_id', $project->id)->latest()->with('attachments')->limit(50)->get();
-        $trm = ProjectCommMailTrm::query()->where('project_id', $project->id)->latest()->with('attachments')->limit(50)->get();
-        $obavestenja = ProjectCommMailObavestenja::query()->where('project_id', $project->id)->latest()->with('attachments')->limit(50)->get();
-        $dopisi = ProjectCommMailDopisi::query()->where('project_id', $project->id)->latest()->with('attachments')->limit(50)->get();
-        $td = ProjectCommMailTd::query()->where('project_id', $project->id)->latest()->with('attachments')->limit(50)->get();
+        // Lists (latest 50 each) + eager attachments.
+        // Guard for environments where migrations haven't been run yet.
+        $rfi = $this->tableExists('project_comm_mail_rfi')
+            ? ProjectCommMailRfi::query()->where('project_id', $project->id)->latest()->with('attachments')->limit(50)->get()
+            : collect();
+        $rfc = $this->tableExists('project_comm_mail_rfc')
+            ? ProjectCommMailRfc::query()->where('project_id', $project->id)->latest()->with('attachments')->limit(50)->get()
+            : collect();
+        $ms = $this->tableExists('project_comm_mail_ms')
+            ? ProjectCommMailMs::query()->where('project_id', $project->id)->latest()->with('attachments')->limit(50)->get()
+            : collect();
+        $mts = $this->tableExists('project_comm_mail_mts')
+            ? ProjectCommMailMts::query()->where('project_id', $project->id)->latest()->with('attachments')->limit(50)->get()
+            : collect();
+        $trm = $this->tableExists('project_comm_mail_trm')
+            ? ProjectCommMailTrm::query()->where('project_id', $project->id)->latest()->with('attachments')->limit(50)->get()
+            : collect();
+
+        $obavestenja = $this->tableExists('project_comm_mail_obavestenja')
+            ? ProjectCommMailObavestenja::query()->where('project_id', $project->id)->latest()->with('attachments')->limit(50)->get()
+            : collect();
+        $dopisi = $this->tableExists('project_comm_mail_dopisi')
+            ? ProjectCommMailDopisi::query()->where('project_id', $project->id)->latest()->with('attachments')->limit(50)->get()
+            : collect();
+        $td = $this->tableExists('project_comm_mail_td')
+            ? ProjectCommMailTd::query()->where('project_id', $project->id)->latest()->with('attachments')->limit(50)->get()
+            : collect();
 
         return view('projects.communication.mail', compact(
             'project',
@@ -357,34 +398,39 @@ class ProjectCommunicationController extends Controller
                 ];
 
                 $createdMsgs = [];
-                if ($logTargets['rfi']) $createdMsgs[] = ProjectCommMailRfi::create($payload);
-                if ($logTargets['rfc']) $createdMsgs[] = ProjectCommMailRfc::create($payload);
-                if ($logTargets['ms'])  $createdMsgs[] = ProjectCommMailMs::create($payload);
-                if ($logTargets['mts']) $createdMsgs[] = ProjectCommMailMts::create($payload);
-                if ($logTargets['trm']) $createdMsgs[] = ProjectCommMailTrm::create($payload);
-                if ($logTargets['obavestenja']) $createdMsgs[] = ProjectCommMailObavestenja::create($payload);
-                if ($logTargets['dopisi']) $createdMsgs[] = ProjectCommMailDopisi::create($payload);
-                if ($logTargets['td']) $createdMsgs[] = ProjectCommMailTd::create($payload);
+                if ($logTargets['rfi'] && $this->tableExists('project_comm_mail_rfi')) $createdMsgs[] = ProjectCommMailRfi::create($payload);
+                if ($logTargets['rfc'] && $this->tableExists('project_comm_mail_rfc')) $createdMsgs[] = ProjectCommMailRfc::create($payload);
+                if ($logTargets['ms'] && $this->tableExists('project_comm_mail_ms')) $createdMsgs[] = ProjectCommMailMs::create($payload);
+                if ($logTargets['mts'] && $this->tableExists('project_comm_mail_mts')) $createdMsgs[] = ProjectCommMailMts::create($payload);
+                if ($logTargets['trm'] && $this->tableExists('project_comm_mail_trm')) $createdMsgs[] = ProjectCommMailTrm::create($payload);
+                if ($logTargets['obavestenja'] && $this->tableExists('project_comm_mail_obavestenja')) $createdMsgs[] = ProjectCommMailObavestenja::create($payload);
+                if ($logTargets['dopisi'] && $this->tableExists('project_comm_mail_dopisi')) $createdMsgs[] = ProjectCommMailDopisi::create($payload);
+                if ($logTargets['td'] && $this->tableExists('project_comm_mail_td')) $createdMsgs[] = ProjectCommMailTd::create($payload);
+
+                if (empty($createdMsgs)) {
+                    throw new \RuntimeException('Liste za evidenciju nisu dostupne (migracije nisu puštene).');
+                }
 
                 // 3a) Save picked drive docs as attachment-links in DB
-                if (!empty($pickedDriveLinks)) {
+                if (!empty($pickedDriveLinks) && $this->tableExists('project_comm_attachments')) {
                     foreach ($createdMsgs as $msg) {
                         $type = $msg->getTable();
                         foreach ($pickedDriveLinks as $l) {
-                            ProjectCommAttachment::create([
+                            $row = [
                                 'message_table' => $type,
                                 'message_id' => $msg->id,
-                                'source' => 'drive_pick',
-                                'drive_file_id' => $l['id'] ?? null,
                                 'original_name' => $l['name'] ?? 'Drive dokument',
                                 'url' => $l['url'] ?? null,
-                            ]);
+                            ];
+                            if ($this->cols('project_comm_attachments', ['source'])) $row['source'] = 'drive_pick';
+                            if ($this->cols('project_comm_attachments', ['drive_file_id'])) $row['drive_file_id'] = $l['id'] ?? null;
+                            ProjectCommAttachment::create($row);
                         }
                     }
                 }
 
                 // 3b) Upload local attachments to Drive in target folder based on list.
-                if (!empty($attachments)) {
+                if (!empty($attachments) && $this->tableExists('project_comm_attachments')) {
                     // pick first selected list as drive target
                     $listKey = collect($logTargets)->filter()->keys()->first() ?: 'rfi';
                     $baseFolder = $this->listKeyToDriveBaseFolder((string)$listKey);
@@ -397,27 +443,29 @@ class ProjectCommunicationController extends Controller
                             if (!$file || !$file->isValid()) continue;
                             try {
                                 $up = $this->uploadToDrive($project, $driveFolder, $file);
-                                ProjectCommAttachment::create([
+                                $row = [
                                     'message_table' => $type,
                                     'message_id' => $msg->id,
-                                    'source' => 'drive',
-                                    'drive_file_id' => $up['id'] ?? null,
-                                    'drive_folder_id' => $up['folder_id'] ?? null,
                                     'original_name' => $file->getClientOriginalName(),
                                     'mime' => $file->getMimeType(),
                                     'size' => $file->getSize(),
                                     'url' => $up['webViewLink'] ?? null,
-                                ]);
+                                ];
+                                if ($this->cols('project_comm_attachments', ['source'])) $row['source'] = 'drive';
+                                if ($this->cols('project_comm_attachments', ['drive_file_id'])) $row['drive_file_id'] = $up['id'] ?? null;
+                                if ($this->cols('project_comm_attachments', ['drive_folder_id'])) $row['drive_folder_id'] = $up['folder_id'] ?? null;
+                                ProjectCommAttachment::create($row);
                             } catch (\Throwable $e) {
-                                ProjectCommAttachment::create([
+                                $row = [
                                     'message_table' => $type,
                                     'message_id' => $msg->id,
-                                    'source' => 'local',
                                     'original_name' => $file->getClientOriginalName(),
                                     'mime' => $file->getMimeType(),
                                     'size' => $file->getSize(),
                                     'url' => null,
-                                ]);
+                                ];
+                                if ($this->cols('project_comm_attachments', ['source'])) $row['source'] = 'local';
+                                ProjectCommAttachment::create($row);
                             }
                         }
                     }

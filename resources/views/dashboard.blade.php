@@ -37,8 +37,8 @@
             @if(Auth::user()->hasRole([
                 'superadmin', 'admin', 'Direktor', 
                 'Rukovodilac službe tehnicke pripreme', 
-                'Rukovodilac službe nabavke', 
-                'izvrsni', 'Koordinator projekta', 
+                'Rukovodilac službe nabavke', `
+                'izvrsni', 'Koordinator projekta',
                 'Referent tehnicke pripreme',
                 'Pravnik', 'Direktor', 'direktor',
                 'Rukovodilac sektora MEP',
@@ -89,6 +89,10 @@
                 'Plan i analiza',
                 'Istraživanje i razvoj',
                 'Menadžer gradilišne dokumentacije',
+                'Koordinator radova za ViK',
+                'Koordinator radova za HVAC',
+                'Rukovodilac projektnog biroa',
+                
             ]))
                 <a href="{{ route('kategorije.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     <i class="bi bi-folder-gear"></i> Kategorije radova
