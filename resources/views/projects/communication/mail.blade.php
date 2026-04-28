@@ -340,7 +340,7 @@ document.addEventListener('DOMContentLoaded', function(){
             if (!path) return;
             driveFiles.innerHTML = '<div class="text-muted small">Učitavam...</div>';
             try {
-                const url = `{{ route('projects.communication.mail.drive-list', $project) }}?path=${encodeURIComponent(path)}`;
+                const url = `{{ url('/projects/' . $project->id . '/komunikacija/drive-list') }}?path=${encodeURIComponent(path)}`;
                 const res = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrf }});
                 const data = await res.json();
                 const files = data.files || [];
