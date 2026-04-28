@@ -123,6 +123,21 @@
                         <div class="small text-muted mt-1">Ako ništa ne čekiraš, poruka se upisuje u RFI.</div>
                     </div>
 
+                    <div class="col-12 col-lg-3">
+                        <label class="form-label fw-semibold">Status</label>
+                        <select class="form-select" name="status">
+                            <option value="poslato" @selected(old('status', 'poslato') === 'poslato')>Poslato</option>
+                            <option value="u_toku" @selected(old('status') === 'u_toku')>U toku</option>
+                            <option value="potvrdjeno" @selected(old('status') === 'potvrdjeno')>Potvrđeno</option>
+                        </select>
+                    </div>
+
+                    <div class="col-12 col-lg-3">
+                        <label class="form-label fw-semibold">Podsetnik (datum)</label>
+                        <input type="date" class="form-control" name="reminder_at" value="{{ old('reminder_at') }}">
+                        <div class="small text-muted mt-1">Opciono: poslaće podsetnik ako nije rešeno.</div>
+                    </div>
+
                     <div class="col-12">
                         <label class="form-label fw-semibold">Tekst poruke</label>
                         <textarea name="body" class="form-control" rows="6" required>{{ old('body') }}</textarea>

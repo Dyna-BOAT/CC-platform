@@ -493,6 +493,8 @@ class ProjectCommunicationController extends Controller
             'cc_recipients.*' => 'integer|exists:communication_plans,id',
             'subject' => 'required|string|max:255',
             'body' => 'required|string|max:50000',
+            'status' => 'nullable|string|in:poslato,u_toku,potvrdjeno',
+            'reminder_at' => 'nullable|date',
             'drive_doc_ids' => 'nullable|array',
             'drive_doc_ids.*' => 'string|max:128',
             'log_rfi' => 'nullable|boolean',
@@ -590,15 +592,16 @@ class ProjectCommunicationController extends Controller
                 $sent++;
 
                 // 2: Persist to selected lists
-                $payload = [
+                $statusInput = $this->normalizeStatus((string) ($data['status'] ?? 'poslato'));
+                $reminderAt = !empty($data['reminder_at']) ? \Carbon\Carbon::parse($data['reminder_at'])->startOfDay() : null;
+
+                $payloadBase = [
                     'project_id' => $project->id,
                     'sent_by' => $sender->id,
                     'to_email' => $p->email,
                     'to_name' => $p->name,
                     'to_position' => $p->position,
                     'subject' => $data['subject'],
-                    // status: default "Poslato" for newly created entries
-                    'status' => 'poslato',
                     'body' => $bodyFinal,
                     'meta' => [
                         'communication_plan_id' => $p->id,
@@ -609,14 +612,26 @@ class ProjectCommunicationController extends Controller
                 ];
 
                 $createdMsgs = [];
-                if ($logTargets['rfi'] && $this->tableExists('project_comm_mail_rfi')) $createdMsgs[] = ProjectCommMailRfi::create($payload);
-                if ($logTargets['rfc'] && $this->tableExists('project_comm_mail_rfc')) $createdMsgs[] = ProjectCommMailRfc::create($payload);
-                if ($logTargets['ms'] && $this->tableExists('project_comm_mail_ms')) $createdMsgs[] = ProjectCommMailMs::create($payload);
-                if ($logTargets['mts'] && $this->tableExists('project_comm_mail_mts')) $createdMsgs[] = ProjectCommMailMts::create($payload);
-                if ($logTargets['trm'] && $this->tableExists('project_comm_mail_trm')) $createdMsgs[] = ProjectCommMailTrm::create($payload);
-                if ($logTargets['obavestenja'] && $this->tableExists('project_comm_mail_obavestenja')) $createdMsgs[] = ProjectCommMailObavestenja::create($payload);
-                if ($logTargets['dopisi'] && $this->tableExists('project_comm_mail_dopisi')) $createdMsgs[] = ProjectCommMailDopisi::create($payload);
-                if ($logTargets['td'] && $this->tableExists('project_comm_mail_td')) $createdMsgs[] = ProjectCommMailTd::create($payload);
+
+                $mkPayloadFor = function (string $table) use ($payloadBase, $statusInput, $reminderAt) {
+                    $p = $payloadBase;
+                    try {
+                        if (Schema::hasColumn($table, 'status')) $p['status'] = $statusInput;
+                        if (Schema::hasColumn($table, 'reminder_at')) $p['reminder_at'] = $reminderAt;
+                    } catch (\Throwable $e) {
+                        // ignore
+                    }
+                    return $p;
+                };
+
+                if ($logTargets['rfi'] && $this->tableExists('project_comm_mail_rfi')) $createdMsgs[] = ProjectCommMailRfi::create($mkPayloadFor('project_comm_mail_rfi'));
+                if ($logTargets['rfc'] && $this->tableExists('project_comm_mail_rfc')) $createdMsgs[] = ProjectCommMailRfc::create($mkPayloadFor('project_comm_mail_rfc'));
+                if ($logTargets['ms'] && $this->tableExists('project_comm_mail_ms')) $createdMsgs[] = ProjectCommMailMs::create($mkPayloadFor('project_comm_mail_ms'));
+                if ($logTargets['mts'] && $this->tableExists('project_comm_mail_mts')) $createdMsgs[] = ProjectCommMailMts::create($mkPayloadFor('project_comm_mail_mts'));
+                if ($logTargets['trm'] && $this->tableExists('project_comm_mail_trm')) $createdMsgs[] = ProjectCommMailTrm::create($mkPayloadFor('project_comm_mail_trm'));
+                if ($logTargets['obavestenja'] && $this->tableExists('project_comm_mail_obavestenja')) $createdMsgs[] = ProjectCommMailObavestenja::create($mkPayloadFor('project_comm_mail_obavestenja'));
+                if ($logTargets['dopisi'] && $this->tableExists('project_comm_mail_dopisi')) $createdMsgs[] = ProjectCommMailDopisi::create($mkPayloadFor('project_comm_mail_dopisi'));
+                if ($logTargets['td'] && $this->tableExists('project_comm_mail_td')) $createdMsgs[] = ProjectCommMailTd::create($mkPayloadFor('project_comm_mail_td'));
 
                 if (empty($createdMsgs)) {
                     throw new \RuntimeException('Liste za evidenciju nisu dostupne (migracije nisu puštene).');
