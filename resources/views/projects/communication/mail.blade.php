@@ -191,6 +191,8 @@
                                         <th>Poslao</th>
                                         <th>Kome</th>
                                         <th>Pozicija</th>
+                                        <th>Status</th>
+                                        <th>Podsetnik</th>
                                         <th>Predmet</th>
                                         <th>Tekst</th>
                                         <th>Prilozi</th>
@@ -203,6 +205,33 @@
                                             <td>#{{ $row->sent_by }}</td>
                                             <td>{{ $row->to_name ?? '' }}<div class="small text-muted">{{ $row->to_email }}</div></td>
                                             <td>{{ $row->to_position ?? '—' }}</td>
+                                            <td style="min-width:140px;">
+                                                @php
+                                                    $statusVal = $row->status ?? 'poslato';
+                                                @endphp
+                                                <select class="form-select form-select-sm js-comm-status"
+                                                        data-list="{{ $t['key'] }}"
+                                                        data-id="{{ $row->id }}"
+                                                        data-prev="{{ $statusVal }}">
+                                                    <option value="poslato" @selected($statusVal === 'poslato')>Poslato</option>
+                                                    <option value="u_toku" @selected($statusVal === 'u_toku')>U toku</option>
+                                                    <option value="potvrdjeno" @selected($statusVal === 'potvrdjeno')>Potvrđeno</option>
+                                                </select>
+                                            </td>
+                                            <td style="min-width:160px;">
+                                                @php
+                                                    $remVal = optional($row->reminder_at)->format('Y-m-d');
+                                                @endphp
+                                                <input type="date"
+                                                       class="form-control form-control-sm js-comm-reminder"
+                                                       data-list="{{ $t['key'] }}"
+                                                       data-id="{{ $row->id }}"
+                                                       data-prev="{{ $remVal }}"
+                                                       value="{{ $remVal }}">
+                                                @if(!empty($row->reminder_sent_at))
+                                                    <div class="small text-muted mt-1">Poslato: {{ optional($row->reminder_sent_at)->format('d.m.Y') }}</div>
+                                                @endif
+                                            </td>
                                             <td>{{ $row->subject }}</td>
                                             <td style="min-width:260px; max-width:420px;">
                                                 <div class="small" style="white-space: pre-wrap;">{{ \Illuminate\Support\Str::limit(strip_tags($row->body), 600) }}</div>
@@ -212,6 +241,15 @@
                                                     <ul class="mb-0 ps-3 small">
                                                         @foreach($row->attachments as $a)
                                                             <li>
+                                                                @php
+                                                                    $docType = $a->doc_type ?? null;
+                                                                    $docBadge = match ($docType) {
+                                                                        'odgovor' => ['label' => 'Odgovor', 'class' => 'text-bg-success'],
+                                                                        'izvestaj' => ['label' => 'Izveštaj', 'class' => 'text-bg-info'],
+                                                                        default => ['label' => 'Pitanje', 'class' => 'text-bg-secondary'],
+                                                                    };
+                                                                @endphp
+                                                                <span class="badge {{ $docBadge['class'] }} me-1">{{ $docBadge['label'] }}</span>
                                                                 @if($a->url)
                                                                     <a href="{{ $a->url }}" target="_blank">{{ $a->original_name }}</a>
                                                                 @else
@@ -223,11 +261,22 @@
                                                 @else
                                                     <span class="text-muted small">—</span>
                                                 @endif
+
+                                                <div class="mt-2">
+                                                    <button type="button"
+                                                            class="btn btn-outline-secondary btn-sm js-open-typed-attach"
+                                                            data-list="{{ $t['key'] }}"
+                                                            data-id="{{ $row->id }}"
+                                                            data-bs-toggle="modal"
+                                                            data-bs-target="#typedAttachModal">
+                                                        Dodaj prilog
+                                                    </button>
+                                                </div>
                                             </td>
                                         </tr>
                                     @empty
                                         <tr>
-                                            <td colspan="7" class="text-muted">Nema poruka.</td>
+                                            <td colspan="9" class="text-muted">Nema poruka.</td>
                                         </tr>
                                     @endforelse
                                 </tbody>
@@ -278,6 +327,42 @@
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Zatvori</button>
             </div>
+        </div>
+    </div>
+</div>
+
+<!-- Typed attachment modal (Odgovor / Izvestaj) -->
+<div class="modal fade" id="typedAttachModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="POST" action="{{ route('projects.communication.mail.attachment', $project) }}" enctype="multipart/form-data">
+                @csrf
+                <input type="hidden" name="list" id="typedAttachList">
+                <input type="hidden" name="id" id="typedAttachMsgId">
+
+                <div class="modal-header">
+                    <h5 class="modal-title">Dodaj prilog (odgovor / izveštaj)</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Tip dokumenta</label>
+                        <select class="form-select" name="doc_type" required>
+                            <option value="odgovor">Odgovor</option>
+                            <option value="izvestaj">Izveštaj</option>
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label">Fajl</label>
+                        <input type="file" class="form-control" name="file" required>
+                        <div class="small text-muted mt-1">Fajl se čuva na Drive i link se dodaje u priloge.</div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Otkaži</button>
+                    <button type="submit" class="btn btn-primary btn-sm">Sačuvaj</button>
+                </div>
+            </form>
         </div>
     </div>
 </div>
@@ -365,6 +450,83 @@ document.addEventListener('DOMContentLoaded', function(){
             }
         });
     }
+
+    // Status change (Poslato / U toku / Potvrdjeno)
+    document.querySelectorAll('.js-comm-status').forEach(sel => {
+        sel.addEventListener('change', async function(){
+            const list = this.dataset.list || '';
+            const id = this.dataset.id || '';
+            const prev = this.dataset.prev || 'poslato';
+            const status = this.value || 'poslato';
+
+            try {
+                const res = await fetch(`{{ url('/projects/' . $project->id . '/komunikacija/status') }}`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-TOKEN': csrf,
+                        'Accept': 'application/json',
+                    },
+                    body: JSON.stringify({ list, id, status }),
+                });
+
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.ok) {
+                    this.value = prev;
+                    return;
+                }
+
+                this.dataset.prev = data.status || status;
+            } catch (e) {
+                this.value = prev;
+            }
+        });
+    });
+
+    // Reminder date change
+    document.querySelectorAll('.js-comm-reminder').forEach(inp => {
+        inp.addEventListener('change', async function(){
+            const list = this.dataset.list || '';
+            const id = this.dataset.id || '';
+            const prev = this.dataset.prev || '';
+            const reminder_at = this.value || '';
+
+            try {
+                const res = await fetch(`{{ url('/projects/' . $project->id . '/komunikacija/reminder') }}`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-TOKEN': csrf,
+                        'Accept': 'application/json',
+                    },
+                    body: JSON.stringify({ list, id, reminder_at }),
+                });
+
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.ok) {
+                    this.value = prev;
+                    return;
+                }
+
+                this.dataset.prev = data.reminder_at || '';
+                this.value = data.reminder_at || '';
+            } catch (e) {
+                this.value = prev;
+            }
+        });
+    });
+
+    // Typed attachment modal values
+    const typedListEl = document.getElementById('typedAttachList');
+    const typedIdEl = document.getElementById('typedAttachMsgId');
+    document.querySelectorAll('.js-open-typed-attach').forEach(btn => {
+        btn.addEventListener('click', function(){
+            if (typedListEl) typedListEl.value = this.dataset.list || '';
+            if (typedIdEl) typedIdEl.value = this.dataset.id || '';
+        });
+    });
 });
 </script>
 @endpush

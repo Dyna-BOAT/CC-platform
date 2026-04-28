@@ -18,6 +18,7 @@ use Google\Service\Drive as GoogleServiceDrive;
 use Google\Service\Drive\DriveFile;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
@@ -43,6 +44,214 @@ class ProjectCommunicationController extends Controller
             }
         }
         return $out;
+    }
+
+    private function normalizeStatus(?string $status): string
+    {
+        $s = Str::of((string) $status)->lower()->trim()->toString();
+        return match ($s) {
+            'poslato' => 'poslato',
+            'u_toku', 'u toku', 'utoku' => 'u_toku',
+            'potvrdjeno', 'potvrđeno', 'potvrdjeno ' => 'potvrdjeno',
+            default => 'poslato',
+        };
+    }
+
+    private function normalizeDocType(?string $type): string
+    {
+        $t = Str::of((string) $type)->lower()->trim()->toString();
+        return match ($t) {
+            'pitanje' => 'pitanje',
+            'odgovor' => 'odgovor',
+            'izvestaj', 'izveštaj' => 'izvestaj',
+            default => 'pitanje',
+        };
+    }
+
+    private function listKeyToLabel(string $listKey): string
+    {
+        return match ($listKey) {
+            'rfi' => 'RFI',
+            'rfc' => 'RFC',
+            'ms' => 'MS',
+            'mts' => 'MTS',
+            'trm' => 'TRM',
+            'obavestenja' => 'Obavestenja',
+            'dopisi' => 'Dopisi',
+            'td' => 'TD',
+            default => strtoupper($listKey),
+        };
+    }
+
+    private function listKeyToTable(string $listKey): ?string
+    {
+        return match ($listKey) {
+            'rfi' => 'project_comm_mail_rfi',
+            'rfc' => 'project_comm_mail_rfc',
+            'ms' => 'project_comm_mail_ms',
+            'mts' => 'project_comm_mail_mts',
+            'trm' => 'project_comm_mail_trm',
+            'obavestenja' => 'project_comm_mail_obavestenja',
+            'dopisi' => 'project_comm_mail_dopisi',
+            'td' => 'project_comm_mail_td',
+            default => null,
+        };
+    }
+
+    public function setStatus(Project $project, Request $request)
+    {
+        if (!Auth::check()) abort(403);
+        if (!$this->userCanAccess($project)) abort(403);
+
+        $data = $request->validate([
+            'list' => 'required|string|max:40',
+            'id' => 'required|integer|min:1',
+            'status' => 'required|string|max:30',
+        ]);
+
+        $table = $this->listKeyToTable((string) $data['list']);
+        if (!$table || !$this->tableExists($table) || !Schema::hasColumn($table, 'status')) {
+            return response()->json(['ok' => false, 'message' => 'Status nije dostupan (migracije nisu puštene).'], 400);
+        }
+
+        $status = $this->normalizeStatus((string) $data['status']);
+
+        try {
+            $updated = DB::table($table)
+                ->where('id', (int) $data['id'])
+                ->where('project_id', $project->id)
+                ->update(['status' => $status, 'updated_at' => now()]);
+        } catch (\Throwable $e) {
+            return response()->json(['ok' => false, 'message' => $e->getMessage()], 500);
+        }
+
+        if (!$updated) {
+            return response()->json(['ok' => false, 'message' => 'Poruka nije pronađena.'], 404);
+        }
+
+        return response()->json(['ok' => true, 'status' => $status]);
+    }
+
+    public function setReminder(Project $project, Request $request)
+    {
+        if (!Auth::check()) abort(403);
+        if (!$this->userCanAccess($project)) abort(403);
+
+        $data = $request->validate([
+            'list' => 'required|string|max:40',
+            'id' => 'required|integer|min:1',
+            'reminder_at' => 'nullable|string|max:40',
+        ]);
+
+        $table = $this->listKeyToTable((string) $data['list']);
+        if (
+            !$table ||
+            !$this->tableExists($table) ||
+            !Schema::hasColumn($table, 'reminder_at') ||
+            !Schema::hasColumn($table, 'reminder_sent_at')
+        ) {
+            return response()->json(['ok' => false, 'message' => 'Podsetnik nije dostupan (migracije nisu puštene).'], 400);
+        }
+
+        $raw = trim((string) ($data['reminder_at'] ?? ''));
+        $reminderAt = null;
+        if ($raw !== '') {
+            try {
+                // Expecting YYYY-MM-DD from <input type="date">
+                $reminderAt = \Carbon\Carbon::parse($raw)->startOfDay();
+            } catch (\Throwable $e) {
+                return response()->json(['ok' => false, 'message' => 'Neispravan datum.'], 422);
+            }
+        }
+
+        try {
+            $updated = DB::table($table)
+                ->where('id', (int) $data['id'])
+                ->where('project_id', $project->id)
+                ->update([
+                    'reminder_at' => $reminderAt,
+                    'reminder_sent_at' => null, // reschedule resets sent marker
+                    'updated_at' => now(),
+                ]);
+        } catch (\Throwable $e) {
+            return response()->json(['ok' => false, 'message' => $e->getMessage()], 500);
+        }
+
+        if (!$updated) {
+            return response()->json(['ok' => false, 'message' => 'Poruka nije pronađena.'], 404);
+        }
+
+        return response()->json([
+            'ok' => true,
+            'reminder_at' => $reminderAt ? $reminderAt->toDateString() : null,
+        ]);
+    }
+
+    public function uploadTypedAttachment(Project $project, Request $request)
+    {
+        if (!Auth::check()) abort(403);
+        if (!$this->userCanAccess($project)) abort(403);
+
+        $data = $request->validate([
+            'list' => 'required|string|max:40',
+            'id' => 'required|integer|min:1',
+            'doc_type' => 'required|string|max:20',
+            'file' => 'required|file|max:20480',
+        ]);
+
+        $listKey = (string) $data['list'];
+        $table = $this->listKeyToTable($listKey);
+        if (!$table || !$this->tableExists($table)) {
+            return back()->with('error', 'Lista nije dostupna (migracije nisu puštene).');
+        }
+        if (!$this->tableExists('project_comm_attachments')) {
+            return back()->with('error', 'Prilozi nisu dostupni (migracije nisu puštene).');
+        }
+
+        $msg = DB::table($table)
+            ->where('project_id', $project->id)
+            ->where('id', (int) $data['id'])
+            ->first();
+        if (!$msg) {
+            return back()->with('error', 'Poruka nije pronađena.');
+        }
+
+        $docType = $this->normalizeDocType((string) $data['doc_type']);
+        $file = $request->file('file');
+        if (!$file || !$file->isValid()) {
+            return back()->with('error', 'Fajl nije validan.');
+        }
+
+        $baseFolder = $this->listKeyToDriveBaseFolder($listKey);
+        $label = $this->listKeyToLabel($listKey);
+        $folderKey = $label . '-' . str_pad((string) ((int) $data['id']), 4, '0', STR_PAD_LEFT);
+        $typeFolder = match ($docType) {
+            'odgovor' => 'ODGOVOR',
+            'izvestaj' => 'IZVESTAJ',
+            default => 'PITANJE',
+        };
+        $driveFolder = trim($baseFolder . '/' . $folderKey . '/' . $typeFolder, '/');
+
+        try {
+            $up = $this->uploadToDrive($project, $driveFolder, $file);
+            $row = [
+                'message_table' => $table,
+                'message_id' => (int) $data['id'],
+                'original_name' => $file->getClientOriginalName(),
+                'mime' => $file->getMimeType(),
+                'size' => $file->getSize(),
+                'url' => $up['webViewLink'] ?? null,
+            ];
+            if ($this->cols('project_comm_attachments', ['source'])) $row['source'] = 'drive';
+            if ($this->cols('project_comm_attachments', ['doc_type'])) $row['doc_type'] = $docType;
+            if ($this->cols('project_comm_attachments', ['drive_file_id'])) $row['drive_file_id'] = $up['id'] ?? null;
+            if ($this->cols('project_comm_attachments', ['drive_folder_id'])) $row['drive_folder_id'] = $up['folder_id'] ?? null;
+            ProjectCommAttachment::create($row);
+        } catch (\Throwable $e) {
+            return back()->with('error', 'Greška pri upload-u: ' . $e->getMessage());
+        }
+
+        return back()->with('success', 'Prilog je dodat.');
     }
 
     private function userCanAccess(Project $project): bool
@@ -388,6 +597,8 @@ class ProjectCommunicationController extends Controller
                     'to_name' => $p->name,
                     'to_position' => $p->position,
                     'subject' => $data['subject'],
+                    // status: default "Poslato" for newly created entries
+                    'status' => 'poslato',
                     'body' => $bodyFinal,
                     'meta' => [
                         'communication_plan_id' => $p->id,

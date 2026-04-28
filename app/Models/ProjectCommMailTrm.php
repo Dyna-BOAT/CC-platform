@@ -18,6 +18,7 @@ class ProjectCommMailTrm extends Model
         'to_name',
         'to_position',
         'subject',
+        'status',
         'body',
         'meta',
     ];

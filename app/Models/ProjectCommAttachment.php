@@ -12,6 +12,7 @@ class ProjectCommAttachment extends Model
         'message_table',
         'message_id',
         'source',
+        'doc_type',
         'drive_file_id',
         'drive_folder_id',
         'original_name',

@@ -18,6 +18,7 @@ class Kernel extends ConsoleKernel
     protected function schedule(Schedule $schedule): void
     {
         $schedule->command('notify:subcontractor-deadlines')->daily();
+        $schedule->command('notify:project-comm-reminders')->daily();
     }
 
     protected function commands(): void
