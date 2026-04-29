@@ -581,6 +581,34 @@ document.addEventListener('DOMContentLoaded', function(){
         });
     }
 
+    async function loadSelectedBaseFolders() {
+        const base = (baseEl?.value || '').trim();
+        if (!base) return;
+        selectedDriveSubfolder = '';
+        if (driveFolders) {
+            driveFolders.innerHTML = '<div class="text-muted small">Učitavam podfoldere...</div>';
+        }
+        driveFiles.innerHTML = '<div class="text-muted small">Učitavam...</div>';
+        try {
+            const data = await loadDrivePath(base, '');
+            const dirs = data.dirs || [];
+            const files = data.files || [];
+            renderDriveFolders(base, dirs);
+
+            // If there are no subfolders, show files from the selected base directly.
+            if (dirs.length === 0) {
+                renderDriveFiles(base, '', files);
+            } else {
+                driveFiles.innerHTML = '<div class="text-muted small">Selektuj folder da vidiš fajlove.</div>';
+            }
+        } catch (e) {
+            if (driveFolders) {
+                driveFolders.innerHTML = `<div class="text-danger small">${(e && e.message) ? e.message : 'Greška pri učitavanju podfoldera.'}</div>`;
+            }
+            driveFiles.innerHTML = '<div class="text-muted small">Selektuj folder da vidiš fajlove.</div>';
+        }
+    }
+
     function renderDriveFiles(base, sub, files) {
         const currentPath = sub ? `${base}/${sub}` : base;
         if (driveCurrentPath) {
@@ -610,25 +638,12 @@ document.addEventListener('DOMContentLoaded', function(){
     }
 
     if (btnLoad) {
-        btnLoad.addEventListener('click', async function(){
-            const base = (baseEl?.value || '').trim();
-            if (!base) return;
-            selectedDriveSubfolder = '';
-            if (driveFolders) {
-                driveFolders.innerHTML = '<div class="text-muted small">Učitavam podfoldere...</div>';
-            }
-            driveFiles.innerHTML = '<div class="text-muted small">Selektuj folder da vidiš fajlove.</div>';
-            try {
-                const data = await loadDrivePath(base, '');
-                renderDriveFolders(base, data.dirs || []);
-            } catch (e) {
-                if (driveFolders) {
-                    driveFolders.innerHTML = `<div class="text-danger small">${(e && e.message) ? e.message : 'Greška pri učitavanju podfoldera.'}</div>`;
-                }
-                driveFiles.innerHTML = '<div class="text-muted small">Selektuj folder da vidiš fajlove.</div>';
-            }
-        });
+        btnLoad.addEventListener('click', loadSelectedBaseFolders);
     }
+
+    baseEl?.addEventListener('change', function() {
+        loadSelectedBaseFolders();
+    });
 
     document.querySelectorAll('input[name^="log_"]').forEach(el => {
         el.addEventListener('change', updateDriveContextUi);
@@ -641,6 +656,7 @@ document.addEventListener('DOMContentLoaded', function(){
             driveFolders.innerHTML = '<div class="text-muted small">Učitaj bazni folder da vidiš podfoldere.</div>';
         }
         driveFiles.innerHTML = '<div class="text-muted small">Selektuj folder da vidiš fajlove.</div>';
+        loadSelectedBaseFolders();
     });
     loadBaseFoldersFromProjectRoot().finally(() => {
         updateDriveContextUi();
