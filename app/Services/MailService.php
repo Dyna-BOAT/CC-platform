@@ -80,10 +80,7 @@ class MailService
                 // Note: email_signature not email_siganature
                 $signature = $user->email_signature ?? '';
 
-                $bodyWithSignature = $body;
-                if (!empty($signature)) {
-                    $bodyWithSignature .= "\n\n--\n" . $signature;
-                }
+                $bodyWithSignature = $this->appendSignature((string) $body, (string) $signature);
 
                 // 3️⃣ Kreiraj raw mejl
                 $rawMessage = $this->createRawMessage(
@@ -123,15 +120,63 @@ class MailService
         }
     }
 
+    private function normalizeNewlines(string $s): string
+    {
+        // Normalize any mix of \r\n / \r / \n to \n internally
+        $s = str_replace(["\r\n", "\r"], "\n", $s);
+        // Trim trailing spaces per-line (keeps user formatting readable)
+        $s = preg_replace("/[ \t]+\n/", "\n", $s) ?? $s;
+        return $s;
+    }
+
+    private function appendSignature(string $body, string $signature): string
+    {
+        $body = $this->normalizeNewlines($body);
+        $signature = trim($this->normalizeNewlines($signature));
+
+        if ($signature === '') {
+            return $body;
+        }
+
+        // Keep a clear separation and a standard signature delimiter
+        return rtrim($body) . "\n\n--\n" . $signature;
+    }
+
+    private function textToHtml(string $text): string
+    {
+        $text = $this->normalizeNewlines($text);
+        $escaped = e($text);
+
+        // Linkify URLs (basic)
+        $escaped = preg_replace_callback(
+            '~(https?://[^\s<]+)~i',
+            function ($m) {
+                $url = $m[1];
+                $safe = e($url);
+                return '<a href="' . $safe . '" target="_blank" rel="noopener noreferrer">' . $safe . '</a>';
+            },
+            $escaped
+        ) ?? $escaped;
+
+        // Preserve newlines
+        return nl2br($escaped, false);
+    }
+
     private function createRawMessage($to, $subject, $body, array $attachments = [], array $cc = [])
     {
         // dd($attachments);
         $user = Auth::user();
         $fromName = $user->name ?? 'Structura Concept';
-        $boundary = uniqid(rand(), true);
+        $boundaryMixed = uniqid('mix_', true);
+        $boundaryAlt = uniqid('alt_', true);
 
         // Encode subject for UTF-8 characters (RFC 2047)
         $encodedSubject = '=?UTF-8?B?' . base64_encode($subject) . '?=';
+
+        // Prepare bodies
+        $bodyText = $this->normalizeNewlines((string) $body);
+        $bodyTextCrlf = str_replace("\n", "\r\n", $bodyText);
+        $bodyHtml = $this->textToHtml($bodyText);
 
         $raw = "From: $fromName <{$user->email}>\r\n";
         $raw .= "To: $to\r\n";
@@ -140,25 +185,39 @@ class MailService
         }
         $raw .= "Subject: $encodedSubject\r\n";
         $raw .= "MIME-Version: 1.0\r\n";
-        $raw .= "Content-Type: multipart/mixed; boundary=\"$boundary\"\r\n\r\n";
+        $raw .= "Content-Type: multipart/mixed; boundary=\"$boundaryMixed\"\r\n\r\n";
 
-        $raw .= "--$boundary\r\n";
+        // multipart/alternative part (plain + html)
+        $raw .= "--$boundaryMixed\r\n";
+        $raw .= "Content-Type: multipart/alternative; boundary=\"$boundaryAlt\"\r\n\r\n";
+
+        // Plain text
+        $raw .= "--$boundaryAlt\r\n";
+        $raw .= "Content-Type: text/plain; charset=UTF-8\r\n";
+        $raw .= "Content-Transfer-Encoding: quoted-printable\r\n\r\n";
+        $raw .= quoted_printable_encode($bodyTextCrlf) . "\r\n\r\n";
+
+        // HTML
+        $raw .= "--$boundaryAlt\r\n";
         $raw .= "Content-Type: text/html; charset=UTF-8\r\n";
         $raw .= "Content-Transfer-Encoding: quoted-printable\r\n\r\n";
-        $raw .= quoted_printable_encode($body) . "\r\n\r\n";
+        $raw .= quoted_printable_encode($bodyHtml) . "\r\n\r\n";
+
+        $raw .= "--$boundaryAlt--\r\n\r\n";
+
         foreach ($attachments as $file) {
             $content = base64_encode(file_get_contents($file->getRealPath()));
             $name = $file->getClientOriginalName();
             $mime = $file->getMimeType();
 
-            $raw .= "--$boundary\r\n";
+            $raw .= "--$boundaryMixed\r\n";
             $raw .= "Content-Type: $mime; name=\"$name\"\r\n";
             $raw .= "Content-Disposition: attachment; filename=\"$name\"\r\n";
             $raw .= "Content-Transfer-Encoding: base64\r\n\r\n";
             $raw .= chunk_split($content) . "\r\n";
         }
 
-        $raw .= "--$boundary--";
+        $raw .= "--$boundaryMixed--";
         $msg = base64_encode($raw);
         $msg = str_replace(['+', '/'], ['-', '_'], $msg); // URL safe
         $msg = rtrim($msg, '=');
