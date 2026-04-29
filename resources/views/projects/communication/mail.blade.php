@@ -413,6 +413,11 @@ document.addEventListener('DOMContentLoaded', function(){
     const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
     let loadedBaseFolders = [];
 
+    // Debug marker: if you still see "Učitavam..." then script didn't run.
+    if (baseEl) {
+        baseEl.innerHTML = '<option value="">JS init…</option>';
+    }
+
     function updateDriveContextUi() {
         // Ignoring list checkboxes: always show Drive root folders.
         if (driveSourceHint) {
