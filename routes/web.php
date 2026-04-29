@@ -375,6 +375,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/projects/{project}/plan-komunikacije', [ProjectController::class, 'communicationPlan'])->name('projects.communication-plan');
     Route::get('/projects/{project}/komunikacija', [ProjectCommunicationController::class, 'index'])->name('projects.communication.mail');
     Route::post('/projects/{project}/komunikacija', [ProjectCommunicationController::class, 'send'])->name('projects.communication.mail.send');
+    Route::get('/projects/{project}/komunikacija/drive-list', [ProjectCommunicationController::class, 'driveList'])->name('projects.communication.mail.drive-list');
     Route::post('/projects/{project}/komunikacija/status', [ProjectCommunicationController::class, 'setStatus'])->name('projects.communication.mail.status');
     Route::post('/projects/{project}/komunikacija/reminder', [ProjectCommunicationController::class, 'setReminder'])->name('projects.communication.mail.reminder');
     Route::post('/projects/{project}/komunikacija/attachment', [ProjectCommunicationController::class, 'uploadTypedAttachment'])->name('projects.communication.mail.attachment');
