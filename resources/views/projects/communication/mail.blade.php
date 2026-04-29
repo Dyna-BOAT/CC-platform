@@ -419,6 +419,7 @@ document.addEventListener('DOMContentLoaded', function(){
     const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
     const rootLists = ['rfi', 'rfc', 'ms', 'mts', 'trm'];
     let selectedDriveSubfolder = '';
+    let loadedBaseFolders = [];
 
     function checkedLists() {
         return Array.from(document.querySelectorAll('input[name^="log_"]:checked'))
@@ -427,13 +428,18 @@ document.addEventListener('DOMContentLoaded', function(){
 
     function preferredDriveBase() {
         const selected = checkedLists();
+        const hasBase = (name) => loadedBaseFolders.some(v => (v || '').startsWith(name));
+
         if (selected.includes('td')) {
+            if (hasBase('3.0 Projektovanje')) return '3.0 Projektovanje';
             return '3.0 Projektovanje';
         }
         if (selected.some(key => rootLists.includes(key))) {
+            if (hasBase('4.0 Izvođenje')) return '4.0 Izvođenje';
+            if (hasBase('4.0 Izvodjenje')) return '4.0 Izvodjenje';
             return '4.0 Izvođenje';
         }
-        return '4.0 Izvođenje';
+        return loadedBaseFolders[0] || '4.0 Izvođenje';
     }
 
     function updateDriveContextUi() {
@@ -455,7 +461,9 @@ document.addEventListener('DOMContentLoaded', function(){
         });
 
         if (baseEl) {
-            baseEl.value = preferredDriveBase();
+            const pref = preferredDriveBase();
+            const exists = Array.from(baseEl.options).some(o => o.value === pref && !o.hidden);
+            if (exists) baseEl.value = pref;
         }
 
         if (driveSourceHint) {
@@ -496,7 +504,6 @@ document.addEventListener('DOMContentLoaded', function(){
         const cleanBase = (base || '').trim();
         const cleanSub = (sub || '').trim().replace(/^\/+|\/+$/g, '');
         const path = cleanSub ? `${cleanBase}/${cleanSub}` : cleanBase;
-        if (!path) return { dirs: [], files: [] };
 
         const url = `{{ url('/projects/' . $project->id . '/komunikacija/drive-list') }}?path=${encodeURIComponent(path)}`;
         const res = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrf }});
@@ -509,6 +516,29 @@ document.addEventListener('DOMContentLoaded', function(){
             files: data.files || [],
             path,
         };
+    }
+
+    async function loadBaseFoldersFromProjectRoot() {
+        if (!baseEl) return;
+        try {
+            const data = await loadDrivePath('', '');
+            const dirs = (data.dirs || []).map(d => (d.name || '').trim()).filter(Boolean);
+            const filtered = dirs.filter(name =>
+                name.startsWith('3.0 Projektovanje') ||
+                name.startsWith('4.0 Izvođenje') ||
+                name.startsWith('4.0 Izvodjenje')
+            );
+            loadedBaseFolders = filtered.length ? filtered : dirs;
+
+            if (loadedBaseFolders.length === 0) return;
+
+            baseEl.innerHTML = loadedBaseFolders.map(name => {
+                const safe = name.replace(/</g,'&lt;').replace(/>/g,'&gt;');
+                return `<option value="${safe}">${safe}</option>`;
+            }).join('');
+        } catch (e) {
+            // fallback to server-rendered options
+        }
     }
 
     function renderDriveFolders(base, dirs) {
@@ -612,7 +642,9 @@ document.addEventListener('DOMContentLoaded', function(){
         }
         driveFiles.innerHTML = '<div class="text-muted small">Selektuj folder da vidiš fajlove.</div>';
     });
-    updateDriveContextUi();
+    loadBaseFoldersFromProjectRoot().finally(() => {
+        updateDriveContextUi();
+    });
 
     // Status change (Poslato / U toku / Potvrdjeno)
     document.querySelectorAll('.js-comm-status').forEach(sel => {

@@ -419,7 +419,6 @@ class ProjectCommunicationController extends Controller
         if (!$this->userCanAccess($project)) abort(403);
 
         $path = trim((string) $request->query('path', ''), '/');
-        if ($path === '') return response()->json(['dirs' => [], 'files' => []]);
 
         $rootId = $this->resolveProjectDriveRootId($project);
         if (empty($rootId)) {
@@ -431,7 +430,9 @@ class ProjectCommunicationController extends Controller
         }
 
         $service = $this->getDriveServiceForProject($project);
-        $folderId = $this->getOrCreateFolderId($service, $path, $rootId, false);
+        $folderId = $path === ''
+            ? $rootId
+            : $this->getOrCreateFolderId($service, $path, $rootId, false);
         if (!$folderId) return response()->json(['dirs' => [], 'files' => []]);
 
         $dirsResp = $service->files->listFiles([
