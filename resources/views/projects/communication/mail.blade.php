@@ -501,6 +501,9 @@ document.addEventListener('DOMContentLoaded', function(){
         const url = `{{ url('/projects/' . $project->id . '/komunikacija/drive-list') }}?path=${encodeURIComponent(path)}`;
         const res = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrf }});
         const data = await res.json();
+        if (!res.ok) {
+            throw new Error(data?.message || 'Greška pri učitavanju sa Drive-a.');
+        }
         return {
             dirs: data.dirs || [],
             files: data.files || [],
@@ -590,8 +593,9 @@ document.addEventListener('DOMContentLoaded', function(){
                 renderDriveFolders(base, data.dirs || []);
             } catch (e) {
                 if (driveFolders) {
-                    driveFolders.innerHTML = '<div class="text-danger small">Greška pri učitavanju podfoldera.</div>';
+                    driveFolders.innerHTML = `<div class="text-danger small">${(e && e.message) ? e.message : 'Greška pri učitavanju podfoldera.'}</div>`;
                 }
+                driveFiles.innerHTML = '<div class="text-muted small">Selektuj folder da vidiš fajlove.</div>';
             }
         });
     }

@@ -392,8 +392,16 @@ class ProjectCommunicationController extends Controller
         $path = trim((string) $request->query('path', ''), '/');
         if ($path === '') return response()->json(['dirs' => [], 'files' => []]);
 
+        $rootId = trim((string) ($project->google_folder_id ?? ''));
+        if ($rootId === '') {
+            return response()->json([
+                'dirs' => [],
+                'files' => [],
+                'message' => 'Drive dokumentacija nije povezana za ovaj projekat (google_folder_id nije podešen).',
+            ], 400);
+        }
+
         $service = $this->getDriveServiceForProject($project);
-        $rootId = $project->google_folder_id ?? 'root';
         $folderId = $this->getOrCreateFolderId($service, $path, $rootId, false);
         if (!$folderId) return response()->json(['dirs' => [], 'files' => []]);
 
@@ -437,7 +445,10 @@ class ProjectCommunicationController extends Controller
     private function uploadToDrive(Project $project, string $folderPath, \Illuminate\Http\UploadedFile $file): array
     {
         $service = $this->getDriveServiceForProject($project);
-        $rootId = $project->google_folder_id ?? 'root';
+        $rootId = trim((string) ($project->google_folder_id ?? ''));
+        if ($rootId === '') {
+            throw new \RuntimeException('Drive dokumentacija nije povezana za ovaj projekat (google_folder_id nije podešen).');
+        }
         $folderId = $this->getOrCreateFolderId($service, $folderPath, $rootId, true);
         if (!$folderId) {
             throw new \RuntimeException('Ne mogu da napravim/pročitam Drive folder: ' . $folderPath);
