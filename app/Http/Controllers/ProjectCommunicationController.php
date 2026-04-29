@@ -17,11 +17,14 @@ use App\Models\ProjectCommMailTrm;
 use App\Services\MailService;
 use Google\Service\Drive as GoogleServiceDrive;
 use Google\Service\Drive\DriveFile;
+use League\Flysystem\Filesystem;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Illuminate\Filesystem\FilesystemAdapter;
+use Masbug\Flysystem\GoogleDriveAdapter;
 
 class ProjectCommunicationController extends Controller
 {
@@ -422,39 +425,39 @@ class ProjectCommunicationController extends Controller
 
         $rootId = $this->resolveProjectDriveRootId($project);
         if (empty($rootId)) {
-            return response()->json([
-                'dirs' => [],
-                'files' => [],
-                'message' => 'Drive dokumentacija nije povezana za ovaj projekat (google_folder_id nije podešen).',
-            ], 400);
+            return response()->json(['dirs' => [], 'files' => [], 'message' => 'Drive dokumentacija nije povezana za ovaj projekat.'], 400);
         }
 
-        $service = $this->getDriveServiceForProject($project);
-        $folderId = $path === ''
-            ? $rootId
-            : $this->getOrCreateFolderId($service, $path, $rootId, false);
-        if (!$folderId) return response()->json(['dirs' => [], 'files' => []]);
+        try {
+            // Same approach as Tender folder browsing: use GoogleDriveAdapter listContents().
+            $service = $this->getDriveServiceForProject($project);
+            $adapter = new GoogleDriveAdapter($service, $rootId);
+            $filesystem = new Filesystem($adapter);
+            $disk = new FilesystemAdapter($filesystem, $adapter, ['visibility' => 'private']);
 
-        $dirsResp = $service->files->listFiles([
-            'q' => sprintf("mimeType='application/vnd.google-apps.folder' and '%s' in parents and trashed=false", $folderId),
-            'fields' => 'files(id,name)',
-            'pageSize' => 200,
-        ]);
-        $filesResp = $service->files->listFiles([
-            'q' => sprintf("'%s' in parents and trashed=false", $folderId),
-            'fields' => 'files(id,name,webViewLink,mimeType)',
-            'pageSize' => 200,
-        ]);
+            $contents = collect($disk->listContents($path, false) ?? []);
 
-        $dirs = [];
-        foreach ($dirsResp->getFiles() as $f) $dirs[] = ['id' => $f->id, 'name' => $f->name];
-        $files = [];
-        foreach ($filesResp->getFiles() as $f) {
-            if (($f->mimeType ?? '') === 'application/vnd.google-apps.folder') continue;
-            $files[] = ['id' => $f->id, 'name' => $f->name, 'url' => $f->webViewLink];
+            $dirs = $contents->filter(fn ($item) => $item->type() === 'dir')
+                ->map(fn ($dir) => [
+                    'id' => $dir->extraMetadata()['id'] ?? null,
+                    'name' => basename($dir->path()),
+                    'path' => $dir->path(),
+                ])->values()->toArray();
+
+            $files = $contents->filter(fn ($item) => $item->type() === 'file')
+                ->map(fn ($file) => [
+                    'id' => $file->extraMetadata()['id'] ?? null,
+                    'name' => basename($file->path()),
+                    'path' => $file->path(),
+                    'url' => !empty($file->extraMetadata()['id'] ?? null)
+                        ? ('https://drive.google.com/file/d/' . $file->extraMetadata()['id'] . '/view')
+                        : null,
+                ])->values()->toArray();
+
+            return response()->json(['dirs' => $dirs, 'files' => $files, 'path' => $path]);
+        } catch (\Throwable $e) {
+            return response()->json(['dirs' => [], 'files' => [], 'message' => $e->getMessage()], 500);
         }
-
-        return response()->json(['dirs' => $dirs, 'files' => $files]);
     }
 
     private function listKeyToDriveBaseFolder(string $key): string
