@@ -17,14 +17,12 @@ use App\Models\ProjectCommMailTrm;
 use App\Services\MailService;
 use Google\Service\Drive as GoogleServiceDrive;
 use Google\Service\Drive\DriveFile;
-use League\Flysystem\Filesystem;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
-use Illuminate\Filesystem\FilesystemAdapter;
-use Masbug\Flysystem\GoogleDriveAdapter;
+use App\Http\Adapter\ProjectStorage;
 
 class ProjectCommunicationController extends Controller
 {
@@ -423,19 +421,9 @@ class ProjectCommunicationController extends Controller
 
         $path = trim((string) $request->query('path', ''), '/');
 
-        $rootId = $this->resolveProjectDriveRootId($project);
-        if (empty($rootId)) {
-            return response()->json(['dirs' => [], 'files' => [], 'message' => 'Drive dokumentacija nije povezana za ovaj projekat.'], 400);
-        }
-
         try {
-            // Same approach as Tender folder browsing: use GoogleDriveAdapter listContents().
-            $service = $this->getDriveServiceForProject($project);
-            $adapter = new GoogleDriveAdapter($service, $rootId);
-            $filesystem = new Filesystem($adapter);
-            $disk = new FilesystemAdapter($filesystem, $adapter, ['visibility' => 'private']);
-
-            // Some Flysystem adapters expect '' for root; normalize anyway.
+            // Same approach as project documentation browsing: use ProjectStorage disk.
+            $disk = (new ProjectStorage())->getDiskForProject($project);
             $contents = collect($disk->listContents($path ?: '', false) ?? []);
 
             $dirs = $contents->filter(fn ($item) => $item->type() === 'dir')
