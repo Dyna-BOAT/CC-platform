@@ -239,15 +239,42 @@ class PoslovniPartnerController extends Controller
     {
         $request->validate([
             'ime' => 'required|string|max:255',
-            'prezime' => 'required|string|max:255',
             'email' => 'nullable|email|max:255',
             'telefon' => 'nullable|string|max:50',
             'pozicija' => 'nullable|string|max:255',
+            'inactive' => 'nullable|boolean',
         ]);
 
-        $partner->kontakti()->create($request->all());
+        $data = $request->only(['ime', 'email', 'telefon', 'pozicija', 'inactive']);
+        // legacy column: keep null (we now use single field "ime")
+        $data['prezime'] = null;
+        $data['inactive'] = (bool) ($data['inactive'] ?? false);
+
+        $partner->kontakti()->create($data);
 
         return redirect()->back()->with('success', 'Kontakt osoba uspešno dodata!');
+    }
+
+    public function updateKontakt(Request $request, PoslovniPartner $partner, KontaktOsoba $kontakt)
+    {
+        if ((int) $kontakt->partner_id !== (int) $partner->id) {
+            abort(404);
+        }
+
+        $request->validate([
+            'ime' => 'required|string|max:255',
+            'email' => 'nullable|email|max:255',
+            'telefon' => 'nullable|string|max:50',
+            'pozicija' => 'nullable|string|max:255',
+            'inactive' => 'nullable|boolean',
+        ]);
+
+        $data = $request->only(['ime', 'email', 'telefon', 'pozicija', 'inactive']);
+        $data['prezime'] = null;
+        $data['inactive'] = (bool) ($data['inactive'] ?? false);
+        $kontakt->update($data);
+
+        return redirect()->back()->with('success', 'Kontakt osoba uspešno ažurirana!');
     }
 
     public function dodajKategoriju(Request $request, PoslovniPartner $partner)

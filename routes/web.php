@@ -644,6 +644,9 @@ Route::middleware(['auth'])->group(function () {
 Route::post('partner/{partner}/kontakt', [PoslovniPartnerController::class, 'dodajKontakt'])
     ->name('partner.kontakt.store');
 
+Route::put('partner/{partner}/kontakt/{kontakt}', [PoslovniPartnerController::class, 'updateKontakt'])
+    ->name('partner.kontakt.update');
+
 Route::post('partner/{partner}/kategorije', [PoslovniPartnerController::class, 'dodajKategoriju'])
     ->name('partner.kategorije.store');
 

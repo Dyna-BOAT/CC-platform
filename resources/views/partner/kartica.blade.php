@@ -336,10 +336,6 @@
                             <input type="text" name="ime" class="form-control" required>
                         </div>
                         <div class="mb-2">
-                            <label>Prezime</label>
-                            <input type="text" name="prezime" class="form-control" required>
-                        </div>
-                        <div class="mb-2">
                             <label>Email</label>
                             <input type="email" name="email" class="form-control">
                         </div>
@@ -350,6 +346,10 @@
                         <div class="mb-2">
                             <label>Pozicija</label>
                             <input type="text" name="pozicija" class="form-control">
+                        </div>
+                        <div class="form-check mt-2">
+                            <input class="form-check-input" type="checkbox" value="1" id="kontaktInactiveKartica" name="inactive">
+                            <label class="form-check-label" for="kontaktInactiveKartica">Nije aktivan</label>
                         </div>
                     </div>
                     <div class="modal-footer">
@@ -367,7 +367,6 @@
         <thead>
             <tr>
                 <th>Ime</th>
-                <th>Prezime</th>
                 <th>Email</th>
                 <th>Telefon</th>
                 <th>Pozicija</th>
@@ -376,15 +375,19 @@
         <tbody>
             @forelse($partner->kontakti as $kontakt)
             <tr>
-                <td>{{ $kontakt->ime }}</td>
-                <td>{{ $kontakt->prezime }}</td>
+                <td>
+                    {{ $kontakt->ime }}
+                    @if(!empty($kontakt->inactive))
+                        <span class="badge text-bg-secondary ms-1">nije aktivan</span>
+                    @endif
+                </td>
                 <td>{{ $kontakt->email }}</td>
                 <td>{{ $kontakt->telefon }}</td>
                 <td>{{ $kontakt->pozicija }}</td>
             </tr>
             @empty
             <tr>
-                <td colspan="5" class="text-center">Nema dodatih kontakata</td>
+                <td colspan="4" class="text-center">Nema dodatih kontakata</td>
             </tr>
             @endforelse
         </tbody>
