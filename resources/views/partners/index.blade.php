@@ -52,9 +52,10 @@
         <thead>
             <tr>
                 <th>Naziv</th>
-                <th>Email</th>
+                <th>Primarna delatnost</th>
                 <th>PIB</th>
                 <th>Tip</th>
+                <th>Status</th>
                 <th>Poslednja promena</th>
                 <th>Akcije</th>
             </tr>
@@ -62,10 +63,41 @@
         <tbody>
             @foreach($partners as $partner)
             <tr>
-                <td>{{ $partner->naziv }}</td>
-                <td>{{ $partner->email }}</td>
+                <td>
+                    <div class="fw-semibold">{{ $partner->naziv }}</div>
+                    @if(!empty($partner->email))
+                        <div class="small text-muted">{{ $partner->email }}</div>
+                    @endif
+                    @if(!empty($partner->website))
+                        <div class="small">
+                            <a href="{{ \Illuminate\Support\Str::startsWith($partner->website, ['http://','https://']) ? $partner->website : ('https://' . $partner->website) }}"
+                               target="_blank" rel="noopener noreferrer">
+                                {{ $partner->website }}
+                            </a>
+                        </div>
+                    @endif
+                </td>
+                <td style="min-width:220px;">
+                    <div class="small" style="white-space: pre-wrap;">{{ \Illuminate\Support\Str::limit((string)($partner->primarna_delatnost ?? ''), 250) }}</div>
+                </td>
                 <td>{{ $partner->pib }}</td>
                 <td>{{ ucfirst($partner->tip) }}</td>
+                <td style="min-width:190px;">
+                    @php
+                        $st = (string)($partner->partner_status ?? '');
+                        $badge = match ($st) {
+                            'proveriti_bilanse' => ['label' => 'Proveriti bilanse', 'class' => 'text-bg-warning'],
+                            'aktivan' => ['label' => 'Aktivan', 'class' => 'text-bg-success'],
+                            'potencijalni_partner' => ['label' => 'Potencijalni partner', 'class' => 'text-bg-info'],
+                            'nije_za_saradnju' => ['label' => 'Nije za saradnju', 'class' => 'text-bg-danger'],
+                            default => ['label' => '—', 'class' => 'text-bg-secondary'],
+                        };
+                    @endphp
+                    <span class="badge {{ $badge['class'] }}">{{ $badge['label'] }}</span>
+                    @if(!empty($partner->partner_status_komentar))
+                        <div class="small text-muted mt-1" style="white-space: pre-wrap;">{{ \Illuminate\Support\Str::limit((string)$partner->partner_status_komentar, 200) }}</div>
+                    @endif
+                </td>
                 <td>{{ $partner->updatedBy ? $partner->updatedBy->name : 'N/A' }} ({{ $partner->updated_at ? $partner->updated_at->format('d.m.Y H:i') : 'N/A' }})</td>
                 <td>
                     <a href="{{ route('poslovni-partner.panel', $partner) }}" class="btn btn-sm btn-info">Prikaži</a>

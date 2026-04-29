@@ -84,11 +84,15 @@ class PoslovniPartnerController extends Controller
         $request->validate([
             'naziv' => 'required|string|max:255|unique:poslovni_partners,naziv',
             'email' => 'nullable|email|max:255',
+            'website' => 'nullable|string|max:255',
             'pib' => 'nullable|string|max:255',
             'identifikacioni_broj' => 'nullable|string|max:255',
             'mesto' => 'nullable|string|max:255',
             'drzava' => 'nullable|string|max:255',
             'tip' => 'required|in:investitor,podizvodjac,dobavljac,projektant',
+            'primarna_delatnost' => 'nullable|string|max:20000',
+            'partner_status' => 'nullable|string|in:proveriti_bilanse,aktivan,potencijalni_partner,nije_za_saradnju',
+            'partner_status_komentar' => 'nullable|string|max:20000',
             'kadrovski_potencijal' => 'nullable|string|max:255',
             'inostranstvo' => 'nullable|string|max:255',
             'fleksibilnost_placanja' => 'nullable|string|max:255',
@@ -104,6 +108,10 @@ class PoslovniPartnerController extends Controller
 
         $data = $request->all();
         $data['user_id'] = auth()->id();
+
+        if (!empty($data['website'])) {
+            $data['website'] = trim((string) $data['website']);
+        }
 
         // Only persist dropdowns when type is podizvodjac
         if ($data['tip'] !== 'podizvodjac') {
@@ -149,11 +157,15 @@ class PoslovniPartnerController extends Controller
         $request->validate([
             'naziv' => 'required|string|max:255|unique:poslovni_partners,naziv,' . $partner->id,
             'email' => 'nullable|email|max:255',
+            'website' => 'nullable|string|max:255',
             'pib' => 'nullable|string|max:255',
             'identifikacioni_broj' => 'nullable|string|max:255',
             'mesto' => 'nullable|string|max:255',
             'drzava' => 'nullable|string|max:255',
             'tip' => 'required|in:investitor,podizvodjac,dobavljac,projektant',
+            'primarna_delatnost' => 'nullable|string|max:20000',
+            'partner_status' => 'nullable|string|in:proveriti_bilanse,aktivan,potencijalni_partner,nije_za_saradnju',
+            'partner_status_komentar' => 'nullable|string|max:20000',
             'kadrovski_potencijal' => 'nullable|string|max:255',
             'inostranstvo' => 'nullable|string|max:255',
             'fleksibilnost_placanja' => 'nullable|string|max:255',
@@ -169,6 +181,10 @@ class PoslovniPartnerController extends Controller
 
         $data = $request->all();
         $data['user_id'] = auth()->id();
+
+        if (!empty($data['website'])) {
+            $data['website'] = trim((string) $data['website']);
+        }
 
         if ($data['tip'] !== 'podizvodjac') {
             $data['kadrovski_potencijal'] = null;

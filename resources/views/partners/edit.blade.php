@@ -16,6 +16,10 @@
             <input type="email" class="form-control" id="email" name="email" value="{{ old('email', $partner->email) }}">
         </div>
         <div class="form-group">
+            <label for="website">Website</label>
+            <input type="text" class="form-control" id="website" name="website" value="{{ old('website', $partner->website) }}" placeholder="npr. example.com">
+        </div>
+        <div class="form-group">
             <label for="pib">PIB</label>
             <input type="text" class="form-control" id="pib" name="pib" value="{{ old('pib', $partner->pib) }}">
         </div>
@@ -57,6 +61,28 @@
                     <option value="{{ $sub->id }}" {{ (string) old('subcategory_id', (string) $partner->subcategory_id) === (string) $sub->id ? 'selected' : '' }}>{{ $sub->naziv }}</option>
                 @endforeach
             </select>
+        </div>
+
+        <div class="form-group">
+            <label for="primarna_delatnost">Primarna delatnost</label>
+            <textarea class="form-control" id="primarna_delatnost" name="primarna_delatnost" rows="3" placeholder="Opis čime se bavi firma...">{{ old('primarna_delatnost', $partner->primarna_delatnost) }}</textarea>
+        </div>
+
+        <div class="form-group">
+            <label for="partner_status">Status</label>
+            <select class="form-control" id="partner_status" name="partner_status">
+                @php $st = old('partner_status', $partner->partner_status); @endphp
+                <option value="">—</option>
+                <option value="proveriti_bilanse" @selected($st === 'proveriti_bilanse')>Proveriti bilanse</option>
+                <option value="aktivan" @selected($st === 'aktivan')>Aktivan</option>
+                <option value="potencijalni_partner" @selected($st === 'potencijalni_partner')>Potencijalni partner</option>
+                <option value="nije_za_saradnju" @selected($st === 'nije_za_saradnju')>Nije za saradnju</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="partner_status_komentar">Komentar (status)</label>
+            <textarea class="form-control" id="partner_status_komentar" name="partner_status_komentar" rows="2">{{ old('partner_status_komentar', $partner->partner_status_komentar) }}</textarea>
         </div>
         <div id="podizvodjac-meta" style="display:none;">
             <div class="form-group">
