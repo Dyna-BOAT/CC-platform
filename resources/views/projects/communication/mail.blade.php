@@ -315,7 +315,7 @@
             </div>
             <div class="modal-body">
                 <div class="row g-2 align-items-end">
-                    <div class="col-12 col-md-5">
+                    <div class="col-12 col-md-8">
                         <label class="form-label small mb-1">Base folder</label>
                         <select class="form-select form-select-sm" id="driveBase">
                             @foreach(($driveBases ?? ['4.0 Izvođenje']) as $b)
@@ -323,19 +323,25 @@
                             @endforeach
                         </select>
                     </div>
-                    <div class="col-12 col-md-5">
-                        <label class="form-label small mb-1">Podfolder (relativno)</label>
-                        <input class="form-control form-control-sm" id="driveSub" placeholder="izaberi ili unesi podfolder">
-                    </div>
-                    <div class="col-12 col-md-2">
+                    <div class="col-12 col-md-4">
                         <button class="btn btn-outline-primary btn-sm w-100" type="button" id="btnDriveLoad">Učitaj</button>
                     </div>
                 </div>
 
                 <hr>
-                <div class="small text-muted mb-2" id="driveCurrentPath">Sadržaj foldera</div>
-                <div id="driveFiles" class="border rounded p-2" style="max-height: 260px; overflow:auto;">
-                    <div class="text-muted small">Učitaj folder da vidiš fajlove.</div>
+                <div class="row g-3">
+                    <div class="col-12 col-md-5">
+                        <div class="small text-muted mb-2">Podfolderi</div>
+                        <div id="driveFolders" class="border rounded p-2" style="max-height: 260px; overflow:auto;">
+                            <div class="text-muted small">Učitaj bazni folder da vidiš podfoldere.</div>
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-7">
+                        <div class="small text-muted mb-2" id="driveCurrentPath">Dokumenta iz selektovanog foldera</div>
+                        <div id="driveFiles" class="border rounded p-2" style="max-height: 260px; overflow:auto;">
+                            <div class="text-muted small">Selektuj folder da vidiš fajlove.</div>
+                        </div>
+                    </div>
                 </div>
                 <div class="small text-muted mt-2">Izabrani fajlovi će se dodati u poruku kao linkovi.</div>
             </div>
@@ -405,13 +411,14 @@ document.addEventListener('DOMContentLoaded', function(){
 
     const btnLoad = document.getElementById('btnDriveLoad');
     const btnOpenDrivePick = document.getElementById('btnOpenDrivePick');
+    const driveFolders = document.getElementById('driveFolders');
     const driveFiles = document.getElementById('driveFiles');
     const baseEl = document.getElementById('driveBase');
-    const subEl = document.getElementById('driveSub');
     const driveCurrentPath = document.getElementById('driveCurrentPath');
     const driveSourceHint = document.getElementById('driveSourceHint');
     const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
     const rootLists = ['rfi', 'rfc', 'ms', 'mts', 'trm'];
+    let selectedDriveSubfolder = '';
 
     function checkedLists() {
         return Array.from(document.querySelectorAll('input[name^="log_"]:checked'))
@@ -485,22 +492,67 @@ document.addEventListener('DOMContentLoaded', function(){
         });
     }
 
-    function renderDriveEntries(base, sub, dirs, files) {
-        const currentPath = sub ? `${base}/${sub}` : base;
+    async function loadDrivePath(base, sub = '') {
+        const cleanBase = (base || '').trim();
+        const cleanSub = (sub || '').trim().replace(/^\/+|\/+$/g, '');
+        const path = cleanSub ? `${cleanBase}/${cleanSub}` : cleanBase;
+        if (!path) return { dirs: [], files: [] };
+
+        const url = `{{ url('/projects/' . $project->id . '/komunikacija/drive-list') }}?path=${encodeURIComponent(path)}`;
+        const res = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrf }});
+        const data = await res.json();
+        return {
+            dirs: data.dirs || [],
+            files: data.files || [],
+            path,
+        };
+    }
+
+    function renderDriveFolders(base, dirs) {
+        selectedDriveSubfolder = '';
         if (driveCurrentPath) {
-            driveCurrentPath.textContent = `Sadržaj: ${currentPath}`;
+            driveCurrentPath.textContent = 'Dokumenta iz selektovanog foldera';
+        }
+        driveFiles.innerHTML = '<div class="text-muted small">Selektuj folder da vidiš fajlove.</div>';
+
+        if (!dirs || dirs.length === 0) {
+            driveFolders.innerHTML = '<div class="text-muted small">Nema podfoldera u izabranom baznom folderu.</div>';
+            return;
         }
 
-        const dirHtml = (dirs || []).map(d => {
+        driveFolders.innerHTML = dirs.map(d => {
             const safeName = (d.name || '').replace(/</g,'&lt;').replace(/>/g,'&gt;');
             return `
-                <button type="button"
-                        class="btn btn-light btn-sm text-start w-100 mb-1 js-drive-dir"
-                        data-name="${safeName}">
-                    📁 ${safeName}
-                </button>
+                <label class="d-flex gap-2 align-items-start mb-2 small">
+                    <input type="radio" class="form-check-input mt-1 js-drive-folder-choice" name="drive_folder_choice" value="${safeName}">
+                    <span>📁 ${safeName}</span>
+                </label>
             `;
         }).join('');
+
+        driveFolders.querySelectorAll('.js-drive-folder-choice').forEach(el => {
+            el.addEventListener('change', async function(){
+                if (!this.checked) return;
+                selectedDriveSubfolder = this.value || '';
+                if (driveCurrentPath) {
+                    driveCurrentPath.textContent = `Dokumenta: ${base}/${selectedDriveSubfolder}`;
+                }
+                driveFiles.innerHTML = '<div class="text-muted small">Učitavam fajlove...</div>';
+                try {
+                    const data = await loadDrivePath(base, selectedDriveSubfolder);
+                    renderDriveFiles(base, selectedDriveSubfolder, data.files || []);
+                } catch (e) {
+                    driveFiles.innerHTML = '<div class="text-danger small">Greška pri učitavanju fajlova.</div>';
+                }
+            });
+        });
+    }
+
+    function renderDriveFiles(base, sub, files) {
+        const currentPath = sub ? `${base}/${sub}` : base;
+        if (driveCurrentPath) {
+            driveCurrentPath.textContent = `Dokumenta: ${currentPath}`;
+        }
 
         const fileHtml = (files || []).map(f => {
             const safeName = (f.name || '').replace(/</g,'&lt;').replace(/>/g,'&gt;');
@@ -512,47 +564,34 @@ document.addEventListener('DOMContentLoaded', function(){
             `;
         }).join('');
 
-        if (!dirHtml && !fileHtml) {
-            driveFiles.innerHTML = '<div class="text-muted small">Nema podfoldera ni fajlova u ovom folderu.</div>';
+        if (!fileHtml) {
+            driveFiles.innerHTML = '<div class="text-muted small">Nema fajlova u selektovanom folderu.</div>';
             return;
         }
 
-        driveFiles.innerHTML = `
-            ${dirHtml ? `<div class="mb-2"><div class="small text-muted mb-1">Podfolderi</div>${dirHtml}</div>` : ''}
-            ${fileHtml ? `<div><div class="small text-muted mb-1">Dokumenta</div>${fileHtml}</div>` : ''}
-        `;
+        driveFiles.innerHTML = fileHtml;
 
         driveFiles.querySelectorAll('input[type="checkbox"][data-drive-id]').forEach(cb => {
             cb.addEventListener('change', syncHiddenDriveIds);
-        });
-        driveFiles.querySelectorAll('.js-drive-dir').forEach(btn => {
-            btn.addEventListener('click', function(){
-                const current = (subEl?.value || '').trim().replace(/^\/+|\/+$/g, '');
-                const next = this.dataset.name || '';
-                if (subEl) {
-                    subEl.value = current ? `${current}/${next}` : next;
-                }
-                btnLoad?.click();
-            });
         });
     }
 
     if (btnLoad) {
         btnLoad.addEventListener('click', async function(){
             const base = (baseEl?.value || '').trim();
-            const sub = (subEl?.value || '').trim().replace(/^\/+|\/+$/g, '');
-            const path = sub ? (base + '/' + sub) : base;
-            if (!path) return;
-            driveFiles.innerHTML = '<div class="text-muted small">Učitavam...</div>';
+            if (!base) return;
+            selectedDriveSubfolder = '';
+            if (driveFolders) {
+                driveFolders.innerHTML = '<div class="text-muted small">Učitavam podfoldere...</div>';
+            }
+            driveFiles.innerHTML = '<div class="text-muted small">Selektuj folder da vidiš fajlove.</div>';
             try {
-                const url = `{{ url('/projects/' . $project->id . '/komunikacija/drive-list') }}?path=${encodeURIComponent(path)}`;
-                const res = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrf }});
-                const data = await res.json();
-                const dirs = data.dirs || [];
-                const files = data.files || [];
-                renderDriveEntries(base, sub, dirs, files);
+                const data = await loadDrivePath(base, '');
+                renderDriveFolders(base, data.dirs || []);
             } catch (e) {
-                driveFiles.innerHTML = '<div class="text-danger small">Greška pri učitavanju.</div>';
+                if (driveFolders) {
+                    driveFolders.innerHTML = '<div class="text-danger small">Greška pri učitavanju podfoldera.</div>';
+                }
             }
         });
     }
@@ -562,8 +601,12 @@ document.addEventListener('DOMContentLoaded', function(){
     });
     btnOpenDrivePick?.addEventListener('click', function(){
         updateDriveContextUi();
-        if (subEl) subEl.value = '';
-        if (driveCurrentPath) driveCurrentPath.textContent = `Sadržaj: ${preferredDriveBase()}`;
+        selectedDriveSubfolder = '';
+        if (driveCurrentPath) driveCurrentPath.textContent = 'Dokumenta iz selektovanog foldera';
+        if (driveFolders) {
+            driveFolders.innerHTML = '<div class="text-muted small">Učitaj bazni folder da vidiš podfoldere.</div>';
+        }
+        driveFiles.innerHTML = '<div class="text-muted small">Selektuj folder da vidiš fajlove.</div>';
     });
     updateDriveContextUi();
 
