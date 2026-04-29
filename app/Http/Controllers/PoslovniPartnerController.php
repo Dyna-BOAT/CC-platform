@@ -8,12 +8,20 @@ use App\Models\Kategorije\PozicijaRadova;
 use App\Models\Kategorije\VrstaRadova;
 use App\Models\KontaktOsoba;
 use App\Models\PoslovniPartner;
+use App\Models\PartnerRating;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Maatwebsite\Excel\Facades\Excel;
 
 class PoslovniPartnerController extends Controller
 {
+    private function canRatePartners(): bool
+    {
+        $u = auth()->user();
+        if (!$u) return false;
+        return $u->hasAnyRole(['Project Manager', 'Koordinator projekta']);
+    }
+
     public function exportTemplate()
     {
         $fileName = 'poslovni_partner_i_kontakti_template.xlsx';
@@ -64,7 +72,14 @@ class PoslovniPartnerController extends Controller
             $query->where('tip', $request->tip);
         }
 
-        $partners = $query->orderBy('naziv', 'asc')->get();
+        $partners = $query
+            ->with([
+                'ratings' => function ($q) {
+                    $q->select('id', 'partner_id', 'user_id', 'stars', 'comment', 'created_at', 'updated_at');
+                }
+            ])
+            ->orderBy('naziv', 'asc')
+            ->get();
         
         return view('partners.index', compact('partners'));
     }
@@ -224,7 +239,8 @@ class PoslovniPartnerController extends Controller
             'ugovoriKooperant.planUgovaranja.grupaRadova',
             'ugovoriKooperant.planUgovaranja.project',
             'ugovoriKooperant.aneksi',
-            'kontakti'
+            'kontakti',
+            'ratings.user',
         ]);
 
         $ponudeStats = $partner->ponudeStatistika();
@@ -232,6 +248,24 @@ class PoslovniPartnerController extends Controller
         $ugovoriKooperanta = $partner->ugovoriKooperant()->with(['planUgovaranja.project', 'planUgovaranja.grupaRadova', 'aneksi'])->orderBy('created_at', 'desc')->get();
 
         return view('partner.kartica', compact('partner', 'ponudeStats', 'ugovoreniPeriod', 'ugovoriKooperanta'));
+    }
+
+    public function upsertRating(Request $request, PoslovniPartner $partner)
+    {
+        if (!auth()->check()) abort(403);
+        if (!$this->canRatePartners()) abort(403);
+
+        $data = $request->validate([
+            'stars' => 'required|integer|min:1|max:5',
+            'comment' => 'nullable|string|max:20000',
+        ]);
+
+        PartnerRating::updateOrCreate(
+            ['partner_id' => $partner->id, 'user_id' => auth()->id()],
+            ['stars' => (int) $data['stars'], 'comment' => $data['comment'] ?? null]
+        );
+
+        return redirect()->back()->with('success', 'Ocena partnera je sačuvana.');
     }
 
 

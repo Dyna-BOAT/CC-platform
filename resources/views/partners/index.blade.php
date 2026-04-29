@@ -48,6 +48,10 @@
     @if($partners->isEmpty())
     <div class="alert alert-info">Nema rezultata za zadatu pretragu.</div>
     @else
+    @php
+        $canRate = auth()->check() && auth()->user()->hasAnyRole(['Project Manager', 'Koordinator projekta']);
+        $uid = auth()->id();
+    @endphp
     <table class="table table-striped">
         <thead>
             <tr>
@@ -56,6 +60,7 @@
                 <th>PIB</th>
                 <th>Tip</th>
                 <th>Status</th>
+                <th>Ocena</th>
                 <th>Poslednja promena</th>
                 <th>Akcije</th>
             </tr>
@@ -98,6 +103,34 @@
                         <div class="small text-muted mt-1" style="white-space: pre-wrap;">{{ \Illuminate\Support\Str::limit((string)$partner->partner_status_komentar, 200) }}</div>
                     @endif
                 </td>
+                <td style="min-width:220px;">
+                    @php
+                        $ratings = $partner->ratings ?? collect();
+                        $avg = $ratings->count() ? round($ratings->avg('stars'), 1) : null;
+                        $my = $uid ? $ratings->firstWhere('user_id', $uid) : null;
+                    @endphp
+                    @if($avg !== null)
+                        <div class="small">
+                            <span class="fw-semibold">{{ $avg }}</span>/5
+                            <span class="text-muted">({{ $ratings->count() }})</span>
+                        </div>
+                    @else
+                        <div class="small text-muted">—</div>
+                    @endif
+
+                    @if($canRate)
+                        <button type="button"
+                                class="btn btn-sm btn-outline-primary mt-1 js-open-rating"
+                                data-bs-toggle="modal"
+                                data-bs-target="#partnerRatingModal"
+                                data-partner-id="{{ $partner->id }}"
+                                data-partner-name="{{ $partner->naziv }}"
+                                data-stars="{{ $my->stars ?? '' }}"
+                                data-comment="{{ $my->comment ?? '' }}">
+                            {{ $my ? 'Izmeni' : 'Oceni' }}
+                        </button>
+                    @endif
+                </td>
                 <td>{{ $partner->updatedBy ? $partner->updatedBy->name : 'N/A' }} ({{ $partner->updated_at ? $partner->updated_at->format('d.m.Y H:i') : 'N/A' }})</td>
                 <td>
                     <a href="{{ route('poslovni-partner.panel', $partner) }}" class="btn btn-sm btn-info">Prikaži</a>
@@ -107,6 +140,69 @@
             @endforeach
         </tbody>
     </table>
+
+    @if($canRate)
+        <!-- Modal: Partner rating -->
+        <div class="modal fade" id="partnerRatingModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <form method="POST" id="partnerRatingForm" action="">
+                        @csrf
+                        <div class="modal-header">
+                            <h5 class="modal-title" id="partnerRatingTitle">Ocena partnera</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body">
+                            <div class="mb-2">
+                                <label class="form-label">Zvezdice</label>
+                                <select class="form-select" name="stars" id="partnerRatingStars" required>
+                                    <option value="">Izaberi...</option>
+                                    @for($i=1;$i<=5;$i++)
+                                        <option value="{{ $i }}">{{ $i }}</option>
+                                    @endfor
+                                </select>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label">Komentar</label>
+                                <textarea class="form-control" name="comment" id="partnerRatingComment" rows="3"></textarea>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Otkaži</button>
+                            <button type="submit" class="btn btn-primary btn-sm">Sačuvaj</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        @push('scripts')
+        <script>
+        document.addEventListener('DOMContentLoaded', function(){
+            const modalEl = document.getElementById('partnerRatingModal');
+            const form = document.getElementById('partnerRatingForm');
+            const titleEl = document.getElementById('partnerRatingTitle');
+            const starsEl = document.getElementById('partnerRatingStars');
+            const commentEl = document.getElementById('partnerRatingComment');
+            const urlTpl = @json(url('partner/__ID__/rating'));
+
+            modalEl?.addEventListener('show.bs.modal', function (event) {
+                const btn = event.relatedTarget;
+                if (!btn) return;
+                const pid = btn.getAttribute('data-partner-id');
+                const name = btn.getAttribute('data-partner-name') || '';
+                const stars = btn.getAttribute('data-stars') || '';
+                const comment = btn.getAttribute('data-comment') || '';
+
+                if (titleEl) titleEl.textContent = `Oceni: ${name}`;
+                if (form) form.action = urlTpl.replace('__ID__', pid);
+                if (starsEl) starsEl.value = stars;
+                if (commentEl) commentEl.value = comment;
+            });
+        });
+        </script>
+        @endpush
+    @endif
     @endif
 </div>
 @endsection

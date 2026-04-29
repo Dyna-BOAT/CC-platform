@@ -475,7 +475,9 @@ document.addEventListener('DOMContentLoaded', function(){
                 return `<option value="${safe}">${safe}</option>`;
             }).join('');
         } catch (e) {
-            // fallback to server-rendered options
+            const msg = (e && e.message) ? e.message : 'Greška pri učitavanju foldera sa Drive-a.';
+            baseEl.innerHTML = `<option value="">${msg}</option>`;
+            driveFiles.innerHTML = `<div class="text-danger small">${msg}</div>`;
         }
     }
 

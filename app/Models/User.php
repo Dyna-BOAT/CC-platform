@@ -76,5 +76,10 @@ class User extends Authenticatable
 
         return is_array($roles) && $roles !== [] && $this->hasAnyRole($roles);
     }
+
+    public function partnerRatings()
+    {
+        return $this->hasMany(\App\Models\PartnerRating::class, 'user_id');
+    }
 }
 

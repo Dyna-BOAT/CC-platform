@@ -435,7 +435,8 @@ class ProjectCommunicationController extends Controller
             $filesystem = new Filesystem($adapter);
             $disk = new FilesystemAdapter($filesystem, $adapter, ['visibility' => 'private']);
 
-            $contents = collect($disk->listContents($path, false) ?? []);
+            // Some Flysystem adapters expect '' for root; normalize anyway.
+            $contents = collect($disk->listContents($path ?: '', false) ?? []);
 
             $dirs = $contents->filter(fn ($item) => $item->type() === 'dir')
                 ->map(fn ($dir) => [

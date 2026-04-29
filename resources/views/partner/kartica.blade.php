@@ -393,5 +393,32 @@
         </tbody>
     </table>
 
+    <hr>
+    <h5>Ocene i komentari</h5>
+    @if(($partner->ratings ?? collect())->count() > 0)
+        <table class="table table-bordered table-sm">
+            <thead>
+                <tr>
+                    <th>Ko je ocenio</th>
+                    <th>Ocena</th>
+                    <th>Komentar</th>
+                    <th>Datum</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach($partner->ratings as $r)
+                    <tr>
+                        <td>{{ $r->user?->name ?? ('#' . $r->user_id) }}</td>
+                        <td class="fw-semibold">{{ $r->stars }}/5</td>
+                        <td style="white-space: pre-wrap;">{{ $r->comment }}</td>
+                        <td>{{ optional($r->updated_at ?? $r->created_at)->format('d.m.Y H:i') }}</td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    @else
+        <div class="text-muted">Nema ocena.</div>
+    @endif
+
 </div>
 @endsection
