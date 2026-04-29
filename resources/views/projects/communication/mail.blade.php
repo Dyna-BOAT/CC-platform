@@ -146,10 +146,10 @@
                     <div class="col-12">
                         <label class="form-label fw-semibold">Prilozi</label>
                         <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-                            <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#drivePickModal">
-                                Dodaj sa Drive (4.0 Izvođenje)
+                            <button type="button" class="btn btn-outline-primary btn-sm" id="btnOpenDrivePick" data-bs-toggle="modal" data-bs-target="#drivePickModal">
+                                Dodaj sa Drive
                             </button>
-                            <span class="small text-muted">Izabrani Drive fajlovi će se dodati kao linkovi u poruku i u evidenciju.</span>
+                            <span class="small text-muted" id="driveSourceHint">Izabrani Drive fajlovi će se dodati kao linkovi u poruku i u evidenciju.</span>
                         </div>
                         <input type="file" class="form-control" name="attachments[]" multiple>
                         <div class="small text-muted mt-1">
@@ -310,7 +310,7 @@
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">Dodaj dokument sa Drive (4.0 Izvođenje)</h5>
+                <h5 class="modal-title">Dodaj dokument sa Drive</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
@@ -325,7 +325,7 @@
                     </div>
                     <div class="col-12 col-md-5">
                         <label class="form-label small mb-1">Podfolder (relativno)</label>
-                        <input class="form-control form-control-sm" id="driveSub" placeholder="npr. 4.06 Nabavka">
+                        <input class="form-control form-control-sm" id="driveSub" placeholder="izaberi ili unesi podfolder">
                     </div>
                     <div class="col-12 col-md-2">
                         <button class="btn btn-outline-primary btn-sm w-100" type="button" id="btnDriveLoad">Učitaj</button>
@@ -333,7 +333,7 @@
                 </div>
 
                 <hr>
-                <div class="small text-muted mb-2">Fajlovi</div>
+                <div class="small text-muted mb-2" id="driveCurrentPath">Sadržaj foldera</div>
                 <div id="driveFiles" class="border rounded p-2" style="max-height: 260px; overflow:auto;">
                     <div class="text-muted small">Učitaj folder da vidiš fajlove.</div>
                 </div>
@@ -404,10 +404,63 @@ document.addEventListener('DOMContentLoaded', function(){
     });
 
     const btnLoad = document.getElementById('btnDriveLoad');
+    const btnOpenDrivePick = document.getElementById('btnOpenDrivePick');
     const driveFiles = document.getElementById('driveFiles');
     const baseEl = document.getElementById('driveBase');
     const subEl = document.getElementById('driveSub');
+    const driveCurrentPath = document.getElementById('driveCurrentPath');
+    const driveSourceHint = document.getElementById('driveSourceHint');
     const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    const rootLists = ['rfi', 'rfc', 'ms', 'mts', 'trm'];
+
+    function checkedLists() {
+        return Array.from(document.querySelectorAll('input[name^="log_"]:checked'))
+            .map(el => (el.name || '').replace(/^log_/, ''));
+    }
+
+    function preferredDriveBase() {
+        const selected = checkedLists();
+        if (selected.includes('td')) {
+            return '3.0 Projektovanje';
+        }
+        if (selected.some(key => rootLists.includes(key))) {
+            return '4.0 Izvođenje';
+        }
+        return '4.0 Izvođenje';
+    }
+
+    function updateDriveContextUi() {
+        const selected = checkedLists();
+        const wantsTd = selected.includes('td');
+        const wantsExecution = selected.some(key => rootLists.includes(key));
+
+        Array.from(baseEl?.options || []).forEach(opt => {
+            const val = (opt.value || '').trim();
+            const isProj = val.startsWith('3.0 Projektovanje');
+            const isExec = val.startsWith('4.0 Izvo');
+            opt.hidden = false;
+
+            if (wantsTd && !wantsExecution) {
+                opt.hidden = !isProj;
+            } else if (wantsExecution && !wantsTd) {
+                opt.hidden = !isExec;
+            }
+        });
+
+        if (baseEl) {
+            baseEl.value = preferredDriveBase();
+        }
+
+        if (driveSourceHint) {
+            if (wantsTd && !wantsExecution) {
+                driveSourceHint.textContent = 'Za TD su dostupni podfolderi i dokumenta iz foldera 3.0 Projektovanje.';
+            } else if (wantsExecution) {
+                driveSourceHint.textContent = 'Za RFI/RFC/MS/MTS/TRM su dostupni podfolderi i dokumenta iz foldera 4.0 Izvođenje.';
+            } else {
+                driveSourceHint.textContent = 'Izabrani Drive fajlovi će se dodati kao linkovi u poruku i u evidenciju.';
+            }
+        }
+    }
 
     // hidden wrapper inside the form
     const form = document.querySelector('form[action="{{ route('projects.communication.mail.send', $project) }}"]');
@@ -432,6 +485,58 @@ document.addEventListener('DOMContentLoaded', function(){
         });
     }
 
+    function renderDriveEntries(base, sub, dirs, files) {
+        const currentPath = sub ? `${base}/${sub}` : base;
+        if (driveCurrentPath) {
+            driveCurrentPath.textContent = `Sadržaj: ${currentPath}`;
+        }
+
+        const dirHtml = (dirs || []).map(d => {
+            const safeName = (d.name || '').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+            return `
+                <button type="button"
+                        class="btn btn-light btn-sm text-start w-100 mb-1 js-drive-dir"
+                        data-name="${safeName}">
+                    📁 ${safeName}
+                </button>
+            `;
+        }).join('');
+
+        const fileHtml = (files || []).map(f => {
+            const safeName = (f.name || '').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+            return `
+                <label class="d-flex gap-2 align-items-start mb-1 small">
+                    <input type="checkbox" data-drive-id="${f.id}">
+                    <span>📄 ${safeName}</span>
+                </label>
+            `;
+        }).join('');
+
+        if (!dirHtml && !fileHtml) {
+            driveFiles.innerHTML = '<div class="text-muted small">Nema podfoldera ni fajlova u ovom folderu.</div>';
+            return;
+        }
+
+        driveFiles.innerHTML = `
+            ${dirHtml ? `<div class="mb-2"><div class="small text-muted mb-1">Podfolderi</div>${dirHtml}</div>` : ''}
+            ${fileHtml ? `<div><div class="small text-muted mb-1">Dokumenta</div>${fileHtml}</div>` : ''}
+        `;
+
+        driveFiles.querySelectorAll('input[type="checkbox"][data-drive-id]').forEach(cb => {
+            cb.addEventListener('change', syncHiddenDriveIds);
+        });
+        driveFiles.querySelectorAll('.js-drive-dir').forEach(btn => {
+            btn.addEventListener('click', function(){
+                const current = (subEl?.value || '').trim().replace(/^\/+|\/+$/g, '');
+                const next = this.dataset.name || '';
+                if (subEl) {
+                    subEl.value = current ? `${current}/${next}` : next;
+                }
+                btnLoad?.click();
+            });
+        });
+    }
+
     if (btnLoad) {
         btnLoad.addEventListener('click', async function(){
             const base = (baseEl?.value || '').trim();
@@ -443,28 +548,24 @@ document.addEventListener('DOMContentLoaded', function(){
                 const url = `{{ url('/projects/' . $project->id . '/komunikacija/drive-list') }}?path=${encodeURIComponent(path)}`;
                 const res = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrf }});
                 const data = await res.json();
+                const dirs = data.dirs || [];
                 const files = data.files || [];
-                if (files.length === 0) {
-                    driveFiles.innerHTML = '<div class="text-muted small">Nema fajlova u folderu.</div>';
-                    return;
-                }
-                driveFiles.innerHTML = files.map(f => {
-                    const safeName = (f.name || '').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-                    return `
-                        <label class="d-flex gap-2 align-items-start mb-1 small">
-                            <input type="checkbox" data-drive-id="${f.id}">
-                            <span>${safeName}</span>
-                        </label>
-                    `;
-                }).join('');
-                driveFiles.querySelectorAll('input[type="checkbox"][data-drive-id]').forEach(cb => {
-                    cb.addEventListener('change', syncHiddenDriveIds);
-                });
+                renderDriveEntries(base, sub, dirs, files);
             } catch (e) {
                 driveFiles.innerHTML = '<div class="text-danger small">Greška pri učitavanju.</div>';
             }
         });
     }
+
+    document.querySelectorAll('input[name^="log_"]').forEach(el => {
+        el.addEventListener('change', updateDriveContextUi);
+    });
+    btnOpenDrivePick?.addEventListener('click', function(){
+        updateDriveContextUi();
+        if (subEl) subEl.value = '';
+        if (driveCurrentPath) driveCurrentPath.textContent = `Sadržaj: ${preferredDriveBase()}`;
+    });
+    updateDriveContextUi();
 
     // Status change (Poslato / U toku / Potvrdjeno)
     document.querySelectorAll('.js-comm-status').forEach(sel => {

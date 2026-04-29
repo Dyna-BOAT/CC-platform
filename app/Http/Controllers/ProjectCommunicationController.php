@@ -292,8 +292,10 @@ class ProjectCommunicationController extends Controller
             ->orderBy('name')
             ->get();
 
-        // Base folders for Drive picking (4.0 Izvođenje)
+        // Base folders for Drive picking depending on selected list(s)
         $driveBases = [
+            '3.0 Projektovanje',
+            '3.0 Projektovanje/',
             '4.0 Izvođenje',
             '4.0 Izvodjenje',
         ];
