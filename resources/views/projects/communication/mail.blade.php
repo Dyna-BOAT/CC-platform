@@ -411,49 +411,12 @@ document.addEventListener('DOMContentLoaded', function(){
     const driveCurrentPath = document.getElementById('driveCurrentPath');
     const driveSourceHint = document.getElementById('driveSourceHint');
     const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
-    const rootLists = ['rfi', 'rfc', 'ms', 'mts', 'trm'];
     let loadedBaseFolders = [];
 
-    function checkedLists() {
-        return Array.from(document.querySelectorAll('input[name^="log_"]:checked'))
-            .map(el => (el.name || '').replace(/^log_/, ''));
-    }
-
-    function preferredDriveBase() {
-        const selected = checkedLists();
-        const hasBase = (name) => loadedBaseFolders.some(v => (v || '').startsWith(name));
-
-        if (selected.includes('td')) {
-            if (hasBase('3.0 Projektovanje')) return '3.0 Projektovanje';
-            return '3.0 Projektovanje';
-        }
-        if (selected.some(key => rootLists.includes(key))) {
-            if (hasBase('4.0 Izvođenje')) return '4.0 Izvođenje';
-            if (hasBase('4.0 Izvodjenje')) return '4.0 Izvodjenje';
-            return '4.0 Izvođenje';
-        }
-        return loadedBaseFolders[0] || '4.0 Izvođenje';
-    }
-
     function updateDriveContextUi() {
-        const selected = checkedLists();
-        const wantsTd = selected.includes('td');
-        const wantsExecution = selected.some(key => rootLists.includes(key));
-
-        if (baseEl) {
-            const pref = preferredDriveBase();
-            const exists = Array.from(baseEl.options).some(o => o.value === pref);
-            if (exists) baseEl.value = pref;
-        }
-
+        // Ignoring list checkboxes: always show Drive root folders.
         if (driveSourceHint) {
-            if (wantsTd && !wantsExecution) {
-                driveSourceHint.textContent = 'Za TD su dostupni podfolderi i dokumenta iz foldera 3.0 Projektovanje.';
-            } else if (wantsExecution) {
-                driveSourceHint.textContent = 'Za RFI/RFC/MS/MTS/TRM su dostupni podfolderi i dokumenta iz foldera 4.0 Izvođenje.';
-            } else {
-                driveSourceHint.textContent = 'Izabrani Drive fajlovi će se dodati kao linkovi u poruku i u evidenciju.';
-            }
+            driveSourceHint.textContent = 'Izabrani Drive fajlovi će se dodati kao linkovi u poruku i u evidenciju.';
         }
     }
 
@@ -591,18 +554,25 @@ document.addEventListener('DOMContentLoaded', function(){
         }
     });
 
-    document.querySelectorAll('input[name^="log_"]').forEach(el => {
-        el.addEventListener('change', updateDriveContextUi);
-    });
     btnOpenDrivePick?.addEventListener('click', function(){
-        updateDriveContextUi();
         if (driveCurrentPath) driveCurrentPath.textContent = 'Dokumenta iz selektovanog foldera';
         if (subEl) subEl.innerHTML = '<option value="">Učitavam...</option>';
         driveFiles.innerHTML = '<div class="text-muted small">Izaberi folder/podfolder da vidiš fajlove.</div>';
-        loadSecondLevel();
+        updateDriveContextUi();
+        // If base folders are loaded, auto-load second level for current selection.
+        if (baseEl && baseEl.value) {
+            loadSecondLevel();
+        }
     });
     loadBaseFoldersFromProjectRoot().finally(() => {
         updateDriveContextUi();
+        // Auto select first folder and load its subfolders/files
+        if (baseEl && !baseEl.value && baseEl.options.length > 0) {
+            baseEl.value = baseEl.options[0].value;
+        }
+        if (baseEl && baseEl.value) {
+            loadSecondLevel();
+        }
     });
 
     // Status change (Poslato / U toku / Potvrdjeno)
