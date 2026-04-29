@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\CommunicationPlan;
 use App\Models\Project;
 use App\Models\ProjectCommAttachment;
+use App\Models\ProjectFolder;
 use App\Models\ProjectCommMailMts;
 use App\Models\ProjectCommMailMs;
 use App\Models\ProjectCommMailObavestenja;
@@ -24,6 +25,34 @@ use Illuminate\Support\Str;
 
 class ProjectCommunicationController extends Controller
 {
+    private function resolveProjectDriveRootId(Project $project): ?string
+    {
+        $rootId = trim((string) ($project->google_folder_id ?? ''));
+        if ($rootId !== '') {
+            return $rootId;
+        }
+
+        // Fallback: use mapped project folder root from documentation structure if available.
+        $mappedRoot = ProjectFolder::query()
+            ->where('project_id', $project->id)
+            ->whereNotNull('google_folder_id')
+            ->whereHas('structureFolder', function ($q) {
+                $q->where('path', '');
+            })
+            ->value('google_folder_id');
+
+        if (!empty($mappedRoot)) {
+            return (string) $mappedRoot;
+        }
+
+        $anyMapped = ProjectFolder::query()
+            ->where('project_id', $project->id)
+            ->whereNotNull('google_folder_id')
+            ->value('google_folder_id');
+
+        return $anyMapped ? (string) $anyMapped : null;
+    }
+
     private function tableExists(string $table): bool
     {
         try {
@@ -392,8 +421,8 @@ class ProjectCommunicationController extends Controller
         $path = trim((string) $request->query('path', ''), '/');
         if ($path === '') return response()->json(['dirs' => [], 'files' => []]);
 
-        $rootId = trim((string) ($project->google_folder_id ?? ''));
-        if ($rootId === '') {
+        $rootId = $this->resolveProjectDriveRootId($project);
+        if (empty($rootId)) {
             return response()->json([
                 'dirs' => [],
                 'files' => [],
@@ -445,8 +474,8 @@ class ProjectCommunicationController extends Controller
     private function uploadToDrive(Project $project, string $folderPath, \Illuminate\Http\UploadedFile $file): array
     {
         $service = $this->getDriveServiceForProject($project);
-        $rootId = trim((string) ($project->google_folder_id ?? ''));
-        if ($rootId === '') {
+        $rootId = $this->resolveProjectDriveRootId($project);
+        if (empty($rootId)) {
             throw new \RuntimeException('Drive dokumentacija nije povezana za ovaj projekat (google_folder_id nije podešen).');
         }
         $folderId = $this->getOrCreateFolderId($service, $folderPath, $rootId, true);
