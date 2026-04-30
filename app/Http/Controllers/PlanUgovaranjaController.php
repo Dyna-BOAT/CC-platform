@@ -1964,6 +1964,29 @@ class PlanUgovaranjaController extends Controller
         $planMap = collect();
         $dinamikaContractStatus = []; // dinamika_id => 'ugovoreno' | 'na_planu' | 'nije'
         $dinamikaContractCounts = ['ugovoreno' => 0, 'na_planu' => 0, 'nije' => 0];
+        $planBySifra = collect(); // sifra_ugovaranja => PlanUgovaranja
+
+        // Fallback map (dinamika v1 -> plan) preko sifra_ugovaranja
+        try {
+            $sifre = $dinamikaV1
+                ->pluck('sifra_ugovaranja')
+                ->filter(fn ($v) => !empty(trim((string) $v)))
+                ->map(fn ($v) => trim((string) $v))
+                ->unique()
+                ->values()
+                ->all();
+            if (!empty($sifre) && \Schema::hasColumn('plan_ugovaranjas', 'sifra_ugovaranja')) {
+                $planBySifra = \App\Models\PlanUgovaranja::with(['poslednjiUgovorPodizvodjac'])
+                    ->where('project_id', (int) $project->id)
+                    ->whereIn('sifra_ugovaranja', $sifre)
+                    ->get()
+                    ->keyBy(function ($p) {
+                        return trim((string) ($p->sifra_ugovaranja ?? ''));
+                    });
+            }
+        } catch (\Throwable $e) {
+            // ignore
+        }
         try {
             $dinIds = $dinamikaV1->pluck('id')->filter()->map(fn ($v) => (int) $v)->all();
 
@@ -2002,33 +2025,45 @@ class PlanUgovaranjaController extends Controller
                     ->get()
                     ->keyBy('id');
             }
-
-            // izračunaj status po dinamici (ugovoreno / na planu / nije)
-            foreach ($dinamikaV1 as $d) {
-                $did = (int) ($d->id ?? 0);
-                if ($did <= 0) continue;
-                $pid = !empty($dinamikaToPlanId[$did] ?? null) ? (int) $dinamikaToPlanId[$did] : null;
-                $plan = ($pid && $planMap) ? ($planMap[$pid] ?? null) : null;
-                $ug = $plan?->poslednjiUgovorPodizvodjac;
-
-                $status = 'nije';
-                if ($plan) {
-                    $st = strtolower(trim((string) ($plan->status ?? '')));
-                    $hasUgovor = (bool) ($ug && ((!empty($ug->google_file_id)) || ((float) ($ug->vrednost ?? 0) > 0)));
-                    if ($st === 'ugovoreno' || $hasUgovor) {
-                        $status = 'ugovoreno';
-                    } else {
-                        $status = 'na_planu';
-                    }
-                }
-
-                $dinamikaContractStatus[$did] = $status;
-                if (isset($dinamikaContractCounts[$status])) {
-                    $dinamikaContractCounts[$status] += 1;
-                }
-            }
         } catch (\Throwable $e) {
             // keep page stable even if pivot missing
+        }
+
+        // izračunaj status po dinamici (ugovoreno / na planu / nije)
+        foreach ($dinamikaV1 as $d) {
+            $did = (int) ($d->id ?? 0);
+            if ($did <= 0) continue;
+
+            $pid = !empty($dinamikaToPlanId[$did] ?? null) ? (int) $dinamikaToPlanId[$did] : null;
+            $plan = null;
+            if ($pid && $planMap) {
+                $plan = $planMap[$pid] ?? null;
+            }
+            // fallback: match by sifra_ugovaranja
+            if (!$plan) {
+                $s = trim((string) ($d->sifra_ugovaranja ?? ''));
+                if ($s !== '' && $planBySifra) {
+                    $plan = $planBySifra[$s] ?? null;
+                }
+            }
+
+            $ug = $plan?->poslednjiUgovorPodizvodjac;
+
+            $status = 'nije';
+            if ($plan) {
+                $st = strtolower(trim((string) ($plan->status ?? '')));
+                $hasUgovor = (bool) ($ug && ((!empty($ug->google_file_id)) || ((float) ($ug->vrednost ?? 0) > 0)));
+                if ($st === 'ugovoreno' || $hasUgovor) {
+                    $status = 'ugovoreno';
+                } else {
+                    $status = 'na_planu';
+                }
+            }
+
+            $dinamikaContractStatus[$did] = $status;
+            if (isset($dinamikaContractCounts[$status])) {
+                $dinamikaContractCounts[$status] += 1;
+            }
         }
 
         // Lista promena po verzijama (v2..vN): koristimo is_changed + copied_from_id kada postoji.
