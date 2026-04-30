@@ -88,6 +88,7 @@ class PlanPodugovaranjaController extends Controller
     {
         $project = Project::findOrFail($projectId);
         $prikaziDodeljene = $request->boolean('prikazi_dodeljene', false);
+        $currency = $project->ugovorInvestitora()->first()?->valuta ?? null;
 
         $dinamikaStavke = \App\Http\Controllers\PlanUgovaranjaController::fetchDinamikaForProject($projectId);
 
@@ -157,6 +158,7 @@ class PlanPodugovaranjaController extends Controller
             'ukupnoStavki' => (int) $dinamikaStavke->count(),
             'planStavke' => $planStavke,
             'prikaziDodeljene' => $prikaziDodeljene,
+            'currency' => $currency,
         ]);
     }
 

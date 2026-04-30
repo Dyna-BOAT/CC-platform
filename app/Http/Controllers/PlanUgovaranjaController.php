@@ -905,6 +905,7 @@ class PlanUgovaranjaController extends Controller
                             [
                                 'google_file_id' => $ugovorId,
                                 'vrednost' => self::parseLocalizedDecimal($itemData['vrednost_radova'] ?? null) ?? 0,
+                                'valuta' => !empty($itemData['valuta']) ? strtoupper(trim((string) $itemData['valuta'])) : null,
                                 // Persist presence flags on the ugovor record (nullable if not provided)
                                 'bznr' => $flagSporazum !== null ? $flagSporazum : null,
                                 'otpad' => $flagUputstvo !== null ? $flagUputstvo : null,
@@ -969,6 +970,10 @@ class PlanUgovaranjaController extends Controller
                     $parsedVrednost = self::parseLocalizedDecimal($itemData['vrednost_radova'] ?? null);
                     if ($parsedVrednost !== null) {
                         $updateFlags['vrednost'] = $parsedVrednost;
+                    }
+
+                    if (!empty($itemData['valuta'])) {
+                        $updateFlags['valuta'] = strtoupper(trim((string) $itemData['valuta']));
                     }
 
                     if ($flagSporazum !== null) {

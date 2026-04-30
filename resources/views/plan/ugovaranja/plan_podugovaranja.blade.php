@@ -4,6 +4,7 @@
 @section('content')
 @php
     $canManualValue = auth()->check() && auth()->user()->hasAnyRole(['admin', 'superadmin', 'Koordinator projekta']);
+    $currency = $currency ?? null;
 @endphp
 <div class="container-fluid py-3">
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
@@ -74,7 +75,11 @@
                 </div>
                 <div class="col-lg-3">
                     <div class="small text-muted">Izabrano stavki: <strong id="selectedCount">0</strong></div>
-                    <div class="small text-muted">Zbir planirane vrednosti: <strong id="selectedValue">0,00</strong></div>
+                    <div class="small text-muted">
+                        Zbir planirane vrednosti:
+                        <strong id="selectedValue">0,00</strong>
+                        <span class="text-muted">{{ $currency ?: '—' }}</span>
+                    </div>
                     <div class="form-check mt-1">
                         <input class="form-check-input" type="checkbox" id="autoSuggestToggle" checked>
                         <label class="form-check-label small" for="autoSuggestToggle">Auto-selektuj predloge</label>
@@ -184,6 +189,7 @@
                     <div class="small text-muted">
                         Zbir planirane vrednosti:
                         <strong>{{ number_format($zbirVrednosti, 2, ',', '.') }}</strong>
+                        <span class="text-muted">{{ $currency ?: '—' }}</span>
                     </div>
                     <div class="form-check m-0">
                         <input
