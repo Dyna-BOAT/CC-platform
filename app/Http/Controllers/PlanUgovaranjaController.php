@@ -1955,13 +1955,8 @@ class PlanUgovaranjaController extends Controller
             ->withPivot(['vrsta_radova_id', 'napomena'])
             ->get();
 
-        // Dobavi dinamiku izvođenja sa svim relacijama
-        $dinamika = \App\Models\DinamikaIzvodjenja::with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova'])
-            ->where('project_id', $project->id)
-            ->orderBy('grupa_radova_id')
-            ->orderBy('vrsta_radova_id')
-            ->orderBy('pozicija_radova_id')
-            ->get();
+        // Dobavi dinamiku izvođenja sa svim relacijama (preferiraj poslednju verziju ako postoji)
+        $dinamika = self::fetchDinamikaForProject((int) $project->id);
 
         $dinamikaPoGrupi = $dinamika->groupBy('grupa_radova_id');
 
@@ -1991,11 +1986,33 @@ class PlanUgovaranjaController extends Controller
         $grupeUUgovoru = $ugovoreneGrupe->pluck('id')->toArray();
         $dinamikaBezUgovora = $dinamika->whereNotIn('grupa_radova_id', $grupeUUgovoru);
 
+        // Fallback: ako nema upisanih ugovorenih grupa (pivot prazan), prikaži makar dinamiku grupisanu po grupama
+        $fallbackAnaliza = [];
+        if ($ugovoreneGrupe->isEmpty() && $dinamika->count() > 0) {
+            $fallbackAnaliza = $dinamikaPoGrupi
+                ->map(function ($items, $grupaId) {
+                    $first = $items->first();
+                    $grupa = $first?->grupaRadova;
+                    $dinamikaVrednost = $items->sum('vrednost_radova');
+                    return [
+                        'grupa' => $grupa ?: (object) ['id' => $grupaId, 'naziv' => 'N/A'],
+                        'ugovorena_vrsta_id' => null,
+                        'napomena' => null,
+                        'dinamika_stavke' => $items,
+                        'vrednost_dinamika' => $dinamikaVrednost,
+                        'broj_dinamika' => $items->count(),
+                    ];
+                })
+                ->values()
+                ->all();
+        }
+
         return view('plan.ugovaranja.analiza-pokrivanja', compact(
             'project',
             'ugovor',
             'analiza',
-            'dinamikaBezUgovora'
+            'dinamikaBezUgovora',
+            'fallbackAnaliza'
         ));
     }
 }

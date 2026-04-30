@@ -11,7 +11,7 @@
                     ← Nazad na kartični prikaz
                 </a>
             </div>
-            <p class="text-muted mb-0">Projekat: <strong>{{ $project->naziv }}</strong></p>
+            <p class="text-muted mb-0">Projekat: <strong>{{ $project->name ?? $project->naziv ?? '' }}</strong></p>
         </div>
     </div>
 
@@ -72,7 +72,34 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                @foreach($analiza as $index => $item)
+                                @php
+                                    $projectLabel = $project->name ?? $project->naziv ?? '';
+                                    $hasUgovorene = !empty($analiza) && count($analiza) > 0;
+                                    $hasFallback = !empty($fallbackAnaliza) && count($fallbackAnaliza) > 0;
+                                    $rows = $hasUgovorene ? $analiza : ($hasFallback ? $fallbackAnaliza : []);
+                                @endphp
+
+                                @if(!$hasUgovorene && $hasFallback)
+                                    <tr class="table-warning">
+                                        <td colspan="5" style="padding: 12px;">
+                                            <strong>Napomena:</strong> Na ugovoru investitora nisu unete ugovorene grupe radova, pa je ispod prikazana dinamika izvođenja grupisana po grupama.
+                                        </td>
+                                    </tr>
+                                @endif
+
+                                @if(empty($rows))
+                                    <tr>
+                                        <td colspan="5" class="text-muted" style="padding: 16px;">
+                                            Nema podataka za prikaz. Proverite da li su:
+                                            <ul class="mb-0">
+                                                <li>unete ugovorene grupe radova na ugovoru investitora, i/ili</li>
+                                                <li>importovane stavke dinamike izvođenja za projekat <strong>{{ $projectLabel ?: ('#' . ($project->id ?? '')) }}</strong>.</li>
+                                            </ul>
+                                        </td>
+                                    </tr>
+                                @endif
+
+                                @foreach($rows as $index => $item)
                                     <!-- Roditeljski red: Ugovorena grupa -->
                                     <tr class="table-primary" style="font-weight: 600;">
                                         <td colspan="5" style="background-color: #4a90e2; color: white; padding: 12px;">
@@ -89,9 +116,9 @@
                                         </td>
                                         <td>
                                             @php
-                                                $vrsta = \App\Models\Kategorije\VrstaRadova::find($item['ugovorena_vrsta_id']);
+                                                $vrsta = $item['ugovorena_vrsta_id'] ? \App\Models\Kategorije\VrstaRadova::find($item['ugovorena_vrsta_id']) : null;
                                             @endphp
-                                            <strong>{{ $vrsta ? $vrsta->naziv : 'N/A' }}</strong>
+                                            <strong>{{ $vrsta ? $vrsta->naziv : '—' }}</strong>
                                         </td>
                                         <td style="text-align: center;">
                                             <span class="badge badge-primary badge-pill">{{ $item['broj_dinamika'] }}</span>
@@ -102,8 +129,8 @@
                                         <td style="text-align: center;">
                                             @if($item['broj_dinamika'] > 0)
                                                 <button type="button" class="btn btn-sm btn-outline-primary" 
-                                                        data-toggle="modal" 
-                                                        data-target="#dinamikaModal{{ $index }}">
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#dinamikaModal{{ $index }}">
                                                     <i class="fas fa-list"></i> Detalji ({{ $item['broj_dinamika'] }})
                                                 </button>
                                             @else
