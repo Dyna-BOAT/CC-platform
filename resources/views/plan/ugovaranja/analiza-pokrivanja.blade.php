@@ -64,11 +64,12 @@
                         <table class="table table-hover table-bordered mb-0">
                             <thead class="thead-light">
                                 <tr>
-                                    <th style="width: 28%;">Grupa radova</th>
-                                    <th style="width: 22%;">Vrsta radova</th>
-                                    <th style="width: 28%;">Pozicija / opis</th>
-                                    <th style="width: 10%; text-align: center;">J.M.</th>
-                                    <th style="width: 12%; text-align: right;">Vrednost</th>
+                                    <th style="width: 24%;">Grupa radova</th>
+                                    <th style="width: 18%;">Vrsta radova</th>
+                                    <th style="width: 26%;">Pozicija / opis</th>
+                                    <th style="width: 10%;">Šifra ugovaranja</th>
+                                    <th style="width: 10%; text-align:center;">Status</th>
+                                    <th style="width: 12%; text-align: right;">Ugovor</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -101,24 +102,58 @@
                                         </td>
                                     </tr>
                                     @foreach($items as $stavka)
+                                        @php
+                                            $did = (int) ($stavka->id ?? 0);
+                                            $planId = !empty($dinamikaToPlanId[$did] ?? null) ? (int) $dinamikaToPlanId[$did] : null;
+                                            $plan = ($planId && !empty($planMap)) ? ($planMap[$planId] ?? null) : null;
+                                            $ug = $plan?->poslednjiUgovorPodizvodjac;
+                                            $isUgovoreno = false;
+                                            if ($plan) {
+                                                $st = strtolower(trim((string)($plan->status ?? '')));
+                                                $isUgovoreno = ($st === 'ugovoreno') || ($ug && ((!empty($ug->google_file_id)) || ((float)($ug->vrednost ?? 0) > 0)));
+                                            }
+
+                                            $gS = trim((string)($stavka->grupaRadova->sifra ?? ''));
+                                            $gN = trim((string)($stavka->grupaRadova->naziv ?? 'N/A'));
+                                            $vS = trim((string)($stavka->vrstaRadova->sifra ?? ''));
+                                            $vN = trim((string)($stavka->vrstaRadova->naziv ?? 'N/A'));
+                                            $pS = trim((string)($stavka->pozicijaRadova->sifra ?? ''));
+                                            $pN = trim((string)($stavka->pozicijaRadova->naziv ?? 'N/A'));
+                                            $val = $ug?->valuta ?? ($plan?->valuta ?? null);
+                                        @endphp
                                         <tr class="table-light" style="border-left: 4px solid #4a90e2;">
                                             <td style="padding-left: 30px; font-size: 0.92em;">
-                                                {{ $stavka->grupaRadova->naziv ?? 'N/A' }}
+                                                {{ ($gS !== '' ? ($gS . ' - ') : '') . $gN }}
                                             </td>
                                             <td style="font-size: 0.92em;">
-                                                {{ $stavka->vrstaRadova->naziv ?? 'N/A' }}
+                                                {{ ($vS !== '' ? ($vS . ' - ') : '') . $vN }}
                                             </td>
                                             <td style="font-size: 0.92em;">
-                                                <strong>{{ $stavka->pozicijaRadova->naziv ?? 'N/A' }}</strong>
+                                                <strong>{{ ($pS !== '' ? ($pS . ' - ') : '') . $pN }}</strong>
                                                 @if(!empty($stavka->opis_radova))
                                                     <div class="text-muted small">{{ $stavka->opis_radova }}</div>
                                                 @endif
                                             </td>
+                                            <td style="font-size: 0.92em;">
+                                                {{ $stavka->sifra_ugovaranja ?? '—' }}
+                                            </td>
                                             <td style="text-align: center; font-size: 0.92em;">
-                                                {{ $stavka->jedinica_mere ?? '-' }}
+                                                @if($isUgovoreno)
+                                                    <span class="badge bg-success">Ugovoreno</span>
+                                                @elseif($plan)
+                                                    <span class="badge bg-warning text-dark">Na planu</span>
+                                                @else
+                                                    <span class="badge bg-secondary">Nije</span>
+                                                @endif
                                             </td>
                                             <td style="text-align: right; font-size: 0.92em;">
-                                                {{ number_format((float)($stavka->vrednost_radova ?? 0), 2, ',', '.') }} RSD
+                                                @if($ug && (float)($ug->vrednost ?? 0) > 0)
+                                                    {{ number_format((float)($ug->vrednost ?? 0), 2, ',', '.') }} {{ $val ?: '—' }}
+                                                @elseif($plan && (float)($plan->vrednost_radova ?? 0) > 0)
+                                                    {{ number_format((float)($plan->vrednost_radova ?? 0), 2, ',', '.') }} {{ $plan->valuta ?: '—' }}
+                                                @else
+                                                    <span class="text-muted">—</span>
+                                                @endif
                                             </td>
                                         </tr>
                                     @endforeach

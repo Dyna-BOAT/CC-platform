@@ -1959,6 +1959,51 @@ class PlanUgovaranjaController extends Controller
             ->orderBy('pozicija_radova_id')
             ->get();
 
+        // Mapiranje: dinamika stavka -> plan stavka (da bismo znali šta je ugovoreno)
+        $dinamikaToPlanId = [];
+        $planMap = collect();
+        try {
+            $dinIds = $dinamikaV1->pluck('id')->filter()->map(fn ($v) => (int) $v)->all();
+
+            // Prefer pivot (dinamika_plan_links) ako postoji, jer podržava više veza po tipu.
+            if (!empty($dinIds) && \Schema::hasTable('dinamika_plan_links')) {
+                $links = \DB::table('dinamika_plan_links')
+                    ->where('project_id', (int) $project->id)
+                    ->whereIn('dinamika_id', $dinIds)
+                    ->get(['dinamika_id', 'plan_id', 'tip_angazovanja', 'created_at']);
+
+                // uzmi "prvu" vezu za prikaz (rad/radimaterijal/empty imaju prioritet)
+                foreach ($links as $lnk) {
+                    $did = (int) ($lnk->dinamika_id ?? 0);
+                    $pid = (int) ($lnk->plan_id ?? 0);
+                    if ($did <= 0 || $pid <= 0) continue;
+                    if (!isset($dinamikaToPlanId[$did])) {
+                        $dinamikaToPlanId[$did] = $pid;
+                    }
+                }
+            }
+
+            // Fallback: legacy FK na dinamici
+            foreach ($dinamikaV1 as $d) {
+                $did = (int) ($d->id ?? 0);
+                if ($did <= 0) continue;
+                if (!isset($dinamikaToPlanId[$did]) && !empty($d->plan_ugovaranja_id)) {
+                    $dinamikaToPlanId[$did] = (int) $d->plan_ugovaranja_id;
+                }
+            }
+
+            $planIds = array_values(array_unique(array_filter(array_map('intval', array_values($dinamikaToPlanId)))));
+            if (!empty($planIds)) {
+                $planMap = \App\Models\PlanUgovaranja::with(['poslednjiUgovorPodizvodjac'])
+                    ->where('project_id', (int) $project->id)
+                    ->whereIn('id', $planIds)
+                    ->get()
+                    ->keyBy('id');
+            }
+        } catch (\Throwable $e) {
+            // keep page stable even if pivot missing
+        }
+
         // Lista promena po verzijama (v2..vN): koristimo is_changed + copied_from_id kada postoji.
         $maxVerzija = (int) (\App\Models\DinamikaIzvodjenja::where('project_id', (int) $project->id)->max('verzija_br') ?? 1);
         $promenePoVerziji = [];
@@ -2040,6 +2085,8 @@ class PlanUgovaranjaController extends Controller
             'project',
             'ugovor',
             'dinamikaV1',
+            'dinamikaToPlanId',
+            'planMap',
             'maxVerzija',
             'promenePoVerziji'
         ));
