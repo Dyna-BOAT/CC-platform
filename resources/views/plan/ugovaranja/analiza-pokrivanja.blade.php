@@ -190,151 +190,81 @@
         </div>
     </div>
 
-    <!-- Rezime analize -->
+    <!-- Rezime -->
     <div class="row mb-4">
         <div class="col-12">
             <div class="card shadow-sm">
                 <div class="card-header bg-info text-white">
-                    <h5 class="mb-0"><i class="fas fa-chart-bar"></i> Rezime analize</h5>
+                    <h5 class="mb-0"><i class="fas fa-chart-bar"></i> Rezime</h5>
                 </div>
                 <div class="card-body">
+                    @php
+                        $din = $dinamikaV1 ?? collect();
+                        $groupsCount = $din->groupBy('grupa_radova_id')->count();
+                        $itemsCount = $din->count();
+                        $sumValue = $din->sum('vrednost_radova');
+                        $versionsMax = (int) ($maxVerzija ?? 1);
+                        $changeVersions = is_array($promenePoVerziji ?? null) ? count($promenePoVerziji) : 0;
+                        $changedItems = 0;
+                        if (is_array($promenePoVerziji ?? null)) {
+                            foreach ($promenePoVerziji as $vv => $rows) {
+                                $changedItems += is_array($rows) ? count($rows) : 0;
+                            }
+                        }
+                    @endphp
                     <div class="row">
-                        <!-- Pokrivene grupe -->
                         <div class="col-md-3">
                             <div class="card border-success mb-3">
                                 <div class="card-body text-center">
                                     <h3 class="text-success">
-                                        {{ collect($analiza)->filter(function($item) { 
-                                            return $item['broj_dinamika'] > 0; 
-                                        })->count() }}
+                                        {{ $groupsCount }}
                                     </h3>
-                                    <p class="mb-0"><strong>Pokrivenih grupa</strong></p>
-                                    <small class="text-muted">Grupe sa dinamikom</small>
+                                    <p class="mb-0"><strong>Grupa u dinamici v1</strong></p>
+                                    <small class="text-muted">grupisano po grupa_radova_id</small>
                                 </div>
                             </div>
                         </div>
 
-                        <!-- Nepokrivene grupe -->
                         <div class="col-md-3">
                             <div class="card border-warning mb-3">
                                 <div class="card-body text-center">
                                     <h3 class="text-warning">
-                                        {{ collect($analiza)->filter(function($item) { 
-                                            return $item['broj_dinamika'] == 0; 
-                                        })->count() }}
+                                        {{ $itemsCount }}
                                     </h3>
-                                    <p class="mb-0"><strong>Nepokrivenih grupa</strong></p>
-                                    <small class="text-muted">Nema dinamike</small>
+                                    <p class="mb-0"><strong>Stavki u v1</strong></p>
+                                    <small class="text-muted">ukupno stavki dinamike (v1)</small>
                                 </div>
                             </div>
                         </div>
 
-                        <!-- Stavki van ugovora -->
                         <div class="col-md-3">
                             <div class="card border-danger mb-3">
                                 <div class="card-body text-center">
-                                    <h3 class="text-danger">{{ $dinamikaBezUgovora->count() }}</h3>
-                                    <p class="mb-0"><strong>Stavki van ugovora</strong></p>
-                                    <small class="text-muted">Nisu u ugovorenoj grupi</small>
+                                    <h3 class="text-danger">{{ $changedItems }}</h3>
+                                    <p class="mb-0"><strong>Promenjenih stavki</strong></p>
+                                    <small class="text-muted">zbir preko v2..v{{ $versionsMax }}</small>
                                 </div>
                             </div>
                         </div>
 
-                        <!-- Ukupna vrednost -->
                         <div class="col-md-3">
                             <div class="card border-primary mb-3">
                                 <div class="card-body text-center">
                                     <h5 class="text-primary">
-                                        {{ number_format(collect($analiza)->sum('vrednost_dinamika'), 0, ',', '.') }}
+                                        {{ number_format((float)$sumValue, 0, ',', '.') }}
                                     </h5>
-                                    <p class="mb-0"><strong>Ukupna dinamika</strong></p>
-                                    <small class="text-muted">RSD (ugovorene grupe)</small>
+                                    <p class="mb-0"><strong>Ukupno v1</strong></p>
+                                    <small class="text-muted">RSD (vrednost_radova zbir)</small>
                                 </div>
                             </div>
                         </div>
                     </div>
-
-                    @if($dinamikaBezUgovora->count() > 0)
-                        <div class="row mt-2">
-                            <div class="col-md-12">
-                                <div class="alert alert-warning mb-0">
-                                    <strong>Napomena:</strong> 
-                                    Ukupna vrednost stavki van ugovora: 
-                                    <strong>{{ number_format($dinamikaBezUgovora->sum('vrednost_radova'), 2, ',', '.') }} RSD</strong>
-                                </div>
-                            </div>
-                        </div>
-                    @endif
+                    <div class="small text-muted">
+                        Verzija dinamike: v1 prikaz + promene po verzijama do v{{ $versionsMax }} (verzija sa promenama: {{ $changeVersions }}).
+                    </div>
                 </div>
             </div>
         </div>
     </div>
 </div>
-
-<!-- Modali za detalje dinamike -->
-@foreach($analiza as $index => $item)
-    @if($item['broj_dinamika'] > 0)
-        <div class="modal fade" id="dinamikaModal{{ $index }}" tabindex="-1" role="dialog">
-            <div class="modal-dialog modal-xl" role="document">
-                <div class="modal-content">
-                    <div class="modal-header bg-primary text-white">
-                        <h5 class="modal-title">
-                            Dinamika izvođenja: {{ $item['grupa']->naziv }}
-                        </h5>
-                        <button type="button" class="close text-white" data-dismiss="modal">
-                            <span>&times;</span>
-                        </button>
-                    </div>
-                    <div class="modal-body">
-                        <table class="table table-sm table-bordered">
-                            <thead class="thead-light">
-                                <tr>
-                                    <th>Vrsta radova</th>
-                                    <th>Pozicija radova</th>
-                                    <th>Opis</th>
-                                    <th>J.M.</th>
-                                    <th style="text-align: right;">Količina</th>
-                                    <th style="text-align: right;">Jed. cena</th>
-                                    <th style="text-align: right;">Vrednost</th>
-                                    <th>Verzija</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach($item['dinamika_stavke'] as $stavka)
-                                    <tr>
-                                        <td>{{ $stavka->vrstaRadova->naziv ?? 'N/A' }}</td>
-                                        <td>{{ $stavka->pozicijaRadova->naziv ?? 'N/A' }}</td>
-                                        <td>{{ $stavka->opis_radova ?? '-' }}</td>
-                                        <td>{{ $stavka->jedinica_mere ?? '-' }}</td>
-                                        <td style="text-align: right;">
-                                            {{ $stavka->kolicina ? number_format($stavka->kolicina, 2, ',', '.') : '-' }}
-                                        </td>
-                                        <td style="text-align: right;">
-                                            {{ $stavka->jedinicna_cena ? number_format($stavka->jedinicna_cena, 2, ',', '.') : '-' }}
-                                        </td>
-                                        <td style="text-align: right;">
-                                            <strong>{{ number_format($stavka->vrednost_radova, 2, ',', '.') }}</strong>
-                                        </td>
-                                        <td>
-                                            <span class="badge badge-success">v{{ $stavka->verzija_br ?? 1 }}</span>
-                                        </td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                            <tfoot class="font-weight-bold">
-                                <tr class="table-info">
-                                    <td colspan="6" style="text-align: right;">UKUPNO:</td>
-                                    <td style="text-align: right;">
-                                        {{ number_format($item['vrednost_dinamika'], 2, ',', '.') }} RSD
-                                    </td>
-                                    <td></td>
-                                </tr>
-                            </tfoot>
-                        </table>
-                    </div>
-                </div>
-            </div>
-        </div>
-    @endif
-@endforeach
 @endsection
