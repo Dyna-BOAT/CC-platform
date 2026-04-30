@@ -294,11 +294,18 @@
                                                         ->value('vrednost_radova');
                                                     $ugovorPod = $item->poslednjiUgovorPodizvodjac ?? null;
                                                     $ugovorenaVrednost = $ugovorPod->vrednost ?? null;
+                                                    $valutaPu = $item->valuta ?? ($ugovorPod->valuta ?? null);
                                                 @endphp
                                                 @if($item->vrednost_radova)
-                                                    <strong style="color: #333;">{{ number_format($item->vrednost_radova, 2, ',', '.') }}</strong>
+                                                    <strong style="color: #333;">
+                                                        {{ number_format($item->vrednost_radova, 2, ',', '.') }}
+                                                        <span class="text-muted">{{ $valutaPu ?: '—' }}</span>
+                                                    </strong>
                                                 @elseif($ugovorenaVrednost)
-                                                    <strong style="color: #333;">{{ number_format($ugovorenaVrednost, 2, ',', '.') }}</strong>
+                                                    <strong style="color: #333;">
+                                                        {{ number_format($ugovorenaVrednost, 2, ',', '.') }}
+                                                        <span class="text-muted">{{ $valutaPu ?: '—' }}</span>
+                                                    </strong>
                                                 @else
                                                     <span class="text-muted">nije unesena ugovorna vrednost</span>
                                                 @endif
