@@ -1962,6 +1962,8 @@ class PlanUgovaranjaController extends Controller
         // Mapiranje: dinamika stavka -> plan stavka (da bismo znali šta je ugovoreno)
         $dinamikaToPlanId = [];
         $planMap = collect();
+        $dinamikaContractStatus = []; // dinamika_id => 'ugovoreno' | 'na_planu' | 'nije'
+        $dinamikaContractCounts = ['ugovoreno' => 0, 'na_planu' => 0, 'nije' => 0];
         try {
             $dinIds = $dinamikaV1->pluck('id')->filter()->map(fn ($v) => (int) $v)->all();
 
@@ -1999,6 +2001,31 @@ class PlanUgovaranjaController extends Controller
                     ->whereIn('id', $planIds)
                     ->get()
                     ->keyBy('id');
+            }
+
+            // izračunaj status po dinamici (ugovoreno / na planu / nije)
+            foreach ($dinamikaV1 as $d) {
+                $did = (int) ($d->id ?? 0);
+                if ($did <= 0) continue;
+                $pid = !empty($dinamikaToPlanId[$did] ?? null) ? (int) $dinamikaToPlanId[$did] : null;
+                $plan = ($pid && $planMap) ? ($planMap[$pid] ?? null) : null;
+                $ug = $plan?->poslednjiUgovorPodizvodjac;
+
+                $status = 'nije';
+                if ($plan) {
+                    $st = strtolower(trim((string) ($plan->status ?? '')));
+                    $hasUgovor = (bool) ($ug && ((!empty($ug->google_file_id)) || ((float) ($ug->vrednost ?? 0) > 0)));
+                    if ($st === 'ugovoreno' || $hasUgovor) {
+                        $status = 'ugovoreno';
+                    } else {
+                        $status = 'na_planu';
+                    }
+                }
+
+                $dinamikaContractStatus[$did] = $status;
+                if (isset($dinamikaContractCounts[$status])) {
+                    $dinamikaContractCounts[$status] += 1;
+                }
             }
         } catch (\Throwable $e) {
             // keep page stable even if pivot missing
@@ -2087,6 +2114,8 @@ class PlanUgovaranjaController extends Controller
             'dinamikaV1',
             'dinamikaToPlanId',
             'planMap',
+            'dinamikaContractStatus',
+            'dinamikaContractCounts',
             'maxVerzija',
             'promenePoVerziji'
         ));

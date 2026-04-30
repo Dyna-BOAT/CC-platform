@@ -59,6 +59,24 @@
                     <h5 class="mb-0"><i class="fas fa-list"></i> Dinamika izvođenja — verzija 1</h5>
                     <small>Prikaz početne dinamike (v1), grupisano po grupama radova</small>
                 </div>
+                <div class="px-3 py-2 border-bottom bg-light">
+                    @php
+                        $cc = $dinamikaContractCounts ?? ['ugovoreno' => 0, 'na_planu' => 0, 'nije' => 0];
+                        $total = (int)(($cc['ugovoreno'] ?? 0) + ($cc['na_planu'] ?? 0) + ($cc['nije'] ?? 0));
+                    @endphp
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <span class="badge bg-success">Ugovoreno: {{ (int)($cc['ugovoreno'] ?? 0) }}</span>
+                        <span class="badge bg-warning text-dark">Na planu: {{ (int)($cc['na_planu'] ?? 0) }}</span>
+                        <span class="badge bg-secondary">Nije ugovoreno: {{ (int)($cc['nije'] ?? 0) }}</span>
+                        <span class="text-muted small ms-2">Ukupno: {{ $total }}</span>
+
+                        <div class="ms-auto d-flex flex-wrap gap-2">
+                            <button type="button" class="btn btn-sm btn-outline-dark js-filter-status" data-status="all">Sve</button>
+                            <button type="button" class="btn btn-sm btn-outline-success js-filter-status" data-status="ugovoreno">Samo ugovoreno</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary js-filter-status" data-status="nije">Samo nije</button>
+                        </div>
+                    </div>
+                </div>
                 <div class="card-body p-0">
                     <div class="table-responsive">
                         <table class="table table-hover table-bordered mb-0">
@@ -104,14 +122,10 @@
                                     @foreach($items as $stavka)
                                         @php
                                             $did = (int) ($stavka->id ?? 0);
+                                            $statusKey = $dinamikaContractStatus[$did] ?? 'nije';
                                             $planId = !empty($dinamikaToPlanId[$did] ?? null) ? (int) $dinamikaToPlanId[$did] : null;
                                             $plan = ($planId && !empty($planMap)) ? ($planMap[$planId] ?? null) : null;
                                             $ug = $plan?->poslednjiUgovorPodizvodjac;
-                                            $isUgovoreno = false;
-                                            if ($plan) {
-                                                $st = strtolower(trim((string)($plan->status ?? '')));
-                                                $isUgovoreno = ($st === 'ugovoreno') || ($ug && ((!empty($ug->google_file_id)) || ((float)($ug->vrednost ?? 0) > 0)));
-                                            }
 
                                             $gS = trim((string)($stavka->grupaRadova->sifra ?? ''));
                                             $gN = trim((string)($stavka->grupaRadova->naziv ?? 'N/A'));
@@ -121,7 +135,7 @@
                                             $pN = trim((string)($stavka->pozicijaRadova->naziv ?? 'N/A'));
                                             $val = $ug?->valuta ?? ($plan?->valuta ?? null);
                                         @endphp
-                                        <tr class="table-light" style="border-left: 4px solid #4a90e2;">
+                                        <tr class="table-light js-din-row" data-status="{{ $statusKey }}" style="border-left: 4px solid #4a90e2;">
                                             <td style="padding-left: 30px; font-size: 0.92em;">
                                                 {{ ($gS !== '' ? ($gS . ' - ') : '') . $gN }}
                                             </td>
@@ -138,9 +152,9 @@
                                                 {{ $stavka->sifra_ugovaranja ?? '—' }}
                                             </td>
                                             <td style="text-align: center; font-size: 0.92em;">
-                                                @if($isUgovoreno)
+                                                @if($statusKey === 'ugovoreno')
                                                     <span class="badge bg-success">Ugovoreno</span>
-                                                @elseif($plan)
+                                                @elseif($statusKey === 'na_planu')
                                                     <span class="badge bg-warning text-dark">Na planu</span>
                                                 @else
                                                     <span class="badge bg-secondary">Nije</span>
@@ -165,6 +179,26 @@
             </div>
         </div>
     </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const buttons = document.querySelectorAll('.js-filter-status');
+            const rows = document.querySelectorAll('.js-din-row');
+            function apply(status) {
+                rows.forEach(function (tr) {
+                    const s = tr.getAttribute('data-status') || 'nije';
+                    const show = (status === 'all') || (s === status);
+                    tr.style.display = show ? '' : 'none';
+                });
+            }
+            buttons.forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    const status = this.getAttribute('data-status') || 'all';
+                    apply(status);
+                });
+            });
+        });
+    </script>
 
     <!-- Lista promena po verzijama -->
     <div class="row mb-4">
