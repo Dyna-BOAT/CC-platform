@@ -1440,6 +1440,111 @@ class PlanUgovaranjaController extends Controller
         return $result;
     }
 
+    /**
+     * Detalji po mesecu: stavke koje upadaju u mesec + suma ugovoreno po nedeljama (proporcionalno danima).
+     *
+     * @param  \Illuminate\Support\Collection<int, PlanUgovaranja>  $planItems
+     * @return array<string, array{
+     *   label: string,
+     *   month_start: string,
+     *   month_end: string,
+     *   total_value_in_month: float,
+     *   weeks: array<int, array{label: string, start: string, end: string, value: float}>,
+     *   items: array<int, array{id:int, naziv:string, kooperant: ?string, start:string, end:string, vrednost: float, value_in_month: float}>
+     * }>
+     */
+    private function computeGanttMonthlyWeekDetails($planItems, ?Carbon $minDate, ?Carbon $maxDate): array
+    {
+        if (!$minDate || !$maxDate || $planItems->isEmpty()) return [];
+
+        $projectStart = $minDate->copy()->startOfDay();
+        $projectEnd = $maxDate->copy()->startOfDay();
+
+        $out = [];
+        $cursor = $minDate->copy()->startOfMonth();
+        while ($cursor->lte($maxDate)) {
+            $monthKey = $cursor->format('Y-m');
+            $monthStart = $cursor->copy()->startOfMonth()->startOfDay()->max($projectStart);
+            $monthEnd = $cursor->copy()->endOfMonth()->startOfDay()->min($projectEnd);
+
+            // Weeks covering this month (ISO-ish weeks starting Monday)
+            $weeks = [];
+            $wCursor = $monthStart->copy()->startOfWeek(Carbon::MONDAY);
+            while ($wCursor->lte($monthEnd)) {
+                $wStart = $wCursor->copy()->max($monthStart);
+                $wEnd = $wCursor->copy()->endOfWeek(Carbon::SUNDAY)->startOfDay()->min($monthEnd);
+                $weeks[] = [
+                    'label' => $wStart->format('d.m') . '–' . $wEnd->format('d.m'),
+                    'start' => $wStart->toDateString(),
+                    'end' => $wEnd->toDateString(),
+                    'value' => 0.0,
+                ];
+                $wCursor->addWeek();
+            }
+
+            $itemsInMonth = [];
+            $totalValueInMonth = 0.0;
+
+            foreach ($planItems as $it) {
+                if (empty($it->pocetak_ir) || empty($it->kraj_ir)) continue;
+                $p0 = Carbon::parse($it->pocetak_ir)->startOfDay();
+                $p1 = Carbon::parse($it->kraj_ir)->startOfDay();
+                if ($p1->lt($p0)) continue;
+
+                $totalDays = $p0->diffInDays($p1) + 1;
+                if ($totalDays <= 0) continue;
+
+                $ovMonthDays = $this->ganttOverlapDaysInclusive($p0, $p1, $monthStart, $monthEnd);
+                if ($ovMonthDays <= 0) continue;
+
+                $vrednost = (float) ($it->vrednost_radova ?? 0);
+                $valueInMonth = $vrednost > 0 ? ($vrednost * ($ovMonthDays / $totalDays)) : 0.0;
+                $totalValueInMonth += $valueInMonth;
+
+                $naziv = optional($it->pozicijaRadova)->naziv
+                    ?? optional($it->vrstaRadova)->naziv
+                    ?? optional($it->grupaRadova)->naziv
+                    ?? ('PU #' . $it->id);
+                $kooperant = optional(optional($it->odobrenaListaPonuda)->poslovniPartner)->naziv ?? null;
+
+                $itemsInMonth[] = [
+                    'id' => (int) $it->id,
+                    'naziv' => (string) $naziv,
+                    'kooperant' => $kooperant ? (string) $kooperant : null,
+                    'start' => $p0->toDateString(),
+                    'end' => $p1->toDateString(),
+                    'vrednost' => $vrednost,
+                    'value_in_month' => $valueInMonth,
+                ];
+
+                // weekly allocation
+                foreach ($weeks as $wi => $w) {
+                    $wStart = Carbon::parse($w['start'])->startOfDay();
+                    $wEnd = Carbon::parse($w['end'])->startOfDay();
+                    $ovWeekDays = $this->ganttOverlapDaysInclusive($p0, $p1, $wStart, $wEnd);
+                    if ($ovWeekDays <= 0) continue;
+                    if ($vrednost <= 0) continue;
+                    $weeks[$wi]['value'] += $vrednost * ($ovWeekDays / $totalDays);
+                }
+            }
+
+            usort($itemsInMonth, fn ($a, $b) => strcmp($a['start'], $b['start']));
+
+            $out[$monthKey] = [
+                'label' => $cursor->format('M Y'),
+                'month_start' => $monthStart->toDateString(),
+                'month_end' => $monthEnd->toDateString(),
+                'total_value_in_month' => $totalValueInMonth,
+                'weeks' => $weeks,
+                'items' => $itemsInMonth,
+            ];
+
+            $cursor->addMonth();
+        }
+
+        return $out;
+    }
+
     private function cashflowBucketMonthKey($row): ?string
     {
         try {
@@ -1692,6 +1797,7 @@ class PlanUgovaranjaController extends Controller
         }
 
         $ganttMonthlyMetrics = $this->computeGanttMonthlyMetrics($planItems, $minDate, $maxDate);
+        $ganttMonthlyWeekDetails = $this->computeGanttMonthlyWeekDetails($planItems, $minDate, $maxDate);
 
         // Realizacija po mesecu (1. iteracija): iz ulaznih/izlaznih situacija po projektu.
         $ganttIsplacenoByMonth = [];
@@ -1811,6 +1917,7 @@ class PlanUgovaranjaController extends Controller
             'minDate',
             'maxDate',
             'ganttMonthlyMetrics',
+            'ganttMonthlyWeekDetails',
             'ganttIsplacenoByMonth',
             'ganttNaplacenoByMonth',
             'ganttPlanAvansByMonth',

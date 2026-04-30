@@ -22,6 +22,7 @@
             @endphp
             <script>
                 window.__ganttGroupItemsMap = @json($groupItemsMap ?? []);
+                window.__ganttMonthlyWeekDetails = @json($ganttMonthlyWeekDetails ?? []);
             </script>
 
             <!-- Informacije o projektu -->
@@ -530,6 +531,40 @@
                         </div>
                     </div>
 
+                    <!-- Mesec: detalji (stavke + nedeljne sume) -->
+                    <div class="modal fade" id="monthDetailsModal" tabindex="-1" aria-hidden="true">
+                        <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+                            <div class="modal-content">
+                                <div class="modal-header">
+                                    <h5 class="modal-title" id="monthDetailsTitle">Detalji meseca</h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                </div>
+                                <div class="modal-body">
+                                    <div id="monthDetailsWeeks" class="mb-3"></div>
+                                    <div class="table-responsive">
+                                        <table class="table table-sm table-bordered align-middle mb-0">
+                                            <thead class="table-light">
+                                                <tr>
+                                                    <th>Stavka</th>
+                                                    <th style="width: 260px;">Kooperant</th>
+                                                    <th style="width: 190px;">Plan (od–do)</th>
+                                                    <th class="text-end" style="width: 160px;">Vrednost</th>
+                                                    <th class="text-end" style="width: 160px;">U mesecu</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="monthDetailsItems">
+                                                <tr><td colspan="5" class="text-muted">—</td></tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- Ukupno pre prikaza po mesecima -->
                     <div class="px-3 py-2 border-top bg-white">
                         <div class="row g-2 align-items-center small">
@@ -634,12 +669,13 @@
                     </div>
                     
                     <!-- Vremenska skala: planirani trošak (PU) po mesecu -->
-                    <div class="p-3 border-top bg-light">
+                    <div class="p-2 border-top bg-light">
                         <div class="small text-muted mb-2 px-1">
                             Po mesecu: <strong>PU</strong> = planirani trošak po <strong>vrednost_radova</strong> sa stavke plana, raspoređeno proporcionalno planiranom trajanju u mesecu.
                             <span class="text-muted">Plan/real % ostaju kao pomoćne informacije.</span>
                         </div>
-                        <div class="d-flex justify-content-between" style="font-size: 12px;">
+                        <div style="overflow-x:auto; -webkit-overflow-scrolling:touch;">
+                        <div class="d-flex flex-nowrap gap-2" style="font-size: 12px; min-width: max-content;">
                             @php
                                 $months = [];
                                 $current = $minDate->copy()->startOfMonth();
@@ -656,11 +692,6 @@
                             
                             @foreach($months as $month)
                                 @php
-                                    $monthStart = $month > $minDate ? $month : $minDate;
-                                    $monthEnd = $month->copy()->endOfMonth() < $maxDate ? $month->copy()->endOfMonth() : $maxDate;
-                                    $monthDays = $monthEnd->diffInDays($monthStart) + 1;
-                                    $monthLeftPercent = ($monthStart->diffInDays($minDate) / $totalDays) * 100;
-                                    $monthWidthPercent = ($monthDays / $totalDays) * 100;
                                     $monthKey = $month->format('Y-m');
                                     $mm = $ganttMonthlyMetrics[$monthKey] ?? null;
                                     $naplaceno = (float) (($ganttNaplacenoByMonth[$monthKey] ?? 0) ?: 0);
@@ -668,10 +699,15 @@
                                     $planAvans = (float) (($ganttPlanAvansByMonth[$monthKey] ?? 0) ?: 0);
                                     $currency = $timelineCurrency;
                                 @endphp
-                                <div style="width: {{ $monthWidthPercent }}%; text-align: center; border-right: 1px solid #ddd; padding: 4px 2px; vertical-align: top;">
+                                <div class="border rounded bg-white p-1"
+                                     style="min-width: 190px; text-align: center; vertical-align: top; cursor: pointer;"
+                                     data-month-key="{{ $monthKey }}"
+                                     data-bs-toggle="modal"
+                                     data-bs-target="#monthDetailsModal"
+                                     title="Klikni za detalje po nedeljama">
                                     <strong>{{ $month->format('M Y') }}</strong>
                                     @if($mm !== null)
-                                        <div class="mt-1 d-flex flex-column align-items-center gap-1">
+                                        <div class="mt-1 d-flex flex-column align-items-center gap-1" style="row-gap:4px;">
                                             <span class="badge bg-dark js-cashflow-info"
                                                   style="font-size: 9px; font-weight: 700; max-width: 100%; white-space: normal; line-height: 1.2; cursor:pointer;"
                                                   data-cf-title="PU"
@@ -744,6 +780,7 @@
                                     @endif
                                 </div>
                             @endforeach
+                        </div>
                         </div>
                     </div>
                 </div>
@@ -1039,12 +1076,75 @@
         document.querySelectorAll('.js-cashflow-info').forEach(function (el) {
             el.addEventListener('click', function (e) {
                 e.preventDefault();
+                e.stopPropagation();
                 if (!cfModal) return;
                 setText('cf_modal_title', this.getAttribute('data-cf-title') || 'Detalji');
                 setText('cf_modal_body', this.getAttribute('data-cf-body') || '—');
                 cfModal.show();
             });
         });
+
+        // Mesec -> modal sa nedeljnim sumama + stavkama
+        const monthModalEl = document.getElementById('monthDetailsModal');
+        if (monthModalEl) {
+            monthModalEl.addEventListener('show.bs.modal', function (event) {
+                const trigger = event.relatedTarget;
+                const key = trigger ? trigger.getAttribute('data-month-key') : '';
+                const data = (window.__ganttMonthlyWeekDetails && key) ? window.__ganttMonthlyWeekDetails[key] : null;
+
+                const titleEl = document.getElementById('monthDetailsTitle');
+                const weeksEl = document.getElementById('monthDetailsWeeks');
+                const itemsEl = document.getElementById('monthDetailsItems');
+
+                function fmt(n) {
+                    const val = Number(n || 0);
+                    try { return new Intl.NumberFormat('sr-RS', { maximumFractionDigits: 0 }).format(val); }
+                    catch(e) { return String(Math.round(val)); }
+                }
+
+                if (!data) {
+                    if (titleEl) titleEl.textContent = 'Detalji meseca';
+                    if (weeksEl) weeksEl.innerHTML = '<div class="text-muted">Nema podataka.</div>';
+                    if (itemsEl) itemsEl.innerHTML = '<tr><td colspan="5" class="text-muted">Nema stavki.</td></tr>';
+                    return;
+                }
+
+                const valuta = @json($timelineCurrency ?? 'RSD');
+                if (titleEl) titleEl.textContent = `${data.label} — Ugovoreno po nedeljama`;
+
+                const weeks = Array.isArray(data.weeks) ? data.weeks : [];
+                const weekHtml = weeks.map(function (w) {
+                    const label = escapeHtml(w.label || '');
+                    return `<div class="border rounded p-2 me-2 mb-2" style="min-width:160px;">
+                        <div class="small text-muted">${label}</div>
+                        <div class="fw-semibold">${fmt(w.value)} ${valuta}</div>
+                    </div>`;
+                }).join('');
+
+                if (weeksEl) {
+                    weeksEl.innerHTML = `
+                        <div class="d-flex flex-wrap">${weekHtml || '<div class="text-muted">Nema nedelja.</div>'}</div>
+                        <div class="small text-muted mt-1">Ukupno u mesecu: <strong>${fmt(data.total_value_in_month)} ${valuta}</strong></div>
+                    `;
+                }
+
+                const items = Array.isArray(data.items) ? data.items : [];
+                if (itemsEl) {
+                    itemsEl.innerHTML = (items.map(function (it) {
+                        const naziv = escapeHtml(it.naziv || '');
+                        const koop = escapeHtml(it.kooperant || '—');
+                        const plan = `${escapeHtml(it.start || '')} → ${escapeHtml(it.end || '')}`;
+                        return `<tr>
+                            <td>${naziv}</td>
+                            <td>${koop}</td>
+                            <td>${plan}</td>
+                            <td class="text-end">${fmt(it.vrednost)} ${valuta}</td>
+                            <td class="text-end">${fmt(it.value_in_month)} ${valuta}</td>
+                        </tr>`;
+                    }).join('')) || '<tr><td colspan="5" class="text-muted">Nema stavki.</td></tr>';
+                }
+            });
+        }
     });
 </script>
 
@@ -1065,7 +1165,6 @@
         top: 0;
         z-index: 10;
     }
-    tex
 </style>
 
 @endsection
