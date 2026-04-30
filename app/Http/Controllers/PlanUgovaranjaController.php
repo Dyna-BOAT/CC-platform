@@ -1514,6 +1514,7 @@ class PlanUgovaranjaController extends Controller
                     'start' => $p0->toDateString(),
                     'end' => $p1->toDateString(),
                     'vrednost' => $vrednost,
+                    'valuta' => !empty($it->valuta) ? (string) $it->valuta : null,
                     'value_in_month' => $valueInMonth,
                 ];
 

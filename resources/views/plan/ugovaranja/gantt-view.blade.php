@@ -548,12 +548,13 @@
                                                     <th>Stavka</th>
                                                     <th style="width: 260px;">Kooperant</th>
                                                     <th style="width: 190px;">Plan (od–do)</th>
+                                                    <th style="width: 90px;">Valuta</th>
                                                     <th class="text-end" style="width: 160px;">Vrednost</th>
                                                     <th class="text-end" style="width: 160px;">U mesecu</th>
                                                 </tr>
                                             </thead>
                                             <tbody id="monthDetailsItems">
-                                                <tr><td colspan="5" class="text-muted">—</td></tr>
+                                                <tr><td colspan="6" class="text-muted">—</td></tr>
                                             </tbody>
                                         </table>
                                     </div>
@@ -1105,7 +1106,7 @@
                 if (!data) {
                     if (titleEl) titleEl.textContent = 'Detalji meseca';
                     if (weeksEl) weeksEl.innerHTML = '<div class="text-muted">Nema podataka.</div>';
-                    if (itemsEl) itemsEl.innerHTML = '<tr><td colspan="5" class="text-muted">Nema stavki.</td></tr>';
+                    if (itemsEl) itemsEl.innerHTML = '<tr><td colspan="6" class="text-muted">Nema stavki.</td></tr>';
                     return;
                 }
 
@@ -1124,7 +1125,7 @@
                 if (weeksEl) {
                     weeksEl.innerHTML = `
                         <div class="d-flex flex-wrap">${weekHtml || '<div class="text-muted">Nema nedelja.</div>'}</div>
-                        <div class="small text-muted mt-1">Ukupno u mesecu: <strong>${fmt(data.total_value_in_month)} ${valuta}</strong></div>
+                        <div class="small text-muted mt-1">Ukupno u mesecu: <strong>${fmt(data.total_value_in_month)} ${valuta}</strong> <span class="text-muted">(valuta)</span></div>
                     `;
                 }
 
@@ -1134,14 +1135,17 @@
                         const naziv = escapeHtml(it.naziv || '');
                         const koop = escapeHtml(it.kooperant || '—');
                         const plan = `${escapeHtml(it.start || '')} → ${escapeHtml(it.end || '')}`;
+                        const rowValuta = it.valuta ? escapeHtml(it.valuta) : '—';
+                        const suffix = rowValuta !== '—' ? (' ' + rowValuta) : '';
                         return `<tr>
                             <td>${naziv}</td>
                             <td>${koop}</td>
                             <td>${plan}</td>
-                            <td class="text-end">${fmt(it.vrednost)} ${valuta}</td>
-                            <td class="text-end">${fmt(it.value_in_month)} ${valuta}</td>
+                            <td>${rowValuta}</td>
+                            <td class="text-end">${fmt(it.vrednost)}${suffix}</td>
+                            <td class="text-end">${fmt(it.value_in_month)}${suffix}</td>
                         </tr>`;
-                    }).join('')) || '<tr><td colspan="5" class="text-muted">Nema stavki.</td></tr>';
+                    }).join('')) || '<tr><td colspan="6" class="text-muted">Nema stavki.</td></tr>';
                 }
             });
         }
