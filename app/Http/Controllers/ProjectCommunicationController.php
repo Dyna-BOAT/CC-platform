@@ -270,6 +270,8 @@ class ProjectCommunicationController extends Controller
                 'original_name' => $file->getClientOriginalName(),
                 'mime' => $file->getMimeType(),
                 'size' => $file->getSize(),
+                // Some DBs have legacy NOT NULL path column
+                'path' => '',
                 'url' => $up['webViewLink'] ?? null,
             ];
             if ($this->cols('project_comm_attachments', ['source'])) $row['source'] = 'drive';
@@ -681,6 +683,8 @@ class ProjectCommunicationController extends Controller
                                 'message_table' => $type,
                                 'message_id' => $msg->id,
                                 'original_name' => $l['name'] ?? 'Drive dokument',
+                                // Some DBs have legacy NOT NULL path column
+                                'path' => '',
                                 'url' => $l['url'] ?? null,
                             ];
                             if ($this->cols('project_comm_attachments', ['source'])) $row['source'] = 'drive_pick';
@@ -710,6 +714,8 @@ class ProjectCommunicationController extends Controller
                                     'original_name' => $file->getClientOriginalName(),
                                     'mime' => $file->getMimeType(),
                                     'size' => $file->getSize(),
+                                    // Some DBs have legacy NOT NULL path column
+                                    'path' => '',
                                     'url' => $up['webViewLink'] ?? null,
                                 ];
                                 if ($this->cols('project_comm_attachments', ['source'])) $row['source'] = 'drive';
@@ -723,6 +729,8 @@ class ProjectCommunicationController extends Controller
                                     'original_name' => $file->getClientOriginalName(),
                                     'mime' => $file->getMimeType(),
                                     'size' => $file->getSize(),
+                                    // Some DBs have legacy NOT NULL path column
+                                    'path' => '',
                                     'url' => null,
                                 ];
                                 if ($this->cols('project_comm_attachments', ['source'])) $row['source'] = 'local';
