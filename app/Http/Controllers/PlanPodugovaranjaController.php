@@ -185,6 +185,20 @@ class PlanPodugovaranjaController extends Controller
             $plan->vrednost_radova = $doc->ponuda->vrednost_radova;
         }
 
+        // Valuta sa odobrene ponude (ListaPonuda.valuta_placanja) -> PlanUgovaranja.valuta
+        try {
+            if (Schema::hasColumn('plan_ugovaranjas', 'valuta')) {
+                if (empty($plan->valuta)) {
+                    $v = $doc->ponuda->valuta_placanja ?? null;
+                    if (!empty($v)) {
+                        $plan->valuta = strtoupper(trim((string) $v));
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            // ignore schema checks
+        }
+
         if (empty($plan->kooperant)) {
             $plan->kooperant = $doc->ponuda->poslovniPartner?->naziv ?? $doc->ponuda->naziv_ponudjaca;
         }
@@ -195,6 +209,46 @@ class PlanPodugovaranjaController extends Controller
 
         // status: ima odobrenu ponudu => u toku ugovaranja
         $plan->status = 'u toku ugovaranja';
+
+        // Održavaj vezu: odobrena ponuda -> ugovor podizvođača (vrednost + valuta).
+        // Ne prepisuj ručno unete vrednosti: samo popuni ako fale.
+        try {
+            $partnerId = $plan->poslovni_partner_id ?? null;
+            $up = [
+                'vrednost' => (float) ($plan->vrednost_radova ?? 0),
+                'valuta' => !empty($plan->valuta) ? strtoupper(trim((string) $plan->valuta)) : null,
+            ];
+            // skip if nothing to persist
+            if (($up['vrednost'] ?? 0) > 0 || !empty($up['valuta'])) {
+                $existing = UgovorPodizvodjac::query()
+                    ->where('plan_ugovaranja_id', $plan->id)
+                    ->orderByDesc('created_at')
+                    ->first();
+
+                if ($existing) {
+                    $patch = [];
+                    if ((float) ($existing->vrednost ?? 0) <= 0 && ($up['vrednost'] ?? 0) > 0) {
+                        $patch['vrednost'] = $up['vrednost'];
+                    }
+                    if (empty($existing->valuta) && !empty($up['valuta'])) {
+                        $patch['valuta'] = $up['valuta'];
+                    }
+                    if (!empty($patch)) {
+                        $existing->update($patch);
+                    }
+                } else {
+                    UgovorPodizvodjac::create([
+                        'plan_ugovaranja_id' => $plan->id,
+                        'poslovni_partner_id' => $partnerId,
+                        'google_file_id' => null,
+                        'vrednost' => ($up['vrednost'] ?? 0) > 0 ? $up['vrednost'] : 0,
+                        'valuta' => $up['valuta'],
+                    ]);
+                }
+            }
+        } catch (\Throwable $e) {
+            // keep UI flow stable even if ugovor schema differs
+        }
     }
     public function index(Request $request, $projectId)
     {
