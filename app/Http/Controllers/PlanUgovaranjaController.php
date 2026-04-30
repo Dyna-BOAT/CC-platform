@@ -1950,69 +1950,98 @@ class PlanUgovaranjaController extends Controller
             return redirect()->back()->with('error', 'Projekat nema ugovor sa investitorom.');
         }
 
-        // Dobavi ugovorene grupe sa pivot podacima
-        $ugovoreneGrupe = $ugovor->grupeRadova()
-            ->withPivot(['vrsta_radova_id', 'napomena'])
+        // Za ovu stranu: prikazujemo dinamiku iz prve verzije (v1), bez oslanjanja na ugovorene kategorije.
+        $dinamikaV1 = \App\Models\DinamikaIzvodjenja::with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'podpozicijaRadova'])
+            ->where('project_id', (int) $project->id)
+            ->where('verzija_br', 1)
+            ->orderBy('grupa_radova_id')
+            ->orderBy('vrsta_radova_id')
+            ->orderBy('pozicija_radova_id')
             ->get();
 
-        // Dobavi dinamiku izvođenja sa svim relacijama (preferiraj poslednju verziju ako postoji)
-        $dinamika = self::fetchDinamikaForProject((int) $project->id);
+        // Lista promena po verzijama (v2..vN): koristimo is_changed + copied_from_id kada postoji.
+        $maxVerzija = (int) (\App\Models\DinamikaIzvodjenja::where('project_id', (int) $project->id)->max('verzija_br') ?? 1);
+        $promenePoVerziji = [];
 
-        $dinamikaPoGrupi = $dinamika->groupBy('grupa_radova_id');
-
-        // Kreiraj strukturu za analizu
-        $analiza = [];
-
-        foreach ($ugovoreneGrupe as $grupa) {
-            $grupaId = $grupa->id;
-            $vrstaId = $grupa->pivot->vrsta_radova_id;
-
-            $dinamikaStavke = $dinamikaPoGrupi->get($grupaId, collect());
-
-            // Izračunaj vrednosti
-            $dinamikaVrednost = $dinamikaStavke->sum('vrednost_radova');
-
-            $analiza[] = [
-                'grupa' => $grupa,
-                'ugovorena_vrsta_id' => $vrstaId,
-                'napomena' => $grupa->pivot->napomena,
-                'dinamika_stavke' => $dinamikaStavke,
-                'vrednost_dinamika' => $dinamikaVrednost,
-                'broj_dinamika' => $dinamikaStavke->count(),
-            ];
+        $hasIsChanged = false;
+        $hasCopiedFrom = false;
+        try {
+            $hasIsChanged = \Schema::hasColumn('dinamika_izvodjenjas', 'is_changed');
+            $hasCopiedFrom = \Schema::hasColumn('dinamika_izvodjenjas', 'copied_from_id');
+        } catch (\Throwable $e) {
+            // ignore
         }
 
-        // Pronađi dinamika stavke koje nisu u ugovoru
-        $grupeUUgovoru = $ugovoreneGrupe->pluck('id')->toArray();
-        $dinamikaBezUgovora = $dinamika->whereNotIn('grupa_radova_id', $grupeUUgovoru);
+        $formatDate = function ($d) {
+            if (empty($d)) return '-';
+            try { return \Carbon\Carbon::parse($d)->format('d.m.Y'); } catch (\Throwable $e) { return (string) $d; }
+        };
 
-        // Fallback: ako nema upisanih ugovorenih grupa (pivot prazan), prikaži makar dinamiku grupisanu po grupama
-        $fallbackAnaliza = [];
-        if ($ugovoreneGrupe->isEmpty() && $dinamika->count() > 0) {
-            $fallbackAnaliza = $dinamikaPoGrupi
-                ->map(function ($items, $grupaId) {
-                    $first = $items->first();
-                    $grupa = $first?->grupaRadova;
-                    $dinamikaVrednost = $items->sum('vrednost_radova');
-                    return [
-                        'grupa' => $grupa ?: (object) ['id' => $grupaId, 'naziv' => 'N/A'],
-                        'ugovorena_vrsta_id' => null,
-                        'napomena' => null,
-                        'dinamika_stavke' => $items,
-                        'vrednost_dinamika' => $dinamikaVrednost,
-                        'broj_dinamika' => $items->count(),
-                    ];
-                })
-                ->values()
-                ->all();
+        for ($v = 2; $v <= $maxVerzija; $v++) {
+            $q = \App\Models\DinamikaIzvodjenja::with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'podpozicijaRadova'])
+                ->where('project_id', (int) $project->id)
+                ->where('verzija_br', $v);
+
+            if ($hasIsChanged) {
+                $q->where('is_changed', true);
+            }
+
+            $changed = $q->get();
+            if ($changed->isEmpty()) continue;
+
+            $rows = [];
+            foreach ($changed as $cur) {
+                $prev = null;
+                if ($hasCopiedFrom && !empty($cur->copied_from_id)) {
+                    $prev = \App\Models\DinamikaIzvodjenja::where('project_id', (int) $project->id)
+                        ->where('id', (int) $cur->copied_from_id)
+                        ->first();
+                }
+
+                $diffs = [];
+                if ($prev) {
+                    if ((string)($cur->pocetak_ir ?? '') !== (string)($prev->pocetak_ir ?? '')) {
+                        $diffs[] = 'Planirani početak: ' . $formatDate($prev->pocetak_ir) . ' → ' . $formatDate($cur->pocetak_ir);
+                    }
+                    if ((string)($cur->kraj_ir ?? '') !== (string)($prev->kraj_ir ?? '')) {
+                        $diffs[] = 'Planirani kraj: ' . $formatDate($prev->kraj_ir) . ' → ' . $formatDate($cur->kraj_ir);
+                    }
+                    if ((string)($cur->potpisivanje_ugovora ?? '') !== (string)($prev->potpisivanje_ugovora ?? '')) {
+                        $diffs[] = 'Datum ugovaranja: ' . $formatDate($prev->potpisivanje_ugovora) . ' → ' . $formatDate($cur->potpisivanje_ugovora);
+                    }
+                    if ((string)($cur->realni_pocetak ?? '') !== (string)($prev->realni_pocetak ?? '')) {
+                        $diffs[] = 'Realni početak: ' . $formatDate($prev->realni_pocetak) . ' → ' . $formatDate($cur->realni_pocetak);
+                    }
+                    if ((string)($cur->realni_kraj ?? '') !== (string)($prev->realni_kraj ?? '')) {
+                        $diffs[] = 'Realni kraj: ' . $formatDate($prev->realni_kraj) . ' → ' . $formatDate($cur->realni_kraj);
+                    }
+                    if ((string)($cur->status_aktivnosti ?? '') !== (string)($prev->status_aktivnosti ?? '')) {
+                        $diffs[] = 'Status: ' . (($prev->status_aktivnosti ?? '-') ?: '-') . ' → ' . (($cur->status_aktivnosti ?? '-') ?: '-');
+                    }
+                    if ((string)($cur->napomene ?? '') !== (string)($prev->napomene ?? '')) {
+                        $diffs[] = 'Napomena je menjana';
+                    }
+                    if ((string)($cur->planirana_vrednost_radova ?? '') !== (string)($prev->planirana_vrednost_radova ?? '')) {
+                        $diffs[] = 'Planirana vrednost: ' . number_format((float)($prev->planirana_vrednost_radova ?? 0), 2, ',', '.') . ' → ' . number_format((float)($cur->planirana_vrednost_radova ?? 0), 2, ',', '.');
+                    }
+                }
+
+                $rows[] = [
+                    'current' => $cur,
+                    'previous_id' => $prev?->id,
+                    'diffs' => $diffs,
+                ];
+            }
+
+            $promenePoVerziji[$v] = $rows;
         }
 
         return view('plan.ugovaranja.analiza-pokrivanja', compact(
             'project',
             'ugovor',
-            'analiza',
-            'dinamikaBezUgovora',
-            'fallbackAnaliza'
+            'dinamikaV1',
+            'maxVerzija',
+            'promenePoVerziji'
         ));
     }
 }
