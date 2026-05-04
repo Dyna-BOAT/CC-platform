@@ -76,6 +76,7 @@ class DinamikaIzvodjenjaController extends Controller
         $filterVrsta = $request->query('vrsta_radova_id');
         $filterPlanOd = $request->query('plan_od'); // YYYY-MM-DD
         $filterPlanDo = $request->query('plan_do'); // YYYY-MM-DD
+        $filterPretraga = trim((string) $request->query('pretraga', ''));
 
         // If user requested to create the first version via ?verzija=1&create=true
         if ($verzija === 1 && $request->query('create') == 'true') {
@@ -147,6 +148,25 @@ class DinamikaIzvodjenjaController extends Controller
                 });
             }
 
+            if ($filterPretraga !== '') {
+                $like = '%'.addcslashes($filterPretraga, '%_\\').'%';
+                $dinamikaQuery->where(function ($q) use ($like) {
+                    $q->where('opis_radova', 'like', $like)
+                        ->orWhereHas('grupaRadova', function ($gq) use ($like) {
+                            $gq->where('sifra', 'like', $like)->orWhere('naziv', 'like', $like);
+                        })
+                        ->orWhereHas('vrstaRadova', function ($vq) use ($like) {
+                            $vq->where('sifra', 'like', $like)->orWhere('naziv', 'like', $like);
+                        })
+                        ->orWhereHas('pozicijaRadova', function ($pq) use ($like) {
+                            $pq->where('sifra', 'like', $like)->orWhere('naziv', 'like', $like);
+                        })
+                        ->orWhereHas('podpozicijaRadova', function ($ppq) use ($like) {
+                            $ppq->where('sifra', 'like', $like)->orWhere('naziv', 'like', $like);
+                        });
+                });
+            }
+
             $dinamikaStavke = $dinamikaQuery
                 ->orderBy('pocetak_ir')
                 ->get();
@@ -165,7 +185,7 @@ class DinamikaIzvodjenjaController extends Controller
         return view('dinamika.panel.manage', compact(
             'project', 'versions', 'verzija', 'latestVersion', 'versionInfo', 'dinamikaStavke', 'canEdit', 'isDraft',
             'grupe', 'vrste', 'pozicije', 'podpozicije', 'planFiles', 'canSetPin',
-            'filterGrupa', 'filterVrsta', 'filterPlanOd', 'filterPlanDo'
+            'filterGrupa', 'filterVrsta', 'filterPlanOd', 'filterPlanDo', 'filterPretraga'
         ));
     }
 

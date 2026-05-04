@@ -192,6 +192,17 @@
             <form method="GET" action="{{ route('dinamika.manage', $project->id) }}" class="row g-2 align-items-end">
                 <input type="hidden" name="verzija" value="{{ $verzija }}">
 
+                <div class="col-12">
+                    <label class="form-label mb-1" for="filter_pretraga">Pretraga po tekstu</label>
+                    <input type="search"
+                        class="form-control form-control-sm"
+                        name="pretraga"
+                        id="filter_pretraga"
+                        value="{{ $filterPretraga ?? '' }}"
+                        placeholder="Tekst iz opisa radova ili iz kategorija (šifra / naziv grupe, vrste, pozicije, podpozicije)…"
+                        autocomplete="off">
+                </div>
+
                 <div class="col-lg-4 col-md-6">
                     <label class="form-label mb-1">Grupa radova</label>
                     <select class="form-select form-select-sm" name="grupa_radova_id" id="filter_grupa">
