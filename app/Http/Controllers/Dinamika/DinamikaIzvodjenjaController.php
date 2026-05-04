@@ -125,7 +125,7 @@ class DinamikaIzvodjenjaController extends Controller
         if ($verzija > 0) {
             $dinamikaQuery = DinamikaIzvodjenja::where('project_id', $projectId)
                 ->where('verzija_br', $verzija)
-                ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'podpozicijaRadova', 'potvrdioUser']);
+                ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'podpozicijaRadova', 'potvrdioUser', 'planUgovaranja.poslovniPartner']);
 
             if (!empty($filterGrupa)) {
                 $dinamikaQuery->where('grupa_radova_id', $filterGrupa);

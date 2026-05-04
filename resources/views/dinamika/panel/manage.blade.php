@@ -257,6 +257,7 @@
                     <thead class="table-light">
                         <tr>
                             <th>Kategorije</th>
+                            <th>Ugovoreni izvođač</th>
                             <th>Opis radova</th>
                             <th>Napomena</th>
                             <th>Lokacija na objektu</th>
@@ -283,6 +284,25 @@
                                     ]));
                                 @endphp
                                 {!! $kategorije ? e($kategorije) : '<span class="text-muted">-</span>' !!}
+                            </td>
+                            <td class="small">
+                                @php
+                                    $planRow = $stavka->planUgovaranja;
+                                    $partnerNaziv = $planRow ? trim((string) ($planRow->poslovniPartner?->naziv ?? '')) : '';
+                                    $kooperantTxt = $planRow ? trim((string) ($planRow->kooperant ?? '')) : '';
+                                    $izvodjacPrikaz = $partnerNaziv !== '' ? $partnerNaziv : ($kooperantTxt !== '' ? $kooperantTxt : null);
+                                    $planUgovoreno = $planRow && (($planRow->status ?? '') === 'ugovoreno');
+                                @endphp
+                                @if($planRow)
+                                    @if($planUgovoreno)
+                                        <span class="badge bg-success">Ugovoreno</span>
+                                    @else
+                                        <span class="badge bg-secondary">Nije ugovoreno</span>
+                                    @endif
+                                    <div class="mt-1">{{ $izvodjacPrikaz ?? '—' }}</div>
+                                @else
+                                    <span class="text-muted">Bez veze sa planom</span>
+                                @endif
                             </td>
                             <td>{{ Str::limit($stavka->opis_radova, 60) }}</td>
                             <td>{{ Str::limit($stavka->napomene, 40) ?: '-' }}</td>

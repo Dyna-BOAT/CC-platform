@@ -371,7 +371,7 @@ class ProjectCommunicationController extends Controller
                 $din = DinamikaIzvodjenja::query()
                     ->where('project_id', $project->id)
                     ->where('id', $dinId)
-                    ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'podpozicijaRadova'])
+                    ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'podpozicijaRadova', 'planUgovaranja.poslovniPartner'])
                     ->first();
                 if ($din) {
                     $pref = $this->dinamikaInquiryPrefillForMail($project, $din);
@@ -430,6 +430,17 @@ class ProjectCommunicationController extends Controller
         }
         if (trim((string) ($din->sifra_ugovaranja ?? '')) !== '') {
             $lines[] = 'Šifra ugovaranja: '.$din->sifra_ugovaranja;
+        }
+        $plan = $din->planUgovaranja;
+        if ($plan) {
+            $partnerNaziv = trim((string) ($plan->poslovniPartner?->naziv ?? ''));
+            $koop = trim((string) ($plan->kooperant ?? ''));
+            $izvodjac = $partnerNaziv !== '' ? $partnerNaziv : ($koop !== '' ? $koop : '—');
+            $st = (string) ($plan->status ?? 'nije_ugovoreno');
+            $lines[] = 'Status u planu ugovaranja: '.($st === 'ugovoreno' ? 'Ugovoreno' : 'Nije ugovoreno');
+            $lines[] = 'Ugovoreni / predloženi izvođač (kooperant): '.$izvodjac;
+        } else {
+            $lines[] = 'Veza sa stavkom plana ugovaranja: nije povezano (nema plan_ugovaranja_id).';
         }
         $lines[] = '';
         $lines[] = 'Opis radova:';
