@@ -267,7 +267,7 @@
                             <th>Status</th>
                             {{-- <th>Plan lokacije</th> --}}
                             <!-- <th>Vrednost</th> -->
-                            <th style="width: 100px;">Akcije</th>
+                            <th style="min-width: 11rem;">Akcije</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -346,6 +346,12 @@
                                         @endif
                                     </td> -->
                             <td class="text-center">
+                                <div class="d-flex flex-column gap-1 align-items-stretch">
+                                <a href="{{ route('projects.communication.mail', $project) }}?dinamika_id={{ $stavka->id }}"
+                                    class="btn btn-sm btn-outline-primary"
+                                    title="Slanje upita iz komunikacije, uz podatke o ovoj stavci dinamike">
+                                    <i class="bi bi-envelope"></i> Upit
+                                </a>
                                 @if($canEdit && $isDraft)
                                 <button type="button" class="btn btn-sm btn-warning  btn-large"
                                     data-id="{{ $stavka->id }}"
@@ -382,6 +388,7 @@
                                 @else
                                 <span class="text-muted small">Samo pregled</span>
                                 @endif
+                                </div>
                             </td>
                         </tr>
                         @endforeach

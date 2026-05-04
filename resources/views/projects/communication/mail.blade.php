@@ -35,6 +35,12 @@
         </div>
     @endif
 
+    @if(!empty($mailPrefillFromDinamika))
+        <div class="alert alert-info py-2">
+            Predmet i tekst poruke su pred popunjeni na osnovu stavke dinamike izvođenja. Možete ih slobodno izmeniti pre slanja.
+        </div>
+    @endif
+
     <div class="card mb-4">
         <div class="card-header bg-light">
             <strong>Nova poruka</strong>
@@ -81,7 +87,7 @@
 
                     <div class="col-12 col-lg-6">
                         <label class="form-label fw-semibold">Predmet</label>
-                        <input type="text" class="form-control" name="subject" value="{{ old('subject', 'Komunikacija — ' . $project->name) }}" required>
+                        <input type="text" class="form-control" name="subject" value="{{ old('subject', $mailPrefillSubject ?? ('Komunikacija — ' . $project->name)) }}" required>
                     </div>
 
                     <div class="col-12 col-lg-6">
@@ -140,7 +146,7 @@
 
                     <div class="col-12">
                         <label class="form-label fw-semibold">Tekst poruke</label>
-                        <textarea name="body" class="form-control" rows="6" required>{{ old('body') }}</textarea>
+                        <textarea name="body" class="form-control" rows="6" required>{{ old('body', $mailPrefillBody ?? '') }}</textarea>
                     </div>
 
                     <div class="col-12">

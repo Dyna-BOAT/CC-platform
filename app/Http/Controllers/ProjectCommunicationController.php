@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\CommunicationPlan;
+use App\Models\DinamikaIzvodjenja;
 use App\Models\Project;
 use App\Models\ProjectCommAttachment;
 use App\Models\ProjectFolder;
@@ -360,6 +361,27 @@ class ProjectCommunicationController extends Controller
             ? ProjectCommMailTd::query()->where('project_id', $project->id)->latest()->with('attachments')->limit(50)->get()
             : collect();
 
+        $mailPrefillSubject = 'Komunikacija — '.$project->name;
+        $mailPrefillBody = '';
+        $mailPrefillFromDinamika = false;
+
+        if ($request->filled('dinamika_id')) {
+            $dinId = (int) $request->query('dinamika_id');
+            if ($dinId > 0) {
+                $din = DinamikaIzvodjenja::query()
+                    ->where('project_id', $project->id)
+                    ->where('id', $dinId)
+                    ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'podpozicijaRadova'])
+                    ->first();
+                if ($din) {
+                    $pref = $this->dinamikaInquiryPrefillForMail($project, $din);
+                    $mailPrefillSubject = $pref['subject'];
+                    $mailPrefillBody = $pref['body'];
+                    $mailPrefillFromDinamika = true;
+                }
+            }
+        }
+
         return view('projects.communication.mail', compact(
             'project',
             'matrixPeople',
@@ -371,8 +393,59 @@ class ProjectCommunicationController extends Controller
             'trm',
             'obavestenja',
             'dopisi',
-            'td'
+            'td',
+            'mailPrefillSubject',
+            'mailPrefillBody',
+            'mailPrefillFromDinamika'
         ));
+    }
+
+    /**
+     * @return array{subject: string, body: string}
+     */
+    private function dinamikaInquiryPrefillForMail(Project $project, DinamikaIzvodjenja $din): array
+    {
+        $kategorije = implode(' / ', array_filter([
+            $din->grupaRadova ? ($din->grupaRadova->sifra.' '.$din->grupaRadova->naziv) : null,
+            $din->vrstaRadova ? ($din->vrstaRadova->sifra.' '.$din->vrstaRadova->naziv) : null,
+            $din->pozicijaRadova ? ($din->pozicijaRadova->sifra.' '.Str::limit($din->pozicijaRadova->naziv, 80)) : null,
+            $din->podpozicijaRadova ? ($din->podpozicijaRadova->sifra.' '.$din->podpozicijaRadova->naziv) : null,
+        ]));
+
+        $v = (int) ($din->verzija_br ?? 0);
+        $subject = sprintf('Upit — dinamika izvođenja (v%d, stavka #%d) — %s', $v, $din->id, $project->name);
+        if (Str::length($subject) > 180) {
+            $subject = Str::limit($subject, 177, '…');
+        }
+
+        $lines = [
+            'Poštovani,',
+            '',
+            'Molim odgovor u vezi sa stavkom dinamike izvođenja na projektu „'.$project->name.'”.',
+            '',
+            'Stavka dinamike #'.$din->id.' (verzija dinamike: '.$v.')',
+        ];
+        if ($kategorije !== '') {
+            $lines[] = 'Kategorije: '.$kategorije;
+        }
+        if (trim((string) ($din->sifra_ugovaranja ?? '')) !== '') {
+            $lines[] = 'Šifra ugovaranja: '.$din->sifra_ugovaranja;
+        }
+        $lines[] = '';
+        $lines[] = 'Opis radova:';
+        $lines[] = trim((string) ($din->opis_radova ?? '')) !== '' ? $din->opis_radova : '—';
+        $lines[] = '';
+        $poc = $din->pocetak_ir ? $din->pocetak_ir->format('d.m.Y') : '—';
+        $kraj = $din->kraj_ir ? $din->kraj_ir->format('d.m.Y') : '—';
+        $lines[] = 'Planirani period (IR): '.$poc.' – '.$kraj;
+        $lines[] = 'Status aktivnosti: '.($din->status_aktivnosti ?? 'planirano');
+        $lines[] = '';
+        $lines[] = 'S poštovanjem,';
+
+        return [
+            'subject' => $subject,
+            'body' => implode("\n", $lines),
+        ];
     }
 
     private function getDriveServiceForProject(Project $project): GoogleServiceDrive
