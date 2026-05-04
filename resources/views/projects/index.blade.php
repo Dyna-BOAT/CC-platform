@@ -133,11 +133,16 @@
                     @endif
                     @if(auth()->user()->hasAnyRole([
                     'admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor',
-                    'Koordinator projekta', 'Rukovodilac radova na gradilistu AG', 'Pravnik',
+                    'Koordinator projekta', 'Rukovodilac radova na gradilistu AG', 'Rukovodilac radova na gradilištu AG', 'Pravnik',
                     'Rukovodilac službe tehničke pripreme', 'Rukovodilac sektora za MEP', 'Referent tehnicke pripreme']))
                     <a href="{{ route('plan.odobrena-ponuda.index', $project->id) }}" class="btn btn-outline-dark btn-sm">
                         <small>Ažuriranje ponuda</small>
                     </a>
+                    @endif
+                    @if(auth()->user()->hasAnyRole([
+                    'admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor',
+                    'Koordinator projekta', 'Pravnik',
+                    'Rukovodilac službe tehničke pripreme', 'Rukovodilac sektora za MEP', 'Referent tehnicke pripreme']))
                     <a href="{{ route('plan.podugovaranja.index', $project->id) }}" class="btn btn-outline-dark btn-sm">
                         <small>Ažuriranje podugovaranja</small>
                     </a>
