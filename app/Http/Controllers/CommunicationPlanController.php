@@ -10,6 +10,32 @@ use Illuminate\Http\Request;
 
 class CommunicationPlanController extends Controller
 {
+    /** Uređivanje matrice komunikacije na projektu (dodavanje / izmena / brisanje stavki). */
+    private function canManageProjectCommunicationMatrix(): bool
+    {
+        $u = auth()->user();
+        if (! $u) {
+            return false;
+        }
+
+        return $u->hasAnyRole([
+            'admin',
+            'superadmin',
+            'Koordinator projekta',
+            'Rukovodilac radova na gradilištu AG',
+            'Rukovodilac radova na gradilistu AG',
+        ]);
+    }
+
+    private function canEditCommunicationPlanRow(CommunicationPlan $communicationPlan): bool
+    {
+        if ($this->canManageProjectCommunicationMatrix()) {
+            return true;
+        }
+
+        return auth()->id() === $communicationPlan->user_id;
+    }
+
     public function index(Project $project)
     {
 
@@ -24,6 +50,10 @@ class CommunicationPlanController extends Controller
 
     public function store(Request $request)
     {
+        if ($request->routeIs('projects.communication-plan.store') && ! $this->canManageProjectCommunicationMatrix()) {
+            abort(403, 'Nemate dozvolu za izmenu matrice komunikacije.');
+        }
+
         if ($request->input('selected_users', [])) {
             $selectedUsers = $request->input('selected_users', []);
 
@@ -70,8 +100,7 @@ class CommunicationPlanController extends Controller
     {
         $communicationPlan = CommunicationPlan::findOrFail($communication_plan);
 
-        // permission: allow owner or admin
-        if (auth()->id() !== $communicationPlan->user_id && !auth()->user()->hasRole('admin')) {
+        if (! $this->canEditCommunicationPlanRow($communicationPlan)) {
             abort(403, 'Nemate dozvolu za uređivanje.');
         }
 
@@ -100,8 +129,7 @@ class CommunicationPlanController extends Controller
     {
         $communicationPlan = CommunicationPlan::findOrFail($communication_plan);
 
-        // permission: allow owner or admin
-        if (auth()->id() !== $communicationPlan->user_id && !auth()->user()->hasRole('admin')) {
+        if (! $this->canEditCommunicationPlanRow($communicationPlan)) {
             abort(403, 'Nemate dozvolu za brisanje.');
         }
 

@@ -2,6 +2,15 @@
 @include('layouts.navigation')
 
 @section('content')
+@php
+    $canManageCommMatrix = auth()->user()->hasAnyRole([
+        'admin',
+        'superadmin',
+        'Koordinator projekta',
+        'Rukovodilac radova na gradilištu AG',
+        'Rukovodilac radova na gradilistu AG',
+    ]);
+@endphp
 <div class="container mt-4">
     <h5>Tim za komunikaciju</h5>
     <div class="card mb-4">
@@ -12,7 +21,7 @@
             <!-- Primer tabele sa članovima tima -->
             <table class="table">
                 <thead>
-                    @if(auth()->user()->hasAnyRole(['admin','superadmin', 'Koordinator projekta']))
+                    @if($canManageCommMatrix)
                     <form method="POST" action="{{ route('projects.communication-plan.store', $project->id) }}">
                         @csrf
                         <tr>
@@ -76,7 +85,7 @@
                         </td>
                         {{-- Actions (Edit / Delete) --}}
                         <td>
-                            @if(auth()->user()->hasAnyRole(['admin','superadmin', 'Koordinator projekta']))
+                            @if($canManageCommMatrix)
                             <!-- Edit button: opens modal -->
                             <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editCommModal-{{ $plan->id }}">Izmeni</button>
 
@@ -91,7 +100,7 @@
                     </tr>
 
                     <!-- Edit modal for this row -->
-                    @if(auth()->user()->hasAnyRole(['admin','superadmin', 'Koordinator projekta']))
+                    @if($canManageCommMatrix)
                     <div class="modal fade" id="editCommModal-{{ $plan->id }}" tabindex="-1" aria-hidden="true">
                         <div class="modal-dialog">
                             <form method="POST" action="{{ route('projects.communication-plan.update', ['project' => $project->id, 'communication_plan' => $plan->id]) }}" class="comm-edit-form">

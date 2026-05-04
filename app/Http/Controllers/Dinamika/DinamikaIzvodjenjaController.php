@@ -23,7 +23,13 @@ class DinamikaIzvodjenjaController extends Controller
      */
     private function canEdit()
     {
-        return auth()->user()->hasAnyRole(['admin', 'superadmin', 'Koordinator projekta']);
+        return auth()->user()->hasAnyRole([
+            'admin',
+            'superadmin',
+            'Koordinator projekta',
+            'Rukovodilac radova na gradilištu AG',
+            'Rukovodilac radova na gradilistu AG',
+        ]);
     }
 
     /**

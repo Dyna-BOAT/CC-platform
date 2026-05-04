@@ -293,7 +293,11 @@ class ProjectCommunicationController extends Controller
         if (!$u) return false;
 
         // Admin/management always
-        $rolesWithFullAccess = ['admin', 'superadmin', 'Direktor', 'direktor', 'izvrsni direktor', 'tehnicki direktor'];
+        $rolesWithFullAccess = [
+            'admin', 'superadmin', 'Direktor', 'direktor', 'izvrsni direktor', 'tehnicki direktor',
+            'Rukovodilac radova na gradilištu AG',
+            'Rukovodilac radova na gradilistu AG',
+        ];
         if ($u->hasAnyRole($rolesWithFullAccess)) return true;
 
         // Otherwise: must be on matrix (match by user_id or email) and entry not inactive

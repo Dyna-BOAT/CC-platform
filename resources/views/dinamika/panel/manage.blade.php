@@ -40,7 +40,7 @@
 
     @if(!$canEdit)
     <div class="alert alert-warning">
-        <i class="bi bi-eye"></i> <strong>Režim pregleda:</strong> Imate dozvolu samo za pregled dinamike. Izmene mogu vršiti samo Admin i Koordinator projekta.
+        <i class="bi bi-eye"></i> <strong>Režim pregleda:</strong> Imate dozvolu samo za pregled dinamike. Izmene mogu vršiti Admin, Koordinator projekta ili Rukovodilac radova na gradilištu AG.
     </div>
     @endif
 
