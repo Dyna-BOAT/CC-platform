@@ -190,6 +190,9 @@
                 <a href="{{ route('finances.finansije') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     Finansijski pregled
                 </a><br />
+                <a href="{{ route('finances.bilans-uspeha') }}" class="btn btn-outline-dark mb-2 col-md-6">
+                    Bilans uspeha (mapiranje AOP)
+                </a><br />
                 <a href="{{ route('finances.kontoStavke') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     Finansije – po kontu
                 </a><br />
