@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AccountMapping;
 use App\Models\Konto;
 use App\Models\Project;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Pagination\LengthAwarePaginator;
 
 class FinanceController extends Controller
@@ -31,6 +33,30 @@ class FinanceController extends Controller
             ];
         });
         return view('finances.finansije', compact('projects', 'projectsCollection'));
+    }
+
+    /**
+     * Pregled šablona bilansa uspeha: stavke iz account_mappings grupisane po nazivu konta (description).
+     */
+    public function bilansUspeha()
+    {
+        $stavke = collect();
+        if (Schema::hasTable('account_mappings')) {
+            $q = AccountMapping::query()->orderBy('aop_code');
+            if (Schema::hasColumn('account_mappings', 'report_type')) {
+                $q->bilansUspeha();
+            } else {
+                $q->whereIn('aop_code', [
+                    '1002', '1005', '1011', '1014', '1015', '1016', '1022', '1024', '1028', '1030',
+                    '1034', '1035', '1041', '1042',
+                ]);
+            }
+            $stavke = $q->get();
+        }
+
+        $groupedByNazivKonta = $stavke->groupBy('description');
+
+        return view('finances.bilans-uspeha', compact('groupedByNazivKonta', 'stavke'));
     }
 
     public function finansijskiPresek(Request $request, Project $project)

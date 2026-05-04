@@ -5,6 +5,9 @@
     @if(session('error'))
         <div class="alert alert-danger">{{ session('error') }}</div>
     @endif
+    <div class="mb-3">
+        <a href="{{ route('finances.bilans-uspeha') }}" class="btn btn-sm btn-outline-primary">Bilans uspeha (stavke / mapiranje)</a>
+    </div>
     <div class="accordion p-0 bg-transparent" id="accordionProjects">
         @foreach($projectsCollection as $project)
         <div class="accordion-item border-bottom mb-4 border-gray-300">
