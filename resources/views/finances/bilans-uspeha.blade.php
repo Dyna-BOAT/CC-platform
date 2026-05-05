@@ -124,14 +124,108 @@
                             @endif
                         </td>
                         <td class="{{ $isSection ? 'fw-semibold' : '' }}">{{ $r->pos }}</td>
-                        <td class="text-end">{{ number_format((float)($r->values[$years[0]] ?? 0), 2, ',', '.') }}</td>
-                        <td class="text-end">{{ number_format((float)($r->values[$years[1]] ?? 0), 2, ',', '.') }}</td>
-                        <td class="text-end">{{ number_format((float)($r->values[$years[2]] ?? 0), 2, ',', '.') }}</td>
-                        <td class="text-end">{{ number_format((float)($r->values[$years[3]] ?? 0), 2, ',', '.') }}</td>
+                        @foreach($years as $y)
+                            @php
+                                $saldo = (float)($r->saldo[$y] ?? 0);
+                                $dug = (float)($r->duguje[$y] ?? 0);
+                                $pot = (float)($r->potrazuje[$y] ?? 0);
+                                $canModal = !$isSection && !empty($r->group);
+                            @endphp
+                            <td class="text-end">
+                                @if($canModal)
+                                    <button type="button"
+                                        class="btn btn-link btn-sm p-0 js-bilans-cell"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#bilansCellModal"
+                                        data-year="{{ (int)$y }}"
+                                        data-pos="{{ e($r->pos) }}"
+                                        data-group="{{ e((string)($r->group ?? '')) }}"
+                                        data-dug="{{ $dug }}"
+                                        data-pot="{{ $pot }}">
+                                        {{ number_format(abs($saldo), 2, ',', '.') }}
+                                    </button>
+                                @else
+                                    {{ number_format(abs($saldo), 2, ',', '.') }}
+                                @endif
+                            </td>
+                        @endforeach
                     </tr>
                 @endforeach
             </tbody>
         </table>
     </div>
 </div>
+
+<!-- Modal: show duguje/potražuje behind saldo -->
+<div class="modal fade" id="bilansCellModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Detalj salda</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="small text-muted mb-2" id="bilansCellMeta"></div>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0">
+                        <tbody>
+                            <tr>
+                                <th style="width: 40%;">Duguje</th>
+                                <td class="text-end font-monospace" id="bilansCellDug">0,00</td>
+                            </tr>
+                            <tr>
+                                <th>Potražuje</th>
+                                <td class="text-end font-monospace" id="bilansCellPot">0,00</td>
+                            </tr>
+                            <tr class="table-light">
+                                <th>Saldo (|dug−pot|)</th>
+                                <td class="text-end font-monospace" id="bilansCellSaldo">0,00</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@push('scripts')
+<script>
+    function formatRsNumber(n) {
+        try {
+            const x = Number(n);
+            if (Number.isNaN(x)) return '0,00';
+            return x.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        } catch (e) {
+            return '0,00';
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        const metaEl = document.getElementById('bilansCellMeta');
+        const dugEl = document.getElementById('bilansCellDug');
+        const potEl = document.getElementById('bilansCellPot');
+        const saldoEl = document.getElementById('bilansCellSaldo');
+
+        document.querySelectorAll('.js-bilans-cell').forEach(btn => {
+            btn.addEventListener('click', function () {
+                const year = btn.getAttribute('data-year') || '';
+                const pos = btn.getAttribute('data-pos') || '';
+                const group = btn.getAttribute('data-group') || '';
+                const dug = Number(btn.getAttribute('data-dug') || 0);
+                const pot = Number(btn.getAttribute('data-pot') || 0);
+                const saldoAbs = Math.abs(dug - pot);
+
+                if (metaEl) metaEl.textContent = `${pos} · Period: ${year} · Grupa: ${group}`;
+                if (dugEl) dugEl.textContent = formatRsNumber(dug);
+                if (potEl) potEl.textContent = formatRsNumber(pot);
+                if (saldoEl) saldoEl.textContent = formatRsNumber(saldoAbs);
+            });
+        });
+    });
+</script>
+@endpush
 @endsection

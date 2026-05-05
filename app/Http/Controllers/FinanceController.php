@@ -151,6 +151,34 @@ class FinanceController extends Controller
         return (float) (array_pop($stack) ?? 0.0);
     }
 
+    private function buildComponentMapsForYear(array $years, int $year, array $basePrefixes, array $dugBy, array $potBy): array
+    {
+        $dugMap = [];
+        $potMap = [];
+        foreach ($basePrefixes as $p) {
+            $dugMap[$p] = (float) ($dugBy[$p][$year] ?? 0);
+            $potMap[$p] = (float) ($potBy[$p][$year] ?? 0);
+        }
+
+        // 52 ostalo = 52 - (520 + 521)
+        $dugMap['52_ostalo'] = ($dugMap['52'] ?? 0) - (($dugMap['520'] ?? 0) + ($dugMap['521'] ?? 0));
+        $potMap['52_ostalo'] = ($potMap['52'] ?? 0) - (($potMap['520'] ?? 0) + ($potMap['521'] ?? 0));
+
+        // 722 dug / pot split (positive components)
+        $dugMap['722_dug'] = (float) ($dugBy['722'][$year] ?? 0);
+        $potMap['722_dug'] = 0.0;
+        $dugMap['722_pot'] = 0.0;
+        $potMap['722_pot'] = (float) ($potBy['722'][$year] ?? 0);
+
+        // Also support concatenated tokens (from your examples)
+        $dugMap['722dug'] = $dugMap['722_dug'];
+        $potMap['722dug'] = $potMap['722_dug'];
+        $dugMap['722pot'] = $dugMap['722_pot'];
+        $potMap['722pot'] = $potMap['722_pot'];
+
+        return [$dugMap, $potMap];
+    }
+
     /**
      * Helper: parse account_group string into konto prefixes.
      * Examples:
@@ -554,30 +582,22 @@ class FinanceController extends Controller
             $pos = (string) ($row['pos'] ?? '');
             $type = (string) ($row['type'] ?? 'row');
 
-            $values = [];
+            $saldoValues = [];
+            $dugValues = [];
+            $potValues = [];
             foreach ($years as $y) {
-                // saldo = duguje - potrazuje
-                $saldoByKey = [];
-                foreach ($basePrefixes as $p) {
-                    $saldoByKey[$p] = ((float) ($dugBy[$p][$y] ?? 0)) - ((float) ($potBy[$p][$y] ?? 0));
-                }
-                // Special keys:
-                // 52_ostalo = 52 - (520 + 521)
-                $saldoByKey['52_ostalo'] = ($saldoByKey['52'] ?? 0) - (($saldoByKey['520'] ?? 0) + ($saldoByKey['521'] ?? 0));
-                // 722_dug means use only duguje part of 722
-                $saldoByKey['722_dug'] = (float) ($dugBy['722'][$y] ?? 0);
-                // 722_pot means use only potrazuje part of 722, but saldo is duguje - potrazuje => -potrazuje
-                $saldoByKey['722_pot'] = -1.0 * (float) ($potBy['722'][$y] ?? 0);
-
-                // If expression uses concatenated tokens like 722dug, 722pot:
-                $saldoByKey['722dug'] = $saldoByKey['722_dug'];
-                $saldoByKey['722pot'] = $saldoByKey['722_pot'];
-
                 if (trim($groupExpr) === '') {
-                    $values[$y] = 0.0;
+                    $dugValues[$y] = 0.0;
+                    $potValues[$y] = 0.0;
+                    $saldoValues[$y] = 0.0;
                 } else {
                     $tokens = $this->tokenizeExpr($groupExpr);
-                    $values[$y] = $this->evalExpr($tokens, $saldoByKey);
+                    [$dugMap, $potMap] = $this->buildComponentMapsForYear($years, (int) $y, $basePrefixes, $dugBy, $potBy);
+                    $dug = $this->evalExpr($tokens, $dugMap);
+                    $pot = $this->evalExpr($tokens, $potMap);
+                    $dugValues[$y] = $dug;
+                    $potValues[$y] = $pot;
+                    $saldoValues[$y] = $dug - $pot;
                 }
             }
 
@@ -585,7 +605,9 @@ class FinanceController extends Controller
                 'group' => $groupExpr,
                 'pos' => $pos,
                 'type' => $type,
-                'values' => $values,
+                'saldo' => $saldoValues,
+                'duguje' => $dugValues,
+                'potrazuje' => $potValues,
             ]);
         }
 
