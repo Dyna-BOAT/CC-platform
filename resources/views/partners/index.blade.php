@@ -59,6 +59,10 @@
             'Rukovodilac radova na gradilištu AG',
             'Rukovodilac radova na gradilistu AG',
             'Koordinator projekta',
+            'Koordinator radova za HVAC',
+            'Koordinator radova za ViK',
+            'Koordinator radova na gradilištu opremanje',
+            'Rukovodilac sektora opremanja',
             'Rukovodilac službe tehnicke pripreme',
             'Rukovodilac sluzbe tehnicke pripreme',
             'admin',
@@ -122,12 +126,22 @@
                         $ratings = $partner->ratings ?? collect();
                         $avg = $ratings->count() ? round($ratings->avg('stars'), 1) : null;
                         $my = $uid ? $ratings->firstWhere('user_id', $uid) : null;
+                        $raters = $ratings->pluck('user.name')->filter()->unique()->values();
                     @endphp
                     @if($avg !== null)
                         <div class="small">
                             <span class="fw-semibold">{{ $avg }}</span>/5
                             <span class="text-muted">({{ $ratings->count() }})</span>
                         </div>
+                        @if($raters->count() > 0)
+                            @php
+                                $shown = $raters->take(3);
+                                $more = $raters->count() - $shown->count();
+                            @endphp
+                            <div class="small text-muted" title="{{ $raters->join(', ') }}">
+                                Ocenili: {{ $shown->join(', ') }}@if($more > 0) +{{ $more }}@endif
+                            </div>
+                        @endif
                     @else
                         <div class="small text-muted">—</div>
                     @endif

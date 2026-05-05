@@ -27,6 +27,10 @@ class PoslovniPartnerController extends Controller
             'Rukovodilac radova na gradilištu AG',
             'Rukovodilac radova na gradilistu AG',
             'Koordinator projekta',
+            'Koordinator radova za HVAC',
+            'Koordinator radova za ViK',
+            'Koordinator radova na gradilištu opremanje',
+            'Rukovodilac sektora opremanja',
             'Rukovodilac službe tehnicke pripreme',
             'Rukovodilac sluzbe tehnicke pripreme',
             'admin',
@@ -88,7 +92,8 @@ class PoslovniPartnerController extends Controller
             ->with([
                 'ratings' => function ($q) {
                     $q->select('id', 'partner_id', 'user_id', 'stars', 'comment', 'created_at', 'updated_at');
-                }
+                },
+                'ratings.user:id,name',
             ])
             ->orderBy('naziv', 'asc')
             ->get();
