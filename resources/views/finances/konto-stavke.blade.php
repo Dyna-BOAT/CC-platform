@@ -212,6 +212,51 @@
                                 aria-labelledby="heading-konto-{{ $idx }}" data-bs-parent="#kontoDetaljnoAccordion">
                                 <div class="accordion-body p-0">
                                     <div class="table-responsive">
+                                        @php
+                                            $byPartner = collect($group)->groupBy(function ($r) {
+                                                // group by PIB if present, otherwise by name
+                                                $pib = trim((string) ($r->pib ?? ''));
+                                                if ($pib !== '') return 'pib:' . $pib;
+                                                $name = trim((string) ($r->partner_naziv ?? ''));
+                                                return $name !== '' ? ('name:' . $name) : 'unknown';
+                                            });
+                                        @endphp
+
+                                        <table class="table table-sm table-striped align-middle mb-0">
+                                            <thead class="table-light">
+                                                <tr>
+                                                    <th>Poslovni partner</th>
+                                                    <th class="text-end">Stavki</th>
+                                                    <th class="text-end">Duguje (SUM)</th>
+                                                    <th class="text-end">Potražuje (SUM)</th>
+                                                    <th class="text-end">Saldo (SUM)</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @foreach($byPartner as $pk => $items)
+                                                    @php
+                                                        $f = $items->first();
+                                                        $dugSum = (float) $items->sum(fn ($x) => (float) ($x->duguje ?? 0));
+                                                        $potSum = (float) $items->sum(fn ($x) => (float) ($x->potrazuje ?? 0));
+                                                        $saldoSum = $dugSum - $potSum;
+                                                    @endphp
+                                                    <tr>
+                                                        <td>
+                                                            <div class="fw-semibold">{{ $f->partner_naziv ?? '—' }}</div>
+                                                            @if(!empty($f->pib) || !empty($f->mesto))
+                                                                <div class="small text-muted">{{ $f->pib ?? '' }}{{ (!empty($f->pib) && !empty($f->mesto)) ? ' · ' : '' }}{{ $f->mesto ?? '' }}</div>
+                                                            @endif
+                                                        </td>
+                                                        <td class="text-end font-monospace">{{ $items->count() }}</td>
+                                                        <td class="text-end font-monospace">{{ number_format($dugSum, 2, ',', '.') }}</td>
+                                                        <td class="text-end font-monospace">{{ number_format($potSum, 2, ',', '.') }}</td>
+                                                        <td class="text-end font-monospace">{{ number_format(abs($saldoSum), 2, ',', '.') }}</td>
+                                                    </tr>
+                                                @endforeach
+                                            </tbody>
+                                        </table>
+
+                                        <div class="border-top my-2"></div>
                                         <table class="table table-sm table-hover align-middle mb-0">
                                             <thead class="table-light">
                                                 <tr>
@@ -239,7 +284,7 @@
                                                         <td class="text-nowrap">
                                                             <div class="fw-semibold">{{ $r->konto_broj }}</div>
                                                         </td>
-                                                        <td class="text-nowrap">{{ $r->konto_naziv }}</td>
+                                                        <td style="max-width:250px; white-space:normal;">{{ $r->konto_naziv }}</td>
                                                         <td class="text-nowrap">
                                                             <div class="fw-semibold">{{ $r->partner_naziv ?? '—' }}</div>
                                                             @if(!empty($r->pib) || !empty($r->mesto))
