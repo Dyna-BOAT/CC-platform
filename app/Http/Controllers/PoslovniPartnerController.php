@@ -19,7 +19,19 @@ class PoslovniPartnerController extends Controller
     {
         $u = auth()->user();
         if (!$u) return false;
-        return $u->hasAnyRole(['Project Manager', 'Koordinator projekta']);
+        return $u->hasAnyRole([
+            'Rukovodilac službe nabavke',
+            'Rukovodilac sluzbe nabavke',
+            'Project Manager',
+            'Rukovodilac gradilista',
+            'Rukovodilac radova na gradilištu AG',
+            'Rukovodilac radova na gradilistu AG',
+            'Koordinator projekta',
+            'Rukovodilac službe tehnicke pripreme',
+            'Rukovodilac sluzbe tehnicke pripreme',
+            'admin',
+            'superadmin',
+        ]);
     }
 
     public function exportTemplate()

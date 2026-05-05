@@ -49,7 +49,21 @@
     <div class="alert alert-info">Nema rezultata za zadatu pretragu.</div>
     @else
     @php
-        $canRate = auth()->check() && auth()->user()->hasAnyRole(['Project Manager', 'Koordinator projekta']);
+        // Pregled ocena: svi mogu videti (uvek).
+        // Ocenjivanje: samo određene uloge.
+        $canRate = auth()->check() && auth()->user()->hasAnyRole([
+            'Rukovodilac službe nabavke',
+            'Rukovodilac sluzbe nabavke',
+            'Project Manager',
+            'Rukovodilac gradilista',
+            'Rukovodilac radova na gradilištu AG',
+            'Rukovodilac radova na gradilistu AG',
+            'Koordinator projekta',
+            'Rukovodilac službe tehnicke pripreme',
+            'Rukovodilac sluzbe tehnicke pripreme',
+            'admin',
+            'superadmin',
+        ]);
         $uid = auth()->id();
     @endphp
     <table class="table table-striped">
