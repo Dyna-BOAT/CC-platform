@@ -56,6 +56,13 @@ class FinanceController extends Controller
 
         $compareYears = (bool) ($filters['compare_years'] ?? false);
 
+        // Default behavior: if user didn't provide a date range, show current year.
+        if (empty($filters['datum_od']) && empty($filters['datum_do'])) {
+            $y = (int) now()->format('Y');
+            $filters['datum_od'] = "{$y}-01-01";
+            $filters['datum_do'] = "{$y}-12-31";
+        }
+
         $stavke = collect();
         if (Schema::hasTable('account_mappings')) {
             $q = AccountMapping::query()->orderBy('aop_code');
