@@ -121,6 +121,7 @@
                                             <th class="text-end">Duguje</th>
                                             <th class="text-end">Potražuje</th>
                                             <th class="text-end">Razlika</th>
+                                            <th class="text-end">Akcije</th>
                                             @if(!empty($compareYears) && !empty($yearCols))
                                                 @foreach($yearCols as $y)
                                                     <th class="text-end">Duguje {{ (int)$y }}</th>
@@ -142,6 +143,12 @@
                                                 <td class="text-end">{{ number_format($dug, 2, ',', '.') }}</td>
                                                 <td class="text-end">{{ number_format($pot, 2, ',', '.') }}</td>
                                                 <td class="text-end">{{ number_format($pot - $dug, 2, ',', '.') }}</td>
+                                                <td class="text-end">
+                                                    <a class="btn btn-sm btn-outline-primary"
+                                                       href="{{ route('finances.kontoStavke', array_filter(array_merge(($filters ?? []), ['view' => 'detaljno', 'konto' => ($r->konto_broj ?? '')]))) }}">
+                                                        Detalji
+                                                    </a>
+                                                </td>
                                                 @if(!empty($compareYears) && !empty($yearCols))
                                                     @foreach($yearCols as $y)
                                                         @php
