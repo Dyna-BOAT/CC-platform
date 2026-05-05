@@ -1005,7 +1005,6 @@ class FinanceController extends Controller
                 {$fromSql}
                 {$whereSql}
                 ORDER BY n.datum DESC, s.rb
-                OFFSET ? ROWS FETCH NEXT ? ROWS ONLY
             ";
         }
 
@@ -1016,10 +1015,25 @@ class FinanceController extends Controller
             $row = DB::connection($conn)->selectOne($countSql, $params);
             $total = (int) ($row->c ?? 0);
 
-            $selectParams = array_merge($params, [$offset, $perPage]);
-            $rows = collect(DB::connection($conn)->select($selectSql, $selectParams));
+            if ($viewMode === 'detaljno') {
+                // No pagination in detailed mode (prevents repeating konto groups across pages).
+                $rows = collect(DB::connection($conn)->select($selectSql, $params));
+            } else {
+                $selectParams = array_merge($params, [$offset, $perPage]);
+                $rows = collect(DB::connection($conn)->select($selectSql, $selectParams));
+            }
         } catch (\Throwable $e) {
             $error = $e->getMessage();
+        }
+
+        if ($viewMode === 'detaljno') {
+            return view('finances.konto-stavke', [
+                'rows' => $rows,
+                'filters' => $data,
+                'error' => $error,
+                'viewMode' => $viewMode,
+                'compareYears' => $compareYears,
+            ]);
         }
 
         $paginator = new LengthAwarePaginator(
