@@ -13,36 +13,192 @@ use Illuminate\Support\Str;
 
 class FinanceController extends Controller
 {
-    public function finansije()
+    private function bilansUspehaStructure(): array
     {
-        // SQL Server konekcija je dostupna kao: DB::connection('sqlsrv_finance')
-        $projects = Project::all();
-        $konto = Konto::all();
+        // Order matters; this mirrors the user-provided statement layout.
+        return [
+            ['group' => '60+61+62+630+64+65+68', 'pos' => 'A. POSLOVNI PRIHODI', 'type' => 'section'],
+            ['group' => '60', 'pos' => 'I. Prihodi od prodaje robe'],
+            ['group' => '600,602,604', 'pos' => '1. Domaće tržište'],
+            ['group' => '601,603,605', 'pos' => '2. Inostrano tržište'],
+            ['group' => '61', 'pos' => 'II. Prihodi od prodaje proizvoda i usluga'],
+            ['group' => '610,612,614', 'pos' => '1. Domaće tržište'],
+            ['group' => '611,613,615', 'pos' => '2. Inostrano tržište'],
+            ['group' => '62', 'pos' => 'III. Aktiviranje učinaka'],
+            ['group' => '630', 'pos' => 'IV. Povećanje vrednosti zaliha'],
+            ['group' => '631', 'pos' => 'V. Smanjenje vrednosti zaliha'],
+            ['group' => '64,65', 'pos' => 'VI. Ostali poslovni prihodi'],
+            ['group' => '68', 'pos' => 'VII. Usklađivanje vrednosti imovine'],
 
-        $projectsCollection = $projects->map(function ($project) {
-            $relatedKonto = Konto::where('projekat', '!=', null)
-                ->where('projekat', 'LIKE', '%' . $project->name . '%')
-                ->get();
+            ['group' => '50+51+52+540+58+53+54+55', 'pos' => 'B. POSLOVNI RASHODI', 'type' => 'section'],
+            ['group' => '50', 'pos' => 'I. Nabavna vrednost prodate robe'],
+            ['group' => '51', 'pos' => 'II. Troškovi materijala'],
+            ['group' => '52', 'pos' => 'III. Troškovi zarada'],
+            ['group' => '520', 'pos' => '1. Zarade'],
+            ['group' => '521', 'pos' => '2. Porezi i doprinosi'],
+            ['group' => '52 ostalo', 'pos' => '3. Ostali lični rashodi'],
+            ['group' => '540', 'pos' => 'IV. Amortizacija'],
+            ['group' => '58', 'pos' => 'V. Usklađivanje vrednosti'],
+            ['group' => '53', 'pos' => 'VI. Proizvodne usluge'],
+            ['group' => '54', 'pos' => 'VII. Rezervisanja'],
+            ['group' => '55', 'pos' => 'VIII. Nematerijalni troškovi'],
 
-            return (object)[
-                'poject_id' => $project->id,
-                'naziv_projekta' => $project->name,
-                'konto'          => $relatedKonto,
-                'ukupno_potrazuje' => $relatedKonto->sum('potrazuje'),
-                'ukupno_duguje'    => $relatedKonto->sum('duguje'),
+            ['group' => '(60+61+62+630+64+65+68)-(50+51+52+540+58+53+54+55)', 'pos' => 'V. Poslovni dobitak', 'type' => 'calc'],
 
-            ];
-        });
-        return view('finances.finansije', compact('projects', 'projectsCollection'));
+            ['group' => '660+661+662+663+664+665+669', 'pos' => 'D. Finansijski prihodi', 'type' => 'section'],
+            ['group' => '660,661', 'pos' => 'I. Povezana lica'],
+            ['group' => '662', 'pos' => 'II. Kamate'],
+            ['group' => '663,664', 'pos' => 'III. Kursne razlike (pozitivne)'],
+            ['group' => '665,669', 'pos' => 'IV. Ostali finansijski prihodi'],
+
+            ['group' => '560+561+562+563+564+569', 'pos' => 'Đ. Finansijski rashodi', 'type' => 'section'],
+            ['group' => '560,561', 'pos' => 'I. Povezana lica'],
+            ['group' => '562', 'pos' => 'II. Kamate'],
+            ['group' => '563,564', 'pos' => 'III. Kursne razlike (negativne)'],
+            ['group' => '565,569', 'pos' => 'IV. Ostali finansijski rashodi'],
+
+            ['group' => '(660+661+662+663+664+665+669)-(560+561+562+563+564+569)', 'pos' => 'E. Dobitak iz finansiranja', 'type' => 'calc'],
+
+            ['group' => '683,685,686', 'pos' => 'Z. Prihodi od usklađivanja finansijske imovine'],
+            ['group' => '583,585,586', 'pos' => 'I. Rashodi od usklađivanja finansijske imovine'],
+            ['group' => '67', 'pos' => 'J. Ostali prihodi'],
+            ['group' => '57', 'pos' => 'K. Ostali rashodi'],
+
+            ['group' => '67+(660+661+662+663+664+665+669)+(60+61+62+630+64+65+68)', 'pos' => 'L. Ukupni prihodi', 'type' => 'calc'],
+            ['group' => '57+(560+561+562+563+564+569)+(50+51+52+540+58+53+54+55)', 'pos' => 'Lj. Ukupni rashodi', 'type' => 'calc'],
+            ['group' => '(67+(660+661+662+663+664+665+669)+(60+61+62+630+64+65+68))-(57+(560+561+562+563+564+569)+(50+51+52+540+58+53+54+55))', 'pos' => 'M. Dobitak pre oporezivanja', 'type' => 'calc'],
+
+            ['group' => '721', 'pos' => 'I. Poreski rashod perioda'],
+            ['group' => '722 dug', 'pos' => 'II. Odloženi poreski rashodi'],
+            ['group' => '722 pot', 'pos' => 'III. Odloženi poreski prihodi'],
+            ['group' => '723', 'pos' => 'T. Lična primanja poslodavca'],
+
+            ['group' => '(67+(660+661+662+663+664+665+669)+(60+61+62+630+64+65+68))-(57+(560+561+562+563+564+569)+(50+51+52+540+58+53+54+55))-721-722dug+722pot-723', 'pos' => 'Ć. Neto dobitak', 'type' => 'calc'],
+            ['group' => '', 'pos' => 'U. Neto gubitak', 'type' => 'calc'],
+        ];
+    }
+
+    private function bilansYearsForPeriods(Request $request): array
+    {
+        // Up to 4 periods (A-D). Defaults: current year and previous 3.
+        $y = (int) now()->format('Y');
+        $a = (int) ($request->query('period_a', $y));
+        $b = (int) ($request->query('period_b', $a - 1));
+        $c = (int) ($request->query('period_c', $b - 1));
+        $d = (int) ($request->query('period_d', $c - 1));
+        return [$a, $b, $c, $d];
+    }
+
+    private function tokenizeExpr(string $expr): array
+    {
+        $s = trim($expr);
+        if ($s === '') return [];
+        // normalize: remove spaces, but keep keywords by converting them to markers
+        $s = str_replace([' ', "\t", "\n", "\r"], '', $s);
+        $s = str_replace(['ostalo'], ['_ostalo'], $s);
+        $s = str_replace(['dug', 'pot'], ['_dug', '_pot'], $s);
+        // allow commas as separators -> treat as plus
+        $s = str_replace(',', '+', $s);
+
+        preg_match_all('/\\d+_ostalo|\\d+_dug|\\d+_pot|\\d+|[\\+\\-\\(\\)]/u', $s, $m);
+        return $m[0] ?? [];
+    }
+
+    private function evalExpr(array $tokens, array $saldoByKey): float
+    {
+        // Shunting-yard to RPN, then eval. Operators: +, -, parentheses.
+        $out = [];
+        $ops = [];
+        $prec = ['+' => 1, '-' => 1];
+
+        foreach ($tokens as $t) {
+            if (preg_match('/^\\d+(_ostalo|_dug|_pot)?$/', $t)) {
+                $out[] = $t;
+                continue;
+            }
+            if ($t === '+' || $t === '-') {
+                while (!empty($ops)) {
+                    $top = end($ops);
+                    if ($top === '(') break;
+                    if (($prec[$top] ?? 0) >= ($prec[$t] ?? 0)) {
+                        $out[] = array_pop($ops);
+                    } else break;
+                }
+                $ops[] = $t;
+                continue;
+            }
+            if ($t === '(') { $ops[] = $t; continue; }
+            if ($t === ')') {
+                while (!empty($ops) && end($ops) !== '(') {
+                    $out[] = array_pop($ops);
+                }
+                if (!empty($ops) && end($ops) === '(') array_pop($ops);
+                continue;
+            }
+        }
+        while (!empty($ops)) $out[] = array_pop($ops);
+
+        $stack = [];
+        foreach ($out as $t) {
+            if ($t === '+' || $t === '-') {
+                $b = array_pop($stack) ?? 0.0;
+                $a = array_pop($stack) ?? 0.0;
+                $stack[] = $t === '+' ? ($a + $b) : ($a - $b);
+            } else {
+                $stack[] = (float) ($saldoByKey[$t] ?? 0.0);
+            }
+        }
+        return (float) (array_pop($stack) ?? 0.0);
     }
 
     /**
-     * Bilans uspeha: FIN stavke grupisane po mapiranju iz account_mappings (naziv konta = description).
+     * Helper: parse account_group string into konto prefixes.
+     * Examples:
+     * - "64,65" => ["64","65"]
+     * - "28 (deo)" => ["28"]
+     * - "331–337" => ["331","337"] (treated as two prefixes)
      */
-    public function bilansUspeha(Request $request)
+    private function parseAccountGroupPrefixes(?string $accountGroup): array
+    {
+        $raw = trim((string) $accountGroup);
+        if ($raw === '') return [];
+
+        $parts = array_filter(array_map('trim', preg_split('/[,\\/]+/', $raw) ?: []));
+        $out = [];
+        foreach ($parts as $p) {
+            // allow ranges like 331–337 (en dash)
+            if (preg_match('/^\\s*([0-9]+)\\s*[\\-–]\\s*([0-9]+)\\s*$/u', $p, $m)) {
+                $a = $m[1];
+                $b = $m[2];
+                if ($a !== '') $out[] = $a;
+                if ($b !== '') $out[] = $b;
+                continue;
+            }
+            $digits = preg_replace('/[^0-9]/', '', $p);
+            if ($digits !== null && $digits !== '') {
+                $out[] = $digits;
+            }
+        }
+        $out = array_values(array_unique($out));
+        usort($out, fn ($a, $b) => strlen($b) <=> strlen($a)); // longer first
+        return $out;
+    }
+
+    private function defaultBilansYears(array $filters): array
+    {
+        // Period A/B/C: current year, previous year, year-2
+        $y = (int) now()->format('Y');
+        return [$y, $y - 1, $y - 2];
+    }
+
+    /**
+     * Shared bilans builder: returns mapping rows with amounts per year.
+     *
+     * Amounts are NET = Potražuje - Duguje (legacy mapping views).
+     */
+    private function buildBilansTable(string $reportType, Request $request): array
     {
         $filters = $request->validate([
-            'compare_years' => 'nullable|boolean',
             'datum_od' => 'nullable|date',
             'datum_do' => 'nullable|date',
             'status' => 'nullable|string|max:50',
@@ -54,53 +210,38 @@ class FinanceController extends Controller
             'opis' => 'nullable|string|max:200',
         ]);
 
-        $compareYears = (bool) ($filters['compare_years'] ?? false);
-
-        // Default behavior: if user didn't provide a date range, show current year.
+        // Default: current year if no date range set
         if (empty($filters['datum_od']) && empty($filters['datum_do'])) {
             $y = (int) now()->format('Y');
             $filters['datum_od'] = "{$y}-01-01";
             $filters['datum_do'] = "{$y}-12-31";
         }
 
-        $stavke = collect();
+        // Years for A/B/C
+        $years = $this->defaultBilansYears($filters);
+
+        // Load mapping rows
+        $mappings = collect();
         if (Schema::hasTable('account_mappings')) {
             $q = AccountMapping::query()->orderBy('aop_code');
             if (Schema::hasColumn('account_mappings', 'report_type')) {
-                $q->bilansUspeha();
+                $q->where('report_type', $reportType);
             } else {
-                $q->whereIn('aop_code', [
+                // Fallback: derive by AOP list (only for bilans_uspeha); for bilans_stanja show all remaining.
+                $bilansUspehaAops = [
                     '1002', '1005', '1011', '1014', '1015', '1016', '1022', '1024', '1028', '1030',
                     '1034', '1035', '1041', '1042',
-                ]);
-            }
-            $stavke = $q->get();
-        }
-
-        // Mapiranje: ključevi su "description" (naziv stavke bilansa), a vrednosti su prefiksi konta (npr 60, 660, 01).
-        $mapDescToPrefixes = [];
-        foreach ($stavke as $s) {
-            $desc = (string) ($s->description ?? '');
-            if ($desc === '') continue;
-            $raw = (string) ($s->account_group ?? '');
-            $parts = array_filter(array_map('trim', preg_split('/[,\\/]+/', $raw) ?: []));
-            foreach ($parts as $p) {
-                // izvuci samo brojeve iz dela (npr. "28 (deo)" -> "28")
-                $digits = preg_replace('/[^0-9]/', '', $p);
-                if ($digits === null || $digits === '') continue;
-                $mapDescToPrefixes[$desc] ??= [];
-                if (!in_array($digits, $mapDescToPrefixes[$desc], true)) {
-                    $mapDescToPrefixes[$desc][] = $digits;
+                ];
+                if ($reportType === 'bilans_uspeha') {
+                    $q->whereIn('aop_code', $bilansUspehaAops);
+                } else {
+                    $q->whereNotIn('aop_code', $bilansUspehaAops);
                 }
             }
+            $mappings = $q->get();
         }
-        foreach ($mapDescToPrefixes as &$arr) {
-            // duži prefiksi prvi (660 pre 66)
-            usort($arr, fn ($a, $b) => strlen($b) <=> strlen($a));
-        }
-        unset($arr);
 
-        // FIN: grupisano kao na /finansije/konto (grupisano_konto), pa zatim mapiranje u bilans uspeha.
+        // FIN aggregated by konto + year columns
         $conn = 'sqlsrv_finance';
         $dbName = (string) (config("database.connections.$conn.database") ?? '');
         $dbName = $dbName !== '' ? $dbName : 'mAS2';
@@ -160,41 +301,10 @@ class FinanceController extends Controller
 
         $error = null;
         $kontoAggRows = collect();
-        $yearCols = [];
         try {
-            // Determine year columns for comparative mode
-            if ($compareYears) {
-                $years = [];
-                try {
-                    if (!empty($filters['datum_od']) && !empty($filters['datum_do'])) {
-                        $y1 = (int) substr((string) $filters['datum_od'], 0, 4);
-                        $y2 = (int) substr((string) $filters['datum_do'], 0, 4);
-                        if ($y1 > 0 && $y2 > 0) {
-                            $min = min($y1, $y2);
-                            $max = max($y1, $y2);
-                            for ($y = $min; $y <= $max; $y++) $years[] = $y;
-                        }
-                    }
-                    if (empty($years)) {
-                        $yearsSql = "SELECT DISTINCT TOP 3 YEAR(n.datum) AS y {$fromSql} {$whereSql} ORDER BY YEAR(n.datum) DESC";
-                        $yrs = collect(DB::connection($conn)->select($yearsSql, $params))
-                            ->map(fn ($r) => (int) ($r->y ?? 0))
-                            ->filter(fn ($y) => $y > 0)
-                            ->values()
-                            ->all();
-                        $years = array_reverse($yrs); // ascending
-                    }
-                } catch (\Throwable $e) {
-                    $years = [];
-                }
-                $yearCols = array_values(array_unique(array_filter(array_map('intval', $years), fn ($y) => $y > 0)));
-                sort($yearCols);
-            }
-
             $yearSelect = '';
-            foreach ($yearCols as $y) {
+            foreach ($years as $y) {
                 $y = (int) $y;
-                if ($y <= 0) continue;
                 $yearSelect .= ",
                     SUM(CASE WHEN YEAR(n.datum) = {$y} THEN COALESCE(s.duguje, 0) ELSE 0 END) AS duguje_{$y},
                     SUM(CASE WHEN YEAR(n.datum) = {$y} THEN COALESCE(s.potrazuje, 0) ELSE 0 END) AS potrazuje_{$y}
@@ -205,9 +315,7 @@ class FinanceController extends Controller
                 SELECT
                     k.broj AS konto_broj,
                     MAX(k.naziv) AS konto_naziv,
-                    COUNT(1) AS stavki,
-                    SUM(COALESCE(s.duguje, 0)) AS duguje,
-                    SUM(COALESCE(s.potrazuje, 0)) AS potrazuje
+                    COUNT(1) AS stavki
                     {$yearSelect}
                 {$fromSql}
                 {$whereSql}
@@ -220,51 +328,279 @@ class FinanceController extends Controller
             $kontoAggRows = collect();
         }
 
-        // Grupisanje konta po mapiranju iz account_mappings.
-        $groups = collect();
-        foreach ($kontoAggRows as $r) {
-            $kontoBroj = (string) ($r->konto_broj ?? '');
-            if ($kontoBroj === '') continue;
+        // Build rows: per mapping line sum across matching konta
+        $rows = $mappings->map(function ($m) use ($kontoAggRows, $years) {
+            $prefixes = $this->parseAccountGroupPrefixes($m->account_group ?? null);
 
-            $matchedDesc = null;
-            foreach ($mapDescToPrefixes as $desc => $prefixes) {
-                foreach ($prefixes as $pref) {
-                    if ($pref !== '' && Str::startsWith($kontoBroj, $pref)) {
-                        $matchedDesc = $desc;
-                        break 2;
-                    }
+            $matched = $kontoAggRows->filter(function ($r) use ($prefixes) {
+                $broj = (string) ($r->konto_broj ?? '');
+                if ($broj === '') return false;
+                foreach ($prefixes as $p) {
+                    if ($p !== '' && Str::startsWith($broj, $p)) return true;
                 }
-            }
-            if ($matchedDesc === null) {
-                continue; // nije deo bilansa uspeha po mapiranju
-            }
-            $groups[$matchedDesc] ??= collect();
-            $groups[$matchedDesc]->push($r);
-        }
+                return false;
+            });
 
-        // Stabilan redosled: kao u tabeli mapiranja (aop_code asc)
-        $orderedDescs = $stavke->pluck('description')->filter()->unique()->values()->all();
-        $groups = collect($orderedDescs)->mapWithKeys(function ($d) use ($groups) {
-            return [$d => ($groups[$d] ?? collect())];
-        })->filter(fn ($rows) => $rows->isNotEmpty());
+            $amounts = [];
+            foreach ($years as $y) {
+                $k1 = 'duguje_' . $y;
+                $k2 = 'potrazuje_' . $y;
+                $dug = (float) $matched->sum(fn ($r) => (float) ($r->$k1 ?? 0));
+                $pot = (float) $matched->sum(fn ($r) => (float) ($r->$k2 ?? 0));
+                $amounts[$y] = $pot - $dug;
+            }
 
-        $totalsByDesc = $groups->map(function ($rows) {
             return (object) [
-                'stavki' => (int) $rows->sum(fn ($r) => (int) ($r->stavki ?? 0)),
-                'duguje' => (float) $rows->sum(fn ($r) => (float) ($r->duguje ?? 0)),
-                'potrazuje' => (float) $rows->sum(fn ($r) => (float) ($r->potrazuje ?? 0)),
+                'account_group' => $m->account_group,
+                'aop_code' => $m->aop_code,
+                'description' => $m->description,
+                'years' => $amounts,
             ];
         });
 
-        return view('finances.bilans-uspeha', [
-            'stavke' => $stavke,
-            'groups' => $groups,
-            'totalsByDesc' => $totalsByDesc,
+        return [
             'filters' => $filters,
-            'compareYears' => $compareYears,
-            'yearCols' => $yearCols,
+            'years' => $years,
+            'mappings' => $mappings,
+            'rows' => $rows,
+            'error' => $error,
+        ];
+    }
+
+    public function finansije()
+    {
+        // SQL Server konekcija je dostupna kao: DB::connection('sqlsrv_finance')
+        $projects = Project::all();
+        $konto = Konto::all();
+
+        $projectsCollection = $projects->map(function ($project) {
+            $relatedKonto = Konto::where('projekat', '!=', null)
+                ->where('projekat', 'LIKE', '%' . $project->name . '%')
+                ->get();
+
+            return (object)[
+                'poject_id' => $project->id,
+                'naziv_projekta' => $project->name,
+                'konto'          => $relatedKonto,
+                'ukupno_potrazuje' => $relatedKonto->sum('potrazuje'),
+                'ukupno_duguje'    => $relatedKonto->sum('duguje'),
+
+            ];
+        });
+        return view('finances.finansije', compact('projects', 'projectsCollection'));
+    }
+
+    /**
+     * Bilans uspeha: FIN stavke grupisane po mapiranju iz account_mappings (naziv konta = description).
+     */
+    public function bilansUspeha(Request $request)
+    {
+        // Structured Bilans uspeha (as per statement layout) with 4 periods A-D.
+        $filters = $request->validate([
+            'datum_od' => 'nullable|date',
+            'datum_do' => 'nullable|date',
+            'status' => 'nullable|string|max:50',
+            'tip' => 'nullable|string|max:50',
+            'partner' => 'nullable|string|max:120',
+            'pib' => 'nullable|string|max:30',
+            'broj_naloga' => 'nullable|string|max:60',
+            'oj' => 'nullable|string|max:120',
+            'opis' => 'nullable|string|max:200',
+            'period_a' => 'nullable|integer|min:2000|max:2100',
+            'period_b' => 'nullable|integer|min:2000|max:2100',
+            'period_c' => 'nullable|integer|min:2000|max:2100',
+            'period_d' => 'nullable|integer|min:2000|max:2100',
+        ]);
+
+        $years = $this->bilansYearsForPeriods($request);
+
+        // FIN aggregation by konto for these years
+        $conn = 'sqlsrv_finance';
+        $dbName = (string) (config("database.connections.$conn.database") ?? '');
+        $dbName = $dbName !== '' ? $dbName : 'mAS2';
+        $schema = $dbName . '.dbo.';
+
+        // Default filter window: if none provided, include all dates (for year split). If provided, apply.
+        $where = [];
+        $params = [];
+        if (!empty($filters['datum_od'])) {
+            $where[] = "n.datum >= ?";
+            $params[] = $filters['datum_od'];
+        }
+        if (!empty($filters['datum_do'])) {
+            $where[] = "n.datum <= ?";
+            $params[] = $filters['datum_do'];
+        }
+        if (!empty($filters['status'])) {
+            $where[] = "n.status = ?";
+            $params[] = $filters['status'];
+        }
+        if (!empty($filters['tip'])) {
+            $where[] = "n.tip = ?";
+            $params[] = $filters['tip'];
+        }
+        if (!empty($filters['partner'])) {
+            $where[] = "p.naziv LIKE ?";
+            $params[] = '%' . $filters['partner'] . '%';
+        }
+        if (!empty($filters['pib'])) {
+            $where[] = "p.pib LIKE ?";
+            $params[] = '%' . $filters['pib'] . '%';
+        }
+        if (!empty($filters['broj_naloga'])) {
+            $where[] = "n.broj LIKE ?";
+            $params[] = '%' . $filters['broj_naloga'] . '%';
+        }
+        if (!empty($filters['oj'])) {
+            $where[] = "o.naziv LIKE ?";
+            $params[] = '%' . $filters['oj'] . '%';
+        }
+        if (!empty($filters['opis'])) {
+            $where[] = "s.opis LIKE ?";
+            $params[] = '%' . $filters['opis'] . '%';
+        }
+        $whereSql = $where ? ('WHERE ' . implode(' AND ', $where)) : '';
+
+        $fromSql = "
+            FROM {$schema}fk_nk_stavka_naloga_za_knjizenje s
+            LEFT JOIN {$schema}fk_nk_nalog_za_knjizenje n
+                ON n.fk_nk_nalog_za_knjizenje_id = s.fk_nk_nalog_za_knjizenje_id
+            LEFT JOIN {$schema}fk_kp_konto k
+                ON k.fk_kp_konto_id = s.fk_kp_konto_id
+            LEFT JOIN {$schema}pp_poslovni_partner p
+                ON p.pp_poslovni_partner_id = s.pp_poslovni_partner_id
+            LEFT JOIN {$schema}pp_organizaciona_jedinica o
+                ON o.pp_organizaciona_jedinica_id = s.pp_organizaciona_jedinica_id
+        ";
+
+        $error = null;
+        $kontoAggRows = collect();
+        try {
+            $yearSelect = '';
+            foreach ($years as $y) {
+                $y = (int) $y;
+                $yearSelect .= ",
+                    SUM(CASE WHEN YEAR(n.datum) = {$y} THEN COALESCE(s.duguje, 0) ELSE 0 END) AS duguje_{$y},
+                    SUM(CASE WHEN YEAR(n.datum) = {$y} THEN COALESCE(s.potrazuje, 0) ELSE 0 END) AS potrazuje_{$y}
+                ";
+            }
+            $selectSql = "
+                SELECT
+                    k.broj AS konto_broj,
+                    MAX(k.naziv) AS konto_naziv,
+                    COUNT(1) AS stavki
+                    {$yearSelect}
+                {$fromSql}
+                {$whereSql}
+                GROUP BY k.broj
+                ORDER BY k.broj ASC
+            ";
+            $kontoAggRows = collect(DB::connection($conn)->select($selectSql, $params));
+        } catch (\Throwable $e) {
+            $error = $e->getMessage();
+            $kontoAggRows = collect();
+        }
+
+        // Collect prefixes/keys used in structure so we can build saldo maps.
+        $structure = $this->bilansUspehaStructure();
+        $keys = [];
+        foreach ($structure as $row) {
+            $g = trim((string) ($row['group'] ?? ''));
+            if ($g === '') continue;
+            foreach ($this->tokenizeExpr($g) as $t) {
+                if (preg_match('/^\\d+(_ostalo|_dug|_pot)?$/', $t)) $keys[$t] = true;
+            }
+        }
+
+        // For base numeric prefixes we need both duguje and potrazuje, per year.
+        $basePrefixes = [];
+        foreach (array_keys($keys) as $k) {
+            if (preg_match('/^\\d+$/', $k)) $basePrefixes[] = $k;
+            if (preg_match('/^(\\d+)_ostalo$/', $k, $m)) $basePrefixes[] = $m[1];
+            if (preg_match('/^(\\d+)_dug$/', $k, $m)) $basePrefixes[] = $m[1];
+            if (preg_match('/^(\\d+)_pot$/', $k, $m)) $basePrefixes[] = $m[1];
+        }
+        $basePrefixes = array_values(array_unique($basePrefixes));
+        usort($basePrefixes, fn ($a, $b) => strlen($b) <=> strlen($a));
+
+        $dugBy = []; // [key][year] => sum
+        $potBy = [];
+        foreach ($basePrefixes as $p) {
+            foreach ($years as $y) {
+                $dugBy[$p][$y] = 0.0;
+                $potBy[$p][$y] = 0.0;
+            }
+        }
+
+        foreach ($kontoAggRows as $r) {
+            $broj = (string) ($r->konto_broj ?? '');
+            if ($broj === '') continue;
+            foreach ($basePrefixes as $p) {
+                if ($p !== '' && Str::startsWith($broj, $p)) {
+                    foreach ($years as $y) {
+                        $k1 = 'duguje_' . $y;
+                        $k2 = 'potrazuje_' . $y;
+                        $dugBy[$p][$y] += (float) ($r->$k1 ?? 0);
+                        $potBy[$p][$y] += (float) ($r->$k2 ?? 0);
+                    }
+                }
+            }
+        }
+
+        // Build saldo map for expression evaluation per year.
+        $rows = collect();
+        foreach ($structure as $row) {
+            $groupExpr = (string) ($row['group'] ?? '');
+            $pos = (string) ($row['pos'] ?? '');
+            $type = (string) ($row['type'] ?? 'row');
+
+            $values = [];
+            foreach ($years as $y) {
+                // saldo = duguje - potrazuje
+                $saldoByKey = [];
+                foreach ($basePrefixes as $p) {
+                    $saldoByKey[$p] = ((float) ($dugBy[$p][$y] ?? 0)) - ((float) ($potBy[$p][$y] ?? 0));
+                }
+                // Special keys:
+                // 52_ostalo = 52 - (520 + 521)
+                $saldoByKey['52_ostalo'] = ($saldoByKey['52'] ?? 0) - (($saldoByKey['520'] ?? 0) + ($saldoByKey['521'] ?? 0));
+                // 722_dug means use only duguje part of 722
+                $saldoByKey['722_dug'] = (float) ($dugBy['722'][$y] ?? 0);
+                // 722_pot means use only potrazuje part of 722, but saldo is duguje - potrazuje => -potrazuje
+                $saldoByKey['722_pot'] = -1.0 * (float) ($potBy['722'][$y] ?? 0);
+
+                // If expression uses concatenated tokens like 722dug, 722pot:
+                $saldoByKey['722dug'] = $saldoByKey['722_dug'];
+                $saldoByKey['722pot'] = $saldoByKey['722_pot'];
+
+                if (trim($groupExpr) === '') {
+                    $values[$y] = 0.0;
+                } else {
+                    $tokens = $this->tokenizeExpr($groupExpr);
+                    $values[$y] = $this->evalExpr($tokens, $saldoByKey);
+                }
+            }
+
+            $rows->push((object) [
+                'group' => $groupExpr,
+                'pos' => $pos,
+                'type' => $type,
+                'values' => $values,
+            ]);
+        }
+
+        return view('finances.bilans-uspeha', [
+            'filters' => $filters,
+            'years' => $years, // A,B,C,D
+            'rows' => $rows,
             'error' => $error,
         ]);
+    }
+
+    public function bilansStanja(Request $request)
+    {
+        $data = $this->buildBilansTable('bilans_stanja', $request);
+        return view('finances.bilans-stanja', $data);
     }
 
     public function finansijskiPresek(Request $request, Project $project)
@@ -441,6 +777,7 @@ class FinanceController extends Controller
     {
         $data = $request->validate([
             'konto' => 'nullable|string|max:50',
+            'konta' => 'nullable|string|max:500', // više prefiksa (npr. "60+61+62" ili "60,61,62")
             'datum_od' => 'nullable|date',
             'datum_do' => 'nullable|date',
             'status' => 'nullable|string|max:50',
@@ -471,10 +808,29 @@ class FinanceController extends Controller
         $where = [];
         $params = [];
 
-        if (!empty($data['konto'])) {
+        // Multi-prefix konto filter (preferred for Bilans click-through).
+        // Accepts formats like: "60+61+62", "60,61,62", "60|61|62", "(60+61)-(50+51)" (digits are extracted).
+        $kontaPrefixes = [];
+        if (!empty($data['konta'])) {
+            preg_match_all('/\\d{1,6}/u', (string) $data['konta'], $mm);
+            $kontaPrefixes = array_values(array_unique(array_filter($mm[0] ?? [], fn ($v) => $v !== '')));
+            // longer prefixes first
+            usort($kontaPrefixes, fn ($a, $b) => strlen((string) $b) <=> strlen((string) $a));
+        }
+
+        if (!empty($kontaPrefixes)) {
+            $or = [];
+            foreach ($kontaPrefixes as $pfx) {
+                $or[] = "k.broj LIKE ?";
+                $params[] = $pfx . '%';
+            }
+            $where[] = '(' . implode(' OR ', $or) . ')';
+        } elseif (!empty($data['konto'])) {
+            // legacy single konto search
             $where[] = "k.broj LIKE ?";
             $params[] = '%' . $data['konto'] . '%';
         }
+
         if (!empty($data['datum_od'])) {
             $where[] = "n.datum >= ?";
             $params[] = $data['datum_od'];

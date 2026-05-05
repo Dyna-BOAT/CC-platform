@@ -473,6 +473,10 @@ Route::middleware('auth')->group(function () {
         ->name('finances.bilans-uspeha')
         ->middleware(CheckFinanceAccess::class);
 
+    Route::get('/finansije/bilans-stanja', [FinanceController::class, 'bilansStanja'])
+        ->name('finances.bilans-stanja')
+        ->middleware(CheckFinanceAccess::class);
+
     Route::get('/finansije/{project}', [FinanceController::class, 'finansijskiPresek'])
         ->name('finances.finansijskiPresek')
         ->middleware(CheckFinanceAccess::class);

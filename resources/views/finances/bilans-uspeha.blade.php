@@ -6,9 +6,12 @@
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
         <div>
             <h2 class="h4 mb-1">Bilans uspeha</h2>
-            <p class="text-muted small mb-0">Stavke grupisane po nazivu konta (mapiranje AOP / grupa računa).</p>
+            <p class="text-muted small mb-0">Tabela: Grupa računa/račun · Pozicija · Period A/B/C (A = {{ (int)($years[0] ?? 0) }}).</p>
         </div>
-        <a href="{{ route('finances.finansije') }}" class="btn btn-sm btn-outline-secondary">← Finansijski pregled</a>
+        <div class="d-flex gap-2">
+            <a href="{{ route('finances.bilans-stanja') }}" class="btn btn-sm btn-outline-primary">Bilans stanja</a>
+            <a href="{{ route('finances.finansije') }}" class="btn btn-sm btn-outline-secondary">← Finansijski pregled</a>
+        </div>
     </div>
 
     @if(!empty($error))
@@ -19,14 +22,21 @@
 
     <form method="GET" action="{{ route('finances.bilans-uspeha') }}" class="card card-body mb-3">
         <div class="row g-2">
-            <div class="col-md-2 d-flex align-items-end">
-                <div class="form-check">
-                    <input class="form-check-input" type="checkbox" value="1" id="compare_years" name="compare_years"
-                        @checked((bool)($compareYears ?? false))>
-                    <label class="form-check-label small text-muted" for="compare_years">
-                        Uporedno po godinama
-                    </label>
-                </div>
+            <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">Period A (godina)</label>
+                <input name="period_a" value="{{ $years[0] ?? '' }}" class="form-control form-control-sm">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">Period B (godina)</label>
+                <input name="period_b" value="{{ $years[1] ?? '' }}" class="form-control form-control-sm">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">Period C (godina)</label>
+                <input name="period_c" value="{{ $years[2] ?? '' }}" class="form-control form-control-sm">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">Period D (godina)</label>
+                <input name="period_d" value="{{ $years[3] ?? '' }}" class="form-control form-control-sm">
             </div>
             <div class="col-md-2">
                 <label class="form-label small text-muted mb-1">Datum od</label>
@@ -71,111 +81,57 @@
             </div>
         </div>
         <div class="small text-muted mt-2">
-            Bilans uspeha koristi mapiranje iz <code>account_mappings</code>, a iz FIN baze uzima zbirne stavke po kontu (kao „Grupisano (broj konta)” na strani „Finansije – po kontu”).
+            Kolone su saldo <strong>duguje − potražuje</strong> po godinama (Period A–D). Filteri (partner/opis/oj…) se primenjuju na FIN podatke.
         </div>
     </form>
 
-    @if($stavke->isEmpty())
-        <div class="alert alert-info">
-            Nema podataka u tabeli <code>account_mappings</code> za bilans uspeha.
-            Pokrenite migracije i seeder: <code>php artisan migrate</code> i <code>php artisan db:seed --class=Database\\Seeders\\AccountMappingsSeeder</code>.
-        </div>
-    @else
-        @if(($groups ?? collect())->isEmpty())
-            <div class="alert alert-warning">
-                Nema FIN stavki koje ulaze u bilans uspeha za izabrane filtere (ili mapiranje ne pokriva konta u podacima).
-            </div>
-        @else
-        <div class="accordion" id="bilansUspehaAccordion">
-            @foreach($groups as $nazivKonta => $kontoRows)
-                @php $loopIndex = $loop->index; @endphp
-                <div class="accordion-item">
-                    <h2 class="accordion-header" id="heading-bu-{{ $loopIndex }}">
-                        <button class="accordion-button {{ $loopIndex > 0 ? 'collapsed' : '' }}" type="button"
-                            data-bs-toggle="collapse" data-bs-target="#collapse-bu-{{ $loopIndex }}"
-                            aria-expanded="{{ $loopIndex === 0 ? 'true' : 'false' }}"
-                            aria-controls="collapse-bu-{{ $loopIndex }}">
-                            <span class="fw-semibold">{{ $nazivKonta }}</span>
-                            @php $t = $totalsByDesc[$nazivKonta] ?? null; @endphp
-                            <span class="badge bg-secondary ms-2">{{ $kontoRows->count() }} konta</span>
-                            @if($t)
-                                <span class="badge bg-light text-dark border ms-2">
-                                    Duguje: {{ number_format((float)($t->duguje ?? 0), 2, ',', '.') }}
-                                </span>
-                                <span class="badge bg-light text-dark border ms-1">
-                                    Potražuje: {{ number_format((float)($t->potrazuje ?? 0), 2, ',', '.') }}
-                                </span>
+    <div class="table-responsive border rounded">
+        <table class="table table-sm table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th style="min-width: 220px;">Grupa računa / račun</th>
+                    <th style="min-width: 320px;">Pozicija</th>
+                    <th class="text-end">Period A ({{ (int)($years[0] ?? 0) }})</th>
+                    <th class="text-end">Period B ({{ (int)($years[1] ?? 0) }})</th>
+                    <th class="text-end">Period C ({{ (int)($years[2] ?? 0) }})</th>
+                    <th class="text-end">Period D ({{ (int)($years[3] ?? 0) }})</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach(($rows ?? collect()) as $r)
+                    @php
+                        $isSection = ($r->type ?? '') === 'section';
+                        $isCalc = ($r->type ?? '') === 'calc';
+                        $cls = $isSection ? 'table-secondary' : ($isCalc ? 'table-warning' : '');
+                        $canLink = !$isSection && !$isCalc && !empty($r->group);
+                        $detailQuery = array_filter(array_merge(($filters ?? []), [
+                            'view' => 'detaljno',
+                            // prefiksi konta / formula string (controller extracts digits)
+                            'konta' => (string) ($r->group ?? ''),
+                            // default: otvori detalje za Period A godinu
+                            'datum_od' => !empty($years[0]) ? ((int)$years[0] . '-01-01') : null,
+                            'datum_do' => !empty($years[0]) ? ((int)$years[0] . '-12-31') : null,
+                        ]));
+                    @endphp
+                    <tr class="{{ $cls }}">
+                        <td class="{{ $isSection ? 'fw-semibold' : '' }}">
+                            @if($canLink)
+                                <a href="{{ route('finances.kontoStavke', $detailQuery) }}" class="text-decoration-none">
+                                    {{ $r->group }}
+                                </a>
+                            @else
+                                {{ $r->group ?: '—' }}
                             @endif
-                        </button>
-                    </h2>
-                    <div id="collapse-bu-{{ $loopIndex }}" class="accordion-collapse collapse {{ $loopIndex === 0 ? 'show' : '' }}"
-                        aria-labelledby="heading-bu-{{ $loopIndex }}" data-bs-parent="#bilansUspehaAccordion">
-                        <div class="accordion-body p-0">
-                            <div class="table-responsive">
-                                <table class="table table-sm table-hover align-middle mb-0">
-                                    <thead class="table-light">
-                                        <tr>
-                                            <th>Konto</th>
-                                            <th>Naziv konta</th>
-                                            <th class="text-end">Stavki</th>
-                                            <th class="text-end">Duguje</th>
-                                            <th class="text-end">Potražuje</th>
-                                            <th class="text-end">Razlika</th>
-                                            <th class="text-end">Akcije</th>
-                                            @if(!empty($compareYears) && !empty($yearCols))
-                                                @foreach($yearCols as $y)
-                                                    <th class="text-end">Duguje {{ (int)$y }}</th>
-                                                    <th class="text-end">Potražuje {{ (int)$y }}</th>
-                                                @endforeach
-                                            @endif
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        @foreach($kontoRows as $r)
-                                            @php
-                                                $dug = (float)($r->duguje ?? 0);
-                                                $pot = (float)($r->potrazuje ?? 0);
-                                            @endphp
-                                            <tr>
-                                                <td><span class="badge bg-light text-dark border">{{ $r->konto_broj ?? '' }}</span></td>
-                                                <td>{{ $r->konto_naziv ?? '' }}</td>
-                                                <td class="text-end">{{ (int)($r->stavki ?? 0) }}</td>
-                                                <td class="text-end">{{ number_format($dug, 2, ',', '.') }}</td>
-                                                <td class="text-end">{{ number_format($pot, 2, ',', '.') }}</td>
-                                                <td class="text-end">{{ number_format($pot - $dug, 2, ',', '.') }}</td>
-                                                <td class="text-end">
-                                                    <a class="btn btn-sm btn-outline-primary"
-                                                       href="{{ route('finances.kontoStavke', array_filter(array_merge(($filters ?? []), ['view' => 'detaljno', 'konto' => ($r->konto_broj ?? '')]))) }}">
-                                                        Detalji
-                                                    </a>
-                                                </td>
-                                                @if(!empty($compareYears) && !empty($yearCols))
-                                                    @foreach($yearCols as $y)
-                                                        @php
-                                                            $k1 = 'duguje_'.$y;
-                                                            $k2 = 'potrazuje_'.$y;
-                                                            $dugY = (float)($r->$k1 ?? 0);
-                                                            $potY = (float)($r->$k2 ?? 0);
-                                                        @endphp
-                                                        <td class="text-end">{{ number_format($dugY, 2, ',', '.') }}</td>
-                                                        <td class="text-end">{{ number_format($potY, 2, ',', '.') }}</td>
-                                                    @endforeach
-                                                @endif
-                                            </tr>
-                                        @endforeach
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            @endforeach
-        </div>
-
-        <p class="text-muted small mt-3 mb-0">
-            Mapiranje stavki bilansa: {{ $stavke->count() }} · Prikazano grupa: {{ $groups->count() }}
-        </p>
-        @endif
-    @endif
+                        </td>
+                        <td class="{{ $isSection ? 'fw-semibold' : '' }}">{{ $r->pos }}</td>
+                        <td class="text-end">{{ number_format((float)($r->values[$years[0]] ?? 0), 2, ',', '.') }}</td>
+                        <td class="text-end">{{ number_format((float)($r->values[$years[1]] ?? 0), 2, ',', '.') }}</td>
+                        <td class="text-end">{{ number_format((float)($r->values[$years[2]] ?? 0), 2, ',', '.') }}</td>
+                        <td class="text-end">{{ number_format((float)($r->values[$years[3]] ?? 0), 2, ',', '.') }}</td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
 </div>
 @endsection
