@@ -17,7 +17,6 @@ class AccountMappingsSeeder extends Seeder
         $now = now();
 
         $rows = [
-            // Bilans uspeha
             ['account_group' => '60', 'aop_code' => '1002', 'description' => 'Приходи од продаје робе', 'report_type' => 'bilans_uspeha'],
             ['account_group' => '61', 'aop_code' => '1005', 'description' => 'Приходи од продаје производа и услуга', 'report_type' => 'bilans_uspeha'],
             ['account_group' => '64,65', 'aop_code' => '1011', 'description' => 'Остали пословни приходи', 'report_type' => 'bilans_uspeha'],
@@ -33,7 +32,6 @@ class AccountMappingsSeeder extends Seeder
             ['account_group' => '67', 'aop_code' => '1041', 'description' => 'Остали приходи', 'report_type' => 'bilans_uspeha'],
             ['account_group' => '57', 'aop_code' => '1042', 'description' => 'Остали расходи', 'report_type' => 'bilans_uspeha'],
 
-            // Bilans stanja
             ['account_group' => '01', 'aop_code' => '0003', 'description' => 'Нематеријална имовина', 'report_type' => 'bilans_stanja'],
             ['account_group' => '02', 'aop_code' => '0009', 'description' => 'Некретнине, постројења и опрема', 'report_type' => 'bilans_stanja'],
             ['account_group' => '04,05', 'aop_code' => '0018', 'description' => 'Дугорочни финансијски пласмани и потраживања', 'report_type' => 'bilans_stanja'],

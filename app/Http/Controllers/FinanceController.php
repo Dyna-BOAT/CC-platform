@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Str;
 
 class FinanceController extends Controller
 {
@@ -36,10 +37,22 @@ class FinanceController extends Controller
     }
 
     /**
-     * Pregled šablona bilansa uspeha: stavke iz account_mappings grupisane po nazivu konta (description).
+     * Bilans uspeha: FIN stavke grupisane po mapiranju iz account_mappings (naziv konta = description).
      */
-    public function bilansUspeha()
+    public function bilansUspeha(Request $request)
     {
+        $filters = $request->validate([
+            'datum_od' => 'nullable|date',
+            'datum_do' => 'nullable|date',
+            'status' => 'nullable|string|max:50',
+            'tip' => 'nullable|string|max:50',
+            'partner' => 'nullable|string|max:120',
+            'pib' => 'nullable|string|max:30',
+            'broj_naloga' => 'nullable|string|max:60',
+            'oj' => 'nullable|string|max:120',
+            'opis' => 'nullable|string|max:200',
+        ]);
+
         $stavke = collect();
         if (Schema::hasTable('account_mappings')) {
             $q = AccountMapping::query()->orderBy('aop_code');
@@ -54,9 +67,151 @@ class FinanceController extends Controller
             $stavke = $q->get();
         }
 
-        $groupedByNazivKonta = $stavke->groupBy('description');
+        // Mapiranje: ključevi su "description" (naziv stavke bilansa), a vrednosti su prefiksi konta (npr 60, 660, 01).
+        $mapDescToPrefixes = [];
+        foreach ($stavke as $s) {
+            $desc = (string) ($s->description ?? '');
+            if ($desc === '') continue;
+            $raw = (string) ($s->account_group ?? '');
+            $parts = array_filter(array_map('trim', preg_split('/[,\\/]+/', $raw) ?: []));
+            foreach ($parts as $p) {
+                // izvuci samo brojeve iz dela (npr. "28 (deo)" -> "28")
+                $digits = preg_replace('/[^0-9]/', '', $p);
+                if ($digits === null || $digits === '') continue;
+                $mapDescToPrefixes[$desc] ??= [];
+                if (!in_array($digits, $mapDescToPrefixes[$desc], true)) {
+                    $mapDescToPrefixes[$desc][] = $digits;
+                }
+            }
+        }
+        foreach ($mapDescToPrefixes as &$arr) {
+            // duži prefiksi prvi (660 pre 66)
+            usort($arr, fn ($a, $b) => strlen($b) <=> strlen($a));
+        }
+        unset($arr);
 
-        return view('finances.bilans-uspeha', compact('groupedByNazivKonta', 'stavke'));
+        // FIN: grupisano kao na /finansije/konto (grupisano_konto), pa zatim mapiranje u bilans uspeha.
+        $conn = 'sqlsrv_finance';
+        $dbName = (string) (config("database.connections.$conn.database") ?? '');
+        $dbName = $dbName !== '' ? $dbName : 'mAS2';
+        $schema = $dbName . '.dbo.';
+
+        $where = [];
+        $params = [];
+        if (!empty($filters['datum_od'])) {
+            $where[] = "n.datum >= ?";
+            $params[] = $filters['datum_od'];
+        }
+        if (!empty($filters['datum_do'])) {
+            $where[] = "n.datum <= ?";
+            $params[] = $filters['datum_do'];
+        }
+        if (!empty($filters['status'])) {
+            $where[] = "n.status = ?";
+            $params[] = $filters['status'];
+        }
+        if (!empty($filters['tip'])) {
+            $where[] = "n.tip = ?";
+            $params[] = $filters['tip'];
+        }
+        if (!empty($filters['partner'])) {
+            $where[] = "p.naziv LIKE ?";
+            $params[] = '%' . $filters['partner'] . '%';
+        }
+        if (!empty($filters['pib'])) {
+            $where[] = "p.pib LIKE ?";
+            $params[] = '%' . $filters['pib'] . '%';
+        }
+        if (!empty($filters['broj_naloga'])) {
+            $where[] = "n.broj LIKE ?";
+            $params[] = '%' . $filters['broj_naloga'] . '%';
+        }
+        if (!empty($filters['oj'])) {
+            $where[] = "o.naziv LIKE ?";
+            $params[] = '%' . $filters['oj'] . '%';
+        }
+        if (!empty($filters['opis'])) {
+            $where[] = "s.opis LIKE ?";
+            $params[] = '%' . $filters['opis'] . '%';
+        }
+        $whereSql = $where ? ('WHERE ' . implode(' AND ', $where)) : '';
+
+        $fromSql = "
+            FROM {$schema}fk_nk_stavka_naloga_za_knjizenje s
+            LEFT JOIN {$schema}fk_nk_nalog_za_knjizenje n
+                ON n.fk_nk_nalog_za_knjizenje_id = s.fk_nk_nalog_za_knjizenje_id
+            LEFT JOIN {$schema}fk_kp_konto k
+                ON k.fk_kp_konto_id = s.fk_kp_konto_id
+            LEFT JOIN {$schema}pp_poslovni_partner p
+                ON p.pp_poslovni_partner_id = s.pp_poslovni_partner_id
+            LEFT JOIN {$schema}pp_organizaciona_jedinica o
+                ON o.pp_organizaciona_jedinica_id = s.pp_organizaciona_jedinica_id
+        ";
+
+        $error = null;
+        $kontoAggRows = collect();
+        try {
+            $selectSql = "
+                SELECT
+                    k.broj AS konto_broj,
+                    MAX(k.naziv) AS konto_naziv,
+                    COUNT(1) AS stavki,
+                    SUM(COALESCE(s.duguje, 0)) AS duguje,
+                    SUM(COALESCE(s.potrazuje, 0)) AS potrazuje
+                {$fromSql}
+                {$whereSql}
+                GROUP BY k.broj
+                ORDER BY k.broj ASC
+            ";
+            $kontoAggRows = collect(DB::connection($conn)->select($selectSql, $params));
+        } catch (\Throwable $e) {
+            $error = $e->getMessage();
+            $kontoAggRows = collect();
+        }
+
+        // Grupisanje konta po mapiranju iz account_mappings.
+        $groups = collect();
+        foreach ($kontoAggRows as $r) {
+            $kontoBroj = (string) ($r->konto_broj ?? '');
+            if ($kontoBroj === '') continue;
+
+            $matchedDesc = null;
+            foreach ($mapDescToPrefixes as $desc => $prefixes) {
+                foreach ($prefixes as $pref) {
+                    if ($pref !== '' && Str::startsWith($kontoBroj, $pref)) {
+                        $matchedDesc = $desc;
+                        break 2;
+                    }
+                }
+            }
+            if ($matchedDesc === null) {
+                continue; // nije deo bilansa uspeha po mapiranju
+            }
+            $groups[$matchedDesc] ??= collect();
+            $groups[$matchedDesc]->push($r);
+        }
+
+        // Stabilan redosled: kao u tabeli mapiranja (aop_code asc)
+        $orderedDescs = $stavke->pluck('description')->filter()->unique()->values()->all();
+        $groups = collect($orderedDescs)->mapWithKeys(function ($d) use ($groups) {
+            return [$d => ($groups[$d] ?? collect())];
+        })->filter(fn ($rows) => $rows->isNotEmpty());
+
+        $totalsByDesc = $groups->map(function ($rows) {
+            return (object) [
+                'stavki' => (int) $rows->sum(fn ($r) => (int) ($r->stavki ?? 0)),
+                'duguje' => (float) $rows->sum(fn ($r) => (float) ($r->duguje ?? 0)),
+                'potrazuje' => (float) $rows->sum(fn ($r) => (float) ($r->potrazuje ?? 0)),
+            ];
+        });
+
+        return view('finances.bilans-uspeha', [
+            'stavke' => $stavke,
+            'groups' => $groups,
+            'totalsByDesc' => $totalsByDesc,
+            'filters' => $filters,
+            'error' => $error,
+        ]);
     }
 
     public function finansijskiPresek(Request $request, Project $project)

@@ -11,15 +11,74 @@
         <a href="{{ route('finances.finansije') }}" class="btn btn-sm btn-outline-secondary">← Finansijski pregled</a>
     </div>
 
+    @if(!empty($error))
+        <div class="alert alert-danger">
+            Greška pri čitanju iz FIN baze: {{ $error }}
+        </div>
+    @endif
+
+    <form method="GET" action="{{ route('finances.bilans-uspeha') }}" class="card card-body mb-3">
+        <div class="row g-2">
+            <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">Datum od</label>
+                <input type="date" name="datum_od" value="{{ $filters['datum_od'] ?? '' }}" class="form-control form-control-sm">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">Datum do</label>
+                <input type="date" name="datum_do" value="{{ $filters['datum_do'] ?? '' }}" class="form-control form-control-sm">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">Status</label>
+                <input name="status" value="{{ $filters['status'] ?? '' }}" class="form-control form-control-sm" placeholder="npr. KNJ">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">Tip</label>
+                <input name="tip" value="{{ $filters['tip'] ?? '' }}" class="form-control form-control-sm" placeholder="npr. UR">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small text-muted mb-1">Opis</label>
+                <input name="opis" value="{{ $filters['opis'] ?? '' }}" class="form-control form-control-sm" placeholder="pretraga po opisu">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small text-muted mb-1">Partner</label>
+                <input name="partner" value="{{ $filters['partner'] ?? '' }}" class="form-control form-control-sm" placeholder="naziv partnera">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">OJ</label>
+                <input name="oj" value="{{ $filters['oj'] ?? '' }}" class="form-control form-control-sm" placeholder="organizaciona jedinica">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">PIB</label>
+                <input name="pib" value="{{ $filters['pib'] ?? '' }}" class="form-control form-control-sm" placeholder="PIB">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">Broj naloga</label>
+                <input name="broj_naloga" value="{{ $filters['broj_naloga'] ?? '' }}" class="form-control form-control-sm" placeholder="npr. 2026/">
+            </div>
+
+            <div class="col-md-4 d-flex align-items-end gap-2">
+                <button class="btn btn-sm btn-primary" type="submit">Primeni filter</button>
+                <a class="btn btn-sm btn-outline-secondary" href="{{ route('finances.bilans-uspeha') }}">Poništi filtere</a>
+            </div>
+        </div>
+        <div class="small text-muted mt-2">
+            Bilans uspeha koristi mapiranje iz <code>account_mappings</code>, a iz FIN baze uzima zbirne stavke po kontu (kao „Grupisano (broj konta)” na strani „Finansije – po kontu”).
+        </div>
+    </form>
+
     @if($stavke->isEmpty())
         <div class="alert alert-info">
             Nema podataka u tabeli <code>account_mappings</code> za bilans uspeha.
-            Pokrenite migracije i seeder: <code>php artisan migrate</code> i <code>php artisan db:seed --class=AccountMappingsSeeder</code>
-            (kolona <code>report_type</code> se popunjava migracijom <code>add_report_type_to_account_mappings</code>).
+            Pokrenite migracije i seeder: <code>php artisan migrate</code> i <code>php artisan db:seed --class=Database\\Seeders\\AccountMappingsSeeder</code>.
         </div>
     @else
+        @if(($groups ?? collect())->isEmpty())
+            <div class="alert alert-warning">
+                Nema FIN stavki koje ulaze u bilans uspeha za izabrane filtere (ili mapiranje ne pokriva konta u podacima).
+            </div>
+        @else
         <div class="accordion" id="bilansUspehaAccordion">
-            @foreach($groupedByNazivKonta as $nazivKonta => $stavkeGrupe)
+            @foreach($groups as $nazivKonta => $kontoRows)
                 @php $loopIndex = $loop->index; @endphp
                 <div class="accordion-item">
                     <h2 class="accordion-header" id="heading-bu-{{ $loopIndex }}">
@@ -28,33 +87,61 @@
                             aria-expanded="{{ $loopIndex === 0 ? 'true' : 'false' }}"
                             aria-controls="collapse-bu-{{ $loopIndex }}">
                             <span class="fw-semibold">{{ $nazivKonta }}</span>
-                            <span class="badge bg-secondary ms-2">{{ $stavkeGrupe->count() }} stav.</span>
+                            @php $t = $totalsByDesc[$nazivKonta] ?? null; @endphp
+                            <span class="badge bg-secondary ms-2">{{ $kontoRows->count() }} konta</span>
+                            @if($t)
+                                <span class="badge bg-light text-dark border ms-2">
+                                    Duguje: {{ number_format((float)($t->duguje ?? 0), 2, ',', '.') }}
+                                </span>
+                                <span class="badge bg-light text-dark border ms-1">
+                                    Potražuje: {{ number_format((float)($t->potrazuje ?? 0), 2, ',', '.') }}
+                                </span>
+                            @endif
                         </button>
                     </h2>
                     <div id="collapse-bu-{{ $loopIndex }}" class="accordion-collapse collapse {{ $loopIndex === 0 ? 'show' : '' }}"
                         aria-labelledby="heading-bu-{{ $loopIndex }}" data-bs-parent="#bilansUspehaAccordion">
                         <div class="accordion-body p-0">
-                            <ul class="list-group list-group-flush">
-                                @foreach($stavkeGrupe as $s)
-                                    <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">
-                                        <div>
-                                            <span class="text-muted small">Grupa računa</span>
-                                            <div class="fw-medium">{{ $s->account_group ?: '—' }}</div>
-                                        </div>
-                                        <div class="text-end">
-                                            <span class="text-muted small">AOP</span>
-                                            <div><span class="badge bg-light text-dark border">{{ $s->aop_code ?: '—' }}</span></div>
-                                        </div>
-                                    </li>
-                                @endforeach
-                            </ul>
+                            <div class="table-responsive">
+                                <table class="table table-sm table-hover align-middle mb-0">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Konto</th>
+                                            <th>Naziv konta</th>
+                                            <th class="text-end">Stavki</th>
+                                            <th class="text-end">Duguje</th>
+                                            <th class="text-end">Potražuje</th>
+                                            <th class="text-end">Razlika</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach($kontoRows as $r)
+                                            @php
+                                                $dug = (float)($r->duguje ?? 0);
+                                                $pot = (float)($r->potrazuje ?? 0);
+                                            @endphp
+                                            <tr>
+                                                <td><span class="badge bg-light text-dark border">{{ $r->konto_broj ?? '' }}</span></td>
+                                                <td>{{ $r->konto_naziv ?? '' }}</td>
+                                                <td class="text-end">{{ (int)($r->stavki ?? 0) }}</td>
+                                                <td class="text-end">{{ number_format($dug, 2, ',', '.') }}</td>
+                                                <td class="text-end">{{ number_format($pot, 2, ',', '.') }}</td>
+                                                <td class="text-end">{{ number_format($pot - $dug, 2, ',', '.') }}</td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
                         </div>
                     </div>
                 </div>
             @endforeach
         </div>
 
-        <p class="text-muted small mt-3 mb-0">Ukupno stavki: {{ $stavke->count() }} · Grupa po nazivu konta: {{ $groupedByNazivKonta->count() }}</p>
+        <p class="text-muted small mt-3 mb-0">
+            Mapiranje stavki bilansa: {{ $stavke->count() }} · Prikazano grupa: {{ $groups->count() }}
+        </p>
+        @endif
     @endif
 </div>
 @endsection
