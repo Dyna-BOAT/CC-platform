@@ -72,7 +72,7 @@
                     @endif
                 @endif
                 <a href="{{ route('projects.communication-plan', $project->id) }}" class="btn btn-outline-dark btn-sm"><small>Matrica komunikacije</small></a>
-                @if(auth()->user()->hasAnyRole(['admin','superadmin', 'direktor', 'izvrsni direktor', 'tehnicki direktor']))
+                @if(auth()->user()->hasAnyRole(['admin','superadmin', 'direktor', 'izvrsni direktor', 'tehnicki direktor', 'Direktor razvoja']))
                 <a href="{{ route('finances.finansijskiPresek', $project->id) }}" class="btn btn-outline-success btn-sm"><small>Finansije</small></a>
                     @if($project->tender)
                         @php

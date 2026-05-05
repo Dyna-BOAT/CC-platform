@@ -13,6 +13,7 @@ return [
         'Zamenik direktora',
         'Tehnicki direktor',
         'Operativni',
+        'Direktor razvoja',
         'Istraživanje i razvoj',
         'Rukovodilac projektnog biroa',
     ],

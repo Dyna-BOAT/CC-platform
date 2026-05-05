@@ -152,7 +152,7 @@
                     </a>
                     @endif
                     @endif
-                    @if(auth()->user()->hasAnyRole(['admin','superadmin', 'Direktor', 'Izvršni direktor', 'Tehnički direktor', 'Istraživanje i razvoj']))
+                    @if(auth()->user()->hasAnyRole(['admin','superadmin', 'Direktor', 'Izvršni direktor', 'Tehnički direktor', 'Direktor razvoja', 'Istraživanje i razvoj']))
                     <a href="{{ route('finances.finansijskiPresek', $project->id) }}" class="btn btn-outline-dark btn-sm"><small>Finansije</small></a>
                     @endif
                     <!-- Ulazne i Izlazne Situacije - za Admin, Direktor, Izvršni, Operativni, Rukovodioci i Koordinatori -->

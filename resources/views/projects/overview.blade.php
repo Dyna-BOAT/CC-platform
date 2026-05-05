@@ -172,7 +172,7 @@
         </div>
 
         <!-- Finansije -->
-        @if(auth()->user()->hasAnyRole(['admin','superadmin', 'direktor', 'izvrsni direktor', 'tehnicki direktor']))
+        @if(auth()->user()->hasAnyRole(['admin','superadmin', 'direktor', 'izvrsni direktor', 'tehnicki direktor', 'Direktor razvoja']))
         <div class="col-md-6 col-lg-4">
             <div class="card h-100">
                 <div class="card-body">
