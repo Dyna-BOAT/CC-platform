@@ -160,14 +160,14 @@
                             <td class="text-end font-monospace">{{ (int) ($r->stavki ?? 0) }}</td>
                             <td class="text-end font-monospace">{{ number_format($dug, 2, ',', '.') }}</td>
                             <td class="text-end font-monospace">{{ number_format($pot, 2, ',', '.') }}</td>
-                            <td class="text-end font-monospace">{{ number_format($saldo, 2, ',', '.') }}</td>
+                            <td class="text-end font-monospace">{{ number_format(abs($saldo), 2, ',', '.') }}</td>
                             @foreach($yearCols as $y)
                                 @php
                                     $dy = (float) ($r->{'duguje_'.$y} ?? 0);
                                     $py = (float) ($r->{'potrazuje_'.$y} ?? 0);
                                     $sy = $dy - $py;
                                 @endphp
-                                <td class="text-end font-monospace">{{ number_format($sy, 2, ',', '.') }}</td>
+                                <td class="text-end font-monospace">{{ number_format(abs($sy), 2, ',', '.') }}</td>
                             @endforeach
                         </tr>
                     @empty
@@ -205,7 +205,7 @@
                                     <span class="fw-semibold">{{ $kontoBroj }}</span>
                                     <span class="text-muted ms-2 small">{{ $kontoNaziv }}</span>
                                     <span class="badge bg-secondary ms-2">{{ $group->count() }} stav.</span>
-                                    <span class="badge bg-light text-dark border ms-2">Saldo: {{ number_format($saldo, 2, ',', '.') }}</span>
+                                    <span class="badge bg-light text-dark border ms-2">Saldo: {{ number_format(abs($saldo), 2, ',', '.') }}</span>
                                 </button>
                             </h2>
                             <div id="collapse-konto-{{ $idx }}" class="accordion-collapse collapse {{ $idx === 0 ? 'show' : '' }}"
@@ -221,6 +221,7 @@
                                                     <th>Tip</th>
                                                     <th>RB</th>
                                                     <th>Konto</th>
+                                                    <th>Opis računa</th>
                                                     <th class="text-end">Duguje</th>
                                                     <th class="text-end">Potražuje</th>
                                                     <th>Opis</th>
@@ -236,8 +237,8 @@
                                                         <td class="text-nowrap">{{ $r->rb }}</td>
                                                         <td class="text-nowrap">
                                                             <div class="fw-semibold">{{ $r->konto_broj }}</div>
-                                                            <div class="small text-muted">{{ $r->konto_naziv }}</div>
                                                         </td>
+                                                        <td class="text-nowrap">{{ $r->konto_naziv }}</td>
                                                         <td class="text-end font-monospace">{{ number_format((float)$r->duguje, 2, ',', '.') }}</td>
                                                         <td class="text-end font-monospace">{{ number_format((float)$r->potrazuje, 2, ',', '.') }}</td>
                                                         <td style="min-width:260px;">{{ $r->opis }}</td>
