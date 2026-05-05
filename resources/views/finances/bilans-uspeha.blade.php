@@ -126,9 +126,14 @@
                         <td class="{{ $isSection ? 'fw-semibold' : '' }}">{{ $r->pos }}</td>
                         @foreach($years as $y)
                             @php
-                                $saldo = (float)($r->saldo[$y] ?? 0);
                                 $dug = (float)($r->duguje[$y] ?? 0);
                                 $pot = (float)($r->potrazuje[$y] ?? 0);
+                                // Display rule:
+                                // - prihod: show potrazuje
+                                // - rashod: show duguje
+                                // - calc/section: keep absolute saldo
+                                $displayKind = (string)($r->kind ?? ($isCalc ? 'calc' : 'calc'));
+                                $displayVal = ($displayKind === 'prihod') ? $pot : (($displayKind === 'rashod') ? $dug : abs($dug - $pot));
                                 $canModal = !$isSection && !empty($r->group);
                             @endphp
                             <td class="text-end">
@@ -140,12 +145,13 @@
                                         data-year="{{ (int)$y }}"
                                         data-pos="{{ e($r->pos) }}"
                                         data-group="{{ e((string)($r->group ?? '')) }}"
+                                        data-kind="{{ e($displayKind) }}"
                                         data-dug="{{ $dug }}"
                                         data-pot="{{ $pot }}">
-                                        {{ number_format(abs($saldo), 2, ',', '.') }}
+                                        {{ number_format((float)$displayVal, 2, ',', '.') }}
                                     </button>
                                 @else
-                                    {{ number_format(abs($saldo), 2, ',', '.') }}
+                                    {{ number_format((float)$displayVal, 2, ',', '.') }}
                                 @endif
                             </td>
                         @endforeach
@@ -178,7 +184,7 @@
                                 <td class="text-end font-monospace" id="bilansCellPot">0,00</td>
                             </tr>
                             <tr class="table-light">
-                                <th>Saldo (|dug−pot|)</th>
+                                <th>Vrednost (prihod: potražuje / rashod: duguje)</th>
                                 <td class="text-end font-monospace" id="bilansCellSaldo">0,00</td>
                             </tr>
                         </tbody>
@@ -215,14 +221,16 @@
                 const year = btn.getAttribute('data-year') || '';
                 const pos = btn.getAttribute('data-pos') || '';
                 const group = btn.getAttribute('data-group') || '';
+                const kind = btn.getAttribute('data-kind') || '';
                 const dug = Number(btn.getAttribute('data-dug') || 0);
                 const pot = Number(btn.getAttribute('data-pot') || 0);
                 const saldoAbs = Math.abs(dug - pot);
+                const shown = (kind === 'prihod') ? pot : ((kind === 'rashod') ? dug : saldoAbs);
 
                 if (metaEl) metaEl.textContent = `${pos} · Period: ${year} · Grupa: ${group}`;
                 if (dugEl) dugEl.textContent = formatRsNumber(dug);
                 if (potEl) potEl.textContent = formatRsNumber(pot);
-                if (saldoEl) saldoEl.textContent = formatRsNumber(saldoAbs);
+                if (saldoEl) saldoEl.textContent = formatRsNumber(shown);
             });
         });
     });
