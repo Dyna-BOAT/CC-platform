@@ -178,52 +178,80 @@
                 </tbody>
             </table>
         @else
-            <table class="table table-sm table-hover align-middle mb-0">
-                <thead class="table-light">
-                    <tr>
-                        <th>Datum</th>
-                        <th>Broj naloga</th>
-                        <th>Status</th>
-                        <th>Tip</th>
-                        <th>RB</th>
-                        <th>Konto</th>
-                        <th>Partner</th>
-                        <th class="text-end">Duguje</th>
-                        <th class="text-end">Potražuje</th>
-                        <th>Valuta</th>
-                        <th>Opis</th>
-                        <th>OJ</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse($rows as $r)
-                        <tr>
-                            <td class="text-nowrap">{{ $r->datum ? \Carbon\Carbon::parse($r->datum)->format('d.m.Y') : '' }}</td>
-                            <td class="text-nowrap">{{ $r->broj_naloga }}</td>
-                            <td class="text-nowrap">{{ $r->status }}</td>
-                            <td class="text-nowrap">{{ $r->tip }}</td>
-                            <td class="text-nowrap">{{ $r->rb }}</td>
-                            <td class="text-nowrap">
-                                <div class="fw-semibold">{{ $r->konto_broj }}</div>
-                                <div class="small text-muted">{{ $r->konto_naziv }}</div>
-                            </td>
-                            <td>
-                                <div class="fw-semibold">{{ $r->partner_naziv }}</div>
-                                <div class="small text-muted">{{ $r->pib }} · {{ $r->mesto }}</div>
-                            </td>
-                            <td class="text-end font-monospace">{{ $r->duguje }}</td>
-                            <td class="text-end font-monospace">{{ $r->potrazuje }}</td>
-                            <td class="text-nowrap">{{ $r->valuta }}</td>
-                            <td style="min-width:260px;">{{ $r->opis }}</td>
-                            <td class="text-nowrap">{{ $r->organizaciona_jedinica }}</td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="12" class="text-center text-muted p-4">Nema rezultata za izabrane filtere.</td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
+            @php
+                $items = method_exists($rows, 'items') ? collect($rows->items()) : collect($rows);
+                $byKonto = $items->groupBy(fn ($r) => (string)($r->konto_broj ?? '—'));
+            @endphp
+
+            @if($items->isEmpty())
+                <div class="text-center text-muted p-4">Nema rezultata za izabrane filtere.</div>
+            @else
+                <div class="accordion" id="kontoDetaljnoAccordion">
+                    @foreach($byKonto as $kontoBroj => $group)
+                        @php
+                            $first = $group->first();
+                            $kontoNaziv = $first->konto_naziv ?? '';
+                            $dug = (float) $group->sum(fn ($r) => (float)($r->duguje ?? 0));
+                            $pot = (float) $group->sum(fn ($r) => (float)($r->potrazuje ?? 0));
+                            $saldo = $dug - $pot;
+                            $idx = $loop->index;
+                        @endphp
+                        <div class="accordion-item">
+                            <h2 class="accordion-header" id="heading-konto-{{ $idx }}">
+                                <button class="accordion-button {{ $idx > 0 ? 'collapsed' : '' }}" type="button"
+                                    data-bs-toggle="collapse" data-bs-target="#collapse-konto-{{ $idx }}"
+                                    aria-expanded="{{ $idx === 0 ? 'true' : 'false' }}"
+                                    aria-controls="collapse-konto-{{ $idx }}">
+                                    <span class="fw-semibold">{{ $kontoBroj }}</span>
+                                    <span class="text-muted ms-2 small">{{ $kontoNaziv }}</span>
+                                    <span class="badge bg-secondary ms-2">{{ $group->count() }} stav.</span>
+                                    <span class="badge bg-light text-dark border ms-2">Saldo: {{ number_format($saldo, 2, ',', '.') }}</span>
+                                </button>
+                            </h2>
+                            <div id="collapse-konto-{{ $idx }}" class="accordion-collapse collapse {{ $idx === 0 ? 'show' : '' }}"
+                                aria-labelledby="heading-konto-{{ $idx }}" data-bs-parent="#kontoDetaljnoAccordion">
+                                <div class="accordion-body p-0">
+                                    <div class="table-responsive">
+                                        <table class="table table-sm table-hover align-middle mb-0">
+                                            <thead class="table-light">
+                                                <tr>
+                                                    <th>Datum</th>
+                                                    <th>Broj naloga</th>
+                                                    <th>Status</th>
+                                                    <th>Tip</th>
+                                                    <th>RB</th>
+                                                    <th>Konto</th>
+                                                    <th class="text-end">Duguje</th>
+                                                    <th class="text-end">Potražuje</th>
+                                                    <th>Opis</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @foreach($group as $r)
+                                                    <tr>
+                                                        <td class="text-nowrap">{{ $r->datum ? \Carbon\Carbon::parse($r->datum)->format('d.m.Y') : '' }}</td>
+                                                        <td class="text-nowrap">{{ $r->broj_naloga }}</td>
+                                                        <td class="text-nowrap">{{ $r->status }}</td>
+                                                        <td class="text-nowrap">{{ $r->tip }}</td>
+                                                        <td class="text-nowrap">{{ $r->rb }}</td>
+                                                        <td class="text-nowrap">
+                                                            <div class="fw-semibold">{{ $r->konto_broj }}</div>
+                                                            <div class="small text-muted">{{ $r->konto_naziv }}</div>
+                                                        </td>
+                                                        <td class="text-end font-monospace">{{ number_format((float)$r->duguje, 2, ',', '.') }}</td>
+                                                        <td class="text-end font-monospace">{{ number_format((float)$r->potrazuje, 2, ',', '.') }}</td>
+                                                        <td style="min-width:260px;">{{ $r->opis }}</td>
+                                                    </tr>
+                                                @endforeach
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            @endif
         @endif
     </div>
 
