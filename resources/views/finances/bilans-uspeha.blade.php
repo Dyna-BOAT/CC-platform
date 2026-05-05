@@ -19,6 +19,15 @@
 
     <form method="GET" action="{{ route('finances.bilans-uspeha') }}" class="card card-body mb-3">
         <div class="row g-2">
+            <div class="col-md-2 d-flex align-items-end">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" value="1" id="compare_years" name="compare_years"
+                        @checked((bool)($compareYears ?? false))>
+                    <label class="form-check-label small text-muted" for="compare_years">
+                        Uporedno po godinama
+                    </label>
+                </div>
+            </div>
             <div class="col-md-2">
                 <label class="form-label small text-muted mb-1">Datum od</label>
                 <input type="date" name="datum_od" value="{{ $filters['datum_od'] ?? '' }}" class="form-control form-control-sm">
@@ -112,6 +121,12 @@
                                             <th class="text-end">Duguje</th>
                                             <th class="text-end">Potražuje</th>
                                             <th class="text-end">Razlika</th>
+                                            @if(!empty($compareYears) && !empty($yearCols))
+                                                @foreach($yearCols as $y)
+                                                    <th class="text-end">Duguje {{ (int)$y }}</th>
+                                                    <th class="text-end">Potražuje {{ (int)$y }}</th>
+                                                @endforeach
+                                            @endif
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -127,6 +142,18 @@
                                                 <td class="text-end">{{ number_format($dug, 2, ',', '.') }}</td>
                                                 <td class="text-end">{{ number_format($pot, 2, ',', '.') }}</td>
                                                 <td class="text-end">{{ number_format($pot - $dug, 2, ',', '.') }}</td>
+                                                @if(!empty($compareYears) && !empty($yearCols))
+                                                    @foreach($yearCols as $y)
+                                                        @php
+                                                            $k1 = 'duguje_'.$y;
+                                                            $k2 = 'potrazuje_'.$y;
+                                                            $dugY = (float)($r->$k1 ?? 0);
+                                                            $potY = (float)($r->$k2 ?? 0);
+                                                        @endphp
+                                                        <td class="text-end">{{ number_format($dugY, 2, ',', '.') }}</td>
+                                                        <td class="text-end">{{ number_format($potY, 2, ',', '.') }}</td>
+                                                    @endforeach
+                                                @endif
                                             </tr>
                                         @endforeach
                                     </tbody>

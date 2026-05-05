@@ -42,6 +42,7 @@ class FinanceController extends Controller
     public function bilansUspeha(Request $request)
     {
         $filters = $request->validate([
+            'compare_years' => 'nullable|boolean',
             'datum_od' => 'nullable|date',
             'datum_do' => 'nullable|date',
             'status' => 'nullable|string|max:50',
@@ -52,6 +53,8 @@ class FinanceController extends Controller
             'oj' => 'nullable|string|max:120',
             'opis' => 'nullable|string|max:200',
         ]);
+
+        $compareYears = (bool) ($filters['compare_years'] ?? false);
 
         $stavke = collect();
         if (Schema::hasTable('account_mappings')) {
@@ -150,7 +153,47 @@ class FinanceController extends Controller
 
         $error = null;
         $kontoAggRows = collect();
+        $yearCols = [];
         try {
+            // Determine year columns for comparative mode
+            if ($compareYears) {
+                $years = [];
+                try {
+                    if (!empty($filters['datum_od']) && !empty($filters['datum_do'])) {
+                        $y1 = (int) substr((string) $filters['datum_od'], 0, 4);
+                        $y2 = (int) substr((string) $filters['datum_do'], 0, 4);
+                        if ($y1 > 0 && $y2 > 0) {
+                            $min = min($y1, $y2);
+                            $max = max($y1, $y2);
+                            for ($y = $min; $y <= $max; $y++) $years[] = $y;
+                        }
+                    }
+                    if (empty($years)) {
+                        $yearsSql = "SELECT DISTINCT TOP 3 YEAR(n.datum) AS y {$fromSql} {$whereSql} ORDER BY YEAR(n.datum) DESC";
+                        $yrs = collect(DB::connection($conn)->select($yearsSql, $params))
+                            ->map(fn ($r) => (int) ($r->y ?? 0))
+                            ->filter(fn ($y) => $y > 0)
+                            ->values()
+                            ->all();
+                        $years = array_reverse($yrs); // ascending
+                    }
+                } catch (\Throwable $e) {
+                    $years = [];
+                }
+                $yearCols = array_values(array_unique(array_filter(array_map('intval', $years), fn ($y) => $y > 0)));
+                sort($yearCols);
+            }
+
+            $yearSelect = '';
+            foreach ($yearCols as $y) {
+                $y = (int) $y;
+                if ($y <= 0) continue;
+                $yearSelect .= ",
+                    SUM(CASE WHEN YEAR(n.datum) = {$y} THEN COALESCE(s.duguje, 0) ELSE 0 END) AS duguje_{$y},
+                    SUM(CASE WHEN YEAR(n.datum) = {$y} THEN COALESCE(s.potrazuje, 0) ELSE 0 END) AS potrazuje_{$y}
+                ";
+            }
+
             $selectSql = "
                 SELECT
                     k.broj AS konto_broj,
@@ -158,6 +201,7 @@ class FinanceController extends Controller
                     COUNT(1) AS stavki,
                     SUM(COALESCE(s.duguje, 0)) AS duguje,
                     SUM(COALESCE(s.potrazuje, 0)) AS potrazuje
+                    {$yearSelect}
                 {$fromSql}
                 {$whereSql}
                 GROUP BY k.broj
@@ -210,6 +254,8 @@ class FinanceController extends Controller
             'groups' => $groups,
             'totalsByDesc' => $totalsByDesc,
             'filters' => $filters,
+            'compareYears' => $compareYears,
+            'yearCols' => $yearCols,
             'error' => $error,
         ]);
     }
