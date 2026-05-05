@@ -222,6 +222,7 @@
                                                     <th>RB</th>
                                                     <th>Konto</th>
                                                     <th>Opis računa</th>
+                                                    <th>Poslovni partner</th>
                                                     <th class="text-end">Duguje</th>
                                                     <th class="text-end">Potražuje</th>
                                                     <th>Opis</th>
@@ -239,6 +240,12 @@
                                                             <div class="fw-semibold">{{ $r->konto_broj }}</div>
                                                         </td>
                                                         <td class="text-nowrap">{{ $r->konto_naziv }}</td>
+                                                        <td class="text-nowrap">
+                                                            <div class="fw-semibold">{{ $r->partner_naziv ?? '—' }}</div>
+                                                            @if(!empty($r->pib) || !empty($r->mesto))
+                                                                <div class="small text-muted">{{ $r->pib ?? '' }}{{ (!empty($r->pib) && !empty($r->mesto)) ? ' · ' : '' }}{{ $r->mesto ?? '' }}</div>
+                                                            @endif
+                                                        </td>
                                                         <td class="text-end font-monospace">{{ number_format((float)$r->duguje, 2, ',', '.') }}</td>
                                                         <td class="text-end font-monospace">{{ number_format((float)$r->potrazuje, 2, ',', '.') }}</td>
                                                         <td style="min-width:260px;">{{ $r->opis }}</td>
