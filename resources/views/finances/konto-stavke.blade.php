@@ -43,16 +43,6 @@
         </div>
     @endif
 
-    @if(($viewMode ?? 'detaljno') === 'detaljno' && !empty($truncated ?? false))
-        <div class="alert alert-warning">
-            <strong>Skraćen prikaz:</strong> ukupno odgovara <strong>{{ number_format((int)($total ?? 0), 0, ',', '.') }}</strong> stavki, prikazano je samo prvih
-            <strong>{{ number_format((int)($detaljnoLimit ?? 5000), 0, ',', '.') }}</strong>.
-            @unless($isFromBilans)
-                Dodajte filtere (Konto, Datum, Partner, Opis…) da biste suzili izbor.
-            @endunless
-        </div>
-    @endif
-
     @unless($isFromBilans)
     <form method="GET" action="{{ route('finances.kontoStavke') }}" class="card card-body mb-3">
         <div class="row g-2">

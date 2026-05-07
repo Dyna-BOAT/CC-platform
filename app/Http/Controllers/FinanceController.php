@@ -1086,11 +1086,9 @@ class FinanceController extends Controller
                 OFFSET ? ROWS FETCH NEXT ? ROWS ONLY
             ";
         } else {
-            // Hard cap to avoid OOM/timeouts when the user opens the page without filters.
-            $detaljnoLimit = 5000;
             $countSql = "SELECT COUNT(1) AS c {$fromSql} {$whereSql}";
             $selectSql = "
-                SELECT TOP {$detaljnoLimit}
+                SELECT
                     s.fk_nk_stavka_naloga_za_knjizenje_id,
                     n.fk_nk_nalog_za_knjizenje_id,
                     n.broj AS broj_naloga,
@@ -1123,44 +1121,21 @@ class FinanceController extends Controller
                 {$fromSql}
                 {$whereSql}
                 ORDER BY n.datum DESC, s.rb
+                OFFSET ? ROWS FETCH NEXT ? ROWS ONLY
             ";
         }
 
         $rows = collect();
         $total = 0;
         $error = null;
-        $truncated = false;
         try {
             $row = DB::connection($conn)->selectOne($countSql, $params);
             $total = (int) ($row->c ?? 0);
 
-            if ($viewMode === 'detaljno') {
-                // No pagination in detailed mode; SELECT is hard-capped via TOP {detaljnoLimit}.
-                $rows = collect(DB::connection($conn)->select($selectSql, $params));
-                if ($total > ($detaljnoLimit ?? 5000)) {
-                    $truncated = true;
-                }
-            } else {
-                $selectParams = array_merge($params, [$offset, $perPage]);
-                $rows = collect(DB::connection($conn)->select($selectSql, $selectParams));
-            }
+            $selectParams = array_merge($params, [$offset, $perPage]);
+            $rows = collect(DB::connection($conn)->select($selectSql, $selectParams));
         } catch (\Throwable $e) {
             $error = $e->getMessage();
-        }
-
-        if ($viewMode === 'detaljno') {
-            return view('finances.konto-stavke', [
-                'rows' => $rows,
-                'filters' => $data,
-                'error' => $error,
-                'viewMode' => $viewMode,
-                'compareYears' => $compareYears,
-                'total' => $total,
-                'truncated' => $truncated,
-                'detaljnoLimit' => $detaljnoLimit ?? 5000,
-                'fromBilans' => $fromBilans,
-                'bilansPos' => (string) ($data['bilans_pos'] ?? ''),
-            ]);
         }
 
         $paginator = new LengthAwarePaginator(
