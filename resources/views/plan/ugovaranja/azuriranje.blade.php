@@ -253,7 +253,9 @@
                                         }
                                     }
                                     $ugovorUrl = null;
-                                    if ($planFile && !empty($planFile->filename)) {
+                                    if (!empty($d->google_file_id)) {
+                                        $ugovorUrl = 'https://drive.google.com/file/d/' . $d->google_file_id . '/view';
+                                    } elseif ($planFile && !empty($planFile->filename)) {
                                         try { $ugovorUrl = \Illuminate\Support\Facades\Storage::disk('public')->url($planFile->filename); } catch (\Throwable $e) { $ugovorUrl = null; }
                                     }
                                     $odobrenaPonudaUrl = null;
