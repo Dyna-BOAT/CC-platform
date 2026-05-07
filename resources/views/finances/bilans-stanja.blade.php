@@ -81,53 +81,161 @@
             </div>
         </div>
         <div class="small text-muted mt-2">
-            Kolone su saldo <strong>potražuje − duguje</strong> po godinama (Period A–D). Iz <em>Datum od</em> i <em>Datum do</em> uzimaju se samo mesec i dan i taj prozor se primenjuje u godini svakog perioda (npr. <strong>01.05 – 31.10</strong> daje 2026‑05‑01..2026‑10‑31 za Period A, 2025‑05‑01..2025‑10‑31 za Period B, itd.).
+            Aktiva prikazuje saldo na strani <strong>duguje</strong>, pasiva na strani <strong>potražuje</strong>; ukupno (calc) je <strong>|duguje − potražuje|</strong>. Iz <em>Datum od</em> i <em>Datum do</em> uzimaju se samo mesec i dan i taj prozor se primenjuje u godini svakog perioda (npr. <strong>01.05 – 31.10</strong> daje 2026‑05‑01..2026‑10‑31 za Period A, 2025‑05‑01..2025‑10‑31 za Period B, itd.).
         </div>
     </form>
 
-    @if(($rows ?? collect())->isEmpty())
-        <div class="alert alert-info">Nema podataka za prikaz.</div>
-    @else
-        <div class="table-responsive border rounded">
-            <table class="table table-sm table-hover align-middle mb-0">
-                <thead class="table-light">
-                    <tr>
-                        <th style="max-width: 150px; font-size: 0.7rem;">Grupa računa / račun</th>
-                        <th>Pozicija</th>
-                        <th class="text-end">Period A ({{ (int)($years[0] ?? 0) }})</th>
-                        <th class="text-end">Period B ({{ (int)($years[1] ?? 0) }})</th>
-                        <th class="text-end">Period C ({{ (int)($years[2] ?? 0) }})</th>
-                        <th class="text-end">Period D ({{ (int)($years[3] ?? 0) }})</th>
+    <div class="table-responsive border rounded">
+        <table class="table table-sm table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th style="max-width: 150px; font-size: 0.7rem;">Grupa računa / račun</th>
+                    <th style="min-width: 320px;">Pozicija</th>
+                    <th class="text-end">Period A ({{ (int)($years[0] ?? 0) }})</th>
+                    <th class="text-end">Period B ({{ (int)($years[1] ?? 0) }})</th>
+                    <th class="text-end">Period C ({{ (int)($years[2] ?? 0) }})</th>
+                    <th class="text-end">Period D ({{ (int)($years[3] ?? 0) }})</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach(($rows ?? collect()) as $r)
+                    @php
+                        $isSection = ($r->type ?? '') === 'section';
+                        $isCalc = ($r->type ?? '') === 'calc';
+                        $cls = $isSection ? 'table-secondary' : ($isCalc ? 'table-warning' : '');
+                        $canLink = !$isSection && !$isCalc && !empty($r->group);
+                        $detailQuery = array_filter(array_merge(($filters ?? []), [
+                            'view' => 'detaljno',
+                            'konta' => (string) ($r->group ?? ''),
+                            'datum_od' => !empty($years[0]) ? ((int)$years[0] . '-01-01') : null,
+                            'datum_do' => !empty($years[0]) ? ((int)$years[0] . '-12-31') : null,
+                        ]));
+                    @endphp
+                    <tr class="{{ $cls }}">
+                        <td class="{{ $isSection ? 'fw-semibold' : '' }}" style="max-width: 150px; font-size: 0.7rem; word-break: break-word; white-space: normal;">
+                            @if($canLink)
+                                <a href="{{ route('finances.kontoStavke', $detailQuery) }}" class="text-decoration-none">
+                                    {{ $r->group }}
+                                </a>
+                            @else
+                                {{ $r->group ?: '—' }}
+                            @endif
+                        </td>
+                        <td class="{{ $isSection ? 'fw-semibold' : '' }}">{{ $r->pos }}</td>
+                        @foreach($years as $y)
+                            @php
+                                $dug = (float)($r->duguje[$y] ?? 0);
+                                $pot = (float)($r->potrazuje[$y] ?? 0);
+                                // Display rule:
+                                // - prihod / pasiva : show potrazuje
+                                // - rashod / aktiva : show duguje
+                                // - calc / section  : abs(dug - pot)
+                                $displayKind = (string)($r->kind ?? ($isCalc ? 'calc' : 'calc'));
+                                $displayVal = in_array($displayKind, ['prihod', 'pasiva'], true)
+                                    ? $pot
+                                    : (in_array($displayKind, ['rashod', 'aktiva'], true) ? $dug : abs($dug - $pot));
+                                $canModal = !$isSection && !empty($r->group);
+                            @endphp
+                            <td class="text-end">
+                                @if($canModal)
+                                    <button type="button"
+                                        class="btn btn-link btn-sm p-0 js-bilans-cell"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#bilansCellModal"
+                                        data-year="{{ (int)$y }}"
+                                        data-pos="{{ e($r->pos) }}"
+                                        data-group="{{ e((string)($r->group ?? '')) }}"
+                                        data-kind="{{ e($displayKind) }}"
+                                        data-dug="{{ $dug }}"
+                                        data-pot="{{ $pot }}">
+                                        {{ number_format((float)$displayVal, 2, ',', '.') }}
+                                    </button>
+                                @else
+                                    {{ number_format((float)$displayVal, 2, ',', '.') }}
+                                @endif
+                            </td>
+                        @endforeach
                     </tr>
-                </thead>
-                <tbody>
-                    @foreach($rows as $r)
-                        @php
-                            $desc = (string)($r->description ?? '');
-                            $isHeader = preg_match('/^[A-Z]\\./', $desc) === 1;
-                        @endphp
-                        @if($isHeader)
-                            <tr class="table-secondary">
-                                <td colspan="6" class="fw-semibold">{{ $desc }}</td>
-                            </tr>
-                        @else
-                            <tr>
-                                <td style="max-width: 150px; font-size: 0.7rem; word-break: break-word; white-space: normal;">{{ $r->account_group ?? '—' }}</td>
-                                <td>
-                                    <div class="fw-semibold">{{ $r->aop_code ?? '—' }}</div>
-                                    <div class="text-muted small">{{ $desc }}</div>
-                                </td>
-                                <td class="text-end">{{ number_format((float)($r->years[$years[0]] ?? 0), 2, ',', '.') }}</td>
-                                <td class="text-end">{{ number_format((float)($r->years[$years[1]] ?? 0), 2, ',', '.') }}</td>
-                                <td class="text-end">{{ number_format((float)($r->years[$years[2]] ?? 0), 2, ',', '.') }}</td>
-                                <td class="text-end">{{ number_format((float)($r->years[$years[3]] ?? 0), 2, ',', '.') }}</td>
-                            </tr>
-                        @endif
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
-    @endif
+                @endforeach
+            </tbody>
+        </table>
+    </div>
 </div>
-@endsection
 
+<!-- Modal: show duguje/potražuje behind saldo -->
+<div class="modal fade" id="bilansCellModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Detalj salda</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="small text-muted mb-2" id="bilansCellMeta"></div>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0">
+                        <tbody>
+                            <tr>
+                                <th style="width: 40%;">Duguje</th>
+                                <td class="text-end font-monospace" id="bilansCellDug">0,00</td>
+                            </tr>
+                            <tr>
+                                <th>Potražuje</th>
+                                <td class="text-end font-monospace" id="bilansCellPot">0,00</td>
+                            </tr>
+                            <tr class="table-light">
+                                <th>Vrednost (prihod/pasiva: potražuje · rashod/aktiva: duguje · calc: |duguje − potražuje|)</th>
+                                <td class="text-end font-monospace" id="bilansCellSaldo">0,00</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@push('scripts')
+<script>
+    function formatRsNumber(n) {
+        try {
+            const x = Number(n);
+            if (Number.isNaN(x)) return '0,00';
+            return x.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        } catch (e) {
+            return '0,00';
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        const metaEl = document.getElementById('bilansCellMeta');
+        const dugEl = document.getElementById('bilansCellDug');
+        const potEl = document.getElementById('bilansCellPot');
+        const saldoEl = document.getElementById('bilansCellSaldo');
+
+        document.querySelectorAll('.js-bilans-cell').forEach(btn => {
+            btn.addEventListener('click', function () {
+                const year = btn.getAttribute('data-year') || '';
+                const pos = btn.getAttribute('data-pos') || '';
+                const group = btn.getAttribute('data-group') || '';
+                const kind = btn.getAttribute('data-kind') || '';
+                const dug = Number(btn.getAttribute('data-dug') || 0);
+                const pot = Number(btn.getAttribute('data-pot') || 0);
+                const saldoAbs = Math.abs(dug - pot);
+                const shown = (kind === 'prihod' || kind === 'pasiva')
+                    ? pot
+                    : ((kind === 'rashod' || kind === 'aktiva') ? dug : saldoAbs);
+
+                if (metaEl) metaEl.textContent = `${pos} · Period: ${year} · Grupa: ${group}`;
+                if (dugEl) dugEl.textContent = formatRsNumber(dug);
+                if (potEl) potEl.textContent = formatRsNumber(pot);
+                if (saldoEl) saldoEl.textContent = formatRsNumber(shown);
+            });
+        });
+    });
+</script>
+@endpush
+@endsection

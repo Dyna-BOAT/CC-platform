@@ -78,6 +78,51 @@ class FinanceController extends Controller
         ];
     }
 
+    /**
+     * Bilans stanja — isti format kao bilansUspehaStructure().
+     * Kind: 'aktiva' (saldo duguje-potražuje) | 'pasiva' (potražuje-duguje) | 'calc'/'section'.
+     */
+    private function bilansStanjaStructure(): array
+    {
+        return [
+            // AKTIVA
+            ['group' => '01+02+04+05+288', 'pos' => 'A. STALNA IMOVINA', 'type' => 'section', 'kind' => 'aktiva'],
+            ['group' => '01', 'pos' => 'I. Nematerijalna imovina', 'kind' => 'aktiva'],
+            ['group' => '02', 'pos' => 'II. Nekretnine, postrojenja i oprema', 'kind' => 'aktiva'],
+            ['group' => '04,05', 'pos' => 'III. Dugoročni finansijski plasmani i potraživanja', 'kind' => 'aktiva'],
+            ['group' => '288', 'pos' => 'IV. Odložena poreska sredstva', 'kind' => 'aktiva'],
+
+            ['group' => '1+20+21+22+23+24+27+28', 'pos' => 'B. OBRTNA IMOVINA', 'type' => 'section', 'kind' => 'aktiva'],
+            ['group' => '1', 'pos' => 'I. Zalihe (Klasa 1)', 'kind' => 'aktiva'],
+            ['group' => '20', 'pos' => 'II. Potraživanja po osnovu prodaje', 'kind' => 'aktiva'],
+            ['group' => '21,22,27', 'pos' => 'III. Ostala kratkoročna potraživanja', 'kind' => 'aktiva'],
+            ['group' => '23', 'pos' => 'IV. Kratkoročni finansijski plasmani', 'kind' => 'aktiva'],
+            ['group' => '24', 'pos' => 'V. Gotovina i ekvivalenti', 'kind' => 'aktiva'],
+            ['group' => '28', 'pos' => 'VI. Aktivna vremenska razgraničenja', 'kind' => 'aktiva'],
+
+            ['group' => '01+02+04+05+288+1+20+21+22+23+24+27+28', 'pos' => 'V. UKUPNO AKTIVA', 'type' => 'calc', 'kind' => 'calc'],
+
+            // PASIVA
+            ['group' => '30+331+332+333+334+335+336+337+34', 'pos' => 'G. KAPITAL', 'type' => 'section', 'kind' => 'pasiva'],
+            ['group' => '30', 'pos' => 'I. Osnovni kapital', 'kind' => 'pasiva'],
+            ['group' => '331+332+333+334+335+336+337', 'pos' => 'II. Nerealizovani gubici', 'kind' => 'pasiva'],
+            ['group' => '34', 'pos' => 'III. Neraspoređeni dobitak', 'kind' => 'pasiva'],
+
+            ['group' => '40+41+49', 'pos' => 'D. DUGOROČNA REZERVISANJA I OBAVEZE', 'type' => 'section', 'kind' => 'pasiva'],
+            ['group' => '40', 'pos' => 'I. Dugoročna rezervisanja', 'kind' => 'pasiva'],
+            ['group' => '41', 'pos' => 'II. Dugoročne obaveze', 'kind' => 'pasiva'],
+
+            ['group' => '42+43+44+45+46+47+48+49', 'pos' => 'Đ. KRATKOROČNE OBAVEZE', 'type' => 'section', 'kind' => 'pasiva'],
+            ['group' => '42', 'pos' => 'I. Kratkoročne finansijske obaveze', 'kind' => 'pasiva'],
+            ['group' => '430', 'pos' => 'II. Primljeni avansi, depoziti i kaucije', 'kind' => 'pasiva'],
+            ['group' => '43', 'pos' => 'III. Obaveze iz poslovanja', 'kind' => 'pasiva'],
+            ['group' => '44+45+46+47+48', 'pos' => 'IV. Ostale kratkoročne obaveze', 'kind' => 'pasiva'],
+            ['group' => '49', 'pos' => 'V. Pasivna vremenska razgraničenja', 'kind' => 'pasiva'],
+
+            ['group' => '30+331+332+333+334+335+336+337+34+40+41+42+43+44+45+46+47+48+49', 'pos' => 'E. UKUPNO PASIVA', 'type' => 'calc', 'kind' => 'calc'],
+        ];
+    }
+
     private function bilansYearsForPeriods(Request $request): array
     {
         // Up to 4 periods (A-D). Defaults: current year and previous 3.
@@ -251,17 +296,9 @@ class FinanceController extends Controller
         return $out;
     }
 
-    private function defaultBilansYears(array $filters): array
-    {
-        // Period A/B/C: current year, previous year, year-2
-        $y = (int) now()->format('Y');
-        return [$y, $y - 1, $y - 2];
-    }
-
     /**
-     * Shared bilans builder: returns mapping rows with amounts per year.
-     *
-     * Amounts are NET = Potražuje - Duguje (legacy mapping views).
+     * @deprecated Replaced by buildStructuredBilansData (used by both bilansUspeha and bilansStanja).
+     * Legacy AccountMapping-based builder, kept temporarily in case external callers reference it.
      */
     private function buildBilansTable(string $reportType, Request $request): array
     {
@@ -452,11 +489,15 @@ class FinanceController extends Controller
     }
 
     /**
-     * Bilans uspeha: FIN stavke grupisane po mapiranju iz account_mappings (naziv konta = description).
+     * Shared builder for structured bilans (uspeha & stanja). Takes a structure
+     * (rows of group/pos/type/kind), aggregates FIN per konto/year using the
+     * MM-DD window within each period's year, and evaluates each row's group
+     * expression to produce per-year duguje, potrazuje, saldo values.
+     *
+     * @return array{filters: array, years: array, rows: \Illuminate\Support\Collection, error: ?string}
      */
-    public function bilansUspeha(Request $request)
+    private function buildStructuredBilansData(Request $request, array $structure): array
     {
-        // Structured Bilans uspeha (as per statement layout) with 4 periods A-D.
         $filters = $request->validate([
             'datum_od' => 'nullable|date',
             'datum_do' => 'nullable|date',
@@ -559,7 +600,6 @@ class FinanceController extends Controller
         }
 
         // Collect prefixes/keys used in structure so we can build saldo maps.
-        $structure = $this->bilansUspehaStructure();
         $keys = [];
         foreach ($structure as $row) {
             $g = trim((string) ($row['group'] ?? ''));
@@ -642,17 +682,30 @@ class FinanceController extends Controller
             ]);
         }
 
-        return view('finances.bilans-uspeha', [
+        return [
             'filters' => $filters,
-            'years' => $years, // A,B,C,D
+            'years' => $years,
             'rows' => $rows,
             'error' => $error,
-        ]);
+        ];
     }
 
+    /**
+     * Bilans uspeha: strukturisane stavke, 4 perioda A-D, identičan UI kao Bilans stanja.
+     */
+    public function bilansUspeha(Request $request)
+    {
+        $data = $this->buildStructuredBilansData($request, $this->bilansUspehaStructure());
+        return view('finances.bilans-uspeha', $data);
+    }
+
+    /**
+     * Bilans stanja: identičan UI i ponašanje kao Bilans uspeha (sekcije, calc redovi,
+     * klikabilne ćelije sa modalom Duguje/Potražuje).
+     */
     public function bilansStanja(Request $request)
     {
-        $data = $this->buildBilansTable('bilans_stanja', $request);
+        $data = $this->buildStructuredBilansData($request, $this->bilansStanjaStructure());
         return view('finances.bilans-stanja', $data);
     }
 

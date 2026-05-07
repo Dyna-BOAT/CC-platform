@@ -129,11 +129,13 @@
                                 $dug = (float)($r->duguje[$y] ?? 0);
                                 $pot = (float)($r->potrazuje[$y] ?? 0);
                                 // Display rule:
-                                // - prihod: show potrazuje
-                                // - rashod: show duguje
-                                // - calc/section: keep absolute saldo
+                                // - prihod / pasiva : show potrazuje (kreditno saldo)
+                                // - rashod / aktiva : show duguje (debitno saldo)
+                                // - calc / section  : abs(dug - pot)
                                 $displayKind = (string)($r->kind ?? ($isCalc ? 'calc' : 'calc'));
-                                $displayVal = ($displayKind === 'prihod') ? $pot : (($displayKind === 'rashod') ? $dug : abs($dug - $pot));
+                                $displayVal = in_array($displayKind, ['prihod', 'pasiva'], true)
+                                    ? $pot
+                                    : (in_array($displayKind, ['rashod', 'aktiva'], true) ? $dug : abs($dug - $pot));
                                 $canModal = !$isSection && !empty($r->group);
                             @endphp
                             <td class="text-end">
@@ -184,7 +186,7 @@
                                 <td class="text-end font-monospace" id="bilansCellPot">0,00</td>
                             </tr>
                             <tr class="table-light">
-                                <th>Vrednost (prihod: potražuje / rashod: duguje)</th>
+                                <th>Vrednost (prihod/pasiva: potražuje · rashod/aktiva: duguje · calc: |duguje − potražuje|)</th>
                                 <td class="text-end font-monospace" id="bilansCellSaldo">0,00</td>
                             </tr>
                         </tbody>
@@ -225,7 +227,9 @@
                 const dug = Number(btn.getAttribute('data-dug') || 0);
                 const pot = Number(btn.getAttribute('data-pot') || 0);
                 const saldoAbs = Math.abs(dug - pot);
-                const shown = (kind === 'prihod') ? pot : ((kind === 'rashod') ? dug : saldoAbs);
+                const shown = (kind === 'prihod' || kind === 'pasiva')
+                    ? pot
+                    : ((kind === 'rashod' || kind === 'aktiva') ? dug : saldoAbs);
 
                 if (metaEl) metaEl.textContent = `${pos} · Period: ${year} · Grupa: ${group}`;
                 if (dugEl) dugEl.textContent = formatRsNumber(dug);
