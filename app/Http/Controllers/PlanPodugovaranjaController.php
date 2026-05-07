@@ -279,7 +279,7 @@ class PlanPodugovaranjaController extends Controller
             ->pluck('id')
             ->all();
         $documents = UgovorPodizvodjac::whereIn('plan_ugovaranja_id', $planIds)
-            ->with(['partner', 'aneksi', 'planUgovaranja'])
+            ->with(['partner', 'aneksi', 'planUgovaranja', 'odobrenaPonudaFile'])
             ->orderBy('created_at', 'desc')
             ->get();
 

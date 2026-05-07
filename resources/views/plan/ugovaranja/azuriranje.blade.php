@@ -236,8 +236,29 @@
                                 @php
                                     $planFile = null;
                                     if ($d->plan_ugovaranja_id) {
-                                        $plan = \App\Models\PlanUgovaranja::find($d->plan_ugovaranja_id);
-                                        $planFile = $plan ? $plan->files()->where('type', 'ugovor')->latest()->first() : null;
+                                        // Najpre pokušaj pronaći fajl ugovora kreiran u trenutku upisa ovog ugovora
+                                        // (najnoviji ugovor-fajl sa created_at <= ugovor.created_at), pa fallback na poslednji.
+                                        $planFile = \App\Models\PlanUgovaranjaFile::where('plan_ugovaranja_id', $d->plan_ugovaranja_id)
+                                            ->where('type', 'ugovor')
+                                            ->when($d->created_at, function ($q) use ($d) {
+                                                $q->where('created_at', '<=', $d->created_at);
+                                            })
+                                            ->orderBy('created_at', 'desc')
+                                            ->first();
+                                        if (!$planFile) {
+                                            $planFile = \App\Models\PlanUgovaranjaFile::where('plan_ugovaranja_id', $d->plan_ugovaranja_id)
+                                                ->where('type', 'ugovor')
+                                                ->orderBy('created_at', 'desc')
+                                                ->first();
+                                        }
+                                    }
+                                    $ugovorUrl = null;
+                                    if ($planFile && !empty($planFile->filename)) {
+                                        try { $ugovorUrl = \Illuminate\Support\Facades\Storage::disk('public')->url($planFile->filename); } catch (\Throwable $e) { $ugovorUrl = null; }
+                                    }
+                                    $odobrenaPonudaUrl = null;
+                                    if ($d->odobrenaPonudaFile && !empty($d->odobrenaPonudaFile->filename)) {
+                                        try { $odobrenaPonudaUrl = \Illuminate\Support\Facades\Storage::disk('public')->url($d->odobrenaPonudaFile->filename); } catch (\Throwable $e) { $odobrenaPonudaUrl = null; }
                                     }
                                 @endphp
                                 <div class="col-12">
@@ -247,7 +268,7 @@
                                                 <strong>Ugovor</strong> — {{ optional($d->partner)->naziv ?? 'Kooperant #' . ($d->poslovni_partner_id ?? '-') }}<br>
                                                 <small class="text-muted">{{ $d->created_at?->format('d.m.Y H:i') ?? '-' }}</small>
                                             </div>
-                                            <div class="d-flex gap-2">
+                                            <div class="d-flex gap-2 flex-wrap">
                                                 <button type="button"
                                                         class="btn btn-sm btn-outline-primary pick-aneks"
                                                         data-bs-toggle="modal"
@@ -257,9 +278,18 @@
                                                         data-partner-name="{{ e(optional($d->partner)->naziv ?? '') }}">
                                                     Dodaj aneks
                                                 </button>
-                                                @if($planFile)
-                                                    <a href="{{ Storage::disk('public')->url($planFile->filename) }}" target="_blank" class="btn btn-sm btn-outline-secondary">
-                                                        Pogledaj ugovor
+                                                @if($ugovorUrl)
+                                                    <a href="{{ $ugovorUrl }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary">
+                                                        <i class="bi bi-file-earmark-text"></i> Pogledaj ugovor
+                                                    </a>
+                                                @else
+                                                    <button type="button" class="btn btn-sm btn-outline-secondary" disabled title="Fajl ugovora nije priložen">
+                                                        <i class="bi bi-file-earmark-x"></i> Ugovor: bez fajla
+                                                    </button>
+                                                @endif
+                                                @if($odobrenaPonudaUrl)
+                                                    <a href="{{ $odobrenaPonudaUrl }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-info">
+                                                        <i class="bi bi-clipboard-check"></i> Odobrena ponuda
                                                     </a>
                                                 @endif
                                             </div>
