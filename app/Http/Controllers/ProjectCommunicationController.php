@@ -582,12 +582,42 @@ class ProjectCommunicationController extends Controller
             'fields' => 'id, webViewLink, name',
         ]);
 
+        // Po zahtevu: link sačuvan u poruci/evidenciji mora da važi „Anyone with the link – Viewer".
+        $this->ensureAnyoneWithLinkCanView($service, $created->id);
+
         return [
             'id' => $created->id,
             'name' => $created->name,
             'webViewLink' => $created->webViewLink,
             'folder_id' => $folderId,
         ];
+    }
+
+    /**
+     * Postavlja Drive permission „Anyone with the link – Viewer" na fajl.
+     * Bezbedno: ako fajl već ima istu permision-u ili korisnik nema prava da je menja,
+     * ne ruši slanje poruke nego loguje upozorenje.
+     */
+    private function ensureAnyoneWithLinkCanView($service, ?string $fileId): void
+    {
+        if (!$fileId) {
+            return;
+        }
+        try {
+            $permission = new \Google\Service\Drive\Permission([
+                'type' => 'anyone',
+                'role' => 'reader',
+            ]);
+            $service->permissions->create($fileId, $permission, [
+                'supportsAllDrives' => true,
+                'sendNotificationEmail' => false,
+            ]);
+        } catch (\Throwable $e) {
+            \Log::warning('Drive permission set failed for communication attachment', [
+                'file_id' => $fileId,
+                'error' => $e->getMessage(),
+            ]);
+        }
     }
 
     private function computeSeqFor(Project $project, string $listKey): string
@@ -693,6 +723,8 @@ class ProjectCommunicationController extends Controller
                 try {
                     $f = $service->files->get($fid, ['fields' => 'id,name,webViewLink']);
                     if ($f && $f->webViewLink) {
+                        // Osiguraj da link otvara svako sa linkom (Viewer), inače primaoci dobijaju pristupne greške.
+                        $this->ensureAnyoneWithLinkCanView($service, $f->id);
                         $pickedDriveLinks[] = ['id' => $f->id, 'name' => $f->name, 'url' => $f->webViewLink];
                     }
                 } catch (\Throwable $e) {
