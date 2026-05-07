@@ -2,7 +2,22 @@
 @include('layouts.navigation')
 
 @section('content')
-<div class="container mt-4">
+<style>
+    .communication-mail-page,
+    .communication-mail-page input,
+    .communication-mail-page select,
+    .communication-mail-page textarea,
+    .communication-mail-page button {
+        font-family: "Segoe UI", Arial, "Noto Sans", "DejaVu Sans", sans-serif;
+    }
+
+    .communication-mail-editor {
+        font-family: "Segoe UI", Arial, "Noto Sans", "DejaVu Sans", sans-serif;
+        font-size: 14px;
+        line-height: 1.5;
+    }
+</style>
+<div class="container mt-4 communication-mail-page">
     <div class="d-flex justify-content-between align-items-center mb-3">
         <div>
             <h3 class="mb-0">✉️ Komunikacija — {{ $project->name }}</h3>
@@ -146,7 +161,7 @@
 
                     <div class="col-12">
                         <label class="form-label fw-semibold">Tekst poruke</label>
-                        <textarea name="body" class="form-control" rows="6" required>{{ old('body', $mailPrefillBody ?? '') }}</textarea>
+                        <textarea name="body" class="form-control communication-mail-editor" rows="6" required>{{ old('body', $mailPrefillBody ?? '') }}</textarea>
                     </div>
 
                     <div class="col-12">
@@ -255,7 +270,7 @@
                                             </td>
                                             <td>{{ $row->subject }}</td>
                                             <td style="min-width:260px; max-width:420px;">
-                                                <div class="small" style="white-space: pre-wrap;">{{ \Illuminate\Support\Str::limit(strip_tags($row->body), 600) }}</div>
+                                                <div class="small communication-mail-editor" style="white-space: pre-wrap;">{{ \Illuminate\Support\Str::limit(strip_tags($row->body), 600) }}</div>
                                             </td>
                                             <td style="min-width:180px;">
                                                 @if(($row->attachments ?? collect())->count() > 0)

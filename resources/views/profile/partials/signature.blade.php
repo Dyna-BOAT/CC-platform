@@ -9,14 +9,16 @@
 
         <div class="mb-3">
             <label for="signature" class="form-label">Trenutni potpis sačuvan</label>
-            <!-- <label for="current_password" class="form-label">Current Password</label> -->
-            <input id="signature" name="signature" type="textarea" class="form-control" value="{{ $user->email_signature }}" inactive>
+            <textarea id="signature" name="signature" class="form-control" rows="5" readonly
+                style="font-family: 'Segoe UI', Arial, 'Noto Sans', 'DejaVu Sans', sans-serif; white-space: pre-wrap;">{{ $user->email_signature }}</textarea>
         </div>
 
         <div class="mb-3">
             <label for="email_signature" class="form-label">Novi potpis email poruke</label>
-            <!-- <label for="password" class="form-label">New Password</label> -->
-            <input id="email_signature" name="email_signature" type="textarea" class="form-control" required value="">
+            <textarea id="email_signature" name="email_signature" class="form-control" rows="6" required
+                placeholder="Ime i prezime&#10;Funkcija&#10;Telefon&#10;E-mail"
+                style="font-family: 'Segoe UI', Arial, 'Noto Sans', 'DejaVu Sans', sans-serif; white-space: pre-wrap;"></textarea>
+            <div class="form-text">Prelazi u nove redove se čuvaju i prikazuju u poslatom email-u.</div>
         </div>
 
         <div class="d-flex align-items-center gap-2">

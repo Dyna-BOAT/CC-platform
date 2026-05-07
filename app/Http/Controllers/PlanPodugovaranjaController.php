@@ -482,8 +482,7 @@ class PlanPodugovaranjaController extends Controller
 
     /**
      * Izmena postojećeg ugovora podizvođača (UgovorPodizvodjac) iz modala
-     * na strani „Ažuriranje ugovaranja". Ne menja fajl/odobrenu ponudu (1:1 ostaje),
-     * samo poslovne podatke ugovora.
+     * na strani „Ažuriranje ugovaranja".
      */
     public function updateUgovor(Request $request, $projectId, $ugovorId)
     {
@@ -505,6 +504,8 @@ class PlanPodugovaranjaController extends Controller
         }
 
         $data = $request->validate([
+            'plan_id' => 'required|integer|exists:plan_ugovaranjas,id',
+            'odobrena_ponuda_file_id' => 'required|integer|exists:plan_ugovaranja_files,id',
             'vrednost' => 'nullable|numeric',
             'valuta' => 'nullable|string|max:10',
             'uslovi_placanja' => 'nullable|string|max:5000',
@@ -521,9 +522,46 @@ class PlanPodugovaranjaController extends Controller
             'garancija_garantni_rok' => 'nullable|boolean',
             'depozit' => 'nullable|boolean',
             'supplier_id' => 'nullable|integer|exists:poslovni_partners,id',
+            'file' => 'nullable|file|max:10240',
         ]);
 
+        $plan = PlanUgovaranja::where('project_id', $project->id)
+            ->where('id', (int) $data['plan_id'])
+            ->first();
+
+        if (!$plan) {
+            if ($request->expectsJson() || $request->boolean('_ajax')) {
+                return response()->json(['success' => false, 'error' => 'Izabrana stavka plana nije pronađena za ovaj projekat.'], 422);
+            }
+            return back()->with('error', 'Izabrana stavka plana nije pronađena za ovaj projekat.');
+        }
+
+        $odobrenaFile = PlanUgovaranjaFile::where('id', (int) $data['odobrena_ponuda_file_id'])
+            ->where('plan_ugovaranja_id', $plan->id)
+            ->where('type', 'odobrena_ponuda')
+            ->first();
+
+        if (!$odobrenaFile) {
+            if ($request->expectsJson() || $request->boolean('_ajax')) {
+                return response()->json(['success' => false, 'error' => 'Odobrena ponuda nije na izabranoj stavci plana.'], 422);
+            }
+            return back()->with('error', 'Odobrena ponuda nije na izabranoj stavci plana.');
+        }
+
+        $odobrenaTaken = UgovorPodizvodjac::where('odobrena_ponuda_file_id', $odobrenaFile->id)
+            ->where('id', '<>', $ugovor->id)
+            ->exists();
+
+        if ($odobrenaTaken) {
+            if ($request->expectsJson() || $request->boolean('_ajax')) {
+                return response()->json(['success' => false, 'error' => 'Ova odobrena ponuda je već povezana sa drugim ugovorom (1:1).'], 422);
+            }
+            return back()->with('error', 'Ova odobrena ponuda je već povezana sa drugim ugovorom (1:1).');
+        }
+
         $update = [
+            'plan_ugovaranja_id' => $plan->id,
+            'odobrena_ponuda_file_id' => $odobrenaFile->id,
             'vrednost' => $data['vrednost'] ?? $ugovor->vrednost,
             'valuta' => $data['valuta'] !== '' ? ($data['valuta'] ?? $ugovor->valuta) : $ugovor->valuta,
             'uslovi_placanja' => $data['uslovi_placanja'] ?? $ugovor->uslovi_placanja,
@@ -543,6 +581,44 @@ class PlanPodugovaranjaController extends Controller
 
         if (!empty($data['supplier_id'])) {
             $update['poslovni_partner_id'] = (int) $data['supplier_id'];
+        }
+
+        $currentPlanFile = PlanUgovaranjaFile::where('plan_ugovaranja_id', $ugovor->plan_ugovaranja_id)
+            ->where('type', 'ugovor')
+            ->when($ugovor->created_at, function ($q) use ($ugovor) {
+                $q->where('created_at', '<=', $ugovor->created_at);
+            })
+            ->orderBy('created_at', 'desc')
+            ->first();
+
+        if ($request->hasFile('file')) {
+            $file = $request->file('file');
+            $disk = 'public';
+            $path = $file->store("podugovaranja/{$project->id}", $disk);
+
+            if ($currentPlanFile) {
+                $currentPlanFile->update([
+                    'plan_ugovaranja_id' => $plan->id,
+                    'filename' => $path,
+                    'google_file_id' => null,
+                ]);
+            } else {
+                $planFile = PlanUgovaranjaFile::create([
+                    'plan_ugovaranja_id' => $plan->id,
+                    'type' => 'ugovor',
+                    'filename' => $path,
+                    'google_file_id' => null,
+                ]);
+                // Veza ugovor -> fajl nije eksplicitna u šemi; backdate čuva postojeću logiku prikaza fajla za ovaj ugovor.
+                if ($ugovor->created_at) {
+                    $planFile->forceFill(['created_at' => $ugovor->created_at])->save();
+                }
+            }
+
+            // Ako je prethodni ugovor bio Drive fajl, novi lokalni upload treba da postane izvor linka.
+            $update['google_file_id'] = null;
+        } elseif ($currentPlanFile && (int) $currentPlanFile->plan_ugovaranja_id !== (int) $plan->id) {
+            $currentPlanFile->update(['plan_ugovaranja_id' => $plan->id]);
         }
 
         $ugovor->update($update);

@@ -159,7 +159,11 @@ class MailService
         ) ?? $escaped;
 
         // Preserve newlines
-        return nl2br($escaped, false);
+        $body = nl2br($escaped, false);
+
+        return '<div style="font-family: Segoe UI, Arial, Noto Sans, DejaVu Sans, sans-serif; font-size: 14px; line-height: 1.5; color: #212529;">'
+            . $body
+            . '</div>';
     }
 
     private function createRawMessage($to, $subject, $body, array $attachments = [], array $cc = [])
