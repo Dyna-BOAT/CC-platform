@@ -275,14 +275,18 @@ class FinanceController extends Controller
             'broj_naloga' => 'nullable|string|max:60',
             'oj' => 'nullable|string|max:120',
             'opis' => 'nullable|string|max:200',
+            'period_a' => 'nullable|integer|min:2000|max:2100',
+            'period_b' => 'nullable|integer|min:2000|max:2100',
+            'period_c' => 'nullable|integer|min:2000|max:2100',
+            'period_d' => 'nullable|integer|min:2000|max:2100',
         ]);
 
         // Datum od / Datum do are interpreted as a MM-DD window inside each period's own year.
         $mdFrom = $this->monthDayFromDate($filters['datum_od'] ?? null);
         $mdTo   = $this->monthDayFromDate($filters['datum_do'] ?? null);
 
-        // Years for A/B/C
-        $years = $this->defaultBilansYears($filters);
+        // Periods A/B/C/D
+        $years = $this->bilansYearsForPeriods($request);
 
         // Load mapping rows
         $mappings = collect();

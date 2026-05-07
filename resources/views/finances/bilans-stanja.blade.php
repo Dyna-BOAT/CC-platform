@@ -6,7 +6,7 @@
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
         <div>
             <h2 class="h4 mb-1">Bilans stanja</h2>
-            <p class="text-muted small mb-0">Tabela: Grupa računa/račun · Pozicija · Period A/B/C (A = {{ (int)($years[0] ?? 0) }}).</p>
+            <p class="text-muted small mb-0">Tabela: Grupa računa/račun · Pozicija · Period A/B/C/D (A = {{ (int)($years[0] ?? 0) }}).</p>
         </div>
         <div class="d-flex gap-2">
             <a href="{{ route('finances.bilans-uspeha') }}" class="btn btn-sm btn-outline-primary">Bilans uspeha</a>
@@ -22,6 +22,22 @@
 
     <form method="GET" action="{{ route('finances.bilans-stanja') }}" class="card card-body mb-3">
         <div class="row g-2">
+            <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">Period A (godina)</label>
+                <input name="period_a" value="{{ $years[0] ?? '' }}" class="form-control form-control-sm">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">Period B (godina)</label>
+                <input name="period_b" value="{{ $years[1] ?? '' }}" class="form-control form-control-sm">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">Period C (godina)</label>
+                <input name="period_c" value="{{ $years[2] ?? '' }}" class="form-control form-control-sm">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">Period D (godina)</label>
+                <input name="period_d" value="{{ $years[3] ?? '' }}" class="form-control form-control-sm">
+            </div>
             <div class="col-md-2">
                 <label class="form-label small text-muted mb-1" title="Mesec i dan se primenjuju za svaki Period u njegovoj godini.">Datum od</label>
                 <input type="date" name="datum_od" value="{{ $filters['datum_od'] ?? '' }}" class="form-control form-control-sm">
@@ -64,6 +80,9 @@
                 <a class="btn btn-sm btn-outline-secondary" href="{{ route('finances.bilans-stanja') }}">Poništi filtere</a>
             </div>
         </div>
+        <div class="small text-muted mt-2">
+            Kolone su saldo <strong>potražuje − duguje</strong> po godinama (Period A–D). Iz <em>Datum od</em> i <em>Datum do</em> uzimaju se samo mesec i dan i taj prozor se primenjuje u godini svakog perioda (npr. <strong>01.05 – 31.10</strong> daje 2026‑05‑01..2026‑10‑31 za Period A, 2025‑05‑01..2025‑10‑31 za Period B, itd.).
+        </div>
     </form>
 
     @if(($rows ?? collect())->isEmpty())
@@ -78,6 +97,7 @@
                         <th class="text-end">Period A ({{ (int)($years[0] ?? 0) }})</th>
                         <th class="text-end">Period B ({{ (int)($years[1] ?? 0) }})</th>
                         <th class="text-end">Period C ({{ (int)($years[2] ?? 0) }})</th>
+                        <th class="text-end">Period D ({{ (int)($years[3] ?? 0) }})</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -88,7 +108,7 @@
                         @endphp
                         @if($isHeader)
                             <tr class="table-secondary">
-                                <td colspan="5" class="fw-semibold">{{ $desc }}</td>
+                                <td colspan="6" class="fw-semibold">{{ $desc }}</td>
                             </tr>
                         @else
                             <tr>
@@ -100,6 +120,7 @@
                                 <td class="text-end">{{ number_format((float)($r->years[$years[0]] ?? 0), 2, ',', '.') }}</td>
                                 <td class="text-end">{{ number_format((float)($r->years[$years[1]] ?? 0), 2, ',', '.') }}</td>
                                 <td class="text-end">{{ number_format((float)($r->years[$years[2]] ?? 0), 2, ',', '.') }}</td>
+                                <td class="text-end">{{ number_format((float)($r->years[$years[3]] ?? 0), 2, ',', '.') }}</td>
                             </tr>
                         @endif
                     @endforeach
