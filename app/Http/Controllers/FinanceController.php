@@ -123,7 +123,9 @@ class FinanceController extends Controller
         }
         $start = $hasFrom ? "{$year}-{$mdFrom}" : "{$year}-01-01";
         $end   = $hasTo   ? "{$year}-{$mdTo}"   : "{$year}-12-31";
-        return "n.datum >= '{$start}' AND n.datum <= '{$end}'";
+        // CAST to DATE so comparison works even if n.datum is DATETIME (avoids
+        // dropping rows whose time component > 00:00:00 on the upper bound day).
+        return "CAST(n.datum AS DATE) >= '{$start}' AND CAST(n.datum AS DATE) <= '{$end}'";
     }
 
     private function tokenizeExpr(string $expr): array

@@ -89,7 +89,7 @@
         <table class="table table-sm table-hover align-middle mb-0">
             <thead class="table-light">
                 <tr>
-                    <th style="min-width: 220px;">Grupa računa / račun</th>
+                    <th style="max-width: 150px; font-size: 0.7rem;">Grupa računa / račun</th>
                     <th style="min-width: 320px;">Pozicija</th>
                     <th class="text-end">Period A ({{ (int)($years[0] ?? 0) }})</th>
                     <th class="text-end">Period B ({{ (int)($years[1] ?? 0) }})</th>
@@ -114,7 +114,7 @@
                         ]));
                     @endphp
                     <tr class="{{ $cls }}">
-                        <td class="{{ $isSection ? 'fw-semibold' : '' }}">
+                        <td class="{{ $isSection ? 'fw-semibold' : '' }}" style="max-width: 150px; font-size: 0.7rem; word-break: break-word; white-space: normal;">
                             @if($canLink)
                                 <a href="{{ route('finances.kontoStavke', $detailQuery) }}" class="text-decoration-none">
                                     {{ $r->group }}

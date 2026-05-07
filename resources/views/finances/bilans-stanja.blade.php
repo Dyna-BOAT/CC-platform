@@ -73,7 +73,7 @@
             <table class="table table-sm table-hover align-middle mb-0">
                 <thead class="table-light">
                     <tr>
-                        <th>Grupa računa / račun</th>
+                        <th style="max-width: 150px; font-size: 0.7rem;">Grupa računa / račun</th>
                         <th>Pozicija</th>
                         <th class="text-end">Period A ({{ (int)($years[0] ?? 0) }})</th>
                         <th class="text-end">Period B ({{ (int)($years[1] ?? 0) }})</th>
@@ -92,7 +92,7 @@
                             </tr>
                         @else
                             <tr>
-                                <td>{{ $r->account_group ?? '—' }}</td>
+                                <td style="max-width: 150px; font-size: 0.7rem; word-break: break-word; white-space: normal;">{{ $r->account_group ?? '—' }}</td>
                                 <td>
                                     <div class="fw-semibold">{{ $r->aop_code ?? '—' }}</div>
                                     <div class="text-muted small">{{ $desc }}</div>
