@@ -354,6 +354,7 @@ Route::middleware('auth')->group(function () {
 
     // Plan podugovaranja + odobrena ponuda / dinamika (samo ulogovani)
     Route::post('projects/{project}/plan-podugovaranja/upload', [PlanPodugovaranjaController::class, 'upload'])->name('plan.podugovaranja.upload');
+    Route::post('projects/{project}/plan-podugovaranja/ugovor/{ugovor}/update', [PlanPodugovaranjaController::class, 'updateUgovor'])->name('plan.podugovaranja.ugovor.update');
     Route::post('projects/{project}/plan-podugovaranja/tag', [PlanPodugovaranjaController::class, 'tag'])->name('plan.podugovaranja.tag');
     Route::post('projects/{project}/plan-podugovaranja/link-odobrena', [PlanPodugovaranjaController::class, 'linkOdobrenaPonuda'])->name('plan.podugovaranja.linkOdobrena');
     Route::get('projects/{project}/azuriranje-ugovaranja', [PlanPodugovaranjaController::class, 'index'])->name('plan.podugovaranja.index');

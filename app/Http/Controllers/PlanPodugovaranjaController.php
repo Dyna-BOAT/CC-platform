@@ -480,6 +480,84 @@ class PlanPodugovaranjaController extends Controller
         ]);
     }
 
+    /**
+     * Izmena postojećeg ugovora podizvođača (UgovorPodizvodjac) iz modala
+     * na strani „Ažuriranje ugovaranja". Ne menja fajl/odobrenu ponudu (1:1 ostaje),
+     * samo poslovne podatke ugovora.
+     */
+    public function updateUgovor(Request $request, $projectId, $ugovorId)
+    {
+        $this->denyIfRukovodilacGradilisteBlockedFromPodugovaranja();
+
+        $project = Project::findOrFail($projectId);
+
+        $ugovor = UgovorPodizvodjac::where('id', $ugovorId)
+            ->whereHas('planUgovaranja', function ($q) use ($project) {
+                $q->where('project_id', $project->id);
+            })
+            ->first();
+
+        if (!$ugovor) {
+            if ($request->expectsJson() || $request->boolean('_ajax')) {
+                return response()->json(['success' => false, 'error' => 'Ugovor nije pronađen za ovaj projekat.'], 404);
+            }
+            return back()->with('error', 'Ugovor nije pronađen za ovaj projekat.');
+        }
+
+        $data = $request->validate([
+            'vrednost' => 'nullable|numeric',
+            'valuta' => 'nullable|string|max:10',
+            'uslovi_placanja' => 'nullable|string|max:5000',
+            'avans' => 'nullable|boolean',
+            'avans_iznos' => 'nullable|numeric',
+            'pocetak' => 'nullable|date',
+            'kraj' => 'nullable|date',
+            'napomene' => 'nullable|string|max:5000',
+            'bznr' => 'nullable|boolean',
+            'otpad' => 'nullable|boolean',
+            'bankarska_garancija' => 'nullable|boolean',
+            'menica' => 'nullable|boolean',
+            'dobro_izvrsenje_posla' => 'nullable|boolean',
+            'garancija_garantni_rok' => 'nullable|boolean',
+            'depozit' => 'nullable|boolean',
+            'supplier_id' => 'nullable|integer|exists:poslovni_partners,id',
+        ]);
+
+        $update = [
+            'vrednost' => $data['vrednost'] ?? $ugovor->vrednost,
+            'valuta' => $data['valuta'] !== '' ? ($data['valuta'] ?? $ugovor->valuta) : $ugovor->valuta,
+            'uslovi_placanja' => $data['uslovi_placanja'] ?? $ugovor->uslovi_placanja,
+            'napomene' => $data['napomene'] ?? $ugovor->napomene,
+            'pocetak' => $data['pocetak'] ?? $ugovor->pocetak,
+            'kraj' => $data['kraj'] ?? $ugovor->kraj,
+            'avans' => (bool) $request->boolean('avans', (bool) $ugovor->avans),
+            'avans_iznos' => $data['avans_iznos'] ?? $ugovor->avans_iznos,
+            'bznr' => (bool) $request->boolean('bznr', (bool) $ugovor->bznr),
+            'otpad' => (bool) $request->boolean('otpad', (bool) $ugovor->otpad),
+            'bankarska_garancija' => (bool) $request->boolean('bankarska_garancija', (bool) $ugovor->bankarska_garancija),
+            'menica' => (bool) $request->boolean('menica', (bool) $ugovor->menica),
+            'dobro_izvrsenje_posla' => (bool) $request->boolean('dobro_izvrsenje_posla', (bool) $ugovor->dobro_izvrsenje_posla),
+            'garancija_garantni_rok' => (bool) $request->boolean('garancija_garantni_rok', (bool) $ugovor->garancija_garantni_rok),
+            'depozit' => (bool) $request->boolean('depozit', (bool) $ugovor->depozit),
+        ];
+
+        if (!empty($data['supplier_id'])) {
+            $update['poslovni_partner_id'] = (int) $data['supplier_id'];
+        }
+
+        $ugovor->update($update);
+
+        if ($request->expectsJson() || $request->boolean('_ajax')) {
+            return response()->json([
+                'success' => true,
+                'ugovor_id' => $ugovor->id,
+            ]);
+        }
+
+        return redirect()->route('plan.podugovaranja.index', $project->id)
+            ->with('success', 'Ugovor je uspešno ažuriran.');
+    }
+
     public function tag(Request $request, $projectId)
     {
         $this->denyIfRukovodilacGradilisteBlockedFromPodugovaranja();

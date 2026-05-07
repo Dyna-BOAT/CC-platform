@@ -289,6 +289,30 @@
                                                         <i class="bi bi-file-earmark-x"></i> Ugovor: bez fajla
                                                     </button>
                                                 @endif
+                                                <button type="button"
+                                                        class="btn btn-sm btn-outline-warning edit-ugovor"
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#editUgovorModal"
+                                                        data-ugovor-id="{{ $d->id }}"
+                                                        data-partner-name="{{ e(optional($d->partner)->naziv ?? '') }}"
+                                                        data-vrednost="{{ $d->vrednost ?? '' }}"
+                                                        data-valuta="{{ $d->valuta ?? '' }}"
+                                                        data-pocetak="{{ optional($d->pocetak)->format('Y-m-d') ?? '' }}"
+                                                        data-kraj="{{ optional($d->kraj)->format('Y-m-d') ?? '' }}"
+                                                        data-uslovi-placanja="{{ e($d->uslovi_placanja ?? '') }}"
+                                                        data-napomene="{{ e($d->napomene ?? '') }}"
+                                                        data-avans="{{ $d->avans ? 1 : 0 }}"
+                                                        data-avans-iznos="{{ $d->avans_iznos ?? '' }}"
+                                                        data-bznr="{{ $d->bznr ? 1 : 0 }}"
+                                                        data-otpad="{{ $d->otpad ? 1 : 0 }}"
+                                                        data-bankarska-garancija="{{ $d->bankarska_garancija ? 1 : 0 }}"
+                                                        data-menica="{{ $d->menica ? 1 : 0 }}"
+                                                        data-dobro-izvrsenje-posla="{{ $d->dobro_izvrsenje_posla ? 1 : 0 }}"
+                                                        data-garancija-garantni-rok="{{ $d->garancija_garantni_rok ? 1 : 0 }}"
+                                                        data-depozit="{{ $d->depozit ? 1 : 0 }}"
+                                                        title="Izmeni podatke ugovora">
+                                                    <i class="bi bi-pencil-square"></i> Izmeni ugovor
+                                                </button>
                                                 @if($odobrenaPonudaUrl)
                                                     <a href="{{ $odobrenaPonudaUrl }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-info">
                                                         <i class="bi bi-clipboard-check"></i> Odobrena ponuda
@@ -367,6 +391,105 @@
                     <div class="modal-footer">
                         <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Otkaži</button>
                         <button type="submit" class="btn btn-primary">Sačuvaj aneks</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    {{-- Modal za izmenu postojećeg ugovora podizvođača --}}
+    <div class="modal fade" id="editUgovorModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div>
+                        <h5 class="modal-title mb-0">Izmena ugovora podizvođača</h5>
+                        <div class="small text-muted" id="editUgovorSubtitle">—</div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <form id="editUgovorForm" method="POST" action="">
+                    @csrf
+                    <input type="hidden" name="_ajax" value="1">
+                    <div class="modal-body">
+                        <div id="editUgovorMsg" class="small mb-2"></div>
+                        <div class="row g-2">
+                            <div class="col-md-6">
+                                <label class="form-label">Vrednost ugovora</label>
+                                <input type="number" step="0.01" name="vrednost" id="edit_vrednost" class="form-control" placeholder="0.00">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Valuta</label>
+                                <select name="valuta" id="edit_valuta" class="form-select">
+                                    <option value="">(nepoznato)</option>
+                                    <option value="EUR">EUR</option>
+                                    <option value="RSD">RSD</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Početak (plan)</label>
+                                <input type="date" name="pocetak" id="edit_pocetak" class="form-control">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Kraj (plan)</label>
+                                <input type="date" name="kraj" id="edit_kraj" class="form-control">
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label">Uslovi plaćanja / dinamika plaćanja</label>
+                                <textarea name="uslovi_placanja" id="edit_uslovi" class="form-control" rows="2"></textarea>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label">Napomene</label>
+                                <textarea name="napomene" id="edit_napomene" class="form-control" rows="2"></textarea>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-check mt-2">
+                                    <input class="form-check-input" type="checkbox" value="1" id="edit_avans" name="avans">
+                                    <label class="form-check-label" for="edit_avans">Avans</label>
+                                </div>
+                                <input type="number" step="0.01" name="avans_iznos" id="edit_avans_iznos" class="form-control mt-1" placeholder="Iznos avansa (opciono)">
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-check mt-2">
+                                    <input class="form-check-input" type="checkbox" value="1" id="edit_bznr" name="bznr">
+                                    <label class="form-check-label" for="edit_bznr">BZnR</label>
+                                </div>
+                                <div class="form-check mt-1">
+                                    <input class="form-check-input" type="checkbox" value="1" id="edit_otpad" name="otpad">
+                                    <label class="form-check-label" for="edit_otpad">Otpad</label>
+                                </div>
+                            </div>
+                            <div class="col-12">
+                                <div class="small text-muted mb-1">Garancije / instrumenti</div>
+                                <div class="d-flex flex-wrap gap-3">
+                                    <div class="form-check m-0">
+                                        <input class="form-check-input" type="checkbox" value="1" id="edit_bankarska" name="bankarska_garancija">
+                                        <label class="form-check-label" for="edit_bankarska">Bankarska garancija</label>
+                                    </div>
+                                    <div class="form-check m-0">
+                                        <input class="form-check-input" type="checkbox" value="1" id="edit_menica" name="menica">
+                                        <label class="form-check-label" for="edit_menica">Menica</label>
+                                    </div>
+                                    <div class="form-check m-0">
+                                        <input class="form-check-input" type="checkbox" value="1" id="edit_dobro" name="dobro_izvrsenje_posla">
+                                        <label class="form-check-label" for="edit_dobro">Dobro izvršenje posla</label>
+                                    </div>
+                                    <div class="form-check m-0">
+                                        <input class="form-check-input" type="checkbox" value="1" id="edit_garantni" name="garancija_garantni_rok">
+                                        <label class="form-check-label" for="edit_garantni">Garancija garantni rok</label>
+                                    </div>
+                                    <div class="form-check m-0">
+                                        <input class="form-check-input" type="checkbox" value="1" id="edit_depozit" name="depozit">
+                                        <label class="form-check-label" for="edit_depozit">Depozit</label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-text mt-2">Fajl ugovora i veza sa odobrenom ponudom se ne menjaju ovde.</div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Otkaži</button>
+                        <button type="submit" class="btn btn-primary" id="editUgovorSaveBtn">Sačuvaj izmene</button>
                     </div>
                 </form>
             </div>
@@ -741,6 +864,87 @@ function initAzuUgovaranjaPage(){
     if (kooperantInputEl2) kooperantInputEl2.addEventListener('input', syncHeaderBadges);
     if (planSelect) planSelect.addEventListener('change', syncHeaderBadges);
     syncHeaderBadges();
+
+    // === Modal: Izmena postojećeg ugovora ===
+    const editUgovorModal = document.getElementById('editUgovorModal');
+    const editUgovorForm = document.getElementById('editUgovorForm');
+    const editUgovorSubtitle = document.getElementById('editUgovorSubtitle');
+    const editUgovorMsg = document.getElementById('editUgovorMsg');
+    const editUgovorSaveBtn = document.getElementById('editUgovorSaveBtn');
+
+    function setEditField(id, val) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (el.type === 'checkbox') {
+            el.checked = String(val) === '1' || val === true;
+        } else {
+            el.value = (val === undefined || val === null) ? '' : val;
+        }
+    }
+
+    if (editUgovorModal && editUgovorForm) {
+        editUgovorModal.addEventListener('show.bs.modal', function (event) {
+            const btn = event.relatedTarget;
+            if (!btn) return;
+            const ugovorId = btn.getAttribute('data-ugovor-id') || '';
+            const partnerName = btn.getAttribute('data-partner-name') || '';
+
+            const projectId = {{ (int) $project->id }};
+            editUgovorForm.action = '/projects/' + projectId + '/plan-podugovaranja/ugovor/' + encodeURIComponent(ugovorId) + '/update';
+
+            if (editUgovorSubtitle) editUgovorSubtitle.textContent = partnerName ? ('Ugovor #' + ugovorId + ' — ' + partnerName) : ('Ugovor #' + ugovorId);
+            if (editUgovorMsg) editUgovorMsg.textContent = '';
+
+            setEditField('edit_vrednost', btn.getAttribute('data-vrednost'));
+            setEditField('edit_valuta', btn.getAttribute('data-valuta'));
+            setEditField('edit_pocetak', btn.getAttribute('data-pocetak'));
+            setEditField('edit_kraj', btn.getAttribute('data-kraj'));
+            setEditField('edit_uslovi', btn.getAttribute('data-uslovi-placanja'));
+            setEditField('edit_napomene', btn.getAttribute('data-napomene'));
+            setEditField('edit_avans', btn.getAttribute('data-avans'));
+            setEditField('edit_avans_iznos', btn.getAttribute('data-avans-iznos'));
+            setEditField('edit_bznr', btn.getAttribute('data-bznr'));
+            setEditField('edit_otpad', btn.getAttribute('data-otpad'));
+            setEditField('edit_bankarska', btn.getAttribute('data-bankarska-garancija'));
+            setEditField('edit_menica', btn.getAttribute('data-menica'));
+            setEditField('edit_dobro', btn.getAttribute('data-dobro-izvrsenje-posla'));
+            setEditField('edit_garantni', btn.getAttribute('data-garancija-garantni-rok'));
+            setEditField('edit_depozit', btn.getAttribute('data-depozit'));
+        });
+
+        editUgovorForm.addEventListener('submit', async function (e) {
+            e.preventDefault();
+            if (!editUgovorForm.action) return;
+            if (editUgovorMsg) editUgovorMsg.textContent = 'Čuvanje...';
+            if (editUgovorSaveBtn) editUgovorSaveBtn.disabled = true;
+            try {
+                const fd = new FormData(editUgovorForm);
+                // Bootstrap kosi nepokupljene checkbox-ove → forsiraj 0/1
+                ['avans','bznr','otpad','bankarska_garancija','menica','dobro_izvrsenje_posla','garancija_garantni_rok','depozit'].forEach(function(name){
+                    const el = editUgovorForm.querySelector('input[name="' + name + '"]');
+                    fd.set(name, el && el.checked ? '1' : '0');
+                });
+                const res = await fetch(editUgovorForm.action, {
+                    method: 'POST',
+                    body: fd,
+                    credentials: 'same-origin',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+                });
+                const j = await res.json().catch(function(){ return null; });
+                if (!res.ok || !(j && j.success)) {
+                    const errMsg = (j && (j.error || j.message)) || ('Greška ' + res.status);
+                    throw new Error(errMsg);
+                }
+                if (editUgovorMsg) editUgovorMsg.textContent = 'Sačuvano. Osvežavanje...';
+                setTimeout(function(){ location.reload(); }, 500);
+            } catch (err) {
+                console.error(err);
+                if (editUgovorMsg) editUgovorMsg.textContent = 'Greška pri čuvanju: ' + (err && err.message ? err.message : 'nepoznata');
+            } finally {
+                if (editUgovorSaveBtn) editUgovorSaveBtn.disabled = false;
+            }
+        });
+    }
 }
 
 if (document.readyState === 'loading') {
