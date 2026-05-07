@@ -29,6 +29,8 @@ class DinamikaIzvodjenjaController extends Controller
             'Koordinator projekta',
             'Rukovodilac radova na gradilištu AG',
             'Rukovodilac radova na gradilistu AG',
+            'Menadžer gradilišne dokumentacije',
+            'Menadzer gradilisne dokumentacije',
         ]);
     }
 
@@ -44,6 +46,9 @@ class DinamikaIzvodjenjaController extends Controller
             'Rukovodilac službe tehnicke pripreme',
             'Rukovodilac službe nabavke',
             'Rukovodilac radova na gradilištu AG',
+            'Rukovodilac radova na gradilistu AG',
+            'Menadžer gradilišne dokumentacije',
+            'Menadzer gradilisne dokumentacije',
             'Plan i analiza',
         ]);
     }
@@ -94,6 +99,7 @@ class DinamikaIzvodjenjaController extends Controller
                 DinamikaIzvodjenja::create([
                     'project_id' => $projectId,
                     'user_id' => auth()->id(),
+                    'updated_by' => auth()->id(),
                     'sifra_ugovaranja' => null,
                     'opis_radova' => '(privremena stavka – slobodno obrišite)',
                     'verzija_br' => 1,
@@ -131,7 +137,7 @@ class DinamikaIzvodjenjaController extends Controller
         if ($verzija > 0) {
             $dinamikaQuery = DinamikaIzvodjenja::where('project_id', $projectId)
                 ->where('verzija_br', $verzija)
-                ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'podpozicijaRadova', 'potvrdioUser', 'planUgovaranja.poslovniPartner']);
+                ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'podpozicijaRadova', 'potvrdioUser', 'user', 'updatedBy', 'planUgovaranja.poslovniPartner']);
 
             if (!empty($filterGrupa)) {
                 $dinamikaQuery->where('grupa_radova_id', $filterGrupa);
@@ -394,6 +400,7 @@ class DinamikaIzvodjenjaController extends Controller
         $din = DinamikaIzvodjenja::create([
             'project_id' => $projectId,
             'user_id' => auth()->id(),
+            'updated_by' => auth()->id(),
             'sifra_ugovaranja' => $request->sifra_ugovaranja,
             'plan_ugovaranja_id' => $planUgovaranjaId,
             'grupa_radova_id' => $request->grupa_radova_id,
@@ -598,6 +605,7 @@ class DinamikaIzvodjenjaController extends Controller
                 'project_id' => $stavka->project_id,
                 'tender_id' => $stavka->tender_id ?: null,
                 'user_id' => $userId,
+                'updated_by' => $userId,
                 'sifra_ugovaranja' => $stavka->sifra_ugovaranja,
                 'plan_ugovaranja_id' => $stavka->plan_ugovaranja_id,
                 'grupa_radova_id' => $stavka->grupa_radova_id,
@@ -658,6 +666,7 @@ class DinamikaIzvodjenjaController extends Controller
                 'status_verzije' => 'confirmed',
                 'potvrdjena_verzija_at' => now(),
                 'potvrdio_user_id' => auth()->id(),
+                'updated_by' => auth()->id(),
             ]);
 
         // whether to update Plan Ugovaranja (optional flag from form)

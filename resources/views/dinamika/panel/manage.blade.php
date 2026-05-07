@@ -40,7 +40,7 @@
 
     @if(!$canEdit)
     <div class="alert alert-warning">
-        <i class="bi bi-eye"></i> <strong>Režim pregleda:</strong> Imate dozvolu samo za pregled dinamike. Izmene mogu vršiti Admin, Koordinator projekta ili Rukovodilac radova na gradilištu AG.
+        <i class="bi bi-eye"></i> <strong>Režim pregleda:</strong> Imate dozvolu samo za pregled dinamike. Izmene mogu vršiti Admin, Koordinator projekta, Rukovodilac radova na gradilištu AG ili Menadžer gradilišne dokumentacije.
     </div>
     @endif
 
@@ -266,6 +266,7 @@
                             <th>Realni početak</th>
                             <th>Realni kraj</th>
                             <th>Status</th>
+                            <th style="min-width: 11rem;">Izmene</th>
                             {{-- <th>Plan lokacije</th> --}}
                             <!-- <th>Vrednost</th> -->
                             <th style="min-width: 11rem;">Akcije</th>
@@ -356,6 +357,41 @@
                                         <span class="badge bg-light text-dark border">Kopirano</span>
                                     @endif
                                 </div>
+                            </td>
+                            <td class="small">
+                                @php
+                                    $kreirao = $stavka->user?->name;
+                                    $izmenio = $stavka->updatedBy?->name;
+                                    $potvrdio = $stavka->potvrdioUser?->name;
+                                    $createdAtFmt = $stavka->created_at ? \Carbon\Carbon::parse($stavka->created_at)->format('d.m.Y H:i') : null;
+                                    $updatedAtFmt = $stavka->updated_at ? \Carbon\Carbon::parse($stavka->updated_at)->format('d.m.Y H:i') : null;
+                                    $potvrdjenoAtFmt = $stavka->potvrdjena_verzija_at ? \Carbon\Carbon::parse($stavka->potvrdjena_verzija_at)->format('d.m.Y H:i') : null;
+                                @endphp
+                                <div>
+                                    <span class="text-muted">Kreirao:</span>
+                                    <strong>{{ $kreirao ?? '—' }}</strong>
+                                    @if($createdAtFmt)
+                                        <div class="text-muted" style="font-size: 11px;">{{ $createdAtFmt }}</div>
+                                    @endif
+                                </div>
+                                @if($izmenio && (!$kreirao || $izmenio !== $kreirao || ($stavka->updated_at && $stavka->created_at && $stavka->updated_at->ne($stavka->created_at))))
+                                    <div class="mt-1">
+                                        <span class="text-muted">Izmenio:</span>
+                                        <strong>{{ $izmenio }}</strong>
+                                        @if($updatedAtFmt)
+                                            <div class="text-muted" style="font-size: 11px;">{{ $updatedAtFmt }}</div>
+                                        @endif
+                                    </div>
+                                @endif
+                                @if($potvrdio)
+                                    <div class="mt-1">
+                                        <span class="text-muted">Potvrdio:</span>
+                                        <strong>{{ $potvrdio }}</strong>
+                                        @if($potvrdjenoAtFmt)
+                                            <div class="text-muted" style="font-size: 11px;">{{ $potvrdjenoAtFmt }}</div>
+                                        @endif
+                                    </div>
+                                @endif
                             </td>
                             {{-- Lokacija na objektu (privremeno isključeno) --}}
                             <!-- <td class="text-end">
