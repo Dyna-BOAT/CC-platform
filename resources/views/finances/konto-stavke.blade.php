@@ -3,9 +3,38 @@
 
 @section('content')
 <div class="container py-4">
+    @php
+        $isFromBilans = !empty($fromBilans ?? false);
+    @endphp
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-        <h1 class="h5 mb-0">Finansije – stavke naloga (filter po kontu)</h1>
-        <a href="{{ route('finances.finansije') }}" class="btn btn-sm btn-outline-secondary">← Nazad na Finansijski pregled</a>
+        <div>
+            <h1 class="h5 mb-0">
+                @if($isFromBilans)
+                    Pregled stavki – {{ $bilansPos ?? '' }}
+                @else
+                    Finansije – stavke naloga (filter po kontu)
+                @endif
+            </h1>
+            @if($isFromBilans)
+                <div class="small text-muted">
+                    Konta: <code>{{ $filters['konta'] ?? '' }}</code>
+                    @if(!empty($filters['datum_od']) || !empty($filters['datum_do']))
+                        · Period:
+                        {{ !empty($filters['datum_od']) ? \Carbon\Carbon::parse($filters['datum_od'])->format('d.m.Y') : '—' }}
+                        –
+                        {{ !empty($filters['datum_do']) ? \Carbon\Carbon::parse($filters['datum_do'])->format('d.m.Y') : '—' }}
+                    @endif
+                </div>
+            @endif
+        </div>
+        <div class="d-flex gap-2">
+            @if($isFromBilans)
+                <a href="{{ route('finances.bilans-uspeha') }}" class="btn btn-sm btn-outline-secondary">← Bilans uspeha</a>
+                <a href="{{ route('finances.bilans-stanja') }}" class="btn btn-sm btn-outline-secondary">← Bilans stanja</a>
+            @else
+                <a href="{{ route('finances.finansije') }}" class="btn btn-sm btn-outline-secondary">← Nazad na Finansijski pregled</a>
+            @endif
+        </div>
     </div>
 
     @if(!empty($error))
@@ -14,6 +43,17 @@
         </div>
     @endif
 
+    @if(($viewMode ?? 'detaljno') === 'detaljno' && !empty($truncated ?? false))
+        <div class="alert alert-warning">
+            <strong>Skraćen prikaz:</strong> ukupno odgovara <strong>{{ number_format((int)($total ?? 0), 0, ',', '.') }}</strong> stavki, prikazano je samo prvih
+            <strong>{{ number_format((int)($detaljnoLimit ?? 5000), 0, ',', '.') }}</strong>.
+            @unless($isFromBilans)
+                Dodajte filtere (Konto, Datum, Partner, Opis…) da biste suzili izbor.
+            @endunless
+        </div>
+    @endif
+
+    @unless($isFromBilans)
     <form method="GET" action="{{ route('finances.kontoStavke') }}" class="card card-body mb-3">
         <div class="row g-2">
             <div class="col-md-2">
@@ -92,6 +132,7 @@
             Napomena: „Poslato zahteva“ nije ovde; ovo je direktan pregled stavki knjiženja iz FIN baze po kontu i ostalim filterima.
         </div>
     </form>
+    @endunless
 
     <div class="table-responsive border rounded">
         @if(in_array(($viewMode ?? 'detaljno'), ['grupisano_konto','grupisano_nalog','grupisano_grupa'], true))

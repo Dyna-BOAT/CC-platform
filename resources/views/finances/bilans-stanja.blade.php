@@ -109,6 +109,8 @@
                             'konta' => (string) ($r->group ?? ''),
                             'datum_od' => !empty($years[0]) ? ((int)$years[0] . '-01-01') : null,
                             'datum_do' => !empty($years[0]) ? ((int)$years[0] . '-12-31') : null,
+                            'from_bilans' => 1,
+                            'bilans_pos' => (string) ($r->pos ?? ''),
                         ]));
                     @endphp
                     <tr class="{{ $cls }}">

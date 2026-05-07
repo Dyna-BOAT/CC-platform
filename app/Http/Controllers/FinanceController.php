@@ -881,6 +881,28 @@ class FinanceController extends Controller
 
     public function kontoStavke(Request $request)
     {
+        // Read-only pregled stavki kada se dolazi iz Bilansa uspeha / Bilansa stanja
+        // (?from_bilans=1). Tada nema filter forme i nema admin/direktor restrikcije —
+        // dovoljno je da je korisnik prošao opšti CheckFinanceAccess middleware.
+        $fromBilans = $request->boolean('from_bilans');
+
+        if (!$fromBilans) {
+            $user = auth()->user();
+            $allowedKontoRoles = ['admin', 'superadmin', 'Direktor', 'direktor'];
+            $hasKontoAccess = $user
+                && method_exists($user, 'hasAnyRole')
+                && $user->hasAnyRole($allowedKontoRoles);
+
+            if (!$hasKontoAccess) {
+                $userRoles = $user?->roles?->pluck('name')->toArray() ?? [];
+                $hasKontoAccess = !empty(array_intersect($userRoles, $allowedKontoRoles));
+            }
+
+            if (!$hasKontoAccess) {
+                abort(403, 'Samo admin i direktor mogu da pristupe strani finansije po kontu.');
+            }
+        }
+
         $data = $request->validate([
             'konto' => 'nullable|string|max:50',
             'konta' => 'nullable|string|max:500', // više prefiksa (npr. "60+61+62" ili "60,61,62")
@@ -897,7 +919,17 @@ class FinanceController extends Controller
             'compare_years' => 'nullable|boolean',
             'per_page' => 'nullable|integer|min:10|max:200',
             'page' => 'nullable|integer|min:1',
+            'from_bilans' => 'nullable|boolean',
+            'bilans_pos' => 'nullable|string|max:200',
         ]);
+
+        if ($fromBilans) {
+            // Bilans → uvek detaljan, bez compare_years; partner/opis/oj/pib/broj_naloga
+            // ne uzimamo iz Bilansovog URL-a (sprečavamo neželjene filtere).
+            $data['view'] = 'detaljno';
+            $data['compare_years'] = false;
+            unset($data['partner'], $data['pib'], $data['broj_naloga'], $data['oj'], $data['opis'], $data['status'], $data['tip']);
+        }
 
         $viewMode = (string) ($data['view'] ?? 'detaljno');
         $compareYears = (bool) ($data['compare_years'] ?? false);
@@ -1054,9 +1086,11 @@ class FinanceController extends Controller
                 OFFSET ? ROWS FETCH NEXT ? ROWS ONLY
             ";
         } else {
+            // Hard cap to avoid OOM/timeouts when the user opens the page without filters.
+            $detaljnoLimit = 5000;
             $countSql = "SELECT COUNT(1) AS c {$fromSql} {$whereSql}";
             $selectSql = "
-                SELECT
+                SELECT TOP {$detaljnoLimit}
                     s.fk_nk_stavka_naloga_za_knjizenje_id,
                     n.fk_nk_nalog_za_knjizenje_id,
                     n.broj AS broj_naloga,
@@ -1095,13 +1129,17 @@ class FinanceController extends Controller
         $rows = collect();
         $total = 0;
         $error = null;
+        $truncated = false;
         try {
             $row = DB::connection($conn)->selectOne($countSql, $params);
             $total = (int) ($row->c ?? 0);
 
             if ($viewMode === 'detaljno') {
-                // No pagination in detailed mode (prevents repeating konto groups across pages).
+                // No pagination in detailed mode; SELECT is hard-capped via TOP {detaljnoLimit}.
                 $rows = collect(DB::connection($conn)->select($selectSql, $params));
+                if ($total > ($detaljnoLimit ?? 5000)) {
+                    $truncated = true;
+                }
             } else {
                 $selectParams = array_merge($params, [$offset, $perPage]);
                 $rows = collect(DB::connection($conn)->select($selectSql, $selectParams));
@@ -1117,6 +1155,11 @@ class FinanceController extends Controller
                 'error' => $error,
                 'viewMode' => $viewMode,
                 'compareYears' => $compareYears,
+                'total' => $total,
+                'truncated' => $truncated,
+                'detaljnoLimit' => $detaljnoLimit ?? 5000,
+                'fromBilans' => $fromBilans,
+                'bilansPos' => (string) ($data['bilans_pos'] ?? ''),
             ]);
         }
 
@@ -1137,6 +1180,8 @@ class FinanceController extends Controller
             'error' => $error,
             'viewMode' => $viewMode,
             'compareYears' => $compareYears,
+            'fromBilans' => $fromBilans,
+            'bilansPos' => (string) ($data['bilans_pos'] ?? ''),
         ]);
     }
 }

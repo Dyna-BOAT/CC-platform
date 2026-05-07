@@ -111,6 +111,9 @@
                             // default: otvori detalje za Period A godinu
                             'datum_od' => !empty($years[0]) ? ((int)$years[0] . '-01-01') : null,
                             'datum_do' => !empty($years[0]) ? ((int)$years[0] . '-12-31') : null,
+                            // read-only pregled stavki iz Bilansa (bez filter forme)
+                            'from_bilans' => 1,
+                            'bilans_pos' => (string) ($r->pos ?? ''),
                         ]));
                     @endphp
                     <tr class="{{ $cls }}">
