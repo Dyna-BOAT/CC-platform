@@ -89,6 +89,43 @@ class FinanceController extends Controller
         return [$a, $b, $c, $d];
     }
 
+    /**
+     * Extract MM-DD from an input date string. The year is intentionally ignored
+     * because Datum od/do apply as a window within each period's own year.
+     */
+    private function monthDayFromDate(?string $d): ?string
+    {
+        if (empty($d)) return null;
+        try {
+            return \Carbon\Carbon::parse($d)->format('m-d');
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    /**
+     * Builds a per-year SQL condition (used inside SUM(CASE WHEN ...)) honoring
+     * the entered Datum od / Datum do as a MM-DD window within $year.
+     * Returns a string like:
+     *   "n.datum >= '2026-05-01' AND n.datum <= '2026-10-31'"
+     * or, if no MM-DD bounds, falls back to a year filter:
+     *   "YEAR(n.datum) = 2026"
+     *
+     * $mdFrom / $mdTo must be either null or strings matching /^\d{2}-\d{2}$/.
+     */
+    private function bilansPeriodCondition(int $year, ?string $mdFrom, ?string $mdTo): string
+    {
+        $year = (int) $year;
+        $hasFrom = $mdFrom !== null && preg_match('/^\d{2}-\d{2}$/', $mdFrom);
+        $hasTo   = $mdTo !== null && preg_match('/^\d{2}-\d{2}$/', $mdTo);
+        if (!$hasFrom && !$hasTo) {
+            return "YEAR(n.datum) = {$year}";
+        }
+        $start = $hasFrom ? "{$year}-{$mdFrom}" : "{$year}-01-01";
+        $end   = $hasTo   ? "{$year}-{$mdTo}"   : "{$year}-12-31";
+        return "n.datum >= '{$start}' AND n.datum <= '{$end}'";
+    }
+
     private function tokenizeExpr(string $expr): array
     {
         $s = trim($expr);
@@ -238,12 +275,9 @@ class FinanceController extends Controller
             'opis' => 'nullable|string|max:200',
         ]);
 
-        // Default: current year if no date range set
-        if (empty($filters['datum_od']) && empty($filters['datum_do'])) {
-            $y = (int) now()->format('Y');
-            $filters['datum_od'] = "{$y}-01-01";
-            $filters['datum_do'] = "{$y}-12-31";
-        }
+        // Datum od / Datum do are interpreted as a MM-DD window inside each period's own year.
+        $mdFrom = $this->monthDayFromDate($filters['datum_od'] ?? null);
+        $mdTo   = $this->monthDayFromDate($filters['datum_do'] ?? null);
 
         // Years for A/B/C
         $years = $this->defaultBilansYears($filters);
@@ -277,14 +311,6 @@ class FinanceController extends Controller
 
         $where = [];
         $params = [];
-        if (!empty($filters['datum_od'])) {
-            $where[] = "n.datum >= ?";
-            $params[] = $filters['datum_od'];
-        }
-        if (!empty($filters['datum_do'])) {
-            $where[] = "n.datum <= ?";
-            $params[] = $filters['datum_do'];
-        }
         if (!empty($filters['status'])) {
             $where[] = "n.status = ?";
             $params[] = $filters['status'];
@@ -333,9 +359,10 @@ class FinanceController extends Controller
             $yearSelect = '';
             foreach ($years as $y) {
                 $y = (int) $y;
+                $cond = $this->bilansPeriodCondition($y, $mdFrom, $mdTo);
                 $yearSelect .= ",
-                    SUM(CASE WHEN YEAR(n.datum) = {$y} THEN COALESCE(s.duguje, 0) ELSE 0 END) AS duguje_{$y},
-                    SUM(CASE WHEN YEAR(n.datum) = {$y} THEN COALESCE(s.potrazuje, 0) ELSE 0 END) AS potrazuje_{$y}
+                    SUM(CASE WHEN {$cond} THEN COALESCE(s.duguje, 0) ELSE 0 END) AS duguje_{$y},
+                    SUM(CASE WHEN {$cond} THEN COALESCE(s.potrazuje, 0) ELSE 0 END) AS potrazuje_{$y}
                 ";
             }
 
@@ -442,23 +469,18 @@ class FinanceController extends Controller
 
         $years = $this->bilansYearsForPeriods($request);
 
+        // Datum od / Datum do are interpreted as a MM-DD window inside each period's own year.
+        $mdFrom = $this->monthDayFromDate($filters['datum_od'] ?? null);
+        $mdTo   = $this->monthDayFromDate($filters['datum_do'] ?? null);
+
         // FIN aggregation by konto for these years
         $conn = 'sqlsrv_finance';
         $dbName = (string) (config("database.connections.$conn.database") ?? '');
         $dbName = $dbName !== '' ? $dbName : 'mAS2';
         $schema = $dbName . '.dbo.';
 
-        // Default filter window: if none provided, include all dates (for year split). If provided, apply.
         $where = [];
         $params = [];
-        if (!empty($filters['datum_od'])) {
-            $where[] = "n.datum >= ?";
-            $params[] = $filters['datum_od'];
-        }
-        if (!empty($filters['datum_do'])) {
-            $where[] = "n.datum <= ?";
-            $params[] = $filters['datum_do'];
-        }
         if (!empty($filters['status'])) {
             $where[] = "n.status = ?";
             $params[] = $filters['status'];
@@ -507,9 +529,10 @@ class FinanceController extends Controller
             $yearSelect = '';
             foreach ($years as $y) {
                 $y = (int) $y;
+                $cond = $this->bilansPeriodCondition($y, $mdFrom, $mdTo);
                 $yearSelect .= ",
-                    SUM(CASE WHEN YEAR(n.datum) = {$y} THEN COALESCE(s.duguje, 0) ELSE 0 END) AS duguje_{$y},
-                    SUM(CASE WHEN YEAR(n.datum) = {$y} THEN COALESCE(s.potrazuje, 0) ELSE 0 END) AS potrazuje_{$y}
+                    SUM(CASE WHEN {$cond} THEN COALESCE(s.duguje, 0) ELSE 0 END) AS duguje_{$y},
+                    SUM(CASE WHEN {$cond} THEN COALESCE(s.potrazuje, 0) ELSE 0 END) AS potrazuje_{$y}
                 ";
             }
             $selectSql = "

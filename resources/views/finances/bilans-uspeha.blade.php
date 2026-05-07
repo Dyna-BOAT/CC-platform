@@ -39,11 +39,11 @@
                 <input name="period_d" value="{{ $years[3] ?? '' }}" class="form-control form-control-sm">
             </div>
             <div class="col-md-2">
-                <label class="form-label small text-muted mb-1">Datum od</label>
+                <label class="form-label small text-muted mb-1" title="Mesec i dan se primenjuju za svaki Period u njegovoj godini.">Datum od</label>
                 <input type="date" name="datum_od" value="{{ $filters['datum_od'] ?? '' }}" class="form-control form-control-sm">
             </div>
             <div class="col-md-2">
-                <label class="form-label small text-muted mb-1">Datum do</label>
+                <label class="form-label small text-muted mb-1" title="Mesec i dan se primenjuju za svaki Period u njegovoj godini.">Datum do</label>
                 <input type="date" name="datum_do" value="{{ $filters['datum_do'] ?? '' }}" class="form-control form-control-sm">
             </div>
             <div class="col-md-2">
@@ -81,7 +81,7 @@
             </div>
         </div>
         <div class="small text-muted mt-2">
-            Kolone su saldo <strong>duguje − potražuje</strong> po godinama (Period A–D). Filteri (partner/opis/oj…) se primenjuju na FIN podatke.
+            Kolone su saldo <strong>duguje − potražuje</strong> po godinama (Period A–D). Iz <em>Datum od</em> i <em>Datum do</em> uzimaju se samo mesec i dan i taj prozor se primenjuje u godini svakog perioda (npr. <strong>01.05 – 31.10</strong> daje 2026‑05‑01..2026‑10‑31 za Period A, 2025‑05‑01..2025‑10‑31 za Period B, itd.).
         </div>
     </form>
 

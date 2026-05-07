@@ -23,11 +23,11 @@
     <form method="GET" action="{{ route('finances.bilans-stanja') }}" class="card card-body mb-3">
         <div class="row g-2">
             <div class="col-md-2">
-                <label class="form-label small text-muted mb-1">Datum od</label>
+                <label class="form-label small text-muted mb-1" title="Mesec i dan se primenjuju za svaki Period u njegovoj godini.">Datum od</label>
                 <input type="date" name="datum_od" value="{{ $filters['datum_od'] ?? '' }}" class="form-control form-control-sm">
             </div>
             <div class="col-md-2">
-                <label class="form-label small text-muted mb-1">Datum do</label>
+                <label class="form-label small text-muted mb-1" title="Mesec i dan se primenjuju za svaki Period u njegovoj godini.">Datum do</label>
                 <input type="date" name="datum_do" value="{{ $filters['datum_do'] ?? '' }}" class="form-control form-control-sm">
             </div>
             <div class="col-md-2">
