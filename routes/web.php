@@ -136,6 +136,26 @@ Route::post('/admin/notifications/subscriptions', [NotificationSubscriptionContr
     ->middleware(['auth', 'verified', 'role:admin|superadmin'])
     ->name('admin.notifications.subscriptions.update');
 
+// ----- Sabloni potpisa za mejlove (Dizajner / admin / Direktor) -----
+Route::middleware(['auth'])->prefix('admin/email-signature-templates')->group(function () {
+    Route::get('/', [\App\Http\Controllers\Admin\EmailSignatureTemplateController::class, 'index'])
+        ->name('admin.email-signatures.index');
+    Route::get('/create', [\App\Http\Controllers\Admin\EmailSignatureTemplateController::class, 'create'])
+        ->name('admin.email-signatures.create');
+    Route::post('/', [\App\Http\Controllers\Admin\EmailSignatureTemplateController::class, 'store'])
+        ->name('admin.email-signatures.store');
+    Route::get('/{template}/edit', [\App\Http\Controllers\Admin\EmailSignatureTemplateController::class, 'edit'])
+        ->name('admin.email-signatures.edit');
+    Route::put('/{template}', [\App\Http\Controllers\Admin\EmailSignatureTemplateController::class, 'update'])
+        ->name('admin.email-signatures.update');
+    Route::post('/{template}/activate', [\App\Http\Controllers\Admin\EmailSignatureTemplateController::class, 'activate'])
+        ->name('admin.email-signatures.activate');
+    Route::post('/deactivate-all', [\App\Http\Controllers\Admin\EmailSignatureTemplateController::class, 'deactivateAll'])
+        ->name('admin.email-signatures.deactivateAll');
+    Route::delete('/{template}', [\App\Http\Controllers\Admin\EmailSignatureTemplateController::class, 'destroy'])
+        ->name('admin.email-signatures.destroy');
+});
+
 Route::get('/dashboard', function () {
     return view('dashboard');
 })->middleware(['auth', 'verified'])->name('dashboard');

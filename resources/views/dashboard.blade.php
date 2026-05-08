@@ -165,6 +165,18 @@
                 </a><br />
             @endif
 
+            {{-- Sabloni potpisa za mejlove (Dizajner / admin / Direktor) --}}
+            @if(Auth::user()->hasAnyRole([
+                'superadmin','admin',
+                'Direktor','direktor',
+                'Dizajner','dizajner',
+                'Dizajner kontakt strane','Dizajner Kontakt strane',
+            ]))
+                <a href="{{ route('admin.email-signatures.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
+                    <i class="bi bi-envelope-paper"></i> Šabloni potpisa za mejlove
+                </a><br />
+            @endif
+
             {{-- Finansije i konta --}}
             @if(Auth::user()->hasAnyRole([
                 'superadmin','admin',

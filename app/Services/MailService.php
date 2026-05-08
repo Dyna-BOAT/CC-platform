@@ -227,6 +227,29 @@ class MailService
             $bodyText = $this->normalizeNewlines((string) $body);
             $bodyHtml = $this->textToHtml($bodyText);
         }
+
+        // Aktivni "company footer" sablon (slike + mesecni paragraf + Learn more link)
+        try {
+            $renderer = new \App\Services\EmailSignatureRenderer();
+            $footerHtml = $renderer->renderHtml();
+            $footerPlain = $renderer->renderPlain();
+            if ($footerHtml !== '') {
+                // ubaci footer pre zatvarajuceg </div> wrappera, da ostane pod istim font stack-om
+                if (str_ends_with($bodyHtml, '</div>')) {
+                    $bodyHtml = substr($bodyHtml, 0, -strlen('</div>')) . $footerHtml . '</div>';
+                } else {
+                    $bodyHtml .= $footerHtml;
+                }
+            }
+            if ($footerPlain !== '') {
+                $bodyText .= $footerPlain;
+            }
+        } catch (\Throwable $e) {
+            \Log::warning('MailService: company footer template render failed', [
+                'error' => $e->getMessage(),
+            ]);
+        }
+
         $bodyTextCrlf = str_replace("\n", "\r\n", $bodyText);
 
         $raw = "From: $fromName <{$user->email}>\r\n";
