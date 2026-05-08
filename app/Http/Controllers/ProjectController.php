@@ -268,10 +268,18 @@ class ProjectController extends Controller
             'admin',
             'superadmin',
             'Direktor',
+            'direktor',
             'Izvršni direktor',
+            'Izvrsni direktor',
             'Tehnicki direktor',
+            'Tehnički direktor',
             'Operativni',
             'Rukovodilac projektnog biroa',
+            'Rukovodilac sektora projektovanja',
+            'Rukovodilac službe tehnicke pripreme',
+            'Rukovodilac sluzbe tehnicke pripreme',
+            'Rukovodilac službe tehničke pripreme',
+            'Rukovodilac sluzbe tehničke pripreme',
         ];
         if (!$u || !$u->hasAnyRole($canCreateProjectRoles)) {
             abort(403, 'Nemate dozvolu da dodate novi projekat.');
