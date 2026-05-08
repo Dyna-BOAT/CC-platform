@@ -207,6 +207,10 @@ Route::get('/uputstvo/tenderski-proces', function () {
     return view('uputstvo.tenderski-proces');
 })->middleware(['auth'])->name('uputstvo.tenderski-proces');
 
+Route::get('/uputstvo/tender-evidencija', function () {
+    return view('uputstvo.tender-evidencija');
+})->middleware(['auth'])->name('uputstvo.tender-evidencija');
+
 Route::get('/', function () {
     return view('welcome');
 });
