@@ -61,7 +61,29 @@
                 if(request()->segment(6)) $segments[] = ['name' => request()->segment(6), 'path' => request()->segment(4) . '/' . request()->segment(5) . '/' . request()->segment(6)];
                 @endphp
                 @isset($project)
-                @if(auth()->user()->hasAnyRole(['admin','superadmin', 'Direktor', 'Izvrsni direktor', 'Project Manager', 'Koordinator projekta', 'Rukovodilac službe tehnicke pripreme', 'Rukovodilac službe nabavke', 'Rukovodilac radova na gradilištu AG', 'Plan i analiza', 'Menadžer gradilišne dokumentacije']))
+                @if(auth()->user()->hasAnyRole([
+                    'admin','superadmin',
+                    'Direktor','direktor','Direktor razvoja',
+                    'Izvrsni direktor','Izvršni direktor','izvrsni',
+                    'Tehnicki direktor','Tehnički direktor',
+                    'Zamenik direktora','Operativni',
+                    'Project Manager','PM','Koordinator projekta',
+                    'Rukovodilac službe tehnicke pripreme','Rukovodilac sluzbe tehnicke pripreme',
+                    'Rukovodilac službe tehničke pripreme','Rukovodilac sluzbe tehničke pripreme',
+                    'Referent tehnicke pripreme','Referent tehničke pripreme',
+                    'Rukovodilac službe nabavke','Rukovodilac sluzbe nabavke',
+                    'Menadžer službe nabavke','Menadzer sluzbe nabavke','Rukovodilac nabavke',
+                    'Rukovodilac radova na gradilištu AG','Rukovodilac radova na gradilistu AG',
+                    'Koordinator radova na gradilištu opremanje','Koordinator radova na gradilistu opremanje',
+                    'Rukovodilac sektora opremanja',
+                    'Koordinator radova za HVAC','Koordinator radova za ViK',
+                    'Plan i analiza','Plan i anlaiza',
+                    'Menadžer gradilišne dokumentacije','Menadzer gradilisne dokumentacije',
+                    'Rukovodilac sektora za MEP','Rukovodilac sektora MEP',
+                    'Rukovodilac projektnog biroa','Rukovodilac sektora projektovanja',
+                    'Istraživanje i razvoj','Istrazivanje i razvoj',
+                    'Pravnik','Rukovodilac pravne službe','Rukovodilac pravne sluzbe',
+                ]))
                     @if($project)
                     <a href="{{ route('plan-ugovaranja-projekta', $project->id) }}" class="btn btn-outline-dark btn-sm"><small>Plan (pod)ugovaranja</small></a>
                     @php

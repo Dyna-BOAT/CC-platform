@@ -33,67 +33,70 @@
                 </a><br />
             @endif
 
+            @php
+                // Lista uloga koje obuhvataju i varijante sa i bez dijakritike,
+                // jer se isti naziv u sistemu javlja u obe forme (npr. „službe" i „sluzbe").
+                $roles_admins = ['superadmin','admin'];
+                $roles_top = [
+                    'Direktor','direktor','Direktor razvoja',
+                    'Izvršni direktor','Izvrsni direktor','izvrsni',
+                    'Tehnički direktor','Tehnicki direktor','tehnicki',
+                    'Zamenik direktora','Operativni',
+                ];
+                $roles_tp = [
+                    'Rukovodilac službe tehnicke pripreme','Rukovodilac sluzbe tehnicke pripreme',
+                    'Rukovodilac službe tehničke pripreme','Rukovodilac sluzbe tehničke pripreme',
+                    'Referent tehnicke pripreme','Referent tehničke pripreme',
+                ];
+                $roles_nabavka = [
+                    'Rukovodilac službe nabavke','Rukovodilac sluzbe nabavke',
+                    'Menadžer službe nabavke','Menadžer sluzbe nabavke','Menadzer sluzbe nabavke',
+                    'Referent službe nabavke','Referent sluzbe nabavke',
+                    'Rukovodilac nabavke',
+                ];
+                $roles_pravna = ['Rukovodilac pravne službe','Rukovodilac pravne sluzbe','Pravnik'];
+                $roles_proj_biro = ['Rukovodilac projektnog biroa','Rukovodilac sektora projektovanja'];
+                $roles_mep = ['Rukovodilac sektora za MEP','Rukovodilac sektora MEP'];
+                $roles_gradiliste = [
+                    'Rukovodilac radova na gradilištu AG','Rukovodilac radova na gradilistu AG',
+                    'Koordinator radova na gradilištu opremanje','Koordinator radova na gradilistu opremanje',
+                    'Rukovodilac sektora opremanja',
+                    'Koordinator radova za HVAC','Koordinator radova za ViK',
+                    'Menadžer gradilišne dokumentacije','Menadzer gradilisne dokumentacije',
+                ];
+                $roles_koord = ['Koordinator projekta','Project Manager','PM'];
+                $roles_pa = ['Plan i analiza','Plan i anlaiza'];
+                $roles_iir = ['Istraživanje i razvoj','Istrazivanje i razvoj'];
+            @endphp
+
             {{-- Lista tendera --}}
-            @if(Auth::user()->hasRole([
-                'superadmin', 'admin', 'Direktor', 
-                'Rukovodilac službe tehnicke pripreme', 
-                'Rukovodilac službe nabavke',
-                'izvrsni', 'Koordinator projekta',
-                'Referent tehnicke pripreme',
-                'Pravnik', 'Direktor', 'direktor',
-                'Rukovodilac sektora MEP',
-                'Plan i anlaiza',
-                'Istraživanje i razvoj',
-                'Rukovodilac službe nabavke',
-                'Rukovodilac projektnog biroa',
-                'Pravnik'
-            ]))
+            @if(Auth::user()->hasAnyRole(array_merge(
+                $roles_admins, $roles_top, $roles_tp, $roles_nabavka,
+                $roles_pravna, $roles_proj_biro, $roles_mep, $roles_koord,
+                $roles_pa, $roles_iir
+            )))
                 <a href="{{ route('tenders.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     Lista tendera
                 </a><br />
             @endif
 
             {{-- Lista projekata --}}
-            @if(Auth::user()->hasRole([
-                'Pravnik','superadmin','admin', 'Direktor',
-                'Rukovodilac službe tehnicke pripreme', 
-                'Rukovodilac službe nabavke', 
-                'izvrsni','Koordinator projekta', 
-                'Referent tehnicke pripreme','tehnicki', 
-                'Koordinator radova na gradilištu opremanje', 
-                'Rukovodilac radova na gradilištu AG', 
-                'Menadžer gradilišne dokumentacije', 
-                'Plan i analiza','Rukovodilac sektora za MEP',
-                'Koordinator radova za HVAC',
-                'Koordinator radova za ViK',
-                'Istraživanje i razvoj',
-                'Rukovodilac projektnog biroa',
-                'Pravnik'
-            ]))
+            @if(Auth::user()->hasAnyRole(array_merge(
+                $roles_admins, $roles_top, $roles_tp, $roles_nabavka,
+                $roles_pravna, $roles_proj_biro, $roles_mep, $roles_koord,
+                $roles_pa, $roles_iir, $roles_gradiliste
+            )))
                 <a href="{{ route('projects.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     Lista projekata
                 </a><br />
             @endif
 
             {{-- Kategorije radova --}}
-            @if(Auth::user()->hasRole([
-                'superadmin', 'admin', 'izvrsni', 
-                'Rukovodilac službe tehnicke pripreme', 
-                'Rukovodilac službe nabavke', 
-                'Referent službe nabavke', 
-                'Koordinator projekta', 
-                'Referent tehnicke pripreme',
-                'Rukovodilac radova na gradilištu AG',
-                'Direktor', 
-                'Rukovodilac sektora za MEP',
-                'Plan i analiza',
-                'Istraživanje i razvoj',
-                'Menadžer gradilišne dokumentacije',
-                'Koordinator radova za ViK',
-                'Koordinator radova za HVAC',
-                'Rukovodilac projektnog biroa',
-                
-            ]))
+            @if(Auth::user()->hasAnyRole(array_merge(
+                $roles_admins, $roles_top, $roles_tp, $roles_nabavka,
+                $roles_proj_biro, $roles_mep, $roles_koord,
+                $roles_pa, $roles_iir, $roles_gradiliste
+            )))
                 <a href="{{ route('kategorije.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     <i class="bi bi-folder-gear"></i> Kategorije radova
                 </a><br />
@@ -129,37 +132,21 @@
             --}}
 
             {{-- Nabavke --}}
-            @if(Auth::user()->hasRole([
-                'Rukovodilac službe tehnicke pripreme', 
-                'Rukovodilac radova na gradilištu AG',
-                'superadmin', 'admin','izvrsni', 
-                'Direktor', 'Izvršni direktor', 'Zamenik direktora',
-                'Koordinator projekta','Referent službe nabavke',
-                'Referent tehnicke pripreme', 'Menadžer gradilišne dokumentacije',
-                'Istraživanje i razvoj',
-                'Rukovodilac službe nabavke',
-                'Rukovodilac projektnog biroa'
-            ]))
+            @if(Auth::user()->hasAnyRole(array_merge(
+                $roles_admins, $roles_top, $roles_tp, $roles_nabavka,
+                $roles_proj_biro, $roles_koord, $roles_iir, $roles_gradiliste
+            )))
                 <a href="{{ route('nabavke.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     Nabavke
                 </a><br />
             @endif
 
             {{-- Poslovni partneri --}}
-            @if(Auth::user()->hasRole([
-                'superadmin','admin', 'Pravnik',
-                'Rukovodilac službe tehnicke pripreme',
-                'Rukovodilac službe nabavke',
-                'Rukovodilac pravne službe',
-                'Referent tehnicke pripreme',
-                'Pravnik',
-                'Rukovodilac sektora za MEP',
-                'Koordinator radova za HVAC',
-                'Koordinator radova za ViK',
-                'Direktor', 'Izvršni direktor', 'Zamenik direktora',
-                'Istraživanje i razvoj',
-                'Rukovodilac projektnog biroa'
-            ]))
+            @if(Auth::user()->hasAnyRole(array_merge(
+                $roles_admins, $roles_top, $roles_tp, $roles_nabavka,
+                $roles_pravna, $roles_proj_biro, $roles_mep, $roles_iir,
+                $roles_gradiliste
+            )))
                 <a href="{{ route('partners.create') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     Dodavanje Poslovnog Partnera
                 </a><br />
@@ -169,12 +156,10 @@
             @endif
 
             {{-- Meta opcije partnera --}}
-            @if(Auth::user()->hasRole(['admin','Rukovodilac službe nabavke', 'Referent službe nabavke',
-            'Rukovodilac sektora za MEP',
-            'Rukovodilac službe nabavke',
-            'Koordinator projekta',
-            'Rukovodilac projektnog biroa',
-            'Istraživanje i razvoj',]))
+            @if(Auth::user()->hasAnyRole(array_merge(
+                $roles_admins, $roles_nabavka, $roles_mep, $roles_proj_biro,
+                $roles_koord, $roles_iir
+            )))
                 <a href="{{ route('admin.partners.meta.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     Meta opcije partnera
                 </a><br />
