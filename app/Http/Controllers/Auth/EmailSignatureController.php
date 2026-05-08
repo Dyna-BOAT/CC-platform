@@ -13,9 +13,14 @@ class EmailSignatureController extends Controller
      */
     public function update(Request $request): RedirectResponse
     {
-        // dd($request->user());
+        $data = $request->validate([
+            'email_greeting' => 'nullable|string|max:255',
+            'email_signature' => 'nullable|string|max:5000',
+        ]);
+
         $request->user()->update([
-            'email_signature' => $request->email_signature,
+            'email_greeting' => $data['email_greeting'] ?? null,
+            'email_signature' => $data['email_signature'] ?? null,
         ]);
 
         return back()->with('status', 'signature-updated');

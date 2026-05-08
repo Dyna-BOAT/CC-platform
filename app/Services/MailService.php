@@ -80,22 +80,20 @@ class MailService
                 // Note: email_signature not email_siganature
                 $signature = $user->email_signature ?? '';
 
-                if ($bodyIsHtml) {
-                    // CKEditor (i sl.) vec proizvodi HTML i obicno ukljucuje signature u editor-u.
-                    // Ne diramo body, da ne bismo duplirali potpis ili razbili HTML markup.
-                    $bodyWithSignature = (string) $body;
-                } else {
-                    $bodyWithSignature = $this->appendSignature((string) $body, (string) $signature);
-                }
+                // Pozdrav, licni potpis korisnika i firmin "company footer"
+                // (logo, mesecni paragraf, donja slika) gradi server automatski u
+                // createRawMessage() iz aktivnog sablona. CKEditor body sadrzi samo
+                // poruku korisnika, bez signature-a.
 
                 // 3️⃣ Kreiraj raw mejl
                 $rawMessage = $this->createRawMessage(
                     $to,
                     $subject,
-                    $bodyWithSignature,
+                    (string) $body,
                     $attachments,
                     $cc,
-                    $bodyIsHtml
+                    $bodyIsHtml,
+                    $user
                 );
                 $message = new Message();
                 $message->setRaw($rawMessage);
@@ -208,10 +206,10 @@ class MailService
         return $this->normalizeNewlines($plain);
     }
 
-    private function createRawMessage($to, $subject, $body, array $attachments = [], array $cc = [], bool $bodyIsHtml = false)
+    private function createRawMessage($to, $subject, $body, array $attachments = [], array $cc = [], bool $bodyIsHtml = false, $sender = null)
     {
         // dd($attachments);
-        $user = Auth::user();
+        $user = $sender ?: Auth::user();
         $fromName = $user->name ?? 'Structura Concept';
         $boundaryMixed = uniqid('mix_', true);
         $boundaryAlt = uniqid('alt_', true);
@@ -228,24 +226,23 @@ class MailService
             $bodyHtml = $this->textToHtml($bodyText);
         }
 
-        // Aktivni "company footer" sablon (slike + mesecni paragraf + Learn more link)
+        // Pozdrav + licni potpis + globalni footer (logo, mesecni paragraf, donja slika)
         try {
             $renderer = new \App\Services\EmailSignatureRenderer();
-            $footerHtml = $renderer->renderHtml();
-            $footerPlain = $renderer->renderPlain();
-            if ($footerHtml !== '') {
-                // ubaci footer pre zatvarajuceg </div> wrappera, da ostane pod istim font stack-om
+            $signatureHtml = $renderer->renderHtml($user);
+            $signaturePlain = $renderer->renderPlain($user);
+            if ($signatureHtml !== '') {
                 if (str_ends_with($bodyHtml, '</div>')) {
-                    $bodyHtml = substr($bodyHtml, 0, -strlen('</div>')) . $footerHtml . '</div>';
+                    $bodyHtml = substr($bodyHtml, 0, -strlen('</div>')) . $signatureHtml . '</div>';
                 } else {
-                    $bodyHtml .= $footerHtml;
+                    $bodyHtml .= $signatureHtml;
                 }
             }
-            if ($footerPlain !== '') {
-                $bodyText .= $footerPlain;
+            if ($signaturePlain !== '') {
+                $bodyText .= $signaturePlain;
             }
         } catch (\Throwable $e) {
-            \Log::warning('MailService: company footer template render failed', [
+            \Log::warning('MailService: signature block render failed', [
                 'error' => $e->getMessage(),
             ]);
         }

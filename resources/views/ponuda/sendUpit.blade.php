@@ -95,6 +95,9 @@
             <div class="col-12 mt-3">
                 <label for="email_body" class="form-label fw-bold">Tekst email poruke</label>
                 <textarea id="email_body" name="email_body" class="form-control"></textarea>
+                <div class="form-text">
+                    Pozdrav i potpis se automatski dodaju iz tvog naloga, a ispod njih ide aktivan kompanijski šablon (logo, mesečni paragraf, donja slika).
+                </div>
             </div>
             <!-- Tenderska dokumentacija -->
             @if(count($tender->documents) > 0)
@@ -197,11 +200,8 @@ document.addEventListener('DOMContentLoaded', function () {
         })
         .then(editor => {
             window.emailEditor = editor; // globalno za kasnije
-            // Add user signature (cuvamo prelome iz potpisa - \n -> <br>)
-            @if(auth()->user()->email_signature)
-            const signature = `<br><br>{!! addslashes(nl2br(e(auth()->user()->email_signature), false)) !!}`;
-            editor.setData(signature);
-            @endif
+            // Pozdrav, licni potpis i brendirani footer dodaju se automatski
+            // server-side (EmailSignatureRenderer) - ne unositi ih ovde rucno.
         })
         .catch(error => console.error(error));
 
