@@ -112,18 +112,21 @@
             </div>
             <div class="container">
                 @foreach($segments as $index => $seg)
-                |
-                <a href="
-                        @if(isset($project))
-                            {{ route('projects.folder', ['project' => $project, 'path' => $seg['path'] ]) }}
-                        @elseif(isset($tender) && $seg['path'] == 'Tenderi')
-                            {{ route('tender.folder', ['tender' => $tender, 'path' => $seg['path'] ]) }}
-                        @endif
-                          |
-                    " class="btn @if($loop->last) btn-sm btn-secondary disabled @else btn-sm @endif"
-                    style="@if($loop->last) background-color: secondary @endif">
-                    <small>{{ $seg['name'] }}</small>
-                </a>
+                    @if(!$loop->first)
+                        <span class="text-muted mx-1">|</span>
+                    @endif
+                    @php
+                        $segHref = '#';
+                        if (isset($project)) {
+                            $segHref = route('projects.folder', ['project' => $project, 'path' => $seg['path']]);
+                        } elseif (isset($tender)) {
+                            $segHref = route('tender.folder', ['tender' => $tender, 'path' => $seg['path']]);
+                        }
+                    @endphp
+                    <a href="{{ $loop->last ? '#' : $segHref }}"
+                       class="btn btn-sm @if($loop->last) btn-secondary disabled @endif">
+                        <small>{{ $seg['name'] }}</small>
+                    </a>
                 @endforeach
             </div>
         </div>

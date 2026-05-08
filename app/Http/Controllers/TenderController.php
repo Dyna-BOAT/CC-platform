@@ -528,23 +528,54 @@ class TenderController extends Controller
 
         $storage = new \App\Http\Adapter\TenderStorage();
 
-        $currentPath = trim($path, '/');
+        // Sanitize: ukloni nelegalne karaktere koji bi razbili Drive listing
+        // (npr. zalutali "|" iz breadcrumb linka, kontrolni karakteri itd.)
+        $rawPath = trim((string) $path, "/ \t\n\r\0\x0B");
+        $segmentsClean = array_values(array_filter(
+            array_map(fn ($s) => trim($s, " \t\n\r\0\x0B|"), explode('/', $rawPath)),
+            fn ($s) => $s !== '' && !preg_match('/[\x00-\x1F\|]/u', $s)
+        ));
+        $currentPath = implode('/', $segmentsClean);
 
         // Ako nema path, kreiraj folder za tender
         if (!$currentPath) {
             $currentPath = $storage->getOrCreateTenderFolder($tender->name);
         } else {
             // Kreiraj sve foldere u putanji ako ne postoje
-            $segments = explode('/', $currentPath);
+            $segments = $segmentsClean;
             $parent = '';
             foreach ($segments as $segment) {
                 $parent = $parent ? $parent . '/' . $segment : $segment;
-                $storage->createFolder($parent);
+                try {
+                    $storage->createFolder($parent);
+                } catch (\Throwable $e) {
+                    \Log::warning('Tender folder ensure failed', [
+                        'tender_id' => $tender->id,
+                        'path' => $parent,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
             }
         }
 
-        // Dohvati sadržaj
-        $contents = collect($storage->listContents($currentPath, false));
+        // Dohvati sadržaj (sa graceful fallback na koren ako putanja nije validna)
+        try {
+            $contents = collect($storage->listContents($currentPath, false));
+        } catch (\Throwable $e) {
+            \Log::warning('Tender folder listing failed', [
+                'tender_id' => $tender->id,
+                'path' => $currentPath,
+                'error' => $e->getMessage(),
+            ]);
+            $rootPath = 'Tenderi/' . $tender->name;
+            if ($currentPath === $rootPath || $currentPath === $tender->name) {
+                $contents = collect();
+            } else {
+                return redirect()
+                    ->route('tender.folder', ['tender' => $tender->id, 'path' => $rootPath])
+                    ->with('warning', 'Putanja nije validna ili više ne postoji. Vraćeno na koren tenderske dokumentacije.');
+            }
+        }
         // dd($contents);
         $folders = $contents->filter(fn($item) => $item->type() === 'dir')
             ->map(fn($dir) => [
