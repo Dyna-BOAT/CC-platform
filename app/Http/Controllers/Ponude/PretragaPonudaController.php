@@ -71,6 +71,11 @@ class PretragaPonudaController extends Controller
             $query->whereDate('created_at', '<=', $request->date_to);
         }
 
+        // Filter po korisniku koji je poslao upit
+        if ($request->filled('user_id')) {
+            $query->where('user_id', (int) $request->input('user_id'));
+        }
+
         // Filter by type (materijal / rad i materijal / rad)
         if ($request->filled('filter_type')) {
             $type = $request->filter_type;
@@ -92,7 +97,17 @@ class PretragaPonudaController extends Controller
         $poslovniPartneri = PoslovniPartner::all();
         $grupeRadova = GrupaRadova::all();
         $tender = Tender::where('id', $tenderID)->first();
-        
-        return view('ponuda.lista', compact('tender', 'ponude', 'poslovniPartneri', 'grupeRadova'));
+
+        // Korisnici koji su slali upite za ovaj tender (za filter "Poslao")
+        $posiljaoci = \App\Models\User::whereIn('id', function ($q) use ($tenderID) {
+                $q->select('user_id')
+                    ->from('lista_ponudas')
+                    ->where('tender_id', $tenderID)
+                    ->whereNotNull('user_id');
+            })
+            ->orderBy('name')
+            ->get(['id', 'name', 'email']);
+
+        return view('ponuda.lista', compact('tender', 'ponude', 'poslovniPartneri', 'grupeRadova', 'posiljaoci'));
     }
 }

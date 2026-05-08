@@ -38,9 +38,18 @@ class ListaPonudaController extends Controller
             ->orderBy('created_at', 'desc') // sortiranje od najnovijih
             ->paginate(10);
         $tender = Tender::find($tenderId);
+        // $korisnici koji su slali upite za ovaj tender (za filter "Poslao")
+        $posiljaoci = \App\Models\User::whereIn('id', function ($q) use ($tenderId) {
+                $q->select('user_id')
+                    ->from('lista_ponudas')
+                    ->where('tender_id', $tenderId)
+                    ->whereNotNull('user_id');
+            })
+            ->orderBy('name')
+            ->get(['id', 'name', 'email']);
         // $ponude = ListaPonuda::all();
         // dd($ponude);
-        return view('ponuda.lista', compact('ponude', 'tender', 'poslovniPartneri', 'grupeRadova'));
+        return view('ponuda.lista', compact('ponude', 'tender', 'poslovniPartneri', 'grupeRadova', 'posiljaoci'));
     }
 
     public function store(Request $request)
@@ -271,14 +280,24 @@ class ListaPonudaController extends Controller
         $tender = Tender::with('documents')->findOrFail($tenderId);
         $poslovniPartneri = PoslovniPartner::all();
         $existingDocs = TenderDocument::where('tender_id', $tenderId)->get();
-        // $documentsByFolder = $tender->documents->groupBy(function ($doc) {
-        //     return $doc->folder_id ?? 'root';
-        // });
-        $documentsByFolder = $tender->documents->groupBy(function ($doc) {
-            if (!$doc->path) return 'root';
-            $parts = explode('/', $doc->path);
-            return end($parts); // poslednji segment path-a
-        });
+
+        // Tehnicka priprema treba da vidi SVE foldere iz tenderske dokumentacije.
+        // Grupisemo po punoj putanji, a za labelu skidamo "Tenderi/{tender}" prefiks
+        // pa ostaje citljiva relativna putanja foldera.
+        $tenderPrefix = 'Tenderi/' . ($tender->name ?? '');
+        $documentsByFolder = $tender->documents
+            ->sortBy(fn ($doc) => (string) ($doc->path ?? ''))
+            ->groupBy(function ($doc) use ($tenderPrefix) {
+                $path = (string) ($doc->path ?? '');
+                if ($path === '') {
+                    return 'root';
+                }
+                if (strpos($path, $tenderPrefix) === 0) {
+                    $rel = ltrim(substr($path, strlen($tenderPrefix)), '/');
+                    return $rel === '' ? 'root' : $rel;
+                }
+                return $path;
+            });
 
         return view('ponuda.sendUpit', compact(
             'tender',
@@ -431,9 +450,9 @@ class ListaPonudaController extends Controller
             }
         }
 
-        // Email body sa dokumentacijom
+        // Email body dolazi kao HTML iz CKEditora (sadrzi <a>, <br>, ...).
         $docs = TenderDocument::whereIn('id', $request->existing_docs ?? [])->get();
-        $emailBody = $request->email_body;
+        $emailBody = (string) $request->email_body;
 
         if ($docs->isNotEmpty()) {
             $emailBody .= "<br><strong>Tenderska dokumentacija:</strong><br>";
@@ -441,6 +460,30 @@ class ListaPonudaController extends Controller
                 $url = $doc->link;
                 $emailBody .= "{$doc->name}: <a href=\"{$url}\" target=\"_blank\">{$doc->link}</a><br>";
             }
+        }
+
+        // Svi Drive linkovi koji ce biti podeljeni iz ovog upita moraju da imaju
+        // permission "Anyone with the link can view" da bi ih primaoci otvorili.
+        try {
+            $tenderStorage = $tenderStorage ?? new TenderStorage();
+            $driveFileIds = [];
+            // 1) iz HTML body-ja (linkovi koje je TP ubacila iz modala ili rucno) - fajlovi i folderi
+            if (preg_match_all('~drive\.google\.com/(?:file/d/|open\?id=|uc\?id=|drive/folders/|folders/)([A-Za-z0-9_\-]{15,})~i', $emailBody, $m)) {
+                $driveFileIds = array_merge($driveFileIds, $m[1]);
+            }
+            // 2) iz tenderske dokumentacije izabrane kroz "existing_docs"
+            foreach ($docs as $doc) {
+                if (!empty($doc->file_id)) {
+                    $driveFileIds[] = $doc->file_id;
+                }
+            }
+            foreach (array_unique(array_filter($driveFileIds)) as $fid) {
+                $tenderStorage->ensureAnyoneWithLinkCanView($fid);
+            }
+        } catch (\Throwable $e) {
+            \Log::warning('Upit: nije moguce postaviti anyone-with-link permission', [
+                'error' => $e->getMessage(),
+            ]);
         }
 
         // Slanje: 1 email po partneru (glavni primalac + ostali u CC)
@@ -476,7 +519,8 @@ class ListaPonudaController extends Controller
                     $emailSubject,
                     $emailBody,
                     $request->file('dokumenti_upit', []),
-                    $cc
+                    $cc,
+                    true // body je HTML iz CKEditora
                 );
                 $sentCount++;
             } catch (\Exception $e) {

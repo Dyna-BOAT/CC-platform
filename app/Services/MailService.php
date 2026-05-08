@@ -61,7 +61,7 @@ class MailService
     //     // 4️⃣ Pošalji mejl (Gmail automatski dodaje signature korisnika)
     //     return $gmail->users_messages->send('me', $message);
     // }
-    public function sendUpit($user, $to, $subject, $body, array $attachments = [], array $cc = [])
+    public function sendUpit($user, $to, $subject, $body, array $attachments = [], array $cc = [], bool $bodyIsHtml = false)
     {
         // dd($user, $to, $subject, $body, $attachments);
         //  dd($attachments);
@@ -80,7 +80,13 @@ class MailService
                 // Note: email_signature not email_siganature
                 $signature = $user->email_signature ?? '';
 
-                $bodyWithSignature = $this->appendSignature((string) $body, (string) $signature);
+                if ($bodyIsHtml) {
+                    // CKEditor (i sl.) vec proizvodi HTML i obicno ukljucuje signature u editor-u.
+                    // Ne diramo body, da ne bismo duplirali potpis ili razbili HTML markup.
+                    $bodyWithSignature = (string) $body;
+                } else {
+                    $bodyWithSignature = $this->appendSignature((string) $body, (string) $signature);
+                }
 
                 // 3️⃣ Kreiraj raw mejl
                 $rawMessage = $this->createRawMessage(
@@ -88,7 +94,8 @@ class MailService
                     $subject,
                     $bodyWithSignature,
                     $attachments,
-                    $cc
+                    $cc,
+                    $bodyIsHtml
                 );
                 $message = new Message();
                 $message->setRaw($rawMessage);
@@ -161,12 +168,47 @@ class MailService
         // Preserve newlines
         $body = nl2br($escaped, false);
 
+        return $this->wrapHtml($body);
+    }
+
+    /**
+     * Omotaj vec gotov HTML body u inline font stack pogodan za srpsku latinicu.
+     */
+    private function wrapHtml(string $html): string
+    {
         return '<div style="font-family: Segoe UI, Arial, Noto Sans, DejaVu Sans, sans-serif; font-size: 14px; line-height: 1.5; color: #212529;">'
-            . $body
+            . $html
             . '</div>';
     }
 
-    private function createRawMessage($to, $subject, $body, array $attachments = [], array $cc = [])
+    /**
+     * Iz HTML body-ja izvuci citljivu plain-text varijantu (za multipart/alternative).
+     */
+    private function htmlToPlain(string $html): string
+    {
+        // Sacuvaj URL-ove iz <a href> linkova: "tekst (url)"
+        $tmp = preg_replace_callback(
+            '~<a[^>]+href=["\']([^"\']+)["\'][^>]*>(.*?)</a>~is',
+            function ($m) {
+                $href = trim($m[1]);
+                $text = trim(strip_tags($m[2]));
+                if ($text === '' || $text === $href) {
+                    return $href;
+                }
+                return $text . ' (' . $href . ')';
+            },
+            $html
+        ) ?? $html;
+        // Prevedi <br> i </p> u nove redove pre stripovanja tagova
+        $tmp = preg_replace('~<br\s*/?\s*>~i', "\n", $tmp) ?? $tmp;
+        $tmp = preg_replace('~</p\s*>~i', "\n\n", $tmp) ?? $tmp;
+        $tmp = preg_replace('~</div\s*>~i', "\n", $tmp) ?? $tmp;
+        $plain = strip_tags($tmp);
+        $plain = html_entity_decode($plain, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        return $this->normalizeNewlines($plain);
+    }
+
+    private function createRawMessage($to, $subject, $body, array $attachments = [], array $cc = [], bool $bodyIsHtml = false)
     {
         // dd($attachments);
         $user = Auth::user();
@@ -178,9 +220,14 @@ class MailService
         $encodedSubject = '=?UTF-8?B?' . base64_encode($subject) . '?=';
 
         // Prepare bodies
-        $bodyText = $this->normalizeNewlines((string) $body);
+        if ($bodyIsHtml) {
+            $bodyHtml = $this->wrapHtml((string) $body);
+            $bodyText = $this->htmlToPlain((string) $body);
+        } else {
+            $bodyText = $this->normalizeNewlines((string) $body);
+            $bodyHtml = $this->textToHtml($bodyText);
+        }
         $bodyTextCrlf = str_replace("\n", "\r\n", $bodyText);
-        $bodyHtml = $this->textToHtml($bodyText);
 
         $raw = "From: $fromName <{$user->email}>\r\n";
         $raw .= "To: $to\r\n";

@@ -56,6 +56,16 @@
             <option value="radimaterijal" {{ request('filter_type') == 'radimaterijal' ? 'selected' : '' }}>Rad i Materijal</option>
             <option value="rad" {{ request('filter_type') == 'rad' ? 'selected' : '' }}>Rad/Usluge</option>
         </select>
+        @if(!empty($posiljaoci) && $posiljaoci->count())
+        <select name="user_id" class="form-control form-control-sm" title="Filter po korisniku koji je poslao upit">
+            <option value="">Svi pošiljaoci</option>
+            @foreach($posiljaoci as $u)
+                <option value="{{ $u->id }}" {{ (string) request('user_id') === (string) $u->id ? 'selected' : '' }}>
+                    {{ $u->name }}
+                </option>
+            @endforeach
+        </select>
+        @endif
         <input type="date" name="date_from" class="form-control form-control-sm" placeholder="Datum od" value="{{ request('date_from') }}">
         <input type="date" name="date_to" class="form-control form-control-sm" placeholder="Datum do" value="{{ request('date_to') }}">
         <button type="submit" class="btn btn-sm btn-outline-dark">Filtriraj</button>
@@ -68,6 +78,7 @@
             <tr>
                 <th>Naziv ponuđača</th>
                 <th>Datum slanja</th>
+                <th>Poslao upit</th>
                 <th>Status</th>
                 <th>Tip angažovanja</th>
                 <th>Kategorija radova</th>
@@ -81,7 +92,17 @@
             <tr>
                 <!-- <td>{{ $ponuda->id }}</td> -->
                 <td>{{ $ponuda->poslovniPartner->naziv ?? '-' }}</td>
-                <td>{{ $ponuda->created_at->format('d.m.Y') ?? '-' }}</td>
+                <td>{{ optional($ponuda->created_at)->format('d.m.Y H:i') ?? '-' }}</td>
+                <td>
+                    @if($ponuda->user)
+                        <span class="d-block fw-semibold">{{ $ponuda->user->name }}</span>
+                        @if($ponuda->user->email)
+                            <small class="text-muted d-block" style="font-size: 0.7rem;">{{ $ponuda->user->email }}</small>
+                        @endif
+                    @else
+                        <span class="text-muted">-</span>
+                    @endif
+                </td>
                 <td>
                     @if($ponuda->finalna == 'yes')
                     <span class="badge bg-success">Prihvaćen</span>

@@ -235,6 +235,34 @@ class TenderStorage
         return $disk->listContents($path, $recursive);      // za fajlove
     }
 
+    /**
+     * Osiguraj da Drive fajl ima permission "Anyone with the link - Viewer".
+     * Bezopasno - hvata greske i loguje, ne baca.
+     */
+    public function ensureAnyoneWithLinkCanView(?string $fileId): void
+    {
+        if (!$fileId) {
+            return;
+        }
+        try {
+            $client = $this->getGoogleClient();
+            $service = new GoogleServiceDrive($client);
+            $permission = new \Google\Service\Drive\Permission([
+                'type' => 'anyone',
+                'role' => 'reader',
+            ]);
+            $service->permissions->create($fileId, $permission, [
+                'supportsAllDrives' => true,
+                'sendNotificationEmail' => false,
+            ]);
+        } catch (\Throwable $e) {
+            \Log::warning('TenderStorage: anyone-with-link permission set failed', [
+                'file_id' => $fileId,
+                'error' => $e->getMessage(),
+            ]);
+        }
+    }
+
     public function deleteFolder(string $folderPath)
     {
         $client = $this->getGoogleClient();

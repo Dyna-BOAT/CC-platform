@@ -3,7 +3,7 @@
 
 @section('content')
 
-<div class="p-5 container" style="padding-top:5px !important;">
+<div class="p-5 container upit-mail-container" style="padding-top:5px !important;">
     <h3>Upit za ponudu - tender: {{ $tender->name }}</h3>
     <a href="{{ route('lista-upita-ponuda', $tender->id) }}" class="btn btn-light btn-outline-dark btn-sm">
         <small>Lista upita i ponuda</small>
@@ -114,14 +114,14 @@
                             </div>
                             <div class="modal-body">
 
-                                {{-- Ako postoje folderi (v1, v2...) --}}
+                                {{-- Lista svih foldera tenderske dokumentacije --}}
                                 @if($documentsByFolder->keys()->count() > 1 || !$documentsByFolder->has('root'))
 
-                                <label class="mb-1">Izaberite verziju</label>
+                                <label class="mb-1">Izaberite folder iz tenderske dokumentacije</label>
                                 <select id="docFolderSelect" class="form-select mb-3">
                                     @foreach($documentsByFolder as $folder => $docs)
                                     <option value="{{ $folder }}">
-                                        {{ $folder === 'root' ? 'Osnovni dokumenti' : strtoupper($folder) }}
+                                        {{ $folder === 'root' ? 'Osnovni dokumenti' : $folder }}
                                     </option>
                                     @endforeach
                                 </select>
@@ -197,9 +197,9 @@ document.addEventListener('DOMContentLoaded', function () {
         })
         .then(editor => {
             window.emailEditor = editor; // globalno za kasnije
-            // Add user signature
+            // Add user signature (cuvamo prelome iz potpisa - \n -> <br>)
             @if(auth()->user()->email_signature)
-            const signature = `<br><br>{!! addslashes(auth()->user()->email_signature) !!}`;
+            const signature = `<br><br>{!! addslashes(nl2br(e(auth()->user()->email_signature), false)) !!}`;
             editor.setData(signature);
             @endif
         })
@@ -482,6 +482,29 @@ document.addEventListener('DOMContentLoaded', function () {
 </script>
 
 <style>
+/* Srpska latinica - dosledan font stack na celoj formi i u CK editoru */
+.upit-mail-container,
+.upit-mail-container input,
+.upit-mail-container select,
+.upit-mail-container textarea,
+.upit-mail-container .form-control,
+.upit-mail-container .form-select,
+.upit-mail-container .form-label,
+.upit-mail-container .btn,
+.upit-mail-container .list-group-item,
+.upit-mail-container .modal,
+.upit-mail-container .ck-editor__editable_inline,
+.upit-mail-container .ck.ck-content {
+    font-family: "Segoe UI", Arial, "Noto Sans", "DejaVu Sans", sans-serif;
+}
+
+.upit-mail-container .ck-editor__editable_inline,
+.upit-mail-container .ck.ck-content {
+    font-size: 14px;
+    line-height: 1.5;
+    color: #212529;
+}
+
 /* stretchable textarea */
 .ck-editor__editable_inline {
     min-height: 150px;
