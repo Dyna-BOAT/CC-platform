@@ -293,6 +293,106 @@
                             </div>
                         </div>
 
+                        {{-- 5b) Mapa: Lista upita vs. Ažuriranje ponuda --}}
+                        <div class="accordion-item">
+                            <h2 class="accordion-header" id="ev-h-mapa">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                                        data-bs-target="#ev-c-mapa" aria-expanded="false" aria-controls="ev-c-mapa">
+                                    5.1) Gde se šta radi (Lista upita i ponuda · Ažuriranje ponuda)
+                                </button>
+                            </h2>
+                            <div id="ev-c-mapa" class="accordion-collapse collapse"
+                                 aria-labelledby="ev-h-mapa" data-bs-parent="#tenderEvidencijaAccordion">
+                                <div class="accordion-body">
+                                    <p class="mb-2">
+                                        Akcije nad ponudama su podeljene između dve strane. Ova mapa pomaže timu
+                                        da odmah zna gde da klikne.
+                                    </p>
+                                    <div class="table-responsive">
+                                        <table class="table table-sm table-bordered align-middle mb-0">
+                                            <thead class="table-light">
+                                                <tr>
+                                                    <th style="width: 45%">Šta želiš da uradiš</th>
+                                                    <th>Strana / dugme</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr>
+                                                    <td>Dodaj pristiglu ponudu kooperanta</td>
+                                                    <td><strong>Lista upita i ponuda</strong> →
+                                                        <code>+ Dodaj ponudu na listu</code></td>
+                                                </tr>
+                                                <tr>
+                                                    <td>Pošalji upit kooperantima (email)</td>
+                                                    <td>kartica tendera → <code>Pošalji upite</code>, ili
+                                                        <strong>Lista upita i ponuda</strong> → <code>+ Novi upit</code></td>
+                                                </tr>
+                                                <tr>
+                                                    <td>Izmena grupe / vrste / pozicije radova na ponudi</td>
+                                                    <td><strong>Lista upita i ponuda</strong> →
+                                                        <code>Dodaj/Izmeni kategorije</code></td>
+                                                </tr>
+                                                <tr>
+                                                    <td>Tip angažovanja (Rad / Materijal / Rad i Materijal)</td>
+                                                    <td><strong>Lista upita i ponuda</strong> →
+                                                        <code>Izmeni</code> u redu ponude</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>Vrednost ponude · valuta · upload nove verzije fajla</td>
+                                                    <td><strong>Lista upita i ponuda</strong> → inline u redu /
+                                                        <code>Dodaj ponudu</code></td>
+                                                </tr>
+                                                <tr>
+                                                    <td>„Vraćena na reviziju” (revidovanje)</td>
+                                                    <td><strong>Lista upita i ponuda</strong> → toggle u redu
+                                                        <span class="text-muted">(vidljivo kad je puštena migracija
+                                                        za kolonu <code>revidovanje</code>)</span></td>
+                                                </tr>
+                                                <tr>
+                                                    <td>Brisanje ponude</td>
+                                                    <td><strong>Lista upita i ponuda</strong> → ikona / dugme
+                                                        <code>Obriši</code></td>
+                                                </tr>
+                                                <tr>
+                                                    <td>Označi ponude koje ulaze u izlaznu ponudu</td>
+                                                    <td><strong>Ažuriraj statuse ponuda</strong> →
+                                                        <code>Uračunato</code> + <code>Sačuvaj</code></td>
+                                                </tr>
+                                                <tr>
+                                                    <td>Odobri jednu ponudu po grupi radova (1:1)</td>
+                                                    <td><strong>Ažuriraj statuse ponuda</strong> →
+                                                        <code>Odobrena</code> + <code>Sačuvaj odobrenu ponudu</code></td>
+                                                </tr>
+                                                <tr>
+                                                    <td>Skini odobrenje (vrati u „planirano”)</td>
+                                                    <td><strong>Ažuriraj statuse ponuda</strong> → izaberi
+                                                        prazno u <code>Odobrena</code> + <code>Sačuvaj</code></td>
+                                                </tr>
+                                                <tr>
+                                                    <td>Dodaj saglasnost uz odobrenu ponudu</td>
+                                                    <td><strong>Ažuriraj statuse ponuda</strong> → uz odobreni
+                                                        dokument <em>(saglasnost se prikazuje kao posebno dugme)</em></td>
+                                                </tr>
+                                                <tr>
+                                                    <td>Upload analiza po grupi radova</td>
+                                                    <td><strong>Ažuriraj statuse ponuda</strong> → po grupi
+                                                        <code>Upload analiza</code></td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    <div class="alert alert-info py-2 mb-0 mt-3">
+                                        <strong>Pravilo razdvajanja:</strong>
+                                        Sve što se tiče <em>podataka same ponude</em> (kategorije, vrednost, tip,
+                                        revizija, dokumenti) radi se na <strong>Listi upita i ponuda</strong>.
+                                        Sve što se tiče <em>statusa ponude unutar tendera</em> (uračunato u izlaznu
+                                        ponudu, odobrena ponuda po grupi, saglasnost) radi se na
+                                        <strong>Ažuriraj statuse ponuda</strong>.
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
                         {{-- 6) Ažuriranje ponuda --}}
                         <div class="accordion-item">
                             <h2 class="accordion-header" id="ev-h-azur">
