@@ -84,22 +84,36 @@ class AnalizaPonudaController extends Controller
             $odobrenaDocumentId = null;
         }
 
-        // Find the plan for the grupa
-        $plan = \App\Models\PlanUgovaranja::whereHas('project', fn($q) => $q->where('tender_id', $tender->id))
+        // Plan(ovi) za ovu grupu: sve stavke plana iste grupe primaju odobrenu ponudu i status "u toku ugovaranja".
+        $plans = \App\Models\PlanUgovaranja::whereHas('project', fn($q) => $q->where('tender_id', $tender->id))
             ->where('grupa_radova_id', $grupaId == 0 ? null : $grupaId)
-            ->first();
+            ->get();
 
-        if ($plan) {
-            $listaPonudaId = null;
+        $listaPonudaId = null;
+        if ($odobrenaDocumentId) {
+            $doc = \App\Models\PonudaDokument::find($odobrenaDocumentId);
+            $listaPonudaId = $doc?->lista_ponuda_id;
+        }
+
+        foreach ($plans as $plan) {
+            $currentStatus = strtolower(trim((string) ($plan->status ?? '')));
+            $isUgovoren = $currentStatus === 'ugovoreno';
+
+            $newStatus = $plan->status;
             if ($odobrenaDocumentId) {
-                $doc = \App\Models\PonudaDokument::find($odobrenaDocumentId);
-                $listaPonudaId = $doc?->lista_ponuda_id;
+                if (!$isUgovoren) {
+                    $newStatus = 'u toku ugovaranja';
+                }
+            } else {
+                if (!$isUgovoren) {
+                    $newStatus = 'planirano';
+                }
             }
 
             $plan->update([
                 'odobrena_document_id' => $odobrenaDocumentId,
                 'odobrena_lista_ponuda_id' => $listaPonudaId,
-                'status' => $odobrenaDocumentId ? 'u toku ugovaranja' : 'planirano',
+                'status' => $newStatus,
             ]);
         }
 
@@ -177,17 +191,20 @@ class AnalizaPonudaController extends Controller
                 // (uparivanje i grupisanje se radi ručno selekcijom stavki dinamike)
             }
 
-            // Ažuriraj vezu na planu
-            $plan = \App\Models\PlanUgovaranja::whereHas('project', fn($q) => $q->where('tender_id', $tenderId))
+            // Ažuriraj vezu na svim stavkama plana iste grupe (status -> u toku ugovaranja).
+            $plans = \App\Models\PlanUgovaranja::whereHas('project', fn($q) => $q->where('tender_id', $tenderId))
                 ->where('grupa_radova_id', $grupaRadova == 0 ? null : $grupaRadova)
-                ->first();
+                ->get();
 
-            if ($plan) {
-                $listaPonudaId = $document?->lista_ponuda_id;
+            $listaPonudaId = $document?->lista_ponuda_id;
+            foreach ($plans as $plan) {
+                $currentStatus = strtolower(trim((string) ($plan->status ?? '')));
+                $isUgovoren = $currentStatus === 'ugovoreno';
+
                 $plan->update([
                     'odobrena_document_id' => $odobrenaDocumentId,
                     'odobrena_lista_ponuda_id' => $listaPonudaId,
-                    'status' => $odobrenaDocumentId ? 'u toku ugovaranja' : 'planirano',
+                    'status' => $isUgovoren ? $plan->status : 'u toku ugovaranja',
                 ]);
             }
         }
