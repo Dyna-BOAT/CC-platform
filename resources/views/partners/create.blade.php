@@ -62,15 +62,6 @@
                 <option value="projektant">Projektant</option>
             </select>
         </div>
-        <div class="form-group">
-            <label for="subcategory_id">Potkategorija</label>
-            <select class="form-control" id="subcategory_id" name="subcategory_id">
-                <option value="">Izaberi potkategoriju</option>
-                @foreach($subcategories as $sub)
-                    <option value="{{ $sub->id }}">{{ $sub->naziv }}</option>
-                @endforeach
-            </select>
-        </div>
         <div id="podizvodjac-meta" style="display:none;">
             <div class="form-group">
                 <label for="kadrovski_potencijal">Kadrovski potencijal</label>
