@@ -469,7 +469,7 @@
                     });
                     dropdown.empty();
                     data.forEach(item => {
-                        let option = $('<div class="autocomplete-item"></div>').text(item.naziv);
+                        let option = $('<div class="autocomplete-item"></div>').text(item.naziv + (item.pib ? ' (PIB: ' + item.pib + ')' : ''));
                         option.on('click', function() {
                             $input.val(item.naziv);
                             // set hidden kooperant_id input so backend receives partner id

@@ -62,7 +62,7 @@ class PoslovniPartnerKontaktImport implements ToCollection, WithHeadingRow, Skip
                 $data = [
                     'naziv' => $partnerNaziv,
                     'email' => $partnerEmail !== '' ? $partnerEmail : null,
-                    'pib' => $partnerPib,
+                    'pib' => $partnerPib !== '' ? $partnerPib : null,
                     'identifikacioni_broj' => $partnerIdent,
                     'mesto' => $partnerMesto,
                     'drzava' => $partnerDrzava,

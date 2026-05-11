@@ -64,7 +64,16 @@
                                     $plan->podpozicijaRadova ? trim(($plan->podpozicijaRadova->sifra ?? '') . ' ' . ($plan->podpozicijaRadova->naziv ?? '')) : null,
                                 ]));
                             @endphp
-                            <option value="{{ $plan->id }}">
+                            @php
+                                $kolicinaText = $plan->kolicina !== null
+                                    ? rtrim(rtrim(number_format((float) $plan->kolicina, 3, ',', '.'), '0'), ',')
+                                    : '';
+                            @endphp
+                            <option
+                                value="{{ $plan->id }}"
+                                data-jedinica-mere="{{ e($plan->jedinica_mere ?? '') }}"
+                                data-kolicina="{{ $kolicinaText }}"
+                            >
                                 {{ $plan->sifra_ugovaranja ?: ('Plan #' . $plan->id) }} — {{ $kat ?: ($plan->opis ?: 'Bez opisa') }}
                             </option>
                         @endforeach
@@ -111,6 +120,15 @@
                                 <option value="materijal">Materijal</option>
                                 <option value="radimaterijal">Rad i materijal</option>
                             </select>
+                        </div>
+                        <div class="col-md-4 d-none assign-material-field">
+                            <label class="form-label">Jedinica mere</label>
+                            <input type="text" id="assign_jedinica_mere" class="form-control" placeholder="npr. m2, m3, kom">
+                        </div>
+                        <div class="col-md-4 d-none assign-material-field">
+                            <label class="form-label">Količina</label>
+                            <input type="text" id="assign_kolicina" class="form-control text-end" inputmode="decimal" placeholder="npr. 1.234,56">
+                            <div class="form-text">Format: tačka za hiljade, zarez za decimale.</div>
                         </div>
                         <div class="col-md-4">
                             <label class="form-label">Redni broj predmera</label>
@@ -371,6 +389,9 @@ document.addEventListener('DOMContentLoaded', function () {
     const assignModalUncheckAll = document.getElementById('assignModalUncheckAll');
     const assignModalConfirm = document.getElementById('assignModalConfirm');
     const assignTipEl = document.getElementById('assign_tip');
+    const assignMaterialFields = Array.from(document.querySelectorAll('.assign-material-field'));
+    const assignJedinicaMereEl = document.getElementById('assign_jedinica_mere');
+    const assignKolicinaEl = document.getElementById('assign_kolicina');
     const assignPredmerEl = document.getElementById('assign_predmer_rb');
     const assignKrajnjiEl = document.getElementById('assign_krajnji_datum');
     const assignDopunskaEl = document.getElementById('assign_dopunska_ponuda');
@@ -382,6 +403,27 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function formatRs(value) {
         return Number(value || 0).toLocaleString('sr-RS', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function parseRsNumber(value) {
+        const raw = String(value || '').trim().replace(/\s+/g, '');
+        if (!raw) return null;
+        if (!/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d+)?$/.test(raw)) return NaN;
+        return Number(raw.replace(/\./g, '').replace(',', '.'));
+    }
+
+    function formatRsQuantity(value) {
+        const parsed = parseRsNumber(value);
+        if (parsed === null) return '';
+        if (!isFinite(parsed)) return value;
+        return parsed.toLocaleString('sr-RS', { maximumFractionDigits: 3 });
+    }
+
+    function toggleMaterialFields() {
+        const isMaterial = assignTipEl && assignTipEl.value === 'materijal';
+        assignMaterialFields.forEach(function (el) {
+            el.classList.toggle('d-none', !isMaterial);
+        });
     }
 
     function getSelectedCheckboxes() {
@@ -531,7 +573,28 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     if (planSelectEl) {
-        planSelectEl.addEventListener('change', updateSelectionSummary);
+        planSelectEl.addEventListener('change', function () {
+            updateSelectionSummary();
+
+            const selectedOption = planSelectEl.options[planSelectEl.selectedIndex];
+            if (selectedOption && assignJedinicaMereEl && !assignJedinicaMereEl.value) {
+                assignJedinicaMereEl.value = selectedOption.dataset.jedinicaMere || '';
+            }
+            if (selectedOption && assignKolicinaEl && !assignKolicinaEl.value) {
+                assignKolicinaEl.value = selectedOption.dataset.kolicina || '';
+            }
+        });
+    }
+
+    if (assignTipEl) {
+        assignTipEl.addEventListener('change', toggleMaterialFields);
+        toggleMaterialFields();
+    }
+
+    if (assignKolicinaEl) {
+        assignKolicinaEl.addEventListener('blur', function () {
+            this.value = formatRsQuantity(this.value);
+        });
     }
 
     if (assignBtn) {
@@ -569,6 +632,17 @@ document.addEventListener('DOMContentLoaded', function () {
             selected.forEach(function (id) { fd.append('dinamika_ids[]', id); });
 
             if (assignTipEl && assignTipEl.value) fd.append('tip_angazovanja', assignTipEl.value);
+            if (assignTipEl && assignTipEl.value === 'materijal') {
+                if (assignKolicinaEl) {
+                    const parsedKolicina = parseRsNumber(assignKolicinaEl.value);
+                    if (assignKolicinaEl.value.trim() !== '' && !isFinite(parsedKolicina)) {
+                        if (assignMsg) assignMsg.textContent = 'Količina mora biti u formatu 1.234,56 (tačka za hiljade, zarez za decimale).';
+                        return;
+                    }
+                    fd.append('kolicina', assignKolicinaEl.value.trim());
+                }
+                if (assignJedinicaMereEl) fd.append('jedinica_mere', assignJedinicaMereEl.value.trim());
+            }
             if (assignPredmerEl && assignPredmerEl.value) fd.append('predmer_rb', assignPredmerEl.value.trim());
             if (assignKrajnjiEl && assignKrajnjiEl.value) fd.append('krajnji_datum_podugovaranja', assignKrajnjiEl.value);
             if (assignDopunskaEl && assignDopunskaEl.checked) fd.append('dopunska_ponuda', '1');

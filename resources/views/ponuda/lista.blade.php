@@ -466,7 +466,7 @@
                         var opt = document.createElement('div');
                         opt.className = 'autocomplete-item';
                         opt.style.cssText = 'padding:6px 10px;cursor:pointer;';
-                        opt.textContent = item.naziv;
+                        opt.textContent = item.naziv + (item.pib ? ` (PIB: ${item.pib})` : '');
                         opt.addEventListener('click', function() {
                             input.value = item.naziv;
                             removeDropdown(input);

@@ -62,6 +62,10 @@
                                     <hr>
                                     <ul>
                                         <li>1.02 Rešenja</li>
+                                        <ul>
+                                            <li>1.02.1 Rešenja OIR</li>
+                                            <li>1.02.2 Rešenja OP</li>
+                                        </ul>
                                     </ul>
                                     <hr>
                                     <ul>
@@ -70,22 +74,47 @@
                                     <hr>
                                     <ul>
                                         <li>1.04 Ugovori</li>
+                                        <ul>
+                                            <li>1.04.1 Dobavljači</li>
+                                            <li>1.04.2 Investitor</li>
+                                            <li>1.04.3 Konsultanti</li>
+                                            <li>1.04.4 Porizvođači</li>
+                                        </ul>
                                     </ul>
                                     <hr>
                                     <ul>
                                         <li>1.05 Primopredaja</li>
+                                        <ul>
+                                            <li>1.05.1 Geodestka primopredaja</li>
+                                            <li>1.05.2 Zapisnik o primopredaji</li>
+                                            <li>1.05.3 Zapisnik o stanju radova</li>
+                                            <li>1.05.4 Primopredaja radova</li>
+                                        </ul>
                                     </ul>
                                     <hr>
                                     <ul>
                                         <li>1.06 Dozvole</li>
+                                        <ul>
+                                            <li>1.06.1 Građevinska dozvola</li>
+                                            <li>1.06.2 Katastar vodovoda</li>
+                                            <li>1.06.3 KTP katastar crteži</li>
+                                        </ul>
                                     </ul>
                                     <hr>
                                     <ul>
                                         <li>1.07 QMS</li>
+                                        <ul>
+                                            <li>1.07.1 QMS-Prilozi</li>
+                                            <li>1.07.2 Radno</li>
+                                        </ul>
                                     </ul>
                                     <hr>
                                     <ul>
                                         <li>1.08 OLGK</li>
+                                        <ul>
+                                            <li>1.08.1 2025. godina</li>
+                                            <li> 1.08.2 2026. godina</li>
+                                        </ul>
                                     </ul>
                                     <hr>
                                     <ul>
@@ -103,14 +132,23 @@
                                     <hr>
                                     <ul>
                                         <li>1.10 Ponude</li>
+                                        <ul>
+                                            <li>1.10.1 Odobrene ponude</li>
+                                            <li>1.10.2 Ulazne ponude</li>
+                                            <li>1.10.3 Analiza ponude</li>
+                                        </ul>
                                     </ul>
                                     <hr>
                                     <ul>
-                                        <li>1.11 Otpremnice materijala _ cuvaju se 4.0 Izvodjenje / 4.06 Nabavka</li>
+                                        <li>1.11 Otpremnice materijala _ Prebaciti iz Administracije u Nabavke</li>
                                     </ul>
                                     <hr>
                                     <ul>
                                         <li>1.12 Računi</li>
+                                    </ul>
+                                    <hr>
+                                    <ul>
+                                        <li>1.13 Set optštih dokumenata</li>
                                     </ul>
                                 </div>
                             </div>
@@ -127,38 +165,45 @@
                                 <div class="accordion-body">
                                     <p><strong>Folder za kompletnu zvaničnu komunikaciju vezanu za projekat.</strong></p>
                                     <ul>
-                                        <li><strong>2.01 IZLAZ</strong> – sva dokumenta poslata sa projekta ka trećim stranama</li>
-                                        Obaveštenja – zvanična obaveštenja<br />
-
-                                        Podnesci materijala (MS) – dostava materijala na odobrenje<br />
-
-                                        Metodologija radova (MTS) – tehnologije i postupci<br />
-
-                                        RFI – upiti za informaciju<br />
-
-                                        RFC – zahtevi za izmenu<br />
-
-                                        TRM – transmitali<br />
-
-                                        Dopisi – ostala korespondencija<br />
+                                        2.01 Izlaz – sva dokumenta poslata sa projekta ka trećim stranama
+                                        <ul>
+                                            <li>2.01.1 Obaveštenja – zvanična obaveštenja</li>
+                                            <li>2.01.2 Podnesci materijala (MS) – dostava materijala na odobrenje</li>
+                                            <li>2.01.3 Metodologija radova (MTS) – tehnologije i postupci</li>
+                                            <li>2.01.4 Upit za informacija ( RFI ) – upiti za informaciju</li>
+                                            <li>2.01.5 Zahtev za izmenu ( RFC ) – zahtevi za izmenu</li>
+                                            <li>2.01.6 Transmitali ( TRM ) – transmitali</li>
+                                            <li>2.01.7 Dopisi – ostala korespondencija</li>
+                                            <li>2.01.8 Tehnička dokumentacija( TD )</li>
+                                        </ul>
                                     </ul>
                                     <hr>
                                     <ul>
-                                        <li><strong>2.02 ULAZ</strong> – sva dokumenta primljena na projekat</li>
-                                        Obaveštenja, Odgovori, Dopisi, Nalozi – sve pristiglo od investitora, nadzora, organa<br />
+                                        <li>2.02 ULAZ – sva dokumenta primljena na projekat</li>
+                                        <ul>
+                                            <li>2.02.1 Obaveštenja</li>
+                                            <li>2.02.2 Odgovori</li>
+                                            <li>2.02.3 Dopisi</li>
+                                            <li>2.02.4 Nalozi</li>
+                                        </ul>
                                     </ul>
                                     <hr>
                                     <ul>
-                                        <li><strong>2.03 Protokol sa sastanka (MoM)</strong></li>
-                                        <li><strong>2.04 Matrica Komunikacije</strong></li>
+                                        <li>2.03 Protokol sa sastanka ( MoM )</li>
+                                        <ul>
+                                            <li>2.03.1 Sastanak-Investitora</li>
+                                        </ul>
+                                    </ul>
+                                    <ul>
+                                        <li>2.04 Matrica Komunikacije</li>
                                     </ul>
                                     <hr>
                                     <ul>
-                                        <li><strong>2.05 Organigram</strong></li>
+                                        <li>2.05 Organigram</li>
                                     </ul>
                                     <hr>
                                     <ul>
-                                        <li><strong>2.06 Podizvođači</strong></li>
+                                        <li>2.06 Podizvođači</li>
                                     </ul>
                                     <p class="text-muted">Služi za dokazivanje toka komunikacije i sledljivosti odluka.</p>
 
@@ -259,50 +304,40 @@
                                     <hr>
                                     <ul>
                                         <li>4.05 Upravljanje kvalitetom</li>
-                                    </ul>
-                                    <hr>
-                                    <ul>
-                                        <li>4.05.01 Ček liste</li>
-                                    </ul>
-                                    <hr>
-                                    <ul>
-                                        <li>4.05.02 NCR</li>
+                                        <ul>
+                                            <li>4.05.1 Ček lista</li>
+                                            <li>4.05.2 NCR</li>
+                                            <li>4.05.3 Ispitivanje</li>
+                                        </ul>
                                     </ul>
                                     <hr>
                                     <ul>
                                         <li>4.06 Nabavka</li>
                                         <ul>
-                                            <li>4.06.1 Plan nabavka</li>
+                                            <li>4.06.1 Plan nabavke</li>
                                             <li>4.06.2 Nalozi</li>
-                                            <li>4.06.3 Otpremnice</li>
+                                            <li>4.06.3 Otpremince</li>
                                             <li>4.06.4 Računi</li>
                                         </ul>
                                     </ul>
                                     <hr>
                                     <ul>
-                                        <li>4.07 Dinamički plan</li>
+                                        <li>4.07 Dinamički planovi</li>
                                         <ul>
                                             <li>4.07.1 Dvonedeljni</li>
-                                        </ul>
-                                        <ul>
                                             <li>4.07.2 Mesečni</li>
-                                        </ul>
-                                        <ul>
-                                            <li>4.07.3 Importi za Plan ugovaranja - <span>pr. naziv fajla PRJ_Dinamicki_plan_JJ_2026_02_20_v01 pri čemu su oznake JJ inicijali</span>
-                                            </li>
+                                            <li>4.07.3 Importi za plan ugovaranja</li>
+                                            <li>4.07.4 Ažuriranje progresa  radova na projektu</li>
                                         </ul>
                                     </ul>
                                     <hr>
                                     <ul>
                                         <li>4.08 Izveštavanje</li>
-                                    </ul>
-                                    <hr>
-                                    <ul>
-                                        <li>4.08.01 Dnevni izveštaji</li>
-                                    </ul>
-                                    <hr>
-                                    <ul>
-                                        <li>4.08.02 Nedeljni izveštaji</li>
+                                        <ul>
+                                            <li>4.08.1 Dnevni izveštaji</li>
+                                            <li>4.08.2 Nedeljni izveštaji</li>
+                                            <li>4.08.3 Mesečni izveštaji</li>
+                                        </ul>
                                     </ul>
                                     <hr>
                                     <ul>
@@ -311,7 +346,7 @@
 
                                     <!-- Šabloni i obrasci za preuzimanje (izvođenje) -->
                                     <div class="mt-4">
-                                        <h6 class="mb-2"><i class="bi bi-download"></i>Šabloni i obrasci</h6>
+                                        <h6 class="mb-2"><i class="bi bi-download"></i> Šabloni i obrasci</h6>
                                         <ul class="list-group">
                                             <li class="list-group-item">
                                                 <a href="{{ asset('sabloniIzvodjenje/' . rawurlencode('Propratno pismo primer.docx')) }}" download class="text-decoration-none">
@@ -425,15 +460,14 @@
                                                 </a>
                                             </li>
                                         </ul>
-                                        <ul>
-                                            <li><strong>4.10 Građevinski dnevnik</strong></li>
-                                        </ul>
-                                        <ul>
-                                            <li><strong>4.11 Karneti</strong></li>
-                                        </ul>
-                                        <ul>
-                                            <li><strong>4.12 Magacin</strong></li>
-                                        </ul>
+                                    <hr>
+                                    <ul>
+                                        <li>4.10 Građevinski dnevnik</li>
+                                    </ul>
+                                    <hr>
+                                    <ul>
+                                        <li>4.11 Karneti</li>
+                                    </ul>
                                     </div>
                                 </div>
                             </div>
@@ -498,7 +532,7 @@
                         <div class="accordion-item">
                             <h2 class="accordion-header">
                                 <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#prijem">
-                                    <i class="bi bi-folder text-dark me-2"></i><strong>6.0 Tehnički prijem</strong>
+                                    <i class="bi bi-folder text-dark me-2"></i> <strong>6.0 Tehnički prijem</strong>
                                 </button>
                             </h2>
                             <div id="prijem" class="accordion-collapse collapse" data-bs-parent="#folderStructure">
@@ -506,59 +540,59 @@
                                     <p><strong>Folder za dokumentaciju potrebnu za tehnički pregled.</strong></p>
                                     <p class="text-muted">Uključuje upotrebnu dozvolu i zvanični završetak projekta.</p>
                                     <ul>
-                                        <li><strong>6.01 Atestno-tehnička dokumentacija</strong></li>
+                                        <li>6.01 Astetno-tehnička dokumentacija</li>
                                     </ul>
                                     <hr>
                                     <ul>
-                                        <li><strong>6.02 Građevinski dnevnik</strong></li>
+                                        <li>6.02 Građevinski dnevnik</li>
                                     </ul>
                                     <hr>
                                     <ul>
-                                        <li><strong>6.03 Građevinske knjige</strong></li>
+                                        <li>6.03 Građevinske knjige</li>
                                     </ul>
                                     <hr>
                                     <ul>
-                                        <li><strong>6.04 Geodetski elaborati</strong></li>
+                                        <li>6.04 Geodetski elaborati</li>
                                     </ul>
                                     <hr>
                                     <ul>
-                                        <li><strong>6.05 Izjave OIR</strong></li>
+                                        <li>6.05 Izjave OIR</li>
                                     </ul>
                                     <hr>
                                     <ul>
-                                        <li><strong>6.06 Opšta dokumentacija</strong></li>
+                                        <li>6.06 Opšta dokumentacija</li>
                                     </ul>
                                     <hr>
                                     <ul>
-                                        <li><strong>6.07 Rešenje nadzor</strong></li>
+                                        <li>6.07 Rešenje nadzor</li>
                                     </ul>
                                     <hr>
                                     <ul>
-                                        <li><strong>6.08 Rešenje OIR</strong></li>
+                                        <li>6.08 Rešenje OIR</li>
                                     </ul>
                                     <hr>
                                     <ul>
-                                        <li><strong>6.09 Primopredajni zapisnici</strong></li>
+                                        <li>6.09 Primopredajni zapisnici</li>
                                     </ul>
                                     <hr>
                                     <ul>
-                                        <li><strong>6.10 Lista primedbi</strong></li>
+                                        <li>6.10 Lista primedbi</li>
                                     </ul>
                                     <hr>
                                     <ul>
-                                        <li><strong>6.11 Glavni zapisnik o primopredaji objekta</strong></li>
+                                        <li>6.11 Glavni zapisnik o primopredaji objekta</li>
                                     </ul>
                                     <hr>
                                     <ul>
-                                        <li><strong>6.12 Ugledni primeri dokumentacije</strong></li>
+                                        <li>6.12 Ugledni primeri dokumentacije</li>
                                     </ul>
                                     <hr>
                                     <ul>
-                                        <li><strong>6.13 Ugovori Kooperanata</strong></li>
+                                        <li>6.13 Ugovori Kooperanata</li>
                                     </ul>
                                     <hr>
                                     <ul>
-                                        <li><strong>6.14 Odgovori o rezultatima inspekcijskog nadzora</strong></li>
+                                        <li>6.14 Odgovori o rezultatima inspekcijskog nadzora</li>
                                     </ul>
                                 </div>
                             </div>

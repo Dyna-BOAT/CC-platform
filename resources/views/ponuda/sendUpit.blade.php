@@ -258,7 +258,9 @@ document.addEventListener('DOMContentLoaded', function () {
                     data.forEach(partner => {
                         const li = document.createElement('li');
                         li.className = 'list-group-item list-group-item-action';
-                        li.textContent = partner.naziv + (partner.email ? ` (${partner.email})` : '');
+                        li.textContent = partner.naziv
+                            + (partner.pib ? ` (PIB: ${partner.pib})` : '')
+                            + (partner.email ? ` (${partner.email})` : '');
                         li.addEventListener('click', () => {
                             addPartnerTag(partner);
                             partnerResults.innerHTML = '';
@@ -284,7 +286,9 @@ document.addEventListener('DOMContentLoaded', function () {
         nameLink.href = `{{ url('/poslovni-partner') }}/${partner.id}`;
         nameLink.target = '_blank';
         nameLink.className = 'text-dark text-decoration-none';
-        nameLink.textContent = partner.naziv + (partner.drzava ? ` - ${partner.drzava}` : '');
+        nameLink.textContent = partner.naziv
+            + (partner.pib ? ` - PIB: ${partner.pib}` : '')
+            + (partner.drzava ? ` - ${partner.drzava}` : '');
 
         const removeBtn = document.createElement('button');
         removeBtn.type = 'button';

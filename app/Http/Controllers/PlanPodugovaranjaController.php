@@ -1086,8 +1086,12 @@ class PlanPodugovaranjaController extends Controller
             'dinamika_ids.*' => 'integer|exists:dinamika_izvodjenjas,id',
             'tip_angazovanja' => 'nullable|in:rad,materijal,radimaterijal',
             'predmer_rb' => 'nullable|string|max:255',
+            'jedinica_mere' => 'nullable|string|max:50',
+            'kolicina' => ['nullable', 'string', 'max:50', 'regex:/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,3})?$/'],
             'krajnji_datum_podugovaranja' => 'nullable|date',
             'dopunska_ponuda' => 'nullable|boolean',
+        ], [
+            'kolicina.regex' => 'Količina mora biti u formatu 1.234,56 (tačka za hiljade, zarez za decimale).',
         ]);
 
         $dinamikaIds = array_values(array_unique(array_map('intval', (array) $request->input('dinamika_ids', []))));
@@ -1111,9 +1115,11 @@ class PlanPodugovaranjaController extends Controller
 
         $tipAngazovanja = $request->input('tip_angazovanja');
         $predmerRb = $request->input('predmer_rb');
+        $jedinicaMere = $tipAngazovanja === 'materijal' ? trim((string) $request->input('jedinica_mere', '')) : '';
+        $kolicina = $tipAngazovanja === 'materijal' ? trim((string) $request->input('kolicina', '')) : null;
         $krajnjiDatumPod = $request->input('krajnji_datum_podugovaranja');
         $dopunskaPonuda = (bool) $request->boolean('dopunska_ponuda', false);
-        DB::transaction(function () use (&$plan, $projectId, $dinamike, $tipAngazovanja, $predmerRb, $krajnjiDatumPod, $dopunskaPonuda) {
+        DB::transaction(function () use (&$plan, $projectId, $dinamike, $tipAngazovanja, $predmerRb, $jedinicaMere, $kolicina, $krajnjiDatumPod, $dopunskaPonuda) {
             // Ako nije izabrana stavka plana, kreiraj novu i dodeli stavke dinamike na nju
             if (!$plan) {
                 $first = $dinamike->first();
@@ -1143,6 +1149,12 @@ class PlanPodugovaranjaController extends Controller
                 }
                 if (!empty($predmerRb) && Schema::hasColumn('plan_ugovaranjas', 'sifra')) {
                     $createData['sifra'] = $predmerRb;
+                }
+                if ($tipAngazovanja === 'materijal' && Schema::hasColumn('plan_ugovaranjas', 'jedinica_mere')) {
+                    $createData['jedinica_mere'] = $jedinicaMere !== '' ? $jedinicaMere : null;
+                }
+                if ($tipAngazovanja === 'materijal' && Schema::hasColumn('plan_ugovaranjas', 'kolicina')) {
+                    $createData['kolicina'] = $kolicina;
                 }
                 if (!empty($krajnjiDatumPod) && Schema::hasColumn('plan_ugovaranjas', 'krajnji_datum_odobrenje_podizvodjaca')) {
                     // using existing column for this deadline
@@ -1249,6 +1261,12 @@ class PlanPodugovaranjaController extends Controller
             }
             if (!empty($predmerRb) && Schema::hasColumn('plan_ugovaranjas', 'sifra')) {
                 $plan->sifra = $predmerRb;
+            }
+            if ($tipAngazovanja === 'materijal' && Schema::hasColumn('plan_ugovaranjas', 'jedinica_mere')) {
+                $plan->jedinica_mere = $jedinicaMere !== '' ? $jedinicaMere : null;
+            }
+            if ($tipAngazovanja === 'materijal' && Schema::hasColumn('plan_ugovaranjas', 'kolicina')) {
+                $plan->kolicina = $kolicina;
             }
             if (!empty($krajnjiDatumPod) && Schema::hasColumn('plan_ugovaranjas', 'krajnji_datum_odobrenje_podizvodjaca')) {
                 $plan->krajnji_datum_odobrenje_podizvodjaca = $krajnjiDatumPod;

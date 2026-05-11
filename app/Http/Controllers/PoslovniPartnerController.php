@@ -78,9 +78,13 @@ class PoslovniPartnerController extends Controller
     {
         $query = PoslovniPartner::with('updatedBy');
 
-        // Search by name
+        // Search by name or PIB
         if ($request->filled('search')) {
-            $query->where('naziv', 'like', '%' . $request->search . '%');
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('naziv', 'like', '%' . $search . '%')
+                    ->orWhere('pib', 'like', '%' . $search . '%');
+            });
         }
 
         // Filter by type
@@ -113,11 +117,15 @@ class PoslovniPartnerController extends Controller
 
     public function store(Request $request)
     {
+        // Normalizuj PIB: trim i prazno -> null (da unique pravilo preskoci prazne).
+        $pibInput = trim((string) $request->input('pib', ''));
+        $request->merge(['pib' => $pibInput === '' ? null : $pibInput]);
+
         $request->validate([
             'naziv' => 'required|string|max:255|unique:poslovni_partners,naziv',
             'email' => 'nullable|email|max:255',
             'website' => 'nullable|string|max:255',
-            'pib' => 'nullable|string|max:255',
+            'pib' => 'nullable|string|max:255|unique:poslovni_partners,pib',
             'identifikacioni_broj' => 'nullable|string|max:255',
             'mesto' => 'nullable|string|max:255',
             'drzava' => 'nullable|string|max:255',
@@ -136,6 +144,9 @@ class PoslovniPartnerController extends Controller
             'kategorije_radova.*.vrsta_id' => 'nullable|exists:vrsta_radovas,id',
             'kategorije_radova.*.pozicija_id' => 'nullable|exists:pozicija_radovas,id',
             'kategorije_radova.*.podpozicija_id' => 'nullable|exists:podpozicija_radovas,id',
+        ], [
+            'pib.unique' => 'Poslovni partner sa unetim PIB-om već postoji u sistemu.',
+            'naziv.unique' => 'Poslovni partner sa unetim nazivom već postoji u sistemu.',
         ]);
 
         $data = $request->all();
@@ -186,11 +197,15 @@ class PoslovniPartnerController extends Controller
 
     public function update(Request $request, PoslovniPartner $partner)
     {
+        // Normalizuj PIB: trim i prazno -> null (da unique pravilo preskoci prazne).
+        $pibInput = trim((string) $request->input('pib', ''));
+        $request->merge(['pib' => $pibInput === '' ? null : $pibInput]);
+
         $request->validate([
             'naziv' => 'required|string|max:255|unique:poslovni_partners,naziv,' . $partner->id,
             'email' => 'nullable|email|max:255',
             'website' => 'nullable|string|max:255',
-            'pib' => 'nullable|string|max:255',
+            'pib' => 'nullable|string|max:255|unique:poslovni_partners,pib,' . $partner->id,
             'identifikacioni_broj' => 'nullable|string|max:255',
             'mesto' => 'nullable|string|max:255',
             'drzava' => 'nullable|string|max:255',
@@ -209,6 +224,9 @@ class PoslovniPartnerController extends Controller
             'kategorije_radova.*.vrsta_id' => 'nullable|exists:vrsta_radovas,id',
             'kategorije_radova.*.pozicija_id' => 'nullable|exists:pozicija_radovas,id',
             'kategorije_radova.*.podpozicija_id' => 'nullable|exists:podpozicija_radovas,id',
+        ], [
+            'pib.unique' => 'Poslovni partner sa unetim PIB-om već postoji u sistemu.',
+            'naziv.unique' => 'Poslovni partner sa unetim nazivom već postoji u sistemu.',
         ]);
 
         $data = $request->all();

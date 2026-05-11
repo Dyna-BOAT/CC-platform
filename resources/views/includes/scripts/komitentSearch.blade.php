@@ -44,7 +44,7 @@ document.addEventListener("DOMContentLoaded", function() {
                     data.forEach(user => {
                         const li = document.createElement("li");
                         li.className = "list-group-item list-group-item-action";
-                        li.textContent = user.naziv;
+                        li.textContent = user.naziv + (user.pib ? ` (PIB: ${user.pib})` : '');
                         li.dataset.id = user.id;
 
                         li.addEventListener("click", () => {

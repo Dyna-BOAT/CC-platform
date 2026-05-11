@@ -4,19 +4,33 @@
 @section('content')
 <div class="container">
     <h6>Dodaj Novog Poslovnog Partnera</h6>
+
+    @if ($errors->any())
+        <div class="alert alert-danger">
+            <ul class="mb-0">
+                @foreach ($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
     <form method="POST" action="{{ route('partners.store') }}">
         @csrf
         <div class="form-group">
             <label for="naziv">Naziv</label>
-            <input type="text" class="form-control" id="naziv" name="naziv" required>
+            <input type="text" class="form-control @error('naziv') is-invalid @enderror" id="naziv" name="naziv" value="{{ old('naziv') }}" required>
+            @error('naziv') <div class="invalid-feedback">{{ $message }}</div> @enderror
         </div>
         <div class="form-group">
             <label for="email">Email</label>
-            <input type="email" class="form-control" id="email" name="email">
+            <input type="email" class="form-control @error('email') is-invalid @enderror" id="email" name="email" value="{{ old('email') }}">
+            @error('email') <div class="invalid-feedback">{{ $message }}</div> @enderror
         </div>
         <div class="form-group">
             <label for="pib">PIB</label>
-            <input type="text" class="form-control" id="pib" name="pib">
+            <input type="text" class="form-control @error('pib') is-invalid @enderror" id="pib" name="pib" value="{{ old('pib') }}">
+            @error('pib') <div class="invalid-feedback">{{ $message }}</div> @enderror
         </div>
         <div class="form-group">
             <label for="identifikacioni_broj">Identifikacioni Broj</label>

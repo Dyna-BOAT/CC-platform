@@ -99,9 +99,9 @@ document.addEventListener('DOMContentLoaded', function() {
                         const div = document.createElement('div');
                         div.className = 'autocomplete-item p-2';
                         div.style.cursor = 'pointer';
-                        div.textContent = item.naziv || item.name || item.title || '';
+                        div.textContent = (item.naziv || item.name || item.title || '') + (item.pib ? ` (PIB: ${item.pib})` : '');
                         div.addEventListener('click', function() {
-                            input.value = div.textContent;
+                            input.value = item.naziv || item.name || item.title || '';
                             dropdown.style.display = 'none';
                             // submit the filter form after selection
                             if (form) form.submit();

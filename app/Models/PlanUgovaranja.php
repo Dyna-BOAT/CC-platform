@@ -44,6 +44,8 @@ class PlanUgovaranja extends Model
         'krajnji_datum_odobrenje_podizvodjaca',
 
         'vrednost_radova',
+        'jedinica_mere',
+        'kolicina',
         'valuta',
         'dinamika_placanja',
         'napomene',
@@ -64,6 +66,7 @@ class PlanUgovaranja extends Model
 
     protected $casts = [
         'vrednost_radova' => 'decimal:2',
+        'kolicina' => 'decimal:3',
         'odobrena_lista_ponuda_id' => 'integer',
         'dopunska_ponuda' => 'boolean',
         // document presence is kept on UgovorPodizvodjac; no casts here
@@ -159,6 +162,11 @@ class PlanUgovaranja extends Model
     public function setVrednostRadovaAttribute($value)
     {
         $this->attributes['vrednost_radova'] = $this->parseLocalizedNumber($value);
+    }
+
+    public function setKolicinaAttribute($value)
+    {
+        $this->attributes['kolicina'] = $this->parseLocalizedNumber($value);
     }
 
 
