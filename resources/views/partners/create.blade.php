@@ -275,7 +275,7 @@
         });
         </script>
 
-        <button type="submit" class="btn btn-outline-dark mt-1"><small>Sačuvaj</small></button>
+        <button type="submit" class="btn btn-warning mt-1 w-100"><small>Sačuvaj</small></button>
     </form>
 </div>
 @endsection
