@@ -19,6 +19,7 @@
             $totalDays = $minDate && $maxDate ? $maxDate->diffInDays($minDate) + 1 : 1;
             $colors = ['#007bff', '#28a745', '#ffc107', '#dc3545', '#6f42c1', '#20c997', '#fd7e14', '#e83e8c'];
             $canSeeMoney = auth()->user()->canSeeFinanceSensitiveValues();
+            $canEditUgovor = auth()->check() && auth()->user()->hasAnyRole(['admin', 'superadmin']);
             @endphp
             <script>
                 window.__ganttGroupItemsMap = @json($groupItemsMap ?? []);
@@ -267,7 +268,21 @@
                                             @endif
                                         </td>
                                         <td style="position: sticky; left: 250px; background: white; z-index: 4; color: #333;">
-                                            <small style="color: #555;">{{ $item->kooperant ?? '-' }}</small>
+                                            @php
+                                                $ugovorPodizvodjac = $item->poslednjiUgovorPodizvodjac ?? null;
+                                            @endphp
+                                            <small style="color: #555;">
+                                                {{ $item->kooperant ?? '-' }}
+                                                @if($canEditUgovor && $ugovorPodizvodjac)
+                                                    <a
+                                                        href="{{ route('plan.podugovaranja.index', $project->id) }}#edit-ugovor-{{ $ugovorPodizvodjac->id }}"
+                                                        class="ms-1 text-warning fw-semibold text-decoration-none"
+                                                        title="Otvori izmenu ugovora"
+                                                    >
+                                                        Izmeni ugovor
+                                                    </a>
+                                                @endif
+                                            </small>
                                         </td>
                                         <td>
                                             @php

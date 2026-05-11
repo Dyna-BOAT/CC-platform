@@ -290,6 +290,7 @@
                                                     </button>
                                                 @endif
                                                 <button type="button"
+                                                        id="edit-ugovor-{{ $d->id }}"
                                                         class="btn btn-sm btn-outline-warning edit-ugovor"
                                                         data-bs-toggle="modal"
                                                         data-bs-target="#editUgovorModal"
@@ -1090,6 +1091,17 @@ function initAzuUgovaranjaPage(){
             setEditField('edit_garantni', btn.getAttribute('data-garancija-garantni-rok'));
             setEditField('edit_depozit', btn.getAttribute('data-depozit'));
         });
+
+        const hash = window.location.hash || '';
+        if (hash.startsWith('#edit-ugovor-')) {
+            const targetBtn = document.querySelector(hash + '.edit-ugovor');
+            if (targetBtn) {
+                setTimeout(function () {
+                    targetBtn.click();
+                    targetBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }, 150);
+            }
+        }
 
         editUgovorForm.addEventListener('submit', async function (e) {
             e.preventDefault();
