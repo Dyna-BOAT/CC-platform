@@ -72,7 +72,7 @@
                             <th>Vrednost</th>
                             <th>Tip angažovanja</th>
                             <th>Revidovanje</th>
-                            <th>Kategorije radova</th>
+                            <th class="kategorije-radova-col">Kategorije radova</th>
                             <th>Fajlovi &mdash; levo: uracunato; desno: odobrena (saglasnost)</th>
                         </tr>
                     </thead>
@@ -81,7 +81,7 @@
                         <tr>
                             <td>{{ $ponuda->poslovniPartner?->naziv ?: $ponuda->naziv_ponudjaca ?: $ponuda->poslovni_partner_name ?: '-' }}</td>
                             <td>{{ $ponuda->created_at->format('d.m.Y') }}</td>
-                            <td>
+                            <td class="kategorije-radova-col">
                                 <div class="d-flex align-items-center gap-2">
                                     <span>{{ $ponuda->vrednost_radova ? number_format($ponuda->vrednost_radova, 2, ',', '.') : '-' }}</span>
                                     <button type="button"
@@ -959,4 +959,12 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 });
 </script>
+<style>
+    .kategorije-radova-col {
+        max-width: 315px;
+        width: 315px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+</style>
 @endsection

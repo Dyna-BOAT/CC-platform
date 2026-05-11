@@ -136,12 +136,21 @@
     @if(request()->routeIs('analiza.ponuda'))
         @php
             $tenderId = request()->route('tender');
-            $tender = \App\Models\Tender::find($tenderId);
+            $tender = \App\Models\Tender::with('projects')->find($tenderId);
+            $linkedProject = $tender?->projects;
         @endphp
         <div class="container bg-light border-bottom">
             <nav aria-label="breadcrumb">
                 <ol class="breadcrumb mb-0">
-                    <li class="breadcrumb-item active" aria-current="page"><h5>Ažuriranje ponuda - Tender: {{ $tender->naziv ?? 'Tender ' . $tender->id }}</h5></li>
+                    <li class="breadcrumb-item active" aria-current="page">
+                        <h5 class="mb-0">
+                            Ažuriranje ponuda - Tender: {{ $tender->name ?? $tender->naziv ?? 'Tender ' . $tender->id }}
+                            @if($linkedProject)
+                                <span class="text-muted">·</span>
+                                Projekat: <strong>{{ $linkedProject->name }}</strong>
+                            @endif
+                        </h5>
+                    </li>
                 </ol>
             </nav>
         </div>
