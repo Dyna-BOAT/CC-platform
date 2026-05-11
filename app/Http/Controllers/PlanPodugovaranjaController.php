@@ -466,6 +466,12 @@ class PlanPodugovaranjaController extends Controller
                         'filename' => $path,
                         'google_file_id' => null,
                     ]);
+
+                    // Cim je ugovor zakacen na stavku plana, status prelazi u "ugovoreno".
+                    if (($type ?? 'ugovor') === 'ugovor') {
+                        $plan->status = 'ugovoreno';
+                        $plan->save();
+                    }
                     $created = $ugovor;
                 }
             }

@@ -274,12 +274,20 @@
                                                 $statusConfig = [
                                                     'nije_ugovoreno' => ['label' => 'Nije ugovoreno', 'color' => 'secondary', 'icon' => 'clock'],
                                                     'u_postupku' => ['label' => 'U postupku', 'color' => 'info', 'icon' => 'hourglass-half'],
+                                                    'planirano' => ['label' => 'Planirano', 'color' => 'secondary', 'icon' => 'clock'],
+                                                    'u toku ugovaranja' => ['label' => 'U toku ugovaranja', 'color' => 'info', 'icon' => 'hourglass-half'],
                                                     'ugovoreno' => ['label' => 'Ugovoreno', 'color' => 'success', 'icon' => 'check-circle'],
                                                     'u_izvrsenju' => ['label' => 'U izvršenju', 'color' => 'primary', 'icon' => 'cog'],
                                                     'zavrseno' => ['label' => 'Završeno', 'color' => 'success', 'icon' => 'check-double'],
                                                     'stornirano' => ['label' => 'Stornirano', 'color' => 'danger', 'icon' => 'times-circle'],
                                                 ];
-                                                $status = $statusConfig[$item->status] ?? ['label' => $item->status ?? 'N/A', 'color' => 'secondary', 'icon' => 'question'];
+                                                $ugPod = $item->poslednjiUgovorPodizvodjac ?? null;
+                                                $hasUgovorFile = $item->relationLoaded('files')
+                                                    ? $item->files->where('type', 'ugovor')->isNotEmpty()
+                                                    : false;
+                                                $hasUgovorDrive = (bool) ($ugPod && !empty($ugPod->google_file_id));
+                                                $effectiveStatus = ($hasUgovorFile || $hasUgovorDrive) ? 'ugovoreno' : ($item->status ?? null);
+                                                $status = $statusConfig[$effectiveStatus] ?? ['label' => $effectiveStatus ?? 'N/A', 'color' => 'secondary', 'icon' => 'question'];
                                             @endphp
                                             <span class="badge bg-{{ $status['color'] }}" style="font-size: 10px;">
                                                 <i class="fas fa-{{ $status['icon'] }}"></i> {{ $status['label'] }}

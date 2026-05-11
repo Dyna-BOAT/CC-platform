@@ -1599,6 +1599,9 @@ class PlanUgovaranjaController extends Controller
                 'odobrenaListaPonuda.poslovniPartner',
                 'dinamike',
                 'poslednjiUgovorPodizvodjac',
+                'files' => function ($q) {
+                    $q->where('type', 'ugovor');
+                },
             ])
             ->where('project_id', $project->id)
             ->whereNotNull('pocetak_ir')
