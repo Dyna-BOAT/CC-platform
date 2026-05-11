@@ -1863,10 +1863,24 @@ class PlanUgovaranjaController extends Controller
         }
 
         // Zbirno ispred prikaza po mesecima.
-        // Ukupno PU = zbir vrednost_radova sa stavki plana ugovaranja.
-        $ganttTotalPuPlan = (float) $planItems->sum(function ($item) {
-            return (float) ($item->vrednost_radova ?? 0);
-        });
+        // Ukupno PU = zbir ugovorenih vrednosti sa ugovora podizvođača, razdvojeno po valuti.
+        $ganttTotalPuByCurrency = UgovorPodizvodjac::query()
+            ->whereHas('planUgovaranja', function ($q) use ($project) {
+                $q->where('project_id', $project->id);
+            })
+            ->selectRaw("COALESCE(NULLIF(TRIM(valuta), ''), 'RSD') as valuta, SUM(COALESCE(vrednost, 0)) as total")
+            ->groupBy(DB::raw("COALESCE(NULLIF(TRIM(valuta), ''), 'RSD')"))
+            ->orderBy('valuta')
+            ->get()
+            ->map(function ($row) {
+                return [
+                    'valuta' => (string) ($row->valuta ?: 'RSD'),
+                    'total' => (float) ($row->total ?? 0),
+                ];
+            })
+            ->filter(fn ($row) => ($row['total'] ?? 0) > 0)
+            ->values();
+        $ganttTotalPuPlan = (float) $ganttTotalPuByCurrency->sum('total');
         // Uračunato ka investitoru = zbir vrednosti ponuda iz lista ponuda čiji je dokument označen kao uračunat.
         $uracunatoListaPonudaIds = \App\Models\PonudaDokument::query()
             ->where('uracunato_u_izlaznu_ponudu', true)
@@ -1914,7 +1928,13 @@ class PlanUgovaranjaController extends Controller
             ? round(($ganttDinamikaNeugovoreneStavke / $ganttDinamikaUkupnoStavki) * 100, 1)
             : 0.0;
 
-        $ganttSummaryValuta = $planItems->pluck('valuta')->filter()->first()
+        $ganttSummaryValuta = UgovorPodizvodjac::query()
+            ->whereHas('planUgovaranja', function ($q) use ($project) {
+                $q->where('project_id', $project->id);
+            })
+            ->whereNotNull('valuta')
+            ->value('valuta')
+            ?? $planItems->pluck('valuta')->filter()->first()
             ?? optional($ugovor)->valuta
             ?? 'RSD';
 
@@ -1931,6 +1951,7 @@ class PlanUgovaranjaController extends Controller
             'ganttNaplacenoByMonth',
             'ganttPlanAvansByMonth',
             'ganttTotalPuPlan',
+            'ganttTotalPuByCurrency',
             'ganttTotalUracunatoInvestitor',
             'ganttSummaryValuta',
             'ganttNaloziCount',

@@ -587,11 +587,16 @@
                             <div class="col-12 col-lg-6">
                                 <div class="d-flex flex-wrap align-items-center gap-2 p-2 rounded border border-secondary border-opacity-25 bg-light">
                                     <span class="fw-bold text-dark">Ukupno PU</span>
-                                    <span class="text-muted">(stavke plana ugovaranja, zbir <code>vrednost_radova</code>)</span>
+                                    <span class="text-muted">(ugovori podizvođača, zbir ugovorenih vrednosti)</span>
                                     @if($canSeeMoney)
-                                        <span class="ms-auto fw-bold text-nowrap">
-                                            @if(($ganttTotalPuPlan ?? 0) > 0)
-                                                {{ number_format($ganttTotalPuPlan, 2, ',', '.') }} {{ $ganttSummaryValuta ?? 'RSD' }}
+                                        <span class="ms-auto fw-bold text-end">
+                                            @if(!empty($ganttTotalPuByCurrency) && $ganttTotalPuByCurrency->isNotEmpty())
+                                                @foreach($ganttTotalPuByCurrency as $currencyTotal)
+                                                    <span class="d-block text-nowrap">
+                                                        {{ number_format((float) ($currencyTotal['total'] ?? 0), 2, ',', '.') }}
+                                                        {{ $currencyTotal['valuta'] ?? 'RSD' }}
+                                                    </span>
+                                                @endforeach
                                             @else
                                                 <span class="text-muted fw-normal">nije uneto — {{ $ganttSummaryValuta ?? 'RSD' }}</span>
                                             @endif
