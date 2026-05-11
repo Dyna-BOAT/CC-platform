@@ -65,6 +65,17 @@
                             </select>
                         </div>
 
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Sektor</label>
+                            <select name="sektor" class="form-select">
+                                <option value="">— Bez sektora —</option>
+                                @foreach(\App\Models\Tender::SEKTORI as $sektor)
+                                <option value="{{ $sektor }}" {{ $tender->sektor == $sektor ? 'selected' : '' }}>{{ $sektor }}</option>
+                                @endforeach
+                            </select>
+                            <div class="form-text">Određuje koje rukovodioce sektora vide ovaj tender.</div>
+                        </div>
+
                     </div>
                 </div>
                 <div class="modal-footer">

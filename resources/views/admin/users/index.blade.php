@@ -136,6 +136,7 @@
                         <th>Ime</th>
                         <th>Email</th>
                         <th>Office</th>
+                        <th>Sektor</th>
                         <th>Role</th>
                         <th>Akcija</th>
                     </tr>
@@ -168,6 +169,15 @@
                                     <input class="form-check-input" type="checkbox" id="office_sm_net_{{ $user->id }}" name="office_sm_net" value="1" {{ $user->office_sm_net ? 'checked' : '' }}>
                                     <label class="form-check-label" for="office_sm_net_{{ $user->id }}">SM Net</label>
                                 </div>
+                            </td>
+                            <td>
+                                <select name="sektor" class="form-select form-select-sm">
+                                    <option value="">— Nije postavljen —</option>
+                                    @foreach(\App\Models\Tender::SEKTORI as $sektor)
+                                    <option value="{{ $sektor }}" @if(($user->sektor ?? '') === $sektor) selected @endif>{{ $sektor }}</option>
+                                    @endforeach
+                                </select>
+                                <small class="text-muted">"Tehnicka priprema" znači da vidi sve sektore.</small>
                             </td>
                             <td>
                                 <select name="roles[]" multiple class="form-control" size="3">

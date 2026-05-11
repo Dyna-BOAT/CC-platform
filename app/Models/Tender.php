@@ -6,6 +6,19 @@ use Illuminate\Database\Eloquent\Model;
 
 class Tender extends Model
 {
+    /**
+     * Lista dozvoljenih sektora. "Tehnicka priprema" ima specijalno znacenje
+     * (vidi sve sektore) - vidi TenderController::userSeesAllSectors().
+     */
+    public const SEKTORI = [
+        'Tehnicka priprema',
+        'Opremanje',
+        'Gradjevina',
+        'MEP',
+        'Projektovanje',
+        'Nabavka',
+    ];
+
     protected $fillable = [
         'created_by',
         'name',
@@ -28,6 +41,7 @@ class Tender extends Model
         'vrsta_projekta',
         'prioritet_tendera',
         'tip_objekta',
+        'sektor',
         'rok_za_predaju',
     ];
 

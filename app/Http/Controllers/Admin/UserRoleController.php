@@ -25,6 +25,7 @@ class UserRoleController extends Controller
             'office_makedonija' => 'nullable|boolean',
             'office_crna_gora' => 'nullable|boolean',
             'office_sm_net' => 'nullable|boolean',
+            'sektor' => 'nullable|string|max:100',
         ]);
         $user->syncRoles($request->roles ?? []);
         $user->update([
@@ -33,8 +34,9 @@ class UserRoleController extends Controller
             'office_makedonija' => $request->boolean('office_makedonija'),
             'office_crna_gora' => $request->boolean('office_crna_gora'),
             'office_sm_net' => $request->boolean('office_sm_net'),
+            'sektor' => $request->input('sektor') ?: null,
         ]);
-        return redirect()->route('admin.users.index')->with('success', 'Role i office su ažurirani.');
+        return redirect()->route('admin.users.index')->with('success', 'Role, office i sektor su ažurirani.');
     }
 
     public function createRole(Request $request)

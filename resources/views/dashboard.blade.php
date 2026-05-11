@@ -169,8 +169,7 @@
             @if(Auth::user()->hasAnyRole([
                 'superadmin','admin',
                 'Direktor','direktor',
-                'Dizajner','dizajner',
-                'Dizajner kontakt strane','Dizajner Kontakt strane',
+                'Dizajner'
             ]))
                 <a href="{{ route('admin.email-signatures.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     <i class="bi bi-envelope-paper"></i> Šabloni potpisa za mejlove

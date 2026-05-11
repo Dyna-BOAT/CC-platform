@@ -60,6 +60,61 @@ class TenderController extends Controller
         'Koordinator projekta',
     ];
 
+    /**
+     * Uloge "Rukovodilac sluzbe tehnicke pripreme" sa svim varijantama dijakritike.
+     */
+    private const RSP_TP_ROLES = [
+        'Rukovodilac službe tehnicke pripreme',
+        'Rukovodilac sluzbe tehnicke pripreme',
+        'Rukovodilac službe tehničke pripreme',
+        'Rukovodilac sluzbe tehničke pripreme',
+    ];
+
+    /**
+     * Normalizuj naziv sektora za poredjenje (skida dijakritike, ide na lower).
+     */
+    private function normalizeSektor(?string $s): string
+    {
+        $s = trim((string) $s);
+        if ($s === '') return '';
+        $map = [
+            'š' => 's', 'Š' => 's',
+            'đ' => 'dj', 'Đ' => 'dj',
+            'č' => 'c', 'Č' => 'c',
+            'ć' => 'c', 'Ć' => 'c',
+            'ž' => 'z', 'Ž' => 'z',
+        ];
+        return mb_strtolower(strtr($s, $map));
+    }
+
+    /**
+     * "Tehnicka priprema" sektor je specijalan i znaci "vidi sve sektore".
+     */
+    private function userSeesAllSectors($u): bool
+    {
+        $sektor = $this->normalizeSektor($u->sektor ?? null);
+        if ($sektor === '') return true;
+        return in_array($sektor, ['tehnicka priprema', 'tehnicka', 'tp'], true);
+    }
+
+    /**
+     * Da li korisniku treba primeniti filter po sektoru
+     * (npr. Rukovodilac sluzbe tehnicke pripreme ciji sektor je "Opremanje").
+     */
+    private function isSectorScopedUser($u): bool
+    {
+        if (!$u) return false;
+        // Admin/superadmin/direktori uvek vide sve - bez filtera po sektoru.
+        if ($u->hasAnyRole(['admin', 'superadmin', 'Direktor', 'direktor', 'Izvrsni direktor', 'izvrsni direktor', 'Tehnicki direktor', 'tehnicki direktor'])) {
+            return false;
+        }
+        if (!$u->hasAnyRole(self::RSP_TP_ROLES)) {
+            return false;
+        }
+        // Filter se primenjuje samo ako korisnik ima specifican sektor (ne "Tehnicka priprema").
+        return !$this->userSeesAllSectors($u);
+    }
+
     private function canViewTender(Tender $tender): bool
     {
         $u = auth()->user();
@@ -77,6 +132,16 @@ class TenderController extends Controller
         }
         if ($createdByRpb) {
             if ((int) $tender->created_by === (int) $u->id) return true;
+            return $tender->teamMembers()->where('user_id', $u->id)->exists();
+        }
+
+        // Sektor-skopovan rukovodilac TP: vidi tendere samo svog sektora
+        // (ili one gde je u team-u).
+        if ($this->isSectorScopedUser($u)) {
+            $userSektor = $this->normalizeSektor($u->sektor);
+            $tenderSektor = $this->normalizeSektor($tender->sektor);
+            if ($tenderSektor !== '' && $tenderSektor === $userSektor) return true;
+            // fallback: ako je u team-u tendera, vidi ga svejedno
             return $tender->teamMembers()->where('user_id', $u->id)->exists();
         }
 
@@ -207,8 +272,20 @@ class TenderController extends Controller
             }
         }
 
-        // Ako korisnik nema globalnu ulogu za pregled, vidi samo tendere gde je u team-u
-        if (!$user->hasAnyRole(self::GLOBAL_TENDER_VIEW_ROLES)) {
+        // Sektor-skopovan rukovodilac TP: prikazi samo tendere svog sektora
+        // (ili one gde je clan tima - kao fallback).
+        if ($this->isSectorScopedUser($user)) {
+            // Sektori se biraju iz fiksne liste (konstanta) - pa je case-insensitive
+            // jednakost dovoljna; nije potrebna dijakritika-normalizacija u SQL upitu.
+            $userSektor = trim((string) $user->sektor);
+            $query->where(function ($q) use ($userSektor, $user) {
+                $q->whereRaw('LOWER(sektor) = ?', [mb_strtolower($userSektor)])
+                  ->orWhereHas('teamMembers', function ($tm) use ($user) {
+                      $tm->where('user_id', $user->id)->whereNotNull('user_id');
+                  });
+            });
+        } elseif (!$user->hasAnyRole(self::GLOBAL_TENDER_VIEW_ROLES)) {
+            // Ako korisnik nema globalnu ulogu za pregled, vidi samo tendere gde je u team-u
             $query->whereHas('teamMembers', function ($q) use ($user) {
                 $q->where('user_id', $user->id)->whereNotNull('user_id');
             });

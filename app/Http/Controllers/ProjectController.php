@@ -66,6 +66,33 @@ class ProjectController extends Controller
         '400 Izmene' => 'tehnicki',
     ];
 
+    /**
+     * Centralna provera pristupa projektu.
+     * Admin/superadmin/Direktor i Istrazivanje i razvoj uvek imaju pristup;
+     * Rukovodilac projektnog biroa takodje.
+     * Ostali (npr. Referent tehnicke pripreme, PM, itd.) moraju biti u
+     * matrici komunikacije (CommunicationPlan) za taj projekat.
+     */
+    private function canAccessProject(Project $project, $user): bool
+    {
+        if (!$user) return false;
+        $rolesWithFullAccess = [
+            'admin', 'superadmin',
+            'izvrsni direktor', 'tehnicki direktor', 'direktor',
+            'Direktor', 'Izvršni direktor', 'Tehnički direktor',
+            'Istraživanje i razvoj', 'Istrazivanje i razvoj',
+            'Rukovodilac projektnog biroa',
+        ];
+        if ($user->hasAnyRole($rolesWithFullAccess)) return true;
+
+        return $project->communicationPlan()
+            ->where(function ($q) use ($user) {
+                $q->where('user_id', $user->id)
+                  ->orWhere('email', $user->email);
+            })
+            ->exists();
+    }
+
     public function ifcPreview(Request $request, Project $project)
     {
         // Viewing is allowed for anyone on the communication matrix for this project, plus admin/superadmin.
@@ -930,6 +957,12 @@ class ProjectController extends Controller
 
         if (!Auth::check()) {
             abort(403, "Nemate pristup ovom folderu.");
+        }
+
+        // Pristup folderu projekta: ako korisnik nema globalni pristup,
+        // mora biti u matrici komunikacije (CommunicationPlan) za ovaj projekat.
+        if (!$this->canAccessProject($project, Auth::user())) {
+            abort(403, 'Nemate pristup folderima ovog projekta.');
         }
 
         $disk = (new \App\Http\Adapter\ProjectStorage())->getDiskForProject($project);
