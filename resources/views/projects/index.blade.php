@@ -88,9 +88,10 @@
                     <!-- Dinamika izvođenja -->
                     @if(auth()->user()->hasAnyRole([
                     'admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor',
-                    'Koordinator projekta', 'Rukovodilac radova na gradilistu AG', 'Rukovodilac pravne službe', 
+                    'Koordinator projekta', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG',
+                    'Rukovodilac pravne službe',
                     'Rukovodilac službe tehničke pripreme', 'Rukovodilac sektora za MEP', 'Plan i analiza',  'Referent tehnicke pripreme',
-                    'Menadžer gradilišne dokumentacije'
+                    'Menadžer gradilišne dokumentacije', 'Menadzer gradilisne dokumentacije'
                     ]))
                     <a href="{{ route('dinamika.manage', $project) }}" class="btn btn-outline-dark btn-sm">
                         <small>📊 Dinamika izvođenja</small>
@@ -118,11 +119,15 @@
                         $u = auth()->user();
                         $isAdmin = $u && $u->hasAnyRole(['admin', 'superadmin']);
                         $isKoordinator = $u && $u->hasAnyRole(['Koordinator projekta']);
+                        $isGradilisteAG = $u && $u->hasAnyRole([
+                            'Rukovodilac radova na gradilištu AG',
+                            'Rukovodilac radova na gradilistu AG',
+                        ]);
                         $onMatrix = $u && (bool) ($project->communicationPlan ?? collect())->first(function ($cp) use ($u) {
                             return ((int) ($cp->user_id ?? 0) === (int) $u->id) || ((string) ($cp->email ?? '') === (string) $u->email);
                         });
                     @endphp
-                    @if($isAdmin || $isKoordinator || $onMatrix)
+                    @if($isAdmin || $isKoordinator || $isGradilisteAG || $onMatrix)
                         <a href="{{ route('model.ifc-models.index', $project->id) }}" class="btn btn-outline-dark btn-sm">
                             <small>🏗️ IFC model</small>
                         </a>
@@ -130,6 +135,9 @@
                     @if($project->tender_id)
                     <a href="{{ route('projects.sendUpitPonuda', $project->id) }}" class="btn btn-outline-dark btn-sm">
                         <small>Slanje upita za ponudu</small>
+                    </a>
+                    <a href="{{ route('lista-upita-ponuda', $project->tender_id) }}" class="btn btn-outline-dark btn-sm">
+                        <small>📋 Lista upita za ponudu</small>
                     </a>
                     @endif
                     @if(auth()->user()->hasAnyRole([
