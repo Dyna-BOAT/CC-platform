@@ -112,7 +112,7 @@
                            name="pretraga"
                            id="filter_pretraga"
                            value="{{ request('pretraga') }}"
-                           placeholder="Grupa, pozicija, napomena, opis materijala, naziv dobavljača/podizvođača, PIB…"
+                           placeholder="Br. predmera, grupa, pozicija, napomena, opis materijala, naziv dobavljača/podizvođača, PIB…"
                            autocomplete="off">
                 </div>
 
@@ -186,6 +186,7 @@
                         <table class="table table-sm table-bordered table-hover align-middle mb-0">
                             <thead class="table-light">
                                 <tr>
+                                    <th style="min-width: 90px;">Br. predmera</th>
                                     <th style="min-width: 160px;">Grupa radova</th>
                                     <th style="min-width: 200px;">Pozicija / Materijal</th>
                                     <th>J.M.</th>
@@ -205,10 +206,12 @@
                                         $kolicinaFmt = ($kolicinaVal !== null && $kolicinaVal !== '')
                                             ? number_format((float) $kolicinaVal, 2, ',', '.')
                                             : '-';
-                                        $pozicijaPrikaz = $plan->pozicija ?: ($plan->pozicija_predmera ?? '');
+                                        $brPredmera = $plan->pozicija_predmera ?? '';
+                                        $pozicijaPrikaz = $plan->pozicija ?: '';
                                         $materijalOpis = $plan->opis_materijala ?? $plan->naziv_materijala;
                                     @endphp
                                     <tr>
+                                        <td class="fw-semibold">{{ $brPredmera !== '' ? $brPredmera : '-' }}</td>
                                         <td>{{ $plan->grupa_radova ?: '-' }}</td>
                                         <td>
                                             <div>{{ $pozicijaPrikaz ?: '-' }}</div>
@@ -278,8 +281,9 @@
 
                                 {{-- Novi red (Dodaj) --}}
                                 <tr class="table-success d-none" id="newPlanRow">
+                                    <td><input type="text" name="new[pozicija_predmera]" class="form-control form-control-sm" placeholder="Br. predmera"></td>
                                     <td><input type="text" name="new[grupa_radova]" class="form-control form-control-sm" placeholder="Grupa radova"></td>
-                                    <td><input type="text" name="new[pozicija_predmera]" class="form-control form-control-sm" placeholder="Pozicija / materijal"></td>
+                                    <td><input type="text" name="new[pozicija]" class="form-control form-control-sm" placeholder="Pozicija / materijal"></td>
                                     <td><input type="text" name="new[jedinica_mere]" class="form-control form-control-sm" placeholder="kom"></td>
                                     <td><input type="text" inputmode="decimal" name="new[proverene_kolicine]" class="form-control form-control-sm localized-number text-end" placeholder="0,00"></td>
                                     <td><input type="date" name="new[datum_isporuke]" class="form-control form-control-sm"></td>

@@ -76,7 +76,7 @@ class PlanNabavkaController extends Controller
         if ($request->filled('pretraga')) {
             $term = trim((string) $request->input('pretraga'));
             $like = '%' . $term . '%';
-            $query->where(function ($q) use ($like) {
+            $query->where(function ($q) use ($like, $term) {
                 $q->where('grupa_radova', 'like', $like)
                     ->orWhere('pozicija', 'like', $like)
                     ->orWhere('pozicija_predmera', 'like', $like)
@@ -88,6 +88,9 @@ class PlanNabavkaController extends Controller
                         $pq->where('naziv', 'like', $like)
                             ->orWhere('pib', 'like', $like);
                     });
+                if (ctype_digit(trim($term))) {
+                    $q->orWhere('pozicija_predmera', '=', (int) trim($term));
+                }
             });
         }
 
