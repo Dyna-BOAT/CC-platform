@@ -330,6 +330,12 @@ class PlanNabavkaController extends Controller
             $data['proverene_kolicine'] = is_numeric($v) ? $v : null;
         }
 
+        // `pozicija` je NOT NULL u bazi — ne dozvoli prazno upisivanje
+        if (array_key_exists('pozicija', $data) && ($data['pozicija'] === null || $data['pozicija'] === '')) {
+            $data['pozicija'] = $data['pozicija_predmera'] ?? $plan->pozicija_predmera ?? $plan->pozicija ?? '';
+            $data['pozicija'] = (string) $data['pozicija'];
+        }
+
         $plan->update($data);
 
         return response()->json([
@@ -389,9 +395,16 @@ class PlanNabavkaController extends Controller
                 ->where('id', $id)
                 ->first();
             if (!$plan) continue;
+
+            // `pozicija` je NOT NULL u bazi, koristi postojeću ili pozicija_predmera kao fallback
+            $novaPozicija = $fields['pozicija'] ?? $plan->pozicija;
+            if ($novaPozicija === null || $novaPozicija === '') {
+                $novaPozicija = $fields['pozicija_predmera'] ?? $plan->pozicija_predmera ?? '';
+            }
+
             $plan->fill([
                 'grupa_radova' => $fields['grupa_radova'] ?? $plan->grupa_radova,
-                'pozicija' => $fields['pozicija'] ?? $plan->pozicija,
+                'pozicija' => (string) $novaPozicija,
                 'pozicija_predmera' => $fields['pozicija_predmera'] ?? $plan->pozicija_predmera,
                 'jedinica_mere' => $fields['jedinica_mere'] ?? $plan->jedinica_mere,
                 'proverene_kolicine' => $fields['proverene_kolicine'] ?? $plan->proverene_kolicine,
@@ -410,6 +423,9 @@ class PlanNabavkaController extends Controller
         if (!empty($new)) {
             $hasAny = collect($new)->filter(fn($v) => $v !== null && $v !== '')->isNotEmpty();
             if ($hasAny) {
+                // `pozicija` je NOT NULL u bazi; ako korisnik nije uneo, popuni iz pozicija_predmera (ili prazan string).
+                $pozicijaVal = $new['pozicija'] ?? $new['pozicija_predmera'] ?? '';
+
                 PlanNabavka::create([
                     'project_id' => (int) $projectId,
                     'tender_id' => $project->tender_id,
@@ -420,7 +436,7 @@ class PlanNabavkaController extends Controller
                     'is_changed' => true,
                     'grupa_radova' => $new['grupa_radova'] ?? null,
                     'pozicija_predmera' => $new['pozicija_predmera'] ?? null,
-                    'pozicija' => $new['pozicija'] ?? null,
+                    'pozicija' => (string) $pozicijaVal,
                     'jedinica_mere' => $new['jedinica_mere'] ?? null,
                     'proverene_kolicine' => $new['proverene_kolicine'] ?? null,
                     'kolicina' => $new['proverene_kolicine'] ?? null,
