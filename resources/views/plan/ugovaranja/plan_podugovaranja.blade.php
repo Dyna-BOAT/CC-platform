@@ -11,7 +11,39 @@
         'Menadzer gradilisne dokumentacije',
     ]);
     $currency = $currency ?? null;
+
+    $u = auth()->user();
+    $isRukovodilacAG = $u && $u->hasAnyRole([
+        'Rukovodilac radova na gradilištu AG',
+        'Rukovodilac radova na gradilistu AG',
+    ]);
+    $hasFullAccess = $u && $u->hasAnyRole([
+        'admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor',
+        'Koordinator projekta', 'Plan i analiza',
+        'Menadžer gradilišne dokumentacije', 'Menadzer gradilisne dokumentacije',
+        'Rukovodilac službe tehničke pripreme', 'Rukovodilac sektora za MEP',
+        'Pravnik',
+    ]);
+    $exportOnlyView = $isRukovodilacAG && !$hasFullAccess;
 @endphp
+
+@if($exportOnlyView)
+<div class="container py-4">
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <h4 class="mb-0">Plan podugovaranja — {{ $project->name }}</h4>
+        <a href="{{ route('projects.show', $project->id) }}" class="btn btn-sm btn-secondary">Nazad na projekat</a>
+    </div>
+    <div class="card">
+        <div class="card-body text-center py-5">
+            <h5 class="mb-3">Plan podugovaranja</h5>
+            <p class="text-muted mb-4">Preuzmite Excel sa pregledom <strong>šta je ugovoreno i sa kim</strong> za projekat.</p>
+            <a href="{{ route('plan.podugovaranja.export', $project->id) }}" class="btn btn-success btn-lg">
+                📥 Export plana (Excel)
+            </a>
+        </div>
+    </div>
+</div>
+@else
 <div class="container-fluid py-3">
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
         <div>
@@ -26,6 +58,9 @@
             </a>
             <a href="{{ route('dinamika.manage', ['project' => $project->id]) }}" class="btn btn-outline-primary btn-sm">
                 Dinamika izvođenja
+            </a>
+            <a href="{{ route('plan.podugovaranja.export', $project->id) }}" class="btn btn-success btn-sm">
+                📥 Export plana (Excel)
             </a>
         </div>
     </div>
@@ -723,4 +758,5 @@ document.addEventListener('DOMContentLoaded', function () {
     updateSelectionSummary();
 });
 </script>
+@endif
 @endsection

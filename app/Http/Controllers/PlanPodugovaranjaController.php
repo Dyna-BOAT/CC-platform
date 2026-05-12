@@ -15,6 +15,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Collection;
 use App\Models\DinamikaPlanLink;
+use App\Exports\PlanPodugovaranjaExport;
+use Maatwebsite\Excel\Facades\Excel;
+use Illuminate\Support\Carbon;
 
 class PlanPodugovaranjaController extends Controller
 {
@@ -338,6 +341,117 @@ class PlanPodugovaranjaController extends Controller
             ->get();
 
         return view('plan.ugovaranja.azuriranje', compact('project', 'documents', 'dinamikaStavke', 'planStavke', 'planStavkeSaOdobrenom', 'odobrenaPonudaFiles', 'ponudaFiles'));
+    }
+
+    /**
+     * Export plana podugovaranja u Excel — pregled "šta je ugovoreno i sa kim".
+     * Po podrazumevanim podešavanjima ne uključuje finansijske kolone (vrednost/valuta);
+     * uloga "Koordinator projekta" (i admini) dobijaju i te kolone.
+     */
+    public function exportPodugovaranje(Request $request, $projectId)
+    {
+        $project = Project::findOrFail($projectId);
+
+        $user = auth()->user();
+        $allowedRoles = [
+            'admin',
+            'superadmin',
+            'Direktor',
+            'Izvršni direktor',
+            'Operativni direktor',
+            'Koordinator projekta',
+            'Rukovodilac radova na gradilištu AG',
+            'Rukovodilac radova na gradilistu AG',
+            'Menadžer gradilišne dokumentacije',
+            'Menadzer gradilisne dokumentacije',
+            'Rukovodilac službe tehničke pripreme',
+            'Rukovodilac sektora za MEP',
+            'Plan i analiza',
+        ];
+        if (!$user || !$user->hasAnyRole($allowedRoles)) {
+            abort(403);
+        }
+
+        $financialsRoles = [
+            'admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor',
+            'Koordinator projekta', 'Plan i analiza',
+        ];
+        $includeFinancials = (bool) $user->hasAnyRole($financialsRoles);
+
+        $planStavke = PlanUgovaranja::where('project_id', $projectId)
+            ->with([
+                'grupaRadova',
+                'vrstaRadova',
+                'pozicijaRadova',
+                'poslovniPartner',
+                'poslednjiUgovorPodizvodjac',
+                'poslednjiUgovorPodizvodjac.partner',
+            ])
+            ->orderBy('sifra_ugovaranja')
+            ->orderBy('id')
+            ->get();
+
+        $rows = [];
+        foreach ($planStavke as $plan) {
+            $grupa = trim((string) (optional($plan->grupaRadova)->sifra ?? '') . ' ' . (string) (optional($plan->grupaRadova)->naziv ?? ''));
+            $vrsta = trim((string) (optional($plan->vrstaRadova)->sifra ?? '') . ' ' . (string) (optional($plan->vrstaRadova)->naziv ?? ''));
+            $pozicija = trim((string) (optional($plan->pozicijaRadova)->sifra ?? '') . ' ' . (string) (optional($plan->pozicijaRadova)->naziv ?? ''));
+            $kategorija = implode(' / ', array_filter([$grupa, $vrsta, $pozicija]));
+            if ($kategorija === '') {
+                $kategorija = (string) ($plan->opis ?? '');
+            }
+
+            $ugovor = $plan->poslednjiUgovorPodizvodjac;
+            $status = $ugovor ? 'Ugovoreno' : 'Nije ugovoreno';
+            $partnerNaziv = optional($ugovor?->partner)->naziv
+                ?? optional($plan->poslovniPartner)->naziv
+                ?? (string) ($plan->kooperant ?? '');
+
+            $vrednost = $ugovor ? (float) ($ugovor->vrednost ?? 0) : null;
+            $valuta = $ugovor ? (string) ($ugovor->valuta ?? '') : '';
+            $datumUgovora = null;
+            if ($ugovor && !empty($ugovor->created_at)) {
+                $datumUgovora = Carbon::parse($ugovor->created_at)->format('d.m.Y');
+            }
+            $pocetakIr = !empty($plan->pocetak_ir) ? Carbon::parse($plan->pocetak_ir)->format('d.m.Y') : '';
+            $krajIr = !empty($plan->kraj_ir) ? Carbon::parse($plan->kraj_ir)->format('d.m.Y') : '';
+
+            $sifra = (string) ($plan->sifra_ugovaranja ?? '');
+            if ($sifra === '') {
+                $sifra = '#' . $plan->id;
+            }
+
+            if ($includeFinancials) {
+                $rows[] = [
+                    $sifra,
+                    $kategorija,
+                    $status,
+                    $partnerNaziv,
+                    $vrednost !== null && $vrednost > 0 ? $vrednost : '',
+                    $valuta,
+                    $datumUgovora ?: '',
+                    $pocetakIr,
+                    $krajIr,
+                ];
+            } else {
+                $rows[] = [
+                    $sifra,
+                    $kategorija,
+                    $status,
+                    $partnerNaziv,
+                    $datumUgovora ?: '',
+                    $pocetakIr,
+                    $krajIr,
+                ];
+            }
+        }
+
+        $filename = 'plan_podugovaranja_' . preg_replace('/[^A-Za-z0-9_-]+/', '_', (string) $project->name) . '_' . date('Ymd_His') . '.xlsx';
+
+        return Excel::download(
+            new PlanPodugovaranjaExport($rows, (string) ($project->name ?? ''), null, $includeFinancials),
+            $filename
+        );
     }
 
     public function upload(Request $request, $projectId)
