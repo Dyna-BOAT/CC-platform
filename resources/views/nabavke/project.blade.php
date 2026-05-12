@@ -256,21 +256,21 @@
                                         </td>
                                         <td>
                                             <div class="d-flex flex-wrap gap-1">
-                                                <button class="btn btn-sm btn-info" type="button" onclick="openInvoiceModal({{ $plan->id }});" title="Dodaj račun">
-                                                    <i class="bi bi-receipt"></i>
+                                                <button class="btn btn-sm btn-info text-white" type="button" onclick="openInvoiceModal({{ $plan->id }});" title="Dodaj račun">
+                                                    <i class="bi bi-receipt"></i> Račun
                                                 </button>
                                                 <button class="btn btn-sm btn-success"
                                                         type="button"
-                                                        title="Odobri"
+                                                        title="Odobri stavku"
                                                         onclick="event.preventDefault(); document.getElementById('approve-plan-{{ $plan->id }}').submit();">
-                                                    <i class="bi bi-check2"></i>
+                                                    <i class="bi bi-check2-circle"></i> Odobri
                                                 </button>
                                                 @if(auth()->user() && auth()->user()->hasAnyRole(['admin', 'superadmin', 'Koordinator projekta']))
                                                     <button class="btn btn-sm btn-danger"
                                                             type="button"
                                                             onclick="event.preventDefault(); if(confirm('Da li ste sigurni da želite obrisati ovu stavku?')) document.getElementById('delete-plan-{{ $plan->id }}').submit();"
-                                                            title="Obriši">
-                                                        <i class="bi bi-trash"></i>
+                                                            title="Obriši stavku">
+                                                        <i class="bi bi-trash"></i> Obriši
                                                     </button>
                                                 @endif
                                             </div>
