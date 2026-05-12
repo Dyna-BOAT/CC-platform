@@ -27,14 +27,22 @@
                         <tr>
                             <th>Firma <input type="text" name="company_name" value="" placehodler="naziv firme" class="form-control" /></th>
                             <th>Uloga
+                                @php
+                                    $contributorRoleOptions = [
+                                        'Investitor',
+                                        'Izvodjac',
+                                        'Glavni izvođač radova',
+                                        'Konsultant',
+                                        'Development Manager',
+                                        'Projektant',
+                                        'Projektant saradnik',
+                                        'Nadzor',
+                                    ];
+                                @endphp
                                 <select class="form-select" name="contributor_role">
-                                    <option value="Investitor">Investitor</option>
-                                    <option value="Izvodjac">Izvodjac</option>
-                                    <option value="Glavni izvođač radova">Glavni izvođač radova</option>
-                                    <option value="Konsultant">Konsultant</option>
-                                    <option value="Development Manager">Development Manager</option>
-                                    <option value="Projektant">Projektant</option>
-                                    <option value="Projektant saradnik">Projektant Saradnik</option>
+                                    @foreach($contributorRoleOptions as $opt)
+                                        <option value="{{ $opt }}">{{ $opt }}</option>
+                                    @endforeach
                                 </select>
                             </th>
                             <th>Pozicija na projektu
@@ -118,7 +126,23 @@
                                         </div>
                                         <div class="mb-2">
                                             <label class="form-label">Uloga</label>
-                                            <input name="contributor_role" class="form-control" value="{{ $plan->contributor_role }}">
+                                            @php
+                                                $editRoleOptions = $contributorRoleOptions ?? [
+                                                    'Investitor','Izvodjac','Glavni izvođač radova','Konsultant',
+                                                    'Development Manager','Projektant','Projektant saradnik','Nadzor',
+                                                ];
+                                                $currentRole = (string) ($plan->contributor_role ?? '');
+                                                $roleInList = in_array($currentRole, $editRoleOptions, true);
+                                            @endphp
+                                            <select name="contributor_role" class="form-select">
+                                                <option value="">-- Izaberi ulogu --</option>
+                                                @foreach($editRoleOptions as $opt)
+                                                    <option value="{{ $opt }}" {{ $currentRole === $opt ? 'selected' : '' }}>{{ $opt }}</option>
+                                                @endforeach
+                                                @if($currentRole !== '' && !$roleInList)
+                                                    <option value="{{ $currentRole }}" selected>{{ $currentRole }} (postojeća)</option>
+                                                @endif
+                                            </select>
                                         </div>
                                         <div class="mb-2">
                                             <label class="form-label">Pozicija</label>
