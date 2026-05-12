@@ -179,7 +179,6 @@
             @if($plans->count() > 0)
                 <form method="POST" action="{{ route('plan_nabavkas.update', $projectId) }}">
                     @csrf
-                    @method('PUT')
                     <input type="hidden" name="verzija" value="{{ $verzija }}">
 
                     <div class="table-responsive">
