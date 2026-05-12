@@ -16,7 +16,13 @@ class PlanNabavkaController extends Controller
 {
     private function canEdit()
     {
-        return auth()->user()->hasAnyRole(['admin', 'superadmin', 'Koordinator projekta']);
+        return auth()->user()->hasAnyRole([
+            'admin',
+            'superadmin',
+            'Koordinator projekta',
+            'Menadžer gradilišne dokumentacije',
+            'Menadzer gradilisne dokumentacije',
+        ]);
     }
 
     private function canImport()
@@ -142,9 +148,13 @@ class PlanNabavkaController extends Controller
             ->values()
             ->all();
 
-        // Partneri za filter i edit selekt (dobavljač/podizvođač)
+        // Partneri za filter i edit selekt.
+        // Ne ograničavamo strogo po `tip` jer neki partneri (npr. DUNEX) mogu biti
+        // upisani kao "investitor", "projektant" ili imati NULL tip, a treba da
+        // budu vidljivi kao mogući dobavljači/podizvođači. Sortiramo prioritetno
+        // dobavljače/podizvođače pa ostale.
         $partners = PoslovniPartner::query()
-            ->whereIn('tip', ['dobavljac', 'podizvodjac'])
+            ->orderByRaw("CASE WHEN tip IN ('dobavljac','podizvodjac') THEN 0 ELSE 1 END")
             ->orderBy('naziv')
             ->get(['id', 'naziv', 'pib', 'tip']);
 

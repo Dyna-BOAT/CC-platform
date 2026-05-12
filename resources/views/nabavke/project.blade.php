@@ -132,7 +132,7 @@
                         <option value="">Svi partneri</option>
                         @foreach(($partners ?? []) as $p)
                             <option value="{{ $p->id }}" {{ (string) request('poslovni_partner_id') === (string) $p->id ? 'selected' : '' }}>
-                                {{ $p->naziv }}@if($p->pib) (PIB {{ $p->pib }})@endif
+                                {{ $p->naziv }}@if($p->pib) (PIB {{ $p->pib }})@endif @if($p->tip) · {{ ucfirst($p->tip) }} @endif
                             </option>
                         @endforeach
                     </select>
@@ -171,8 +171,8 @@
                     @endif
                 </div>
                 <div class="text-muted small">
-                    Editabilna polja: <strong>Status</strong>, <strong>Napomena</strong>, <strong>Dobavljač/Podizvođač</strong>.
-                    Ostala polja možete menjati kroz Excel import nove verzije.
+                    Editabilna polja: <strong>Datum isporuke</strong>, <strong>Datum ugovaranja</strong>, <strong>Status</strong>, <strong>Napomena</strong>, <strong>Dobavljač/Podizvođač</strong>.
+                    Ostala polja (br. predmera, grupa, pozicija, j.m., količina) možete menjati kroz Excel import nove verzije.
                 </div>
             </div>
 
@@ -220,8 +220,18 @@
                                         </td>
                                         <td>{{ $plan->jedinica_mere ?: '-' }}</td>
                                         <td class="text-end">{{ $kolicinaFmt }}</td>
-                                        <td>{{ $plan->datum_isporuke ? \Carbon\Carbon::parse($plan->datum_isporuke)->format('d.m.Y') : '-' }}</td>
-                                        <td>{{ $plan->datum_ugovaranja ? \Carbon\Carbon::parse($plan->datum_ugovaranja)->format('d.m.Y') : '-' }}</td>
+                                        <td>
+                                            <input type="date"
+                                                   name="plans[{{ $plan->id }}][datum_isporuke]"
+                                                   value="{{ $plan->datum_isporuke ? \Carbon\Carbon::parse($plan->datum_isporuke)->format('Y-m-d') : '' }}"
+                                                   class="form-control form-control-sm">
+                                        </td>
+                                        <td>
+                                            <input type="date"
+                                                   name="plans[{{ $plan->id }}][datum_ugovaranja]"
+                                                   value="{{ $plan->datum_ugovaranja ? \Carbon\Carbon::parse($plan->datum_ugovaranja)->format('Y-m-d') : '' }}"
+                                                   class="form-control form-control-sm">
+                                        </td>
                                         <td>
                                             <select name="plans[{{ $plan->id }}][status]" class="form-select form-select-sm">
                                                 <option value="">--</option>
@@ -249,7 +259,7 @@
                                                 <option value="">-- Odaberi --</option>
                                                 @foreach($partners as $partner)
                                                     <option value="{{ $partner->id }}" {{ (int) $plan->poslovni_partner_id === (int) $partner->id ? 'selected' : '' }}>
-                                                        {{ $partner->naziv }}@if($partner->pib) (PIB {{ $partner->pib }})@endif
+                                                        {{ $partner->naziv }}@if($partner->pib) (PIB {{ $partner->pib }})@endif @if($partner->tip) · {{ ucfirst($partner->tip) }} @endif
                                                     </option>
                                                 @endforeach
                                             </select>
@@ -300,7 +310,7 @@
                                         <select name="new[poslovni_partner_id]" class="form-select form-select-sm poslovni-partner-select">
                                             <option value="">-- Odaberi --</option>
                                             @foreach($partners as $partner)
-                                                <option value="{{ $partner->id }}">{{ $partner->naziv }}@if($partner->pib) (PIB {{ $partner->pib }})@endif</option>
+                                                <option value="{{ $partner->id }}">{{ $partner->naziv }}@if($partner->pib) (PIB {{ $partner->pib }})@endif @if($partner->tip) · {{ ucfirst($partner->tip) }} @endif</option>
                                             @endforeach
                                         </select>
                                     </td>
