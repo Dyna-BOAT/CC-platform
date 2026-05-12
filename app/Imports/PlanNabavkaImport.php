@@ -132,16 +132,18 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow
     {
         // die(dd($row));
         Log::debug('PlanNabavkaImport processing row', $row);
-        // Dohvatanje vrednosti iz redova Excel-a
-        $pozicija = $this->getVal($row, ['pozicija_predmera', 'pozicija']);
-        $grupa = $this->getVal($row, ['grupa_radova']);
-        $pozicija = $this->getVal($row, ['pozicija']);
-        $jedinica = $this->getVal($row, ['jedinica_mere']);
-        $kolicina = $this->parseNumber($this->getVal($row, ['kolicina', 'proverene_kolicine']));
+
+        // Dohvatanje vrednosti — podržava i NOVE (br_predmera, pozicija_materijal)
+        // i STARE (pozicija_predmera, pozicija) nazive kolona zbog kompatibilnosti.
+        $brPredmera = $this->getVal($row, ['br_predmera', 'pozicija_predmera', 'br_pred', 'broj_predmera']);
+        $grupa = $this->getVal($row, ['grupa_radova', 'grupa']);
+        $pozicija = $this->getVal($row, ['pozicija_materijal', 'pozicija', 'naziv_materijala', 'materijal']);
+        $jedinica = $this->getVal($row, ['jedinica_mere', 'jm', 'j_m']);
+        $kolicina = $this->parseNumber($this->getVal($row, ['kolicina', 'proverene_kolicine', 'kol']));
         $datumIsporuke = $this->parseDate($this->getVal($row, ['datum_isporuke']));
         $datumUgovaranja = $this->parseDate($this->getVal($row, ['datum_ugovaranja']));
         $status = $this->getVal($row, ['status']);
-        $napomena = $this->getVal($row, ['napomena', 'opis']);
+        $napomena = $this->getVal($row, ['napomena', 'opis', 'napomene']);
 
         // Preskoči potpuno prazne redove (bar jedan ključ mora biti popunjen)
         // if (!$grupa && !$pozicija && !$jedinica && !$kolicina && !$status && !$napomena) {
@@ -150,6 +152,16 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow
 
         $verzijaBr = (int) ($this->extra['verzija_br'] ?? 1);
         $prevVer = (int) ($this->extra['previous_verzija_br'] ?? 0);
+
+        // `pozicija` je NOT NULL u bazi; fallback redosled: pozicija → br_predmera → ''
+        $pozicijaForDb = (string) ($pozicija ?? $brPredmera ?? '');
+
+        // `pozicija_predmera` je integer u bazi — pretvori u broj ako je moguće
+        $brPredmeraForDb = null;
+        if ($brPredmera !== null && $brPredmera !== '') {
+            $digits = preg_replace('/\D/', '', (string) $brPredmera);
+            $brPredmeraForDb = $digits !== '' ? (int) $digits : null;
+        }
 
         $data = [
             'project_id' => $this->projectId,
@@ -161,8 +173,8 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow
             'import_file_google_id' => $this->extra['import_file_google_id'] ?? null,
             'import_date' => $this->extra['import_date'] ?? now(),
             'grupa_radova' => $grupa,
-            'pozicija_predmera' => $pozicija ?? null,
-            'pozicija' => $pozicija,
+            'pozicija_predmera' => $brPredmeraForDb,
+            'pozicija' => $pozicijaForDb,
             'naziv_materijala' => null,
             'opis_materijala' => $napomena,
             'napomena' => $napomena,
@@ -240,19 +252,22 @@ class PlanNabavkaImport implements ToModel, WithHeadingRow
         //     if (isset($data['grupa_radova'])) $key['grupa_radova'] = $data['grupa_radova'];
         // }
 
-        if (empty($data)) {
-            Log::debug('PlanNabavkaImport skipped empty data after schema filter', ['key' => $key, 'row' => $row]);
+        // Preskoči potpuno prazne redove (bez svih ključnih polja)
+        if (
+            empty($grupa) && empty($pozicija) && empty($brPredmera) &&
+            empty($jedinica) && $kolicina === null && empty($napomena)
+        ) {
+            Log::debug('PlanNabavkaImport skipped empty row', ['row' => $row]);
             return null;
         }
 
         try {
-            //code...
             $model = PlanNabavka::create($data);
             Log::info('PlanNabavkaImport upserted', ['id' => $model->id]);
             return $model;
         } catch (\Throwable $th) {
-            dd($th->getMessage());
             Log::error('PlanNabavkaImport failed to upsert', ['error' => $th->getMessage(), 'row' => $row]);
+            throw $th;
         }
     }
 }
