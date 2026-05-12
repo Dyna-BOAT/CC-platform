@@ -68,7 +68,7 @@
                     <!-- Plan ugovaranja - za Admin, Direktor, Izvršni, Operativni, Rukovodioci i Koordinatori -->
                     @if(auth()->user()->hasAnyRole([
                     'admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor',
-                    'Koordinator projekta', 'Rukovodilac radova na gradilistu AG', 'Pravnik', 
+                    'Koordinator projekta', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG', 'Pravnik', 
                     'Rukovodilac službe tehničke pripreme', 'Rukovodilac sektora za MEP', 'Referent tehnicke pripreme']))
                     <a href="{{ route('plan-ugovaranja-projekta', $project) }}" 
                     class="btn btn-outline-dark btn-sm">
@@ -78,7 +78,7 @@
                     </a>
                     @endif
                     @if(auth()->user()->hasAnyRole(['admin','superadmin', 'Izvršni direktor',
-                    'Direktor', 'Koordinator projekta', 'Referent tehnicke pripreme', 'Plan i analiza', 'Menadžer gradilišne dokumentacije']))
+                    'Direktor', 'Koordinator projekta', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG', 'Referent tehnicke pripreme', 'Plan i analiza', 'Menadžer gradilišne dokumentacije']))
                     <a href="{{ route('plan-nabavka.project.show', $project) }}" class="btn btn-outline-dark btn-sm">
                         <small>Plan nabavke</small>
                     </a>
@@ -141,12 +141,12 @@
                     @endif
                     @if(auth()->user()->hasAnyRole([
                     'admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor',
-                    'Koordinator projekta', 'Pravnik',
+                    'Koordinator projekta', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG', 'Pravnik',
                     'Rukovodilac službe tehničke pripreme', 'Rukovodilac sektora za MEP', 'Referent tehnicke pripreme']))
                     <a href="{{ route('plan.podugovaranja.index', $project->id) }}" class="btn btn-outline-dark btn-sm">
                         <small>Ažuriranje podugovaranja</small>
                     </a>
-                    @if(auth()->user()->hasAnyRole(['admin','superadmin','Koordinator projekta']))
+                    @if(auth()->user()->hasAnyRole(['admin','superadmin','Koordinator projekta', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG']))
                     <a href="{{ route('plan.podugovaranja.plan', $project->id) }}" class="btn btn-outline-dark btn-sm">
                         <small>Ažuriraj plan podugovaranja (faze)</small>
                     </a>

@@ -288,6 +288,7 @@ class DinamikaIzvodjenjaController extends Controller
             'planirana_vrednost_radova' => 'nullable|numeric',
             'jedinica_mere' => 'nullable|string|max:50',
             'kolicina' => 'nullable|numeric',
+            'dopunska_ponuda' => 'nullable|boolean',
         ]);
 
         // NOVO PRAVILO: dinamika se ne uparuje automatski na PlanUgovaranja.
@@ -332,6 +333,7 @@ class DinamikaIzvodjenjaController extends Controller
             'planirana_vrednost_radova' => $request->planirana_vrednost_radova,
             'jedinica_mere' => $request->jedinica_mere,
             'kolicina' => $request->kolicina,
+            'dopunska_ponuda' => $request->boolean('dopunska_ponuda'),
             'updated_by' => auth()->id(),
             'odobrena_lista_ponuda_id' => $odobrenaListaPonudaId,
             'is_changed' => true,
@@ -384,6 +386,7 @@ class DinamikaIzvodjenjaController extends Controller
             'planirana_vrednost_radova' => 'nullable|numeric',
             'jedinica_mere' => 'nullable|string|max:50',
             'kolicina' => 'nullable|numeric',
+            'dopunska_ponuda' => 'nullable|boolean',
             'verzija_br' => 'required|integer|min:1'
         ]);
 
@@ -421,6 +424,7 @@ class DinamikaIzvodjenjaController extends Controller
             'planirana_vrednost_radova' => $request->planirana_vrednost_radova,
             'jedinica_mere' => $request->jedinica_mere,
             'kolicina' => $request->kolicina,
+            'dopunska_ponuda' => $request->boolean('dopunska_ponuda'),
             'verzija_br' => $request->verzija_br,
             'status_verzije' => 'draft',
             'tip_verzije' => 'manual',

@@ -615,6 +615,21 @@
                id="{{ $stavka_id }}planirana_vrednost_radova"
                name="planirana_vrednost_radova">
     </div> -->
+
+                                    <div class="col-12">
+                                        <input type="hidden" name="dopunska_ponuda" value="0">
+                                        <div class="form-check">
+                                            <input type="checkbox"
+                                                   class="form-check-input"
+                                                   id="{{ $stavka_id }}dopunska_ponuda"
+                                                   name="dopunska_ponuda"
+                                                   value="1"
+                                                   {{ !empty($stavka->dopunska_ponuda) ? 'checked' : '' }}>
+                                            <label class="form-check-label" for="{{ $stavka_id }}dopunska_ponuda">
+                                                Dopunska ponuda
+                                            </label>
+                                        </div>
+                                    </div>
                                 </div>
 
                             </div>

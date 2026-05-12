@@ -18,23 +18,6 @@ use App\Models\DinamikaPlanLink;
 
 class PlanPodugovaranjaController extends Controller
 {
-    /** Uloge koje ne smeju da pristupe planu podugovaranja (stranica + API). */
-    private static function rukovodilacGradilisteRoles(): array
-    {
-        return [
-            'Rukovodilac radova na gradilištu AG',
-            'Rukovodilac radova na gradilistu AG',
-        ];
-    }
-
-    private function denyIfRukovodilacGradilisteBlockedFromPodugovaranja(): void
-    {
-        $u = auth()->user();
-        if ($u && $u->hasAnyRole(self::rukovodilacGradilisteRoles())) {
-            abort(403, 'Nemate pristup planu podugovaranja.');
-        }
-    }
-
     private function mapUracunatoInvestitorValuesByDinamika(Collection $dinamikaStavke, int $projectId): array
     {
         if ($dinamikaStavke->isEmpty()) {
@@ -103,8 +86,6 @@ class PlanPodugovaranjaController extends Controller
 
     public function planPoFazama(Request $request, $projectId)
     {
-        $this->denyIfRukovodilacGradilisteBlockedFromPodugovaranja();
-
         $project = Project::findOrFail($projectId);
         $prikaziDodeljene = $request->boolean('prikazi_dodeljene', false);
         $currency = $project->ugovorInvestitora()->first()?->valuta ?? null;
@@ -271,8 +252,6 @@ class PlanPodugovaranjaController extends Controller
     }
     public function index(Request $request, $projectId)
     {
-        $this->denyIfRukovodilacGradilisteBlockedFromPodugovaranja();
-
         $project = Project::findOrFail($projectId);
         $planIds = PlanUgovaranja::where(
             'project_id', $projectId)
@@ -363,8 +342,6 @@ class PlanPodugovaranjaController extends Controller
 
     public function upload(Request $request, $projectId)
     {
-        $this->denyIfRukovodilacGradilisteBlockedFromPodugovaranja();
-
         $type = (string) ($request->input('type') ?? '');
         $isAneks = $type === 'anex';
 
@@ -492,8 +469,6 @@ class PlanPodugovaranjaController extends Controller
      */
     public function updateUgovor(Request $request, $projectId, $ugovorId)
     {
-        $this->denyIfRukovodilacGradilisteBlockedFromPodugovaranja();
-
         $project = Project::findOrFail($projectId);
 
         $ugovor = UgovorPodizvodjac::where('id', $ugovorId)
@@ -642,8 +617,6 @@ class PlanPodugovaranjaController extends Controller
 
     public function tag(Request $request, $projectId)
     {
-        $this->denyIfRukovodilacGradilisteBlockedFromPodugovaranja();
-
         $request->validate([
             'document_id' => 'required|string',
             'dinamika_ids' => 'required|array',
@@ -1082,10 +1055,6 @@ class PlanPodugovaranjaController extends Controller
      */
     public function assignDinamikaToPlan(Request $request, $projectId)
     {
-        if ($request->routeIs('plan.podugovaranja.assign-dinamika')) {
-            $this->denyIfRukovodilacGradilisteBlockedFromPodugovaranja();
-        }
-
         $request->validate([
             'plan_id' => 'nullable|integer|exists:plan_ugovaranjas,id',
             'dinamika_ids' => 'required|array|min:1',
@@ -1304,10 +1273,14 @@ class PlanPodugovaranjaController extends Controller
 
     public function setManualPlaniranaVrednost(Request $request, $projectId)
     {
-        $this->denyIfRukovodilacGradilisteBlockedFromPodugovaranja();
-
         $user = auth()->user();
-        if (!$user || !$user->hasAnyRole(['admin', 'superadmin', 'Koordinator projekta'])) {
+        if (!$user || !$user->hasAnyRole([
+            'admin',
+            'superadmin',
+            'Koordinator projekta',
+            'Rukovodilac radova na gradilištu AG',
+            'Rukovodilac radova na gradilistu AG',
+        ])) {
             return response()->json(['error' => 'Nemate dozvolu za ručni unos vrednosti.'], 403);
         }
 

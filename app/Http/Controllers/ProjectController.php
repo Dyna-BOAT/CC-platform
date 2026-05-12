@@ -33,6 +33,15 @@ class ProjectController extends Controller
 {
     private $googleClients = [];
 
+    private const MESECNO_PRACENJE_ROLES = [
+        'Pravnik',
+        'Direktor',
+        'admin',
+        'superadmin',
+        'Rukovodilac radova na gradilištu AG',
+        'Rukovodilac radova na gradilistu AG',
+    ];
+
     public static $folders = [
         'Snag liste',
         '000 Administracija',
@@ -568,7 +577,7 @@ class ProjectController extends Controller
         if (!Auth::check()) {
             abort(403, "Nemate pristup ovom projektu.");
         }
-        if (!auth()->user()?->hasAnyRole(['Pravnik', 'Direktor', 'admin', 'superadmin'])) {
+        if (!auth()->user()?->hasAnyRole(self::MESECNO_PRACENJE_ROLES)) {
             abort(403, "Nemate dozvolu za mesečno praćenje projekta.");
         }
 
@@ -776,7 +785,7 @@ class ProjectController extends Controller
         if (!Auth::check()) {
             abort(403, "Nemate pristup ovom projektu.");
         }
-        if (!auth()->user()?->hasAnyRole(['Pravnik', 'Direktor', 'admin', 'superadmin'])) {
+        if (!auth()->user()?->hasAnyRole(self::MESECNO_PRACENJE_ROLES)) {
             abort(403, "Nemate dozvolu za mesečno praćenje projekta.");
         }
 

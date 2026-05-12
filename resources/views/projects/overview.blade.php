@@ -33,7 +33,7 @@
     <!-- Project Sections -->
     <div class="row g-3">
         <!-- Lična karta -->
-        @if(auth()->user()?->hasAnyRole(['Pravnik', 'Direktor', 'admin', 'superadmin']))
+        @if(auth()->user()?->hasAnyRole(['Pravnik', 'Direktor', 'admin', 'superadmin', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG']))
             <div class="col-md-6 col-lg-4">
                 <div class="card h-100">
                     <div class="card-body">
@@ -75,7 +75,7 @@
         @endif
         
         <!-- Plan ugovaranja -->
-        @if(auth()->user()->hasAnyRole(['admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor', 'Koordinator projekta', 'Rukovodilac radova na gradilistu AG', 'Rukovodilac pravne službe', 'Rukovodilac službe tehničke pripreme']))
+        @if(auth()->user()->hasAnyRole(['admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor', 'Koordinator projekta', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG', 'Rukovodilac pravne službe', 'Rukovodilac službe tehničke pripreme']))
         <div class="col-md-6 col-lg-4">
             <div class="card h-100">
                 <div class="card-body">
@@ -89,7 +89,7 @@
                             Ažuriranje ugovaranja
                         </a>
                     @endif
-                    @if(auth()->user()->hasAnyRole(['admin','superadmin','Koordinator projekta']))
+                    @if(auth()->user()->hasAnyRole(['admin','superadmin','Koordinator projekta', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG']))
                         <a href="{{ route('plan.podugovaranja.plan', $project->id) }}" class="btn btn-outline-primary btn-sm w-100 mt-1">
                             Ažuriranje plana podugovaranja
                         </a>
@@ -128,7 +128,7 @@
         @endif
 
         <!-- Plan nabavke -->
-        @if(auth()->user()->hasAnyRole(['admin','superadmin', 'izvrsni direktor', 'tehnicki direktor', 'direktor', 'Project Manager']))
+        @if(auth()->user()->hasAnyRole(['admin','superadmin', 'izvrsni direktor', 'tehnicki direktor', 'direktor', 'Project Manager', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG']))
         <div class="col-md-6 col-lg-4">
             <div class="card h-100">
                 <div class="card-body">
@@ -142,7 +142,7 @@
         </div>
         @endif
         <!-- Dinamika izvođenja -->
-        @if(auth()->user()->hasAnyRole(['admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor', 'Koordinator projekta', 'Rukovodilac radova na gradilistu AG', 'Rukovodilac pravne službe', 'Rukovodilac službe tehničke pripreme']))
+        @if(auth()->user()->hasAnyRole(['admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor', 'Koordinator projekta', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG', 'Rukovodilac pravne službe', 'Rukovodilac službe tehničke pripreme']))
         <div class="col-md-6 col-lg-4">
             <div class="card h-100">
                 <div class="card-body">

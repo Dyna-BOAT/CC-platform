@@ -19,6 +19,17 @@ class PlanNabavkaController extends Controller
         return auth()->user()->hasAnyRole(['admin', 'superadmin', 'Koordinator projekta']);
     }
 
+    private function canImport()
+    {
+        return auth()->user()->hasAnyRole([
+            'admin',
+            'superadmin',
+            'Koordinator projekta',
+            'Rukovodilac radova na gradilištu AG',
+            'Rukovodilac radova na gradilistu AG',
+        ]);
+    }
+
     private function canView()
     {
         return auth()->check();
@@ -148,7 +159,7 @@ class PlanNabavkaController extends Controller
     public function import(Request $request, Project $project)
     {
         $projectId = (int) $project->id;
-        if (!$this->canEdit()) {
+        if (!$this->canImport()) {
             abort(403, 'Nemate dozvolu za import plana nabavke.');
         }
 
