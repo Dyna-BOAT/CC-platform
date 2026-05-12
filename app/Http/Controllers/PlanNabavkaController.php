@@ -27,6 +27,8 @@ class PlanNabavkaController extends Controller
             'Koordinator projekta',
             'Rukovodilac radova na gradilištu AG',
             'Rukovodilac radova na gradilistu AG',
+            'Menadžer gradilišne dokumentacije',
+            'Menadzer gradilisne dokumentacije',
         ]);
     }
 
