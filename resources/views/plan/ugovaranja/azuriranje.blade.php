@@ -2,46 +2,12 @@
 @include('layouts.navigation')
 
 @section('content')
-@php
-    $u = auth()->user();
-    $isRukovodilacAG = $u && $u->hasAnyRole([
-        'Rukovodilac radova na gradilištu AG',
-        'Rukovodilac radova na gradilistu AG',
-    ]);
-    $hasFullAccess = $u && $u->hasAnyRole([
-        'admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor',
-        'Koordinator projekta', 'Plan i analiza',
-        'Menadžer gradilišne dokumentacije', 'Menadzer gradilisne dokumentacije',
-        'Rukovodilac službe tehničke pripreme', 'Rukovodilac sektora za MEP',
-        'Pravnik',
-    ]);
-    $exportOnlyView = $isRukovodilacAG && !$hasFullAccess;
-@endphp
-
-@if($exportOnlyView)
-<div class="container py-4">
-    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-        <h4 class="mb-0">Ažuriranje ugovaranja — {{ $project->name }}</h4>
-        <a href="{{ route('projects.show', $project->id) }}" class="btn btn-sm btn-secondary">Nazad na projekat</a>
-    </div>
-    <div class="card">
-        <div class="card-body text-center py-5">
-            <h5 class="mb-3">Plan podugovaranja</h5>
-            <p class="text-muted mb-4">Preuzmite Excel sa pregledom <strong>šta je ugovoreno i sa kim</strong> za projekat.</p>
-            <a href="{{ route('plan.podugovaranja.export', $project->id) }}" class="btn btn-success btn-lg">
-                📥 Export plana (Excel)
-            </a>
-        </div>
-    </div>
-</div>
-@else
 <div class="container py-4">
     <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
         <h4 class="mb-0">Ažuriranje ugovaranja — {{ $project->name }}</h4>
         <div class="d-flex gap-2">
             <a href="{{ route('plan.podugovaranja.plan', $project->id) }}" class="btn btn-sm btn-outline-dark">Plan podugovaranja (faze)</a>
             <a href="{{ route('plan.odobrena-ponuda.index', $project->id) }}" class="btn btn-sm btn-outline-primary">Odobrena ponuda i dinamika</a>
-            <a href="{{ route('plan.podugovaranja.export', $project->id) }}" class="btn btn-sm btn-success">📥 Export plana (Excel)</a>
             <a href="{{ route('projects.show', $project->id) }}" class="btn btn-sm btn-secondary">Nazad na projekat</a>
         </div>
     </div>
@@ -601,7 +567,6 @@
         </div>
     </div>
 </div>
-@endif
 
 @push('scripts')
 <script>
@@ -611,11 +576,6 @@ function initAzuUgovaranjaPage(){
     // Autofill ugovor fields from selected plan stavka
     const planSelect = document.getElementById('plan_id');
     const docTypeInput = document.getElementById('doc_type');
-
-    // Ako je stranica u "export-only" režimu, glavna forma ne postoji — preskoči inicijalizaciju.
-    if (!planSelect && !docTypeInput) {
-        return;
-    }
 
     const modeBadge = document.getElementById('modeBadge');
     const selectedPlanBadge = document.getElementById('selectedPlanBadge');
