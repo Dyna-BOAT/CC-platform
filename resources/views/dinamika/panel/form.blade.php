@@ -55,10 +55,10 @@
 
     <div class="col-md-6">
         <label for="{{ $stavka_id }}podpozicija_radova_id" class="form-label">Podpozicija radova</label>
-        <select class="form-select" id="{{ $stavka_id }}podpozicija_radova_id" name="podpozicija_radova_id" readonly>
+        <select class="form-select" id="{{ $stavka_id }}podpozicija_radova_id" name="podpozicija_radova_id">
             <option value="">Izaberi podpoziciju...</option>
             @foreach($podpozicije as $podpozicija)
-                <option value="{{ $podpozicija->id }}">{{ $podpozicija->naziv }}</option>
+                <option value="{{ $podpozicija->id }}">{{ $podpozicija->sifra ? ($podpozicija->sifra . ' - ') : '' }}{{ $podpozicija->naziv }}</option>
             @endforeach
         </select>
     </div>
