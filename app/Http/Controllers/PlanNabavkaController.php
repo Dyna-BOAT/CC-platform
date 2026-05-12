@@ -50,26 +50,48 @@ class PlanNabavkaController extends Controller
 
         $query = PlanNabavka::where('project_id', $projectId)
             ->where('verzija_br', $verzija)
+            ->with(['partner:id,naziv,pib'])
             ->select([
                 'id',
                 'grupa_radova',
                 'pozicija',
+                'pozicija_predmera',
                 'jedinica_mere',
                 'kolicina',
+                'proverene_kolicine',
                 'datum_isporuke',
                 'datum_ugovaranja',
                 'status',
                 'napomena',
+                'opis_materijala',
+                'naziv_materijala',
                 'poslovni_partner_id',
                 'verzija_br',
                 'status_verzije',
                 'copied_from_id',
                 'is_changed',
             ]);
-            // ->with(['partner:id,name']);
-        // ->orderBy('pozicija')
-        // ->paginate(10);
-        // Optional filter: grupa radova (partial match)
+
+        // Free-text pretraga po više polja, uključujući naziv poslovnog partnera
+        if ($request->filled('pretraga')) {
+            $term = trim((string) $request->input('pretraga'));
+            $like = '%' . $term . '%';
+            $query->where(function ($q) use ($like) {
+                $q->where('grupa_radova', 'like', $like)
+                    ->orWhere('pozicija', 'like', $like)
+                    ->orWhere('pozicija_predmera', 'like', $like)
+                    ->orWhere('jedinica_mere', 'like', $like)
+                    ->orWhere('napomena', 'like', $like)
+                    ->orWhere('opis_materijala', 'like', $like)
+                    ->orWhere('naziv_materijala', 'like', $like)
+                    ->orWhereHas('partner', function ($pq) use ($like) {
+                        $pq->where('naziv', 'like', $like)
+                            ->orWhere('pib', 'like', $like);
+                    });
+            });
+        }
+
+        // Backward compatibility: stari `grupa` filter (ako neko ima sačuvan link)
         if ($request->filled('grupa')) {
             $query->where('grupa_radova', 'like', '%' . $request->input('grupa') . '%');
         }
@@ -81,16 +103,21 @@ class PlanNabavkaController extends Controller
             $query->whereDate('datum_isporuke', '<=', $request->input('datum_isporuke_do'));
         }
 
-
-        // Optional filter: status (exact match)
         if ($request->filled('status')) {
             $query->where('status', $request->input('status'));
         }
 
+        if ($request->filled('poslovni_partner_id')) {
+            $query->where('poslovni_partner_id', (int) $request->input('poslovni_partner_id'));
+        }
+
         $plans = $query
             ->orderBy('pozicija')
-            ->paginate(10)
-            ->appends($request->only(['grupa', 'status']));
+            ->paginate(20)
+            ->appends($request->only([
+                'verzija', 'pretraga', 'grupa', 'status',
+                'datum_isporuke_od', 'datum_isporuke_do', 'poslovni_partner_id',
+            ]));
 
         $isDraft = PlanNabavka::where('project_id', $projectId)
             ->where('verzija_br', $verzija)
@@ -101,7 +128,25 @@ class PlanNabavkaController extends Controller
             ->select('import_date', 'import_file_name', 'import_file_google_id')
             ->first();
 
-        return view('nabavke.project', compact('plans', 'project', 'projectId', 'versions', 'latestVersion', 'verzija', 'isDraft', 'versionInfo'));
+        // Lista distinktivnih statusa iz baze za dropdown filter
+        $statusOptions = PlanNabavka::where('project_id', $projectId)
+            ->whereNotNull('status')
+            ->where('status', '<>', '')
+            ->pluck('status')
+            ->unique()
+            ->values()
+            ->all();
+
+        // Partneri za filter i edit selekt (dobavljač/podizvođač)
+        $partners = PoslovniPartner::query()
+            ->whereIn('tip', ['dobavljac', 'podizvodjac'])
+            ->orderBy('naziv')
+            ->get(['id', 'naziv', 'pib', 'tip']);
+
+        return view('nabavke.project', compact(
+            'plans', 'project', 'projectId', 'versions', 'latestVersion',
+            'verzija', 'isDraft', 'versionInfo', 'statusOptions', 'partners'
+        ));
     }
 
     /**
