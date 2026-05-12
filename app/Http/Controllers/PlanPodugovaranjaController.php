@@ -1280,6 +1280,8 @@ class PlanPodugovaranjaController extends Controller
             'Koordinator projekta',
             'Rukovodilac radova na gradilištu AG',
             'Rukovodilac radova na gradilistu AG',
+            'Menadžer gradilišne dokumentacije',
+            'Menadzer gradilisne dokumentacije',
         ])) {
             return response()->json(['error' => 'Nemate dozvolu za ručni unos vrednosti.'], 403);
         }

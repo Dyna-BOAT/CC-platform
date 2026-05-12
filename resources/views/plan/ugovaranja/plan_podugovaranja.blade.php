@@ -3,7 +3,13 @@
 
 @section('content')
 @php
-    $canManualValue = auth()->check() && auth()->user()->hasAnyRole(['admin', 'superadmin', 'Koordinator projekta']);
+    $canManualValue = auth()->check() && auth()->user()->hasAnyRole([
+        'admin',
+        'superadmin',
+        'Koordinator projekta',
+        'Menadžer gradilišne dokumentacije',
+        'Menadzer gradilisne dokumentacije',
+    ]);
     $currency = $currency ?? null;
 @endphp
 <div class="container-fluid py-3">

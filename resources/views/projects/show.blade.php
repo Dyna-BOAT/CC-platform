@@ -8,7 +8,7 @@
         data-bs-target="#alarmModalDokument">
         Dodaj dokument
     </button>
-    @if(auth()->user()->hasAnyRole(['admin','superadmin','Koordinator projekta', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG']))
+    @if(auth()->user()->hasAnyRole(['admin','superadmin','Koordinator projekta', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG', 'Menadžer gradilišne dokumentacije', 'Menadzer gradilisne dokumentacije']))
     <a href="{{ route('plan.podugovaranja.index', $project->id) }}" class="btn btn-sm btn-info ms-2 col-md-3" style="float:left">
         Ažuriranje ugovaranja
     </a>

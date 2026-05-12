@@ -75,7 +75,7 @@
         @endif
         
         <!-- Plan ugovaranja -->
-        @if(auth()->user()->hasAnyRole(['admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor', 'Koordinator projekta', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG', 'Rukovodilac pravne službe', 'Rukovodilac službe tehničke pripreme']))
+        @if(auth()->user()->hasAnyRole(['admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor', 'Koordinator projekta', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG', 'Menadžer gradilišne dokumentacije', 'Menadzer gradilisne dokumentacije', 'Rukovodilac pravne službe', 'Rukovodilac službe tehničke pripreme']))
         <div class="col-md-6 col-lg-4">
             <div class="card h-100">
                 <div class="card-body">
@@ -84,12 +84,12 @@
                     <a href="{{ route('plan-ugovaranja-projekta', $project) }}" class="btn btn-outline-dark btn-sm w-100">
                         Otvori
                     </a>
-                    @if(auth()->user()->hasAnyRole(['admin','superadmin', 'izvrsni direktor', 'tehnicki direktor', 'direktor', 'Project Manager', 'Rukovodilac pravne službe']))
+                    @if(auth()->user()->hasAnyRole(['admin','superadmin', 'izvrsni direktor', 'tehnicki direktor', 'direktor', 'Project Manager', 'Rukovodilac pravne službe', 'Menadžer gradilišne dokumentacije', 'Menadzer gradilisne dokumentacije']))
                         <a href="{{ route('plan.podugovaranja.index', $project->id) }}" class="btn btn-warning btn-outline-dark btn-sm w-100" style="float:left">
                             Ažuriranje ugovaranja
                         </a>
                     @endif
-                    @if(auth()->user()->hasAnyRole(['admin','superadmin','Koordinator projekta', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG']))
+                    @if(auth()->user()->hasAnyRole(['admin','superadmin','Koordinator projekta', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG', 'Menadžer gradilišne dokumentacije', 'Menadzer gradilisne dokumentacije']))
                         <a href="{{ route('plan.podugovaranja.plan', $project->id) }}" class="btn btn-outline-primary btn-sm w-100 mt-1">
                             Ažuriranje plana podugovaranja
                         </a>
