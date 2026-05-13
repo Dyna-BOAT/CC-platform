@@ -64,6 +64,86 @@
             <form method="POST" action="{{ route('projects.communication.mail.send', $project) }}" enctype="multipart/form-data">
                 @csrf
 
+                @if(!empty($dopunskaPonudaMode))
+                    <div class="alert alert-warning border-warning d-flex align-items-start gap-2 mb-3">
+                        <i class="bi bi-stars fs-4"></i>
+                        <div class="flex-grow-1">
+                            <div class="fw-semibold">Slanje ponude investitoru — Dopunski radovi</div>
+                            <div class="small text-muted">
+                                Niže možeš da označiš jednu ili više stavki dinamike izvođenja (sa flag-om „Dopunska ponuda"). Sve označene stavke biće vezane za ovaj email i evidentirane kao ponuda investitoru.
+                            </div>
+                        </div>
+                    </div>
+                    <input type="hidden" name="dopunska_ponuda" value="1">
+
+                    <div class="card border-warning mb-3">
+                        <div class="card-header bg-warning-subtle py-2">
+                            <strong>Dopunske stavke dinamike za vezivanje uz ponudu</strong>
+                            <span class="text-muted small">— označi (može više)</span>
+                        </div>
+                        <div class="card-body p-2">
+                            @php
+                                $preselected = collect($preselectedDinamikaIds ?? [])->map(fn($v) => (int) $v)->all();
+                                $oldDinamikaIds = collect((array) old('dinamika_ids', $preselected))->map(fn($v) => (int) $v)->all();
+                            @endphp
+                            @if(($dopunskaPonudaStavke ?? collect())->isEmpty())
+                                <div class="text-muted small p-3">
+                                    Na ovom projektu trenutno nema stavki dinamike sa oznakom „Dopunska ponuda".
+                                    Najpre ih označi kroz <a href="{{ route('dinamika.manage', ['project' => $project->id, 'verzija' => 1]) }}">Dinamiku izvođenja</a>.
+                                </div>
+                            @else
+                                <div style="max-height: 260px; overflow:auto;">
+                                    <table class="table table-sm table-bordered align-middle mb-0">
+                                        <thead class="table-light">
+                                            <tr>
+                                                <th style="width:36px;">
+                                                    <input type="checkbox" id="js-dinamika-all" class="form-check-input">
+                                                </th>
+                                                <th style="width:80px;">#</th>
+                                                <th>Kategorije / Opis</th>
+                                                <th style="width:90px;">Verzija</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach($dopunskaPonudaStavke as $din)
+                                                @php
+                                                    $isChecked = in_array((int) $din->id, $oldDinamikaIds, true);
+                                                    $kat = trim(implode(' / ', array_filter([
+                                                        $din->grupaRadova ? ($din->grupaRadova->sifra . ' ' . $din->grupaRadova->naziv) : null,
+                                                        $din->vrstaRadova ? ($din->vrstaRadova->sifra . ' ' . $din->vrstaRadova->naziv) : null,
+                                                        $din->pozicijaRadova ? ($din->pozicijaRadova->sifra . ' ' . \Illuminate\Support\Str::limit($din->pozicijaRadova->naziv, 60)) : null,
+                                                    ])));
+                                                @endphp
+                                                <tr>
+                                                    <td>
+                                                        <input type="checkbox" class="form-check-input js-dinamika-row"
+                                                               name="dinamika_ids[]"
+                                                               value="{{ $din->id }}"
+                                                               {{ $isChecked ? 'checked' : '' }}>
+                                                    </td>
+                                                    <td class="small text-muted">#{{ $din->id }}</td>
+                                                    <td class="small">
+                                                        @if($kat !== '')
+                                                            <div class="fw-semibold">{{ $kat }}</div>
+                                                        @endif
+                                                        @if(trim((string) $din->opis_radova) !== '')
+                                                            <div class="text-muted">{{ \Illuminate\Support\Str::limit($din->opis_radova, 180) }}</div>
+                                                        @endif
+                                                        @if($kat === '' && trim((string) $din->opis_radova) === '')
+                                                            <span class="text-muted">—</span>
+                                                        @endif
+                                                    </td>
+                                                    <td class="small">v{{ (int) $din->verzija_br }}</td>
+                                                </tr>
+                                            @endforeach
+                                        </tbody>
+                                    </table>
+                                </div>
+                            @endif
+                        </div>
+                    </div>
+                @endif
+
                 <div class="row g-3">
                     <div class="col-12">
                         <label class="form-label fw-semibold">Primaoci (iz matrice komunikacije)</label>
@@ -679,6 +759,21 @@ document.addEventListener('DOMContentLoaded', function(){
             if (typedIdEl) typedIdEl.value = this.dataset.id || '';
         });
     });
+
+    // Dopunska ponuda – „označi sve" za listu dinamike
+    const dinAll = document.getElementById('js-dinamika-all');
+    const dinRows = document.querySelectorAll('.js-dinamika-row');
+    if (dinAll && dinRows.length) {
+        const refreshAll = () => {
+            const allChecked = Array.from(dinRows).every(cb => cb.checked);
+            dinAll.checked = allChecked;
+        };
+        dinAll.addEventListener('change', function () {
+            dinRows.forEach(cb => { cb.checked = dinAll.checked; });
+        });
+        dinRows.forEach(cb => cb.addEventListener('change', refreshAll));
+        refreshAll();
+    }
 });
 </script>
 @endpush

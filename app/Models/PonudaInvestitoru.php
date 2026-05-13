@@ -80,6 +80,16 @@ class PonudaInvestitoru extends Model
         return $this->belongsTo(DinamikaIzvodjenja::class, 'dinamika_izvodjenja_id');
     }
 
+    public function dinamikeStavke()
+    {
+        return $this->belongsToMany(
+            DinamikaIzvodjenja::class,
+            'ponuda_investitoru_dinamika',
+            'ponuda_investitoru_id',
+            'dinamika_izvodjenja_id'
+        )->withTimestamps();
+    }
+
     public function sentBy()
     {
         return $this->belongsTo(User::class, 'sent_by_user_id');

@@ -369,7 +369,34 @@ class ProjectCommunicationController extends Controller
         $mailPrefillBody = '';
         $mailPrefillFromDinamika = false;
 
-        if ($request->filled('dinamika_id')) {
+        // Dopunska ponuda mod — slanje ponude investitoru za dopunske radove ide
+        // preko Komunikacije (mail). Učitavamo sve stavke dinamike na projektu koje
+        // su označene kao "dopunska_ponuda" i nudimo ih kao checkbox listu za vezivanje.
+        $dopunskaPonudaMode = (bool) $request->boolean('dopunska_ponuda');
+        $dopunskaPonudaStavke = collect();
+        $preselectedDinamikaIds = [];
+
+        if ($dopunskaPonudaMode) {
+            $preselectedDinamikaIds = collect((array) $request->query('dinamika_ids', []))
+                ->map(fn ($v) => (int) $v)
+                ->filter(fn ($v) => $v > 0)
+                ->unique()
+                ->values()
+                ->all();
+
+            $dopunskaPonudaStavke = DinamikaIzvodjenja::query()
+                ->where('project_id', $project->id)
+                ->where('dopunska_ponuda', true)
+                ->with(['grupaRadova:id,sifra,naziv', 'vrstaRadova:id,sifra,naziv', 'pozicijaRadova:id,sifra,naziv'])
+                ->orderByDesc('verzija_br')
+                ->orderByDesc('id')
+                ->get();
+
+            $pref = $this->dopunskaPonudaPrefillForMail($project, $dopunskaPonudaStavke, $preselectedDinamikaIds);
+            $mailPrefillSubject = $pref['subject'];
+            $mailPrefillBody = $pref['body'];
+            $mailPrefillFromDinamika = true;
+        } elseif ($request->filled('dinamika_id')) {
             $dinId = (int) $request->query('dinamika_id');
             if ($dinId > 0) {
                 $din = DinamikaIzvodjenja::query()
@@ -400,8 +427,62 @@ class ProjectCommunicationController extends Controller
             'td',
             'mailPrefillSubject',
             'mailPrefillBody',
-            'mailPrefillFromDinamika'
+            'mailPrefillFromDinamika',
+            'dopunskaPonudaMode',
+            'dopunskaPonudaStavke',
+            'preselectedDinamikaIds'
         ));
+    }
+
+    /**
+     * Prefill subject/body za "Dopunska ponuda" mod – slanje ponude Investitoru preko Komunikacije.
+     *
+     * @return array{subject: string, body: string}
+     */
+    private function dopunskaPonudaPrefillForMail(Project $project, \Illuminate\Support\Collection $stavke, array $preselectedIds): array
+    {
+        $selected = $stavke->whereIn('id', $preselectedIds);
+        if ($selected->isEmpty()) {
+            $selected = $stavke; // fallback – ako ništa nije preselektovano, koristimo sve dopunske
+        }
+
+        $subject = 'Ponuda za dopunske radove — '.$project->name;
+        if (Str::length($subject) > 180) {
+            $subject = Str::limit($subject, 177, '…');
+        }
+
+        $lines = [
+            'Poštovani,',
+            '',
+            'U prilogu Vam šaljemo ponudu za dopunske radove na projektu „'.$project->name.'”.',
+            '',
+            'Dopunski radovi (stavke iz dinamike izvođenja):',
+        ];
+
+        foreach ($selected as $din) {
+            $kategorije = trim(implode(' / ', array_filter([
+                $din->grupaRadova ? ($din->grupaRadova->sifra.' '.$din->grupaRadova->naziv) : null,
+                $din->vrstaRadova ? ($din->vrstaRadova->sifra.' '.$din->vrstaRadova->naziv) : null,
+                $din->pozicijaRadova ? ($din->pozicijaRadova->sifra.' '.Str::limit($din->pozicijaRadova->naziv, 80)) : null,
+            ])));
+            $opis = trim((string) ($din->opis_radova ?? ''));
+            $opisShort = $opis !== '' ? Str::limit($opis, 160) : ($kategorije !== '' ? $kategorije : ('Stavka #'.$din->id));
+
+            $lines[] = '• #'.$din->id.' (v'.((int) $din->verzija_br).'): '.$opisShort;
+            if ($kategorije !== '' && $opis !== '') {
+                $lines[] = '   ['.$kategorije.']';
+            }
+        }
+
+        $lines[] = '';
+        $lines[] = 'Molimo Vas za saglasnost / povratnu informaciju u najkraćem mogućem roku.';
+        $lines[] = '';
+        $lines[] = 'S poštovanjem,';
+
+        return [
+            'subject' => $subject,
+            'body' => implode("\n", $lines),
+        ];
     }
 
     /**
@@ -662,6 +743,9 @@ class ProjectCommunicationController extends Controller
             'log_td' => 'nullable|boolean',
             'attachments' => 'nullable',
             'attachments.*' => 'file|max:20480',
+            'dopunska_ponuda' => 'nullable|boolean',
+            'dinamika_ids' => 'nullable|array',
+            'dinamika_ids.*' => 'integer|exists:dinamika_izvodjenjas,id',
         ]);
 
         $logTargets = [
@@ -861,6 +945,66 @@ class ProjectCommunicationController extends Controller
                 }
             } catch (\Throwable $e) {
                 $errors[] = "{$p->email}: " . $e->getMessage();
+            }
+        }
+
+        // Snimi "ponuda investitoru" zapis ako je obeleženo da je ovo dopunska ponuda,
+        // tako da imamo evidenciju u istoj tabeli kao za pojedinačne dopunske ponude.
+        if ($sent > 0 && (bool) ($data['dopunska_ponuda'] ?? false)) {
+            try {
+                $dinamikaIds = collect($data['dinamika_ids'] ?? [])
+                    ->map(fn ($v) => (int) $v)
+                    ->filter(fn ($v) => $v > 0)
+                    ->unique()
+                    ->values();
+
+                // Validiraj da sve odabrane stavke pripadaju projektu.
+                if ($dinamikaIds->isNotEmpty()) {
+                    $dinamikaIds = \App\Models\DinamikaIzvodjenja::query()
+                        ->where('project_id', $project->id)
+                        ->whereIn('id', $dinamikaIds->all())
+                        ->pluck('id');
+                }
+
+                // Investitor sa projekta (preko UgovorInvestitor), ako postoji.
+                $investitorId = null;
+                try {
+                    $ug = \App\Models\UgovorInvestitor::where('project_id', $project->id)
+                        ->orderByDesc('id')
+                        ->first();
+                    if ($ug) {
+                        $investitorId = $ug->poslovni_partner_id ?? null;
+                    }
+                } catch (\Throwable $e) {
+                    // ignore — kolone možda ne postoje u nekim okruženjima
+                }
+
+                $toEmailFirst = optional($toRecipients->first())->email;
+                $ccEmails = implode(', ', $ccRecipients->pluck('email')->filter()->unique()->values()->all());
+
+                $ponuda = \App\Models\PonudaInvestitoru::create([
+                    'project_id'             => $project->id,
+                    'investitor_partner_id'  => $investitorId,
+                    'dinamika_izvodjenja_id' => $dinamikaIds->first(),
+                    'naslov'                 => Str::limit($data['subject'], 250, ''),
+                    'predmet'                => Str::limit(strip_tags($bodyFinal), 5000, ''),
+                    'dopunska_ponuda'        => true,
+                    'status'                 => 'poslata',
+                    'datum_slanja'           => now(),
+                    'email_to'               => $toEmailFirst,
+                    'email_cc'               => $ccEmails !== '' ? $ccEmails : null,
+                    'email_subject'          => $data['subject'],
+                    'email_body'             => $bodyFinal,
+                    'sent_by_user_id'        => $sender->id,
+                ]);
+
+                if ($dinamikaIds->isNotEmpty()) {
+                    $ponuda->dinamikeStavke()->sync($dinamikaIds->all());
+                }
+            } catch (\Throwable $e) {
+                \Log::warning('Komunikacija – snimanje "PonudaInvestitoru" nije uspelo: '.$e->getMessage(), [
+                    'project_id' => $project->id,
+                ]);
             }
         }
 

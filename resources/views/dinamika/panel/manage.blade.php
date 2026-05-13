@@ -423,9 +423,9 @@
                                     ]);
                                 @endphp
                                 @if(!empty($stavka->dopunska_ponuda) && $canSendPonudaInv)
-                                    <a href="{{ route('ponude-investitoru.create', $project->id) }}?dinamika_id={{ $stavka->id }}"
+                                    <a href="{{ route('projects.communication.mail', $project) }}?dopunska_ponuda=1&dinamika_ids%5B%5D={{ $stavka->id }}"
                                        class="btn btn-sm btn-warning btn-outline-dark"
-                                       title="Pošalji ponudu investitoru za ove dopunske radove">
+                                       title="Pošalji ponudu investitoru za dopunske radove preko Komunikacije (mail)">
                                         <i class="bi bi-send"></i> Ponuda investitoru
                                     </a>
                                 @endif
