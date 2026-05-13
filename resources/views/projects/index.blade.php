@@ -142,6 +142,15 @@
                     @endif
                     @if(auth()->user()->hasAnyRole([
                     'admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor',
+                    'Koordinator projekta',
+                    'Rukovodilac službe tehničke pripreme', 'Rukovodilac sluzbe tehnicke pripreme',
+                    'Plan i analiza']))
+                    <a href="{{ route('ponude-investitoru.index', $project->id) }}" class="btn btn-warning btn-outline-dark btn-sm">
+                        <small>📤 Ponude investitoru (dopunski radovi)</small>
+                    </a>
+                    @endif
+                    @if(auth()->user()->hasAnyRole([
+                    'admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor',
                     'Koordinator projekta', 'Rukovodilac radova na gradilistu AG', 'Rukovodilac radova na gradilištu AG',
                     'Menadžer gradilišne dokumentacije', 'Menadzer gradilisne dokumentacije', 'Pravnik',
                     'Rukovodilac službe tehničke pripreme', 'Rukovodilac sektora za MEP', 'Referent tehnicke pripreme']))

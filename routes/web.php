@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\PlanPodugovaranjaController;
+use App\Http\Controllers\PonudaInvestitoruController;
 use App\Http\Controllers\Admin\KategorijeController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
@@ -392,6 +393,13 @@ Route::middleware('auth')->group(function () {
     Route::post('projects/{project}/azuriranje-odobrene-ponude/delete-empty-plan', [PlanPodugovaranjaController::class, 'deleteEmptyGroupedPlan'])->name('plan.odobrena-ponuda.delete-empty-plan');
     Route::post('projects/{project}/azuriranje-odobrene-ponude/upload', [PlanPodugovaranjaController::class, 'uploadOdobrenaPonuda'])->name('plan.odobrena-ponuda.upload');
     Route::post('projects/{project}/azuriranje-odobrene-ponude/update-links', [PlanPodugovaranjaController::class, 'updateOdobrenaPonudaLinks'])->name('plan.odobrena-ponuda.update-links');
+
+    // Ponude investitoru — dopunski radovi
+    Route::get('projects/{project}/ponude-investitoru', [PonudaInvestitoruController::class, 'index'])->name('ponude-investitoru.index');
+    Route::get('projects/{project}/ponude-investitoru/create', [PonudaInvestitoruController::class, 'create'])->name('ponude-investitoru.create');
+    Route::post('projects/{project}/ponude-investitoru', [PonudaInvestitoruController::class, 'store'])->name('ponude-investitoru.store');
+    Route::post('ponude-investitoru/{ponuda}/status', [PonudaInvestitoruController::class, 'updateStatus'])->name('ponude-investitoru.status');
+    Route::delete('ponude-investitoru/{ponuda}', [PonudaInvestitoruController::class, 'destroy'])->name('ponude-investitoru.destroy');
 
     Route::get('/lista-projekata', [ProjectController::class, 'index'])->name('projects.index');
 
