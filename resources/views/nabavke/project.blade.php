@@ -654,14 +654,10 @@ document.addEventListener('DOMContentLoaded', function () {
             el.value = formatPlainToLocalized(el.value, 2);
         });
     });
-    // Pre slanja, pretvori sve "1.234,56" -> "1234.56" da backend dobije čist broj
-    document.querySelectorAll('form').forEach(function (form) {
-        form.addEventListener('submit', function () {
-            form.querySelectorAll('.localized-number').forEach(i => {
-                i.value = parseLocalizedToPlain(i.value);
-            });
-        });
-    });
+    // Polje šaljemo SERVERU u "1.234,56" formatu — backend (PlanNabavkaController)
+    // sam detektuje format i normalizuje, pa ovde NIŠTA ne diramo pre submita.
+    // (Ranije smo ovde radili parseLocalizedToPlain pa je server duplo normalizovao i
+    //  brisao decimalnu tačku — to je dovodilo do dodatnih nula u količini.)
 
     // Toggle red za novu stavku
     const toggleBtn = document.getElementById('toggleNewPlanRow');

@@ -43,6 +43,121 @@ class PlanNabavkaController extends Controller
         return auth()->check();
     }
 
+    /**
+     * Vrati samo ona polja koja je korisnik STVARNO izmenio u odnosu na trenutnu vrednost u bazi.
+     * Tako `$plan->save()` ne dira ostale kolone čak i ako format prikaza varira (npr. lokalizovani brojevi).
+     *
+     * @param  \App\Models\PlanNabavka $plan
+     * @param  array $fields  Sirovi `plans[id][...]` ulaz iz forme.
+     * @return array<string, mixed>  Mapa kolona koje se menjaju (može biti prazna).
+     */
+    private function diffPlanFields($plan, array $fields): array
+    {
+        $candidates = [
+            'grupa_radova'        => 'string',
+            'pozicija'            => 'string',
+            'pozicija_predmera'   => 'string',
+            'jedinica_mere'       => 'string',
+            'proverene_kolicine'  => 'numeric',
+            'datum_isporuke'      => 'date',
+            'datum_ugovaranja'    => 'date',
+            'status'              => 'string',
+            'napomena'            => 'string',
+            'opis_materijala'     => 'string',
+            'poslovni_partner_id' => 'int',
+        ];
+
+        $changes = [];
+        foreach ($candidates as $field => $type) {
+            if (!array_key_exists($field, $fields)) {
+                continue;
+            }
+            $raw = $fields[$field];
+            $new = $this->coerceFieldValue($raw, $type);
+            $cur = $this->coerceFieldValue($plan->{$field}, $type);
+
+            if ($this->fieldsEqual($new, $cur, $type)) {
+                continue;
+            }
+            $changes[$field] = $new;
+        }
+
+        return $changes;
+    }
+
+    private function coerceFieldValue($value, string $type)
+    {
+        if ($value === null) return null;
+        if (is_string($value)) {
+            $value = trim($value);
+            if ($value === '') return null;
+        }
+
+        switch ($type) {
+            case 'numeric':
+                $normalized = $this->parseLocalizedNumber($value);
+                return $normalized === null ? null : (float) $normalized;
+            case 'int':
+                return is_numeric($value) ? (int) $value : null;
+            case 'date':
+                if ($value instanceof \DateTimeInterface) {
+                    return $value->format('Y-m-d');
+                }
+                try {
+                    return \Carbon\Carbon::parse((string) $value)->format('Y-m-d');
+                } catch (\Throwable $e) {
+                    return null;
+                }
+            case 'string':
+            default:
+                return (string) $value;
+        }
+    }
+
+    private function fieldsEqual($a, $b, string $type): bool
+    {
+        if ($a === null && $b === null) return true;
+        if ($a === null || $b === null) return false;
+
+        if ($type === 'numeric') {
+            return abs((float) $a - (float) $b) < 0.005; // tolerancija ispod jedne stotinke
+        }
+        return (string) $a === (string) $b;
+    }
+
+    /**
+     * Detektuj format brojnog stringa i vrati plain numeric string ("1234.56").
+     * Podržava:
+     *   - "1.234,56" (EU/SR – tačka hiljaditeljska, zarez decimalni)
+     *   - "1234,56"  (samo zarez kao decimalni)
+     *   - "1234.56"  (plain – tačka decimalna)  ← NE diramo
+     *   - "1234"     (ceo broj)                 ← NE diramo
+     * Vraća null za prazno/nečitljivo.
+     */
+    private function parseLocalizedNumber($value): ?string
+    {
+        if ($value === null) return null;
+        if (is_int($value) || is_float($value)) return (string) $value;
+        if (!is_string($value)) return null;
+
+        $v = trim($value);
+        if ($v === '') return null;
+
+        // Skini non-breaking razmake i obične razmake
+        $v = str_replace(["\xc2\xa0", ' '], '', $v);
+
+        // Već plain ("1234" ili "1234.56") — vrati kako jeste
+        if (preg_match('/^-?\d+(\.\d+)?$/', $v)) {
+            return is_numeric($v) ? $v : null;
+        }
+
+        // Inače tretiraj kao EU format: tačka = hiljaditeljska, zarez = decimalna
+        $v = str_replace('.', '', $v);
+        $v = str_replace(',', '.', $v);
+
+        return is_numeric($v) ? $v : null;
+    }
+
     public function showByProject(Request $request, Project $project)
     {
         $projectId = (int) $project->id;
@@ -338,14 +453,9 @@ class PlanNabavkaController extends Controller
             'poslovni_partner_id'  => 'nullable|integer|exists:poslovni_partners,id',
         ]);
 
-        // Normalize localized number strings (e.g. "1.234,56" -> "1234.56")
-        if (!empty($data['proverene_kolicine']) && is_string($data['proverene_kolicine'])) {
-            $v = $data['proverene_kolicine'];
-            $v = str_replace("\xc2\xa0", '', $v); // non-breaking space
-            $v = str_replace(' ', '', $v);
-            $v = str_replace('.', '', $v);
-            $v = str_replace(',', '.', $v);
-            $data['proverene_kolicine'] = is_numeric($v) ? $v : null;
+        // Normalize localized number strings (e.g. "1.234,56" -> "1234.56", a "1234.56" ne diraj)
+        if (array_key_exists('proverene_kolicine', $data)) {
+            $data['proverene_kolicine'] = $this->parseLocalizedNumber($data['proverene_kolicine']);
         }
 
         // `pozicija` je NOT NULL u bazi — ne dozvoli prazno upisivanje
@@ -419,38 +529,18 @@ class PlanNabavkaController extends Controller
                 ->first();
             if (!$plan) continue;
 
-            if (array_key_exists('proverene_kolicine', $fields) && is_string($fields['proverene_kolicine'])) {
-                $v = $fields['proverene_kolicine'];
-                $v = str_replace("\xc2\xa0", '', $v);
-                $v = str_replace(' ', '', $v);
-                $v = str_replace('.', '', $v);
-                $v = str_replace(',', '.', $v);
-                $fields['proverene_kolicine'] = $v !== '' && is_numeric($v) ? $v : null;
-            }
+            $changed = $this->diffPlanFields($plan, $fields);
 
-            // `pozicija` je NOT NULL u bazi, koristi postojeću ili pozicija_predmera kao fallback
-            $novaPozicija = $fields['pozicija'] ?? $plan->pozicija;
-            if ($novaPozicija === null || $novaPozicija === '') {
-                $novaPozicija = $fields['pozicija_predmera'] ?? $plan->pozicija_predmera ?? '';
-            }
+            if (!empty($changed)) {
+                // `pozicija` je NOT NULL u bazi — ako je korisnik obrisao, popuni iz pozicija_predmera
+                if (array_key_exists('pozicija', $changed) && ($changed['pozicija'] === null || $changed['pozicija'] === '')) {
+                    $changed['pozicija'] = (string) ($fields['pozicija_predmera'] ?? $plan->pozicija_predmera ?? $plan->pozicija ?? '');
+                }
 
-            $plan->fill([
-                'grupa_radova' => $fields['grupa_radova'] ?? $plan->grupa_radova,
-                'pozicija' => (string) $novaPozicija,
-                'pozicija_predmera' => $fields['pozicija_predmera'] ?? $plan->pozicija_predmera,
-                'jedinica_mere' => $fields['jedinica_mere'] ?? $plan->jedinica_mere,
-                'proverene_kolicine' => $fields['proverene_kolicine'] ?? $plan->proverene_kolicine,
-                'datum_isporuke' => $fields['datum_isporuke'] ?? $plan->datum_isporuke,
-                'datum_ugovaranja' => $fields['datum_ugovaranja'] ?? $plan->datum_ugovaranja,
-                'status' => $fields['status'] ?? $plan->status,
-                'napomena' => $fields['napomena'] ?? $plan->napomena,
-                'opis_materijala' => $fields['opis_materijala'] ?? $plan->opis_materijala,
-                'poslovni_partner_id' => $fields['poslovni_partner_id'] ?? $plan->poslovni_partner_id,
-            ]);
+                $changed['updated_by'] = auth()->id();
+                $changed['is_changed'] = true;
 
-            if ($plan->isDirty()) {
-                $plan->updated_by = auth()->id();
-                $plan->is_changed = true;
+                $plan->fill($changed);
                 $plan->save();
             }
         }
@@ -460,13 +550,8 @@ class PlanNabavkaController extends Controller
         if (!empty($new)) {
             $hasAny = collect($new)->filter(fn($v) => $v !== null && $v !== '')->isNotEmpty();
             if ($hasAny) {
-                if (!empty($new['proverene_kolicine']) && is_string($new['proverene_kolicine'])) {
-                    $v = $new['proverene_kolicine'];
-                    $v = str_replace("\xc2\xa0", '', $v);
-                    $v = str_replace(' ', '', $v);
-                    $v = str_replace('.', '', $v);
-                    $v = str_replace(',', '.', $v);
-                    $new['proverene_kolicine'] = $v !== '' && is_numeric($v) ? $v : null;
+                if (array_key_exists('proverene_kolicine', $new)) {
+                    $new['proverene_kolicine'] = $this->parseLocalizedNumber($new['proverene_kolicine']);
                 }
 
                 // `pozicija` je NOT NULL u bazi; ako korisnik nije uneo, popuni iz pozicija_predmera (ili prazan string).
