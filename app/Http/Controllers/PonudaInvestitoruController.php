@@ -16,16 +16,22 @@ use Illuminate\Support\Facades\Storage;
 
 class PonudaInvestitoruController extends Controller
 {
+    /**
+     * Kreiranje/slanje nove ponude investitoru.
+     * Po dogovoru: samo Referent tehničke pripreme (plus admin/superadmin) može da šalje.
+     */
     private const SEND_ROLES = [
-        'admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor',
-        'Koordinator projekta',
-        'Rukovodilac službe tehničke pripreme', 'Rukovodilac sluzbe tehnicke pripreme',
-        'Plan i analiza',
+        'admin', 'superadmin',
+        'Referent tehnicke pripreme', 'Referent tehničke pripreme',
     ];
 
+    /**
+     * Menjanje statusa (odobrena / odbijena / vraćena) i brisanje.
+     */
     private const STATUS_ROLES = [
         'admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor',
         'Koordinator projekta', 'Plan i analiza',
+        'Project Manager',
     ];
 
     private function denyUnless(array $roles): void
@@ -53,7 +59,11 @@ class PonudaInvestitoruController extends Controller
 
     public function index(Project $project)
     {
-        $this->denyUnless(self::SEND_ROLES);
+        // Lista je vidljiva svima koji su prijavljeni (svi članovi projekta).
+        // Kreiranje i menjanje statusa imaju posebne uloge.
+        if (!auth()->check()) {
+            abort(403);
+        }
 
         $ponude = PonudaInvestitoru::where('project_id', $project->id)
             ->with(['investitor:id,naziv,pib,email', 'grupaRadova:id,sifra,naziv', 'sentBy:id,name', 'statusChangedBy:id,name'])
@@ -66,7 +76,12 @@ class PonudaInvestitoruController extends Controller
             'odbijena' => PonudaInvestitoru::where('project_id', $project->id)->where('status', 'odbijena')->count(),
         ];
 
-        return view('ponude_investitoru.index', compact('project', 'ponude', 'summary'));
+        $user = auth()->user();
+        $canSend   = $user && $user->hasAnyRole(self::SEND_ROLES);
+        $canStatus = $user && $user->hasAnyRole(self::STATUS_ROLES);
+        $canDelete = $user && $user->hasAnyRole(['admin', 'superadmin', 'Koordinator projekta']);
+
+        return view('ponude_investitoru.index', compact('project', 'ponude', 'summary', 'canSend', 'canStatus', 'canDelete'));
     }
 
     public function create(Project $project)
@@ -74,15 +89,27 @@ class PonudaInvestitoruController extends Controller
         $this->denyUnless(self::SEND_ROLES);
 
         $defaultInvestitor = $this->defaultInvestitor($project);
-        $investitori = PoslovniPartner::orderBy('naziv')
-            ->where(function ($q) {
-                $q->where('tip', 'investitor')->orWhereNull('tip');
-            })
-            ->get(['id', 'naziv', 'pib', 'email', 'tip']);
-
         $grupeRadova = GrupaRadova::orderBy('sifra')->get(['id', 'sifra', 'naziv']);
 
-        return view('ponude_investitoru.create', compact('project', 'defaultInvestitor', 'investitori', 'grupeRadova'));
+        // Kontakti iz Matrice komunikacije za projekat — koriste se za izbor To/CC.
+        $kontakti = \App\Models\CommunicationPlan::where('project_id', $project->id)
+            ->where(function ($q) {
+                $q->whereNull('inactive')->orWhere('inactive', false);
+            })
+            ->whereNotNull('email')
+            ->where('email', '!=', '')
+            ->orderBy('contributor_role')
+            ->orderBy('name')
+            ->get(['id', 'company_name', 'contributor_role', 'position', 'name', 'email']);
+
+        // Sve jedinstvene uloge koje već postoje u matrici (za filter po ulozi)
+        $uloge = $kontakti->pluck('contributor_role')
+            ->filter(fn ($v) => !empty($v))
+            ->unique()
+            ->sort()
+            ->values();
+
+        return view('ponude_investitoru.create', compact('project', 'defaultInvestitor', 'grupeRadova', 'kontakti', 'uloge'));
     }
 
     public function store(Request $request, Project $project)
@@ -99,7 +126,8 @@ class PonudaInvestitoruController extends Controller
             'valuta'                => 'nullable|string|max:10',
             'rok_vazenja'           => 'nullable|date',
             'email_to'              => 'required|email',
-            'email_cc'              => 'nullable|string|max:1000',
+            'email_cc'              => 'nullable|array',
+            'email_cc.*'            => 'nullable|email',
             'email_subject'         => 'required|string|max:255',
             'email_body'            => 'required|string',
             'google_drive_link'     => 'nullable|string|max:2000',
@@ -131,7 +159,11 @@ class PonudaInvestitoruController extends Controller
 
         $ccList = [];
         if (!empty($data['email_cc'])) {
-            $ccList = preg_split('/[,;\s]+/', $data['email_cc'], -1, PREG_SPLIT_NO_EMPTY) ?: [];
+            $ccList = collect($data['email_cc'])
+                ->filter()
+                ->unique()
+                ->values()
+                ->all();
         }
 
         $ponuda = PonudaInvestitoru::create([

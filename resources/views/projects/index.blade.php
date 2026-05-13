@@ -140,15 +140,12 @@
                         <small>📋 Lista upita za ponudu</small>
                     </a>
                     @endif
-                    @if(auth()->user()->hasAnyRole([
-                    'admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor',
-                    'Koordinator projekta',
-                    'Rukovodilac službe tehničke pripreme', 'Rukovodilac sluzbe tehnicke pripreme',
-                    'Plan i analiza']))
+                    {{-- Lista poslatih ponuda investitoru — vidljiva svim prijavljenim korisnicima --}}
+                    @auth
                     <a href="{{ route('ponude-investitoru.index', $project->id) }}" class="btn btn-warning btn-outline-dark btn-sm">
                         <small>📤 Ponude investitoru (dopunski radovi)</small>
                     </a>
-                    @endif
+                    @endauth
                     @if(auth()->user()->hasAnyRole([
                     'admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor',
                     'Koordinator projekta', 'Rukovodilac radova na gradilistu AG', 'Rukovodilac radova na gradilištu AG',

@@ -11,9 +11,11 @@
             </div>
         </div>
         <div class="d-flex gap-2 flex-wrap">
-            <a href="{{ route('ponude-investitoru.create', $project->id) }}" class="btn btn-warning btn-outline-dark btn-sm">
-                <i class="bi bi-plus-lg"></i> Nova ponuda
-            </a>
+            @if(!empty($canSend))
+                <a href="{{ route('ponude-investitoru.create', $project->id) }}" class="btn btn-warning btn-outline-dark btn-sm">
+                    <i class="bi bi-plus-lg"></i> Nova ponuda
+                </a>
+            @endif
             <a href="{{ route('projects.index') }}" class="btn btn-secondary btn-sm">Nazad na listu projekata</a>
         </div>
     </div>
@@ -137,8 +139,9 @@
                                     @endif
                                 </td>
                                 <td>
+                                    @if(!empty($canStatus) || !empty($canDelete))
                                     <div class="d-flex flex-wrap gap-1">
-                                        @if($p->status !== 'odobrena')
+                                        @if(!empty($canStatus) && $p->status !== 'odobrena')
                                             <form action="{{ route('ponude-investitoru.status', $p->id) }}" method="POST" class="d-inline">
                                                 @csrf
                                                 <input type="hidden" name="status" value="odobrena">
@@ -147,7 +150,7 @@
                                                 </button>
                                             </form>
                                         @endif
-                                        @if($p->status !== 'odbijena')
+                                        @if(!empty($canStatus) && $p->status !== 'odbijena')
                                             <form action="{{ route('ponude-investitoru.status', $p->id) }}" method="POST" class="d-inline">
                                                 @csrf
                                                 <input type="hidden" name="status" value="odbijena">
@@ -156,7 +159,7 @@
                                                 </button>
                                             </form>
                                         @endif
-                                        @if($p->status !== 'poslata')
+                                        @if(!empty($canStatus) && $p->status !== 'poslata')
                                             <form action="{{ route('ponude-investitoru.status', $p->id) }}" method="POST" class="d-inline">
                                                 @csrf
                                                 <input type="hidden" name="status" value="poslata">
@@ -165,7 +168,7 @@
                                                 </button>
                                             </form>
                                         @endif
-                                        @if(auth()->user() && auth()->user()->hasAnyRole(['admin', 'superadmin', 'Koordinator projekta']))
+                                        @if(!empty($canDelete))
                                             <form action="{{ route('ponude-investitoru.destroy', $p->id) }}" method="POST" class="d-inline">
                                                 @csrf
                                                 @method('DELETE')
@@ -175,6 +178,9 @@
                                             </form>
                                         @endif
                                     </div>
+                                    @else
+                                        <span class="text-muted small">—</span>
+                                    @endif
                                 </td>
                             </tr>
                         @empty

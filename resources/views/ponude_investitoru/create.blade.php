@@ -26,25 +26,20 @@
         <div class="card-body">
             <div class="row g-3">
                 <div class="col-md-6">
-                    <label class="form-label">Investitor (poslovni partner)</label>
-                    <select name="investitor_partner_id" id="investitor_partner_id" class="form-select select2-partner">
-                        <option value="">— Bez veze sa partnerom —</option>
-                        @php $defaultInvestitorId = $defaultInvestitor ? (int) $defaultInvestitor->id : null; @endphp
-                        @foreach($investitori as $p)
-                            @php
-                                $isSelected = ($defaultInvestitorId !== null && (int) $p->id === $defaultInvestitorId);
-                                $pibPart = $p->pib ? ' (PIB ' . $p->pib . ')' : '';
-                                $tipPart = $p->tip ? ' · ' . ucfirst($p->tip) : '';
-                            @endphp
-                            <option value="{{ $p->id }}"
-                                    data-email="{{ $p->email }}"
-                                    data-naziv="{{ $p->naziv }}"
-                                    {{ $isSelected ? 'selected' : '' }}>
-                                {{ $p->naziv }}{{ $pibPart }}{{ $tipPart }}
-                            </option>
-                        @endforeach
-                    </select>
-                    <div class="form-text">Default: investitor sa ugovora projekta (ako postoji).</div>
+                    <label class="form-label">Investitor</label>
+                    <input type="hidden" name="investitor_partner_id" value="{{ $defaultInvestitor->id ?? '' }}">
+                    <div class="border rounded bg-light p-2">
+                        @if($defaultInvestitor)
+                            <div class="fw-semibold">{{ $defaultInvestitor->naziv }}</div>
+                            <div class="text-muted small">
+                                @if($defaultInvestitor->pib) PIB {{ $defaultInvestitor->pib }} @endif
+                                @if($defaultInvestitor->email) · {{ $defaultInvestitor->email }} @endif
+                            </div>
+                        @else
+                            <span class="text-muted">Investitor nije vezan kroz ugovor investitora za ovaj projekat.</span>
+                        @endif
+                    </div>
+                    <div class="form-text">Investitor se ovde ne menja; kontakt za slanje bira se iz matrice komunikacije.</div>
                 </div>
                 <div class="col-md-6">
                     <label class="form-label">Grupa radova</label>
@@ -93,13 +88,45 @@
             <h6 class="text-uppercase text-muted mb-3">📨 Slanje emaila</h6>
 
             <div class="row g-3">
-                <div class="col-md-8">
-                    <label class="form-label">Primalac (email) <span class="text-danger">*</span></label>
-                    <input type="email" name="email_to" id="email_to" value="{{ old('email_to', $defaultInvestitor->email ?? '') }}" class="form-control" required>
-                </div>
                 <div class="col-md-4">
-                    <label class="form-label">CC (više email-ova razdvoji zarezom)</label>
-                    <input type="text" name="email_cc" value="{{ old('email_cc') }}" class="form-control" placeholder="copija@example.com, druga@example.com">
+                    <label class="form-label">Filter po ulozi iz matrice</label>
+                    <select id="roleFilter" class="form-select">
+                        <option value="">Sve uloge</option>
+                        @foreach($uloge as $uloga)
+                            <option value="{{ $uloga }}">{{ $uloga }}</option>
+                        @endforeach
+                    </select>
+                    <div class="form-text">Filtrira To i CC liste po ulozi iz matrice komunikacije.</div>
+                </div>
+                <div class="col-md-8">
+                    <label class="form-label">Primalac - To <span class="text-danger">*</span></label>
+                    <select name="email_to" id="email_to" class="form-select contact-email-select" required>
+                        <option value="">— Izaberite kontakt iz matrice komunikacije —</option>
+                        @foreach($kontakti as $k)
+                            <option value="{{ $k->email }}"
+                                    data-role="{{ $k->contributor_role }}"
+                                    data-name="{{ $k->name }}"
+                                    data-position="{{ $k->position }}"
+                                    data-company="{{ $k->company_name }}">
+                                {{ $k->email }} — {{ $k->name ?: 'bez imena' }} @if($k->contributor_role) · {{ $k->contributor_role }} @endif
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="col-12">
+                    <label class="form-label">CC iz matrice komunikacije</label>
+                    <select name="email_cc[]" id="email_cc" class="form-select contact-email-select" multiple>
+                        @foreach($kontakti as $k)
+                            <option value="{{ $k->email }}"
+                                    data-role="{{ $k->contributor_role }}"
+                                    data-name="{{ $k->name }}"
+                                    data-position="{{ $k->position }}"
+                                    data-company="{{ $k->company_name }}">
+                                {{ $k->email }} — {{ $k->name ?: 'bez imena' }} @if($k->contributor_role) · {{ $k->contributor_role }} @endif
+                            </option>
+                        @endforeach
+                    </select>
+                    <div class="form-text">Možeš izabrati više CC kontakata.</div>
                 </div>
 
                 <div class="col-12">
@@ -145,25 +172,64 @@
 @push('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-    // Auto-popuni email kada se promeni partner
-    const partnerSelect = document.getElementById('investitor_partner_id');
-    const emailInput = document.getElementById('email_to');
-    if (partnerSelect && emailInput) {
-        partnerSelect.addEventListener('change', function () {
-            const opt = this.options[this.selectedIndex];
-            const email = opt ? opt.getAttribute('data-email') : '';
-            if (email && !emailInput.value) {
-                emailInput.value = email;
+    if (window.jQuery && typeof jQuery().select2 === 'function') {
+        function contactTemplate(option) {
+            if (!option || !option.id) return option.text || '';
+            const el = option.element;
+            const email = option.id || '';
+            const role = el ? (el.getAttribute('data-role') || '') : '';
+            const name = el ? (el.getAttribute('data-name') || '') : '';
+            const position = el ? (el.getAttribute('data-position') || '') : '';
+            const company = el ? (el.getAttribute('data-company') || '') : '';
+
+            const safe = (s) => String(s || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+
+            return jQuery(
+                '<div class="contact-option">' +
+                    '<div><strong>' + safe(email) + '</strong></div>' +
+                    '<div class="small text-muted">' +
+                        [name, position, role, company].filter(Boolean).map(safe).join(' · ') +
+                    '</div>' +
+                '</div>'
+            );
+        }
+
+        jQuery('.contact-email-select').select2({
+            width: '100%',
+            placeholder: '— Izaberite iz matrice komunikacije —',
+            allowClear: true,
+            theme: 'bootstrap-5',
+            templateResult: contactTemplate,
+            templateSelection: function (option) {
+                if (!option || !option.id) return option.text || '';
+                const role = option.element ? (option.element.getAttribute('data-role') || '') : '';
+                return option.id + (role ? ' · ' + role : '');
             }
         });
     }
 
-    if (window.jQuery && typeof jQuery().select2 === 'function') {
-        jQuery('.select2-partner').select2({
-            width: '100%',
-            placeholder: '— Izaberi —',
-            allowClear: true,
-            theme: 'bootstrap-5'
+    const roleFilter = document.getElementById('roleFilter');
+    if (roleFilter && window.jQuery) {
+        roleFilter.addEventListener('change', function () {
+            const selectedRole = this.value || '';
+            jQuery('.contact-email-select').each(function () {
+                const $select = jQuery(this);
+                $select.find('option').each(function () {
+                    if (!this.value) return;
+                    const role = this.getAttribute('data-role') || '';
+                    const visible = !selectedRole || role === selectedRole;
+                    this.disabled = !visible;
+                    this.hidden = !visible;
+                    if (!visible && this.selected) {
+                        this.selected = false;
+                    }
+                });
+                $select.trigger('change.select2');
+            });
         });
     }
 });
