@@ -185,18 +185,17 @@
                         <table class="table table-sm table-bordered table-hover align-middle mb-0">
                             <thead class="table-light">
                                 <tr>
-                                    <th style="min-width: 130px;">Br. predmera</th>
-                                    <th style="min-width: 180px;">Grupa radova</th>
-                                    <th style="min-width: 260px;">Pozicija / Materijal</th>
-                                    <th style="min-width: 90px;">J.M.</th>
-                                    <th style="min-width: 130px;" class="text-end">Količina</th>
+                                    <th style="min-width: 110px;">Br. predmera</th>
+                                    <th style="min-width: 160px;">Grupa radova</th>
+                                    <th style="min-width: 240px;">Pozicija / Materijal</th>
+                                    <th style="min-width: 80px;">J.M.</th>
+                                    <th style="min-width: 110px;" class="text-end">Količina</th>
                                     <th>Isporuka</th>
                                     <th>Ugovaranje</th>
-                                    <th style="min-width: 160px;">Status</th>
-                                    <th style="min-width: 220px;">Napomena</th>
-                                    <th style="min-width: 240px;">Dobavljač / Podizvođač</th>
-                                    <th style="min-width: 160px;">Izmenio</th>
-                                    <th style="min-width: 220px;">Akcije</th>
+                                    <th style="min-width: 150px;">Status</th>
+                                    <th style="min-width: 200px;">Napomena</th>
+                                    <th style="min-width: 220px;">Dobavljač / Podizvođač</th>
+                                    <th style="min-width: 140px;">Izmenio</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -306,19 +305,21 @@
                                                 <span class="text-muted small">—</span>
                                             @endif
                                         </td>
-                                        <td>
-                                            <div class="d-flex flex-wrap gap-1">
-                                                <button class="btn btn-sm btn-info text-white" type="button" onclick="openInvoiceModal({{ $plan->id }});" title="Dodaj račun">
+                                    </tr>
+                                    <tr class="plan-actions-row">
+                                        <td colspan="11" class="py-1 bg-light border-bottom">
+                                            <div class="d-flex flex-wrap gap-1 justify-content-end">
+                                                <button class="btn btn-sm btn-outline-info" type="button" onclick="openInvoiceModal({{ $plan->id }});" title="Dodaj račun">
                                                     <i class="bi bi-receipt"></i> Račun
                                                 </button>
-                                                <button class="btn btn-sm btn-success"
+                                                <button class="btn btn-sm btn-outline-success"
                                                         type="button"
                                                         title="Odobri stavku"
                                                         onclick="event.preventDefault(); document.getElementById('approve-plan-{{ $plan->id }}').submit();">
                                                     <i class="bi bi-check2-circle"></i> Odobri
                                                 </button>
                                                 @if(auth()->user() && auth()->user()->hasAnyRole(['admin', 'superadmin', 'Koordinator projekta']))
-                                                    <button class="btn btn-sm btn-danger"
+                                                    <button class="btn btn-sm btn-outline-danger"
                                                             type="button"
                                                             onclick="event.preventDefault(); if(confirm('Da li ste sigurni da želite obrisati ovu stavku?')) document.getElementById('delete-plan-{{ $plan->id }}').submit();"
                                                             title="Obriši stavku">
@@ -359,7 +360,6 @@
                                             @endforeach
                                         </select>
                                     </td>
-                                    <td class="text-muted small">—</td>
                                     <td class="text-muted small">Sačuvaj dugmetom ispod</td>
                                 </tr>
                             </tbody>
@@ -457,6 +457,19 @@
     .table .form-control-sm,
     .table .form-select-sm {
         font-size: 0.85rem;
+    }
+    /* Akcije u uskoj traci ispod podataka stavke */
+    .table tr.plan-actions-row > td {
+        border-top: 0;
+        background-color: #fafafa;
+    }
+    .table tr.plan-actions-row + tr > td {
+        border-top: 2px solid #dee2e6;
+    }
+    .table tr.plan-actions-row .btn {
+        padding-top: 0.1rem;
+        padding-bottom: 0.1rem;
+        font-size: 0.78rem;
     }
 </style>
 
