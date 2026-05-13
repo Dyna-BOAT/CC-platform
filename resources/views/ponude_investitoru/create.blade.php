@@ -41,7 +41,7 @@
                     </div>
                     <div class="form-text">Investitor se ovde ne menja; kontakt za slanje bira se iz matrice komunikacije.</div>
                 </div>
-                <div class="col-md-3">
+                <div class="col-md-2">
                     <label class="form-label">Grupa radova</label>
                     <select name="grupa_radova_id" id="grupa_radova_id" class="form-select">
                         <option value="">— Nije izabrano —</option>
@@ -52,12 +52,17 @@
                         @endforeach
                     </select>
                 </div>
-                <div class="col-md-3">
+                <div class="col-md-2">
                     <label class="form-label">Vrsta radova</label>
                     <select name="vrsta_radova_id" id="vrsta_radova_id" class="form-select" disabled>
                         <option value="">— Prvo izaberi grupu radova —</option>
                     </select>
-                    <div class="form-text">Puni se kad izabereš grupu radova.</div>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Pozicija radova</label>
+                    <select name="pozicija_radova_id" id="pozicija_radova_id" class="form-select" disabled>
+                        <option value="">— Prvo izaberi vrstu radova —</option>
+                    </select>
                 </div>
 
                 <div class="col-md-8">
@@ -221,20 +226,30 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    // Kaskadno punjenje "Vrsta radova" kad se izabere "Grupa radova"
+    // Kaskadno punjenje: Grupa → Vrsta → Pozicija
     const grupaSelect = document.getElementById('grupa_radova_id');
     const vrstaSelect = document.getElementById('vrsta_radova_id');
+    const pozicijaSelect = document.getElementById('pozicija_radova_id');
     const oldVrstaId = @json((string) old('vrsta_radova_id', ''));
+    const oldPozicijaId = @json((string) old('pozicija_radova_id', ''));
 
-    function loadVrste(grupaId, preselectId) {
+    function resetPozicija() {
+        if (!pozicijaSelect) return;
+        pozicijaSelect.innerHTML = '<option value="">— Prvo izaberi vrstu radova —</option>';
+        pozicijaSelect.disabled = true;
+    }
+
+    function loadVrste(grupaId, preselectVrstaId, preselectPozicijaId) {
         if (!vrstaSelect) return;
         if (!grupaId) {
             vrstaSelect.innerHTML = '<option value="">— Prvo izaberi grupu radova —</option>';
             vrstaSelect.disabled = true;
+            resetPozicija();
             return;
         }
         vrstaSelect.disabled = true;
         vrstaSelect.innerHTML = '<option value="">Učitavam...</option>';
+        resetPozicija();
 
         fetch('/ajax/vrste-radova/' + encodeURIComponent(grupaId), {
             headers: { 'Accept': 'application/json' },
@@ -245,11 +260,14 @@ document.addEventListener('DOMContentLoaded', function () {
             const opts = ['<option value="">— Izaberi vrstu radova —</option>'];
             (items || []).forEach(function (v) {
                 const label = ((v.sifra || '') + ' ' + (v.naziv || '')).trim();
-                const sel = (preselectId && String(v.id) === String(preselectId)) ? ' selected' : '';
+                const sel = (preselectVrstaId && String(v.id) === String(preselectVrstaId)) ? ' selected' : '';
                 opts.push('<option value="' + v.id + '"' + sel + '>' + label + '</option>');
             });
             vrstaSelect.innerHTML = opts.join('');
             vrstaSelect.disabled = false;
+            if (preselectVrstaId && vrstaSelect.value) {
+                loadPozicije(vrstaSelect.value, preselectPozicijaId);
+            }
         })
         .catch(function () {
             vrstaSelect.innerHTML = '<option value="">— Greška pri učitavanju —</option>';
@@ -257,13 +275,49 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
+    function loadPozicije(vrstaId, preselectId) {
+        if (!pozicijaSelect) return;
+        if (!vrstaId) {
+            resetPozicija();
+            return;
+        }
+        pozicijaSelect.disabled = true;
+        pozicijaSelect.innerHTML = '<option value="">Učitavam...</option>';
+
+        fetch('/ajax/pozicije-radova/' + encodeURIComponent(vrstaId), {
+            headers: { 'Accept': 'application/json' },
+            credentials: 'same-origin'
+        })
+        .then(r => r.ok ? r.json() : [])
+        .then(items => {
+            const opts = ['<option value="">— Izaberi poziciju radova —</option>'];
+            (items || []).forEach(function (p) {
+                const label = ((p.sifra || '') + ' ' + (p.naziv || '')).trim();
+                const sel = (preselectId && String(p.id) === String(preselectId)) ? ' selected' : '';
+                opts.push('<option value="' + p.id + '"' + sel + '>' + label + '</option>');
+            });
+            pozicijaSelect.innerHTML = opts.join('');
+            pozicijaSelect.disabled = false;
+        })
+        .catch(function () {
+            pozicijaSelect.innerHTML = '<option value="">— Greška pri učitavanju —</option>';
+            pozicijaSelect.disabled = false;
+        });
+    }
+
     if (grupaSelect) {
         grupaSelect.addEventListener('change', function () {
-            loadVrste(this.value, null);
+            loadVrste(this.value, null, null);
         });
         if (grupaSelect.value) {
-            loadVrste(grupaSelect.value, oldVrstaId);
+            loadVrste(grupaSelect.value, oldVrstaId, oldPozicijaId);
         }
+    }
+
+    if (vrstaSelect) {
+        vrstaSelect.addEventListener('change', function () {
+            loadPozicije(this.value, null);
+        });
     }
 
     const roleFilter = document.getElementById('roleFilter');

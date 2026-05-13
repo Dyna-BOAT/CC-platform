@@ -70,6 +70,7 @@ class PonudaInvestitoruController extends Controller
                 'investitor:id,naziv,pib,email',
                 'grupaRadova:id,sifra,naziv',
                 'vrstaRadova:id,sifra,naziv,grupa_radova_id',
+                'pozicijaRadova:id,sifra,naziv,vrsta_radova_id',
                 'sentBy:id,name',
                 'statusChangedBy:id,name',
             ])
@@ -126,6 +127,7 @@ class PonudaInvestitoruController extends Controller
             'investitor_partner_id' => 'nullable|integer|exists:poslovni_partners,id',
             'grupa_radova_id'       => 'nullable|integer|exists:grupa_radovas,id',
             'vrsta_radova_id'       => 'nullable|integer|exists:vrsta_radovas,id',
+            'pozicija_radova_id'    => 'nullable|integer|exists:pozicija_radovas,id',
             'naslov'                => 'required|string|max:255',
             'predmet'               => 'nullable|string',
             'napomene'              => 'nullable|string',
@@ -178,6 +180,7 @@ class PonudaInvestitoruController extends Controller
             'investitor_partner_id' => $data['investitor_partner_id'] ?? null,
             'grupa_radova_id'       => $data['grupa_radova_id'] ?? null,
             'vrsta_radova_id'       => $data['vrsta_radova_id'] ?? null,
+            'pozicija_radova_id'    => $data['pozicija_radova_id'] ?? null,
             'naslov'                => $data['naslov'],
             'predmet'               => $data['predmet'] ?? null,
             'napomene'              => $data['napomene'] ?? null,

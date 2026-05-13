@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Kategorije\GrupaRadova;
+use App\Models\Kategorije\PozicijaRadova;
 use App\Models\Kategorije\VrstaRadova;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -18,6 +19,7 @@ class PonudaInvestitoru extends Model
         'investitor_partner_id',
         'grupa_radova_id',
         'vrsta_radova_id',
+        'pozicija_radova_id',
         'naslov',
         'predmet',
         'napomene',
@@ -63,6 +65,11 @@ class PonudaInvestitoru extends Model
     public function vrstaRadova()
     {
         return $this->belongsTo(VrstaRadova::class, 'vrsta_radova_id');
+    }
+
+    public function pozicijaRadova()
+    {
+        return $this->belongsTo(PozicijaRadova::class, 'pozicija_radova_id');
     }
 
     public function sentBy()
