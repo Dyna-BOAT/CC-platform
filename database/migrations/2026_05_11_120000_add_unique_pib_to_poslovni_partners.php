@@ -13,12 +13,24 @@ return new class extends Migration {
             $table->string('pib')->nullable()->change();
         });
 
-        // 2) Prazne stringove pretvori u NULL (da MySQL ne tretira "" kao duplikate).
-        DB::table('poslovni_partners')->where('pib', '')->update(['pib' => null]);
+        // 2) Trim i normalizuj placeholdere ("", "-", "/", "n/a", "N/A", samo whitespace)
+        //    u NULL da MySQL ne tretira te „prazne" vrednosti kao duplikate.
+        DB::statement("UPDATE poslovni_partners SET pib = TRIM(pib) WHERE pib IS NOT NULL");
+        DB::table('poslovni_partners')
+            ->whereNotNull('pib')
+            ->where(function ($q) {
+                $q->where('pib', '')
+                    ->orWhere('pib', '-')
+                    ->orWhere('pib', '/')
+                    ->orWhere('pib', 'n/a')
+                    ->orWhere('pib', 'N/A')
+                    ->orWhereRaw('pib REGEXP "^[[:space:]]*$"');
+            })
+            ->update(['pib' => null]);
 
-        // 3) Detektuj eventualne duplikate i jasno prekini ako ih ima
-        //    (korisnik treba da ih ručno reši pre nego što ide unique constraint).
-        $duplicates = DB::table('poslovni_partners')
+        // 3) Detektuj prave duplikate i ako ih ima — javi tačne ID-eve i nazive,
+        //    pa zaustavi migraciju (korisnik mora ručno da reši šta zadržava).
+        $duplicatePibs = DB::table('poslovni_partners')
             ->select('pib', DB::raw('COUNT(*) as cnt'))
             ->whereNotNull('pib')
             ->groupBy('pib')
@@ -26,11 +38,22 @@ return new class extends Migration {
             ->pluck('pib')
             ->all();
 
-        if (!empty($duplicates)) {
+        if (!empty($duplicatePibs)) {
+            $rows = DB::table('poslovni_partners')
+                ->whereIn('pib', $duplicatePibs)
+                ->orderBy('pib')
+                ->orderBy('id')
+                ->get(['id', 'naziv', 'pib']);
+
+            $grouped = $rows->groupBy('pib')->map(function ($items, $pib) {
+                $list = $items->map(fn ($r) => "    - id={$r->id}, naziv=\"{$r->naziv}\"")->implode("\n");
+                return "  PIB {$pib}:\n{$list}";
+            })->implode("\n");
+
             throw new \RuntimeException(
-                'Ne mogu da dodam UNIQUE indeks na poslovni_partners.pib jer postoje duplikati: '
-                . implode(', ', $duplicates)
-                . '. Obriši ili ispravi duplikate, pa pokreni migraciju ponovo.'
+                "Ne mogu da dodam UNIQUE indeks na poslovni_partners.pib jer postoje duplikati.\n"
+                . "Za svaku grupu zadrži samo jedan zapis sa tačnim PIB-om, a kod ostalih PIB obriši "
+                . "(ili spoji partnere). Lista duplikata:\n" . $grouped
             );
         }
 
