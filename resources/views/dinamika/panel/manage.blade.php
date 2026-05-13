@@ -284,6 +284,13 @@
                                         $stavka->podpozicijaRadova ? ($stavka->podpozicijaRadova->sifra . ' ' . $stavka->podpozicijaRadova->naziv) : (!empty($stavka->podpozicija_radova_id) ? ('#' . $stavka->podpozicija_radova_id) : null),
                                     ]));
                                 @endphp
+                                @if(!empty($stavka->dopunska_ponuda))
+                                    <div class="mb-1">
+                                        <span class="badge bg-warning text-dark" title="Stavka je označena kao dopunska ponuda – obaveštenje je poslato Referentu tehničke pripreme">
+                                            <i class="bi bi-stars"></i> Dopunska ponuda
+                                        </span>
+                                    </div>
+                                @endif
                                 {!! $kategorije ? e($kategorije) : '<span class="text-muted">-</span>' !!}
                             </td>
                             <td class="small">
@@ -408,6 +415,20 @@
                                     title="Slanje upita iz komunikacije, uz podatke o ovoj stavci dinamike">
                                     <i class="bi bi-envelope"></i> Upit
                                 </a>
+                                @php
+                                    $canSendPonudaInv = auth()->user() && auth()->user()->hasAnyRole([
+                                        'admin', 'superadmin',
+                                        'Referent tehnicke pripreme', 'Referent tehničke pripreme',
+                                        'Project Manager',
+                                    ]);
+                                @endphp
+                                @if(!empty($stavka->dopunska_ponuda) && $canSendPonudaInv)
+                                    <a href="{{ route('ponude-investitoru.create', $project->id) }}?dinamika_id={{ $stavka->id }}"
+                                       class="btn btn-sm btn-warning btn-outline-dark"
+                                       title="Pošalji ponudu investitoru za ove dopunske radove">
+                                        <i class="bi bi-send"></i> Ponuda investitoru
+                                    </a>
+                                @endif
                                 @if($canEdit && $isDraft)
                                 <button type="button" class="btn btn-sm btn-warning  btn-large"
                                     data-id="{{ $stavka->id }}"

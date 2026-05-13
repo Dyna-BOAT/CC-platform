@@ -172,15 +172,18 @@
 
     <div class="col-md-12">
         <input type="hidden" name="dopunska_ponuda" value="0">
-        <div class="form-check">
+        <div class="form-check border rounded p-3 bg-warning-subtle">
             <input type="checkbox"
                    class="form-check-input"
                    id="{{ $stavka_id }}dopunska_ponuda"
                    name="dopunska_ponuda"
                    value="1">
-            <label class="form-check-label" for="{{ $stavka_id }}dopunska_ponuda">
+            <label class="form-check-label fw-semibold" for="{{ $stavka_id }}dopunska_ponuda">
                 Dopunska ponuda
             </label>
+            <div class="form-text">
+                Označi ako je nova stavka dodatni/dopunski rad i treba pokrenuti slanje ponude investitoru.
+            </div>
         </div>
     </div>
 

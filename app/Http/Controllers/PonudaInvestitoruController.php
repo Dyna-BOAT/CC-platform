@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\DinamikaIzvodjenja;
 use App\Models\Kategorije\GrupaRadova;
 use App\Models\PonudaInvestitoru;
 use App\Models\PoslovniPartner;
@@ -18,11 +19,12 @@ class PonudaInvestitoruController extends Controller
 {
     /**
      * Kreiranje/slanje nove ponude investitoru.
-     * Po dogovoru: samo Referent tehničke pripreme (plus admin/superadmin) može da šalje.
+     * Po dogovoru: Referent tehničke pripreme i Project Manager (plus admin/superadmin) mogu da šalju.
      */
     private const SEND_ROLES = [
         'admin', 'superadmin',
         'Referent tehnicke pripreme', 'Referent tehničke pripreme',
+        'Project Manager',
     ];
 
     /**
@@ -71,6 +73,7 @@ class PonudaInvestitoruController extends Controller
                 'grupaRadova:id,sifra,naziv',
                 'vrstaRadova:id,sifra,naziv,grupa_radova_id',
                 'pozicijaRadova:id,sifra,naziv,vrsta_radova_id',
+                'dinamikaIzvodjenja:id,project_id,verzija_br,opis_radova',
                 'sentBy:id,name',
                 'statusChangedBy:id,name',
             ])
@@ -91,12 +94,50 @@ class PonudaInvestitoruController extends Controller
         return view('ponude_investitoru.index', compact('project', 'ponude', 'summary', 'canSend', 'canStatus', 'canDelete'));
     }
 
-    public function create(Project $project)
+    public function create(Project $project, Request $request)
     {
         $this->denyUnless(self::SEND_ROLES);
 
         $defaultInvestitor = $this->defaultInvestitor($project);
         $grupeRadova = GrupaRadova::orderBy('sifra')->get(['id', 'sifra', 'naziv']);
+
+        // Prefill iz stavke dinamike izvođenja (kad se klikne "Pošalji ponudu investitoru" sa Dinamike)
+        $dinamika = null;
+        $prefill = [
+            'dinamika_izvodjenja_id' => null,
+            'dopunska_ponuda' => false,
+            'grupa_radova_id' => null,
+            'vrsta_radova_id' => null,
+            'pozicija_radova_id' => null,
+            'naslov' => null,
+            'predmet' => null,
+            'vrednost' => null,
+            'email_subject' => null,
+        ];
+
+        $dinamikaId = (int) $request->query('dinamika_id', 0);
+        if ($dinamikaId > 0) {
+            $dinamika = DinamikaIzvodjenja::where('project_id', $project->id)
+                ->where('id', $dinamikaId)
+                ->with(['grupaRadova:id,sifra,naziv', 'vrstaRadova:id,sifra,naziv', 'pozicijaRadova:id,sifra,naziv'])
+                ->first();
+
+            if ($dinamika) {
+                $grupaTxt = $dinamika->grupaRadova ? trim(($dinamika->grupaRadova->sifra ?? '') . ' ' . ($dinamika->grupaRadova->naziv ?? '')) : '';
+                $opisShort = (string) ($dinamika->opis_radova ?: $grupaTxt ?: ('Dopunski radovi #' . $dinamika->id));
+
+                $prefill['dinamika_izvodjenja_id'] = $dinamika->id;
+                $prefill['dopunska_ponuda'] = true;
+                $prefill['grupa_radova_id'] = $dinamika->grupa_radova_id;
+                $prefill['vrsta_radova_id'] = $dinamika->vrsta_radova_id;
+                $prefill['pozicija_radova_id'] = $dinamika->pozicija_radova_id;
+                $prefill['naslov'] = \Illuminate\Support\Str::limit('Dopunska ponuda – ' . $opisShort, 250, '');
+                $prefill['predmet'] = trim((string) $dinamika->opis_radova) ?: null;
+                $prefill['vrednost'] = $dinamika->planirana_vrednost_radova;
+                $prefill['email_subject'] = 'Ponuda za dopunske radove – ' . $project->name
+                    . ($grupaTxt !== '' ? ' (' . \Illuminate\Support\Str::limit($grupaTxt, 80) . ')' : '');
+            }
+        }
 
         // Kontakti iz Matrice komunikacije za projekat — koriste se za izbor To/CC.
         $kontakti = \App\Models\CommunicationPlan::where('project_id', $project->id)
@@ -116,7 +157,7 @@ class PonudaInvestitoruController extends Controller
             ->sort()
             ->values();
 
-        return view('ponude_investitoru.create', compact('project', 'defaultInvestitor', 'grupeRadova', 'kontakti', 'uloge'));
+        return view('ponude_investitoru.create', compact('project', 'defaultInvestitor', 'grupeRadova', 'kontakti', 'uloge', 'dinamika', 'prefill'));
     }
 
     public function store(Request $request, Project $project)
@@ -128,6 +169,8 @@ class PonudaInvestitoruController extends Controller
             'grupa_radova_id'       => 'nullable|integer|exists:grupa_radovas,id',
             'vrsta_radova_id'       => 'nullable|integer|exists:vrsta_radovas,id',
             'pozicija_radova_id'    => 'nullable|integer|exists:pozicija_radovas,id',
+            'dinamika_izvodjenja_id' => 'nullable|integer|exists:dinamika_izvodjenjas,id',
+            'dopunska_ponuda'       => 'nullable|boolean',
             'naslov'                => 'required|string|max:255',
             'predmet'               => 'nullable|string',
             'napomene'              => 'nullable|string',
@@ -181,6 +224,8 @@ class PonudaInvestitoruController extends Controller
             'grupa_radova_id'       => $data['grupa_radova_id'] ?? null,
             'vrsta_radova_id'       => $data['vrsta_radova_id'] ?? null,
             'pozicija_radova_id'    => $data['pozicija_radova_id'] ?? null,
+            'dinamika_izvodjenja_id' => $data['dinamika_izvodjenja_id'] ?? null,
+            'dopunska_ponuda'       => !empty($data['dopunska_ponuda']),
             'naslov'                => $data['naslov'],
             'predmet'               => $data['predmet'] ?? null,
             'napomene'              => $data['napomene'] ?? null,

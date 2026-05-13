@@ -7,6 +7,7 @@ use App\Exports\DinamikaTemplateExport;
 use App\Http\Controllers\Controller;
 use App\Models\DinamikaIzvodjenja;
 use App\Models\Kategorije\GrupaRadova;
+use App\Models\User;
 use App\Models\Kategorije\PodpozicijaRadova;
 use App\Models\Kategorije\PozicijaRadova;
 use App\Models\Kategorije\VrstaRadova;
@@ -32,6 +33,50 @@ class DinamikaIzvodjenjaController extends Controller
             'Menadžer gradilišne dokumentacije',
             'Menadzer gradilisne dokumentacije',
         ]);
+    }
+
+    /**
+     * Pošalji obaveštenje Referentu tehničke pripreme da na stavci dinamike
+     * postoji "Dopunska ponuda" za koju treba poslati ponudu Investitoru.
+     */
+    private function notifyReferentDopunskaPonuda(DinamikaIzvodjenja $stavka): void
+    {
+        try {
+            $project = $stavka->project ?: \App\Models\Project::find($stavka->project_id);
+            if (!$project) {
+                return;
+            }
+
+            $recipients = User::role([
+                'Referent tehnicke pripreme',
+                'Referent tehničke pripreme',
+            ])->get();
+
+            if ($recipients->isEmpty()) {
+                return;
+            }
+
+            $recipients = \App\Support\NotificationSubscriptions::filterUsers(
+                $recipients,
+                \App\Notifications\DinamikaDopunskaPonudaNotification::class
+            );
+
+            $kreirao = auth()->user()->name ?? null;
+            foreach ($recipients as $user) {
+                try {
+                    $user->notify(new \App\Notifications\DinamikaDopunskaPonudaNotification($project, $stavka, $kreirao));
+                } catch (\Throwable $e) {
+                    \Log::warning('Greška pri slanju notifikacije o dopunskoj ponudi: ' . $e->getMessage(), [
+                        'dinamika_id' => $stavka->id,
+                        'user_id' => $user->id,
+                    ]);
+                }
+            }
+        } catch (\Throwable $e) {
+            \Log::warning('Greška pri pripremi notifikacije o dopunskoj ponudi: ' . $e->getMessage(), [
+                'dinamika_id' => $stavka->id,
+            ]);
+        }
     }
 
     /**
@@ -310,6 +355,9 @@ class DinamikaIzvodjenjaController extends Controller
             $dokumentIzmenePath = Storage::disk('public')->url($path);
         }
 
+        $prevDopunska = (bool) $dinamika->dopunska_ponuda;
+        $newDopunska = $request->boolean('dopunska_ponuda');
+
         $dinamika->update([
             'sifra_ugovaranja' => $request->sifra_ugovaranja,
             'plan_ugovaranja_id' => $planUgovaranjaId,
@@ -333,11 +381,16 @@ class DinamikaIzvodjenjaController extends Controller
             'planirana_vrednost_radova' => $request->planirana_vrednost_radova,
             'jedinica_mere' => $request->jedinica_mere,
             'kolicina' => $request->kolicina,
-            'dopunska_ponuda' => $request->boolean('dopunska_ponuda'),
+            'dopunska_ponuda' => $newDopunska,
             'updated_by' => auth()->id(),
             'odobrena_lista_ponuda_id' => $odobrenaListaPonudaId,
             'is_changed' => true,
         ]);
+
+        // Obavesti Referenta tehničke pripreme kad se "Dopunska ponuda" tek označi (false → true)
+        if (!$prevDopunska && $newDopunska) {
+            $this->notifyReferentDopunskaPonuda($dinamika->fresh());
+        }
 
         return redirect()
             ->route('dinamika.manage', ['project' => $projectId, 'verzija' => $dinamika->verzija_br])
@@ -431,6 +484,10 @@ class DinamikaIzvodjenjaController extends Controller
             'odobrena_lista_ponuda_id' => $odobrenaListaPonudaId,
             'is_changed' => true,
         ]);
+
+        if ($din->dopunska_ponuda) {
+            $this->notifyReferentDopunskaPonuda($din);
+        }
 
         return redirect()->route('dinamika.manage', ['project' => $projectId, 'verzija' => $din->verzija_br])
             ->with('success', 'Stavka dinamike je dodata.');

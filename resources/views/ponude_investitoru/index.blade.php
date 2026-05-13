@@ -88,9 +88,21 @@
                             <tr>
                                 <td class="text-muted small">{{ $p->id }}</td>
                                 <td>
-                                    <div class="fw-semibold">{{ $p->naslov }}</div>
+                                    <div class="fw-semibold">
+                                        @if($p->dopunska_ponuda)
+                                            <span class="badge bg-warning text-dark me-1" title="Dopunska ponuda"><i class="bi bi-stars"></i> Dopunska</span>
+                                        @endif
+                                        {{ $p->naslov }}
+                                    </div>
                                     @if($p->predmet)
                                         <div class="text-muted small">{{ \Illuminate\Support\Str::limit($p->predmet, 120) }}</div>
+                                    @endif
+                                    @if($p->dinamikaIzvodjenja)
+                                        <div class="small">
+                                            <a href="{{ route('dinamika.manage', ['project' => $p->project_id, 'verzija' => $p->dinamikaIzvodjenja->verzija_br]) }}#dinamika-{{ $p->dinamikaIzvodjenja->id }}" class="text-muted text-decoration-none">
+                                                <i class="bi bi-link-45deg"></i> Dinamika #{{ $p->dinamikaIzvodjenja->id }} (v{{ $p->dinamikaIzvodjenja->verzija_br }})
+                                            </a>
+                                        </div>
                                     @endif
                                     @if($p->google_drive_file_id)
                                         <a href="https://drive.google.com/file/d/{{ $p->google_drive_file_id }}/view" target="_blank" class="small">

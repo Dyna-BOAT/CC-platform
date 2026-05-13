@@ -21,8 +21,21 @@
         </div>
     @endif
 
+    @if(!empty($dinamika))
+        <div class="alert alert-info">
+            <strong>Iz Dinamike izvođenja:</strong>
+            stavka #{{ $dinamika->id }} (verzija {{ $dinamika->verzija_br }})
+            @if($dinamika->opis_radova) · {{ \Illuminate\Support\Str::limit($dinamika->opis_radova, 180) }} @endif
+            <div class="small text-muted mt-1">
+                Polja su pripremljena automatski. Polje „Dopunska ponuda" je već čekirano — proveri, dopuni i pošalji.
+            </div>
+        </div>
+    @endif
+
     <form action="{{ route('ponude-investitoru.store', $project->id) }}" method="POST" enctype="multipart/form-data" class="card shadow-sm">
         @csrf
+        <input type="hidden" name="dinamika_izvodjenja_id" value="{{ old('dinamika_izvodjenja_id', $prefill['dinamika_izvodjenja_id'] ?? '') }}">
+        <input type="hidden" name="dopunska_ponuda" value="0">
         <div class="card-body">
             <div class="row g-3">
                 <div class="col-md-6">
@@ -43,10 +56,11 @@
                 </div>
                 <div class="col-md-2">
                     <label class="form-label">Grupa radova</label>
+                    @php($prefillGrupaId = (int) old('grupa_radova_id', $prefill['grupa_radova_id'] ?? 0))
                     <select name="grupa_radova_id" id="grupa_radova_id" class="form-select">
                         <option value="">— Nije izabrano —</option>
                         @foreach($grupeRadova as $g)
-                            <option value="{{ $g->id }}" {{ (int) old('grupa_radova_id') === (int) $g->id ? 'selected' : '' }}>
+                            <option value="{{ $g->id }}" {{ $prefillGrupaId === (int) $g->id ? 'selected' : '' }}>
                                 {{ trim(($g->sifra ?? '') . ' ' . ($g->naziv ?? '')) }}
                             </option>
                         @endforeach
@@ -67,7 +81,7 @@
 
                 <div class="col-md-8">
                     <label class="form-label">Naslov ponude <span class="text-danger">*</span></label>
-                    <input type="text" name="naslov" value="{{ old('naslov') }}" class="form-control" placeholder="npr. Ponuda za dopunske radove – elektroinstalacije" required>
+                    <input type="text" name="naslov" value="{{ old('naslov', $prefill['naslov'] ?? '') }}" class="form-control" placeholder="npr. Ponuda za dopunske radove – elektroinstalacije" required>
                 </div>
                 <div class="col-md-4">
                     <label class="form-label">Rok važenja</label>
@@ -76,12 +90,13 @@
 
                 <div class="col-12">
                     <label class="form-label">Predmet / opis dopunskih radova</label>
-                    <textarea name="predmet" rows="3" class="form-control" placeholder="Kratak opis obuhvata dopunskih radova...">{{ old('predmet') }}</textarea>
+                    <textarea name="predmet" rows="3" class="form-control" placeholder="Kratak opis obuhvata dopunskih radova...">{{ old('predmet', $prefill['predmet'] ?? '') }}</textarea>
                 </div>
 
                 <div class="col-md-4">
                     <label class="form-label">Vrednost</label>
-                    <input type="text" name="vrednost" value="{{ old('vrednost') }}" class="form-control text-end" placeholder="npr. 1.234,56" inputmode="decimal">
+                    @php($prefillVrednost = old('vrednost', isset($prefill['vrednost']) && $prefill['vrednost'] !== null ? number_format((float) $prefill['vrednost'], 2, ',', '.') : ''))
+                    <input type="text" name="vrednost" value="{{ $prefillVrednost }}" class="form-control text-end" placeholder="npr. 1.234,56" inputmode="decimal">
                 </div>
                 <div class="col-md-2">
                     <label class="form-label">Valuta</label>
@@ -92,9 +107,19 @@
                         <option value="USD" {{ old('valuta') === 'USD' ? 'selected' : '' }}>USD</option>
                     </select>
                 </div>
-                <div class="col-md-6">
+                <div class="col-md-4">
                     <label class="form-label">Napomene (interno)</label>
                     <input type="text" name="napomene" value="{{ old('napomene') }}" class="form-control" placeholder="Interne napomene (ne idu u email)">
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    @php($prefillDopunska = (bool) old('dopunska_ponuda', $prefill['dopunska_ponuda'] ?? false))
+                    <div class="form-check border rounded p-2 w-100" style="background:#fff8e1;">
+                        <input class="form-check-input" type="checkbox" name="dopunska_ponuda" value="1" id="dopunska_ponuda" {{ $prefillDopunska ? 'checked' : '' }}>
+                        <label class="form-check-label fw-semibold" for="dopunska_ponuda">
+                            Dopunska ponuda
+                        </label>
+                        <div class="form-text small">Označi ako se radi o dopunskim (dodatnim) radovima sa dinamike izvođenja.</div>
+                    </div>
                 </div>
             </div>
 
@@ -145,7 +170,7 @@
 
                 <div class="col-12">
                     <label class="form-label">Naslov emaila <span class="text-danger">*</span></label>
-                    <input type="text" name="email_subject" value="{{ old('email_subject', 'Ponuda za dopunske radove – ' . $project->name) }}" class="form-control" required>
+                    <input type="text" name="email_subject" value="{{ old('email_subject', $prefill['email_subject'] ?? ('Ponuda za dopunske radove – ' . $project->name)) }}" class="form-control" required>
                 </div>
 
                 <div class="col-12">
@@ -230,8 +255,8 @@ document.addEventListener('DOMContentLoaded', function () {
     const grupaSelect = document.getElementById('grupa_radova_id');
     const vrstaSelect = document.getElementById('vrsta_radova_id');
     const pozicijaSelect = document.getElementById('pozicija_radova_id');
-    const oldVrstaId = @json((string) old('vrsta_radova_id', ''));
-    const oldPozicijaId = @json((string) old('pozicija_radova_id', ''));
+    const oldVrstaId = @json((string) old('vrsta_radova_id', (string) ($prefill['vrsta_radova_id'] ?? '')));
+    const oldPozicijaId = @json((string) old('pozicija_radova_id', (string) ($prefill['pozicija_radova_id'] ?? '')));
 
     function resetPozicija() {
         if (!pozicijaSelect) return;

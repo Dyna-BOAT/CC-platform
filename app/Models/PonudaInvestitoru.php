@@ -20,9 +20,11 @@ class PonudaInvestitoru extends Model
         'grupa_radova_id',
         'vrsta_radova_id',
         'pozicija_radova_id',
+        'dinamika_izvodjenja_id',
         'naslov',
         'predmet',
         'napomene',
+        'dopunska_ponuda',
         'vrednost',
         'valuta',
         'rok_vazenja',
@@ -45,6 +47,7 @@ class PonudaInvestitoru extends Model
         'rok_vazenja' => 'date',
         'datum_slanja' => 'datetime',
         'datum_odgovora' => 'datetime',
+        'dopunska_ponuda' => 'boolean',
     ];
 
     public function project()
@@ -70,6 +73,11 @@ class PonudaInvestitoru extends Model
     public function pozicijaRadova()
     {
         return $this->belongsTo(PozicijaRadova::class, 'pozicija_radova_id');
+    }
+
+    public function dinamikaIzvodjenja()
+    {
+        return $this->belongsTo(DinamikaIzvodjenja::class, 'dinamika_izvodjenja_id');
     }
 
     public function sentBy()
