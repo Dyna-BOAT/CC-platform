@@ -29,12 +29,18 @@
                     <label class="form-label">Investitor (poslovni partner)</label>
                     <select name="investitor_partner_id" id="investitor_partner_id" class="form-select select2-partner">
                         <option value="">— Bez veze sa partnerom —</option>
+                        @php $defaultInvestitorId = $defaultInvestitor ? (int) $defaultInvestitor->id : null; @endphp
                         @foreach($investitori as $p)
+                            @php
+                                $isSelected = ($defaultInvestitorId !== null && (int) $p->id === $defaultInvestitorId);
+                                $pibPart = $p->pib ? ' (PIB ' . $p->pib . ')' : '';
+                                $tipPart = $p->tip ? ' · ' . ucfirst($p->tip) : '';
+                            @endphp
                             <option value="{{ $p->id }}"
                                     data-email="{{ $p->email }}"
                                     data-naziv="{{ $p->naziv }}"
-                                    {{ $defaultInvestitor && (int) $defaultInvestitor->id === (int) $p->id ? 'selected' : '' }}>
-                                {{ $p->naziv }}@if($p->pib) (PIB {{ $p->pib }})@endif@if($p->tip) · {{ ucfirst($p->tip) }}@endif
+                                    {{ $isSelected ? 'selected' : '' }}>
+                                {{ $p->naziv }}{{ $pibPart }}{{ $tipPart }}
                             </option>
                         @endforeach
                     </select>
