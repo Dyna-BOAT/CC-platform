@@ -221,11 +221,11 @@
                                 <span class="form-check-label">TD</span>
                             </label>
                             <label class="form-check">
-                                <input class="form-check-input" type="checkbox" name="log_dodatni_radovi" value="1" @checked(old('log_dodatni_radovi', !empty($dopunskaPonudaMode)))>
-                                <span class="form-check-label">Dodatni radovi</span>
+                                <input class="form-check-input" type="checkbox" name="log_dopunske_ponude" value="1" @checked(old('log_dopunske_ponude', !empty($dopunskaPonudaMode)))>
+                                <span class="form-check-label">Dopunske ponude</span>
                             </label>
                         </div>
-                        <div class="small text-muted mt-1">Ako ništa ne čekiraš, poruka se upisuje u RFI. U modu „Dopunska ponuda" automatski se evidentira i u „Dodatni radovi".</div>
+                        <div class="small text-muted mt-1">Ako ništa ne čekiraš, poruka se upisuje u RFI. U modu „Dopunska ponuda" automatski se evidentira i u „Dopunske ponude".</div>
                     </div>
 
                     <div class="col-12 col-lg-3">
@@ -280,7 +280,7 @@
             ['key' => 'obavestenja', 'label' => 'Obaveštenja', 'rows' => $obavestenja ?? collect()],
             ['key' => 'dopisi', 'label' => 'Dopisi', 'rows' => $dopisi ?? collect()],
             ['key' => 'td', 'label' => 'TD', 'rows' => $td ?? collect()],
-            ['key' => 'dodatni_radovi', 'label' => 'Dodatni radovi', 'rows' => $dodatniRadovi ?? collect()],
+            ['key' => 'dopunske_ponude', 'label' => 'Dopunske ponude', 'rows' => $dopunskePonude ?? collect()],
         ];
     @endphp
 

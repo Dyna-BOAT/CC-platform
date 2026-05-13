@@ -11,7 +11,7 @@ use App\Models\ProjectCommMailMts;
 use App\Models\ProjectCommMailMs;
 use App\Models\ProjectCommMailObavestenja;
 use App\Models\ProjectCommMailTd;
-use App\Models\ProjectCommMailDodatniRadovi;
+use App\Models\ProjectCommMailDopunskePonude;
 use App\Models\ProjectCommMailDopisi;
 use App\Models\ProjectCommMailRfc;
 use App\Models\ProjectCommMailRfi;
@@ -111,7 +111,7 @@ class ProjectCommunicationController extends Controller
             'obavestenja' => 'Obavestenja',
             'dopisi' => 'Dopisi',
             'td' => 'TD',
-            'dodatni_radovi' => 'Dodatni radovi',
+            'dopunske_ponude' => 'Dopunske ponude',
             default => strtoupper($listKey),
         };
     }
@@ -127,7 +127,7 @@ class ProjectCommunicationController extends Controller
             'obavestenja' => 'project_comm_mail_obavestenja',
             'dopisi' => 'project_comm_mail_dopisi',
             'td' => 'project_comm_mail_td',
-            'dodatni_radovi' => 'project_comm_mail_dodatni_radovi',
+            'dopunske_ponude' => 'project_comm_mail_dopunske_ponude',
             default => null,
         };
     }
@@ -367,8 +367,8 @@ class ProjectCommunicationController extends Controller
         $td = $this->tableExists('project_comm_mail_td')
             ? ProjectCommMailTd::query()->where('project_id', $project->id)->latest()->with('attachments')->limit(50)->get()
             : collect();
-        $dodatniRadovi = $this->tableExists('project_comm_mail_dodatni_radovi')
-            ? ProjectCommMailDodatniRadovi::query()->where('project_id', $project->id)->latest()->with('attachments')->limit(50)->get()
+        $dopunskePonude = $this->tableExists('project_comm_mail_dopunske_ponude')
+            ? ProjectCommMailDopunskePonude::query()->where('project_id', $project->id)->latest()->with('attachments')->limit(50)->get()
             : collect();
 
         $mailPrefillSubject = 'Komunikacija — '.$project->name;
@@ -431,7 +431,7 @@ class ProjectCommunicationController extends Controller
             'obavestenja',
             'dopisi',
             'td',
-            'dodatniRadovi',
+            'dopunskePonude',
             'mailPrefillSubject',
             'mailPrefillBody',
             'mailPrefillFromDinamika',
@@ -638,7 +638,7 @@ class ProjectCommunicationController extends Controller
             'obavestenja' => '2.0 Komunikacija/2.01 IZLAZ/2.01.01 Obaveštenja',
             'dopisi' => '2.0 Komunikacija/2.01 IZLAZ/2.01.07 Dopisi',
             'td' => '2.0 Komunikacija/2.01 IZLAZ/2.01.08 Tehnička dokumentacija ( TD )',
-            'dodatni_radovi' => '2.0 Komunikacija/2.01 IZLAZ/2.01.09 Dodatni radovi',
+            'dopunske_ponude' => '2.0 Komunikacija/2.01 IZLAZ/2.01.09 Dopunske ponude',
             default => '2.0 Komunikacija',
         };
     }
@@ -715,7 +715,7 @@ class ProjectCommunicationController extends Controller
             'obavestenja' => ProjectCommMailObavestenja::where('project_id', $project->id)->count(),
             'dopisi' => ProjectCommMailDopisi::where('project_id', $project->id)->count(),
             'td' => ProjectCommMailTd::where('project_id', $project->id)->count(),
-            'dodatni_radovi' => ProjectCommMailDodatniRadovi::where('project_id', $project->id)->count(),
+            'dopunske_ponude' => ProjectCommMailDopunskePonude::where('project_id', $project->id)->count(),
             default => null,
         };
         if ($n === null) return '';
@@ -750,7 +750,7 @@ class ProjectCommunicationController extends Controller
             'log_obavestenja' => 'nullable|boolean',
             'log_dopisi' => 'nullable|boolean',
             'log_td' => 'nullable|boolean',
-            'log_dodatni_radovi' => 'nullable|boolean',
+            'log_dopunske_ponude' => 'nullable|boolean',
             'attachments' => 'nullable',
             'attachments.*' => 'file|max:20480',
             'dopunska_ponuda' => 'nullable|boolean',
@@ -767,12 +767,12 @@ class ProjectCommunicationController extends Controller
             'obavestenja' => (bool) ($data['log_obavestenja'] ?? false),
             'dopisi' => (bool) ($data['log_dopisi'] ?? false),
             'td' => (bool) ($data['log_td'] ?? false),
-            'dodatni_radovi' => (bool) ($data['log_dodatni_radovi'] ?? false),
+            'dopunske_ponude' => (bool) ($data['log_dopunske_ponude'] ?? false),
         ];
 
-        // Ako je dopunska ponuda mod aktivan, automatski uključi evidenciju u "Dodatni radovi".
+        // Ako je dopunska ponuda mod aktivan, automatski uključi evidenciju u "Dopunske ponude".
         if ((bool) ($data['dopunska_ponuda'] ?? false)) {
-            $logTargets['dodatni_radovi'] = true;
+            $logTargets['dopunske_ponude'] = true;
         }
 
         if (!in_array(true, $logTargets, true)) {
@@ -890,7 +890,7 @@ class ProjectCommunicationController extends Controller
                 if ($logTargets['obavestenja'] && $this->tableExists('project_comm_mail_obavestenja')) $createdMsgs[] = ProjectCommMailObavestenja::create($mkPayloadFor('project_comm_mail_obavestenja'));
                 if ($logTargets['dopisi'] && $this->tableExists('project_comm_mail_dopisi')) $createdMsgs[] = ProjectCommMailDopisi::create($mkPayloadFor('project_comm_mail_dopisi'));
                 if ($logTargets['td'] && $this->tableExists('project_comm_mail_td')) $createdMsgs[] = ProjectCommMailTd::create($mkPayloadFor('project_comm_mail_td'));
-                if ($logTargets['dodatni_radovi'] && $this->tableExists('project_comm_mail_dodatni_radovi')) $createdMsgs[] = ProjectCommMailDodatniRadovi::create($mkPayloadFor('project_comm_mail_dodatni_radovi'));
+                if ($logTargets['dopunske_ponude'] && $this->tableExists('project_comm_mail_dopunske_ponude')) $createdMsgs[] = ProjectCommMailDopunskePonude::create($mkPayloadFor('project_comm_mail_dopunske_ponude'));
 
                 if (empty($createdMsgs)) {
                     throw new \RuntimeException('Liste za evidenciju nisu dostupne (migracije nisu puštene).');
@@ -921,7 +921,7 @@ class ProjectCommunicationController extends Controller
                     // pick first selected list as drive target
                     $listKey = collect($logTargets)->filter()->keys()->first() ?: 'rfi';
                     $baseFolder = $this->listKeyToDriveBaseFolder((string)$listKey);
-                    $seq = in_array($listKey, ['obavestenja','dopisi','td','dodatni_radovi'], true) ? $this->computeSeqFor($project, $listKey) : '';
+                    $seq = in_array($listKey, ['obavestenja','dopisi','td','dopunske_ponude'], true) ? $this->computeSeqFor($project, $listKey) : '';
                     $driveFolder = $seq ? trim($baseFolder . '/' . $seq, '/') : $baseFolder;
 
                     foreach ($createdMsgs as $msg) {

@@ -5,11 +5,11 @@ namespace App\Models;
 use App\Models\Concerns\HasProjectCommAttachments;
 use Illuminate\Database\Eloquent\Model;
 
-class ProjectCommMailDodatniRadovi extends Model
+class ProjectCommMailDopunskePonude extends Model
 {
     use HasProjectCommAttachments;
 
-    protected $table = 'project_comm_mail_dodatni_radovi';
+    protected $table = 'project_comm_mail_dopunske_ponude';
 
     protected $fillable = [
         'project_id',
