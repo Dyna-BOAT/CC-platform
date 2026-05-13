@@ -517,7 +517,31 @@
     .pp-tag-default     { background:#f1f3f5; color:#495057; border-color:#dee2e6; }
     /* Select2 visina/font da lepo pakuje chip */
     .table .select2-selection--single { min-height: calc(1.5em + 0.5rem + 2px); padding-top: 0.15rem; padding-bottom: 0.15rem; }
-    .table .select2-selection__rendered { line-height: 1.2 !important; padding-top: 0 !important; padding-bottom: 0 !important; }
+    .table .select2-selection__rendered {
+        line-height: 1.2 !important;
+        padding-top: 0 !important;
+        padding-bottom: 0 !important;
+        display: flex !important;
+        align-items: center !important;
+        gap: 0.35rem;
+    }
+    /* X za uklanjanje partnera — poravnat sa nazivom (vertikalno centriran u istom redu) */
+    .table .select2-selection__clear {
+        order: 99;          /* na kraj reda, posle imena i tag-a */
+        margin-left: auto;  /* gurni X potpuno desno */
+        margin-right: 0.25rem;
+        align-self: center;
+        line-height: 1;
+        font-size: 0.95rem;
+        color: #6c757d;
+        font-weight: 700;
+        cursor: pointer;
+        padding: 0 0.25rem;
+        border-radius: 999px;
+    }
+    .table .select2-selection__clear:hover { color: #dc3545; background: rgba(220,53,69,0.1); }
+    /* Sklanjamo default float i resetujemo poziciju koju Select2 sam dodaje */
+    .table .select2-selection__clear { float: none !important; position: static !important; }
 </style>
 
 <script>
