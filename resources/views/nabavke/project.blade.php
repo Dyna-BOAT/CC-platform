@@ -289,7 +289,11 @@
                                             <select name="plans[{{ $plan->id }}][poslovni_partner_id]" class="form-select form-select-sm poslovni-partner-select">
                                                 <option value="">-- Odaberi --</option>
                                                 @foreach($partners as $partner)
-                                                    <option value="{{ $partner->id }}" {{ (int) $plan->poslovni_partner_id === (int) $partner->id ? 'selected' : '' }}>
+                                                    <option value="{{ $partner->id }}"
+                                                            data-naziv="{{ $partner->naziv }}"
+                                                            data-pib="{{ $partner->pib }}"
+                                                            data-tip="{{ $partner->tip }}"
+                                                            {{ (int) $plan->poslovni_partner_id === (int) $partner->id ? 'selected' : '' }}>
                                                         {{ $partner->naziv }}@if($partner->pib) (PIB {{ $partner->pib }})@endif @if($partner->tip) · {{ ucfirst($partner->tip) }} @endif
                                                     </option>
                                                 @endforeach
@@ -356,7 +360,10 @@
                                         <select name="new[poslovni_partner_id]" class="form-select form-select-sm poslovni-partner-select">
                                             <option value="">-- Odaberi --</option>
                                             @foreach($partners as $partner)
-                                                <option value="{{ $partner->id }}">{{ $partner->naziv }}@if($partner->pib) (PIB {{ $partner->pib }})@endif @if($partner->tip) · {{ ucfirst($partner->tip) }} @endif</option>
+                                                <option value="{{ $partner->id }}"
+                                                        data-naziv="{{ $partner->naziv }}"
+                                                        data-pib="{{ $partner->pib }}"
+                                                        data-tip="{{ $partner->tip }}">{{ $partner->naziv }}@if($partner->pib) (PIB {{ $partner->pib }})@endif @if($partner->tip) · {{ ucfirst($partner->tip) }} @endif</option>
                                             @endforeach
                                         </select>
                                     </td>
@@ -471,6 +478,30 @@
         padding-bottom: 0.1rem;
         font-size: 0.78rem;
     }
+    /* Poslovni partner — labela/tag prikaz */
+    .pp-row { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 0.35rem; line-height: 1.1; }
+    .pp-name { font-weight: 600; }
+    .pp-pib  { color: #6c757d; font-size: 0.78rem; }
+    .pp-tag {
+        display: inline-block;
+        padding: 0.12rem 0.45rem;
+        font-size: 0.7rem;
+        line-height: 1;
+        border-radius: 999px;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+        text-transform: uppercase;
+        border: 1px solid transparent;
+    }
+    .pp-tag-dobavljac   { background:#e7f3ff; color:#0a58ca; border-color:#b6daff; }
+    .pp-tag-podizvodjac { background:#fff4e6; color:#b35900; border-color:#ffd9a8; }
+    .pp-tag-investitor  { background:#e9f7ef; color:#1f7a4a; border-color:#bfe6cf; }
+    .pp-tag-projektant  { background:#f3e8ff; color:#5a2c91; border-color:#dcc7f5; }
+    .pp-tag-nadzor      { background:#fde2e1; color:#a52a2a; border-color:#f5b5b1; }
+    .pp-tag-default     { background:#f1f3f5; color:#495057; border-color:#dee2e6; }
+    /* Select2 visina/font da lepo pakuje chip */
+    .table .select2-selection--single { min-height: calc(1.5em + 0.5rem + 2px); padding-top: 0.15rem; padding-bottom: 0.15rem; }
+    .table .select2-selection__rendered { line-height: 1.2 !important; padding-top: 0 !important; padding-bottom: 0 !important; }
 </style>
 
 <script>
@@ -478,13 +509,59 @@ document.addEventListener('DOMContentLoaded', function () {
     const csrfToken = '{{ csrf_token() }}';
     const projectId = '{{ $projectId }}';
 
-    // Select2 (ako je dostupan) za partner selecte
+    // Select2 (ako je dostupan) za partner selecte sa lepom labelom
     if (window.jQuery && typeof jQuery().select2 === 'function') {
+        function escapeHtml(s) {
+            return String(s == null ? '' : s)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+        function tipBadgeClass(tip) {
+            switch ((tip || '').toLowerCase()) {
+                case 'dobavljac':  return 'pp-tag pp-tag-dobavljac';
+                case 'podizvodjac':return 'pp-tag pp-tag-podizvodjac';
+                case 'investitor': return 'pp-tag pp-tag-investitor';
+                case 'projektant': return 'pp-tag pp-tag-projektant';
+                case 'nadzor':     return 'pp-tag pp-tag-nadzor';
+                default:           return 'pp-tag pp-tag-default';
+            }
+        }
+        function partnerChipHtml(option, includeMeta) {
+            if (!option || !option.id) return option && option.text ? document.createTextNode(option.text) : '';
+            var el  = option.element;
+            var naziv = (el && el.dataset.naziv) ? el.dataset.naziv : (option.text || '');
+            var pib   = el && el.dataset.pib ? el.dataset.pib : '';
+            var tip   = el && el.dataset.tip ? el.dataset.tip : '';
+
+            var $row = jQuery('<span class="pp-row"></span>');
+            $row.append(
+                '<span class="pp-name">' + escapeHtml(naziv) + '</span>'
+            );
+            if (tip) {
+                $row.append(
+                    '<span class="' + tipBadgeClass(tip) + '">' +
+                        escapeHtml(tip.charAt(0).toUpperCase() + tip.slice(1)) +
+                    '</span>'
+                );
+            }
+            if (includeMeta && pib) {
+                $row.append(
+                    '<span class="pp-pib">PIB ' + escapeHtml(pib) + '</span>'
+                );
+            }
+            return $row;
+        }
+
         jQuery('.poslovni-partner-select, .partner-filter-select').select2({
             width: 'resolve',
             placeholder: '-- Odaberi --',
             allowClear: true,
-            theme: 'bootstrap-5'
+            theme: 'bootstrap-5',
+            templateResult: function (option) { return partnerChipHtml(option, true); },
+            templateSelection: function (option) { return partnerChipHtml(option, false); },
+            escapeMarkup: function (m) { return m; }
         });
     }
 
