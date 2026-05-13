@@ -9,6 +9,8 @@
         'Koordinator projekta',
         'Rukovodilac radova na gradilištu AG',
         'Rukovodilac radova na gradilistu AG',
+        'Menadžer gradilišne dokumentacije',
+        'Menadzer gradilisne dokumentacije',
     ]);
 @endphp
 <div class="container mt-4">
