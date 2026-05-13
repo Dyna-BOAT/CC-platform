@@ -3,6 +3,7 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration {
@@ -50,23 +51,39 @@ return new class extends Migration {
                 return "  PIB {$pib}:\n{$list}";
             })->implode("\n");
 
-            throw new \RuntimeException(
-                "Ne mogu da dodam UNIQUE indeks na poslovni_partners.pib jer postoje duplikati.\n"
+            $message = "Preskačem dodavanje UNIQUE indeksa na poslovni_partners.pib — postoje duplikati.\n"
                 . "Za svaku grupu zadrži samo jedan zapis sa tačnim PIB-om, a kod ostalih PIB obriši "
-                . "(ili spoji partnere). Lista duplikata:\n" . $grouped
-            );
+                . "(ili spoji partnere), pa ručno dodaj indeks. Lista duplikata:\n" . $grouped;
+
+            // Ispis u CLI da bude vidljivo posle `php artisan migrate`.
+            if (PHP_SAPI === 'cli') {
+                fwrite(STDERR, "[poslovni_partners.pib UNIQUE] " . $message . "\n");
+            }
+            Log::warning('[poslovni_partners.pib UNIQUE] ' . $message);
+
+            return;
         }
 
-        // 4) Dodaj unique indeks.
-        Schema::table('poslovni_partners', function (Blueprint $table) {
-            $table->unique('pib', 'poslovni_partners_pib_unique');
-        });
+        // 4) Dodaj unique indeks ako još nije dodat.
+        $alreadyHasIndex = collect(DB::select("SHOW INDEX FROM poslovni_partners"))
+            ->contains(fn ($row) => $row->Key_name === 'poslovni_partners_pib_unique');
+
+        if (!$alreadyHasIndex) {
+            Schema::table('poslovni_partners', function (Blueprint $table) {
+                $table->unique('pib', 'poslovni_partners_pib_unique');
+            });
+        }
     }
 
     public function down(): void
     {
-        Schema::table('poslovni_partners', function (Blueprint $table) {
-            $table->dropUnique('poslovni_partners_pib_unique');
-        });
+        $hasIndex = collect(DB::select("SHOW INDEX FROM poslovni_partners"))
+            ->contains(fn ($row) => $row->Key_name === 'poslovni_partners_pib_unique');
+
+        if ($hasIndex) {
+            Schema::table('poslovni_partners', function (Blueprint $table) {
+                $table->dropUnique('poslovni_partners_pib_unique');
+            });
+        }
     }
 };
