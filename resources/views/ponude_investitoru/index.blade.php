@@ -75,7 +75,7 @@
                             <th>#</th>
                             <th>Naslov / Predmet</th>
                             <th>Investitor</th>
-                            <th>Grupa radova</th>
+                            <th>Grupa / Vrsta radova</th>
                             <th class="text-end">Vrednost</th>
                             <th>Datum slanja</th>
                             <th>Poslao</th>
@@ -115,8 +115,12 @@
                                 </td>
                                 <td class="small">
                                     @if($p->grupaRadova)
-                                        {{ trim(($p->grupaRadova->sifra ?? '') . ' ' . ($p->grupaRadova->naziv ?? '')) }}
-                                    @else
+                                        <div>{{ trim(($p->grupaRadova->sifra ?? '') . ' ' . ($p->grupaRadova->naziv ?? '')) }}</div>
+                                    @endif
+                                    @if($p->vrstaRadova)
+                                        <div class="text-muted">{{ trim(($p->vrstaRadova->sifra ?? '') . ' ' . ($p->vrstaRadova->naziv ?? '')) }}</div>
+                                    @endif
+                                    @if(!$p->grupaRadova && !$p->vrstaRadova)
                                         —
                                     @endif
                                 </td>

@@ -41,14 +41,23 @@
                     </div>
                     <div class="form-text">Investitor se ovde ne menja; kontakt za slanje bira se iz matrice komunikacije.</div>
                 </div>
-                <div class="col-md-6">
+                <div class="col-md-3">
                     <label class="form-label">Grupa radova</label>
-                    <select name="grupa_radova_id" class="form-select">
+                    <select name="grupa_radova_id" id="grupa_radova_id" class="form-select">
                         <option value="">— Nije izabrano —</option>
                         @foreach($grupeRadova as $g)
-                            <option value="{{ $g->id }}">{{ trim(($g->sifra ?? '') . ' ' . ($g->naziv ?? '')) }}</option>
+                            <option value="{{ $g->id }}" {{ (int) old('grupa_radova_id') === (int) $g->id ? 'selected' : '' }}>
+                                {{ trim(($g->sifra ?? '') . ' ' . ($g->naziv ?? '')) }}
+                            </option>
                         @endforeach
                     </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Vrsta radova</label>
+                    <select name="vrsta_radova_id" id="vrsta_radova_id" class="form-select" disabled>
+                        <option value="">— Prvo izaberi grupu radova —</option>
+                    </select>
+                    <div class="form-text">Puni se kad izabereš grupu radova.</div>
                 </div>
 
                 <div class="col-md-8">
@@ -210,6 +219,51 @@ document.addEventListener('DOMContentLoaded', function () {
                 return option.id + (role ? ' · ' + role : '');
             }
         });
+    }
+
+    // Kaskadno punjenje "Vrsta radova" kad se izabere "Grupa radova"
+    const grupaSelect = document.getElementById('grupa_radova_id');
+    const vrstaSelect = document.getElementById('vrsta_radova_id');
+    const oldVrstaId = @json((string) old('vrsta_radova_id', ''));
+
+    function loadVrste(grupaId, preselectId) {
+        if (!vrstaSelect) return;
+        if (!grupaId) {
+            vrstaSelect.innerHTML = '<option value="">— Prvo izaberi grupu radova —</option>';
+            vrstaSelect.disabled = true;
+            return;
+        }
+        vrstaSelect.disabled = true;
+        vrstaSelect.innerHTML = '<option value="">Učitavam...</option>';
+
+        fetch('/ajax/vrste-radova/' + encodeURIComponent(grupaId), {
+            headers: { 'Accept': 'application/json' },
+            credentials: 'same-origin'
+        })
+        .then(r => r.ok ? r.json() : [])
+        .then(items => {
+            const opts = ['<option value="">— Izaberi vrstu radova —</option>'];
+            (items || []).forEach(function (v) {
+                const label = ((v.sifra || '') + ' ' + (v.naziv || '')).trim();
+                const sel = (preselectId && String(v.id) === String(preselectId)) ? ' selected' : '';
+                opts.push('<option value="' + v.id + '"' + sel + '>' + label + '</option>');
+            });
+            vrstaSelect.innerHTML = opts.join('');
+            vrstaSelect.disabled = false;
+        })
+        .catch(function () {
+            vrstaSelect.innerHTML = '<option value="">— Greška pri učitavanju —</option>';
+            vrstaSelect.disabled = false;
+        });
+    }
+
+    if (grupaSelect) {
+        grupaSelect.addEventListener('change', function () {
+            loadVrste(this.value, null);
+        });
+        if (grupaSelect.value) {
+            loadVrste(grupaSelect.value, oldVrstaId);
+        }
     }
 
     const roleFilter = document.getElementById('roleFilter');
