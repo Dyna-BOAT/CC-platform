@@ -58,7 +58,7 @@ class PlanNabavkaController extends Controller
 
         $query = PlanNabavka::where('project_id', $projectId)
             ->where('verzija_br', $verzija)
-            ->with(['partner:id,naziv,pib'])
+            ->with(['partner:id,naziv,pib', 'updatedBy:id,name'])
             ->select([
                 'id',
                 'grupa_radova',
@@ -78,6 +78,8 @@ class PlanNabavkaController extends Controller
                 'status_verzije',
                 'copied_from_id',
                 'is_changed',
+                'updated_by',
+                'updated_at',
             ]);
 
         // Free-text pretraga po više polja, uključujući naziv poslovnog partnera
@@ -332,6 +334,7 @@ class PlanNabavkaController extends Controller
             'datum_ugovaranja'     => 'nullable|date',
             'status'               => 'nullable|string|max:100',
             'napomena'             => 'nullable|string',
+            'opis_materijala'      => 'nullable|string',
             'poslovni_partner_id'  => 'nullable|integer|exists:poslovni_partners,id',
         ]);
 
@@ -351,7 +354,12 @@ class PlanNabavkaController extends Controller
             $data['pozicija'] = (string) $data['pozicija'];
         }
 
-        $plan->update($data);
+        $plan->fill($data);
+        if ($plan->isDirty()) {
+            $plan->updated_by = auth()->id();
+            $plan->is_changed = true;
+            $plan->save();
+        }
 
         return response()->json([
             'success' => true,
@@ -411,6 +419,15 @@ class PlanNabavkaController extends Controller
                 ->first();
             if (!$plan) continue;
 
+            if (array_key_exists('proverene_kolicine', $fields) && is_string($fields['proverene_kolicine'])) {
+                $v = $fields['proverene_kolicine'];
+                $v = str_replace("\xc2\xa0", '', $v);
+                $v = str_replace(' ', '', $v);
+                $v = str_replace('.', '', $v);
+                $v = str_replace(',', '.', $v);
+                $fields['proverene_kolicine'] = $v !== '' && is_numeric($v) ? $v : null;
+            }
+
             // `pozicija` je NOT NULL u bazi, koristi postojeću ili pozicija_predmera kao fallback
             $novaPozicija = $fields['pozicija'] ?? $plan->pozicija;
             if ($novaPozicija === null || $novaPozicija === '') {
@@ -427,10 +444,15 @@ class PlanNabavkaController extends Controller
                 'datum_ugovaranja' => $fields['datum_ugovaranja'] ?? $plan->datum_ugovaranja,
                 'status' => $fields['status'] ?? $plan->status,
                 'napomena' => $fields['napomena'] ?? $plan->napomena,
+                'opis_materijala' => $fields['opis_materijala'] ?? $plan->opis_materijala,
                 'poslovni_partner_id' => $fields['poslovni_partner_id'] ?? $plan->poslovni_partner_id,
-                'is_changed' => true,
             ]);
-            $plan->save();
+
+            if ($plan->isDirty()) {
+                $plan->updated_by = auth()->id();
+                $plan->is_changed = true;
+                $plan->save();
+            }
         }
 
         // Create new row if provided
@@ -438,6 +460,15 @@ class PlanNabavkaController extends Controller
         if (!empty($new)) {
             $hasAny = collect($new)->filter(fn($v) => $v !== null && $v !== '')->isNotEmpty();
             if ($hasAny) {
+                if (!empty($new['proverene_kolicine']) && is_string($new['proverene_kolicine'])) {
+                    $v = $new['proverene_kolicine'];
+                    $v = str_replace("\xc2\xa0", '', $v);
+                    $v = str_replace(' ', '', $v);
+                    $v = str_replace('.', '', $v);
+                    $v = str_replace(',', '.', $v);
+                    $new['proverene_kolicine'] = $v !== '' && is_numeric($v) ? $v : null;
+                }
+
                 // `pozicija` je NOT NULL u bazi; ako korisnik nije uneo, popuni iz pozicija_predmera (ili prazan string).
                 $pozicijaVal = $new['pozicija'] ?? $new['pozicija_predmera'] ?? '';
 
@@ -459,7 +490,9 @@ class PlanNabavkaController extends Controller
                     'datum_ugovaranja' => $new['datum_ugovaranja'] ?? null,
                     'status' => $new['status'] ?? null,
                     'napomena' => $new['napomena'] ?? null,
+                    'opis_materijala' => $new['opis_materijala'] ?? null,
                     'poslovni_partner_id' => $new['poslovni_partner_id'] ?? null,
+                    'updated_by' => auth()->id(),
                 ]);
             }
         }

@@ -21,6 +21,7 @@ class PlanNabavka extends Model
         'is_changed',
         'potvrdjena_verzija_at',
         'potvrdio_user_id',
+        'updated_by',
         'import_file_name',
         'import_file_google_id',
         'import_date',
@@ -73,6 +74,11 @@ class PlanNabavka extends Model
 
     public function partner() {
         return $this->belongsTo(PoslovniPartner::class, 'poslovni_partner_id');
+    }
+
+    public function updatedBy()
+    {
+        return $this->belongsTo(User::class, 'updated_by');
     }
 
     public function payments()

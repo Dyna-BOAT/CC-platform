@@ -185,16 +185,17 @@
                         <table class="table table-sm table-bordered table-hover align-middle mb-0">
                             <thead class="table-light">
                                 <tr>
-                                    <th style="min-width: 90px;">Br. predmera</th>
-                                    <th style="min-width: 160px;">Grupa radova</th>
-                                    <th style="min-width: 200px;">Pozicija / Materijal</th>
-                                    <th>J.M.</th>
-                                    <th class="text-end">Količina</th>
+                                    <th style="min-width: 130px;">Br. predmera</th>
+                                    <th style="min-width: 180px;">Grupa radova</th>
+                                    <th style="min-width: 260px;">Pozicija / Materijal</th>
+                                    <th style="min-width: 90px;">J.M.</th>
+                                    <th style="min-width: 130px;" class="text-end">Količina</th>
                                     <th>Isporuka</th>
                                     <th>Ugovaranje</th>
                                     <th style="min-width: 160px;">Status</th>
                                     <th style="min-width: 220px;">Napomena</th>
                                     <th style="min-width: 240px;">Dobavljač / Podizvođač</th>
+                                    <th style="min-width: 160px;">Izmenio</th>
                                     <th style="min-width: 220px;">Akcije</th>
                                 </tr>
                             </thead>
@@ -204,22 +205,53 @@
                                         $kolicinaVal = $plan->proverene_kolicine ?? $plan->kolicina;
                                         $kolicinaFmt = ($kolicinaVal !== null && $kolicinaVal !== '')
                                             ? number_format((float) $kolicinaVal, 2, ',', '.')
-                                            : '-';
+                                            : '';
                                         $brPredmera = $plan->pozicija_predmera ?? '';
                                         $pozicijaPrikaz = $plan->pozicija ?: '';
                                         $materijalOpis = $plan->opis_materijala ?? $plan->naziv_materijala;
                                     @endphp
                                     <tr>
-                                        <td class="fw-semibold">{{ $brPredmera !== '' ? $brPredmera : '-' }}</td>
-                                        <td>{{ $plan->grupa_radova ?: '-' }}</td>
                                         <td>
-                                            <div>{{ $pozicijaPrikaz ?: '-' }}</div>
-                                            @if($materijalOpis)
-                                                <div class="text-muted small">{{ \Illuminate\Support\Str::limit($materijalOpis, 80) }}</div>
-                                            @endif
+                                            <input type="text"
+                                                   name="plans[{{ $plan->id }}][pozicija_predmera]"
+                                                   value="{{ $brPredmera }}"
+                                                   class="form-control form-control-sm"
+                                                   placeholder="Br. predmera">
                                         </td>
-                                        <td>{{ $plan->jedinica_mere ?: '-' }}</td>
-                                        <td class="text-end">{{ $kolicinaFmt }}</td>
+                                        <td>
+                                            <input type="text"
+                                                   name="plans[{{ $plan->id }}][grupa_radova]"
+                                                   value="{{ $plan->grupa_radova }}"
+                                                   class="form-control form-control-sm"
+                                                   placeholder="Grupa radova">
+                                        </td>
+                                        <td>
+                                            <input type="text"
+                                                   name="plans[{{ $plan->id }}][pozicija]"
+                                                   value="{{ $pozicijaPrikaz }}"
+                                                   class="form-control form-control-sm mb-1"
+                                                   placeholder="Pozicija / materijal">
+                                            <input type="text"
+                                                   name="plans[{{ $plan->id }}][opis_materijala]"
+                                                   value="{{ $materijalOpis }}"
+                                                   class="form-control form-control-sm"
+                                                   placeholder="Opis materijala">
+                                        </td>
+                                        <td>
+                                            <input type="text"
+                                                   name="plans[{{ $plan->id }}][jedinica_mere]"
+                                                   value="{{ $plan->jedinica_mere }}"
+                                                   class="form-control form-control-sm"
+                                                   placeholder="J.M.">
+                                        </td>
+                                        <td>
+                                            <input type="text"
+                                                   inputmode="decimal"
+                                                   name="plans[{{ $plan->id }}][proverene_kolicine]"
+                                                   value="{{ $kolicinaFmt }}"
+                                                   class="form-control form-control-sm localized-number text-end"
+                                                   placeholder="0,00">
+                                        </td>
                                         <td>
                                             <input type="date"
                                                    name="plans[{{ $plan->id }}][datum_isporuke]"
@@ -265,6 +297,16 @@
                                             </select>
                                         </td>
                                         <td>
+                                            @if($plan->updatedBy)
+                                                <div class="fw-semibold small">{{ $plan->updatedBy->name }}</div>
+                                                <div class="text-muted small">
+                                                    {{ $plan->updated_at ? \Carbon\Carbon::parse($plan->updated_at)->format('d.m.Y H:i') : '' }}
+                                                </div>
+                                            @else
+                                                <span class="text-muted small">—</span>
+                                            @endif
+                                        </td>
+                                        <td>
                                             <div class="d-flex flex-wrap gap-1">
                                                 <button class="btn btn-sm btn-info text-white" type="button" onclick="openInvoiceModal({{ $plan->id }});" title="Dodaj račun">
                                                     <i class="bi bi-receipt"></i> Račun
@@ -292,7 +334,10 @@
                                 <tr class="table-success d-none" id="newPlanRow">
                                     <td><input type="text" name="new[pozicija_predmera]" class="form-control form-control-sm" placeholder="Br. predmera"></td>
                                     <td><input type="text" name="new[grupa_radova]" class="form-control form-control-sm" placeholder="Grupa radova"></td>
-                                    <td><input type="text" name="new[pozicija]" class="form-control form-control-sm" placeholder="Pozicija / materijal"></td>
+                                    <td>
+                                        <input type="text" name="new[pozicija]" class="form-control form-control-sm mb-1" placeholder="Pozicija / materijal">
+                                        <input type="text" name="new[opis_materijala]" class="form-control form-control-sm" placeholder="Opis materijala">
+                                    </td>
                                     <td><input type="text" name="new[jedinica_mere]" class="form-control form-control-sm" placeholder="kom"></td>
                                     <td><input type="text" inputmode="decimal" name="new[proverene_kolicine]" class="form-control form-control-sm localized-number text-end" placeholder="0,00"></td>
                                     <td><input type="date" name="new[datum_isporuke]" class="form-control form-control-sm"></td>
@@ -314,6 +359,7 @@
                                             @endforeach
                                         </select>
                                     </td>
+                                    <td class="text-muted small">—</td>
                                     <td class="text-muted small">Sačuvaj dugmetom ispod</td>
                                 </tr>
                             </tbody>
