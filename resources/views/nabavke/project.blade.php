@@ -186,7 +186,7 @@
                             <thead class="table-light">
                                 <tr>
                                     <th style="min-width: 110px;">Br. predmera</th>
-                                    <th style="min-width: 160px;">Grupa radova</th>
+                                    <th class="col-grupa-radova">Grupa radova</th>
                                     <th style="min-width: 240px;">Pozicija / Materijal</th>
                                     <th style="min-width: 80px;">J.M.</th>
                                     <th style="min-width: 110px;" class="text-end">Količina</th>
@@ -217,12 +217,12 @@
                                                    class="form-control form-control-sm"
                                                    placeholder="Br. predmera">
                                         </td>
-                                        <td>
+                                        <td class="col-grupa-radova">
                                             <input type="text"
                                                    name="plans[{{ $plan->id }}][grupa_radova]"
                                                    value="{{ $plan->grupa_radova }}"
                                                    class="form-control form-control-sm"
-                                                   placeholder="Grupa radova">
+                                                   placeholder="Grupa">
                                         </td>
                                         <td>
                                             <input type="text"
@@ -316,12 +316,14 @@
                                                 <button class="btn btn-sm btn-outline-info" type="button" onclick="openInvoiceModal({{ $plan->id }});" title="Dodaj račun">
                                                     <i class="bi bi-receipt"></i> Račun
                                                 </button>
+                                                {{-- Privremeno isključeno
                                                 <button class="btn btn-sm btn-outline-success"
                                                         type="button"
                                                         title="Odobri stavku"
                                                         onclick="event.preventDefault(); document.getElementById('approve-plan-{{ $plan->id }}').submit();">
                                                     <i class="bi bi-check2-circle"></i> Odobri
                                                 </button>
+                                                --}}
                                                 @if(auth()->user() && auth()->user()->hasAnyRole(['admin', 'superadmin', 'Koordinator projekta']))
                                                     <button class="btn btn-sm btn-outline-danger"
                                                             type="button"
@@ -338,7 +340,7 @@
                                 {{-- Novi red (Dodaj) --}}
                                 <tr class="table-success d-none" id="newPlanRow">
                                     <td><input type="text" name="new[pozicija_predmera]" class="form-control form-control-sm" placeholder="Br. predmera"></td>
-                                    <td><input type="text" name="new[grupa_radova]" class="form-control form-control-sm" placeholder="Grupa radova"></td>
+                                    <td class="col-grupa-radova"><input type="text" name="new[grupa_radova]" class="form-control form-control-sm" placeholder="Grupa"></td>
                                     <td>
                                         <input type="text" name="new[pozicija]" class="form-control form-control-sm mb-1" placeholder="Pozicija / materijal">
                                         <input type="text" name="new[opis_materijala]" class="form-control form-control-sm" placeholder="Opis materijala">
@@ -464,6 +466,20 @@
     .table .form-control-sm,
     .table .form-select-sm {
         font-size: 0.85rem;
+    }
+    /* Grupa radova — fiksirana uska kolona */
+    .table th.col-grupa-radova,
+    .table td.col-grupa-radova {
+        max-width: 100px;
+        width: 100px;
+        white-space: nowrap;
+        overflow: hidden;
+    }
+    .table td.col-grupa-radova .form-control-sm {
+        max-width: 100%;
+        font-size: 0.78rem;
+        padding-left: 0.3rem;
+        padding-right: 0.3rem;
     }
     /* Akcije u uskoj traci ispod podataka stavke */
     .table tr.plan-actions-row > td {
