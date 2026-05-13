@@ -565,29 +565,61 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    // Lokalizovani brojevi: 1.234,56 -> 1234.56 i obrnuto
+    // Lokalizovani brojevi: 1.234,56 (RS/EU) <-> 1234.56 (interno)
     function parseLocalizedToPlain(val) {
         if (val === null || val === undefined) return '';
         val = String(val).trim();
         if (val === '') return '';
         val = val.replace(/\u00A0/g, '').replace(/\s/g, '');
+        // Obriši hiljaditeljske tačke, zamenjuj zarez tačkom za internu reprezentaciju
         val = val.replace(/\./g, '').replace(/,/g, '.');
-        return val.replace(/[^0-9\.\-]/g, '');
+        // Dozvoli samo cifre, tačku i minus
+        return val.replace(/[^0-9.\-]/g, '');
     }
-    function formatPlainToLocalized(val) {
+    function formatNumberRS(n, decimals) {
+        if (!isFinite(n)) return '';
+        const sign = n < 0 ? '-' : '';
+        const abs = Math.abs(n);
+        const parts = abs.toFixed(decimals).split('.'); // npr ["1234","56"]
+        // ubaci tačke kao hiljaditeljske separatore
+        parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+        return sign + (parts[1] ? parts[0] + ',' + parts[1] : parts[0]);
+    }
+    function formatPlainToLocalized(val, decimals) {
         if (val === null || val === undefined || val === '') return '';
-        const n = Number(parseLocalizedToPlain(val));
+        const plain = parseLocalizedToPlain(val);
+        if (plain === '' || plain === '-' || plain === '.' || plain === '-.') return val;
+        const n = Number(plain);
         if (isNaN(n)) return val;
-        return n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        return formatNumberRS(n, typeof decimals === 'number' ? decimals : 2);
     }
+
+    // Inicijalno formatiraj sve postojeće vrednosti
     document.querySelectorAll('.localized-number').forEach(function (el) {
-        if (el.value && el.value !== '') el.value = formatPlainToLocalized(el.value);
-        el.addEventListener('focus', () => { el.value = parseLocalizedToPlain(el.value); });
-        el.addEventListener('blur',  () => { el.value = formatPlainToLocalized(el.value); });
+        if (el.value && el.value !== '') {
+            el.value = formatPlainToLocalized(el.value, 2);
+        }
+        // Pri fokusu prikaži "sirovi" oblik (sa tačkom umesto zareza, bez hiljaditeljskih)
+        el.addEventListener('focus', () => {
+            el.value = parseLocalizedToPlain(el.value).replace('.', ',');
+        });
+        // Dozvoli korisniku da kuca cifre, tačke, zareze i razmake (jezičke tastature)
+        el.addEventListener('input', () => {
+            const cleaned = el.value.replace(/[^0-9.,\-\s]/g, '');
+            if (cleaned !== el.value) el.value = cleaned;
+        });
+        // Na blur, finalizuj u "1.234,56"
+        el.addEventListener('blur', () => {
+            if (el.value.trim() === '') return;
+            el.value = formatPlainToLocalized(el.value, 2);
+        });
     });
+    // Pre slanja, pretvori sve "1.234,56" -> "1234.56" da backend dobije čist broj
     document.querySelectorAll('form').forEach(function (form) {
         form.addEventListener('submit', function () {
-            form.querySelectorAll('.localized-number').forEach(i => { i.value = parseLocalizedToPlain(i.value); });
+            form.querySelectorAll('.localized-number').forEach(i => {
+                i.value = parseLocalizedToPlain(i.value);
+            });
         });
     });
 
