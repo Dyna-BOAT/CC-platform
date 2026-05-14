@@ -16,6 +16,12 @@
         font-size: 14px;
         line-height: 1.5;
     }
+
+    .js-matrix-recipient-box.is-matrix-search-ui {
+        white-space: normal;
+        cursor: default;
+        user-select: text;
+    }
 </style>
 <div class="container mt-4 communication-mail-page">
     <div class="d-flex justify-content-between align-items-center mb-3">
@@ -220,6 +226,7 @@
                                    id="js-matrix-recipient-filter"
                                    placeholder="Filtriraj listu…"
                                    autocomplete="off">
+                            <div class="small text-muted mt-1">Kada je pretraga upisana, primaoci se prikazuju kao žuti okviri; isključite <strong>Uključi u slanje</strong> da osoba ne uđe u poruku (To/CC se onemogućavaju).</div>
                         </div>
                         <div class="border rounded p-2" style="max-height: 240px; overflow:auto;">
                             <div class="row g-2" id="js-matrix-recipient-list">
@@ -234,26 +241,32 @@
                                         ])));
                                     @endphp
                                     <div class="col-12 col-md-6 js-matrix-recipient" data-search="{{ e($matrixSearchBlob) }}">
-                                        <div class="d-flex gap-2 align-items-start">
-                                            <div class="d-flex flex-column gap-1">
-                                                <label class="form-check mb-0 small">
-                                                    <input class="form-check-input js-to" type="checkbox" name="to_recipients[]" value="{{ $p->id }}">
-                                                    <span class="form-check-label">To</span>
-                                                </label>
-                                                <label class="form-check mb-0 small">
-                                                    <input class="form-check-input js-cc" type="checkbox" name="cc_recipients[]" value="{{ $p->id }}">
-                                                    <span class="form-check-label">CC</span>
-                                                </label>
+                                        <div class="js-matrix-recipient-box border rounded p-2 h-100">
+                                            <div class="form-check mb-2 js-matrix-include-row d-none">
+                                                <input type="checkbox" class="form-check-input js-matrix-include" id="matrix_include_{{ $p->id }}" checked autocomplete="off">
+                                                <label class="form-check-label small fw-semibold" for="matrix_include_{{ $p->id }}">Uključi u slanje</label>
                                             </div>
-                                            <div>
-                                                <div class="fw-semibold">
-                                                    {{ $p->name ?? '—' }}
-                                                    @if($p->inactive)
-                                                        <span class="badge text-bg-secondary ms-1">nije više na projektu</span>
-                                                    @endif
+                                            <div class="d-flex gap-2 align-items-start js-matrix-recipient-body">
+                                                <div class="d-flex flex-column gap-1">
+                                                    <label class="form-check mb-0 small">
+                                                        <input class="form-check-input js-to" type="checkbox" name="to_recipients[]" value="{{ $p->id }}">
+                                                        <span class="form-check-label">To</span>
+                                                    </label>
+                                                    <label class="form-check mb-0 small">
+                                                        <input class="form-check-input js-cc" type="checkbox" name="cc_recipients[]" value="{{ $p->id }}">
+                                                        <span class="form-check-label">CC</span>
+                                                    </label>
                                                 </div>
-                                                <div class="small text-muted">{{ $p->position ?? '—' }} • {{ $p->email ?? 'bez email-a' }}</div>
-                                                <div class="small text-muted">{{ $p->company_name ?? '' }} • {{ $p->contributor_role ?? '' }}</div>
+                                                <div class="flex-grow-1 min-w-0">
+                                                    <div class="fw-semibold">
+                                                        {{ $p->name ?? '—' }}
+                                                        @if($p->inactive)
+                                                            <span class="badge text-bg-secondary ms-1">nije više na projektu</span>
+                                                        @endif
+                                                    </div>
+                                                    <div class="small text-muted">{{ $p->position ?? '—' }} • {{ $p->email ?? 'bez email-a' }}</div>
+                                                    <div class="small text-muted">{{ $p->company_name ?? '' }} • {{ $p->contributor_role ?? '' }}</div>
+                                                </div>
                                             </div>
                                         </div>
                                     </div>
@@ -595,21 +608,75 @@ document.addEventListener('DOMContentLoaded', function(){
 
     const matrixFilter = document.getElementById('js-matrix-recipient-filter');
     const matrixEmpty = document.getElementById('js-matrix-recipient-empty');
-    if (matrixFilter) {
-        matrixFilter.addEventListener('input', function () {
-            const q = (this.value || '').trim().toLowerCase();
-            let visible = 0;
-            document.querySelectorAll('.js-matrix-recipient').forEach(function (wrap) {
-                const hay = (wrap.getAttribute('data-search') || '').toLowerCase();
-                const show = !q || hay.indexOf(q) !== -1;
-                if (show) visible++;
-                wrap.classList.toggle('d-none', !show);
-            });
-            if (matrixEmpty) {
-                matrixEmpty.classList.toggle('d-none', visible > 0 || !q);
-            }
+    const matrixSearchBoxClasses = ['btn', 'btn-warning', 'btn-outline-dark', 'w-100', 'text-start', 'shadow-sm', 'is-matrix-search-ui'];
+
+    function setMatrixRowToCcEnabled(wrap, enabled) {
+        const to = wrap.querySelector('.js-to');
+        const cc = wrap.querySelector('.js-cc');
+        [to, cc].forEach(inp => {
+            if (!inp) return;
+            inp.disabled = !enabled;
         });
     }
+
+    function applyMatrixRecipientFilter() {
+        if (!matrixFilter) return;
+        const q = (matrixFilter.value || '').trim().toLowerCase();
+        let visible = 0;
+
+        document.querySelectorAll('.js-matrix-recipient').forEach(function (wrap) {
+            const hay = (wrap.getAttribute('data-search') || '').toLowerCase();
+            const match = !q || hay.indexOf(q) !== -1;
+            const box = wrap.querySelector('.js-matrix-recipient-box');
+            const includeRow = wrap.querySelector('.js-matrix-include-row');
+            const includeCb = wrap.querySelector('.js-matrix-include');
+
+            wrap.classList.toggle('d-none', !match);
+            if (match) visible++;
+
+            if (!q) {
+                if (includeRow) includeRow.classList.add('d-none');
+                if (includeCb) includeCb.checked = true;
+                if (box) {
+                    matrixSearchBoxClasses.forEach(c => box.classList.remove(c));
+                }
+                setMatrixRowToCcEnabled(wrap, true);
+            } else {
+                if (match) {
+                    if (includeRow) includeRow.classList.remove('d-none');
+                    if (box) {
+                        matrixSearchBoxClasses.forEach(c => box.classList.add(c));
+                    }
+                    const allowSend = !!(includeCb && includeCb.checked);
+                    setMatrixRowToCcEnabled(wrap, allowSend);
+                    if (!allowSend) {
+                        const to = wrap.querySelector('.js-to');
+                        const cc = wrap.querySelector('.js-cc');
+                        if (to) to.checked = false;
+                        if (cc) cc.checked = false;
+                    }
+                } else {
+                    if (includeRow) includeRow.classList.add('d-none');
+                    if (box) {
+                        matrixSearchBoxClasses.forEach(c => box.classList.remove(c));
+                    }
+                    setMatrixRowToCcEnabled(wrap, false);
+                }
+            }
+        });
+
+        if (matrixEmpty) {
+            matrixEmpty.classList.toggle('d-none', visible > 0 || !q);
+        }
+    }
+
+    if (matrixFilter) {
+        matrixFilter.addEventListener('input', applyMatrixRecipientFilter);
+    }
+
+    document.querySelectorAll('.js-matrix-include').forEach(function (cb) {
+        cb.addEventListener('change', applyMatrixRecipientFilter);
+    });
 
     const btnLoad = document.getElementById('btnDriveLoad');
     const btnOpenDrivePick = document.getElementById('btnOpenDrivePick');
