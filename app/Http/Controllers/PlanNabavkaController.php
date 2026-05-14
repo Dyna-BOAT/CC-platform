@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\PlanNabavka;
+use App\Models\PlanNabavkaOtpremnica;
 use App\Models\Project;
 use App\Models\PlanNabavkaOffer;
 use Illuminate\Http\Request;
@@ -41,6 +42,26 @@ class PlanNabavkaController extends Controller
     private function canView()
     {
         return auth()->check();
+    }
+
+    private function canManagePlanNabavkaOtpremnice(): bool
+    {
+        $u = auth()->user();
+        if (!$u) {
+            return false;
+        }
+
+        return $u->hasAnyRole([
+            'admin',
+            'superadmin',
+            'Koordinator projekta',
+            'Menadžer gradilišne dokumentacije',
+            'Menadzer gradilisne dokumentacije',
+            'Rukovodilac službe nabavke',
+            'Rukovodilac sluzbe nabavke',
+            'Referent službe nabavke',
+            'Referent sluzbe nabavke',
+        ]);
     }
 
     /**
@@ -173,7 +194,7 @@ class PlanNabavkaController extends Controller
 
         $query = PlanNabavka::where('project_id', $projectId)
             ->where('verzija_br', $verzija)
-            ->with(['partner:id,naziv,pib', 'updatedBy:id,name'])
+            ->with(['partner:id,naziv,pib', 'updatedBy:id,name', 'otpremnice'])
             ->select([
                 'id',
                 'grupa_radova',
@@ -594,5 +615,125 @@ class PlanNabavkaController extends Controller
         $planNabavka->delete();
 
         return back()->with('success', 'Stavka je obrisana.');
+    }
+
+    public function storePlanOtpremnica(Request $request, PlanNabavka $plan)
+    {
+        if (!$this->canManagePlanNabavkaOtpremnice()) {
+            abort(403, 'Nemate dozvolu za dodavanje otpremnica.');
+        }
+
+        $request->validate([
+            'broj_otpremnice' => 'nullable|string|max:191',
+            'datum_otpremnice' => 'nullable|date',
+            'dobavljac' => 'nullable|string|max:191',
+            'napomena' => 'nullable|string',
+            'fajl' => 'required|file|max:20480',
+        ]);
+
+        $project = Project::findOrFail($plan->project_id);
+        $uploadedFile = $request->file('fajl');
+        $filename = $uploadedFile->getClientOriginalName();
+        $googleFileId = null;
+
+        $drivePath = '4.0 Izvođenje/4.06 Nabavka/4.06.01 Plan nabavke/Otpremnice/stavka-' . $plan->id;
+
+        if ($project->google_refresh_token) {
+            try {
+                $googleCtrl = app(\App\Http\Controllers\GoogleAuthController::class);
+                $result = $googleCtrl->upload($project, $request, $uploadedFile, $filename, null, $drivePath);
+                $googleFileId = $result['id'] ?? null;
+            } catch (\Throwable $e) {
+                \Log::warning('Plan nabavka otpremnica Drive upload failed: ' . $e->getMessage());
+            }
+        }
+
+        PlanNabavkaOtpremnica::create([
+            'plan_nabavka_id' => $plan->id,
+            'broj_otpremnice' => $request->input('broj_otpremnice'),
+            'datum_otpremnice' => $request->input('datum_otpremnice'),
+            'dobavljac' => $request->input('dobavljac'),
+            'napomena' => $request->input('napomena'),
+            'filename' => $filename,
+            'google_file_id' => $googleFileId,
+            'path' => $googleFileId,
+            'created_by' => auth()->id(),
+        ]);
+
+        return back()->with('success', 'Otpremnica je sačuvana.');
+    }
+
+    public function replacePlanOtpremnica(Request $request, PlanNabavkaOtpremnica $planNabavkaOtpremnica)
+    {
+        if (!$this->canManagePlanNabavkaOtpremnice()) {
+            abort(403, 'Nemate dozvolu za izmenu otpremnice.');
+        }
+
+        $request->validate([
+            'fajl' => 'required|file|max:20480',
+        ]);
+
+        $plan = $planNabavkaOtpremnica->planNabavka;
+        if (!$plan) {
+            abort(404);
+        }
+        $project = Project::findOrFail($plan->project_id);
+
+        if ($planNabavkaOtpremnica->google_file_id && $project->google_refresh_token) {
+            try {
+                $googleCtrl = app(\App\Http\Controllers\GoogleAuthController::class);
+                $service = $googleCtrl->getDriveServiceForProject($project);
+                $service->files->delete($planNabavkaOtpremnica->google_file_id);
+            } catch (\Throwable $e) {
+                \Log::warning('Failed to delete plan nabavka otpremnica from Drive: ' . $e->getMessage());
+            }
+        }
+
+        $uploadedFile = $request->file('fajl');
+        $filename = $uploadedFile->getClientOriginalName();
+        $googleFileId = null;
+        $drivePath = '4.0 Izvođenje/4.06 Nabavka/4.06.01 Plan nabavke/Otpremnice/stavka-' . $plan->id;
+
+        if ($project->google_refresh_token) {
+            try {
+                $googleCtrl = app(\App\Http\Controllers\GoogleAuthController::class);
+                $result = $googleCtrl->upload($project, $request, $uploadedFile, $filename, null, $drivePath);
+                $googleFileId = $result['id'] ?? null;
+            } catch (\Throwable $e) {
+                \Log::warning('Plan nabavka otpremnica replace upload failed: ' . $e->getMessage());
+            }
+        }
+
+        $planNabavkaOtpremnica->update([
+            'filename' => $filename,
+            'google_file_id' => $googleFileId,
+            'path' => $googleFileId,
+        ]);
+
+        return back()->with('success', 'Otpremnica je zamenjena novim fajlom.');
+    }
+
+    public function destroyPlanOtpremnica(PlanNabavkaOtpremnica $planNabavkaOtpremnica)
+    {
+        if (!$this->canManagePlanNabavkaOtpremnice()) {
+            abort(403, 'Nemate dozvolu za brisanje otpremnice.');
+        }
+
+        $plan = $planNabavkaOtpremnica->planNabavka;
+        $project = $plan ? Project::find($plan->project_id) : null;
+
+        if ($planNabavkaOtpremnica->google_file_id && $project && $project->google_refresh_token) {
+            try {
+                $googleCtrl = app(\App\Http\Controllers\GoogleAuthController::class);
+                $service = $googleCtrl->getDriveServiceForProject($project);
+                $service->files->delete($planNabavkaOtpremnica->google_file_id);
+            } catch (\Throwable $e) {
+                \Log::warning('Failed to delete plan nabavka otpremnica from Drive: ' . $e->getMessage());
+            }
+        }
+
+        $planNabavkaOtpremnica->delete();
+
+        return back()->with('success', 'Otpremnica obrisana.');
     }
 }

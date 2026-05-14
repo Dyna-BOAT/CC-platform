@@ -314,6 +314,12 @@ Route::middleware('auth')->group(function () {
         ->name('plan-nabavka.destroy');
     Route::post('plan-nabavka/item/{plan}', [PlanNabavkaController::class, 'updateItem'])
         ->name('plan-nabavka.item.update');
+    Route::post('plan-nabavka/item/{plan}/otpremnica', [PlanNabavkaController::class, 'storePlanOtpremnica'])
+        ->name('plan-nabavka.otpremnica.store');
+    Route::post('plan-nabavka/otpremnice/{planNabavkaOtpremnica}/replace', [PlanNabavkaController::class, 'replacePlanOtpremnica'])
+        ->name('plan-nabavka.otpremnica.replace');
+    Route::delete('plan-nabavka/otpremnice/{planNabavkaOtpremnica}', [PlanNabavkaController::class, 'destroyPlanOtpremnica'])
+        ->name('plan-nabavka.otpremnica.destroy');
 
     Route::post('tenderski-tim/{tenderId}', [CommunicationPlanController::class, 'store'])->name('tenderski-tim.store');
     Route::put('tenderski-tim/{tenderId}', [CommunicationPlanController::class, 'store'])->name('tenderski-tim.update');

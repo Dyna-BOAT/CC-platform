@@ -100,4 +100,9 @@ class PlanNabavka extends Model
     {
         return $this->hasMany(PlanNabavkaCollection::class, 'plan_nabavka_id');
     }
+
+    public function otpremnice()
+    {
+        return $this->hasMany(PlanNabavkaOtpremnica::class, 'plan_nabavka_id')->orderByDesc('id');
+    }
 }

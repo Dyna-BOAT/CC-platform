@@ -313,6 +313,12 @@
                                     <tr class="plan-actions-row">
                                         <td colspan="11" class="py-1 bg-light border-bottom">
                                             <div class="d-flex flex-wrap gap-1 justify-content-end">
+                                                <button class="btn btn-sm btn-warning btn-outline-dark" type="button" data-bs-toggle="modal" data-bs-target="#planOtpremnicaModal{{ $plan->id }}" title="Otpremnice za ovu stavku (Drive projekta)">
+                                                    <i class="bi bi-truck"></i> Otpremnice
+                                                    @if(($plan->otpremnice ?? collect())->count() > 0)
+                                                        <span class="badge bg-dark ms-1">{{ $plan->otpremnice->count() }}</span>
+                                                    @endif
+                                                </button>
                                                 <button class="btn btn-sm btn-outline-info" type="button" onclick="openInvoiceModal({{ $plan->id }});" title="Dodaj račun">
                                                     <i class="bi bi-receipt"></i> Račun
                                                 </button>
@@ -402,6 +408,131 @@
                             @method('DELETE')
                         </form>
                     @endif
+                @endforeach
+
+                @php
+                    $canPlanOtpremnice = auth()->user() && auth()->user()->hasAnyRole([
+                        'admin', 'superadmin', 'Koordinator projekta',
+                        'Menadžer gradilišne dokumentacije', 'Menadzer gradilisne dokumentacije',
+                        'Rukovodilac službe nabavke', 'Rukovodilac sluzbe nabavke',
+                        'Referent službe nabavke', 'Referent sluzbe nabavke',
+                    ]);
+                @endphp
+                @foreach($plans as $plan)
+                    <div class="modal fade" id="planOtpremnicaModal{{ $plan->id }}" tabindex="-1" aria-hidden="true">
+                        <div class="modal-dialog modal-xl">
+                            <div class="modal-content">
+                                <div class="modal-header">
+                                    <h5 class="modal-title">
+                                        <i class="bi bi-truck"></i> Otpremnice — stavka #{{ $plan->id }}
+                                        @if($plan->pozicija_predmera || $plan->pozicija)
+                                            <span class="text-muted small">({{ $plan->pozicija_predmera ?: '' }} {{ $plan->pozicija ?: '' }})</span>
+                                        @endif
+                                    </h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
+                                </div>
+                                <div class="modal-body">
+                                    <p class="small text-muted">
+                                        Fajlovi se snimaju na <strong>Google Drive</strong> projekta u folder
+                                        <code>4.0 Izvođenje/4.06 Nabavka/4.06.01 Plan nabavke/Otpremnice/stavka-{{ $plan->id }}</code>
+                                        (ako je Drive povezan).
+                                    </p>
+                                    @if(($plan->otpremnice ?? collect())->count() > 0)
+                                        <h6 class="mb-2">Sačuvane otpremnice</h6>
+                                        <div class="table-responsive mb-3">
+                                            <table class="table table-sm table-bordered align-middle">
+                                                <thead class="table-light">
+                                                    <tr>
+                                                        <th>Br. otpremnice</th>
+                                                        <th>Datum</th>
+                                                        <th>Dobavljač</th>
+                                                        <th>Fajl</th>
+                                                        <th>Napomena</th>
+                                                        @if($canPlanOtpremnice)
+                                                            <th style="min-width:220px;"></th>
+                                                        @endif
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    @foreach($plan->otpremnice as $otp)
+                                                        <tr>
+                                                            <td>{{ $otp->broj_otpremnice ?? '—' }}</td>
+                                                            <td>{{ optional($otp->datum_otpremnice)->format('d.m.Y') ?? '—' }}</td>
+                                                            <td>{{ $otp->dobavljac ?? '—' }}</td>
+                                                            <td>
+                                                                @if($otp->google_file_id)
+                                                                    <a href="https://drive.google.com/file/d/{{ $otp->google_file_id }}/view" target="_blank" rel="noopener">{{ $otp->filename }}</a>
+                                                                @else
+                                                                    {{ $otp->filename ?? '—' }}
+                                                                @endif
+                                                            </td>
+                                                            <td class="small">{{ $otp->napomena ? \Illuminate\Support\Str::limit($otp->napomena, 80) : '—' }}</td>
+                                                            @if($canPlanOtpremnice)
+                                                                <td>
+                                                                    <div class="d-flex flex-column gap-1">
+                                                                        <form method="POST" action="{{ route('plan-nabavka.otpremnica.replace', $otp) }}" enctype="multipart/form-data" class="d-inline">
+                                                                            @csrf
+                                                                            <div class="input-group input-group-sm">
+                                                                                <input type="file" name="fajl" class="form-control form-control-sm" required>
+                                                                                <button type="submit" class="btn btn-sm btn-outline-secondary">Zameni fajl</button>
+                                                                            </div>
+                                                                        </form>
+                                                                        <form method="POST" action="{{ route('plan-nabavka.otpremnica.destroy', $otp) }}" onsubmit="return confirm('Obrisati otpremnicu?');" class="d-inline">
+                                                                            @csrf
+                                                                            @method('DELETE')
+                                                                            <button type="submit" class="btn btn-sm btn-outline-danger">Obriši</button>
+                                                                        </form>
+                                                                    </div>
+                                                                </td>
+                                                            @endif
+                                                        </tr>
+                                                    @endforeach
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    @else
+                                        <p class="text-muted small">Još nema otpremnica za ovu stavku.</p>
+                                    @endif
+
+                                    @if($canPlanOtpremnice)
+                                        <h6 class="mt-2">Dodaj otpremnicu</h6>
+                                        <form method="POST" action="{{ route('plan-nabavka.otpremnica.store', $plan) }}" enctype="multipart/form-data">
+                                            @csrf
+                                            <div class="row g-2">
+                                                <div class="col-md-4">
+                                                    <label class="form-label small">Br. otpremnice</label>
+                                                    <input type="text" name="broj_otpremnice" class="form-control form-control-sm">
+                                                </div>
+                                                <div class="col-md-4">
+                                                    <label class="form-label small">Datum</label>
+                                                    <input type="date" name="datum_otpremnice" class="form-control form-control-sm">
+                                                </div>
+                                                <div class="col-md-4">
+                                                    <label class="form-label small">Dobavljač</label>
+                                                    <input type="text" name="dobavljac" class="form-control form-control-sm">
+                                                </div>
+                                            </div>
+                                            <div class="row g-2 mt-1">
+                                                <div class="col-md-6">
+                                                    <label class="form-label small">Napomena</label>
+                                                    <input type="text" name="napomena" class="form-control form-control-sm">
+                                                </div>
+                                                <div class="col-md-6">
+                                                    <label class="form-label small">Fajl <span class="text-danger">*</span></label>
+                                                    <input type="file" name="fajl" class="form-control form-control-sm" required>
+                                                </div>
+                                            </div>
+                                            <div class="mt-3 text-end">
+                                                <button type="submit" class="btn btn-sm btn-warning btn-outline-dark">Sačuvaj otpremnicu</button>
+                                            </div>
+                                        </form>
+                                    @else
+                                        <p class="small text-muted mb-0">Dodavanje, zamena i brisanje otpremnica mogu korisnici sa ulogom nabavke, koordinatora projekta ili menadžera dokumentacije.</p>
+                                    @endif
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 @endforeach
 
                 <div class="mt-3">
