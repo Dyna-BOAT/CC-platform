@@ -296,7 +296,10 @@
                                         @foreach($dinamikePoslednja as $din)
                                         <tr>
                                             <td>{{ $din->sifra ?? $din->sifra_ugovaranja ?? '-' }}</td>
-                                            <td>{{ \Illuminate\Support\Str::limit($din->opis_radova, 50) }}</td>
+                                            <td>
+                                                <div class="mb-1">@include('dinamika.panel.partials.dopunska-ponuda-badge', ['stavka' => $din, 'compact' => true])</div>
+                                                {{ \Illuminate\Support\Str::limit($din->opis_radova, 50) }}
+                                            </td>
                                             <td>
                                                 @if($din->podpozicijaRadova)
                                                 {{ $din->podpozicijaRadova->sifra }} {{ $din->podpozicijaRadova->naziv }}

@@ -45,7 +45,10 @@
                     <tbody>
                         @forelse($dinamike as $din)
                             <tr>
-                                <td class="small">v{{ $din->verzija_br ?? '-' }}</td>
+                                <td class="small">
+                                    <div class="mb-1">@include('dinamika.panel.partials.dopunska-ponuda-badge', ['stavka' => $din, 'compact' => true])</div>
+                                    v{{ $din->verzija_br ?? '-' }}
+                                </td>
                                 <td class="small">{{ $din->sifra ?? $din->sifra_ugovaranja ?? '-' }}</td>
                                 <td class="small">{{ \Illuminate\Support\Str::limit($din->opis_radova, 80) }}</td>
                                 <td class="small">

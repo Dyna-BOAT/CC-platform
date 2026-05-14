@@ -329,7 +329,10 @@
                                         >
                                     </td>
                                     <td>{{ $stavka->sifra_ugovaranja ?? $stavka->sifra ?? '-' }}</td>
-                                    <td>{{ \Illuminate\Support\Str::limit((string) $stavka->opis_radova, 90) ?: '-' }}</td>
+                                    <td>
+                                        <div class="mb-1">@include('dinamika.panel.partials.dopunska-ponuda-badge', ['stavka' => $stavka, 'compact' => true])</div>
+                                        {{ \Illuminate\Support\Str::limit((string) $stavka->opis_radova, 90) ?: '-' }}
+                                    </td>
                                     <td>{{ $kategorija ?: '-' }}</td>
                                     <td>{{ $stavka->napomene ?: '-' }}</td>
                                     <td>{{ $stavka->pocetak_ir ? \Carbon\Carbon::parse($stavka->pocetak_ir)->format('d.m.Y') : '-' }}</td>

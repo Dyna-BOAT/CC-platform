@@ -137,6 +137,7 @@
                                         @endphp
                                         <tr class="table-light js-din-row" data-status="{{ $statusKey }}" style="border-left: 4px solid #4a90e2;">
                                             <td style="padding-left: 30px; font-size: 0.92em;">
+                                                <div class="mb-1">@include('dinamika.panel.partials.dopunska-ponuda-badge', ['stavka' => $stavka, 'compact' => true])</div>
                                                 {{ ($gS !== '' ? ($gS . ' - ') : '') . $gN }}
                                             </td>
                                             <td style="font-size: 0.92em;">
@@ -233,7 +234,10 @@
                                                 @php $cur = $r['current']; @endphp
                                                 <tr>
                                                     <td class="text-muted">#{{ $cur->id }}</td>
-                                                    <td>{{ $cur->opis_radova ?? '—' }}</td>
+                                                    <td>
+                                                        <div class="mb-1">@include('dinamika.panel.partials.dopunska-ponuda-badge', ['stavka' => $cur, 'compact' => true])</div>
+                                                        {{ $cur->opis_radova ?? '—' }}
+                                                    </td>
                                                     <td>{{ $cur->pozicijaRadova->naziv ?? '—' }}</td>
                                                     <td>
                                                         @if(!empty($r['diffs']))

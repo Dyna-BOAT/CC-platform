@@ -451,6 +451,7 @@
                                                         <div class="form-check">
                                                                 <input class="form-check-input tag-dinamika-checkbox" type="checkbox" value="{{ $ds->id }}" id="tag_ds_{{ $item->id }}_{{ $ds->id }}">
                                                                 <label class="form-check-label" for="tag_ds_{{ $item->id }}_{{ $ds->id }}">
+                                                                        @include('dinamika.panel.partials.dopunska-ponuda-badge', ['stavka' => $ds, 'compact' => true])
                                                                         {{ $ds->sifra_ugovaranja ?? '-' }} — {{ Str::limit($ds->opis_radova, 80) }}
                                                                 </label>
                                                         </div>

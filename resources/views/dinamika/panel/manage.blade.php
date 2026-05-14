@@ -296,6 +296,7 @@
                                 <input type="checkbox" class="form-check-input js-mail-pick-din m-0" value="{{ $stavka->id }}" aria-label="Stavka #{{ $stavka->id }} za mail">
                             </td>
                             <td>
+                                @include('dinamika.panel.partials.dopunska-ponuda-badge', ['stavka' => $stavka])
                                 @php
                                     $kategorije = implode(' / ', array_filter([
                                         $stavka->grupaRadova ? ($stavka->grupaRadova->sifra . ' ' . $stavka->grupaRadova->naziv) : (!empty($stavka->grupa_radova_id) ? ('#' . $stavka->grupa_radova_id) : null),
@@ -304,16 +305,10 @@
                                         $stavka->podpozicijaRadova ? ($stavka->podpozicijaRadova->sifra . ' ' . $stavka->podpozicijaRadova->naziv) : (!empty($stavka->podpozicija_radova_id) ? ('#' . $stavka->podpozicija_radova_id) : null),
                                     ]));
                                 @endphp
-                                @if(!empty($stavka->dopunska_ponuda))
-                                    <div class="mb-1">
-                                        <span class="badge bg-warning text-dark" title="Stavka je označena kao dopunska ponuda – obaveštenje je poslato Referentu tehničke pripreme">
-                                            <i class="bi bi-stars"></i> Dopunska ponuda
-                                        </span>
-                                    </div>
-                                @endif
                                 {!! $kategorije ? e($kategorije) : '<span class="text-muted">-</span>' !!}
                             </td>
                             <td class="small">
+                                <div class="mb-1">@include('dinamika.panel.partials.dopunska-ponuda-badge', ['stavka' => $stavka, 'compact' => true])</div>
                                 @php
                                     $planRow = $stavka->planUgovaranja;
                                     $partnerNaziv = $planRow ? trim((string) ($planRow->poslovniPartner?->naziv ?? '')) : '';
@@ -332,14 +327,24 @@
                                     <span class="text-muted">Bez veze sa planom</span>
                                 @endif
                             </td>
-                            <td>{{ Str::limit($stavka->opis_radova, 60) }}</td>
-                            <td>{{ Str::limit($stavka->napomene, 40) ?: '-' }}</td>
-                            <td>{{ Str::limit($stavka->lokacija_na_objektu_opis, 40) ?: '-' }}</td>
+                            <td>
+                                <div class="mb-1">@include('dinamika.panel.partials.dopunska-ponuda-badge', ['stavka' => $stavka, 'compact' => true])</div>
+                                {{ Str::limit($stavka->opis_radova, 60) }}
+                            </td>
+                            <td>
+                                <div class="mb-1">@include('dinamika.panel.partials.dopunska-ponuda-badge', ['stavka' => $stavka, 'compact' => true])</div>
+                                {{ Str::limit($stavka->napomene, 40) ?: '-' }}
+                            </td>
+                            <td>
+                                <div class="mb-1">@include('dinamika.panel.partials.dopunska-ponuda-badge', ['stavka' => $stavka, 'compact' => true])</div>
+                                {{ Str::limit($stavka->lokacija_na_objektu_opis, 40) ?: '-' }}
+                            </td>
                             <td>{{ $stavka->pocetak_ir ? \Carbon\Carbon::parse($stavka->pocetak_ir)->format('d.m.Y') : '-' }}</td>
                             <td>{{ $stavka->kraj_ir ? \Carbon\Carbon::parse($stavka->kraj_ir)->format('d.m.Y') : '-' }}</td>
                             <td>{{ $stavka->realni_pocetak ? \Carbon\Carbon::parse($stavka->realni_pocetak)->format('d.m.Y') : '-' }}</td>
                             <td>{{ $stavka->realni_kraj ? \Carbon\Carbon::parse($stavka->realni_kraj)->format('d.m.Y') : '-' }}</td>
                             <td>
+                                <div class="mb-1">@include('dinamika.panel.partials.dopunska-ponuda-badge', ['stavka' => $stavka])</div>
                                 @php
                                     $planStart = $stavka->pocetak_ir ? \Carbon\Carbon::parse($stavka->pocetak_ir) : null;
                                     $planEnd = $stavka->kraj_ir ? \Carbon\Carbon::parse($stavka->kraj_ir) : null;
@@ -386,6 +391,7 @@
                                 </div>
                             </td>
                             <td class="small">
+                                <div class="mb-1">@include('dinamika.panel.partials.dopunska-ponuda-badge', ['stavka' => $stavka, 'compact' => true])</div>
                                 @php
                                     $kreirao = $stavka->user?->name;
                                     $izmenio = $stavka->updatedBy?->name;
@@ -429,6 +435,7 @@
                                         @endif
                                     </td> -->
                             <td class="text-center">
+                                <div class="mb-1">@include('dinamika.panel.partials.dopunska-ponuda-badge', ['stavka' => $stavka])</div>
                                 <div class="d-flex flex-column gap-1 align-items-stretch">
                                 <button type="button"
                                     class="btn btn-sm btn-outline-primary js-mail-upit"
@@ -511,7 +518,10 @@
                         <input type="hidden" name="verzija_br" value="{{ $stavka->verzija_br }}">
                         <div class="modal-content">
                             <div class="modal-header bg-warning">
-                                <h5 class="modal-title">Izmeni stavku dinamike</h5>
+                                <h5 class="modal-title d-flex flex-wrap align-items-center gap-2">
+                                    <span>Izmeni stavku dinamike</span>
+                                    @include('dinamika.panel.partials.dopunska-ponuda-badge', ['stavka' => $stavka])
+                                </h5>
                                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                             </div>
                             <div class="modal-body">

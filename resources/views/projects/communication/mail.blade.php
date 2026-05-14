@@ -130,6 +130,7 @@
                                                     </td>
                                                     <td class="small text-muted">#{{ $din->id }}</td>
                                                     <td class="small">
+                                                        <div class="mb-1">@include('dinamika.panel.partials.dopunska-ponuda-badge', ['stavka' => $din, 'compact' => true])</div>
                                                         @if($kat !== '')
                                                             <div class="fw-semibold">{{ $kat }}</div>
                                                         @endif
@@ -193,6 +194,7 @@
                                                 </td>
                                                 <td class="small text-muted">#{{ $din->id }}</td>
                                                 <td class="small">
+                                                    <div class="mb-1">@include('dinamika.panel.partials.dopunska-ponuda-badge', ['stavka' => $din, 'compact' => true])</div>
                                                     @if($kat !== '')
                                                         <div class="fw-semibold">{{ $kat }}</div>
                                                     @endif
