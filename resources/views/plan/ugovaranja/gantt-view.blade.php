@@ -24,6 +24,8 @@
             <script>
                 window.__ganttGroupItemsMap = @json($groupItemsMap ?? []);
                 window.__ganttMonthlyWeekDetails = @json($ganttMonthlyWeekDetails ?? []);
+                window.__ganttDinamikaManageBase = @json(route('dinamika.manage', ['project' => $project->id]));
+                window.__ganttCanSeeMoney = @json($canSeeMoney);
             </script>
 
             <!-- Informacije o projektu -->
@@ -231,10 +233,26 @@
                                                     data-src-plan-naziv="{{ e((string)($lsSrcPlanNaziv ?? '')) }}"
                                                 >STOP</span>
                                             @endif
-                                            @php $ganttDopunskaDin = $item->dinamike->first(fn ($d) => !empty($d->dopunska_ponuda)); @endphp
-                                            @if($ganttDopunskaDin)
-                                                <span class="ms-1 align-middle d-inline-block">@include('dinamika.panel.partials.dopunska-ponuda-badge', ['stavka' => $ganttDopunskaDin, 'compact' => true])</span>
-                                            @endif
+                                            @php $ganttDopunskeDin = $item->dinamike->filter(fn ($d) => !empty($d->dopunska_ponuda))->values(); @endphp
+                                            @foreach($ganttDopunskeDin as $dDin)
+                                                <div class="small mt-1 d-flex flex-wrap align-items-center gap-1">
+                                                    @include('dinamika.panel.partials.dopunska-ponuda-badge', ['stavka' => $dDin, 'compact' => true])
+                                                    <a href="{{ route('dinamika.manage', ['project' => $project->id, 'verzija' => $dDin->verzija_br, 'dinamika_id' => $dDin->id]) }}"
+                                                       class="text-nowrap"
+                                                       title="Otvori stavku u Dinamici izvođenja (v{{ (int) $dDin->verzija_br }})">
+                                                        Dinamika #{{ $dDin->id }}
+                                                    </a>
+                                                    @if($canSeeMoney && $dDin->odobrenaListaPonuda && $dDin->odobrenaListaPonuda->vrednost_radova !== null)
+                                                        <span class="text-muted">· odobrena ponuda:</span>
+                                                        <strong>{{ number_format((float) $dDin->odobrenaListaPonuda->vrednost_radova, 2, ',', '.') }}</strong>
+                                                        @if($dDin->odobrenaListaPonuda->valuta_placanja)
+                                                            <span class="text-muted">{{ $dDin->odobrenaListaPonuda->valuta_placanja }}</span>
+                                                        @endif
+                                                    @elseif(! $canSeeMoney && $dDin->odobrena_lista_ponuda_id)
+                                                        <span class="text-muted small">· odobrena ponuda (vrednost skrivena)</span>
+                                                    @endif
+                                                </div>
+                                            @endforeach
                                             <br>
                                             <small style="color: #555;">
                                                 @php
@@ -1080,6 +1098,36 @@
                 .replaceAll("'", '&#039;');
         }
 
+        function fmtGanttMoney(n) {
+            const val = Number(n);
+            if (Number.isNaN(val)) return '—';
+            try {
+                return new Intl.NumberFormat('sr-RS', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(val);
+            } catch (e) {
+                return val.toFixed(2);
+            }
+        }
+
+        function dopunskeDinamikaHtml(rows, canSeeMoney, manageBase, dpTitle) {
+            if (!Array.isArray(rows) || !rows.length || !manageBase) return '';
+            const base = String(manageBase).replace(/\/$/, '');
+            return '<div class="small mt-1">' + rows.map(function (row) {
+                const id = escapeHtml(row.id);
+                const v = encodeURIComponent(String(row.verzija_br != null ? row.verzija_br : ''));
+                const href = base + '?verzija=' + v + '&dinamika_id=' + encodeURIComponent(String(row.id));
+                const link = '<a href="' + href + '" target="_blank" rel="noopener" class="text-nowrap">Dinamika #' + id + '</a>';
+                const badge = '<span class="badge bg-warning text-dark me-1 align-middle" title="' + escapeHtml(dpTitle) + '"><i class="bi bi-stars"></i></span>';
+                let money = '';
+                if (canSeeMoney && row.odobrena_vrednost != null) {
+                    const vu = row.odobrena_valuta ? (' ' + escapeHtml(row.odobrena_valuta)) : '';
+                    money = ' <span class="text-muted">&middot; odobrena ponuda:</span> <strong>' + fmtGanttMoney(row.odobrena_vrednost) + '</strong>' + vu;
+                } else if (!canSeeMoney && row.ima_odobrenu_listu) {
+                    money = ' <span class="text-muted small">&middot; odobrena ponuda (vrednost skrivena)</span>';
+                }
+                return '<div class="d-flex flex-wrap align-items-baseline gap-1">' + badge + link + money + '</div>';
+            }).join('') + '</div>';
+        }
+
         document.querySelectorAll('.js-grupa-open').forEach(function (el) {
             el.addEventListener('click', function () {
                 const grupaId = this.getAttribute('data-grupa-id');
@@ -1096,6 +1144,8 @@
                 }
 
                 const dpTitle = 'Stavka je označena kao dopunska ponuda – obaveštenje je poslato Referentu tehničke pripreme';
+                const dinBase = window.__ganttDinamikaManageBase || '';
+                const canMoney = !!window.__ganttCanSeeMoney;
                 tbody.innerHTML = items.map(function (it) {
                     const id = escapeHtml(it.id);
                     const naziv = escapeHtml(it.naziv);
@@ -1104,9 +1154,10 @@
                     const dp = it.has_dopunska_ponuda
                         ? `<span class="badge bg-warning text-dark me-1 align-middle" title="${escapeHtml(dpTitle)}"><i class="bi bi-stars"></i></span>`
                         : '';
+                    const dopExtra = dopunskeDinamikaHtml(it.dopunske_dinamike, canMoney, dinBase, dpTitle);
                     return `<tr>
                         <td class="text-muted">#${id}</td>
-                        <td>${dp}${naziv}</td>
+                        <td>${dp}${naziv}${dopExtra}</td>
                         <td>${koop}</td>
                         <td>${status}</td>
                     </tr>`;
@@ -1174,6 +1225,8 @@
 
                 const items = Array.isArray(data.items) ? data.items : [];
                 const dpTitleMonth = 'Stavka je označena kao dopunska ponuda – obaveštenje je poslato Referentu tehničke pripreme';
+                const dinBaseM = window.__ganttDinamikaManageBase || '';
+                const canMoneyM = !!window.__ganttCanSeeMoney;
                 if (itemsEl) {
                     itemsEl.innerHTML = (items.map(function (it) {
                         const naziv = escapeHtml(it.naziv || '');
@@ -1184,8 +1237,9 @@
                         const dp = it.has_dopunska_ponuda
                             ? `<span class="badge bg-warning text-dark me-1 align-middle" title="${escapeHtml(dpTitleMonth)}"><i class="bi bi-stars"></i></span>`
                             : '';
+                        const dopExtra = dopunskeDinamikaHtml(it.dopunske_dinamike, canMoneyM, dinBaseM, dpTitleMonth);
                         return `<tr>
-                            <td>${dp}${naziv}</td>
+                            <td>${dp}${naziv}${dopExtra}</td>
                             <td>${koop}</td>
                             <td>${plan}</td>
                             <td>${rowValuta}</td>

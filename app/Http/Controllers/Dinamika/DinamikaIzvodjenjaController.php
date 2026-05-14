@@ -127,6 +127,26 @@ class DinamikaIzvodjenjaController extends Controller
         // requested version via query param or default to latest
         $verzija = (int) $request->query('verzija', $latestVersion ?: 0);
 
+        $highlightDinamikaId = (int) $request->query('dinamika_id', 0);
+        if ($highlightDinamikaId > 0) {
+            $hiRow = DinamikaIzvodjenja::where('project_id', $projectId)
+                ->where('id', $highlightDinamikaId)
+                ->first();
+            if ($hiRow && (int) $hiRow->verzija_br !== $verzija) {
+                $q = array_filter([
+                    'verzija' => (int) $hiRow->verzija_br,
+                    'dinamika_id' => $highlightDinamikaId,
+                    'grupa_radova_id' => $request->query('grupa_radova_id'),
+                    'vrsta_radova_id' => $request->query('vrsta_radova_id'),
+                    'plan_od' => $request->query('plan_od'),
+                    'plan_do' => $request->query('plan_do'),
+                    'pretraga' => $request->query('pretraga'),
+                ], fn ($v) => $v !== null && $v !== '');
+
+                return redirect()->route('dinamika.manage', array_merge(['project' => $projectId], $q));
+            }
+        }
+
         // Filters (optional)
         $filterGrupa = $request->query('grupa_radova_id');
         $filterVrsta = $request->query('vrsta_radova_id');
@@ -182,7 +202,7 @@ class DinamikaIzvodjenjaController extends Controller
         if ($verzija > 0) {
             $dinamikaQuery = DinamikaIzvodjenja::where('project_id', $projectId)
                 ->where('verzija_br', $verzija)
-                ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'podpozicijaRadova', 'potvrdioUser', 'user', 'updatedBy', 'planUgovaranja.poslovniPartner']);
+                ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'podpozicijaRadova', 'potvrdioUser', 'user', 'updatedBy', 'planUgovaranja.poslovniPartner', 'odobrenaListaPonuda']);
 
             if (!empty($filterGrupa)) {
                 $dinamikaQuery->where('grupa_radova_id', $filterGrupa);
@@ -242,7 +262,7 @@ class DinamikaIzvodjenjaController extends Controller
         return view('dinamika.panel.manage', compact(
             'project', 'versions', 'verzija', 'latestVersion', 'versionInfo', 'dinamikaStavke', 'canEdit', 'isDraft',
             'grupe', 'vrste', 'pozicije', 'podpozicije', 'planFiles', 'canSetPin',
-            'filterGrupa', 'filterVrsta', 'filterPlanOd', 'filterPlanDo', 'filterPretraga'
+            'filterGrupa', 'filterVrsta', 'filterPlanOd', 'filterPlanDo', 'filterPretraga', 'highlightDinamikaId'
         ));
     }
 

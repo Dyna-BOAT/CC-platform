@@ -1359,6 +1359,31 @@ class PlanUgovaranjaController extends Controller
     }
 
     /**
+     * Dopunske stavke dinamike za PU stavku (za Gantt: link + odobrena lista ponuda).
+     *
+     * @return array<int, array{id: int, verzija_br: int, odobrena_vrednost: ?float, odobrena_valuta: ?string}>
+     */
+    private function ganttDopunskeDinamikaPayload(PlanUgovaranja $it): array
+    {
+        return $it->dinamike
+            ->filter(fn ($d) => ! empty($d->dopunska_ponuda))
+            ->map(function ($d) {
+                $lista = $d->odobrenaListaPonuda;
+                $v = $lista && $lista->vrednost_radova !== null ? (float) $lista->vrednost_radova : null;
+
+                return [
+                    'id' => (int) $d->id,
+                    'verzija_br' => (int) $d->verzija_br,
+                    'odobrena_vrednost' => $v,
+                    'odobrena_valuta' => $lista && ! empty($lista->valuta_placanja) ? (string) $lista->valuta_placanja : null,
+                    'ima_odobrenu_listu' => ! empty($d->odobrena_lista_ponuda_id),
+                ];
+            })
+            ->values()
+            ->all();
+    }
+
+    /**
      * Metrike po mesecu za Gantt: planirani %, realan % (isti imenilac = zbir planiranih dana),
      * ugovorena vrednost podizvođača raspoređena proporcionalno planu u tom mesecu.
      *
@@ -1455,7 +1480,7 @@ class PlanUgovaranjaController extends Controller
      *   month_end: string,
      *   total_value_in_month: float,
      *   weeks: array<int, array{label: string, start: string, end: string, value: float}>,
-     *   items: array<int, array{id:int, naziv:string, kooperant: ?string, start:string, end:string, vrednost: float, value_in_month: float, has_dopunska_ponuda?: bool}>
+     *   items: array<int, array{id:int, naziv:string, kooperant: ?string, start:string, end:string, vrednost: float, value_in_month: float, has_dopunska_ponuda?: bool, dopunske_dinamike?: array<int, array<string,mixed>>}>
      * }>
      */
     private function computeGanttMonthlyWeekDetails($planItems, ?Carbon $minDate, ?Carbon $maxDate): array
@@ -1512,6 +1537,7 @@ class PlanUgovaranjaController extends Controller
                     ?? ('PU #' . $it->id);
                 $kooperant = optional(optional($it->odobrenaListaPonuda)->poslovniPartner)->naziv ?? null;
 
+                $dopPayload = $this->ganttDopunskeDinamikaPayload($it);
                 $itemsInMonth[] = [
                     'id' => (int) $it->id,
                     'naziv' => (string) $naziv,
@@ -1521,7 +1547,8 @@ class PlanUgovaranjaController extends Controller
                     'vrednost' => $vrednost,
                     'valuta' => !empty($it->valuta) ? (string) $it->valuta : null,
                     'value_in_month' => $valueInMonth,
-                    'has_dopunska_ponuda' => $it->dinamike->contains(fn ($d) => ! empty($d->dopunska_ponuda)),
+                    'has_dopunska_ponuda' => count($dopPayload) > 0,
+                    'dopunske_dinamike' => $dopPayload,
                 ];
 
                 // weekly allocation
@@ -1598,7 +1625,7 @@ class PlanUgovaranjaController extends Controller
                 'history',
                 'odobrenaPonuda.ponuda',
                 'odobrenaListaPonuda.poslovniPartner',
-                'dinamike',
+                'dinamike.odobrenaListaPonuda',
                 'poslednjiUgovorPodizvodjac',
                 'files' => function ($q) {
                     $q->where('type', 'ugovor');
@@ -1758,6 +1785,8 @@ class PlanUgovaranjaController extends Controller
                         ?? optional($it->grupaRadova)->naziv
                         ?? ('PU #' . $it->id);
                     $kooperant = optional(optional($it->odobrenaListaPonuda)->poslovniPartner)->naziv ?? null;
+                    $dopPayload = $this->ganttDopunskeDinamikaPayload($it);
+
                     return [
                         'id' => $it->id,
                         'naziv' => $naziv,
@@ -1765,7 +1794,8 @@ class PlanUgovaranjaController extends Controller
                         'status' => $it->status ?? null,
                         'pocetak_ir' => $it->pocetak_ir,
                         'kraj_ir' => $it->kraj_ir,
-                        'has_dopunska_ponuda' => $it->dinamike->contains(fn ($d) => ! empty($d->dopunska_ponuda)),
+                        'has_dopunska_ponuda' => count($dopPayload) > 0,
+                        'dopunske_dinamike' => $dopPayload,
                     ];
                 })->values()->all();
             })
