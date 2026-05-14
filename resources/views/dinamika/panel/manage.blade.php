@@ -430,11 +430,12 @@
                                     </td> -->
                             <td class="text-center">
                                 <div class="d-flex flex-column gap-1 align-items-stretch">
-                                <a href="{{ route('projects.communication.mail', $project) }}?dinamika_id={{ $stavka->id }}"
-                                    class="btn btn-sm btn-outline-primary"
-                                    title="Slanje upita iz komunikacije, uz podatke o ovoj stavci dinamike">
+                                <button type="button"
+                                    class="btn btn-sm btn-outline-primary js-mail-upit"
+                                    data-stavka-id="{{ $stavka->id }}"
+                                    title="Otvara Komunikaciju (mail). Ako su u prvoj koloni označene stavke, prosleđuju se sve označene; ako ništa nije označeno — samo ova stavka.">
                                     <i class="bi bi-envelope"></i> Upit
-                                </a>
+                                </button>
                                 @php
                                     $canSendPonudaInv = auth()->user() && auth()->user()->hasAnyRole([
                                         'admin', 'superadmin',
@@ -1340,16 +1341,30 @@
     }
 
     const mailKomBase = @json(route('projects.communication.mail', $project));
-    document.getElementById('btnMailKomIzabrano')?.addEventListener('click', function () {
-        const ids = Array.from(document.querySelectorAll('.js-mail-pick-din:checked')).map(cb => cb.value);
-        if (!ids.length) {
+
+    function navigateToKomMailFromDinamika(opts) {
+        const requireChecked = !!(opts && opts.requireChecked);
+        const fallbackId = opts && opts.fallbackId ? String(opts.fallbackId) : '';
+        const checked = Array.from(document.querySelectorAll('.js-mail-pick-din:checked')).map(cb => cb.value);
+        const u = new URL(mailKomBase, window.location.origin);
+        if (checked.length) {
+            u.searchParams.set('dinamika_ids', checked.join(','));
+        } else if (fallbackId) {
+            u.searchParams.set('dinamika_id', fallbackId);
+        } else if (requireChecked) {
             alert('Označite bar jednu stavku u prvoj koloni tabele.');
             return;
         }
-        const u = new URL(mailKomBase, window.location.origin);
-        // Jedan parametar dinamika_ids=1,2,3 — pouzdanije od više dinamika_ids[] (nekad se na serveru vidi samo jedan ID).
-        u.searchParams.set('dinamika_ids', ids.join(','));
         window.location.href = u.toString();
+    }
+
+    document.getElementById('btnMailKomIzabrano')?.addEventListener('click', function () {
+        navigateToKomMailFromDinamika({ requireChecked: true });
+    });
+    document.querySelectorAll('.js-mail-upit').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            navigateToKomMailFromDinamika({ fallbackId: this.getAttribute('data-stavka-id') || '' });
+        });
     });
     const pickAll = document.getElementById('js-mail-pick-din-all');
     const pickRows = () => document.querySelectorAll('.js-mail-pick-din');

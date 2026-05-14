@@ -34,15 +34,15 @@
                     <h4 class="mb-0">2. Prosleđivanje sa dinamike izvođenja</h4>
                 </div>
                 <div class="card-body">
-                    <h5 class="h6 text-secondary">2.1 Jedna stavka — dugme „Upit”</h5>
-                    <p>U tabeli <strong>Dinamika izvođenja</strong>, u koloni akcija, dugme <strong>Upit</strong> otvara stranicu komunikacije sa pred popunjenim predmetom i tekstom poruke za tu stavku. U formi se prikaže blok <strong>Veza sa stavkama dinamike</strong> gde je stavka označena — te oznake se pri slanju upisuju u evidenciju (polje <code>meta.dinamika_ids</code>).</p>
+                    <h5 class="h6 text-secondary">2.1 Dugme „Upit” (po redu)</h5>
+                    <p>Dugme <strong>Upit</strong> u koloni akcija otvara stranicu komunikacije sa pred popunjenim predmetom i tekstom. Ako u <strong>prvoj koloni</strong> tabele ima označenih stavki (checkbox), u mail se prosleđuju <strong>sve označene</strong> stavke — nije bitno na kom redu kliknete „Upit”. Ako <strong>ništa nije označeno</strong>, u poruku ide samo stavka onog reda na kome ste kliknuli „Upit”. U formi se prikazuje blok <strong>Veza sa stavkama dinamike</strong> za te stavke; pri slanju se ID-jevi upisuju u evidenciju (<code>meta.dinamika_ids</code>).</p>
 
-                    <h5 class="h6 text-secondary mt-4">2.2 Više stavki u jednom mailu</h5>
+                    <h5 class="h6 text-secondary mt-4">2.2 Više stavki — dugme „Mail (izabrane)”</h5>
                     <ol>
-                        <li>U prvoj koloni tabele dinamike označite <strong>checkbox</strong> kod svih stavki koje želite da uključite.</li>
-                        <li>Kliknite dugme <strong>Mail (izabrane)</strong> (pored „Preuzmi Excel”).</li>
-                        <li>Otvara se komunikacija sa pred popunjenim tekstom koji sumira sve izabrane stavke. Možete tekst i predmet izmeniti pre slanja.</li>
-                        <li>U bloku veze možete skinuti neku stavku ako je ne želite u istoj evidenciji poruke.</li>
+                        <li>U prvoj koloni označite stavke.</li>
+                        <li>Kliknite <strong>Mail (izabrane)</strong> (pored „Preuzmi Excel”) — mora biti bar jedna oznaka.</li>
+                        <li>Isto ponašanje kao kod „Upit” kada su stavke već označene; dugme je zgodno kada ne želite da tražite „Upit” po redu.</li>
+                        <li>U bloku veze na stranici maila možete skinuti neku stavku ako je ne želite u evidenciji te poruke.</li>
                     </ol>
                     <p class="text-muted small mb-0">U adresnoj liniji možete proslediti više ID-jeva kao jedan parametar, npr. <code>?dinamika_ids=12,34,56</code> (stavke moraju pripadati istom projektu). Podržan je i stari oblik sa više <code>dinamika_ids[]</code> vrednosti.</p>
                 </div>
