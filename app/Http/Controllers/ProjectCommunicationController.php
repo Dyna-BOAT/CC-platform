@@ -20,6 +20,7 @@ use App\Services\MailService;
 use Google\Service\Drive as GoogleServiceDrive;
 use Google\Service\Drive\DriveFile;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -374,6 +375,7 @@ class ProjectCommunicationController extends Controller
         $mailPrefillSubject = 'Komunikacija — '.$project->name;
         $mailPrefillBody = '';
         $mailPrefillFromDinamika = false;
+        $dinamikaVezaForMail = collect();
 
         // Dopunska ponuda mod — slanje ponude investitoru za dopunske radove ide
         // preko Komunikacije (mail). Učitavamo sve stavke dinamike na projektu koje
@@ -402,19 +404,63 @@ class ProjectCommunicationController extends Controller
             $mailPrefillSubject = $pref['subject'];
             $mailPrefillBody = $pref['body'];
             $mailPrefillFromDinamika = true;
-        } elseif ($request->filled('dinamika_id')) {
-            $dinId = (int) $request->query('dinamika_id');
-            if ($dinId > 0) {
-                $din = DinamikaIzvodjenja::query()
+        } else {
+            $idsFromQuery = collect();
+            if ($request->filled('dinamika_id')) {
+                $idsFromQuery->push((int) $request->query('dinamika_id'));
+            }
+            foreach ((array) $request->query('dinamika_ids', []) as $v) {
+                $idsFromQuery->push((int) $v);
+            }
+            $idsFromQuery = $idsFromQuery
+                ->filter(fn ($v) => $v > 0)
+                ->unique()
+                ->values()
+                ->all();
+
+            if (!empty($idsFromQuery)) {
+                $loaded = DinamikaIzvodjenja::query()
                     ->where('project_id', $project->id)
-                    ->where('id', $dinId)
+                    ->whereIn('id', $idsFromQuery)
                     ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'podpozicijaRadova', 'planUgovaranja.poslovniPartner'])
-                    ->first();
-                if ($din) {
-                    $pref = $this->dinamikaInquiryPrefillForMail($project, $din);
+                    ->get();
+
+                $order = array_flip($idsFromQuery);
+                $dinamikaVezaForMail = $loaded
+                    ->sortBy(fn ($d) => $order[$d->id] ?? 9999)
+                    ->values();
+
+                if ($dinamikaVezaForMail->isNotEmpty()) {
+                    if ($dinamikaVezaForMail->count() === 1) {
+                        $pref = $this->dinamikaInquiryPrefillForMail($project, $dinamikaVezaForMail->first());
+                    } else {
+                        $pref = $this->dinamikaMultiInquiryPrefillForMail($project, $dinamikaVezaForMail);
+                    }
                     $mailPrefillSubject = $pref['subject'];
                     $mailPrefillBody = $pref['body'];
                     $mailPrefillFromDinamika = true;
+                }
+            }
+        }
+
+        if (!$dopunskaPonudaMode && $dinamikaVezaForMail->isEmpty()) {
+            $oldIds = collect((array) old('dinamika_ids', []))
+                ->map(fn ($v) => (int) $v)
+                ->filter(fn ($v) => $v > 0)
+                ->unique()
+                ->values()
+                ->all();
+            if (!empty($oldIds)) {
+                $loadedOld = DinamikaIzvodjenja::query()
+                    ->where('project_id', $project->id)
+                    ->whereIn('id', $oldIds)
+                    ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'podpozicijaRadova', 'planUgovaranja.poslovniPartner'])
+                    ->get();
+                if ($loadedOld->isNotEmpty()) {
+                    $orderOld = array_flip($oldIds);
+                    $dinamikaVezaForMail = $loadedOld
+                        ->sortBy(fn ($d) => $orderOld[$d->id] ?? 9999)
+                        ->values();
                 }
             }
         }
@@ -437,7 +483,8 @@ class ProjectCommunicationController extends Controller
             'mailPrefillFromDinamika',
             'dopunskaPonudaMode',
             'dopunskaPonudaStavke',
-            'preselectedDinamikaIds'
+            'preselectedDinamikaIds',
+            'dinamikaVezaForMail'
         ));
     }
 
@@ -549,6 +596,87 @@ class ProjectCommunicationController extends Controller
             'subject' => $subject,
             'body' => implode("\n", $lines),
         ];
+    }
+
+    /**
+     * Predmet i telo kada se iz dinamike prosleđuje više stavki u jedan mail (opšti upit).
+     *
+     * @param  \Illuminate\Support\Collection<int, DinamikaIzvodjenja>  $stavke
+     * @return array{subject: string, body: string}
+     */
+    private function dinamikaMultiInquiryPrefillForMail(Project $project, $stavke): array
+    {
+        $n = $stavke->count();
+        $subject = sprintf('Upit — dinamika izvođenja (%d stavki) — %s', $n, $project->name);
+        if (Str::length($subject) > 200) {
+            $subject = Str::limit($subject, 197, '…');
+        }
+
+        $lines = [
+            'Poštovani,',
+            '',
+            'Molim odgovor u vezi sa stavkama dinamike izvođenja na projektu „'.$project->name.'”.',
+            '',
+        ];
+
+        foreach ($stavke as $din) {
+            $lines = array_merge($lines, $this->dinamikaInquiryBodyBlockLines($din));
+            $lines[] = '';
+        }
+
+        $lines[] = 'S poštovanjem,';
+
+        return [
+            'subject' => $subject,
+            'body' => implode("\n", $lines),
+        ];
+    }
+
+    /**
+     * Jedan blok teksta za jednu stavku (koristi se u višestavčnom upitu).
+     *
+     * @return list<string>
+     */
+    private function dinamikaInquiryBodyBlockLines(DinamikaIzvodjenja $din): array
+    {
+        $kategorije = implode(' / ', array_filter([
+            $din->grupaRadova ? ($din->grupaRadova->sifra.' '.$din->grupaRadova->naziv) : null,
+            $din->vrstaRadova ? ($din->vrstaRadova->sifra.' '.$din->vrstaRadova->naziv) : null,
+            $din->pozicijaRadova ? ($din->pozicijaRadova->sifra.' '.Str::limit($din->pozicijaRadova->naziv, 80)) : null,
+            $din->podpozicijaRadova ? ($din->podpozicijaRadova->sifra.' '.$din->podpozicijaRadova->naziv) : null,
+        ]));
+
+        $v = (int) ($din->verzija_br ?? 0);
+        $block = [
+            '--- Stavka #'.$din->id.' (verzija dinamike: '.$v.') ---',
+        ];
+        if ($kategorije !== '') {
+            $block[] = 'Kategorije: '.$kategorije;
+        }
+        if (trim((string) ($din->sifra_ugovaranja ?? '')) !== '') {
+            $block[] = 'Šifra ugovaranja: '.$din->sifra_ugovaranja;
+        }
+        $plan = $din->planUgovaranja;
+        if ($plan) {
+            $partnerNaziv = trim((string) ($plan->poslovniPartner?->naziv ?? ''));
+            $koop = trim((string) ($plan->kooperant ?? ''));
+            $izvodjac = $partnerNaziv !== '' ? $partnerNaziv : ($koop !== '' ? $koop : '—');
+            $st = (string) ($plan->status ?? 'nije_ugovoreno');
+            $block[] = 'Status u planu ugovaranja: '.($st === 'ugovoreno' ? 'Ugovoreno' : 'Nije ugovoreno');
+            $block[] = 'Ugovoreni / predloženi izvođač (kooperant): '.$izvodjac;
+        } else {
+            $block[] = 'Veza sa stavkom plana ugovaranja: nije povezano (nema plan_ugovaranja_id).';
+        }
+        $block[] = '';
+        $block[] = 'Opis radova:';
+        $block[] = trim((string) ($din->opis_radova ?? '')) !== '' ? $din->opis_radova : '—';
+        $block[] = '';
+        $poc = $din->pocetak_ir ? $din->pocetak_ir->format('d.m.Y') : '—';
+        $kraj = $din->kraj_ir ? $din->kraj_ir->format('d.m.Y') : '—';
+        $block[] = 'Planirani period (IR): '.$poc.' – '.$kraj;
+        $block[] = 'Status aktivnosti: '.($din->status_aktivnosti ?? 'planirano');
+
+        return $block;
     }
 
     private function getDriveServiceForProject(Project $project): GoogleServiceDrive
@@ -755,7 +883,10 @@ class ProjectCommunicationController extends Controller
             'attachments.*' => 'file|max:20480',
             'dopunska_ponuda' => 'nullable|boolean',
             'dinamika_ids' => 'nullable|array',
-            'dinamika_ids.*' => 'integer|exists:dinamika_izvodjenjas,id',
+            'dinamika_ids.*' => [
+                'integer',
+                Rule::exists('dinamika_izvodjenjas', 'id')->where(fn ($q) => $q->where('project_id', $project->id)),
+            ],
         ]);
 
         $logTargets = [
@@ -862,15 +993,15 @@ class ProjectCommunicationController extends Controller
 
                 if ((bool) ($data['dopunska_ponuda'] ?? false)) {
                     $meta['dopunska_ponuda'] = true;
-                    $dinIds = collect($data['dinamika_ids'] ?? [])
-                        ->map(fn ($v) => (int) $v)
-                        ->filter(fn ($v) => $v > 0)
-                        ->unique()
-                        ->values()
-                        ->all();
-                    if (!empty($dinIds)) {
-                        $meta['dinamika_ids'] = $dinIds;
-                    }
+                }
+                $dinIds = collect($data['dinamika_ids'] ?? [])
+                    ->map(fn ($v) => (int) $v)
+                    ->filter(fn ($v) => $v > 0)
+                    ->unique()
+                    ->values()
+                    ->all();
+                if (!empty($dinIds)) {
+                    $meta['dinamika_ids'] = $dinIds;
                 }
 
                 $payloadBase = [

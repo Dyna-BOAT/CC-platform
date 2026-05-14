@@ -25,6 +25,7 @@
                         <li class="list-group-item"><a href="{{ route('uputstvo.kreiranje-kategorija') }}" class="text-primary">Kreiranje kategorija radova</a></li>
                         <li class="list-group-item"><a href="{{ route('uputstvo.organizacija-dokumentacije') }}" class="text-primary">Dokumentacija</a></li>
                         <li class="list-group-item"><a href="{{ route('uputstvo.obavestenja') }}" class="text-primary">Obaveštenja</a></li>
+                        <li class="list-group-item"><a href="{{ route('uputstvo.komunikacija-mail') }}" class="text-primary">Komunikacija (mail) i veza sa dinamikom izvođenja</a></li>
                         <!-- Dodajte još uputstava po potrebi -->
                     </ul>
                 </div>

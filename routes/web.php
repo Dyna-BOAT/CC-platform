@@ -231,6 +231,10 @@ Route::get('/uputstvo/tender-evidencija', function () {
     return view('uputstvo.tender-evidencija');
 })->middleware(['auth'])->name('uputstvo.tender-evidencija');
 
+Route::get('/uputstvo/komunikacija-mail', function () {
+    return view('uputstvo.komunikacija-mail');
+})->middleware(['auth'])->name('uputstvo.komunikacija-mail');
+
 Route::get('/', function () {
     return view('welcome');
 });

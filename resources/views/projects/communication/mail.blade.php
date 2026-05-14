@@ -25,7 +25,8 @@
                 Slanje e-mailova osobama iz matrice komunikacije + evidencija (RFI/RFC/MS/MTS/TRM).
             </div>
         </div>
-        <div class="d-flex gap-2">
+        <div class="d-flex gap-2 flex-wrap">
+            <a href="{{ route('uputstvo.komunikacija-mail') }}" class="btn btn-outline-info btn-sm" target="_blank" rel="noopener">Uputstvo</a>
             <a href="{{ route('projects.communication-plan', $project) }}" class="btn btn-outline-secondary btn-sm">💬 Matrica</a>
             <a href="{{ route('projects.overview', $project) }}" class="btn btn-outline-secondary btn-sm">← Nazad</a>
         </div>
@@ -52,7 +53,7 @@
 
     @if(!empty($mailPrefillFromDinamika))
         <div class="alert alert-info py-2">
-            Predmet i tekst poruke su pred popunjeni na osnovu stavke dinamike izvođenja. Možete ih slobodno izmeniti pre slanja.
+            Predmet i tekst poruke su pred popunjeni na osnovu {{ ($dinamikaVezaForMail ?? collect())->count() > 1 ? 'izabranih stavki' : 'stavke' }} dinamike izvođenja. Možete ih slobodno izmeniti pre slanja.
         </div>
     @endif
 
@@ -140,6 +141,71 @@
                                     </table>
                                 </div>
                             @endif
+                        </div>
+                    </div>
+                @endif
+
+                @if(empty($dopunskaPonudaMode) && ($dinamikaVezaForMail ?? collect())->isNotEmpty())
+                    <div class="card border-primary mb-3">
+                        <div class="card-header bg-primary-subtle py-2">
+                            <strong>Veza sa stavkama dinamike izvođenja</strong>
+                            <span class="text-muted small">— označite koje stavke idu uz ovu poruku (evidencija u meta polju)</span>
+                        </div>
+                        <div class="card-body p-2">
+                            @php
+                                $vezaPre = ($dinamikaVezaForMail ?? collect())->pluck('id')->map(fn ($v) => (int) $v)->all();
+                                $oldVezaIds = collect((array) old('dinamika_ids', $vezaPre))->map(fn ($v) => (int) $v)->all();
+                            @endphp
+                            <div style="max-height: 260px; overflow:auto;">
+                                <table class="table table-sm table-bordered align-middle mb-0">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th style="width:36px;">
+                                                <input type="checkbox" id="js-dinamika-veza-all" class="form-check-input" title="Označi / skini sve">
+                                            </th>
+                                            <th style="width:80px;">#</th>
+                                            <th>Kategorije / Opis</th>
+                                            <th style="width:90px;">Verzija</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach($dinamikaVezaForMail as $din)
+                                            @php
+                                                $isV = in_array((int) $din->id, $oldVezaIds, true);
+                                                $kat = trim(implode(' / ', array_filter([
+                                                    $din->grupaRadova ? ($din->grupaRadova->sifra . ' ' . $din->grupaRadova->naziv) : null,
+                                                    $din->vrstaRadova ? ($din->vrstaRadova->sifra . ' ' . $din->vrstaRadova->naziv) : null,
+                                                    $din->pozicijaRadova ? ($din->pozicijaRadova->sifra . ' ' . \Illuminate\Support\Str::limit($din->pozicijaRadova->naziv, 60)) : null,
+                                                ])));
+                                            @endphp
+                                            <tr>
+                                                <td>
+                                                    <input type="checkbox" class="form-check-input js-dinamika-veza-row"
+                                                           name="dinamika_ids[]"
+                                                           value="{{ $din->id }}"
+                                                           {{ $isV ? 'checked' : '' }}>
+                                                </td>
+                                                <td class="small text-muted">#{{ $din->id }}</td>
+                                                <td class="small">
+                                                    @if($kat !== '')
+                                                        <div class="fw-semibold">{{ $kat }}</div>
+                                                    @endif
+                                                    @if(trim((string) $din->opis_radova) !== '')
+                                                        <div class="text-muted">{{ \Illuminate\Support\Str::limit($din->opis_radova, 180) }}</div>
+                                                    @endif
+                                                    @if($kat === '' && trim((string) $din->opis_radova) === '')
+                                                        <span class="text-muted">—</span>
+                                                    @endif
+                                                </td>
+                                                <td class="small">v{{ (int) $din->verzija_br }}</td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div class="small text-muted mt-2 mb-0">
+                                Ako skidate sve oznake, poruka se i dalje šalje, ali bez veze sa stavkama u evidenciji.
+                            </div>
                         </div>
                     </div>
                 @endif
@@ -778,6 +844,19 @@ document.addEventListener('DOMContentLoaded', function(){
         });
         dinRows.forEach(cb => cb.addEventListener('change', refreshAll));
         refreshAll();
+    }
+
+    const dinVezaAll = document.getElementById('js-dinamika-veza-all');
+    const dinVezaRows = document.querySelectorAll('.js-dinamika-veza-row');
+    if (dinVezaAll && dinVezaRows.length) {
+        const refreshVezaAll = () => {
+            dinVezaAll.checked = Array.from(dinVezaRows).every(cb => cb.checked);
+        };
+        dinVezaAll.addEventListener('change', function () {
+            dinVezaRows.forEach(cb => { cb.checked = dinVezaAll.checked; });
+        });
+        dinVezaRows.forEach(cb => cb.addEventListener('change', refreshVezaAll));
+        refreshVezaAll();
     }
 });
 </script>

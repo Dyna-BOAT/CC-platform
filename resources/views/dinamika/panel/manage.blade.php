@@ -21,6 +21,14 @@
                 title="Uputstvo za importovanje dinamike kroz Excel">
                 <span style="font-size: 1.5em; text-shadow: 0 0 2px rgba(0,0,0,0.8);">📖</span> Uputstvo<span style="font-size: 1em;"> ↗</span>
             </a>
+            <a href="{{ route('uputstvo.komunikacija-mail') }}"
+                class="btn btn-sm btn-outline-primary"
+                target="_blank"
+                rel="noopener"
+                data-bs-toggle="tooltip"
+                title="Kako koristiti Komunikaciju (mail) i vezu sa dinamikom">
+                <i class="bi bi-envelope"></i> Mail — uputstvo
+            </a>
         </div>
     </div>
 
@@ -168,6 +176,12 @@
                         class="btn btn-sm btn-success">
                         <i class="bi bi-file-earmark-excel"></i> Preuzmi Excel
                     </a>
+                    <button type="button"
+                        class="btn btn-sm btn-outline-primary"
+                        id="btnMailKomIzabrano"
+                        title="Otvara stranicu Komunikacija (mail) sa pred popunjenim tekstom za sve označene stavke u tabeli">
+                        <i class="bi bi-envelope"></i> Mail (izabrane)
+                    </button>
                     @endif
                     @if($canEdit && $isDraft && $verzija > 0)
                     <button type="button" class="btn btn-sm btn-warning btn-outline-dark" data-bs-toggle="modal" data-bs-target="#addStavkaModal">
@@ -256,6 +270,9 @@
                 <table class="table table-sm table-bordered table-hover">
                     <thead class="table-light">
                         <tr>
+                            <th style="width:38px;" class="text-center align-middle" title="Za grupno slanje na Komunikaciju (mail)">
+                                <input type="checkbox" class="form-check-input m-0" id="js-mail-pick-din-all" aria-label="Označi sve stavke za mail">
+                            </th>
                             <th>Kategorije</th>
                             <th>Ugovoreni izvođač</th>
                             <th>Opis radova</th>
@@ -275,6 +292,9 @@
                     <tbody>
                         @foreach($dinamikaStavke as $stavka)
                         <tr>
+                            <td class="text-center align-middle">
+                                <input type="checkbox" class="form-check-input js-mail-pick-din m-0" value="{{ $stavka->id }}" aria-label="Stavka #{{ $stavka->id }} za mail">
+                            </td>
                             <td>
                                 @php
                                     $kategorije = implode(' / ', array_filter([
@@ -1318,6 +1338,29 @@
             .replaceAll('"', '&quot;')
             .replaceAll("'", '&#039;');
     }
+
+    const mailKomBase = @json(route('projects.communication.mail', $project));
+    document.getElementById('btnMailKomIzabrano')?.addEventListener('click', function () {
+        const ids = Array.from(document.querySelectorAll('.js-mail-pick-din:checked')).map(cb => cb.value);
+        if (!ids.length) {
+            alert('Označite bar jednu stavku u prvoj koloni tabele.');
+            return;
+        }
+        const u = new URL(mailKomBase, window.location.origin);
+        ids.forEach(id => u.searchParams.append('dinamika_ids[]', id));
+        window.location.href = u.toString();
+    });
+    const pickAll = document.getElementById('js-mail-pick-din-all');
+    const pickRows = () => document.querySelectorAll('.js-mail-pick-din');
+    pickAll?.addEventListener('change', function () {
+        pickRows().forEach(cb => { cb.checked = pickAll.checked; });
+    });
+    pickRows().forEach(cb => {
+        cb.addEventListener('change', function () {
+            const rows = Array.from(pickRows());
+            if (pickAll) pickAll.checked = rows.length > 0 && rows.every(r => r.checked);
+        });
+    });
 
     // Lokacija/pin handlers (privremeno isključeno)
 </script>
