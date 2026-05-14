@@ -1347,7 +1347,8 @@
             return;
         }
         const u = new URL(mailKomBase, window.location.origin);
-        ids.forEach(id => u.searchParams.append('dinamika_ids[]', id));
+        // Jedan parametar dinamika_ids=1,2,3 — pouzdanije od više dinamika_ids[] (nekad se na serveru vidi samo jedan ID).
+        u.searchParams.set('dinamika_ids', ids.join(','));
         window.location.href = u.toString();
     });
     const pickAll = document.getElementById('js-mail-pick-din-all');

@@ -44,7 +44,7 @@
                         <li>Otvara se komunikacija sa pred popunjenim tekstom koji sumira sve izabrane stavke. Možete tekst i predmet izmeniti pre slanja.</li>
                         <li>U bloku veze možete skinuti neku stavku ako je ne želite u istoj evidenciji poruke.</li>
                     </ol>
-                    <p class="text-muted small mb-0">Alternativa: u adresnoj liniji možete ručno proslediti više ID-jeva, npr. <code>?dinamika_ids[]=12&amp;dinamika_ids[]=34</code> (stavke moraju pripadati istom projektu).</p>
+                    <p class="text-muted small mb-0">U adresnoj liniji možete proslediti više ID-jeva kao jedan parametar, npr. <code>?dinamika_ids=12,34,56</code> (stavke moraju pripadati istom projektu). Podržan je i stari oblik sa više <code>dinamika_ids[]</code> vrednosti.</p>
                 </div>
             </div>
 

@@ -315,6 +315,45 @@ class ProjectCommunicationController extends Controller
             ->exists();
     }
 
+    /**
+     * Dinamika ID-jevi iz query stringa: niz (uklj. ugnežđen), ili jedan string "1,2,3".
+     * Izbegava gubitak vrednosti kada klijent šalje više dinamika_ids[] (nekad se parsira samo poslednji).
+     *
+     * @param  mixed  $raw
+     * @return \Illuminate\Support\Collection<int, int>
+     */
+    private function parseDinamikaIdsQueryValue($raw): \Illuminate\Support\Collection
+    {
+        $ids = collect();
+        if ($raw === null || $raw === '' || $raw === []) {
+            return $ids;
+        }
+        if (is_string($raw)) {
+            foreach (preg_split('/[\s,;]+/', trim($raw), -1, PREG_SPLIT_NO_EMPTY) as $p) {
+                $n = (int) $p;
+                if ($n > 0) {
+                    $ids->push($n);
+                }
+            }
+
+            return $ids;
+        }
+        if (is_array($raw)) {
+            foreach ($raw as $v) {
+                if (is_array($v)) {
+                    $ids = $ids->merge($this->parseDinamikaIdsQueryValue($v));
+                } else {
+                    $n = (int) $v;
+                    if ($n > 0) {
+                        $ids->push($n);
+                    }
+                }
+            }
+        }
+
+        return $ids;
+    }
+
     public function index(Project $project, Request $request)
     {
         if (!Auth::check()) {
@@ -385,9 +424,7 @@ class ProjectCommunicationController extends Controller
         $preselectedDinamikaIds = [];
 
         if ($dopunskaPonudaMode) {
-            $preselectedDinamikaIds = collect((array) $request->query('dinamika_ids', []))
-                ->map(fn ($v) => (int) $v)
-                ->filter(fn ($v) => $v > 0)
+            $preselectedDinamikaIds = $this->parseDinamikaIdsQueryValue($request->query('dinamika_ids'))
                 ->unique()
                 ->values()
                 ->all();
@@ -405,12 +442,9 @@ class ProjectCommunicationController extends Controller
             $mailPrefillBody = $pref['body'];
             $mailPrefillFromDinamika = true;
         } else {
-            $idsFromQuery = collect();
+            $idsFromQuery = $this->parseDinamikaIdsQueryValue($request->query('dinamika_ids'));
             if ($request->filled('dinamika_id')) {
-                $idsFromQuery->push((int) $request->query('dinamika_id'));
-            }
-            foreach ((array) $request->query('dinamika_ids', []) as $v) {
-                $idsFromQuery->push((int) $v);
+                $idsFromQuery->prepend((int) $request->query('dinamika_id'));
             }
             $idsFromQuery = $idsFromQuery
                 ->filter(fn ($v) => $v > 0)
