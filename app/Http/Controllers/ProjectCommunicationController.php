@@ -853,6 +853,26 @@ class ProjectCommunicationController extends Controller
                 $statusInput = $this->normalizeStatus((string) ($data['status'] ?? 'poslato'));
                 $reminderAt = !empty($data['reminder_at']) ? \Carbon\Carbon::parse($data['reminder_at'])->startOfDay() : null;
 
+                $meta = [
+                    'communication_plan_id' => $p->id,
+                    'company_name' => $p->company_name,
+                    'inactive' => (bool) $p->inactive,
+                    'cc' => $ccForThisTo,
+                ];
+
+                if ((bool) ($data['dopunska_ponuda'] ?? false)) {
+                    $meta['dopunska_ponuda'] = true;
+                    $dinIds = collect($data['dinamika_ids'] ?? [])
+                        ->map(fn ($v) => (int) $v)
+                        ->filter(fn ($v) => $v > 0)
+                        ->unique()
+                        ->values()
+                        ->all();
+                    if (!empty($dinIds)) {
+                        $meta['dinamika_ids'] = $dinIds;
+                    }
+                }
+
                 $payloadBase = [
                     'project_id' => $project->id,
                     'sent_by' => $sender->id,
@@ -861,12 +881,7 @@ class ProjectCommunicationController extends Controller
                     'to_position' => $p->position,
                     'subject' => $data['subject'],
                     'body' => $bodyFinal,
-                    'meta' => [
-                        'communication_plan_id' => $p->id,
-                        'company_name' => $p->company_name,
-                        'inactive' => (bool) $p->inactive,
-                        'cc' => $ccForThisTo,
-                    ],
+                    'meta' => $meta,
                 ];
 
                 $createdMsgs = [];
@@ -966,65 +981,9 @@ class ProjectCommunicationController extends Controller
             }
         }
 
-        // Snimi "ponuda investitoru" zapis ako je obeleženo da je ovo dopunska ponuda,
-        // tako da imamo evidenciju u istoj tabeli kao za pojedinačne dopunske ponude.
-        if ($sent > 0 && (bool) ($data['dopunska_ponuda'] ?? false)) {
-            try {
-                $dinamikaIds = collect($data['dinamika_ids'] ?? [])
-                    ->map(fn ($v) => (int) $v)
-                    ->filter(fn ($v) => $v > 0)
-                    ->unique()
-                    ->values();
-
-                // Validiraj da sve odabrane stavke pripadaju projektu.
-                if ($dinamikaIds->isNotEmpty()) {
-                    $dinamikaIds = \App\Models\DinamikaIzvodjenja::query()
-                        ->where('project_id', $project->id)
-                        ->whereIn('id', $dinamikaIds->all())
-                        ->pluck('id');
-                }
-
-                // Investitor sa projekta (preko UgovorInvestitor), ako postoji.
-                $investitorId = null;
-                try {
-                    $ug = \App\Models\UgovorInvestitor::where('project_id', $project->id)
-                        ->orderByDesc('id')
-                        ->first();
-                    if ($ug) {
-                        $investitorId = $ug->poslovni_partner_id ?? null;
-                    }
-                } catch (\Throwable $e) {
-                    // ignore — kolone možda ne postoje u nekim okruženjima
-                }
-
-                $toEmailFirst = optional($toRecipients->first())->email;
-                $ccEmails = implode(', ', $ccRecipients->pluck('email')->filter()->unique()->values()->all());
-
-                $ponuda = \App\Models\PonudaInvestitoru::create([
-                    'project_id'             => $project->id,
-                    'investitor_partner_id'  => $investitorId,
-                    'dinamika_izvodjenja_id' => $dinamikaIds->first(),
-                    'naslov'                 => Str::limit($data['subject'], 250, ''),
-                    'predmet'                => Str::limit(strip_tags($bodyFinal), 5000, ''),
-                    'dopunska_ponuda'        => true,
-                    'status'                 => 'poslata',
-                    'datum_slanja'           => now(),
-                    'email_to'               => $toEmailFirst,
-                    'email_cc'               => $ccEmails !== '' ? $ccEmails : null,
-                    'email_subject'          => $data['subject'],
-                    'email_body'             => $bodyFinal,
-                    'sent_by_user_id'        => $sender->id,
-                ]);
-
-                if ($dinamikaIds->isNotEmpty()) {
-                    $ponuda->dinamikeStavke()->sync($dinamikaIds->all());
-                }
-            } catch (\Throwable $e) {
-                \Log::warning('Komunikacija – snimanje "PonudaInvestitoru" nije uspelo: '.$e->getMessage(), [
-                    'project_id' => $project->id,
-                ]);
-            }
-        }
+        // Dopunska ponuda mod: vezivanje stavki dinamike za poslate poruke u listi "Dopunske ponude"
+        // se evidentira preko meta polja postojećih mail tabela (project_comm_mail_dopunske_ponude),
+        // a podaci o stavkama su već uklopljeni u tekst poruke.
 
         if ($sent > 0 && empty($errors)) {
             return back()->with('success', "Uspešno poslato {$sent} email(ova).");

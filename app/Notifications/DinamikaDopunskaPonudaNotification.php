@@ -50,7 +50,7 @@ class DinamikaDopunskaPonudaNotification extends Notification
             'project_name' => $this->project->name,
             'dinamika_id' => $this->stavka->id,
             'verzija' => $this->stavka->verzija_br,
-            'url' => route('ponude-investitoru.create', $this->project->id) . '?dinamika_id=' . $this->stavka->id,
+            'url' => route('projects.communication.mail', $this->project) . '?dopunska_ponuda=1&dinamika_ids%5B%5D=' . $this->stavka->id,
         ];
     }
 }

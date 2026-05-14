@@ -109,9 +109,7 @@
                     <div class="col-md-6">
                         <label class="form-label fw-semibold">Način tenderisanja</label>
                         <select name="nacin_tenderisanja" class="form-select">
-                            @foreach(['Build','Build Design'] as $option)
-                            <option value="{{ $option }}">{{ $option }}</option>
-                            @endforeach
+                            @include('tenders.partials.nacin_tenderisanja_options', ['selectedNacinTenderisanja' => old('nacin_tenderisanja')])
                         </select>
                     </div>
                     <div class="col-md-6">
