@@ -231,6 +231,10 @@
                                                     data-src-plan-naziv="{{ e((string)($lsSrcPlanNaziv ?? '')) }}"
                                                 >STOP</span>
                                             @endif
+                                            @php $ganttDopunskaDin = $item->dinamike->first(fn ($d) => !empty($d->dopunska_ponuda)); @endphp
+                                            @if($ganttDopunskaDin)
+                                                <span class="ms-1 align-middle d-inline-block">@include('dinamika.panel.partials.dopunska-ponuda-badge', ['stavka' => $ganttDopunskaDin, 'compact' => true])</span>
+                                            @endif
                                             <br>
                                             <small style="color: #555;">
                                                 @php
@@ -1091,14 +1095,18 @@
                     return;
                 }
 
+                const dpTitle = 'Stavka je označena kao dopunska ponuda – obaveštenje je poslato Referentu tehničke pripreme';
                 tbody.innerHTML = items.map(function (it) {
                     const id = escapeHtml(it.id);
                     const naziv = escapeHtml(it.naziv);
                     const koop = escapeHtml(it.kooperant ?? '—');
                     const status = escapeHtml(it.status ?? '—');
+                    const dp = it.has_dopunska_ponuda
+                        ? `<span class="badge bg-warning text-dark me-1 align-middle" title="${escapeHtml(dpTitle)}"><i class="bi bi-stars"></i></span>`
+                        : '';
                     return `<tr>
                         <td class="text-muted">#${id}</td>
-                        <td>${naziv}</td>
+                        <td>${dp}${naziv}</td>
                         <td>${koop}</td>
                         <td>${status}</td>
                     </tr>`;
@@ -1165,6 +1173,7 @@
                 }
 
                 const items = Array.isArray(data.items) ? data.items : [];
+                const dpTitleMonth = 'Stavka je označena kao dopunska ponuda – obaveštenje je poslato Referentu tehničke pripreme';
                 if (itemsEl) {
                     itemsEl.innerHTML = (items.map(function (it) {
                         const naziv = escapeHtml(it.naziv || '');
@@ -1172,8 +1181,11 @@
                         const plan = `${escapeHtml(it.start || '')} → ${escapeHtml(it.end || '')}`;
                         const rowValuta = it.valuta ? escapeHtml(it.valuta) : '—';
                         const suffix = rowValuta !== '—' ? (' ' + rowValuta) : '';
+                        const dp = it.has_dopunska_ponuda
+                            ? `<span class="badge bg-warning text-dark me-1 align-middle" title="${escapeHtml(dpTitleMonth)}"><i class="bi bi-stars"></i></span>`
+                            : '';
                         return `<tr>
-                            <td>${naziv}</td>
+                            <td>${dp}${naziv}</td>
                             <td>${koop}</td>
                             <td>${plan}</td>
                             <td>${rowValuta}</td>

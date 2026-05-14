@@ -1455,7 +1455,7 @@ class PlanUgovaranjaController extends Controller
      *   month_end: string,
      *   total_value_in_month: float,
      *   weeks: array<int, array{label: string, start: string, end: string, value: float}>,
-     *   items: array<int, array{id:int, naziv:string, kooperant: ?string, start:string, end:string, vrednost: float, value_in_month: float}>
+     *   items: array<int, array{id:int, naziv:string, kooperant: ?string, start:string, end:string, vrednost: float, value_in_month: float, has_dopunska_ponuda?: bool}>
      * }>
      */
     private function computeGanttMonthlyWeekDetails($planItems, ?Carbon $minDate, ?Carbon $maxDate): array
@@ -1521,6 +1521,7 @@ class PlanUgovaranjaController extends Controller
                     'vrednost' => $vrednost,
                     'valuta' => !empty($it->valuta) ? (string) $it->valuta : null,
                     'value_in_month' => $valueInMonth,
+                    'has_dopunska_ponuda' => $it->dinamike->contains(fn ($d) => ! empty($d->dopunska_ponuda)),
                 ];
 
                 // weekly allocation
@@ -1764,6 +1765,7 @@ class PlanUgovaranjaController extends Controller
                         'status' => $it->status ?? null,
                         'pocetak_ir' => $it->pocetak_ir,
                         'kraj_ir' => $it->kraj_ir,
+                        'has_dopunska_ponuda' => $it->dinamike->contains(fn ($d) => ! empty($d->dopunska_ponuda)),
                     ];
                 })->values()->all();
             })
