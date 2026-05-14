@@ -213,10 +213,27 @@
                 <div class="row g-3">
                     <div class="col-12">
                         <label class="form-label fw-semibold">Primaoci (iz matrice komunikacije)</label>
+                        <div class="mb-2">
+                            <label class="form-label small text-muted mb-1" for="js-matrix-recipient-filter">Pretraga (ime, uloga na projektu, uloga saradnika, firma, e-mail)</label>
+                            <input type="search"
+                                   class="form-control form-control-sm"
+                                   id="js-matrix-recipient-filter"
+                                   placeholder="Filtriraj listu…"
+                                   autocomplete="off">
+                        </div>
                         <div class="border rounded p-2" style="max-height: 240px; overflow:auto;">
-                            <div class="row g-2">
+                            <div class="row g-2" id="js-matrix-recipient-list">
                                 @foreach(($matrixPeople ?? []) as $p)
-                                    <div class="col-12 col-md-6">
+                                    @php
+                                        $matrixSearchBlob = \Illuminate\Support\Str::lower(implode(' ', array_filter([
+                                            (string) ($p->name ?? ''),
+                                            (string) ($p->position ?? ''),
+                                            (string) ($p->contributor_role ?? ''),
+                                            (string) ($p->company_name ?? ''),
+                                            (string) ($p->email ?? ''),
+                                        ])));
+                                    @endphp
+                                    <div class="col-12 col-md-6 js-matrix-recipient" data-search="{{ e($matrixSearchBlob) }}">
                                         <div class="d-flex gap-2 align-items-start">
                                             <div class="d-flex flex-column gap-1">
                                                 <label class="form-check mb-0 small">
@@ -242,6 +259,7 @@
                                     </div>
                                 @endforeach
                             </div>
+                            <div id="js-matrix-recipient-empty" class="text-muted small py-2 d-none">Nema primaoca koji odgovaraju pretrazi.</div>
                         </div>
                         <div class="small text-muted mt-1">Napomena: ako osoba nema email, neće dobiti poruku.</div>
                     </div>
@@ -574,6 +592,24 @@ document.addEventListener('DOMContentLoaded', function(){
             if (to) to.checked = false;
         });
     });
+
+    const matrixFilter = document.getElementById('js-matrix-recipient-filter');
+    const matrixEmpty = document.getElementById('js-matrix-recipient-empty');
+    if (matrixFilter) {
+        matrixFilter.addEventListener('input', function () {
+            const q = (this.value || '').trim().toLowerCase();
+            let visible = 0;
+            document.querySelectorAll('.js-matrix-recipient').forEach(function (wrap) {
+                const hay = (wrap.getAttribute('data-search') || '').toLowerCase();
+                const show = !q || hay.indexOf(q) !== -1;
+                if (show) visible++;
+                wrap.classList.toggle('d-none', !show);
+            });
+            if (matrixEmpty) {
+                matrixEmpty.classList.toggle('d-none', visible > 0 || !q);
+            }
+        });
+    }
 
     const btnLoad = document.getElementById('btnDriveLoad');
     const btnOpenDrivePick = document.getElementById('btnOpenDrivePick');
