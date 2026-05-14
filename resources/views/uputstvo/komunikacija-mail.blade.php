@@ -25,6 +25,7 @@
                         <li>Primaoci i CC biraju se isključivo iz matrice komunikacije za taj projekat.</li>
                         <li>Slanje ide preko Gmail naloga korisnika koji je povezan u profilu (refresh token).</li>
                         <li>Možete dodati lokalne priloge i/ili linkove na dokumenta iz Google Drive foldera projekta.</li>
+                        <li>Na samoj stranici komunikacije uvek je dostupno dugme <strong>Uputstvo</strong> koje vodi na ovu stranicu.</li>
                     </ul>
                 </div>
             </div>
@@ -44,7 +45,13 @@
                         <li>Isto ponašanje kao kod „Upit” kada su stavke već označene; dugme je zgodno kada ne želite da tražite „Upit” po redu.</li>
                         <li>U bloku veze na stranici maila možete skinuti neku stavku ako je ne želite u evidenciji te poruke.</li>
                     </ol>
-                    <p class="text-muted small mb-0">U adresnoj liniji možete proslediti više ID-jeva kao jedan parametar, npr. <code>?dinamika_ids=12,34,56</code> (stavke moraju pripadati istom projektu). Podržan je i stari oblik sa više <code>dinamika_ids[]</code> vrednosti.</p>
+                    <h5 class="h6 text-secondary mt-4">2.3 Parametri u URL-u (bookmark, link iz drugog modula)</h5>
+                    <p>Sistem učitava stavke dinamike za vezu i predmet/telo poruke na osnovu ID-jeva u upitu. Sve navedene stavke moraju pripadati <strong>istom projektu</strong> kao stranica komunikacije.</p>
+                    <ul class="mb-2">
+                        <li><code>dinamika_ids</code> — jedan string sa ID-jevima odvojenim zarezom, tačkom-zarezom ili razmakom, npr. <code>?dinamika_ids=12,34,56</code>. Isti ključ može i kao niz u query-ju (<code>dinamika_ids[]=12&amp;dinamika_ids[]=34</code>); parsiranje podržava i ugnježđene nizove da se ne izgube vrednosti.</li>
+                        <li><code>dinamika_id</code> — jedan ID (dodaje se uz ostale iz <code>dinamika_ids</code>, ako su oba prisutna).</li>
+                    </ul>
+                    <p class="text-muted small mb-0">Ako otvorite stranicu bez ovih parametara, a zatim iz Dinamike kliknete „Upit” ili „Mail (izabrane)”, ID-jevi se i dalje prosleđuju kroz formu pri slanju.</p>
                 </div>
             </div>
 
@@ -53,17 +60,64 @@
                     <h4 class="mb-0">3. Dopunske ponude (poseban režim)</h4>
                 </div>
                 <div class="card-body">
-                    <p>Za stavke označene kao <strong>Dopunska ponuda</strong>, uz odgovarajuću ulogu prikazuje se dugme <strong>Ponuda investitoru</strong>. Ono otvara istu stranicu komunikacije u režimu dopunske ponude: lista svih dopunskih stavki sa checkbox-ima i posebnim tekstom ponude. Evidencija se automatski upisuje i u listu <strong>Dopunske ponude</strong>.</p>
+                    <p>Na <a href="{{ route('uputstvo.import-dinamike') }}">Dinamici izvođenja</a>, stavka može biti označena kao <strong>Dopunska ponuda</strong> (bedž sa zvezdicama u tabeli i u povezanim prikazima). Uz odgovarajuću ulogu, u koloni akcija postoji dugme <strong>Ponuda investitoru</strong> — otvara Komunikaciju sa <code>dopunska_ponuda=1</code> i opciono unapred označenom stavkom (<code>dinamika_ids[]</code> ili CSV kao u tački 2.3).</p>
+                    <ul class="mb-2">
+                        <li>Prikazuje se poseban upozoravajući blok i tabela <strong>svih</strong> dopunskih stavki dinamike na projektu; čekiranjem birate koje stavke idu uz <em>ovu</em> poruku.</li>
+                        <li>Predmet i tekst poruke bivaju pred popunjeni za slanje investitoru; slobodno ih izmenite pre slanja.</li>
+                        <li>Pri slanju se u meta polju evidentira da je reč o dopunskoj ponudi, a poruka se upisuje i u listu <strong>Dopunske ponude</strong> (čekiranje liste „Dopunske ponude” u formi je u tom režimu predviđeno automatski).</li>
+                        <li>U tabelama na ovoj stranici dopunske stavke imaju isti vizuelni bedž kao u Dinamici radi brzog prepoznavanja.</li>
+                    </ul>
+                    <p class="mb-0 text-muted small">Ako na projektu nema nijedne stavke sa oznakom „Dopunska ponuda”, u režimu dopunske ponude videće se uputstvo da prvo označite stavke u Dinamici.</p>
+                </div>
+            </div>
+
+            <div class="card mb-4 shadow-sm border-success">
+                <div class="card-header bg-success text-white">
+                    <h4 class="mb-0">4. Primaoci: pretraga matrice i „Uključi u slanje”</h4>
+                </div>
+                <div class="card-body">
+                    <p>Lista primalaca dolazi isključivo iz <strong>matrice komunikacije</strong> projekta (dugme „Matrica” na stranici vodi na uređivanje te liste).</p>
+                    <ul class="mb-2">
+                        <li>Polje <strong>Pretraga</strong> filtrira osobe po imenu, ulozi na projektu, ulozi saradnika, firmi i e-mail adresi (neosetljivo na velika/mala slova).</li>
+                        <li>Kada je pretraga <strong>upisana</strong>, kartice primalaca prelaze u naglašen prikaz (žuti okvir) radi lakšeg skeniranja rezultata.</li>
+                        <li>Pojavljuje se opcija <strong>Uključi u slanje</strong>: ako je isključite za osobu, njena polja To/CC se onemogućavaju i ta osoba ne ulazi u poruku, iako je i dalje vidljiva u filtriranom prikazu.</li>
+                        <li>Ako niko ne odgovara filteru, prikazuje se poruka da nema pogodaka.</li>
+                    </ul>
+                    <p class="mb-0 small text-muted">Bez validne e-mail adrese u matrici, osoba ne može primiti poruku (Gmail šalje samo na izabrane To/CC sa adresom).</p>
                 </div>
             </div>
 
             <div class="card mb-4 shadow-sm">
                 <div class="card-header bg-light">
-                    <h4 class="mb-0">4. Pristup i matrica</h4>
+                    <h4 class="mb-0">5. Forma nove poruke: predmet, liste, prilozi</h4>
+                </div>
+                <div class="card-body">
+                    <ul class="mb-2">
+                        <li><strong>Veza sa stavkama dinamike izvođenja</strong> (van režima dopunske ponude) — kada ste došli sa Dinamike ili ručno označili stavke, ovde možete skinuti pojedinačne čekbokseve ako ne želite da neka stavka bude u evidenciji te poruke. Ako <strong>skinite sve</strong> oznake, poruka se i dalje šalje, ali zapis u evidenciji <strong>neće</strong> sadržati ID-jeve dinamike.</li>
+                        <li><strong>Evidencija (lista)</strong> — čekiranjem birate u koje interne liste (RFI, RFC, MS, MTS, TRM, Obaveštenja, Dopisi, TD, Dopunske ponude) se upisuje poslata poruka. Ako <strong>ništa</strong> ne označite, sistem podrazumevano upisuje u <strong>RFI</strong>.</li>
+                        <li><strong>Status</strong> i <strong>Podsetnik (datum)</strong> — inicijalno stanje poruke i opcioni datum za kasniji podsetnik (ako je funkcionalnost aktivna u bazi).</li>
+                        <li><strong>Prilozi</strong> — lokalni fajlovi (ograničenje veličine po fajlu na stranici) i/ili izbor sa <strong>Google Drive</strong> foldera projekta; lokalni prilozi se arhiviraju i na Drive u strukturi komunikacije (putanja je opisana na samoj stranici).</li>
+                    </ul>
+                    <p class="mb-0">Slanje obavlja Gmail nalog korisnika koji je povezan u profilu (OAuth); bez povezanog naloga slanje nije moguće.</p>
+                </div>
+            </div>
+
+            <div class="card mb-4 shadow-sm">
+                <div class="card-header bg-light">
+                    <h4 class="mb-0">6. Istorija: tabovi, status, prilozi</h4>
+                </div>
+                <div class="card-body">
+                    <p>Ispod forme nalaze se tabovi po tipu liste (RFI, RFC, …). U svakom redu istorije možete promeniti <strong>status</strong> (Poslato / U toku / Potvrđeno), podesiti <strong>podsetnik</strong> i pregledati skraćeni tekst poruke, primaoce i priloge. Kod priloga u istoriji mogu se razlikovati oznake tipa dokumenta (npr. pitanje / odgovor / izveštaj), gde je to unešeno pri arhiviranju.</p>
+                </div>
+            </div>
+
+            <div class="card mb-4 shadow-sm">
+                <div class="card-header bg-light">
+                    <h4 class="mb-0">7. Pristup i matrica</h4>
                 </div>
                 <div class="card-body">
                     <p>Komunikacija (mail) je dostupna korisnicima koji su na matrici komunikacije za projekat (ili administratorima / rukovodiocima prema pravilima sistema). Ako nemate pristup, potrebno je da vas neko sa ovlašćenjem doda u <strong>matricu komunikacije</strong> tog projekta.</p>
-                    <p class="mb-0">Povezana uputstva: <a href="{{ route('uputstvo.import-dinamike') }}">Import dinamike</a>, <a href="{{ route('uputstvo.obavestenja') }}">Obaveštenja</a>.</p>
+                    <p class="mb-0">Povezana uputstva: <a href="{{ route('uputstvo.import-dinamike') }}">Import dinamike</a>, <a href="{{ route('uputstvo.obavestenja') }}">Obaveštenja</a>, <a href="{{ route('uputstvo.organizacija-dokumentacije') }}">Organizacija dokumentacije</a> (folder 2.0 Komunikacija).</p>
                 </div>
             </div>
         </div>

@@ -133,9 +133,7 @@ class DinamikaIzvodjenjaController extends Controller
                 ->where('id', $highlightDinamikaId)
                 ->first();
             if ($hiRow && (int) $hiRow->verzija_br !== $verzija) {
-                $q = array_filter([
-                    'verzija' => (int) $hiRow->verzija_br,
-                    'dinamika_id' => $highlightDinamikaId,
+                $extra = array_filter([
                     'grupa_radova_id' => $request->query('grupa_radova_id'),
                     'vrsta_radova_id' => $request->query('vrsta_radova_id'),
                     'plan_od' => $request->query('plan_od'),
@@ -143,7 +141,11 @@ class DinamikaIzvodjenjaController extends Controller
                     'pretraga' => $request->query('pretraga'),
                 ], fn ($v) => $v !== null && $v !== '');
 
-                return redirect()->route('dinamika.manage', array_merge(['project' => $projectId], $q));
+                return redirect()->route('dinamika.manage', array_merge([
+                    'project' => $projectId,
+                    'verzija' => (int) $hiRow->verzija_br,
+                    'dinamika_id' => $highlightDinamikaId,
+                ], $extra));
             }
         }
 

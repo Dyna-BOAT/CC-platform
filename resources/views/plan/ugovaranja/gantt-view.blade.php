@@ -1151,13 +1151,10 @@
                     const naziv = escapeHtml(it.naziv);
                     const koop = escapeHtml(it.kooperant ?? '—');
                     const status = escapeHtml(it.status ?? '—');
-                    const dp = it.has_dopunska_ponuda
-                        ? `<span class="badge bg-warning text-dark me-1 align-middle" title="${escapeHtml(dpTitle)}"><i class="bi bi-stars"></i></span>`
-                        : '';
                     const dopExtra = dopunskeDinamikaHtml(it.dopunske_dinamike, canMoney, dinBase, dpTitle);
                     return `<tr>
                         <td class="text-muted">#${id}</td>
-                        <td>${dp}${naziv}${dopExtra}</td>
+                        <td>${naziv}${dopExtra}</td>
                         <td>${koop}</td>
                         <td>${status}</td>
                     </tr>`;
@@ -1234,12 +1231,9 @@
                         const plan = `${escapeHtml(it.start || '')} → ${escapeHtml(it.end || '')}`;
                         const rowValuta = it.valuta ? escapeHtml(it.valuta) : '—';
                         const suffix = rowValuta !== '—' ? (' ' + rowValuta) : '';
-                        const dp = it.has_dopunska_ponuda
-                            ? `<span class="badge bg-warning text-dark me-1 align-middle" title="${escapeHtml(dpTitleMonth)}"><i class="bi bi-stars"></i></span>`
-                            : '';
                         const dopExtra = dopunskeDinamikaHtml(it.dopunske_dinamike, canMoneyM, dinBaseM, dpTitleMonth);
                         return `<tr>
-                            <td>${dp}${naziv}${dopExtra}</td>
+                            <td>${naziv}${dopExtra}</td>
                             <td>${koop}</td>
                             <td>${plan}</td>
                             <td>${rowValuta}</td>

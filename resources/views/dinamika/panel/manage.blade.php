@@ -291,7 +291,7 @@
                     </thead>
                     <tbody>
                         @foreach($dinamikaStavke as $stavka)
-                        <tr>
+                        <tr id="dinamika-stavka-{{ $stavka->id }}" @class(['table-warning' => !empty($highlightDinamikaId) && (int) $highlightDinamikaId === (int) $stavka->id])>
                             <td class="text-center align-middle">
                                 <input type="checkbox" class="form-check-input js-mail-pick-din m-0" value="{{ $stavka->id }}" aria-label="Stavka #{{ $stavka->id }} za mail">
                             </td>
@@ -806,6 +806,14 @@
     // const CAN_SET_PIN = {!! json_encode($canSetPin) !!};
 
     document.addEventListener('DOMContentLoaded', function() {
+        (function () {
+            var hid = {{ (int) ($highlightDinamikaId ?? 0) }};
+            if (!hid) return;
+            var row = document.getElementById('dinamika-stavka-' + hid);
+            if (!row) return;
+            row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        })();
+
         // format any localized-number inputs that have initial numeric values
         document.querySelectorAll('.localized-number').forEach(function(el) {
             if (el.value && el.value !== '') {
