@@ -211,7 +211,7 @@
                                 </tr>
                                 <tr>
                                     <td><strong>Rok za predaju:</strong></td>
-                                    <td>{{ $tender->rok_za_predaju }}</td>
+                                    <td>{{ $tender->rok_za_predaju?->format('d.m.Y') ?? '—' }}</td>
                                 </tr>
                                 <tr>
                                     <td><strong>Kreirao:</strong></td>
