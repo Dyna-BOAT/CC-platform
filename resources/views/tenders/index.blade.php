@@ -115,9 +115,7 @@
                     <div class="col-md-6">
                         <label class="form-label fw-semibold">Način obračuna</label>
                         <select name="nacin_obracuna" class="form-select">
-                            @foreach(['jedinica mere','kljuć u ruke','open book'] as $option)
-                            <option value="{{ $option }}">{{ ucfirst($option) }}</option>
-                            @endforeach
+                            @include('tenders.partials.nacin_obracuna_options', ['selectedNacinObracuna' => old('nacin_obracuna')])
                         </select>
                     </div>
                     <div class="col-md-6">
@@ -195,7 +193,17 @@
                             <table class="table table-bordered table-sm mb-0">
                                 <tr>
                                     <td><strong>Način obračuna:</strong></td>
-                                    <td>{{ $tender->nacin_obracuna }}</td>
+                                    <td>
+                                        @php
+                                            $nacinObracunaLabels = [
+                                                'jedinica mere' => 'Jedinica mere',
+                                                'ključ u ruke' => 'Ključ u ruke',
+                                                'kljuć u ruke' => 'Ključ u ruke',
+                                                'open book' => 'Open book',
+                                            ];
+                                        @endphp
+                                        {{ $nacinObracunaLabels[$tender->nacin_obracuna] ?? ucfirst((string) $tender->nacin_obracuna) }}
+                                    </td>
                                 </tr>
                                 <tr>
                                     <td><strong>Način tenderisanja:</strong></td>
