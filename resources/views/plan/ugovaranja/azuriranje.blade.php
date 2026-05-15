@@ -30,7 +30,7 @@
                         <br>
                         <span class="text-muted">Aneks se dodaje kroz posebnu formu (dugme <strong>Dodaj aneks</strong> na listi ugovora).</span>
                     </div>
-                    <form id="uploadForm" enctype="multipart/form-data">
+                    <form id="uploadForm" method="POST" action="{{ route('plan.podugovaranja.upload', $project->id) }}" enctype="multipart/form-data">
                         @csrf
                         <input type="hidden" name="type" id="doc_type" value="ugovor" />
                         <div class="mb-2">
@@ -217,10 +217,81 @@
                             <input type="file" name="file" class="form-control" required />
                         </div>
                         <div class="d-flex gap-2">
-                            <button type="button" id="uploadBtn" class="btn btn-primary" disabled>Upload</button>
-                            <span id="uploadMsg" class="text-muted align-self-center"></span>
+                            <button type="button" id="uploadBtn" class="btn btn-primary">Sačuvaj ugovor</button>
+                            <span id="uploadMsg" class="ms-2 align-self-center small fw-semibold text-danger" role="status" aria-live="polite"></span>
                         </div>
                     </form>
+                    @php $podugUploadUrl = route('plan.podugovaranja.upload', $project->id); @endphp
+                    <script>
+                    (function () {
+                        var uploadUrl = @json($podugUploadUrl);
+                        window.__planPodugUploadUrl = uploadUrl;
+                        function bindUploadUgovor() {
+                            var btn = document.getElementById('uploadBtn');
+                            var form = document.getElementById('uploadForm');
+                            var msg = document.getElementById('uploadMsg');
+                            if (!btn || !form || btn.dataset.uploadBound === '1') return;
+                            btn.dataset.uploadBound = '1';
+                            btn.addEventListener('click', function () {
+                                var planId = (document.getElementById('plan_id') || {}).value || '';
+                                var odobrena = (document.getElementById('odobrena_ponuda_file_id') || {}).value || '';
+                                var fileEl = form.querySelector('input[type="file"][name="file"]');
+                                var hasFile = fileEl && fileEl.files && fileEl.files.length > 0;
+                                var missing = [];
+                                if (!planId) missing.push('stavku plana (klik na stavku levo)');
+                                if (!odobrena) missing.push('odobrenu ponudu');
+                                if (!hasFile) missing.push('datoteku ugovora');
+                                if (missing.length) {
+                                    var txt = 'Popunite: ' + missing.join(', ') + '.';
+                                    if (msg) { msg.textContent = txt; }
+                                    alert(txt);
+                                    return;
+                                }
+                                var fd = new FormData(form);
+                                ['avans','bznr','otpad','bankarska_garancija','menica','dobro_izvrsenje_posla','garancija_garantni_rok','depozit'].forEach(function (n) {
+                                    var el = form.querySelector('input[name="' + n + '"]');
+                                    fd.set(n, el && el.checked ? '1' : '0');
+                                });
+                                fd.append('_ajax', '1');
+                                btn.textContent = 'Šaljem...';
+                                if (msg) msg.textContent = 'Čuvanje u toku...';
+                                fetch(uploadUrl, {
+                                    method: 'POST',
+                                    body: fd,
+                                    credentials: 'same-origin',
+                                    headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+                                }).then(function (res) {
+                                    var ct = (res.headers.get('content-type') || '').toLowerCase();
+                                    if (!ct.includes('application/json')) {
+                                        if (res.status === 419) throw new Error('Sesija istekla — osvežite stranicu (F5).');
+                                        throw new Error('Greška ' + res.status);
+                                    }
+                                    return res.json().then(function (j) { return { res: res, j: j }; });
+                                }).then(function (o) {
+                                    if (!o.res.ok || !(o.j && o.j.success)) {
+                                        var err = (o.j && (o.j.error || o.j.message)) || '';
+                                        if (!err && o.j && o.j.errors) err = Object.values(o.j.errors).flat().join(' ');
+                                        throw new Error(err || ('Greška ' + o.res.status));
+                                    }
+                                    if (msg) msg.textContent = 'Sačuvano. Osvežavanje...';
+                                    setTimeout(function () { location.reload(); }, 500);
+                                }).catch(function (e) {
+                                    console.error(e);
+                                    var t = 'Greška: ' + (e && e.message ? e.message : 'nepoznata');
+                                    if (msg) msg.textContent = t;
+                                    alert(t);
+                                }).finally(function () {
+                                    btn.textContent = 'Sačuvaj ugovor';
+                                });
+                            });
+                        }
+                        if (document.readyState === 'loading') {
+                            document.addEventListener('DOMContentLoaded', bindUploadUgovor);
+                        } else {
+                            bindUploadUgovor();
+                        }
+                    })();
+                    </script>
                 </div>
             </div>
         </div>
@@ -582,6 +653,7 @@ function initAzuUgovaranjaPage(){
     const selectedOdobrenaBadge = document.getElementById('selectedOdobrenaBadge');
     const selectedKooperantBadge = document.getElementById('selectedKooperantBadge');
     const uploadBtn = document.getElementById('uploadBtn');
+    const uploadMsg = document.getElementById('uploadMsg');
 
     function syncHeaderBadges() {
         const pid = planSelect ? (planSelect.value || '') : '';
@@ -610,7 +682,21 @@ function initAzuUgovaranjaPage(){
         const hasPlan = !!pid;
         const hasOdobrena = !!(odSel && odSel.value);
         const canUpload = hasPlan && hasFile && hasOdobrena;
-        if (uploadBtn) uploadBtn.disabled = !canUpload;
+        if (uploadBtn) {
+            uploadBtn.classList.toggle('btn-primary', canUpload);
+            uploadBtn.classList.toggle('btn-outline-secondary', !canUpload);
+            uploadBtn.setAttribute('aria-disabled', canUpload ? 'false' : 'true');
+        }
+        if (uploadMsg && !canUpload) {
+            const parts = [];
+            if (!hasPlan) parts.push('stavku plana');
+            if (!hasOdobrena) parts.push('odobrenu ponudu');
+            if (!hasFile) parts.push('datoteku');
+            if (parts.length && !(uploadMsg.dataset.userBusy === '1')) {
+                uploadMsg.textContent = 'Još treba: ' + parts.join(', ') + '.';
+                uploadMsg.className = 'ms-2 align-self-center small text-muted';
+            }
+        }
     }
     function fillFromPlan() {
         if (!planSelect) return;
@@ -904,7 +990,7 @@ function initAzuUgovaranjaPage(){
         });
     }
 
-    if (uploadBtn) {
+    if (uploadBtn && uploadBtn.dataset.uploadBound !== '1') {
         uploadBtn.addEventListener('click', async function () {
             const uploadMsg = document.getElementById('uploadMsg');
             const form = document.getElementById('uploadForm');
@@ -914,12 +1000,14 @@ function initAzuUgovaranjaPage(){
             }
 
             const missing = uploadMissingFields();
-            if (uploadBtn.disabled || missing.length > 0) {
+            if (missing.length > 0) {
+                const msg = 'Popunite: ' + missing.join(', ') + '.';
                 if (uploadMsg) {
-                    uploadMsg.textContent = missing.length
-                        ? ('Popunite: ' + missing.join(', ') + '.')
-                        : 'Upload nije spreman — proverite obavezna polja.';
+                    uploadMsg.dataset.userBusy = '1';
+                    uploadMsg.textContent = msg;
+                    uploadMsg.className = 'ms-2 align-self-center small fw-semibold text-danger';
                 }
+                alert(msg);
                 return;
             }
 
@@ -928,12 +1016,16 @@ function initAzuUgovaranjaPage(){
             fd.append('_ajax', '1');
 
             const prevLabel = uploadBtn.textContent;
-            uploadBtn.disabled = true;
             uploadBtn.textContent = 'Šaljem...';
-            if (uploadMsg) uploadMsg.textContent = 'Upload u toku...';
+            if (uploadMsg) {
+                uploadMsg.dataset.userBusy = '1';
+                uploadMsg.textContent = 'Upload u toku...';
+                uploadMsg.className = 'ms-2 align-self-center small fw-semibold text-primary';
+            }
 
             try {
-                const res = await fetch('{{ route('plan.podugovaranja.upload', [$project->id]) }}', {
+                const uploadUrl = window.__planPodugUploadUrl || @json(route('plan.podugovaranja.upload', $project->id));
+                const res = await fetch(uploadUrl, {
                     method: 'POST',
                     body: fd,
                     credentials: 'same-origin',
@@ -968,12 +1060,25 @@ function initAzuUgovaranjaPage(){
                 }
             } finally {
                 uploadBtn.textContent = prevLabel;
+                if (uploadMsg) delete uploadMsg.dataset.userBusy;
                 syncHeaderBadges();
             }
         });
+
+        const uploadFormEl = document.getElementById('uploadForm');
+        if (uploadFormEl) {
+            uploadFormEl.addEventListener('submit', function (e) {
+                e.preventDefault();
+                uploadBtn.click();
+            });
+        }
     } else {
         console.error('uploadBtn nije pronađen — proverite da li se učitava skripta stranice.');
     }
+
+    window.uploadUgovorPodugovaranja = function () {
+        if (uploadBtn) uploadBtn.click();
+    };
 
     // Filter odobrene ponude prema izabranoj stavci plana
     const odobrenaSelect = document.getElementById('odobrena_ponuda_file_id');
@@ -1212,11 +1317,17 @@ function initAzuUgovaranjaPage(){
     }
 }
 
+function runInitAzuUgovaranjaPage() {
+    try {
+        initAzuUgovaranjaPage();
+    } catch (e) {
+        console.error('initAzuUgovaranjaPage:', e);
+    }
+}
 if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initAzuUgovaranjaPage);
+    document.addEventListener('DOMContentLoaded', runInitAzuUgovaranjaPage);
 } else {
-    // Handles cases where this view is injected after initial load
-    try { initAzuUgovaranjaPage(); } catch (e) { console.error(e); }
+    runInitAzuUgovaranjaPage();
 }
 </script>
 @endpush

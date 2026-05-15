@@ -583,12 +583,18 @@ class PlanPodugovaranjaController extends Controller
         }
 
         $docType = $isAneks ? 'anex' : 'ugovor';
-        return response()->json([
-            'success' => true,
-            'document_id' => $created->id,
-            'type' => $docType,
-            'path' => Storage::disk($disk)->url($path),
-        ]);
+
+        if ($request->expectsJson() || $request->boolean('_ajax')) {
+            return response()->json([
+                'success' => true,
+                'document_id' => $created->id,
+                'type' => $docType,
+                'path' => Storage::disk($disk)->url($path),
+            ]);
+        }
+
+        return redirect()->route('plan.podugovaranja.index', $projectId)
+            ->with('success', $isAneks ? 'Aneks je uspešno sačuvan.' : 'Ugovor je uspešno sačuvan.');
     }
 
     /**
