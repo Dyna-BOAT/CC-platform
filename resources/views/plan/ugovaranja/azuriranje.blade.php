@@ -822,7 +822,10 @@ function initAzuUgovaranjaPage(){
             var checked = Array.from(document.querySelectorAll('.dinamika-checkbox-odobrena:checked')).map(function(c){ return c.value; });
             if (checked.length === 0) { alert('Izaberite bar jednu stavku dinamike.'); return; }
             var fd = new FormData();
-            fd.append('_token', document.querySelector('meta[name="csrf-token"]').getAttribute('content'));
+            var csrfMeta = document.querySelector('meta[name="csrf-token"]');
+            var csrfToken = csrfMeta ? csrfMeta.getAttribute('content') : (document.querySelector('#uploadForm input[name="_token"]') || {}).value;
+            if (!csrfToken) { alert('CSRF token nije pronađen. Osvežite stranicu.'); return; }
+            fd.append('_token', csrfToken);
             fd.append('odobrena_file_id', selectedOdobrenaFileId);
             checked.forEach(function(i){ fd.append('dinamika_ids[]', i); });
             var msgEl = document.getElementById('linkOdobrenaMsg');
@@ -882,35 +885,95 @@ function initAzuUgovaranjaPage(){
         });
     }
 
-    document.getElementById('uploadBtn').addEventListener('click', async function(){
-        const form = document.getElementById('uploadForm');
-        const fd = new FormData(form);
-        fd.append('_ajax','1');
-        try {
-            document.getElementById('uploadMsg').textContent = 'Uploading...';
-            const res = await fetch('{{ route('plan.podugovaranja.upload', [$project->id]) }}', {
-                method: 'POST',
-                body: fd,
-                credentials: 'same-origin',
-                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
-            });
-            const j = await res.json().catch(function () { return null; });
-            if (!res.ok) {
-                let errMsg = (j && (j.error || j.message)) || '';
-                if (!errMsg && j && j.errors) {
-                    errMsg = Object.values(j.errors).flat().join(' ');
+    function uploadMissingFields() {
+        const missing = [];
+        const pid = planSelect ? (planSelect.value || '') : '';
+        const odSel = document.getElementById('odobrena_ponuda_file_id');
+        const fileInput = document.querySelector('#uploadForm input[type="file"][name="file"]');
+        const hasFile = !!(fileInput && fileInput.files && fileInput.files.length > 0);
+        if (!pid) missing.push('stavku plana (klik levo)');
+        if (!(odSel && odSel.value)) missing.push('odobrenu ponudu');
+        if (!hasFile) missing.push('datoteku ugovora');
+        return missing;
+    }
+
+    function appendUploadCheckboxes(fd) {
+        ['avans','bznr','otpad','bankarska_garancija','menica','dobro_izvrsenje_posla','garancija_garantni_rok','depozit'].forEach(function (name) {
+            const el = document.querySelector('#uploadForm input[name="' + name + '"]');
+            fd.set(name, el && el.checked ? '1' : '0');
+        });
+    }
+
+    if (uploadBtn) {
+        uploadBtn.addEventListener('click', async function () {
+            const uploadMsg = document.getElementById('uploadMsg');
+            const form = document.getElementById('uploadForm');
+            if (!form) {
+                if (uploadMsg) uploadMsg.textContent = 'Forma za upload nije pronađena.';
+                return;
+            }
+
+            const missing = uploadMissingFields();
+            if (uploadBtn.disabled || missing.length > 0) {
+                if (uploadMsg) {
+                    uploadMsg.textContent = missing.length
+                        ? ('Popunite: ' + missing.join(', ') + '.')
+                        : 'Upload nije spreman — proverite obavezna polja.';
                 }
-                throw new Error(errMsg || ('Greška ' + res.status));
+                return;
             }
-            document.getElementById('uploadMsg').textContent = 'Upload uspešan';
-            if (j && j.document_id) {
-                setTimeout(()=>location.reload(), 500);
+
+            const fd = new FormData(form);
+            appendUploadCheckboxes(fd);
+            fd.append('_ajax', '1');
+
+            const prevLabel = uploadBtn.textContent;
+            uploadBtn.disabled = true;
+            uploadBtn.textContent = 'Šaljem...';
+            if (uploadMsg) uploadMsg.textContent = 'Upload u toku...';
+
+            try {
+                const res = await fetch('{{ route('plan.podugovaranja.upload', [$project->id]) }}', {
+                    method: 'POST',
+                    body: fd,
+                    credentials: 'same-origin',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+                });
+
+                const ct = (res.headers.get('content-type') || '').toLowerCase();
+                const j = ct.includes('application/json')
+                    ? await res.json().catch(function () { return null; })
+                    : null;
+
+                if (!res.ok || !(j && j.success)) {
+                    let errMsg = (j && (j.error || j.message)) || '';
+                    if (!errMsg && j && j.errors) {
+                        errMsg = Object.values(j.errors).flat().join(' ');
+                    }
+                    if (!errMsg && res.status === 419) {
+                        errMsg = 'Sesija je istekla — osvežite stranicu (F5) i pokušajte ponovo.';
+                    }
+                    if (!errMsg && !j && res.ok) {
+                        errMsg = 'Neočekivan odgovor servera (nije JSON). Osvežite stranicu.';
+                    }
+                    throw new Error(errMsg || ('Greška ' + res.status));
+                }
+
+                if (uploadMsg) uploadMsg.textContent = 'Upload uspešan. Osvežavanje...';
+                setTimeout(function () { location.reload(); }, 500);
+            } catch (e) {
+                console.error(e);
+                if (uploadMsg) {
+                    uploadMsg.textContent = 'Greška pri uploadu: ' + (e && e.message ? e.message : 'nepoznata');
+                }
+            } finally {
+                uploadBtn.textContent = prevLabel;
+                syncHeaderBadges();
             }
-        } catch (e) {
-            console.error(e);
-            document.getElementById('uploadMsg').textContent = 'Greška pri uploadu: ' + (e && e.message ? e.message : 'nepoznata');
-        }
-    });
+        });
+    } else {
+        console.error('uploadBtn nije pronađen — proverite da li se učitava skripta stranice.');
+    }
 
     // Filter odobrene ponude prema izabranoj stavci plana
     const odobrenaSelect = document.getElementById('odobrena_ponuda_file_id');

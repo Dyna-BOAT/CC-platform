@@ -575,10 +575,17 @@ class PlanPodugovaranjaController extends Controller
             }
         }
 
+        if (!$created) {
+            return response()->json([
+                'success' => false,
+                'error' => 'Ugovor nije kreiran. Proverite stavku plana, odobrenu ponudu i da ponuda nije već povezana sa drugim ugovorom.',
+            ], 422);
+        }
+
         $docType = $isAneks ? 'anex' : 'ugovor';
         return response()->json([
             'success' => true,
-            'document_id' => $created ? $created->id : null,
+            'document_id' => $created->id,
             'type' => $docType,
             'path' => Storage::disk($disk)->url($path),
         ]);
