@@ -20,7 +20,6 @@
             <input type="text" id="email_greeting" name="email_greeting" class="form-control"
                 placeholder="npr. S poštovanjem,"
                 value="{{ old('email_greeting', $user->email_greeting ?? 'S poštovanjem,') }}">
-        </motion-div>
         </div>
 
         <div class="row g-3 mb-3">
