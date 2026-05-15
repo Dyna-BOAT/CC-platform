@@ -131,7 +131,7 @@
                                     @endforeach
                                 @endisset
                             </select>
-                            <small id="odobrena_ponuda_hint" class="text-muted">Ako postoji samo jedna slobodna odobrena ponuda za stavku plana, bira se automatski.</small>
+                            <small id="odobrena_ponuda_hint" class="text-muted">Automatski se bira odobrena ponuda sa saglasnošću koja odgovara kategorijama radova na izabranoj stavci plana (ako je jedina).</small>
                         </div>
                         <div class="mb-2">
                             <label class="form-label">Kooperant / Dobavljač (opciono)</label>
@@ -240,17 +240,16 @@
                                 var planId = (document.getElementById('plan_id') || {}).value || '';
                                 if (!sel || !planId) return '';
                                 if (sel.value) return sel.value;
-                                var eligible = Array.from(sel.querySelectorAll('option')).filter(function (o, i) {
-                                    return i > 0 && o.value
-                                        && (o.getAttribute('data-plan-id') || '') === planId
-                                        && o.getAttribute('data-taken') !== '1'
-                                        && !o.hidden;
-                                });
-                                if (eligible.length === 1) {
-                                    sel.value = eligible[0].value;
-                                    return eligible[0].value;
+                                var autoMap = window.__autoOdobrenaByPlanId || {};
+                                var autoId = autoMap[planId] || autoMap[String(planId)];
+                                if (autoId) {
+                                    sel.value = String(autoId);
+                                    return String(autoId);
                                 }
-                                return '';
+                                if (typeof filterOdobrenaOptions === 'function') {
+                                    try { filterOdobrenaOptions(); } catch (e) {}
+                                }
+                                return sel.value || '';
                             }
 
                             btn.addEventListener('click', function () {
@@ -260,7 +259,7 @@
                                 var hasFile = fileEl && fileEl.files && fileEl.files.length > 0;
                                 var missing = [];
                                 if (!planId) missing.push('stavku plana (klik na stavku levo)');
-                                if (!odobrena) missing.push('odobrenu ponudu');
+                                if (!odobrena) missing.push('odobrenu ponudu sa saglasnošću za kategorije stavke');
                                 if (!hasFile) missing.push('datoteku ugovora');
                                 if (missing.length) {
                                     var txt = 'Popunite: ' + missing.join(', ') + '.';
@@ -662,6 +661,9 @@
 
 @push('scripts')
 <script>
+window.__eligibleOdobrenaByPlan = @json($eligibleOdobrenaIdsByPlan ?? []);
+window.__autoOdobrenaByPlanId = @json($autoOdobrenaByPlanId ?? []);
+
 function initAzuUgovaranjaPage(){
     let selectedOdobrenaFileId = null;
 
@@ -711,7 +713,7 @@ function initAzuUgovaranjaPage(){
         if (uploadMsg && !canUpload) {
             const parts = [];
             if (!hasPlan) parts.push('stavku plana');
-            if (!hasOdobrena) parts.push('odobrenu ponudu');
+            if (!hasOdobrena) parts.push('odobrenu ponudu (saglasnost/kategorije)');
             if (!hasFile) parts.push('datoteku');
             if (parts.length && !(uploadMsg.dataset.userBusy === '1')) {
                 uploadMsg.textContent = 'Još treba: ' + parts.join(', ') + '.';
@@ -999,7 +1001,7 @@ function initAzuUgovaranjaPage(){
         const fileInput = document.querySelector('#uploadForm input[type="file"][name="file"]');
         const hasFile = !!(fileInput && fileInput.files && fileInput.files.length > 0);
         if (!pid) missing.push('stavku plana (klik levo)');
-        if (!(odSel && odSel.value)) missing.push('odobrenu ponudu');
+        if (!(odSel && odSel.value)) missing.push('odobrenu ponudu sa saglasnošću za kategorije stavke');
         if (!hasFile) missing.push('datoteku ugovora');
         return missing;
     }
@@ -1110,46 +1112,60 @@ function initAzuUgovaranjaPage(){
     function filterOdobrenaOptions() {
         if (!planSelect || !odobrenaSelect) return;
         const pid = planSelect.value || '';
+        const eligibleIds = (window.__eligibleOdobrenaByPlan && pid)
+            ? (window.__eligibleOdobrenaByPlan[pid] || window.__eligibleOdobrenaByPlan[String(pid)] || [])
+            : [];
+        const eligibleSet = new Set(eligibleIds.map(function (id) { return String(id); }));
+
         const opts = Array.from(odobrenaSelect.querySelectorAll('option'));
         opts.forEach(function(opt, idx){
             if (idx === 0) return;
             const planId = opt.getAttribute('data-plan-id') || '';
             const taken = opt.getAttribute('data-taken') === '1';
-            opt.hidden = (!!pid && planId !== pid) || taken;
-            opt.disabled = taken;
+            const matchesPlan = !pid || planId === pid;
+            const matchesSaglasnostKategorija = !pid || eligibleSet.has(String(opt.value));
+            opt.hidden = !matchesPlan || taken || (pid && !matchesSaglasnostKategorija);
+            opt.disabled = taken || (pid && !matchesSaglasnostKategorija);
         });
 
-        const eligible = opts.filter(function (o, i) {
-            return i > 0 && o.value && !o.hidden && o.getAttribute('data-taken') !== '1';
+        const visibleEligible = opts.filter(function (o, i) {
+            return i > 0 && o.value && !o.hidden && !o.disabled;
         });
 
         const autoLabel = document.getElementById('odobrena_auto_label');
         const hint = document.getElementById('odobrena_ponuda_hint');
+        const autoId = (window.__autoOdobrenaByPlanId && pid)
+            ? (window.__autoOdobrenaByPlanId[pid] || window.__autoOdobrenaByPlanId[String(pid)])
+            : null;
 
         if (!pid) {
             odobrenaSelect.value = '';
             if (autoLabel) { autoLabel.classList.add('d-none'); autoLabel.textContent = ''; }
-            if (hint) hint.textContent = 'Izaberite stavku plana — odobrena ponuda se bira automatski ako postoji samo jedna slobodna.';
-        } else if (eligible.length === 1) {
-            odobrenaSelect.value = eligible[0].value;
+            if (hint) hint.textContent = 'Izaberite stavku plana — traži se odobrena ponuda sa saglasnošću za iste kategorije radova.';
+            odobrenaSelect.classList.remove('d-none');
+        } else if (autoId) {
+            odobrenaSelect.value = String(autoId);
+            const chosen = opts.find(function (o) { return o.value === String(autoId); });
             if (autoLabel) {
-                autoLabel.textContent = 'Automatski izabrana odobrena ponuda: ' + (eligible[0].textContent || '').trim();
+                autoLabel.textContent = 'Automatski izabrana odobrena ponuda (saglasnost, kategorije radova): ' + ((chosen && chosen.textContent) ? chosen.textContent.trim() : ('#' + autoId));
                 autoLabel.classList.remove('d-none');
             }
-            if (hint) hint.textContent = 'Za ovu stavku postoji samo jedna slobodna odobrena ponuda.';
+            if (hint) hint.textContent = 'Jedina odobrena ponuda sa saglasnošću za kategorije ove stavke plana.';
             odobrenaSelect.classList.add('d-none');
-        } else if (eligible.length > 1) {
+        } else if (visibleEligible.length > 1) {
             const cur = odobrenaSelect.value;
-            if (!eligible.some(function (o) { return o.value === cur; })) {
-                odobrenaSelect.value = eligible[0].value;
+            if (!visibleEligible.some(function (o) { return o.value === cur; })) {
+                odobrenaSelect.value = visibleEligible[0].value;
             }
             if (autoLabel) { autoLabel.classList.add('d-none'); autoLabel.textContent = ''; }
-            if (hint) hint.textContent = 'Postoji više odobrenih ponuda — izaberite tačnu (veza 1:1).';
+            if (hint) hint.textContent = 'Više odobrenih ponuda odgovara kategorijama — izaberite tačnu (saglasnost, 1:1).';
             odobrenaSelect.classList.remove('d-none');
         } else {
             odobrenaSelect.value = '';
             if (autoLabel) { autoLabel.classList.add('d-none'); autoLabel.textContent = ''; }
-            if (hint) hint.textContent = 'Nema slobodne odobrene ponude za ovu stavku (možda već ima ugovor).';
+            if (hint) hint.textContent = visibleEligible.length === 0
+                ? 'Nema odobrene ponude sa saglasnošću za kategorije ove stavke (proverite analizu ponuda / Ažuriranje odobrene ponude).'
+                : 'Izaberite odobrenu ponudu ručno.';
             odobrenaSelect.classList.remove('d-none');
         }
 
@@ -1158,6 +1174,7 @@ function initAzuUgovaranjaPage(){
     }
     if (planSelect) planSelect.addEventListener('change', filterOdobrenaOptions);
     filterOdobrenaOptions();
+    window.filterOdobrenaOptions = filterOdobrenaOptions;
 
     // keep header + upload state in sync
     const fileInputEl = document.querySelector('#uploadForm input[type="file"][name="file"]');

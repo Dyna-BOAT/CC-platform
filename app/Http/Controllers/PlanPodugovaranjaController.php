@@ -9,6 +9,7 @@ use App\Models\AnexUgovorPodizvodjac;
 use App\Models\PlanUgovaranjaFile;
 use App\Models\DinamikaIzvodjenja;
 use App\Models\PonudaDokument;
+use App\Models\ListaPonuda;
 use App\Models\Project;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\DB;
@@ -36,21 +37,156 @@ class PlanPodugovaranjaController extends Controller
     }
 
     /**
-     * Jedina slobodna odobrena ponuda na stavci plana (nije vezana za drugi ugovor).
+     * Da li ponuda (lista) pokriva kategorije na stavci plana (grupa / vrsta / pozicija).
      */
-    private function singleAvailableOdobrenaFileId(int $planId): ?int
+    private function listaPonudaMatchesPlan(ListaPonuda $ponuda, PlanUgovaranja $plan): bool
     {
+        $planGrupa = (int) ($plan->grupa_radova_id ?? 0);
+        if ($planGrupa > 0) {
+            $ponudaGrupa = (int) ($ponuda->grupa_radova_id ?? 0);
+            $grupeIds = $ponuda->relationLoaded('grupeRadova')
+                ? $ponuda->grupeRadova->pluck('id')->map(fn ($v) => (int) $v)
+                : $ponuda->grupeRadova()->pluck('grupa_radova_id')->map(fn ($v) => (int) $v);
+            $grupaOk = ($ponudaGrupa > 0 && $ponudaGrupa === $planGrupa) || $grupeIds->contains($planGrupa);
+            if (!$grupaOk) {
+                return false;
+            }
+        }
+
+        $planVrsta = (int) ($plan->vrsta_radova_id ?? 0);
+        if ($planVrsta > 0) {
+            $vrstaIds = $ponuda->relationLoaded('vrstaRadova')
+                ? $ponuda->vrstaRadova->pluck('id')->map(fn ($v) => (int) $v)
+                : $ponuda->vrstaRadova()->pluck('vrsta_radova_id')->map(fn ($v) => (int) $v);
+            if ($vrstaIds->isNotEmpty() && !$vrstaIds->contains($planVrsta)) {
+                return false;
+            }
+        }
+
+        $planPoz = (int) ($plan->pozicija_radova_id ?? 0);
+        if ($planPoz > 0) {
+            $pozIds = $ponuda->relationLoaded('pozicijaRadova')
+                ? $ponuda->pozicijaRadova->pluck('id')->map(fn ($v) => (int) $v)
+                : $ponuda->pozicijaRadova()->pluck('pozicija_radova_id')->map(fn ($v) => (int) $v);
+            if ($pozIds->isNotEmpty() && !$pozIds->contains($planPoz)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private function ponudaDokumentMatchesPlan(PonudaDokument $doc, PlanUgovaranja $plan, int $projectId, ?int $tenderId): bool
+    {
+        if (!(bool) $doc->approved || empty($doc->saglasnost_google_file_id)) {
+            return false;
+        }
+
+        $ponuda = $doc->ponuda;
+        if (!$ponuda) {
+            return false;
+        }
+
+        $inProject = ((int) ($ponuda->project_id ?? 0) === $projectId)
+            || ($tenderId && (int) ($ponuda->tender_id ?? 0) === (int) $tenderId);
+
+        if (!$inProject) {
+            return false;
+        }
+
+        return $this->listaPonudaMatchesPlan($ponuda, $plan);
+    }
+
+    /**
+     * Odobreni fajl na stavci plana mora imati saglasnost i poklapati kategorije radova ponude sa stavkom plana.
+     */
+    private function odobrenaFileMatchesPlanWithSaglasnost(
+        PlanUgovaranjaFile $file,
+        PlanUgovaranja $plan,
+        int $projectId,
+        ?int $tenderId
+    ): bool {
+        if ((int) $file->plan_ugovaranja_id !== (int) $plan->id) {
+            return false;
+        }
+
+        if (!empty($plan->odobrena_document_id)) {
+            $planDoc = $plan->relationLoaded('odobrenaPonuda')
+                ? $plan->odobrenaPonuda
+                : PonudaDokument::with(['ponuda.grupeRadova', 'ponuda.vrstaRadova', 'ponuda.pozicijaRadova'])->find($plan->odobrena_document_id);
+
+            if ($planDoc && $this->ponudaDokumentMatchesPlan($planDoc, $plan, $projectId, $tenderId)) {
+                if (!empty($file->google_file_id) && !empty($planDoc->google_file_id)) {
+                    return $file->google_file_id === $planDoc->google_file_id;
+                }
+
+                return true;
+            }
+        }
+
+        if (!empty($file->google_file_id)) {
+            $doc = PonudaDokument::with(['ponuda.grupeRadova', 'ponuda.vrstaRadova', 'ponuda.pozicijaRadova'])
+                ->where('google_file_id', $file->google_file_id)
+                ->where('approved', true)
+                ->first();
+
+            if ($doc && $this->ponudaDokumentMatchesPlan($doc, $plan, $projectId, $tenderId)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Sve odobrene ponude (fajlovi) na stavci koje imaju saglasnost i odgovaraju kategorijama radova.
+     */
+    private function eligibleOdobrenaFileIdsForPlan(int $planId, int $projectId): array
+    {
+        $plan = PlanUgovaranja::where('project_id', $projectId)
+            ->where('id', $planId)
+            ->with([
+                'odobrenaPonuda.ponuda.grupeRadova',
+                'odobrenaPonuda.ponuda.vrstaRadova',
+                'odobrenaPonuda.ponuda.pozicijaRadova',
+            ])
+            ->first();
+
+        if (!$plan) {
+            return [];
+        }
+
+        $project = Project::find($projectId);
+        $tenderId = $project?->tender_id;
+
         $takenIds = UgovorPodizvodjac::whereNotNull('odobrena_ponuda_file_id')
             ->pluck('odobrena_ponuda_file_id')
             ->all();
 
-        $eligible = PlanUgovaranjaFile::where('plan_ugovaranja_id', $planId)
+        $files = PlanUgovaranjaFile::where('plan_ugovaranja_id', $planId)
             ->where('type', 'odobrena_ponuda')
             ->when(!empty($takenIds), fn ($q) => $q->whereNotIn('id', $takenIds))
             ->orderByDesc('id')
-            ->pluck('id');
+            ->get();
 
-        return $eligible->count() === 1 ? (int) $eligible->first() : null;
+        $eligible = [];
+        foreach ($files as $file) {
+            if ($this->odobrenaFileMatchesPlanWithSaglasnost($file, $plan, $projectId, $tenderId)) {
+                $eligible[] = (int) $file->id;
+            }
+        }
+
+        return $eligible;
+    }
+
+    /**
+     * Automatski izbor samo ako postoji tačno jedna odobrena ponuda sa saglasnošću za kategorije stavke plana.
+     */
+    private function resolveOdobrenaFileIdForPlan(int $planId, int $projectId): ?int
+    {
+        $eligible = $this->eligibleOdobrenaFileIdsForPlan($planId, $projectId);
+
+        return count($eligible) === 1 ? $eligible[0] : null;
     }
 
     private function mapUracunatoInvestitorValuesByDinamika(Collection $dinamikaStavke, int $projectId): array
@@ -372,6 +508,16 @@ class PlanPodugovaranjaController extends Controller
             ->values()
             ->all();
 
+        $eligibleOdobrenaIdsByPlan = [];
+        $autoOdobrenaByPlanId = [];
+        foreach ($planStavkeSaOdobrenom as $ps) {
+            $eligible = $this->eligibleOdobrenaFileIdsForPlan((int) $ps->id, (int) $projectId);
+            $eligibleOdobrenaIdsByPlan[$ps->id] = $eligible;
+            if (count($eligible) === 1) {
+                $autoOdobrenaByPlanId[$ps->id] = $eligible[0];
+            }
+        }
+
         return view('plan.ugovaranja.azuriranje', compact(
             'project',
             'documents',
@@ -381,6 +527,8 @@ class PlanPodugovaranjaController extends Controller
             'odobrenaPonudaFiles',
             'ponudaFiles',
             'zauzeteOdobrenaIds',
+            'eligibleOdobrenaIdsByPlan',
+            'autoOdobrenaByPlanId',
         ));
     }
 
@@ -502,7 +650,7 @@ class PlanPodugovaranjaController extends Controller
 
         $planIdForOdobrena = (int) $request->input('plan_id');
         if (!$isAneks && !$request->filled('odobrena_ponuda_file_id') && $planIdForOdobrena > 0) {
-            $autoOdobrena = $this->singleAvailableOdobrenaFileId($planIdForOdobrena);
+            $autoOdobrena = $this->resolveOdobrenaFileIdForPlan($planIdForOdobrena, (int) $projectId);
             if ($autoOdobrena) {
                 $request->merge(['odobrena_ponuda_file_id' => $autoOdobrena]);
             }
