@@ -21,6 +21,20 @@ use Illuminate\Support\Carbon;
 
 class PlanPodugovaranjaController extends Controller
 {
+    /**
+     * Stavke plana koje imaju odobrenu ponudu (Drive, lokalni upload ili odobrena_document_id).
+     */
+    private function planStavkeSaOdobrenomQuery(int $projectId)
+    {
+        return PlanUgovaranja::where('project_id', $projectId)
+            ->where(function ($q) {
+                $q->whereNotNull('odobrena_document_id')
+                    ->orWhereHas('files', function ($q2) {
+                        $q2->where('type', 'odobrena_ponuda');
+                    });
+            });
+    }
+
     private function mapUracunatoInvestitorValuesByDinamika(Collection $dinamikaStavke, int $projectId): array
     {
         if ($dinamikaStavke->isEmpty()) {
@@ -311,14 +325,7 @@ class PlanPodugovaranjaController extends Controller
             ->get();
 
         // Na ovoj strani ugovor/aneks se dodaje samo na stavke plana koje imaju odobrenu ponudu
-        $planStavkeSaOdobrenom = PlanUgovaranja::where('project_id', $projectId)
-            ->where(function ($q) {
-                $q->whereNotNull('odobrena_document_id')
-                    ->orWhereHas('files', function ($q2) {
-                        $q2->where('type', 'odobrena_ponuda')
-                            ->whereNotNull('google_file_id');
-                    });
-            })
+        $planStavkeSaOdobrenom = $this->planStavkeSaOdobrenomQuery($projectId)
             ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'poslovniPartner'])
             ->orderBy('sifra_ugovaranja')
             ->orderBy('id')
@@ -887,14 +894,7 @@ class PlanPodugovaranjaController extends Controller
             ->values();
 
         // Postojeća grupisanja: PonudaDokument na planu ILI upload odobrene ponude direktno na plan
-        $grupisaneStavkePlana = PlanUgovaranja::where('project_id', $projectId)
-            ->where(function ($q) {
-                $q->whereNotNull('odobrena_document_id')
-                    ->orWhereHas('files', function ($q2) {
-                        $q2->where('type', 'odobrena_ponuda')
-                            ->whereNotNull('google_file_id');
-                    });
-            })
+        $grupisaneStavkePlana = $this->planStavkeSaOdobrenomQuery($projectId)
             ->with([
                 'odobrenaPonuda.ponuda.poslovniPartner',
                 'odobrenaListaPonuda.poslovniPartner',

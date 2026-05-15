@@ -888,16 +888,27 @@ function initAzuUgovaranjaPage(){
         fd.append('_ajax','1');
         try {
             document.getElementById('uploadMsg').textContent = 'Uploading...';
-            const res = await fetch('{{ route('plan.podugovaranja.upload', [$project->id]) }}', { method: 'POST', body: fd, credentials: 'same-origin' });
-            if (!res.ok) throw new Error('Upload failed');
-            const j = await res.json();
+            const res = await fetch('{{ route('plan.podugovaranja.upload', [$project->id]) }}', {
+                method: 'POST',
+                body: fd,
+                credentials: 'same-origin',
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+            });
+            const j = await res.json().catch(function () { return null; });
+            if (!res.ok) {
+                let errMsg = (j && (j.error || j.message)) || '';
+                if (!errMsg && j && j.errors) {
+                    errMsg = Object.values(j.errors).flat().join(' ');
+                }
+                throw new Error(errMsg || ('Greška ' + res.status));
+            }
             document.getElementById('uploadMsg').textContent = 'Upload uspešan';
             if (j && j.document_id) {
                 setTimeout(()=>location.reload(), 500);
             }
         } catch (e) {
             console.error(e);
-            document.getElementById('uploadMsg').textContent = 'Greška pri uploadu';
+            document.getElementById('uploadMsg').textContent = 'Greška pri uploadu: ' + (e && e.message ? e.message : 'nepoznata');
         }
     });
 
