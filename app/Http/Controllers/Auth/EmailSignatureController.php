@@ -15,12 +15,14 @@ class EmailSignatureController extends Controller
     {
         $data = $request->validate([
             'email_greeting' => 'nullable|string|max:255',
-            'email_signature' => 'nullable|string|max:5000',
+            'signature_phone' => 'nullable|string|max:80',
+            'signature_titula' => 'nullable|string|max:255',
         ]);
 
         $request->user()->update([
             'email_greeting' => $data['email_greeting'] ?? null,
-            'email_signature' => $data['email_signature'] ?? null,
+            'signature_phone' => $data['signature_phone'] ?? null,
+            'signature_titula' => $data['signature_titula'] ?? null,
         ]);
 
         return back()->with('status', 'signature-updated');

@@ -26,6 +26,8 @@ class User extends Authenticatable
         'prepared_text',
         'email_signature',
         'email_greeting',
+        'signature_phone',
+        'signature_titula',
         'sektor',
         'password',
         'google_client_id',
