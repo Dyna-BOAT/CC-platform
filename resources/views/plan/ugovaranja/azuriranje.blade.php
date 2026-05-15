@@ -107,8 +107,9 @@
                             </select>
                             <small class="text-muted">Prikazuju se samo stavke plana koje imaju odobrenu ponudu.</small>
                         </div>
-                        <div class="mb-2">
+                        <div class="mb-2" id="odobrena_ponuda_block">
                             <label class="form-label">Odobrena ponuda (1:1 sa ugovorom) <span class="text-danger">*</span></label>
+                            <div id="odobrena_auto_label" class="alert alert-success py-2 small d-none mb-2" role="status"></div>
                             <select name="odobrena_ponuda_file_id" id="odobrena_ponuda_file_id" class="form-select">
                                 <option value="">— Izaberite odobrenu ponudu —</option>
                                 @isset($odobrenaPonudaFiles)
@@ -116,19 +117,21 @@
                                         @php
                                             $ofPartnerId = optional($of->plan)->poslovni_partner_id;
                                             $ofPartnerName = optional(optional($of->plan)->poslovniPartner)->naziv ?? optional($of->plan)->kooperant;
+                                            $odobrenaZauzeta = in_array($of->id, $zauzeteOdobrenaIds ?? [], true);
                                         @endphp
                                         <option
                                             value="{{ $of->id }}"
                                             data-plan-id="{{ $of->plan_ugovaranja_id }}"
                                             data-partner-id="{{ $ofPartnerId ?? '' }}"
                                             data-partner-name="{{ e((string) ($ofPartnerName ?? '')) }}"
+                                            data-taken="{{ $odobrenaZauzeta ? '1' : '0' }}"
                                         >
-                                            {{ optional($of->plan)->sifra_ugovaranja ?? 'Plan #'.$of->plan_ugovaranja_id }} — {{ $of->filename ? basename($of->filename) : 'Dokument #'.$of->id }}
+                                            {{ optional($of->plan)->sifra_ugovaranja ?? 'Plan #'.$of->plan_ugovaranja_id }} — {{ $of->filename ? basename($of->filename) : 'Dokument #'.$of->id }}@if($odobrenaZauzeta) (već ima ugovor)@endif
                                         </option>
                                     @endforeach
                                 @endisset
                             </select>
-                            <small class="text-muted">Obavezno: ugovor se vezuje za jednu odobrenu ponudu (veza 1:1).</small>
+                            <small id="odobrena_ponuda_hint" class="text-muted">Ako postoji samo jedna slobodna odobrena ponuda za stavku plana, bira se automatski.</small>
                         </div>
                         <div class="mb-2">
                             <label class="form-label">Kooperant / Dobavljač (opciono)</label>
@@ -232,9 +235,27 @@
                             var msg = document.getElementById('uploadMsg');
                             if (!btn || !form || btn.dataset.uploadBound === '1') return;
                             btn.dataset.uploadBound = '1';
+                            function resolveOdobrenaBeforeUpload() {
+                                var sel = document.getElementById('odobrena_ponuda_file_id');
+                                var planId = (document.getElementById('plan_id') || {}).value || '';
+                                if (!sel || !planId) return '';
+                                if (sel.value) return sel.value;
+                                var eligible = Array.from(sel.querySelectorAll('option')).filter(function (o, i) {
+                                    return i > 0 && o.value
+                                        && (o.getAttribute('data-plan-id') || '') === planId
+                                        && o.getAttribute('data-taken') !== '1'
+                                        && !o.hidden;
+                                });
+                                if (eligible.length === 1) {
+                                    sel.value = eligible[0].value;
+                                    return eligible[0].value;
+                                }
+                                return '';
+                            }
+
                             btn.addEventListener('click', function () {
                                 var planId = (document.getElementById('plan_id') || {}).value || '';
-                                var odobrena = (document.getElementById('odobrena_ponuda_file_id') || {}).value || '';
+                                var odobrena = resolveOdobrenaBeforeUpload();
                                 var fileEl = form.querySelector('input[type="file"][name="file"]');
                                 var hasFile = fileEl && fileEl.files && fileEl.files.length > 0;
                                 var missing = [];
@@ -999,6 +1020,10 @@ function initAzuUgovaranjaPage(){
                 return;
             }
 
+            if (typeof filterOdobrenaOptions === 'function') {
+                try { filterOdobrenaOptions(); } catch (e) {}
+            }
+
             const missing = uploadMissingFields();
             if (missing.length > 0) {
                 const msg = 'Popunite: ' + missing.join(', ') + '.';
@@ -1087,20 +1112,49 @@ function initAzuUgovaranjaPage(){
         const pid = planSelect.value || '';
         const opts = Array.from(odobrenaSelect.querySelectorAll('option'));
         opts.forEach(function(opt, idx){
-            if (idx === 0) return; // placeholder
+            if (idx === 0) return;
             const planId = opt.getAttribute('data-plan-id') || '';
-            opt.hidden = !!pid && planId !== pid;
+            const taken = opt.getAttribute('data-taken') === '1';
+            opt.hidden = (!!pid && planId !== pid) || taken;
+            opt.disabled = taken;
         });
-        // auto-select matching option for selected plan
-        if (pid) {
-            const exact = opts.find((o, i) => i > 0 && (o.getAttribute('data-plan-id') || '') === pid);
-            const firstVisible = opts.find((o, i) => i > 0 && !o.hidden);
-            const chosen = exact || firstVisible || null;
-            odobrenaSelect.value = chosen ? chosen.value : '';
+
+        const eligible = opts.filter(function (o, i) {
+            return i > 0 && o.value && !o.hidden && o.getAttribute('data-taken') !== '1';
+        });
+
+        const autoLabel = document.getElementById('odobrena_auto_label');
+        const hint = document.getElementById('odobrena_ponuda_hint');
+
+        if (!pid) {
+            odobrenaSelect.value = '';
+            if (autoLabel) { autoLabel.classList.add('d-none'); autoLabel.textContent = ''; }
+            if (hint) hint.textContent = 'Izaberite stavku plana — odobrena ponuda se bira automatski ako postoji samo jedna slobodna.';
+        } else if (eligible.length === 1) {
+            odobrenaSelect.value = eligible[0].value;
+            if (autoLabel) {
+                autoLabel.textContent = 'Automatski izabrana odobrena ponuda: ' + (eligible[0].textContent || '').trim();
+                autoLabel.classList.remove('d-none');
+            }
+            if (hint) hint.textContent = 'Za ovu stavku postoji samo jedna slobodna odobrena ponuda.';
+            odobrenaSelect.classList.add('d-none');
+        } else if (eligible.length > 1) {
+            const cur = odobrenaSelect.value;
+            if (!eligible.some(function (o) { return o.value === cur; })) {
+                odobrenaSelect.value = eligible[0].value;
+            }
+            if (autoLabel) { autoLabel.classList.add('d-none'); autoLabel.textContent = ''; }
+            if (hint) hint.textContent = 'Postoji više odobrenih ponuda — izaberite tačnu (veza 1:1).';
+            odobrenaSelect.classList.remove('d-none');
         } else {
             odobrenaSelect.value = '';
+            if (autoLabel) { autoLabel.classList.add('d-none'); autoLabel.textContent = ''; }
+            if (hint) hint.textContent = 'Nema slobodne odobrene ponude za ovu stavku (možda već ima ugovor).';
+            odobrenaSelect.classList.remove('d-none');
         }
+
         fillKooperantFromOdobrena();
+        syncHeaderBadges();
     }
     if (planSelect) planSelect.addEventListener('change', filterOdobrenaOptions);
     filterOdobrenaOptions();

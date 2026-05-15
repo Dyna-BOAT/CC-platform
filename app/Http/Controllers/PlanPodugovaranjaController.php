@@ -35,6 +35,24 @@ class PlanPodugovaranjaController extends Controller
             });
     }
 
+    /**
+     * Jedina slobodna odobrena ponuda na stavci plana (nije vezana za drugi ugovor).
+     */
+    private function singleAvailableOdobrenaFileId(int $planId): ?int
+    {
+        $takenIds = UgovorPodizvodjac::whereNotNull('odobrena_ponuda_file_id')
+            ->pluck('odobrena_ponuda_file_id')
+            ->all();
+
+        $eligible = PlanUgovaranjaFile::where('plan_ugovaranja_id', $planId)
+            ->where('type', 'odobrena_ponuda')
+            ->when(!empty($takenIds), fn ($q) => $q->whereNotIn('id', $takenIds))
+            ->orderByDesc('id')
+            ->pluck('id');
+
+        return $eligible->count() === 1 ? (int) $eligible->first() : null;
+    }
+
     private function mapUracunatoInvestitorValuesByDinamika(Collection $dinamikaStavke, int $projectId): array
     {
         if ($dinamikaStavke->isEmpty()) {
@@ -347,7 +365,23 @@ class PlanPodugovaranjaController extends Controller
             ->orderBy('created_at', 'desc')
             ->get();
 
-        return view('plan.ugovaranja.azuriranje', compact('project', 'documents', 'dinamikaStavke', 'planStavke', 'planStavkeSaOdobrenom', 'odobrenaPonudaFiles', 'ponudaFiles'));
+        $zauzeteOdobrenaIds = UgovorPodizvodjac::whereIn('plan_ugovaranja_id', $planIds)
+            ->whereNotNull('odobrena_ponuda_file_id')
+            ->pluck('odobrena_ponuda_file_id')
+            ->unique()
+            ->values()
+            ->all();
+
+        return view('plan.ugovaranja.azuriranje', compact(
+            'project',
+            'documents',
+            'dinamikaStavke',
+            'planStavke',
+            'planStavkeSaOdobrenom',
+            'odobrenaPonudaFiles',
+            'ponudaFiles',
+            'zauzeteOdobrenaIds',
+        ));
     }
 
     /**
@@ -465,6 +499,14 @@ class PlanPodugovaranjaController extends Controller
     {
         $type = (string) ($request->input('type') ?? '');
         $isAneks = $type === 'anex';
+
+        $planIdForOdobrena = (int) $request->input('plan_id');
+        if (!$isAneks && !$request->filled('odobrena_ponuda_file_id') && $planIdForOdobrena > 0) {
+            $autoOdobrena = $this->singleAvailableOdobrenaFileId($planIdForOdobrena);
+            if ($autoOdobrena) {
+                $request->merge(['odobrena_ponuda_file_id' => $autoOdobrena]);
+            }
+        }
 
         $rules = [
             'file' => 'required|file|max:10240',
