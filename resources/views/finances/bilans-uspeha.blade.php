@@ -14,6 +14,16 @@
         </div>
     </div>
 
+    <div class="alert alert-light border small mb-3" role="note">
+        <div class="fw-semibold mb-1">Kako se računa i prikazuje</div>
+        <ul class="mb-0 ps-3">
+            <li>Podaci se agregiraju iz knjiženja (duguje / potražuje) po kontima koji ulaze u grupu u koloni „Grupa računa“, za svaku godinu perioda A–D, uz opcioni prozor <em>mesec–dan</em> iz filtera.</li>
+            <li><strong>Prihodi</strong> u tabeli prikazuju zbir <strong>potražuje</strong> za tu grupu; <strong>rashodi</strong> prikazuju zbir <strong>duguje</strong>; sive sekcije su isto po vrsti stavke.</li>
+            <li><strong>Žuti redovi</strong> (dobici / gubici — formula sa zagradama i minusima): izraz se <strong>ne</strong> računa tako što se posebno saberu sva duguja i posebno sva potražuje pa onda oduzmu — to bi pogrešno „sabralo“ strane knjiženja. Umesto toga, za svaku komponentu formule prvo se odredi <em>potpisani saldo</em>: za prihodne grupe (klase oko 6…) <strong>potražuje − duguje</strong>, za rashodne (klase oko 5…) <strong>duguje − potražuje</strong>, zatim se na te vrednosti primeni ista formula (+/−) kao u koloni grupe. U ćeliji i dalje vidite apsolutnu vrednost tog rezultata kao dosad (|duguje − potražuje| u internom prikazu), ali broj sada odgovara stvarnom oduzimanju prihoda i rashoda.</li>
+            <li>Redovi <strong>L.</strong> i <strong>Lj.</strong> (ukupni prihodi / ukupni rashodi) i dalje prikazuju bruto zbir odgovarajuće strane knjiženja, kao i ranije.</li>
+        </ul>
+    </div>
+
     @if(!empty($error))
         <div class="alert alert-danger">
             Greška pri čitanju iz FIN baze: {{ $error }}

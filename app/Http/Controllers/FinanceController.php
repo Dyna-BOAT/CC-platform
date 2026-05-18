@@ -264,6 +264,65 @@ class FinanceController extends Controller
     }
 
     /**
+     * Za jedan token izraza u Bilansu uspeha: pozitivan doprinos "na stranu prihoda" ako je pot−dug,
+     * za rashod ako je dug−pot (tipičan knjigovodstveni saldo za P&L stavke).
+     */
+    private function bilansUspehaSignedAmountForExprKey(string $key, float $dug, float $pot): float
+    {
+        if ($key === '722_dug' || $key === '722dug') {
+            return $dug - $pot;
+        }
+        if ($key === '722_pot' || $key === '722pot') {
+            return $pot - $dug;
+        }
+        if (str_contains($key, '_ostalo')) {
+            return $dug - $pot;
+        }
+
+        if (!preg_match('/^(\\d+)/', $key, $m)) {
+            return $dug - $pot;
+        }
+        $n = (int) $m[1];
+
+        if ($n === 721 || $n === 723) {
+            return $dug - $pot;
+        }
+
+        if ($n >= 60 && $n < 70) {
+            return $pot - $dug;
+        }
+        if ($n >= 600 && $n <= 699) {
+            return $pot - $dug;
+        }
+        if ($n >= 50 && $n < 60) {
+            return $dug - $pot;
+        }
+        if ($n >= 500 && $n <= 599) {
+            return $dug - $pot;
+        }
+
+        return $dug - $pot;
+    }
+
+    /**
+     * @param array<string, float> $dugMap
+     * @param array<string, float> $potMap
+     * @return array<string, float>
+     */
+    private function bilansUspehaSignedExprMap(array $dugMap, array $potMap): array
+    {
+        $keys = array_unique(array_merge(array_keys($dugMap), array_keys($potMap)));
+        $out = [];
+        foreach ($keys as $k) {
+            $d = (float) ($dugMap[$k] ?? 0.0);
+            $p = (float) ($potMap[$k] ?? 0.0);
+            $out[$k] = $this->bilansUspehaSignedAmountForExprKey((string) $k, $d, $p);
+        }
+
+        return $out;
+    }
+
+    /**
      * Helper: parse account_group string into konto prefixes.
      * Examples:
      * - "64,65" => ["64","65"]
@@ -297,7 +356,6 @@ class FinanceController extends Controller
     }
 
     /**
-     * @deprecated Replaced by buildStructuredBilansData (used by both bilansUspeha and bilansStanja).
      * Legacy AccountMapping-based builder, kept temporarily in case external callers reference it.
      */
     private function buildBilansTable(string $reportType, Request $request): array
@@ -494,9 +552,15 @@ class FinanceController extends Controller
      * MM-DD window within each period's year, and evaluates each row's group
      * expression to produce per-year duguje, potrazuje, saldo values.
      *
+     * @param bool $bilansUspehaSignedCalc Za Bilans uspeha (true): redovi type=calc i kind=calc
+     *        (npr. poslovni dobitak, dobitak iz finansiranja, dobitak pre oporezivanja) računaju se
+     *        nad potpisanim saldom po komponenti (prihod: potražuje−duguje, rashod: duguje−potražuje),
+     *        pa se operator − u formuli ponaša kao oduzimanje prihoda i rashoda; inače bi se sabirali
+     *        pogrešni međuzbirovi iz dve paralelne sume duguja i potražuju.
+     *
      * @return array{filters: array, years: array, rows: \Illuminate\Support\Collection, error: ?string}
      */
-    private function buildStructuredBilansData(Request $request, array $structure): array
+    private function buildStructuredBilansData(Request $request, array $structure, bool $bilansUspehaSignedCalc = false): array
     {
         $filters = $request->validate([
             'datum_od' => 'nullable|date',
@@ -663,11 +727,24 @@ class FinanceController extends Controller
                 } else {
                     $tokens = $this->tokenizeExpr($groupExpr);
                     [$dugMap, $potMap] = $this->buildComponentMapsForYear($years, (int) $y, $basePrefixes, $dugBy, $potBy);
-                    $dug = $this->evalExpr($tokens, $dugMap);
-                    $pot = $this->evalExpr($tokens, $potMap);
-                    $dugValues[$y] = $dug;
-                    $potValues[$y] = $pot;
-                    $saldoValues[$y] = $dug - $pot;
+
+                    if ($bilansUspehaSignedCalc && $type === 'calc' && $kind === 'calc') {
+                        $signedMap = $this->bilansUspehaSignedExprMap($dugMap, $potMap);
+                        $signed = $this->evalExpr($tokens, $signedMap);
+                        if ($signed >= 0.0) {
+                            $dugValues[$y] = 0.0;
+                            $potValues[$y] = $signed;
+                        } else {
+                            $dugValues[$y] = -$signed;
+                            $potValues[$y] = 0.0;
+                        }
+                    } else {
+                        $dug = $this->evalExpr($tokens, $dugMap);
+                        $pot = $this->evalExpr($tokens, $potMap);
+                        $dugValues[$y] = $dug;
+                        $potValues[$y] = $pot;
+                    }
+                    $saldoValues[$y] = $dugValues[$y] - $potValues[$y];
                 }
             }
 
@@ -695,7 +772,7 @@ class FinanceController extends Controller
      */
     public function bilansUspeha(Request $request)
     {
-        $data = $this->buildStructuredBilansData($request, $this->bilansUspehaStructure());
+        $data = $this->buildStructuredBilansData($request, $this->bilansUspehaStructure(), true);
         return view('finances.bilans-uspeha', $data);
     }
 
@@ -705,7 +782,7 @@ class FinanceController extends Controller
      */
     public function bilansStanja(Request $request)
     {
-        $data = $this->buildStructuredBilansData($request, $this->bilansStanjaStructure());
+        $data = $this->buildStructuredBilansData($request, $this->bilansStanjaStructure(), false);
         return view('finances.bilans-stanja', $data);
     }
 
