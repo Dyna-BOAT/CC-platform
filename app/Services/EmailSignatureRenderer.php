@@ -335,19 +335,7 @@ class EmailSignatureRenderer
 
     private function formatNameHtml(string $name): string
     {
-        $parts = preg_split('/\s+/u', $name, -1, PREG_SPLIT_NO_EMPTY);
-        if (!$parts || count($parts) === 0) {
-            return '<strong>' . e($name) . '</strong>';
-        }
-
-        $first = array_shift($parts);
-        $rest = implode(' ', $parts);
-        $html = '<span style="background-color:#fff3cd;padding:0 2px;"><strong>' . e($first) . '</strong></span>';
-        if ($rest !== '') {
-            $html .= ' <strong>' . e($rest) . '</strong>';
-        }
-
-        return $html;
+        return '<strong>' . e($name) . '</strong>';
     }
 
     private function formatPhoneHtml(string $phone): string
