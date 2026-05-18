@@ -10,18 +10,26 @@ class PredmerRowNormalizer
 {
     public function normalize(array $raw, array $meta = []): ?array
     {
-        $sifra = PredmerSifra::normalize($this->cell($raw, ['sifra', 'sifra_ugovaranja', 'br_predmera', 'broj_predmera', 'rb', 'redni_broj', 'pozicija']));
+        $redniBrojPozicije = $this->normalizeRedniBroj($this->cell($raw, [
+            'redni_broj', 'redni_broj_pozicije', 'redni_br', 'red_br', 'r_br', 'rb', 'r_b',
+            'br_predmera', 'broj_predmera', 'br_pozicije', 'br_poz', 'pozicija_predmera',
+        ]));
+        $sifra = PredmerSifra::normalize($this->cell($raw, [
+            'sifra', 'sifra_pozicije', 'oznaka', 'sifra_ugovaranja', 'pozicija', 'šifra',
+        ]));
         $opis = trim((string) ($this->cell($raw, ['opis_aktivnosti', 'opis', 'opis_radova', 'naziv', 'naziv_materijala']) ?? ''));
-        if ($sifra === null && $opis === '') {
+        if ($redniBrojPozicije === null && $sifra === null && $opis === '') {
             return null;
         }
         $kolicina = $this->num($this->cell($raw, ['kolicina', 'kolicina_materijala', 'kol']));
         $jm = trim((string) ($this->cell($raw, ['jedinica_mere', 'jm', 'j_m']) ?? ''));
-        $type = preg_match('/\b(UKUPNO|SUMA)\b/ui', $opis) ? 'sumarno' : (($kolicina === null && $jm === '' && $sifra) ? 'grupa' : 'stavka');
+        $type = preg_match('/\b(UKUPNO|SUMA)\b/ui', $opis) ? 'sumarno' : (($kolicina === null && $jm === '' && ($sifra || $redniBrojPozicije)) ? 'grupa' : 'stavka');
         if ($type === 'sumarno') {
             return null;
         }
         return array_merge($meta, [
+            'redni_broj_pozicije' => $redniBrojPozicije,
+            'pozicija_predmera' => $redniBrojPozicije,
             'sifra' => $sifra,
             'opis_aktivnosti' => $opis,
             'jedinica_mere' => $jm ?: null,
@@ -36,6 +44,19 @@ class PredmerRowNormalizer
             'row_type' => $type,
             'ai_status' => 'pending',
         ]);
+    }
+
+    private function normalizeRedniBroj(mixed $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+        $s = trim(preg_replace('/\s+/', ' ', str_replace("\xc2\xa0", ' ', (string) $value)));
+        if ($s === '' || preg_match('/^\s*[-–—]\s*$/u', $s)) {
+            return null;
+        }
+
+        return $s;
     }
 
     private function cell(array $row, array $keys): mixed

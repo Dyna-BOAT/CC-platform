@@ -31,7 +31,7 @@
             <table class="table table-sm table-striped">
                 <thead>
                     <tr>
-                        <th>#</th><th>Šifra</th><th>Opis</th><th>JM</th>
+                        <th>#</th><th>R.br. poz.</th><th>Šifra</th><th>Opis</th><th>JM</th>
                         <th>Kol.pred</th><th>Kol.final</th><th>Status</th>
                         <th>Početak</th><th>Kraj</th><th>pocetak_ir</th><th>kraj_ir</th>
                     </tr>
@@ -40,6 +40,7 @@
                 @foreach($rows as $row)
                     <tr @class(['table-warning' => ($row['kolicina_status'] ?? '') === 'needs_ai'])>
                         <td>{{ $row['sort_index'] ?? '' }}</td>
+                        <td>{{ $row['redni_broj_pozicije'] ?? $row['pozicija_predmera'] ?? '' }}</td>
                         <td>{{ $row['sifra'] ?? '' }}</td>
                         <td>{{ \Illuminate\Support\Str::limit($row['opis_aktivnosti'] ?? '', 60) }}</td>
                         <td>{{ $row['jedinica_mere'] ?? '' }}</td>

@@ -58,7 +58,7 @@ class PredmerExcelReader
     {
         foreach (array_slice($rows, 0, 15) as $i => $row) {
             $line = mb_strtolower(implode(' ', array_map('strval', $row)));
-            if (preg_match('/(predmer|sifra|rb|opis|kolicin)/u', $line)) {
+            if (preg_match('/(predmer|sifra|rb|redni|red_br|r_br|br_predmera|opis|kolicin)/u', $line)) {
                 return $i;
             }
         }
