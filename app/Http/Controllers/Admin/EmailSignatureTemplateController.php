@@ -119,7 +119,11 @@ class EmailSignatureTemplateController extends Controller
     {
         return $request->validate([
             'name' => 'required|string|max:255',
+            'body_title' => 'nullable|string|max:500',
             'body_html' => 'nullable|string|max:20000',
+            'company_name' => 'nullable|string|max:255',
+            'company_address' => 'nullable|string|max:500',
+            'company_website' => 'nullable|string|max:255',
             'learn_more_text' => 'nullable|string|max:255',
             'learn_more_url' => 'nullable|string|max:1024',
             'is_active' => 'nullable|boolean',
@@ -133,7 +137,9 @@ class EmailSignatureTemplateController extends Controller
     private function onlyFillable(array $data): array
     {
         return collect($data)->only([
-            'name', 'body_html', 'learn_more_text', 'learn_more_url',
+            'name', 'body_title', 'body_html',
+            'company_name', 'company_address', 'company_website',
+            'learn_more_text', 'learn_more_url',
         ])->toArray();
     }
 

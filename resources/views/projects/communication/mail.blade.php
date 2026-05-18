@@ -8,11 +8,11 @@
     .communication-mail-page select,
     .communication-mail-page textarea,
     .communication-mail-page button {
-        font-family: "Segoe UI", Arial, "Noto Sans", "DejaVu Sans", sans-serif;
+        font-family: "Segoe UI", Tahoma, Arial, "Helvetica Neue", Helvetica, sans-serif;
     }
 
     .communication-mail-editor {
-        font-family: "Segoe UI", Arial, "Noto Sans", "DejaVu Sans", sans-serif;
+        font-family: "Segoe UI", Tahoma, Arial, "Helvetica Neue", Helvetica, sans-serif;
         font-size: 14px;
         line-height: 1.5;
     }

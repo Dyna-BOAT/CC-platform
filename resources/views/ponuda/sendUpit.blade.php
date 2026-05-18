@@ -199,9 +199,16 @@ document.addEventListener('DOMContentLoaded', function () {
             removePlugins: ['Table', 'TableToolbar'], // uklanja tabele
         })
         .then(editor => {
-            window.emailEditor = editor; // globalno za kasnije
-            // Pozdrav, licni potpis i brendirani footer dodaju se automatski
-            // server-side (EmailSignatureRenderer) - ne unositi ih ovde rucno.
+            window.emailEditor = editor;
+            try {
+                const root = editor.editing.view.document.getRoot();
+                editor.editing.view.change(writer => {
+                    writer.setStyle('font-family', '"Segoe UI", Tahoma, Arial, "Helvetica Neue", Helvetica, sans-serif', root);
+                    writer.setStyle('font-size', '14px', root);
+                    writer.setStyle('line-height', '1.5', root);
+                    writer.setStyle('color', '#212529', root);
+                });
+            } catch (e) { /* CKEditor stil — fallback na CSS .ck-content */ }
         })
         .catch(error => console.error(error));
 
@@ -499,7 +506,7 @@ document.addEventListener('DOMContentLoaded', function () {
 .upit-mail-container .modal,
 .upit-mail-container .ck-editor__editable_inline,
 .upit-mail-container .ck.ck-content {
-    font-family: "Segoe UI", Arial, "Noto Sans", "DejaVu Sans", sans-serif;
+    font-family: "Segoe UI", Tahoma, Arial, "Helvetica Neue", Helvetica, sans-serif;
 }
 
 .upit-mail-container .ck-editor__editable_inline,

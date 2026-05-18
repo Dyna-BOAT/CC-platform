@@ -174,7 +174,8 @@ class MailService
      */
     private function wrapHtml(string $html): string
     {
-        return '<div style="font-family: Segoe UI, Arial, Noto Sans, DejaVu Sans, sans-serif; font-size: 14px; line-height: 1.5; color: #212529;">'
+        return '<div lang="sr" style="font-family:' . EmailSignatureRenderer::fontFamilyCss()
+            . ';font-size:14px;line-height:1.5;color:#212529;">'
             . $html
             . '</div>';
     }
@@ -226,17 +227,23 @@ class MailService
             $bodyHtml = $this->textToHtml($bodyText);
         }
 
-        // Pozdrav + licni potpis + globalni footer (logo, mesecni paragraf, donja slika)
+        // Pozdrav + potpis (logo, nalog, firma, HR, naslov, tekst, learn more, donja slika)
         try {
             $renderer = new \App\Services\EmailSignatureRenderer();
+            $greetingHtml = $renderer->renderGreetingHtml($user);
+            $greetingPlain = $renderer->renderGreetingPlain($user);
             $signatureHtml = $renderer->renderHtml($user);
             $signaturePlain = $renderer->renderPlain($user);
-            if ($signatureHtml !== '') {
+            $appendHtml = $greetingHtml . $signatureHtml;
+            if ($appendHtml !== '') {
                 if (str_ends_with($bodyHtml, '</div>')) {
-                    $bodyHtml = substr($bodyHtml, 0, -strlen('</div>')) . $signatureHtml . '</div>';
+                    $bodyHtml = substr($bodyHtml, 0, -strlen('</div>')) . $appendHtml . '</div>';
                 } else {
-                    $bodyHtml .= $signatureHtml;
+                    $bodyHtml .= $appendHtml;
                 }
+            }
+            if ($greetingPlain !== '') {
+                $bodyText .= "\n\n" . $greetingPlain;
             }
             if ($signaturePlain !== '') {
                 $bodyText .= $signaturePlain;
