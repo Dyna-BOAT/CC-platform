@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\DinamikaIzvodjenja;
 use App\Models\PlanNabavka;
 use App\Models\PlanNabavkaOtpremnica;
 use App\Models\Project;
 use App\Models\PlanNabavkaOffer;
+use App\Services\PlanNabavka\PlanNabavkaFromDinamikaPredmerGenerator;
 use Illuminate\Http\Request;
 use Maatwebsite\Excel\Facades\Excel;
 use App\Exports\PlanNabavkaTemplateExport;
@@ -299,10 +301,60 @@ class PlanNabavkaController extends Controller
             ->orderBy('naziv')
             ->get(['id', 'naziv', 'pib', 'tip']);
 
+        $canImportPlan = $this->canImport();
+        $dinamikaVersions = DinamikaIzvodjenja::where('project_id', $projectId)
+            ->orderByDesc('verzija_br')
+            ->pluck('verzija_br')
+            ->unique()
+            ->values()
+            ->all();
+
         return view('nabavke.project', compact(
             'plans', 'project', 'projectId', 'versions', 'latestVersion',
-            'verzija', 'isDraft', 'versionInfo', 'statusOptions', 'partners'
+            'verzija', 'isDraft', 'versionInfo', 'statusOptions', 'partners',
+            'canImportPlan', 'dinamikaVersions'
         ));
+    }
+
+    /**
+     * Generiše novu DRAFT verziju plana nabavke: količine iz predmera (Drive), datumi iz dinamike.
+     */
+    public function generateFromDinamikaPredmer(Request $request, Project $project, PlanNabavkaFromDinamikaPredmerGenerator $generator)
+    {
+        if (!$this->canImport()) {
+            abort(403, 'Nemate dozvolu za generisanje plana nabavke.');
+        }
+
+        $validated = $request->validate([
+            'dinamika_verzija' => 'nullable|integer|min:1',
+            'lead_isporuka_dana' => 'nullable|integer|min:0|max:365',
+            'lead_ugovaranje_dana' => 'nullable|integer|min:0|max:365',
+        ]);
+
+        try {
+            $result = $generator->generate(
+                $project,
+                isset($validated['dinamika_verzija']) ? (int) $validated['dinamika_verzija'] : null,
+                (int) ($validated['lead_isporuka_dana'] ?? PlanNabavkaFromDinamikaPredmerGenerator::DEFAULT_LEAD_ISPORUKA_DAYS),
+                (int) ($validated['lead_ugovaranje_dana'] ?? PlanNabavkaFromDinamikaPredmerGenerator::DEFAULT_LEAD_UGOVARANJE_DAYS),
+            );
+        } catch (\Throwable $e) {
+            return redirect()
+                ->route('plan-nabavka.project.show', ['project' => $project->id])
+                ->with('error', $e->getMessage());
+        }
+
+        $msg = sprintf(
+            'Kreirana je verzija %d (DRAFT): %d stavki. Preskočeno (bez datuma): %d. Predmer bez para u dinamici: %d.',
+            $result['verzija_br'],
+            $result['created'],
+            $result['skipped'],
+            $result['unmatched_predmer']
+        );
+
+        return redirect()
+            ->route('plan-nabavka.project.show', ['project' => $project->id, 'verzija' => $result['verzija_br']])
+            ->with('success', $msg);
     }
 
     /**
