@@ -38,6 +38,8 @@ class ProjectController extends Controller
         'Direktor',
         'admin',
         'superadmin',
+        'Direktor razvoja',
+        'Rukovodilac službe tehnicke pripreme',
         'Rukovodilac radova na gradilištu AG',
         'Rukovodilac radova na gradilistu AG',
     ];
@@ -313,9 +315,6 @@ class ProjectController extends Controller
             'Rukovodilac projektnog biroa',
             'Rukovodilac sektora projektovanja',
             'Rukovodilac službe tehnicke pripreme',
-            'Rukovodilac sluzbe tehnicke pripreme',
-            'Rukovodilac službe tehničke pripreme',
-            'Rukovodilac sluzbe tehničke pripreme',
         ];
         if (!$u || !$u->hasAnyRole($canCreateProjectRoles)) {
             abort(403, 'Nemate dozvolu da dodate novi projekat.');
@@ -521,7 +520,7 @@ class ProjectController extends Controller
         if (!Auth::check()) {
             abort(403, "Nemate pristup ovom projektu.");
         }
-        if (!auth()->user()?->hasAnyRole(['Pravnik', 'Direktor', 'admin', 'superadmin'])) {
+        if (!auth()->user()?->hasAnyRole($this->licnaKartaAllowedRoleNames())) {
             abort(403, "Nemate dozvolu za ličnu kartu projekta.");
         }
 
@@ -536,7 +535,7 @@ class ProjectController extends Controller
         if (!Auth::check()) {
             abort(403, "Nemate pristup ovom projektu.");
         }
-        if (!auth()->user()?->hasAnyRole(['Pravnik', 'Direktor', 'admin', 'superadmin'])) {
+        if (!auth()->user()?->hasAnyRole($this->licnaKartaAllowedRoleNames())) {
             abort(403, "Nemate dozvolu za ličnu kartu projekta.");
         }
 
@@ -570,6 +569,23 @@ class ProjectController extends Controller
         return redirect()
             ->route('projects.licna-karta', $project)
             ->with('success', 'Lična karta projekta je sačuvana.');
+    }
+
+    /**
+     * Uloge sa pristupom ličnoj karti projekta (pregled i izmena).
+     *
+     * @return list<string>
+     */
+    private function licnaKartaAllowedRoleNames(): array
+    {
+        return [
+            'Pravnik',
+            'Direktor',
+            'admin',
+            'superadmin',
+            'Direktor razvoja',
+            'Rukovodilac službe tehnicke pripreme',
+        ];
     }
 
     public function mesecnoPracenje(Project $project)

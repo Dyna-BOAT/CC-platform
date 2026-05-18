@@ -439,16 +439,16 @@ Route::middleware('auth')->group(function () {
     Route::get('/projects/{project}/overview', [ProjectController::class, 'overview'])->name('projects.overview');
     Route::get('/projects/{project}/licna-karta', [ProjectController::class, 'licnaKarta'])
         ->name('projects.licna-karta')
-        ->middleware('role:Pravnik|Direktor|admin|superadmin');
+        ->middleware('role:Pravnik|Direktor|admin|superadmin|Direktor razvoja|Rukovodilac službe tehnicke pripreme');
     Route::put('/projects/{project}/licna-karta', [ProjectController::class, 'saveLicnaKarta'])
         ->name('projects.licna-karta.save')
-        ->middleware('role:Pravnik|Direktor|admin|superadmin');
+        ->middleware('role:Pravnik|Direktor|admin|superadmin|Direktor razvoja|Rukovodilac službe tehnicke pripreme');
     Route::get('/projects/{project}/mesecno-pracenje', [ProjectController::class, 'mesecnoPracenje'])
         ->name('projects.mesecno-pracenje')
-        ->middleware('role:Pravnik|Direktor|admin|superadmin');
+        ->middleware('role:Pravnik|Direktor|admin|superadmin|Direktor razvoja|Rukovodilac službe tehnicke pripreme|Rukovodilac radova na gradilištu AG|Rukovodilac radova na gradilistu AG');
     Route::put('/projects/{project}/mesecno-pracenje', [ProjectController::class, 'saveMesecnoPracenje'])
         ->name('projects.mesecno-pracenje.save')
-        ->middleware('role:Pravnik|Direktor|admin|superadmin');
+        ->middleware('role:Pravnik|Direktor|admin|superadmin|Direktor razvoja|Rukovodilac službe tehnicke pripreme|Rukovodilac radova na gradilištu AG|Rukovodilac radova na gradilistu AG');
     // Route::get('/projects/{project}', [ProjectController::class, 'show'])->name('projects.show');
 
     // Route::get('/projects/{project}/root', [ProjectController::class, 'rootFolders'])

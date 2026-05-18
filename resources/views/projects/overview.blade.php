@@ -33,7 +33,7 @@
     <!-- Project Sections -->
     <div class="row g-3">
         <!-- Lična karta -->
-        @if(auth()->user()?->hasAnyRole(['Pravnik', 'Direktor', 'admin', 'superadmin', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG']))
+        @if(auth()->user()?->hasAnyRole(['Pravnik', 'Direktor', 'admin', 'superadmin', 'Direktor razvoja', 'Rukovodilac službe tehnicke pripreme', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG']))
             <div class="col-md-6 col-lg-4">
                 <div class="card h-100">
                     <div class="card-body">
@@ -45,7 +45,10 @@
                     </div>
                 </div>
             </div>
+        @endif
 
+        <!-- Mesečno praćenje -->
+        @if(auth()->user()?->hasAnyRole(['Pravnik', 'Direktor', 'admin', 'superadmin', 'Direktor razvoja', 'Rukovodilac službe tehnicke pripreme', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG']))
             <div class="col-md-6 col-lg-4">
                 <div class="card h-100">
                     <div class="card-body">
@@ -75,7 +78,7 @@
         @endif
         
         <!-- Plan ugovaranja -->
-        @if(auth()->user()->hasAnyRole(['admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor', 'Koordinator projekta', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG', 'Menadžer gradilišne dokumentacije', 'Menadzer gradilisne dokumentacije', 'Rukovodilac pravne službe', 'Rukovodilac službe tehničke pripreme']))
+        @if(auth()->user()->hasAnyRole(['admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor', 'Koordinator projekta', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG', 'Menadžer gradilišne dokumentacije', 'Menadzer gradilisne dokumentacije', 'Rukovodilac pravne službe', 'Rukovodilac službe tehnicke pripreme']))
         <div class="col-md-6 col-lg-4">
             <div class="card h-100">
                 <div class="card-body">
@@ -100,7 +103,7 @@
         @endif
 
         <!-- Ulazni Računi -->
-        @if(auth()->user()->hasAnyRole(['admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor', 'Koordinator projekta', 'Rukovodilac radova na gradilistu AG', 'Rukovodilac pravne službe', 'Rukovodilac službe tehničke pripreme']))
+        @if(auth()->user()->hasAnyRole(['admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor', 'Koordinator projekta', 'Rukovodilac radova na gradilistu AG', 'Rukovodilac pravne službe', 'Rukovodilac službe tehnicke pripreme']))
         <div class="col-md-6 col-lg-4">
             <div class="card h-100">
                 <div class="card-body">
@@ -142,7 +145,7 @@
         </div>
         @endif
         <!-- Dinamika izvođenja -->
-        @if(auth()->user()->hasAnyRole(['admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor', 'Koordinator projekta', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG', 'Rukovodilac pravne službe', 'Rukovodilac službe tehničke pripreme']))
+        @if(auth()->user()->hasAnyRole(['admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor', 'Koordinator projekta', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG', 'Rukovodilac pravne službe', 'Rukovodilac službe tehnicke pripreme']))
         <div class="col-md-6 col-lg-4">
             <div class="card h-100">
                 <div class="card-body">
