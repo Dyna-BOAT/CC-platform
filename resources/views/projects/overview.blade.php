@@ -131,7 +131,8 @@
         @endif
 
         <!-- Plan nabavke -->
-        @if(auth()->user()->hasAnyRole(['admin','superadmin', 'izvrsni direktor', 'tehnicki direktor', 'direktor', 'Project Manager', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG']))
+        @if(auth()->user()->hasAnyRole(['admin','superadmin', 'izvrsni direktor', 'tehnicki direktor', 'direktor', 'Project Manager', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG',
+            'Rukovodilac službe nabavke', 'Rukovodilac sluzbe nabavke', 'Referent službe nabavke', 'Referent sluzbe nabavke']))
         <div class="col-md-6 col-lg-4">
             <div class="card h-100">
                 <div class="card-body">

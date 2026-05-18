@@ -79,7 +79,8 @@
                     </a>
                     @endif
                     @if(auth()->user()->hasAnyRole(['admin','superadmin', 'Izvršni direktor',
-                    'Direktor', 'Koordinator projekta', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG', 'Referent tehnicke pripreme', 'Plan i analiza', 'Menadžer gradilišne dokumentacije']))
+                    'Direktor', 'Koordinator projekta', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG', 'Referent tehnicke pripreme', 'Plan i analiza', 'Menadžer gradilišne dokumentacije',
+                    'Rukovodilac službe nabavke', 'Rukovodilac sluzbe nabavke', 'Referent službe nabavke', 'Referent sluzbe nabavke']))
                     <a href="{{ route('plan-nabavka.project.show', $project) }}" class="btn btn-outline-dark btn-sm">
                         <small>Plan nabavke</small>
                     </a>

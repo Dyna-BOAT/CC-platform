@@ -93,6 +93,10 @@ class ProjectController extends Controller
             'Direktor', 'Izvršni direktor', 'Tehnički direktor',
             'Istraživanje i razvoj', 'Istrazivanje i razvoj',
             'Rukovodilac projektnog biroa',
+            'Rukovodilac službe nabavke',
+            'Rukovodilac sluzbe nabavke',
+            'Referent službe nabavke',
+            'Referent sluzbe nabavke',
         ];
         if ($user->hasAnyRole($rolesWithFullAccess)) return true;
 
@@ -263,6 +267,10 @@ class ProjectController extends Controller
             'Direktor',
             'Istraživanje i razvoj',
             'Rukovodilac projektnog biroa',
+            'Rukovodilac službe nabavke',
+            'Rukovodilac sluzbe nabavke',
+            'Referent službe nabavke',
+            'Referent sluzbe nabavke',
         ];
 
         $forceMatrixOnly = $user && $user->hasAnyRole($restrictedToMatrixRoles) && ! $user->hasAnyRole(['admin', 'superadmin']);

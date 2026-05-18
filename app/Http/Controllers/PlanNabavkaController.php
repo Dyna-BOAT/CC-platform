@@ -15,20 +15,27 @@ use Illuminate\Support\Facades\Storage;
 
 class PlanNabavkaController extends Controller
 {
+    private const NABAVKA_SERVICE_ROLES = [
+        'Rukovodilac službe nabavke',
+        'Rukovodilac sluzbe nabavke',
+        'Referent službe nabavke',
+        'Referent sluzbe nabavke',
+    ];
+
     private function canEdit()
     {
-        return auth()->user()->hasAnyRole([
+        return auth()->user()->hasAnyRole(array_merge([
             'admin',
             'superadmin',
             'Koordinator projekta',
             'Menadžer gradilišne dokumentacije',
             'Menadzer gradilisne dokumentacije',
-        ]);
+        ], self::NABAVKA_SERVICE_ROLES));
     }
 
     private function canImport()
     {
-        return auth()->user()->hasAnyRole([
+        return auth()->user()->hasAnyRole(array_merge([
             'admin',
             'superadmin',
             'Koordinator projekta',
@@ -36,7 +43,7 @@ class PlanNabavkaController extends Controller
             'Rukovodilac radova na gradilistu AG',
             'Menadžer gradilišne dokumentacije',
             'Menadzer gradilisne dokumentacije',
-        ]);
+        ], self::NABAVKA_SERVICE_ROLES));
     }
 
     private function canView()
@@ -51,17 +58,13 @@ class PlanNabavkaController extends Controller
             return false;
         }
 
-        return $u->hasAnyRole([
+        return $u->hasAnyRole(array_merge([
             'admin',
             'superadmin',
             'Koordinator projekta',
             'Menadžer gradilišne dokumentacije',
             'Menadzer gradilisne dokumentacije',
-            'Rukovodilac službe nabavke',
-            'Rukovodilac sluzbe nabavke',
-            'Referent službe nabavke',
-            'Referent sluzbe nabavke',
-        ]);
+        ], self::NABAVKA_SERVICE_ROLES));
     }
 
     /**
