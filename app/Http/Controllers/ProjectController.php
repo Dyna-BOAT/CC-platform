@@ -522,7 +522,49 @@ class ProjectController extends Controller
             abort(403, "Nemate pristup ovom projektu.");
         }
 
-        return view('projects.overview', compact('project'));
+        $user = auth()->user();
+        $hasTender = (bool) $project->tender_id;
+
+        $canGenerateDinamika = $hasTender && $user?->hasAnyRole([
+            'admin',
+            'superadmin',
+            'Koordinator projekta',
+            'Rukovodilac radova na gradilištu AG',
+            'Rukovodilac radova na gradilistu AG',
+            'Menadžer gradilišne dokumentacije',
+            'Menadzer gradilisne dokumentacije',
+            'Rukovodilac službe tehnicke pripreme',
+        ]);
+
+        $canGeneratePlanNabavka = $hasTender && $user?->hasAnyRole([
+            'admin',
+            'superadmin',
+            'Koordinator projekta',
+            'Rukovodilac radova na gradilištu AG',
+            'Rukovodilac radova na gradilistu AG',
+            'Menadžer gradilišne dokumentacije',
+            'Menadzer gradilisne dokumentacije',
+            'Rukovodilac službe nabavke',
+            'Rukovodilac sluzbe nabavke',
+            'Referent službe nabavke',
+            'Referent sluzbe nabavke',
+        ]);
+
+        $dinamikaVersions = $hasTender
+            ? \App\Models\DinamikaIzvodjenja::where('project_id', $project->id)
+                ->orderByDesc('verzija_br')
+                ->pluck('verzija_br')
+                ->unique()
+                ->values()
+                ->all()
+            : [];
+
+        return view('projects.overview', compact(
+            'project',
+            'canGenerateDinamika',
+            'canGeneratePlanNabavka',
+            'dinamikaVersions',
+        ));
     }
 
     public function licnaKarta(Project $project)

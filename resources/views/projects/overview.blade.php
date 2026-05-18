@@ -159,6 +159,93 @@
             </div>
         </div>
         @endif
+
+        @if(!empty($canGenerateDinamika))
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100 border-primary">
+                <div class="card-body d-flex flex-column">
+                    <h5 class="card-title">⚡ Generiši dinamiku radova</h5>
+                    <p class="card-text text-muted small flex-grow-1">
+                        Učitava predmer iz poslednje tenderske ponude na Drive-u, sortira pozicije i priprema datume za dinamiku.
+                    </p>
+                    <div class="d-grid gap-2">
+                        <a href="{{ route('dinamika.predmer-prepare', $project) }}" class="btn btn-outline-primary btn-sm">
+                            <i class="bi bi-eye"></i> Pregled pripreme
+                        </a>
+                        <form method="POST" action="{{ route('dinamika.predmer-prepare.run', $project) }}"
+                              onsubmit="return confirm('Učitati predmer sa Drive-a i pokrenuti pripremu dinamike?');">
+                            @csrf
+                            <button type="submit" class="btn btn-primary btn-sm w-100">
+                                <i class="bi bi-lightning"></i> Učitaj predmer i pripremi
+                            </button>
+                        </form>
+                        <a href="{{ route('dinamika.manage', $project) }}" class="btn btn-link btn-sm text-muted">
+                            Dinamika izvođenja →
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        @elseif(!$project->tender_id && auth()->user()?->hasAnyRole(['admin', 'superadmin', 'Koordinator projekta', 'Menadžer gradilišne dokumentacije', 'Menadzer gradilisne dokumentacije']))
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100 border-secondary">
+                <div class="card-body">
+                    <h5 class="card-title text-muted">⚡ Generiši dinamiku radova</h5>
+                    <p class="card-text text-muted small mb-0">Projekat nema povezan tender — povežite tender da biste učitali predmer sa Drive-a.</p>
+                </div>
+            </div>
+        </div>
+        @endif
+
+        @if(!empty($canGeneratePlanNabavka))
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100 border-success">
+                <div class="card-body d-flex flex-column">
+                    <h5 class="card-title">⚡ Generiši plan nabavke</h5>
+                    <p class="card-text text-muted small flex-grow-1">
+                        Kreira novu DRAFT verziju: količine iz predmera (Drive), datumi isporuke i ugovaranja iz dinamike (Početak IR).
+                    </p>
+                    <form method="POST" action="{{ route('plan-nabavka.generate-from-dinamika-predmer', $project) }}"
+                          class="d-grid gap-2"
+                          onsubmit="return confirm('Kreira se nova DRAFT verzija plana nabavke. Nastaviti?');">
+                        @csrf
+                        <select name="dinamika_verzija" class="form-select form-select-sm" title="Verzija dinamike">
+                            <option value="">Dinamika: posl. potvrđena</option>
+                            @foreach(($dinamikaVersions ?? []) as $dv)
+                                <option value="{{ $dv }}">Dinamika verzija {{ $dv }}</option>
+                            @endforeach
+                        </select>
+                        <div class="row g-1">
+                            <div class="col-6">
+                                <label class="form-label small mb-0">Dana pre IR (isporuka)</label>
+                                <input type="number" name="lead_isporuka_dana" class="form-control form-control-sm" value="14" min="0" max="365">
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small mb-0">Dana pre IR (ugovor)</label>
+                                <input type="number" name="lead_ugovaranje_dana" class="form-control form-control-sm" value="21" min="0" max="365">
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-success btn-sm">
+                            <i class="bi bi-lightning"></i> Generiši plan nabavke
+                        </button>
+                    </form>
+                    <a href="{{ route('plan-nabavka.project.show', $project) }}" class="btn btn-link btn-sm text-muted mt-1">
+                        Plan nabavke →
+                    </a>
+                </div>
+            </div>
+        </div>
+        @elseif(!$project->tender_id && auth()->user()?->hasAnyRole(['admin', 'superadmin', 'Rukovodilac službe nabavke', 'Rukovodilac sluzbe nabavke', 'Referent službe nabavke', 'Referent sluzbe nabavke']))
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100 border-secondary">
+                <div class="card-body">
+                    <h5 class="card-title text-muted">⚡ Generiši plan nabavke</h5>
+                    <p class="card-text text-muted small mb-0">Projekat nema povezan tender — potreban je tender i predmer na Drive-u.</p>
+                </div>
+            </div>
+        </div>
+        @endif
+
         <!-- Matrica komunikacije -->
         <div class="col-md-6 col-lg-4">
             <div class="card h-100">
