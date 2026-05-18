@@ -1,0 +1,37 @@
+<?php
+
+namespace App\Services\Predmer;
+
+use App\Support\PredmerSifra;
+
+class PredmerRowSorter
+{
+    public function sort(array $rows): array
+    {
+        $indexed = [];
+        foreach ($rows as $i => $row) {
+            $indexed[] = ['i' => $i, 'row' => $row];
+        }
+        usort($indexed, function ($a, $b) {
+            $sA = $a['row']['sifra'] ?? $a['row']['sifra_ugovaranja'] ?? null;
+            $sB = $b['row']['sifra'] ?? $b['row']['sifra_ugovaranja'] ?? null;
+            $cmp = PredmerSifra::compare((string) $sA, (string) $sB);
+            if ($cmp !== 0) {
+                return $cmp;
+            }
+            $f = strcmp((string) ($a['row']['source_file'] ?? ''), (string) ($b['row']['source_file'] ?? ''));
+            return $f !== 0 ? $f : ((int) ($a['row']['source_row'] ?? 0) <=> (int) ($b['row']['source_row'] ?? 0));
+        });
+        $out = [];
+        $n = 1;
+        foreach ($indexed as $item) {
+            $row = $item['row'];
+            $sifra = PredmerSifra::normalize($row['sifra'] ?? $row['sifra_ugovaranja'] ?? null);
+            $row['sort_index'] = $n++;
+            $row['sifra'] = $sifra;
+            $row['sifra_parts'] = PredmerSifra::parts($sifra);
+            $out[] = $row;
+        }
+        return $out;
+    }
+}

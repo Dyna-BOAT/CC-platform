@@ -11,6 +11,9 @@
         'Rukovodilac radova na gradilistu AG',
         'Menadžer gradilišne dokumentacije',
         'Menadzer gradilisne dokumentacije',
+        'Rukovodilac službe nabavke',
+        'Rukovodilac sluzbe nabavke',
+        'Rukovodilac nabavke',
     ]);
 @endphp
 <div class="container mt-4">

@@ -15,6 +15,78 @@ use Maatwebsite\Excel\Facades\Excel;
 
 class PoslovniPartnerController extends Controller
 {
+    private const RUKOVODILAC_NABAVKE_ROLES = [
+        'Rukovodilac službe nabavke',
+        'Rukovodilac sluzbe nabavke',
+        'Rukovodilac nabavke',
+    ];
+
+    /** Dodavanje/izmena partnera i kontakata (usklađeno sa dashboard dugmadima). */
+    private function canManagePartners(): bool
+    {
+        $u = auth()->user();
+        if (!$u) {
+            return false;
+        }
+
+        return $u->hasAnyRole(array_merge([
+            'admin',
+            'superadmin',
+            'Direktor',
+            'direktor',
+            'Direktor razvoja',
+            'Izvršni direktor',
+            'Izvrsni direktor',
+            'izvrsni',
+            'Tehnički direktor',
+            'Tehnicki direktor',
+            'tehnicki',
+            'Zamenik direktora',
+            'Operativni',
+            'Rukovodilac službe tehnicke pripreme',
+            'Rukovodilac sluzbe tehnicke pripreme',
+            'Rukovodilac službe tehničke pripreme',
+            'Rukovodilac sluzbe tehničke pripreme',
+            'Referent tehnicke pripreme',
+            'Referent tehničke pripreme',
+            'Menadžer službe nabavke',
+            'Menadzer sluzbe nabavke',
+            'Menadzer sluzbe nabavke',
+            'Referent službe nabavke',
+            'Referent sluzbe nabavke',
+            'Rukovodilac pravne službe',
+            'Rukovodilac pravne sluzbe',
+            'Pravnik',
+            'Rukovodilac projektnog biroa',
+            'Rukovodilac sektora projektovanja',
+            'Rukovodilac sektora za MEP',
+            'Rukovodilac sektora MEP',
+            'Rukovodilac radova na gradilištu AG',
+            'Rukovodilac radova na gradilistu AG',
+            'Koordinator radova na gradilištu opremanje',
+            'Koordinator radova na gradilistu opremanje',
+            'Rukovodilac sektora opremanja',
+            'Koordinator radova za HVAC',
+            'Koordinator radova za ViK',
+            'Menadžer gradilišne dokumentacije',
+            'Menadzer gradilisne dokumentacije',
+            'Koordinator projekta',
+            'Project Manager',
+            'PM',
+            'Plan i analiza',
+            'Plan i anlaiza',
+            'Istraživanje i razvoj',
+            'Istrazivanje i razvoj',
+        ], self::RUKOVODILAC_NABAVKE_ROLES));
+    }
+
+    private function assertCanManagePartners(): void
+    {
+        if (!$this->canManagePartners()) {
+            abort(403, 'Nemate dozvolu za upravljanje poslovnim partnerima.');
+        }
+    }
+
     private function canRatePartners(): bool
     {
         $u = auth()->user();
@@ -51,6 +123,8 @@ class PoslovniPartnerController extends Controller
 
     public function import(Request $request)
     {
+        $this->assertCanManagePartners();
+
         $request->validate([
             'file' => 'required|file|mimes:xlsx,xls,csv',
         ]);
@@ -117,6 +191,8 @@ class PoslovniPartnerController extends Controller
 
     public function store(Request $request)
     {
+        $this->assertCanManagePartners();
+
         // Normalizuj PIB: trim i prazno -> null (da unique pravilo preskoci prazne).
         $pibInput = trim((string) $request->input('pib', ''));
         $request->merge(['pib' => $pibInput === '' ? null : $pibInput]);
@@ -197,6 +273,8 @@ class PoslovniPartnerController extends Controller
 
     public function update(Request $request, PoslovniPartner $partner)
     {
+        $this->assertCanManagePartners();
+
         // Normalizuj PIB: trim i prazno -> null (da unique pravilo preskoci prazne).
         $pibInput = trim((string) $request->input('pib', ''));
         $request->merge(['pib' => $pibInput === '' ? null : $pibInput]);
@@ -282,7 +360,8 @@ class PoslovniPartnerController extends Controller
         $ugovoreniPeriod = $partner->ugovoreniPeriod();
         $ugovoriKooperanta = $partner->ugovoriKooperant()->with(['planUgovaranja.project', 'planUgovaranja.grupaRadova', 'aneksi'])->orderBy('created_at', 'desc')->get();
 
-        return view('partner.kartica', compact('partner', 'ponudeStats', 'ugovoreniPeriod', 'ugovoriKooperanta'));
+        return view('partner.kartica', compact('partner', 'ponudeStats', 'ugovoreniPeriod', 'ugovoriKooperanta'))
+            ->with('canManagePartners', $this->canManagePartners());
     }
 
     public function upsertRating(Request $request, PoslovniPartner $partner)
@@ -306,6 +385,8 @@ class PoslovniPartnerController extends Controller
 
     public function dodajKontakt(Request $request, PoslovniPartner $partner)
     {
+        $this->assertCanManagePartners();
+
         $request->validate([
             'ime' => 'required|string|max:255',
             'email' => 'nullable|email|max:255',
@@ -326,6 +407,8 @@ class PoslovniPartnerController extends Controller
 
     public function updateKontakt(Request $request, PoslovniPartner $partner, KontaktOsoba $kontakt)
     {
+        $this->assertCanManagePartners();
+
         if ((int) $kontakt->partner_id !== (int) $partner->id) {
             abort(404);
         }

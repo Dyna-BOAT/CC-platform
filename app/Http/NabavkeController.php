@@ -15,6 +15,18 @@ use Illuminate\Support\Facades\DB;
 
 class NabavkeController extends Controller
 {
+    private const NALOZI_FULL_ACCESS_ROLES = [
+        'admin',
+        'superadmin',
+        'Rukovodilac službe nabavke',
+        'Rukovodilac sluzbe nabavke',
+        'Rukovodilac nabavke',
+        'Referent službe nabavke',
+        'Referent sluzbe nabavke',
+        'Menadžer službe nabavke',
+        'Menadzer sluzbe nabavke',
+        'Menadzer sluzbe nabavke',
+    ];
 
     public function nalogForm()
     {
@@ -350,10 +362,11 @@ class NabavkeController extends Controller
         $query = Nalog::query();
 
         // Access control:
-        // - Menadžer projekta: vidi naloge samo za projekte gde je u matrici komunikacije
-        // - Menadžer gradilišne dokumentacije: vidi projekte iz matrice + svoje kreirane naloge
+        // - Nabavka (rukovodilac/referent/menadžer), admin: svi nalozi
+        // - Menadžer projekta: samo projekti iz matrice komunikacije
+        // - Menadžer gradilišne dokumentacije: matrica + sopstveni nalozi
         $user = auth()->user();
-        if ($user && ! $user->hasAnyRole(['admin', 'superadmin']) && $user->hasAnyRole(['Menadžer projekta', 'Menadžer gradilišne dokumentacije'])) {
+        if ($user && ! $user->hasAnyRole(self::NALOZI_FULL_ACCESS_ROLES) && $user->hasAnyRole(['Menadžer projekta', 'Menadžer gradilišne dokumentacije'])) {
             $projectIds = \App\Models\CommunicationPlan::where('user_id', $user->id)
                 ->whereNull('deleted_at')
                 ->pluck('project_id')

@@ -236,6 +236,24 @@ class TenderStorage
     }
 
     /**
+     * Preuzmi fajl sa Drive-a u privremeni lokalni fajl (za Excel parser).
+     */
+    public function downloadToTempFile(string $relativePath): string
+    {
+        $disk = $this->getDiskForTenders();
+        $relativePath = trim($relativePath, '/');
+        if (!$disk->fileExists($relativePath)) {
+            throw new \RuntimeException("Fajl nije pronađen na Drive-u: {$relativePath}");
+        }
+        $contents = $disk->read($relativePath);
+        $ext = pathinfo($relativePath, PATHINFO_EXTENSION) ?: 'bin';
+        $path = sys_get_temp_dir() . '/predmer_' . uniqid('', true) . '.' . $ext;
+        file_put_contents($path, $contents);
+
+        return $path;
+    }
+
+    /**
      * Osiguraj da Drive fajl ima permission "Anyone with the link - Viewer".
      * Bezopasno - hvata greske i loguje, ne baca.
      */

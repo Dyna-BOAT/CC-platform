@@ -301,6 +301,9 @@ class ProjectCommunicationController extends Controller
             'admin', 'superadmin', 'Direktor', 'direktor', 'izvrsni direktor', 'tehnicki direktor',
             'Rukovodilac radova na gradilištu AG',
             'Rukovodilac radova na gradilistu AG',
+            'Rukovodilac službe nabavke',
+            'Rukovodilac sluzbe nabavke',
+            'Rukovodilac nabavke',
         ];
         if ($u->hasAnyRole($rolesWithFullAccess)) return true;
 

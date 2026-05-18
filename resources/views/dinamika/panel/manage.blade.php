@@ -14,6 +14,14 @@
             </p>
         </div>
         <div class="d-flex gap-2">
+            @if($project->tender_id)
+            <a href="{{ route('dinamika.predmer-prepare', $project) }}"
+                class="btn btn-sm btn-outline-dark"
+                data-bs-toggle="tooltip"
+                title="Učitaj predmer iz poslednje tenderske ponude, sortiraj i pripremi za AI">
+                <i class="bi bi-sort-numeric-down"></i> Predmer → AI
+            </a>
+            @endif
             <a href="{{ route('uputstvo.import-dinamike') }}"
                 class="btn btn-sm btn-warning btn-outline-dark"
                 target="_blank"

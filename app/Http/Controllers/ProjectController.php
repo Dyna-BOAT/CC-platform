@@ -207,6 +207,8 @@ class ProjectController extends Controller
     }
     public function communicationPlan(Project $project)
     {
+        abort_unless($this->canAccessProject($project, auth()->user()), 403, 'Nemate pristup matrici komunikacije za ovaj projekat.');
+
         $positions = DB::table('position_on_projects')->get();
         $roles = Role::all();
         $communicationPlan = CommunicationPlan::where('project_id', $project->id)

@@ -4,6 +4,8 @@ namespace App\Providers;
 
 use App\Models\Project;
 use App\Observers\ProjectObserver;
+use App\Services\Predmer\Contracts\PredmerAiEnrichmentAgent;
+use App\Services\Predmer\NullPredmerAiEnrichmentAgent;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Filesystem\FilesystemAdapter;
@@ -26,7 +28,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->bind(PredmerAiEnrichmentAgent::class, NullPredmerAiEnrichmentAgent::class);
     }
 
     /**

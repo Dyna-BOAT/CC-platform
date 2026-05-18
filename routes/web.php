@@ -47,6 +47,7 @@ use App\Http\Controllers\UgovorInvestitorController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\ProjectDocumentationReportController;
 use App\Http\Controllers\ProjectPonudeIzvestajController;
+use App\Http\Controllers\PredmerAiPrepareController;
 use App\Http\NabavkeController as HttpNabavkeController;
 
 // Route::resource('projects', ProjectController::class);
@@ -546,6 +547,8 @@ Route::middleware('auth')->group(function () {
         Route::get('/project/{project}/plan-files', [DinamikaDinamikaIzvodjenjaController::class, 'planFiles'])->name('dinamika.plan-files');
         Route::post('/project/{project}/plan-files', [DinamikaDinamikaIzvodjenjaController::class, 'uploadPlanFile'])->name('dinamika.plan-files.upload');
         Route::get('/export-template', [DinamikaDinamikaIzvodjenjaController::class, 'exportTemplate'])->name('dinamika.export-template');
+        Route::get('/project/{project}/predmer-prepare', [PredmerAiPrepareController::class, 'show'])->name('dinamika.predmer-prepare');
+        Route::post('/project/{project}/predmer-prepare', [PredmerAiPrepareController::class, 'run'])->name('dinamika.predmer-prepare.run');
     });
 });
 
@@ -684,13 +687,13 @@ Route::middleware(['auth'])->group(function () {
         ->name('admin.partners.meta.store');
     Route::delete('/admin/partners/meta', [\App\Http\Controllers\Admin\PartnerMetaController::class, 'destroy'])
         ->name('admin.partners.meta.destroy');
+
+    Route::post('partner/{partner}/kontakt', [PoslovniPartnerController::class, 'dodajKontakt'])
+        ->name('partner.kontakt.store');
+
+    Route::put('partner/{partner}/kontakt/{kontakt}', [PoslovniPartnerController::class, 'updateKontakt'])
+        ->name('partner.kontakt.update');
 });
-
-Route::post('partner/{partner}/kontakt', [PoslovniPartnerController::class, 'dodajKontakt'])
-    ->name('partner.kontakt.store');
-
-Route::put('partner/{partner}/kontakt/{kontakt}', [PoslovniPartnerController::class, 'updateKontakt'])
-    ->name('partner.kontakt.update');
 
 Route::post('partner/{partner}/rating', [PoslovniPartnerController::class, 'upsertRating'])
     ->name('partner.rating.upsert');

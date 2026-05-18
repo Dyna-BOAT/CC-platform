@@ -1,0 +1,50 @@
+<?php
+
+namespace App\Support;
+
+final class PredmerSifra
+{
+    public static function normalize(?string $code): ?string
+    {
+        if ($code === null) {
+            return null;
+        }
+        $c = str_replace(["\xc2\xa0", "\u{00A0}"], ' ', (string) $code);
+        $c = trim(preg_replace('/\s+/', ' ', $c));
+        $c = rtrim($c, ". \t\n\r");
+        return $c === '' ? null : $c;
+    }
+
+    /** @return int[] */
+    public static function parts(?string $code): array
+    {
+        $c = self::normalize($code);
+        if ($c === null) {
+            return [];
+        }
+        if (!str_contains($c, '.')) {
+            return ctype_digit($c) ? [(int) $c] : [];
+        }
+        $out = [];
+        foreach (array_filter(explode('.', $c), fn ($p) => trim($p) !== '') as $p) {
+            $p = trim($p);
+            $out[] = ctype_digit($p) ? (int) $p : (int) preg_replace('/\D+/', '', $p);
+        }
+        return $out;
+    }
+
+    public static function compare(?string $a, ?string $b): int
+    {
+        $pa = self::parts($a);
+        $pb = self::parts($b);
+        $len = max(count($pa), count($pb));
+        for ($i = 0; $i < $len; $i++) {
+            $va = $pa[$i] ?? -1;
+            $vb = $pb[$i] ?? -1;
+            if ($va !== $vb) {
+                return $va <=> $vb;
+            }
+        }
+        return strcmp(self::normalize($a) ?? '', self::normalize($b) ?? '');
+    }
+}
