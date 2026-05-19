@@ -31,15 +31,11 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->bind(PredmerAiEnrichmentAgent::class, NullPredmerAiEnrichmentAgent::class);
 
-        // Posle config:cache env() u providerima ne čita .env — koristimo getenv (Docker / server env).
-        // Sprečava traženje tabele sessions kad je SESSION_DRIVER=file u .env ali keš još kaže database.
-        $sessionDriver = getenv('SESSION_DRIVER') ?: env('SESSION_DRIVER', 'file');
-        $cacheStore = getenv('CACHE_STORE') ?: env('CACHE_STORE', 'file');
+        // Uvek file sesije (ne database) — i posle php artisan config:cache.
+        config(['session.driver' => 'file']);
 
-        config([
-            'session.driver' => $sessionDriver ?: 'file',
-            'cache.default' => $cacheStore ?: 'file',
-        ]);
+        $cacheStore = getenv('CACHE_STORE') ?: env('CACHE_STORE', 'file');
+        config(['cache.default' => $cacheStore ?: 'file']);
     }
 
     /**

@@ -18,7 +18,8 @@ return [
     |
     */
 
-    'driver' => env('SESSION_DRIVER', 'file'),
+    // Uvek file — izbegava traženje tabele sessions (config:cache / .env ponekad ostane database).
+    'driver' => 'file',
 
     /*
     |--------------------------------------------------------------------------

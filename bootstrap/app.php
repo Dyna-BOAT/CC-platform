@@ -4,7 +4,21 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 
-return Application::configure(basePath: dirname(__DIR__))
+$app = Application::configure(basePath: dirname(__DIR__));
+
+// Ukloni zastareli config keš koji drži session.driver=database
+$cachedConfig = dirname(__DIR__) . '/bootstrap/cache/config.php';
+if (is_file($cachedConfig)) {
+    $cached = @file_get_contents($cachedConfig) ?: '';
+    if (str_contains($cached, "'driver' => 'database'") && str_contains($cached, 'session')) {
+        @unlink($cachedConfig);
+    }
+}
+
+return $app
+    ->booting(function ($application) {
+        $application['config']->set('session.driver', 'file');
+    })
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
         commands: __DIR__.'/../routes/console.php',
