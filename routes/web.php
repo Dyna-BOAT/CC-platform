@@ -615,6 +615,9 @@ Route::post('/ponude/{ponuda}/delete', [ListaPonudaController::class, 'destroy']
     ->middleware('auth');
 
 Route::get('/lista-upita-ponuda/{tender}', [ListaPonudaController::class, 'show'])->name('lista-upita-ponuda');
+Route::post('/lista-upita-ponuda/{tender}/import-ulazne', [ListaPonudaController::class, 'importUlaznePonude'])
+    ->middleware('auth')
+    ->name('lista-upita-ponuda.import-ulazne');
 
 Route::post('lista-ponuda', [ListaPonudaController::class, 'store'])->name('lista-ponuda.store');
 Route::match(['get', 'post'], 'lista-ponuda/{tender}', [PretragaPonudaController::class, 'pretrazi'])->name('pretraga.ponuda');

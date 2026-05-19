@@ -4,9 +4,14 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+
 return new class extends Migration {
     public function up(): void
     {
+        if (Schema::hasTable('structure_folders')) {
+            return;
+        }
+
         Schema::create('structure_folders', function (Blueprint $table) {
             $table->id();
             $table->string('name'); // poslednji deo foldera
@@ -187,6 +192,6 @@ return new class extends Migration {
 
     public function down(): void
     {
-        Schema::dropIfExists('project_folders');
+        Schema::dropIfExists('structure_folders');
     }
 };

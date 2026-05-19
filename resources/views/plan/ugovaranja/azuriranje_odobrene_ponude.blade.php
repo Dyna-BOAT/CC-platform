@@ -11,8 +11,8 @@
         </div>
     </div>
     <p class="text-muted small mb-3">
-        U padajućoj listi su: (1) odobrene ponude iz <strong>analize ponuda</strong> koje imaju <strong>saglasnost</strong>, i (2) dokumenti odobrene ponude koji su ranije uploadovani <strong>direktno na stavku plana ugovaranja</strong> (ako nisu već isti fajl kao u analizi).
-        Uparivanje se radi na <strong>postojeću</strong> stavku plana (kreiranu/odabranu na strani „Ažuriraj plan ugovaranja“). Ova strana <strong>ne kreira</strong> novu stavku plana, niti ovde menjamo stavke dinamike.
+        U padajućoj listi su: (1) odobrene ponude iz <strong>analize ponuda</strong> koje imaju <strong>saglasnost</strong>, i (2) dokumenti sa <strong>plana podugovaranja</strong> ili plana ugovaranja (Drive ili lokalni upload), ako nisu već isti fajl kao u analizi.
+        Izaberite ponudu i <strong>stavku plana</strong> na koju je želite da vežete — možete prebaciti ponudu sa jedne stavke plana na drugu.
     </p>
 
     <div class="row">
@@ -77,7 +77,7 @@
                                     </optgroup>
                                 @endif
                                 @if(isset($odobrenePonudeSaPlana) && $odobrenePonudeSaPlana->count())
-                                    <optgroup label="Upload na plan ugovaranja">
+                                    <optgroup label="Plan podugovaranja / lokalni ili Drive upload">
                                         @foreach($odobrenePonudeSaPlana as $pf)
                                             @php
                                                 $pl = $pf->plan;
@@ -88,11 +88,16 @@
                                                         $pl->pozicijaRadova ? trim($pl->pozicijaRadova->sifra . ' ' . $pl->pozicijaRadova->naziv) : null,
                                                     ]))
                                                     : '';
+                                                $fLabel = !empty($pf->google_file_id)
+                                                    ? ('Drive — ' . ($pf->filename ?: 'fajl'))
+                                                    : ('Lokalno — ' . ($pf->filename ? basename(str_replace('\\', '/', $pf->filename)) : 'fajl'));
+                                                $partnerP = $pl?->poslovniPartner?->naziv ?? $pl?->kooperant;
                                             @endphp
                                             <option value="pf:{{ $pf->id }}">
-                                                Plan #{{ $pl?->id ?? '?' }} — {{ $pf->filename ?? 'fajl' }}
+                                                PF #{{ $pf->id }} | Plan #{{ $pl?->id ?? '?' }} | {{ $fLabel }}
+                                                @if($partnerP) — {{ $partnerP }} @endif
                                                 @if($pf->value) — {{ number_format($pf->value, 2, ',', '.') }} @endif
-                                                @if($katP) — {{ \Illuminate\Support\Str::limit(trim($katP), 100) }} @endif
+                                                @if($katP) — {{ \Illuminate\Support\Str::limit(trim($katP), 80) }} @endif
                                             </option>
                                         @endforeach
                                     </optgroup>
@@ -166,6 +171,17 @@
                                                 <a href="https://drive.google.com/file/d/{{ $p->odobrenaPonuda->google_file_id }}/view" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary">Ponuda (Drive)</a>
                                             @elseif($planOdobrenaDrive?->google_file_id)
                                                 <a href="https://drive.google.com/file/d/{{ $planOdobrenaDrive->google_file_id }}/view" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary">Odobrena (plan, Drive)</a>
+                                            @elseif($planOdobrenaDrive?->filename)
+                                                @php
+                                                    try {
+                                                        $localOdobrenaUrl = \Illuminate\Support\Facades\Storage::disk('public')->url($planOdobrenaDrive->filename);
+                                                    } catch (\Throwable $e) {
+                                                        $localOdobrenaUrl = null;
+                                                    }
+                                                @endphp
+                                                @if($localOdobrenaUrl)
+                                                    <a href="{{ $localOdobrenaUrl }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary">Odobrena (lokalno)</a>
+                                                @endif
                                             @endif
                                             @if($p->odobrenaPonuda?->saglasnost_google_file_id)
                                                 <a href="https://drive.google.com/file/d/{{ $p->odobrenaPonuda->saglasnost_google_file_id }}/view" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary">Saglasnost (Drive)</a>
@@ -253,11 +269,16 @@
                             </optgroup>
                         @endif
                         @if(isset($odobrenePonudeSaPlana) && $odobrenePonudeSaPlana->count())
-                            <optgroup label="Upload na plan ugovaranja">
+                            <optgroup label="Plan podugovaranja / lokalni ili Drive upload">
                                 @foreach($odobrenePonudeSaPlana as $pf)
-                                    @php $pl = $pf->plan; @endphp
+                                    @php
+                                        $pl = $pf->plan;
+                                        $fLabel = !empty($pf->google_file_id)
+                                            ? ('Drive — ' . ($pf->filename ?: 'fajl'))
+                                            : ('Lokalno — ' . ($pf->filename ? basename(str_replace('\\', '/', $pf->filename)) : 'fajl'));
+                                    @endphp
                                     <option value="pf:{{ $pf->id }}">
-                                        Plan #{{ $pl?->id ?? '?' }} — {{ $pf->filename ?? 'fajl' }}
+                                        PF #{{ $pf->id }} | Plan #{{ $pl?->id ?? '?' }} | {{ $fLabel }}
                                     </option>
                                 @endforeach
                             </optgroup>

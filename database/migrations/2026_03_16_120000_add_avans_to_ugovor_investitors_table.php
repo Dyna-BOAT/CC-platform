@@ -7,11 +7,13 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration {
     public function up(): void
     {
-        Schema::table('ugovor_investitors', function (Blueprint $table) {
-            $table->unsignedInteger('avans')
-                ->nullable()
-                ->after('valuta_placanja');
-        });
+        if (!Schema::hasColumn('ugovor_investitors', 'avans')) {
+            Schema::table('ugovor_investitors', function (Blueprint $table) {
+                $table->unsignedInteger('avans')
+                    ->nullable()
+                    ->after('valuta_placanja');
+            });
+        }
     }
 
     public function down(): void

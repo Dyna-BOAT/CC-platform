@@ -30,10 +30,21 @@ class PlanPodugovaranjaController extends Controller
         return PlanUgovaranja::where('project_id', $projectId)
             ->where(function ($q) {
                 $q->whereNotNull('odobrena_document_id')
+                    ->orWhereNotNull('odobrena_lista_ponuda_id')
                     ->orWhereHas('files', function ($q2) {
                         $q2->where('type', 'odobrena_ponuda');
                     });
             });
+    }
+
+    private function planOdobrenaFileLabel(PlanUgovaranjaFile $file): string
+    {
+        if (!empty($file->google_file_id)) {
+            return 'Drive — ' . ($file->filename ?: $file->google_file_id);
+        }
+        $name = $file->filename ? basename(str_replace('\\', '/', (string) $file->filename)) : 'fajl';
+
+        return 'Lokalno — ' . $name;
     }
 
     /**
@@ -1077,22 +1088,32 @@ class PlanPodugovaranjaController extends Controller
         // Isti Google fajl ne prikazujemo duplo (već je u listi iz analize ponuda)
         $googleIdsIzAnalize = $odobrenePonudeSaSaglasnoscu->pluck('google_file_id')->filter()->unique()->values()->all();
 
-        // Odobrene ponude ranije uploadovane direktno na stavku plana (plan_ugovaranja_files)
+        // Odobrene ponude sa plana podugovaranja / plana ugovaranja (Drive ili lokalni public upload)
         $odobrenePonudeSaPlana = PlanUgovaranjaFile::where('type', 'odobrena_ponuda')
-            ->whereNotNull('google_file_id')
             ->whereIn('plan_ugovaranja_id', $planIds)
+            ->where(function ($q) {
+                $q->whereNotNull('google_file_id')
+                    ->orWhere(function ($q2) {
+                        $q2->whereNotNull('filename')->where('filename', '<>', '');
+                    });
+            })
             ->with([
                 'plan' => function ($q) {
-                    $q->select('id', 'project_id', 'grupa_radova_id', 'vrsta_radova_id', 'pozicija_radova_id', 'kooperant', 'vrednost_radova');
+                    $q->select('id', 'project_id', 'grupa_radova_id', 'vrsta_radova_id', 'pozicija_radova_id', 'kooperant', 'vrednost_radova', 'poslovni_partner_id');
                 },
                 'plan.grupaRadova',
                 'plan.vrstaRadova',
                 'plan.pozicijaRadova',
+                'plan.poslovniPartner',
             ])
             ->orderByDesc('id')
             ->get()
             ->filter(function ($f) use ($googleIdsIzAnalize) {
-                return !in_array($f->google_file_id, $googleIdsIzAnalize, true);
+                if (!empty($f->google_file_id) && in_array($f->google_file_id, $googleIdsIzAnalize, true)) {
+                    return false;
+                }
+
+                return true;
             })
             ->values();
 
@@ -1205,51 +1226,59 @@ class PlanPodugovaranjaController extends Controller
             } else {
                 $file = PlanUgovaranjaFile::where('id', $fid)
                     ->where('type', 'odobrena_ponuda')
-                    ->whereNotNull('google_file_id')
-                    ->with(['plan'])
+                    ->with(['plan.poslovniPartner'])
                     ->firstOrFail();
 
-                $targetPlan = $file->plan;
-                if (!$targetPlan || (int) $targetPlan->project_id !== (int) $projectId) {
+                $sourcePlan = $file->plan;
+                if (!$sourcePlan || (int) $sourcePlan->project_id !== (int) $projectId) {
                     return response()->json(['error' => 'Dokument nije na planu ovog projekta.'], 403);
                 }
-                if ((int) $targetPlan->id !== (int) $plan->id) {
-                    return response()->json(['error' => 'Izabrani dokument sa plana mora pripadati istoj stavci plana koju uparujete.'], 422);
+
+                $matchedDoc = null;
+                if (!empty($file->google_file_id)) {
+                    $matchedDoc = PonudaDokument::where('google_file_id', $file->google_file_id)
+                        ->where('approved', true)
+                        ->with(['ponuda.poslovniPartner'])
+                        ->whereHas('ponuda', function ($q) use ($projectId, $tenderId) {
+                            $q->where(function ($q2) use ($projectId, $tenderId) {
+                                $q2->where('project_id', $projectId);
+                                if ($tenderId) {
+                                    $q2->orWhere('tender_id', $tenderId);
+                                }
+                            });
+                        })
+                        ->first();
                 }
 
-                $matchedDoc = PonudaDokument::where('google_file_id', $file->google_file_id)
-                    ->where('approved', true)
-                    ->with(['ponuda.poslovniPartner'])
-                    ->whereHas('ponuda', function ($q) use ($projectId, $tenderId) {
-                        $q->where(function ($q2) use ($projectId, $tenderId) {
-                            $q2->where('project_id', $projectId);
-                            if ($tenderId) {
-                                $q2->orWhere('tender_id', $tenderId);
-                            }
-                        });
-                    })
-                    ->first();
+                $listaPonudaId = $matchedDoc ? (int) ($matchedDoc->lista_ponuda_id ?? 0) : (int) ($sourcePlan->odobrena_lista_ponuda_id ?? 0);
+                $odobrenaDocId = $matchedDoc?->id ?: ($sourcePlan->odobrena_document_id ?: null);
 
-                $listaPonudaId = $matchedDoc ? (int) ($matchedDoc->lista_ponuda_id ?? 0) : 0;
-                $odobrenaDocId = $matchedDoc?->id;
-
-                DB::transaction(function () use ($file, $targetPlan, $listaPonudaId, $odobrenaDocId, $matchedDoc) {
+                DB::transaction(function () use ($file, $sourcePlan, $plan, $listaPonudaId, $odobrenaDocId, $matchedDoc) {
+                    $targetPlan = $plan;
+                    if ((int) $file->plan_ugovaranja_id !== (int) $targetPlan->id) {
+                        $file->plan_ugovaranja_id = $targetPlan->id;
+                        $file->save();
+                    }
                     // Izvor podataka za prenos na plan:
                     // 1) ako postoji poklapanje sa PonudaDokument (analiza), uzmi iz ponude;
                     // 2) u suprotnom uzmi iz postojeće stavke plana/fajla sa plana.
                     $vredFromFile = $file->value ?? null;
-                    $vredPlan = $targetPlan->vrednost_radova;
+                    $vredPlan = $targetPlan->vrednost_radova ?: $sourcePlan->vrednost_radova;
                     $vredLista = $matchedDoc?->ponuda?->vrednost_radova;
                     $sourceVrednost = $vredLista;
                     if ($sourceVrednost === null || (float) $sourceVrednost <= 0) {
                         $sourceVrednost = ((float) ($vredFromFile ?? 0) > 0) ? $vredFromFile : $vredPlan;
                     }
 
-                    $sourcePartnerId = $matchedDoc?->ponuda?->poslovni_partner_id ?: $targetPlan->poslovni_partner_id;
+                    $sourcePartnerId = $matchedDoc?->ponuda?->poslovni_partner_id
+                        ?: $sourcePlan->poslovni_partner_id
+                        ?: $targetPlan->poslovni_partner_id;
                     $sourceKooperant = $matchedDoc?->ponuda?->poslovniPartner?->naziv
                         ?? $matchedDoc?->ponuda?->naziv_ponudjaca
+                        ?? $sourcePlan->poslovniPartner?->naziv
+                        ?? $sourcePlan->kooperant
                         ?? $targetPlan->kooperant;
-                    $sourceValuta = $file->currency ?: ($targetPlan->valuta ?? null);
+                    $sourceValuta = $file->currency ?: ($targetPlan->valuta ?? $sourcePlan->valuta ?? null);
 
                     $targetPlan->status = 'u toku ugovaranja';
                     if ($odobrenaDocId) {
@@ -1626,6 +1655,14 @@ class PlanPodugovaranjaController extends Controller
             'value' => (float) $stavka->planirana_vrednost_radova,
             'manual' => true,
         ]);
+    }
+
+    /**
+     * Stara ruta sa strane plana podugovaranja — veza odobrene ponude sa stavkama dinamike.
+     */
+    public function linkOdobrenaPonuda(Request $request, $projectId)
+    {
+        return $this->updateOdobrenaPonudaLinks($request, $projectId);
     }
 
     /**

@@ -11,14 +11,27 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (!Schema::hasTable('ugovor_podizvodjacs') || Schema::hasColumn('ugovor_podizvodjacs', 'odobrena_ponuda_file_id')) {
+            return;
+        }
+
         Schema::table('ugovor_podizvodjacs', function (Blueprint $table) {
             $table->unsignedBigInteger('odobrena_ponuda_file_id')->nullable()->after('plan_ugovaranja_id');
-            $table->foreign('odobrena_ponuda_file_id')->references('id')->on('plan_ugovaranja_files')->onDelete('set null');
+            if (Schema::hasTable('plan_ugovaranja_files')) {
+                $table->foreign('odobrena_ponuda_file_id')
+                    ->references('id')
+                    ->on('plan_ugovaranja_files')
+                    ->nullOnDelete();
+            }
         });
     }
 
     public function down(): void
     {
+        if (!Schema::hasColumn('ugovor_podizvodjacs', 'odobrena_ponuda_file_id')) {
+            return;
+        }
+
         Schema::table('ugovor_podizvodjacs', function (Blueprint $table) {
             $table->dropForeign(['odobrena_ponuda_file_id']);
             $table->dropColumn('odobrena_ponuda_file_id');

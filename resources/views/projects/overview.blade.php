@@ -91,6 +91,9 @@
                         <a href="{{ route('plan.podugovaranja.index', $project->id) }}" class="btn btn-warning btn-outline-dark btn-sm w-100" style="float:left">
                             Ažuriranje ugovaranja
                         </a>
+                        <a href="{{ route('plan.odobrena-ponuda.index', $project->id) }}" class="btn btn-outline-primary btn-sm w-100 mt-1">
+                            Upari odobrene ponude (panel)
+                        </a>
                     @endif
                     @if(auth()->user()->hasAnyRole(['admin','superadmin','Koordinator projekta', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG', 'Menadžer gradilišne dokumentacije', 'Menadzer gradilisne dokumentacije']))
                         <a href="{{ route('plan.podugovaranja.plan', $project->id) }}" class="btn btn-outline-primary btn-sm w-100 mt-1">

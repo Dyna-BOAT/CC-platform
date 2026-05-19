@@ -7,10 +7,14 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration {
     public function up(): void
     {
+        if (Schema::hasTable('project_folders')) {
+            return;
+        }
+
         Schema::create('project_folders', function (Blueprint $table) {
             $table->id();
             $table->foreignId('project_id')->constrained()->onDelete('cascade');
-            $table->foreignId('structure_folder_id')->constrained()->onDelete('cascade');
+            $table->foreignId('structure_folder_id')->constrained('structure_folders')->onDelete('cascade');
             $table->string('folder_name')->nullable();
             $table->string('google_folder_id')->nullable();
             $table->timestamps();

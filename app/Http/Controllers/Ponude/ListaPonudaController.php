@@ -14,6 +14,7 @@ use App\Models\Tender;
 use App\Models\Project;
 use App\Models\TenderDocument;
 use App\Services\MailService;
+use App\Services\Ponude\UlaznePonudeListaSyncService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -49,7 +50,47 @@ class ListaPonudaController extends Controller
             ->get(['id', 'name', 'email']);
         // $ponude = ListaPonuda::all();
         // dd($ponude);
-        return view('ponuda.lista', compact('ponude', 'tender', 'poslovniPartneri', 'grupeRadova', 'posiljaoci'));
+        $importPreview = null;
+        try {
+            $importPreview = app(UlaznePonudeListaSyncService::class)->preview($tender);
+        } catch (\Throwable $e) {
+            \Log::warning('Ulazne ponude preview failed', ['tender_id' => $tenderId, 'error' => $e->getMessage()]);
+        }
+
+        return view('ponuda.lista', compact('ponude', 'tender', 'poslovniPartneri', 'grupeRadova', 'posiljaoci', 'importPreview'));
+    }
+
+    /**
+     * Uvoz ponuda podizvođača sa Drive foldera 1.10.2 Ulazne ponude + iz plan_ugovaranja_files (type=ponuda).
+     */
+    public function importUlaznePonude(Request $request, $tenderId)
+    {
+        $tender = Tender::with('projects')->findOrFail($tenderId);
+
+        try {
+            $stats = app(UlaznePonudeListaSyncService::class)->import($tender);
+        } catch (\Throwable $e) {
+            \Log::error('importUlaznePonude failed', ['tender_id' => $tenderId, 'error' => $e->getMessage()]);
+
+            return redirect()
+                ->route('lista-upita-ponuda', $tenderId)
+                ->with('error', 'Uvoz nije uspeo: ' . $e->getMessage());
+        }
+
+        $msg = sprintf(
+            'Uvoz završen: %d novih stavki na listi. Već na listi: %d. Bez prepoznatog partnera: %d.',
+            $stats['imported'],
+            $stats['skipped_exists'],
+            $stats['skipped_no_partner']
+        );
+
+        if (!empty($stats['errors'])) {
+            $msg .= ' Greške (' . count($stats['errors']) . '): ' . implode(' | ', array_slice($stats['errors'], 0, 3));
+        }
+
+        return redirect()
+            ->route('lista-upita-ponuda', $tenderId)
+            ->with('success', $msg);
     }
 
     public function store(Request $request)

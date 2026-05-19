@@ -7,6 +7,7 @@ use App\Models\Kategorije\GrupaRadova;
 use App\Models\ListaPonuda;
 use App\Models\PoslovniPartner;
 use App\Models\Tender;
+use App\Services\Ponude\UlaznePonudeListaSyncService;
 use Illuminate\Http\Request;
 
 class PretragaPonudaController extends Controller
@@ -108,6 +109,13 @@ class PretragaPonudaController extends Controller
             ->orderBy('name')
             ->get(['id', 'name', 'email']);
 
-        return view('ponuda.lista', compact('tender', 'ponude', 'poslovniPartneri', 'grupeRadova', 'posiljaoci'));
+        $importPreview = null;
+        try {
+            $importPreview = app(UlaznePonudeListaSyncService::class)->preview($tender);
+        } catch (\Throwable $e) {
+            \Log::warning('Ulazne ponude preview failed', ['tender_id' => $tenderID, 'error' => $e->getMessage()]);
+        }
+
+        return view('ponuda.lista', compact('tender', 'ponude', 'poslovniPartneri', 'grupeRadova', 'posiljaoci', 'importPreview'));
     }
 }

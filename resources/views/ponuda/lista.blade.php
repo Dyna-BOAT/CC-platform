@@ -23,8 +23,27 @@
         <a class="btn btn-sm btn-success" href="{{ route('sendUpitPage', $tender->id) }}">
             <small>+ Novi upit</small>
         </a>
+        @auth
+        <form method="POST" action="{{ route('lista-upita-ponuda.import-ulazne', $tender->id) }}" class="d-inline"
+              onsubmit="return confirm('Uvesti ponude podizvođača sa Drive foldera (1.10.2 Ulazne ponude) i sa plana ugovaranja koje još nisu na listi?');">
+            @csrf
+            <button type="submit" class="btn btn-sm btn-primary" title="Skenira Drive na svim projektima tendera">
+                <small><i class="bi bi-cloud-download"></i> Uvezi ulazne ponude</small>
+            </button>
+        </form>
+        @endauth
     </div>
 </div>
+@if(!empty($importPreview) && (($importPreview['drive_files'] ?? 0) + ($importPreview['plan_files'] ?? 0)) > 0)
+<div class="container">
+    <div class="alert alert-info py-2 small mb-2">
+        Na Drive-u / planu ima još <strong>{{ ($importPreview['drive_files'] ?? 0) + ($importPreview['plan_files'] ?? 0) }}</strong>
+        ponuda koje nisu na listi
+        (Drive: {{ $importPreview['drive_files'] ?? 0 }}, plan: {{ $importPreview['plan_files'] ?? 0 }}).
+        Kliknite <strong>Uvezi ulazne ponude</strong> da ih dodate (partner se prepoznaje po folderu ili nazivu fajla).
+    </div>
+</div>
+@endif
 <div class="container mt-3">
     <form method="GET" action="{{ route('pretraga.ponuda', $tender->id) }}" class="d-flex gap-2 align-items-center mb-3 flex-wrap">
         <div class="position-relative">

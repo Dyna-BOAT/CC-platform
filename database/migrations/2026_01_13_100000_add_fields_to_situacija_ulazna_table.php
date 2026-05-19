@@ -11,11 +11,23 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (!Schema::hasTable('situacija_ulazna')) {
+            return;
+        }
+
         Schema::table('situacija_ulazna', function (Blueprint $table) {
-            $table->date('datum_izdavanja')->nullable();
-            $table->date('datum_naplate')->nullable();
-            $table->string('valuta')->default('RSD');
-            $table->decimal('procenat_izvedenih_radova', 5, 2)->nullable();
+            if (!Schema::hasColumn('situacija_ulazna', 'datum_izdavanja')) {
+                $table->date('datum_izdavanja')->nullable();
+            }
+            if (!Schema::hasColumn('situacija_ulazna', 'datum_naplate')) {
+                $table->date('datum_naplate')->nullable();
+            }
+            if (!Schema::hasColumn('situacija_ulazna', 'valuta')) {
+                $table->string('valuta')->default('RSD');
+            }
+            if (!Schema::hasColumn('situacija_ulazna', 'procenat_izvedenih_radova')) {
+                $table->decimal('procenat_izvedenih_radova', 5, 2)->nullable();
+            }
         });
     }
 

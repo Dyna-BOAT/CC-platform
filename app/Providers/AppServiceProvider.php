@@ -16,6 +16,7 @@ use Google\Service\Drive as GoogleServiceDrive;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\URL;
 
 /**
  * @property-read \Illuminate\Notifications\DatabaseNotificationCollection|\Illuminate\Notifications\DatabaseNotification[] $notifications
@@ -29,6 +30,16 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(PredmerAiEnrichmentAgent::class, NullPredmerAiEnrichmentAgent::class);
+
+        // Posle config:cache env() u providerima ne čita .env — koristimo getenv (Docker / server env).
+        // Sprečava traženje tabele sessions kad je SESSION_DRIVER=file u .env ali keš još kaže database.
+        $sessionDriver = getenv('SESSION_DRIVER') ?: env('SESSION_DRIVER', 'file');
+        $cacheStore = getenv('CACHE_STORE') ?: env('CACHE_STORE', 'file');
+
+        config([
+            'session.driver' => $sessionDriver ?: 'file',
+            'cache.default' => $cacheStore ?: 'file',
+        ]);
     }
 
     /**
@@ -36,6 +47,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        $appUrl = (string) config('app.url');
+        if (str_starts_with($appUrl, 'https://')) {
+            URL::forceScheme('https');
+        }
+
         Project::observe(ProjectObserver::class);
 
         Storage::extend('google', function ($app, $config) {
