@@ -36,6 +36,15 @@ return new class extends Migration
             $table->string('file_path')->nullable();
             $table->timestamps();
         });
+
+        if (Schema::hasTable('ugovor_podizvodjacs')) {
+            Schema::table('situacija_ulazna', function (Blueprint $table) {
+                $table->foreign('ugovor_podizvodjac_id')
+                    ->references('id')
+                    ->on('ugovor_podizvodjacs')
+                    ->nullOnDelete();
+            });
+        }
     }
 
     public function down(): void

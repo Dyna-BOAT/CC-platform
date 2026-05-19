@@ -38,13 +38,20 @@ return new class extends Migration
             $table->index(['plan_ugovaranja_id', 'poslovni_partner_id']);
         });
 
-        if (Schema::hasTable('plan_ugovaranja_files')) {
-            Schema::table('ugovor_podizvodjacs', function (Blueprint $table) {
-                $table->foreign('odobrena_ponuda_file_id')
-                    ->references('id')
-                    ->on('plan_ugovaranja_files')
-                    ->nullOnDelete();
-            });
+        if (
+            Schema::hasTable('plan_ugovaranja_files')
+            && Schema::hasColumn('ugovor_podizvodjacs', 'odobrena_ponuda_file_id')
+        ) {
+            try {
+                Schema::table('ugovor_podizvodjacs', function (Blueprint $table) {
+                    $table->foreign('odobrena_ponuda_file_id')
+                        ->references('id')
+                        ->on('plan_ugovaranja_files')
+                        ->nullOnDelete();
+                });
+            } catch (\Throwable) {
+                // FK već postoji
+            }
         }
     }
 
