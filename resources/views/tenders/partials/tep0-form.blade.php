@@ -1,12 +1,21 @@
 @php
     $canEditTep0 = \App\Support\TenderTep0Access::canEdit(auth()->user());
+    $canViewTep0 = \App\Support\TenderTep0Access::canView(auth()->user());
 @endphp
+@if($canViewTep0)
 <div class="col-12 mt-3">
     <div class="card border-info">
-        <div class="card-header bg-info bg-opacity-10 py-2">
-            <strong>TEP 0</strong>
-            <span class="text-muted small ms-2">Tender Execution Plan – verzija 0</span>
-            <span class="text-muted small ms-1">· prenosi se na ličnu kartu projekta kada je tender na listi aktivnih projekata</span>
+        <div class="card-header bg-info bg-opacity-10 py-2 d-flex flex-wrap align-items-center gap-2">
+            <div>
+                <strong>TEP 0</strong>
+                <span class="text-muted small ms-2">Tender Execution Plan – verzija 0</span>
+            </div>
+            @if($canEditTep0)
+                <span class="badge bg-warning text-dark ms-auto">Unos: Rukovodilac službe tehničke pripreme</span>
+            @else
+                <span class="badge bg-secondary ms-auto">Samo pregled</span>
+            @endif
+            <span class="text-muted small w-100">Prenosi se na ličnu kartu projekta kada je tender na listi aktivnih projekata.</span>
         </div>
         <div class="card-body py-3">
             @if($canEditTep0)
@@ -58,3 +67,4 @@
         </div>
     </div>
 </div>
+@endif

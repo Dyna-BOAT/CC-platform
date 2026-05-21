@@ -594,9 +594,9 @@ class TenderController extends Controller
     public function updateTep0(Request $request, Tender $tender)
     {
         if (!TenderTep0Access::canEdit(auth()->user())) {
-            abort(403, 'Nemate dozvolu da unosite TEP 0 podatke na tenderu.');
+            abort(403, 'TEP 0 na tenderu može da menja samo Rukovodilac službe tehničke pripreme.');
         }
-        if (!$this->canViewTender($tender)) {
+        if (!TenderTep0Access::canView(auth()->user()) || !$this->canViewTender($tender)) {
             abort(403, 'Nemate pristup ovom tenderu.');
         }
 

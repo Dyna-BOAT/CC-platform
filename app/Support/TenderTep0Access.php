@@ -6,14 +6,24 @@ use App\Models\User;
 
 class TenderTep0Access
 {
-    /** @var list<string> */
+    /** @var list<string> Unos i izmena TEP 0 na tenderu */
     public const EDIT_ROLES = [
-        'admin',
-        'superadmin',
         'Rukovodilac službe tehnicke pripreme',
         'Rukovodilac sluzbe tehnicke pripreme',
         'Rukovodilac službe tehničke pripreme',
         'Rukovodilac sluzbe tehničke pripreme',
+    ];
+
+    /** @var list<string> Pregled TEP 0 (bez izmene na tenderu) */
+    public const VIEW_ROLES = [
+        'admin',
+        'superadmin',
+        'Direktor',
+        'direktor',
+        'Izvršni direktor',
+        'Izvrsni direktor',
+        'izvrsni direktor',
+        'izvrsni',
     ];
 
     /** @var list<string> */
@@ -28,5 +38,10 @@ class TenderTep0Access
     public static function canEdit(?User $user): bool
     {
         return $user !== null && $user->hasAnyRole(self::EDIT_ROLES);
+    }
+
+    public static function canView(?User $user): bool
+    {
+        return $user !== null && $user->hasAnyRole(array_merge(self::EDIT_ROLES, self::VIEW_ROLES));
     }
 }
