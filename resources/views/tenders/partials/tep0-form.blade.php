@@ -5,7 +5,8 @@
     <div class="card border-info">
         <div class="card-header bg-info bg-opacity-10 py-2">
             <strong>TEP 0</strong>
-            <span class="text-muted small ms-2">— prenosi se na ličnu kartu projekta kada je tender na listi aktivnih projekata</span>
+            <span class="text-muted small ms-2">Tender Execution Plan – verzija 0</span>
+            <span class="text-muted small ms-1">· prenosi se na ličnu kartu projekta kada je tender na listi aktivnih projekata</span>
         </div>
         <div class="card-body py-3">
             @if($canEditTep0)

@@ -106,7 +106,10 @@
                     </tr>
 
                     <tr class="table-info">
-                        <td colspan="2" class="fw-bold">TEP 0</td>
+                        <td colspan="2">
+                            <span class="fw-bold">TEP 0</span>
+                            <span class="text-muted small ms-2">Tender Execution Plan – verzija 0</span>
+                        </td>
                     </tr>
                     <tr>
                         <td class="fw-semibold text-muted">Osnovni parametri (ponuda)</td>
