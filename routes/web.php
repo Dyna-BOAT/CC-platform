@@ -556,6 +556,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/project/{project}/plan-files', [DinamikaDinamikaIzvodjenjaController::class, 'uploadPlanFile'])->name('dinamika.plan-files.upload');
         Route::get('/export-template', [DinamikaDinamikaIzvodjenjaController::class, 'exportTemplate'])->name('dinamika.export-template');
         Route::get('/project/{project}/predmer-prepare', [PredmerAiPrepareController::class, 'show'])->name('dinamika.predmer-prepare');
+        Route::post('/project/{project}/predmer-prepare/upload', [PredmerAiPrepareController::class, 'upload'])->name('dinamika.predmer-prepare.upload');
         Route::post('/project/{project}/predmer-prepare', [PredmerAiPrepareController::class, 'run'])->name('dinamika.predmer-prepare.run');
     });
 });

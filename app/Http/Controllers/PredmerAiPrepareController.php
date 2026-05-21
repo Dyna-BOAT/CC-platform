@@ -3,30 +3,63 @@
 namespace App\Http\Controllers;
 
 use App\Models\Project;
+use App\Services\Predmer\PredmerDriveUploadService;
 use App\Services\Predmer\PredmerPrepareForAiService;
 use Illuminate\Http\Request;
 
 class PredmerAiPrepareController extends Controller
 {
-    public function show(Project $project)
+    public function show(Project $project, PredmerDriveUploadService $driveUpload)
     {
         $project->load('tender');
-        return view('dinamika.predmer-prepare', compact('project'));
+        $driveStatus = $project->tender
+            ? $driveUpload->driveStatus($project->tender)
+            : null;
+
+        return view('dinamika.predmer-prepare', compact('project', 'driveStatus'));
     }
 
-    public function run(Request $request, Project $project, PredmerPrepareForAiService $service)
+    public function upload(Request $request, Project $project, PredmerDriveUploadService $driveUpload)
     {
+        $request->validate([
+            'files' => 'required|array|min:1',
+            'files.*' => 'required|file|max:512000|mimes:xlsx,xls,csv,zip',
+        ]);
+
+        try {
+            $result = $driveUpload->upload($project, $request->file('files', []));
+        } catch (\Throwable $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        $names = implode(', ', $result['names']);
+
+        return redirect()
+            ->route('dinamika.predmer-prepare', $project)
+            ->with('success', sprintf(
+                'Uploadovano %d fajl(ova) u %s (Ponuda_%d): %s',
+                $result['uploaded'],
+                $result['folder_path'],
+                $result['verzija_br'],
+                $names
+            ));
+    }
+
+    public function run(Request $request, Project $project, PredmerPrepareForAiService $service, PredmerDriveUploadService $driveUpload)
+    {
+        $project->load('tender');
+        $driveStatus = $project->tender ? $driveUpload->driveStatus($project->tender) : null;
+
         try {
             $payload = $service->prepare($project, $request->boolean('run_ai', true));
         } catch (\Throwable $e) {
-            return back()->with('error', $e->getMessage());
+            return redirect()
+                ->route('dinamika.predmer-prepare', $project)
+                ->with('error', $e->getMessage());
         }
         if ($request->wantsJson()) {
             return response()->json($payload);
         }
-        return view('dinamika.predmer-prepare', [
-            'project' => $project->load('tender'),
-            'payload' => $payload,
-        ]);
+        return view('dinamika.predmer-prepare', compact('project', 'payload', 'driveStatus'));
     }
 }

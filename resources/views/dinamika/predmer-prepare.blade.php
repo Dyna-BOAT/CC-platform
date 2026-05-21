@@ -6,14 +6,72 @@
     <p class="text-muted">Projekat: <strong>{{ $project->name }}</strong>
         @if($project->tender) | Tender: {{ $project->tender->name }} @endif
     </p>
+
+    @if(session('success'))
+        <div class="alert alert-success">{{ session('success') }}</div>
+    @endif
     @if(session('error'))
         <div class="alert alert-danger">{{ session('error') }}</div>
     @endif
+
+    @if(!$project->tender)
+        <div class="alert alert-warning">Projekat nema povezan tender — povežite tender pre uploada predmera.</div>
+    @else
+        @php
+            $folderPath = $driveStatus['folder_path'] ?? '';
+            $driveFiles = $driveStatus['files'] ?? [];
+            $hasPredmerOnDrive = count($driveFiles) > 0;
+        @endphp
+
+        <div class="card mb-4 {{ $hasPredmerOnDrive ? 'border-success' : 'border-warning' }}">
+            <div class="card-header {{ $hasPredmerOnDrive ? 'bg-success bg-opacity-10' : 'bg-warning bg-opacity-10' }}">
+                <strong>Predmer na Google Drive-u</strong>
+            </div>
+            <div class="card-body">
+                <p class="small mb-2">
+                    Očekivana putanja: <code>{{ $folderPath ?: '—' }}</code>
+                    @if(!empty($driveStatus['verzija_br']))
+                        <span class="text-muted">(Ponuda_{{ $driveStatus['verzija_br'] }})</span>
+                    @endif
+                </p>
+                @if(!empty($driveStatus['error']) && !$hasPredmerOnDrive)
+                    <p class="small text-danger mb-2">{{ $driveStatus['error'] }}</p>
+                @endif
+
+                @if($hasPredmerOnDrive)
+                    <ul class="small mb-3">
+                        @foreach($driveFiles as $f)
+                            <li>{{ $f['name'] }} <span class="text-muted">(.{{ $f['extension'] }})</span></li>
+                        @endforeach
+                    </ul>
+                @else
+                    <p class="mb-3">Nema Excel/ZIP predmera u folderu ponude. Uploadujte fajl ispod ili preko <a href="{{ route('tender-ponuda', $project->tender) }}">Ponuda za tender</a>.</p>
+                @endif
+
+                <form method="POST" action="{{ route('dinamika.predmer-prepare.upload', $project) }}" enctype="multipart/form-data" class="border rounded p-3 bg-light">
+                    @csrf
+                    <label class="form-label small fw-semibold">Upload predmera (Excel ili ZIP)</label>
+                    <input type="file" name="files[]" class="form-control form-control-sm mb-2" multiple accept=".xlsx,.xls,.csv,.zip,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,application/zip">
+                    <div class="form-text mb-2">Fajlovi idu u <code>{{ $folderPath }}</code> (poslednja verzija ponude, bez kreiranja nove verzije ako folder već postoji).</div>
+                    <button type="submit" class="btn btn-warning btn-outline-dark btn-sm">
+                        <i class="bi bi-cloud-upload"></i> Upload na Drive
+                    </button>
+                </form>
+            </div>
+        </div>
+    @endif
+
     <form method="POST" action="{{ route('dinamika.predmer-prepare.run', $project) }}" class="mb-4">
         @csrf
-        <button type="submit" class="btn btn-primary">Učitaj poslednju Ponuda_N sa Drive-a</button>
+        <button type="submit" class="btn btn-primary" @disabled(!$project->tender)>
+            Učitaj poslednju Ponuda_N sa Drive-a
+        </button>
         <a href="{{ route('dinamika.manage', $project) }}" class="btn btn-outline-secondary">Nazad</a>
+        @if($project->tender)
+            <a href="{{ route('tender-ponuda', $project->tender) }}" class="btn btn-outline-dark">Ponuda za tender</a>
+        @endif
     </form>
+
     @if(!empty($payload))
         @php $meta = $payload['meta'] ?? []; $rows = $payload['rows'] ?? []; @endphp
         <div class="card mb-3"><div class="card-body small">
