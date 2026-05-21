@@ -63,7 +63,7 @@
         @endif
 
         <!-- Ugovori -->
-        @if(auth()->user()->hasAnyRole(['admin','superadmin', 'izvrsni direktor', 'tehnicki direktor', 'direktor', 'Project Manager', 'Rukovodilac pravne službe']))
+        @if(auth()->user()->canAccessUgovorInvestitor())
         <div class="col-md-6 col-lg-4">
             <div class="card h-100">
                 <div class="card-body">

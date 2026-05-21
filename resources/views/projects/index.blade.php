@@ -60,8 +60,7 @@
                 </td>
                 <td>{{ ucfirst($project->status) ?? 'Nepoznat' }}</td>
                 <td class="d-flex flex-wrap gap-2">
-                    @if(auth()->user()->hasAnyRole(['admin','superadmin', 'Izvršni direktor', 'Zamenik direktora',
-                    'Direktor', 'Project Manager', 'Pravnik']))
+                    @if(auth()->user()->canAccessUgovorInvestitor())
                     <a href="{{ route('ugovor-investitor.lista', $project->id) }}" class="btn btn-outline-dark btn-sm">
                         <small>Ugovor (investitor)</small></a>
                     @endif

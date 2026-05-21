@@ -255,16 +255,21 @@ Route::get('/uslovi', function () {
     return view('uslovi');
 })->name('uslovi');
 Route::middleware('auth')->group(function () {
-    // Ugovori sa investitorom - nova struktura
-    Route::get('ugovor-investitor/lista/{projectID}', [UgovorInvestitorController::class, 'lista'])->name('ugovor-investitor.lista');
-    Route::get('ugovor-investitor/create/{projectID}', [UgovorInvestitorController::class, 'create'])->name('ugovor-investitor.create');
-    Route::get('ugovor-investitor/{projectID}/edit/{ugovorId}', [UgovorInvestitorController::class, 'edit'])->name('ugovor-investitor.edit');
-    Route::post('ugovor-investitor/{projectID}/{ugovorId?}', [UgovorInvestitorController::class, 'update'])->name('ugovor-investitor.update');
-    Route::delete('ugovor-investitor/{projectID}/{ugovorId}', [UgovorInvestitorController::class, 'delete'])->name('ugovor-investitor.delete');
-    Route::get('ugovor-investitor/{projectID}/aneksi/{ugovorId}', [UgovorInvestitorController::class, 'aneksi'])->name('ugovor-investitor.aneksi');
+    // Ugovori sa investitorom — Pravnik, admin/superadmin, Direktor, Izvršni direktor
+    Route::middleware('ugovor_investitor')->group(function () {
+        Route::get('ugovor-investitor/lista/{projectID}', [UgovorInvestitorController::class, 'lista'])->name('ugovor-investitor.lista');
+        Route::get('ugovor-investitor/create/{projectID}', [UgovorInvestitorController::class, 'create'])->name('ugovor-investitor.create');
+        Route::get('ugovor-investitor/{projectID}/edit/{ugovorId}', [UgovorInvestitorController::class, 'edit'])->name('ugovor-investitor.edit');
+        Route::post('ugovor-investitor/{projectID}/{ugovorId?}', [UgovorInvestitorController::class, 'update'])->name('ugovor-investitor.update');
+        Route::delete('ugovor-investitor/{projectID}/{ugovorId}', [UgovorInvestitorController::class, 'delete'])->name('ugovor-investitor.delete');
+        Route::get('ugovor-investitor/{projectID}/aneksi/{ugovorId}', [UgovorInvestitorController::class, 'aneksi'])->name('ugovor-investitor.aneksi');
+        Route::get('ugovor-investitor/{projectID}', [UgovorInvestitorController::class, 'index'])->name('ugovor-investitor');
 
-    // Legacy ruta za kompatibilnost
-    Route::get('ugovor-investitor/{projectID}', [UgovorInvestitorController::class, 'index'])->name('ugovor-investitor');
+        Route::get('/anex-ugovor-investitor/{projectId}/create', [AnexUgovorInvestitorController::class, 'create'])->name('anex-ugovor-investitor.create');
+        Route::get('/anex-ugovor-investitor/{projectId}/edit/{anex}', [AnexUgovorInvestitorController::class, 'edit'])->name('anex-ugovor-investitor.edit');
+        Route::get('/anex-ugovor-investitor/{projectId}', [AnexUgovorInvestitorController::class, 'create'])->name('anex-ugovor-investitor');
+        Route::post('/anex-ugovor-investitor-post', [AnexUgovorInvestitorController::class, 'update'])->name('anex-ugovor-investitor.update');
+    });
 
     Route::get('plan-nabavka/project/{project}', [PlanNabavkaController::class, 'showByProject'])->name('plan-nabavka.project.show');
     Route::get('plan-nabavka/{project}/template', [PlanNabavkaController::class, 'downloadTemplate'])->name('plan-nabavka.template.download');
@@ -665,11 +670,6 @@ Route::get('/ajax/search-grupa', [KategorijeRadovaController::class, 'searchGrup
 Route::get('/ajax/vrste-radova/{grupaId}', [KategorijeRadovaController::class, 'searchVrsteByGrupa']);
 Route::get('/ajax/pozicije-radova/{vrstaId}', [KategorijeRadovaController::class, 'searchPozicije']);
 Route::get('/ajax/podpozicije-radova/{pozicijaId}', [KategorijeRadovaController::class, 'searchPodpozicije']);
-
-Route::get('/anex-ugovor-investitor/{projectId}/create', [AnexUgovorInvestitorController::class, 'create'])->name('anex-ugovor-investitor.create');
-Route::get('/anex-ugovor-investitor/{projectId}/edit/{anex}', [AnexUgovorInvestitorController::class, 'edit'])->name('anex-ugovor-investitor.edit');
-Route::get('/anex-ugovor-investitor/{projectId}', [AnexUgovorInvestitorController::class, 'create'])->name('anex-ugovor-investitor'); // backwards: otvara formu za novi
-Route::post('/anex-ugovor-investitor-post', [AnexUgovorInvestitorController::class, 'update'])->name('anex-ugovor-investitor.update');
 
 Route::middleware(['auth'])->group(function () {
     Route::get('/partners', [PoslovniPartnerController::class, 'index'])->name('partners.index');
