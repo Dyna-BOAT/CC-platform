@@ -1,9 +1,19 @@
 @extends('layouts.app')
 @include('layouts.navigation')
 @section('content')
+@php
+    $canManage = $canManage ?? \App\Support\UserRoleAccess::canManage(auth()->user());
+    $canView = \App\Support\UserRoleAccess::canView(auth()->user());
+@endphp
 <div class="container">
     <h1>Korisnici i role</h1>
-@if(auth()->user()->hasRole('superadmin'))
+@if($canView)
+    @if(!$canManage)
+    <div class="alert alert-info">
+        <i class="bi bi-eye"></i> Pregled samo za čitanje. Za izmene rola i office-a obratite se superadminu.
+    </div>
+    @endif
+
     @if(session('success'))
     <div class="alert alert-success alert-dismissible fade show">
         {{ session('success') }}
@@ -18,6 +28,7 @@
     </div>
     @endif
 
+    @if($canManage)
     <!-- Section for creating new role -->
     <div class="card mb-4 shadow-sm">
         <div class="card-header bg-primary text-white">
@@ -42,6 +53,7 @@
             </form>
         </div>
     </div>
+    @endif
 
     <!-- Existing roles list -->
     <div class="card mb-4 shadow-sm">
@@ -55,7 +67,9 @@
                         <tr>
                             <th>Naziv role</th>
                             <th>Osobe u ulozi</th>
+                            @if($canManage)
                             <th class="text-end">Akcija</th>
+                            @endif
                         </tr>
                     </thead>
                     <tbody>
@@ -74,6 +88,7 @@
                                     </div>
                                 @endif
                             </td>
+                            @if($canManage)
                             <td class="text-end">
                                 @if($role->name !== 'superadmin')
                                 <button type="button" class="btn btn-sm btn-outline-primary" 
@@ -93,10 +108,11 @@
                                 <span class="badge bg-warning text-dark">Zaštićena rola</span>
                                 @endif
                             </td>
+                            @endif
                         </tr>
 
+                        @if($canManage && $role->name !== 'superadmin')
                         <!-- Edit Role Modal -->
-                        @if($role->name !== 'superadmin')
                         <div class="modal fade" id="editRoleModal{{ $role->id }}" tabindex="-1">
                             <div class="modal-dialog">
                                 <div class="modal-content">
@@ -143,7 +159,7 @@
     <!-- Users and their roles -->
     <div class="card shadow-sm">
         <div class="card-header bg-success text-white">
-            <h5 class="mb-0"><i class="bi bi-people"></i> Dodela rola korisnicima</h5>
+            <h5 class="mb-0"><i class="bi bi-people"></i> {{ $canManage ? 'Dodela rola korisnicima' : 'Korisnici i njihove role' }}</h5>
         </div>
         <div class="card-body">
             <table class="table table-hover">
@@ -154,17 +170,22 @@
                         <th>Office</th>
                         <th>Sektor</th>
                         <th>Role</th>
+                        @if($canManage)
                         <th>Akcija</th>
+                        @endif
                     </tr>
                 </thead>
                 <tbody>
                     @foreach($users as $user)
                     <tr>
+                        @if($canManage)
                         <form method="POST" action="{{ route('admin.users.updateRoles', $user) }}">
                             @csrf
+                        @endif
                             <td>{{ $user->name }}</td>
                             <td>{{ $user->email }}</td>
                             <td>
+                                @if($canManage)
                                 <div class="form-check">
                                     <input class="form-check-input" type="checkbox" id="office_srbija_{{ $user->id }}" name="office_srbija" value="1" {{ $user->office_srbija ? 'checked' : '' }}>
                                     <label class="form-check-label" for="office_srbija_{{ $user->id }}">Srbija</label>
@@ -185,17 +206,28 @@
                                     <input class="form-check-input" type="checkbox" id="office_sm_net_{{ $user->id }}" name="office_sm_net" value="1" {{ $user->office_sm_net ? 'checked' : '' }}>
                                     <label class="form-check-label" for="office_sm_net_{{ $user->id }}">SM Net</label>
                                 </div>
-                            </td>
-                            <td>
-                                <select name="sektor" class="form-select form-select-sm">
-                                    <option value="">— Nije postavljen —</option>
-                                    @foreach(\App\Models\Tender::SEKTORI as $sektor)
-                                    <option value="{{ $sektor }}" @if(($user->sektor ?? '') === $sektor) selected @endif>{{ $sektor }}</option>
+                                @else
+                                @php
+                                    $offices = array_filter([
+                                        $user->office_srbija ? 'Srbija' : null,
+                                        $user->office_hrvatska ? 'Hrvatska' : null,
+                                        $user->office_makedonija ? 'Makedonija' : null,
+                                        $user->office_crna_gora ? 'Crna Gora' : null,
+                                        $user->office_sm_net ? 'SM Net' : null,
+                                    ]);
+                                @endphp
+                                @if(empty($offices))
+                                    <span class="text-muted">—</span>
+                                @else
+                                    @foreach($offices as $office)
+                                        <span class="badge bg-light text-dark border me-1">{{ $office }}</span>
                                     @endforeach
-                                </select>
-                                <small class="text-muted">"Tehnicka priprema" znači da vidi sve sektore.</small>
+                                @endif
+                                @endif
                             </td>
+                            <td>{{ $user->sektor ?: '—' }}</td>
                             <td>
+                                @if($canManage)
                                 <select name="roles[]" multiple class="form-control" size="3">
                                     @foreach($roles as $role)
                                     <option value="{{ $role->name }}" @if($user->hasRole($role->name)) selected @endif>
@@ -204,13 +236,26 @@
                                     @endforeach
                                 </select>
                                 <small class="text-muted">Prvo izaberite office, zatim role (Ctrl za višestruki izbor).</small>
+                                @else
+                                @if($user->roles->isEmpty())
+                                    <span class="text-muted">—</span>
+                                @else
+                                    <div class="d-flex flex-wrap gap-1">
+                                        @foreach($user->roles as $userRole)
+                                            <span class="badge bg-primary">{{ $userRole->name }}</span>
+                                        @endforeach
+                                    </div>
+                                @endif
+                                @endif
                             </td>
+                            @if($canManage)
                             <td>
                                 <button type="submit" class="btn btn-primary btn-sm">
                                     <i class="bi bi-save"></i> Sačuvaj
                                 </button>
                             </td>
                         </form>
+                        @endif
                     </tr>
                     @endforeach
                 </tbody>

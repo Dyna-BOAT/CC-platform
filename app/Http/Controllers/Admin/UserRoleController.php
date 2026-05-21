@@ -3,6 +3,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\UserRoleAccess;
 use Spatie\Permission\Models\Role;
 use Illuminate\Http\Request;
 
@@ -10,15 +11,21 @@ class UserRoleController extends Controller
 {
     public function index()
     {
+        $authUser = auth()->user();
+        abort_unless(UserRoleAccess::canView($authUser), 403);
+
         $users = User::with('roles')->orderBy('name')->get();
         $roles = Role::with(['users' => fn ($q) => $q->orderBy('name')])
             ->orderBy('name')
             ->get();
-        return view('admin.users.index', compact('users', 'roles'));
+        $canManage = UserRoleAccess::canManage($authUser);
+
+        return view('admin.users.index', compact('users', 'roles', 'canManage'));
     }
 
     public function updateRoles(Request $request, User $user)
     {
+        abort_unless(UserRoleAccess::canManage(auth()->user()), 403);
         $request->validate([
             'roles' => 'array',
             'roles.*' => 'exists:roles,name',
@@ -43,6 +50,8 @@ class UserRoleController extends Controller
 
     public function createRole(Request $request)
     {
+        abort_unless(UserRoleAccess::canManage(auth()->user()), 403);
+
         $request->validate([
             'role_name' => 'required|string|max:255|unique:roles,name',
         ]);
@@ -54,6 +63,8 @@ class UserRoleController extends Controller
 
     public function updateRole(Request $request, Role $role)
     {
+        abort_unless(UserRoleAccess::canManage(auth()->user()), 403);
+
         $request->validate([
             'role_name' => 'required|string|max:255|unique:roles,name,' . $role->id,
         ]);
@@ -69,6 +80,8 @@ class UserRoleController extends Controller
 
     public function deleteRole(Role $role)
     {
+        abort_unless(UserRoleAccess::canManage(auth()->user()), 403);
+
         if ($role->name === 'superadmin') {
             return redirect()->route('admin.users.index')->with('error', 'Ne možete obrisati superadmin rolu!');
         }

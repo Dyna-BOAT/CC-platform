@@ -9,6 +9,13 @@
                 <a href="{{ route('admin.users.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     Upravljaj korisnicima
                 </a><br />
+            @elseif(Auth::user()->hasAnyRole(\App\Support\UserRoleAccess::DIRECTOR_ROLES))
+                <a href="{{ route('admin.users.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
+                    Pregled korisnika i rola
+                </a><br />
+            @endif
+
+            @if(Auth::user()->hasRole('superadmin'))
                 <a href="{{ route('admin.notifications.subscriptions') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     Upravljaj obaveštenjima
                 </a><br />
