@@ -17,9 +17,14 @@
         </div>
     </div>
 
-    @if(!empty($tep0FromTender))
-    <div class="alert alert-info py-2 small">
+    @if(!empty($tep0FromTender) && $project->tender)
+    <div class="alert alert-info py-2 small mb-0">
         <i class="bi bi-info-circle"></i> Sekcija <strong>TEP 0</strong> je preuzeta sa povezanog tendera (lista tendera). Ažuriranje na tenderu ponovo osvežava ove vrednosti pri otvaranju lične karte.
+        @if($project->tender->tep0_updated_at)
+            <br>Na tenderu uneto:
+            <strong>{{ $project->tender->tep0UpdatedBy?->name ?? 'Nepoznat korisnik' }}</strong>,
+            {{ $project->tender->tep0_updated_at->timezone(config('app.timezone'))->format('d.m.Y H:i') }}.
+        @endif
     </div>
     @endif
 
@@ -109,6 +114,12 @@
                         <td colspan="2">
                             <span class="fw-bold">TEP 0</span>
                             <span class="text-muted small ms-2">Tender Execution Plan – verzija 0</span>
+                            @if(!empty($tep0FromTender) && $project->tender?->tep0_updated_at)
+                                <div class="text-muted small fw-normal mt-1">
+                                    Izvor (tender): {{ $project->tender->tep0UpdatedBy?->name ?? '—' }},
+                                    {{ $project->tender->tep0_updated_at->timezone(config('app.timezone'))->format('d.m.Y H:i') }}
+                                </div>
+                            @endif
                         </td>
                     </tr>
                     <tr>

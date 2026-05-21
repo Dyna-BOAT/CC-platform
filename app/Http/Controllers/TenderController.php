@@ -296,7 +296,7 @@ class TenderController extends Controller
         if ($request->filled('statusFilter')) {
             $query->where('status', $request->statusFilter);
         }
-        $tenders = $query->orderBy('rok_za_predaju', 'desc')->with(['teamMembers', 'creator'])->get();
+        $tenders = $query->orderBy('rok_za_predaju', 'desc')->with(['teamMembers', 'creator', 'tep0UpdatedBy'])->get();
         $config = Tender::where('name', 'CONFIG')->first();
         $statusFilter = $request->input('statusFilter', '');
 
@@ -608,7 +608,11 @@ class TenderController extends Controller
             'tep0_opsti_trosak_gradilista' => 'nullable|string|max:20000',
         ]);
 
-        $tender->update($validated);
+        $tender->update(array_merge($validated, [
+            'tep0_updated_by' => auth()->id(),
+            'tep0_updated_at' => now(),
+        ]));
+        $tender->load('tep0UpdatedBy');
         ProjectLicnaKartaTep0Sync::syncTep0ToLinkedProject($tender, auth()->id());
 
         return redirect()

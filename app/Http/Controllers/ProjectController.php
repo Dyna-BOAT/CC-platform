@@ -584,7 +584,7 @@ class ProjectController extends Controller
             abort(403, "Nemate dozvolu za ličnu kartu projekta.");
         }
 
-        $project->load('tender');
+        $project->load('tender.tep0UpdatedBy');
         $ugovor = $project->ugovorInvestitora()->first();
         $licnaKarta = \App\Services\ProjectLicnaKartaTep0Sync::syncTep0ToProject($project);
         $tep0FromTender = (bool) ($project->tender_id && $project->tender);

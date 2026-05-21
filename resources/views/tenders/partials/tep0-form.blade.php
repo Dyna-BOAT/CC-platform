@@ -64,6 +64,7 @@
                 <dd class="col-sm-8">{{ $tender->tep0_opsti_trosak_gradilista ?: '—' }}</dd>
             </dl>
             @endif
+            @include('tenders.partials.tep0-audit', ['tender' => $tender])
         </div>
     </div>
 </div>

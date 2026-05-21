@@ -48,10 +48,13 @@ class Tender extends Model
         'tep0_ocekivani_trosak',
         'tep0_planirani_pokazatelji',
         'tep0_opsti_trosak_gradilista',
+        'tep0_updated_by',
+        'tep0_updated_at',
     ];
 
     protected $casts = [
         'rok_za_predaju' => 'datetime',
+        'tep0_updated_at' => 'datetime',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
     ];
@@ -82,6 +85,11 @@ class Tender extends Model
     public function creator()
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function tep0UpdatedBy()
+    {
+        return $this->belongsTo(User::class, 'tep0_updated_by');
     }
 
     public function teamMembers()
