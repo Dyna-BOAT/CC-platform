@@ -10,8 +10,10 @@ class UserRoleController extends Controller
 {
     public function index()
     {
-        $users = User::with('roles')->get();
-        $roles = Role::all();
+        $users = User::with('roles')->orderBy('name')->get();
+        $roles = Role::with(['users' => fn ($q) => $q->orderBy('name')])
+            ->orderBy('name')
+            ->get();
         return view('admin.users.index', compact('users', 'roles'));
     }
 

@@ -54,7 +54,7 @@
                     <thead class="table-light">
                         <tr>
                             <th>Naziv role</th>
-                            <th>Broj korisnika</th>
+                            <th>Osobe u ulozi</th>
                             <th class="text-end">Akcija</th>
                         </tr>
                     </thead>
@@ -62,7 +62,18 @@
                         @foreach($roles as $role)
                         <tr>
                             <td><strong>{{ $role->name }}</strong></td>
-                            <td>{{ $role->users->count() }} korisnika</td>
+                            <td>
+                                @if($role->users->isEmpty())
+                                    <span class="text-muted">Nema korisnika</span>
+                                @else
+                                    <div class="small text-muted mb-1">{{ $role->users->count() }} {{ $role->users->count() === 1 ? 'korisnik' : 'korisnika' }}</div>
+                                    <div class="d-flex flex-wrap gap-1">
+                                        @foreach($role->users as $roleUser)
+                                            <span class="badge bg-light text-dark border" title="{{ $roleUser->email }}">{{ $roleUser->name }}</span>
+                                        @endforeach
+                                    </div>
+                                @endif
+                            </td>
                             <td class="text-end">
                                 @if($role->name !== 'superadmin')
                                 <button type="button" class="btn btn-sm btn-outline-primary" 
@@ -85,7 +96,7 @@
                         </tr>
 
                         <!-- Edit Role Modal -->
-                        @if($role->name == 'superadmin' || $role->name == 'admin')
+                        @if($role->name !== 'superadmin')
                         <div class="modal fade" id="editRoleModal{{ $role->id }}" tabindex="-1">
                             <div class="modal-dialog">
                                 <div class="modal-content">
@@ -102,8 +113,13 @@
                                                 <input type="text" name="role_name" id="role_name_{{ $role->id }}" 
                                                        class="form-control" value="{{ $role->name }}" required>
                                             </div>
-                                            <div class="alert alert-info">
-                                                <i class="bi bi-info-circle"></i> Trenutno {{ $role->users->count() }} korisnika ima ovu rolu.
+                                            <div class="alert alert-info mb-0">
+                                                <i class="bi bi-info-circle"></i>
+                                                @if($role->users->isEmpty())
+                                                    Nijedan korisnik nema ovu rolu.
+                                                @else
+                                                    Korisnici: {{ $role->users->pluck('name')->join(', ') }}
+                                                @endif
                                             </div>
                                         </div>
                                         <div class="modal-footer">
