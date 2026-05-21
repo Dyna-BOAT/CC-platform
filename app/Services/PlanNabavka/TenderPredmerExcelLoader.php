@@ -5,6 +5,7 @@ namespace App\Services\PlanNabavka;
 use App\Http\Adapter\TenderStorage;
 use App\Models\Project;
 use App\Support\PredmerPositionKey;
+use Illuminate\Http\UploadedFile;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use ZipArchive;
 
@@ -69,9 +70,87 @@ class TenderPredmerExcelLoader
                 'tender_id' => $tender->id,
                 'files_scanned' => count($files),
                 'row_count' => count($rows),
+                'source' => 'drive',
             ]),
             'rows' => $rows,
         ];
+    }
+
+    /**
+     * @param  list<UploadedFile>  $uploadedFiles
+     * @return array{meta: array, rows: list<array>}
+     */
+    public function loadFromUploadedFiles(array $uploadedFiles, Project $project): array
+    {
+        $rawRows = [];
+        $names = [];
+        foreach ($uploadedFiles as $file) {
+            if (!$file instanceof UploadedFile || !$file->isValid()) {
+                continue;
+            }
+            $ext = strtolower($file->getClientOriginalExtension());
+            if (!in_array($ext, ['xlsx', 'xls', 'csv', 'zip'], true)) {
+                continue;
+            }
+            $names[] = $file->getClientOriginalName();
+            if ($ext === 'zip') {
+                $zipPath = $file->getRealPath();
+                $this->extractZipExcels($zipPath, $rawRows, $file->getClientOriginalName());
+                continue;
+            }
+            $this->readExcelFile($file->getRealPath(), $file->getClientOriginalName(), $rawRows);
+        }
+
+        if ($names === []) {
+            throw new \RuntimeException('Nijedan validan Excel/ZIP fajl nije prosleđen.');
+        }
+
+        $rows = [];
+        foreach ($rawRows as $cells) {
+            $normalized = $this->normalizeRow($cells);
+            if ($normalized !== null) {
+                $rows[] = $normalized;
+            }
+        }
+
+        if ($rows === []) {
+            throw new \RuntimeException('Nijedan red predmera nije prepoznat u uploadovanim fajlovima.');
+        }
+
+        return [
+            'meta' => [
+                'project_id' => $project->id,
+                'tender_id' => $project->tender_id,
+                'files_scanned' => count($names),
+                'row_count' => count($rows),
+                'source' => 'upload',
+                'file_names' => $names,
+            ],
+            'rows' => $rows,
+        ];
+    }
+
+    /**
+     * Predmer sa Drive-a (ako ima tender) ili iz uploadovanih fajlova; inače null.
+     *
+     * @param  list<UploadedFile>|null  $uploadedFiles
+     */
+    public function loadOptionalForProject(Project $project, ?array $uploadedFiles = null): ?array
+    {
+        if (!empty($uploadedFiles)) {
+            return $this->loadFromUploadedFiles($uploadedFiles, $project);
+        }
+
+        $project->loadMissing('tender');
+        if (!$project->tender) {
+            return null;
+        }
+
+        try {
+            return $this->loadFromLatestPonuda($project);
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     private function resolveLatestPonudaFolder(string $basePath): array

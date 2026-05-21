@@ -206,9 +206,15 @@
                 <div class="card-body d-flex flex-column">
                     <h5 class="card-title">⚡ Generiši plan nabavke</h5>
                     <p class="card-text text-muted small flex-grow-1">
-                        Kreira novu DRAFT verziju: količine iz predmera (Drive), datumi isporuke i ugovaranja iz dinamike (Početak IR).
+                        Kreira DRAFT iz <strong>dinamike izvođenja</strong> (Početak IR, količine u dinamici).
+                        @if(!empty($hasTender))
+                            Opciono: predmer sa Drive ponude.
+                        @else
+                            Opciono: priložite Excel predmer (ako nema tendera).
+                        @endif
                     </p>
                     <form method="POST" action="{{ route('plan-nabavka.generate-from-dinamika-predmer', $project) }}"
+                          enctype="multipart/form-data"
                           class="d-grid gap-2"
                           onsubmit="return confirm('Kreira se nova DRAFT verzija plana nabavke. Nastaviti?');">
                         @csrf
@@ -218,6 +224,11 @@
                                 <option value="{{ $dv }}">Dinamika verzija {{ $dv }}</option>
                             @endforeach
                         </select>
+                        <div>
+                            <label class="form-label small mb-0">Excel predmer (opciono{{ !empty($hasTender) ? ', umesto Drive' : '' }})</label>
+                            <input type="file" name="predmer_files[]" class="form-control form-control-sm" multiple
+                                   accept=".xlsx,.xls,.csv,.zip">
+                        </div>
                         <div class="row g-1">
                             <div class="col-6">
                                 <label class="form-label small mb-0">Dana pre IR (isporuka)</label>
@@ -238,12 +249,12 @@
                 </div>
             </div>
         </div>
-        @elseif(!$project->tender_id && auth()->user()?->hasAnyRole(['admin', 'superadmin', 'Rukovodilac službe nabavke', 'Rukovodilac sluzbe nabavke', 'Referent službe nabavke', 'Referent sluzbe nabavke']))
+        @elseif(auth()->user()?->hasAnyRole(['admin', 'superadmin', 'Rukovodilac službe nabavke', 'Rukovodilac sluzbe nabavke', 'Referent službe nabavke', 'Referent sluzbe nabavke']))
         <div class="col-md-6 col-lg-4">
             <div class="card h-100 border-secondary">
                 <div class="card-body">
                     <h5 class="card-title text-muted">⚡ Generiši plan nabavke</h5>
-                    <p class="card-text text-muted small mb-0">Projekat nema povezan tender — potreban je tender i predmer na Drive-u.</p>
+                    <p class="card-text text-muted small mb-0">Potrebna je bar jedna verzija dinamike izvođenja na projektu (sa Početak IR i količinama).</p>
                 </div>
             </div>
         </div>

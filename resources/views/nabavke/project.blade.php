@@ -14,19 +14,22 @@
             </p>
         </div>
         <div class="d-flex gap-2 flex-wrap align-items-center">
-            @if(!empty($canImportPlan) && $project->tender_id)
+            @if(!empty($canImportPlan) && !empty($dinamikaVersions))
             <form action="{{ route('plan-nabavka.generate-from-dinamika-predmer', $projectId) }}"
                   method="POST"
+                  enctype="multipart/form-data"
                   class="d-flex flex-wrap gap-2 align-items-center border rounded px-2 py-1 bg-light"
-                  onsubmit="return confirm('Kreira se nova DRAFT verzija plana nabavke iz predmera (Drive) i datuma dinamike. Nastaviti?');">
+                  onsubmit="return confirm('Kreira se nova DRAFT verzija plana nabavke iz dinamike (i opcionog predmera). Nastaviti?');">
                 @csrf
-                <span class="small text-muted">Generiši iz dinamike + predmera:</span>
+                <span class="small text-muted">Generiši iz dinamike:</span>
                 <select name="dinamika_verzija" class="form-select form-select-sm" style="width: auto; min-width: 7rem;" title="Verzija dinamike">
                     <option value="">Dinamika (posl. potvrđena)</option>
                     @foreach(($dinamikaVersions ?? []) as $dv)
                         <option value="{{ $dv }}">v{{ $dv }}</option>
                     @endforeach
                 </select>
+                <input type="file" name="predmer_files[]" class="form-control form-control-sm" style="width: 11rem;"
+                       multiple accept=".xlsx,.xls,.csv,.zip" title="Excel predmer ako nema na Drive-u">
                 <input type="number" name="lead_isporuka_dana" class="form-control form-control-sm" style="width: 4.5rem;"
                        value="14" min="0" max="365" title="Dana pre Početka IR za datum isporuke">
                 <span class="small text-muted">d isporuka</span>

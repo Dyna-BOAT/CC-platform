@@ -329,6 +329,8 @@ class PlanNabavkaController extends Controller
             'dinamika_verzija' => 'nullable|integer|min:1',
             'lead_isporuka_dana' => 'nullable|integer|min:0|max:365',
             'lead_ugovaranje_dana' => 'nullable|integer|min:0|max:365',
+            'predmer_files' => 'nullable|array',
+            'predmer_files.*' => 'file|max:512000|mimes:xlsx,xls,csv,zip',
         ]);
 
         try {
@@ -337,6 +339,7 @@ class PlanNabavkaController extends Controller
                 isset($validated['dinamika_verzija']) ? (int) $validated['dinamika_verzija'] : null,
                 (int) ($validated['lead_isporuka_dana'] ?? PlanNabavkaFromDinamikaPredmerGenerator::DEFAULT_LEAD_ISPORUKA_DAYS),
                 (int) ($validated['lead_ugovaranje_dana'] ?? PlanNabavkaFromDinamikaPredmerGenerator::DEFAULT_LEAD_UGOVARANJE_DAYS),
+                $request->file('predmer_files', []),
             );
         } catch (\Throwable $e) {
             return redirect()

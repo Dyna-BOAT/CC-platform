@@ -532,6 +532,7 @@ class ProjectController extends Controller
 
         $user = auth()->user();
         $hasTender = (bool) $project->tender_id;
+        $hasDinamika = \App\Models\DinamikaIzvodjenja::where('project_id', $project->id)->exists();
 
         $canGenerateDinamika = $hasTender && $user?->hasAnyRole([
             'admin',
@@ -544,7 +545,7 @@ class ProjectController extends Controller
             'Rukovodilac službe tehnicke pripreme',
         ]);
 
-        $canGeneratePlanNabavka = $hasTender && $user?->hasAnyRole([
+        $canGeneratePlanNabavka = $hasDinamika && $user?->hasAnyRole([
             'admin',
             'superadmin',
             'Koordinator projekta',
@@ -558,7 +559,7 @@ class ProjectController extends Controller
             'Referent sluzbe nabavke',
         ]);
 
-        $dinamikaVersions = $hasTender
+        $dinamikaVersions = $hasDinamika
             ? \App\Models\DinamikaIzvodjenja::where('project_id', $project->id)
                 ->orderByDesc('verzija_br')
                 ->pluck('verzija_br')
@@ -569,6 +570,8 @@ class ProjectController extends Controller
 
         return view('projects.overview', compact(
             'project',
+            'hasTender',
+            'hasDinamika',
             'canGenerateDinamika',
             'canGeneratePlanNabavka',
             'dinamikaVersions',
