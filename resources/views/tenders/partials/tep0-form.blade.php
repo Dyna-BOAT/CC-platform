@@ -1,0 +1,59 @@
+@php
+    $canEditTep0 = \App\Support\TenderTep0Access::canEdit(auth()->user());
+@endphp
+<div class="col-12 mt-3">
+    <div class="card border-info">
+        <div class="card-header bg-info bg-opacity-10 py-2">
+            <strong>TEP 0</strong>
+            <span class="text-muted small ms-2">— prenosi se na ličnu kartu projekta kada je tender na listi aktivnih projekata</span>
+        </div>
+        <div class="card-body py-3">
+            @if($canEditTep0)
+            <form method="POST" action="{{ route('tenders.tep0.update', $tender) }}">
+                @csrf
+                @method('PUT')
+                <div class="row g-2">
+                    <div class="col-md-6">
+                        <label class="form-label small mb-0">Osnovni parametri (ponuda)</label>
+                        <textarea name="tep0_osnovni_parametri" class="form-control form-control-sm" rows="2">{{ old('tep0_osnovni_parametri', $tender->tep0_osnovni_parametri ?? '') }}</textarea>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small mb-0">Očekivani prihod po TEP-u (EUR)</label>
+                        <textarea name="tep0_ocekivani_prihod" class="form-control form-control-sm" rows="2">{{ old('tep0_ocekivani_prihod', $tender->tep0_ocekivani_prihod ?? '') }}</textarea>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small mb-0">Očekivani trošak (EUR)</label>
+                        <textarea name="tep0_ocekivani_trosak" class="form-control form-control-sm" rows="2">{{ old('tep0_ocekivani_trosak', $tender->tep0_ocekivani_trosak ?? '') }}</textarea>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small mb-0">Planirani pokazatelji po TEP-u (profit/rizik/ukupno)</label>
+                        <textarea name="tep0_planirani_pokazatelji" class="form-control form-control-sm" rows="2">{{ old('tep0_planirani_pokazatelji', $tender->tep0_planirani_pokazatelji ?? '') }}</textarea>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small mb-0">Definisani opšti trošak gradilišta (% od ugovorene vrednosti)</label>
+                        <textarea name="tep0_opsti_trosak_gradilista" class="form-control form-control-sm" rows="2">{{ old('tep0_opsti_trosak_gradilista', $tender->tep0_opsti_trosak_gradilista ?? '') }}</textarea>
+                    </div>
+                    <div class="col-md-6 d-flex align-items-end">
+                        <button type="submit" class="btn btn-warning btn-outline-dark btn-sm">
+                            <i class="bi bi-save"></i> Sačuvaj TEP 0
+                        </button>
+                    </div>
+                </div>
+            </form>
+            @else
+            <dl class="row small mb-0">
+                <dt class="col-sm-4">Osnovni parametri (ponuda)</dt>
+                <dd class="col-sm-8">{{ $tender->tep0_osnovni_parametri ?: '—' }}</dd>
+                <dt class="col-sm-4">Očekivani prihod po TEP-u (EUR)</dt>
+                <dd class="col-sm-8">{{ $tender->tep0_ocekivani_prihod ?: '—' }}</dd>
+                <dt class="col-sm-4">Očekivani trošak (EUR)</dt>
+                <dd class="col-sm-8">{{ $tender->tep0_ocekivani_trosak ?: '—' }}</dd>
+                <dt class="col-sm-4">Planirani pokazatelji</dt>
+                <dd class="col-sm-8">{{ $tender->tep0_planirani_pokazatelji ?: '—' }}</dd>
+                <dt class="col-sm-4">Opšti trošak gradilišta (%)</dt>
+                <dd class="col-sm-8">{{ $tender->tep0_opsti_trosak_gradilista ?: '—' }}</dd>
+            </dl>
+            @endif
+        </div>
+    </div>
+</div>

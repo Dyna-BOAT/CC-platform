@@ -21,6 +21,7 @@ use Google\Service\Drive\DriveFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use App\Models\ProjectLicnaKarta;
+use App\Models\Tender;
 use App\Models\ProjectMesecnoPracenje;
 use App\Models\PlanUgovaranja;
 use App\Models\DinamikaIzvodjenja;
@@ -344,6 +345,13 @@ class ProjectController extends Controller
 
         $pr = Project::create($request->all());
 
+        if ($pr->tender_id) {
+            $tender = Tender::find($pr->tender_id);
+            if ($tender) {
+                \App\Services\ProjectLicnaKartaTep0Sync::syncTep0ToProject($pr, auth()->id());
+            }
+        }
+
         return redirect()
             ->route('projects.index')
             ->with('success', 'Project created successfully.');
@@ -576,10 +584,12 @@ class ProjectController extends Controller
             abort(403, "Nemate dozvolu za ličnu kartu projekta.");
         }
 
+        $project->load('tender');
         $ugovor = $project->ugovorInvestitora()->first();
-        $licnaKarta = ProjectLicnaKarta::where('project_id', $project->id)->first();
+        $licnaKarta = \App\Services\ProjectLicnaKartaTep0Sync::syncTep0ToProject($project);
+        $tep0FromTender = (bool) ($project->tender_id && $project->tender);
 
-        return view('projects.licna-karta', compact('project', 'ugovor', 'licnaKarta'));
+        return view('projects.licna-karta', compact('project', 'ugovor', 'licnaKarta', 'tep0FromTender'));
     }
 
     public function saveLicnaKarta(Request $request, Project $project)

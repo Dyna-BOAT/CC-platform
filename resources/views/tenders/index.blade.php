@@ -147,6 +147,12 @@
 
 {{-- Lista tendera --}}
 <div class="container">
+    @if(session('success'))
+    <div class="alert alert-success alert-dismissible fade show">
+        {{ session('success') }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    @endif
     <div class="row align-items-center mb-3">
         <div class="col d-flex align-items-center gap-2">
             <h5 class="mb-0">Lista tendera</h5>
@@ -328,6 +334,7 @@
                             @endif
                         </div>
                     </div>
+                    @include('tenders.partials.tep0-form', ['tender' => $tender])
                 </div>
             </div>
         </div>

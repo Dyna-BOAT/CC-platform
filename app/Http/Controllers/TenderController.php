@@ -7,6 +7,8 @@ use App\Models\Tender;
 use App\Models\TenderDocument;
 use App\Models\TenderPonuda;
 use App\Models\User;
+use App\Services\ProjectLicnaKartaTep0Sync;
+use App\Support\TenderTep0Access;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Exception;
@@ -587,6 +589,31 @@ class TenderController extends Controller
 
         return redirect()->route('tenders.index')
             ->with('success', 'Lista Tendera je ažurirana.');
+    }
+
+    public function updateTep0(Request $request, Tender $tender)
+    {
+        if (!TenderTep0Access::canEdit(auth()->user())) {
+            abort(403, 'Nemate dozvolu da unosite TEP 0 podatke na tenderu.');
+        }
+        if (!$this->canViewTender($tender)) {
+            abort(403, 'Nemate pristup ovom tenderu.');
+        }
+
+        $validated = $request->validate([
+            'tep0_osnovni_parametri' => 'nullable|string|max:20000',
+            'tep0_ocekivani_prihod' => 'nullable|string|max:20000',
+            'tep0_ocekivani_trosak' => 'nullable|string|max:20000',
+            'tep0_planirani_pokazatelji' => 'nullable|string|max:20000',
+            'tep0_opsti_trosak_gradilista' => 'nullable|string|max:20000',
+        ]);
+
+        $tender->update($validated);
+        ProjectLicnaKartaTep0Sync::syncTep0ToLinkedProject($tender, auth()->id());
+
+        return redirect()
+            ->route('tenders.index')
+            ->with('success', 'TEP 0 podaci su sačuvani.' . ($tender->zavodni_broj ? ' Preneseni su na ličnu kartu povezanog projekta.' : ''));
     }
 
     /**

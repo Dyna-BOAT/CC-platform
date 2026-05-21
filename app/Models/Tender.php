@@ -43,6 +43,11 @@ class Tender extends Model
         'tip_objekta',
         'sektor',
         'rok_za_predaju',
+        'tep0_osnovni_parametri',
+        'tep0_ocekivani_prihod',
+        'tep0_ocekivani_trosak',
+        'tep0_planirani_pokazatelji',
+        'tep0_opsti_trosak_gradilista',
     ];
 
     protected $casts = [
@@ -51,9 +56,15 @@ class Tender extends Model
         'updated_at' => 'datetime',
     ];
 
-    public function projects()
+    public function project()
     {
         return $this->hasOne(Project::class);
+    }
+
+    /** @deprecated use project() */
+    public function projects()
+    {
+        return $this->project();
     }
     public function ponuda()
     {

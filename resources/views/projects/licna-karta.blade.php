@@ -17,6 +17,12 @@
         </div>
     </div>
 
+    @if(!empty($tep0FromTender))
+    <div class="alert alert-info py-2 small">
+        <i class="bi bi-info-circle"></i> Sekcija <strong>TEP 0</strong> je preuzeta sa povezanog tendera (lista tendera). Ažuriranje na tenderu ponovo osvežava ove vrednosti pri otvaranju lične karte.
+    </div>
+    @endif
+
     <div class="card mb-3">
         <div class="card-header bg-light">
             <strong>Osnovni podaci (iz ugovora sa investitorom)</strong>
