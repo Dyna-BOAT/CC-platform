@@ -6,6 +6,8 @@ use App\Exports\DinamikaIzvodjenjaExport;
 use App\Exports\DinamikaTemplateExport;
 use App\Http\Controllers\Controller;
 use App\Models\DinamikaIzvodjenja;
+use App\Models\DinamikaStavkaChange;
+use App\Services\Dinamika\DinamikaStavkaChangeLogger;
 use App\Models\Kategorije\GrupaRadova;
 use App\Models\User;
 use App\Models\Kategorije\PodpozicijaRadova;
@@ -19,6 +21,11 @@ use Maatwebsite\Excel\Facades\Excel;
 
 class DinamikaIzvodjenjaController extends Controller
 {
+    private function changeLogger(): DinamikaStavkaChangeLogger
+    {
+        return app(DinamikaStavkaChangeLogger::class);
+    }
+
     /**
      * Check if user can edit dinamika (admin or koordinator projekta)
      */
@@ -163,7 +170,7 @@ class DinamikaIzvodjenjaController extends Controller
                 ->exists();
             if (! $exists) {
                 // create a lightweight placeholder item to establish version 1 as draft
-                DinamikaIzvodjenja::create([
+                $placeholder = DinamikaIzvodjenja::create([
                     'project_id' => $projectId,
                     'user_id' => auth()->id(),
                     'updated_by' => auth()->id(),
@@ -172,6 +179,7 @@ class DinamikaIzvodjenjaController extends Controller
                     'verzija_br' => 1,
                     'status_verzije' => 'draft',
                 ]);
+                $this->changeLogger()->logCreated($placeholder, 'created', auth()->id());
                 // refresh versions and latestVersion after creation
                 $versions = DinamikaIzvodjenja::where('project_id', $projectId)
                     ->orderBy('verzija_br', 'desc')
@@ -380,6 +388,8 @@ class DinamikaIzvodjenjaController extends Controller
         $prevDopunska = (bool) $dinamika->dopunska_ponuda;
         $newDopunska = $request->boolean('dopunska_ponuda');
 
+        $beforeAttributes = $this->changeLogger()->captureAttributes($dinamika);
+
         $dinamika->update([
             'sifra_ugovaranja' => $request->sifra_ugovaranja,
             'plan_ugovaranja_id' => $planUgovaranjaId,
@@ -409,9 +419,12 @@ class DinamikaIzvodjenjaController extends Controller
             'is_changed' => true,
         ]);
 
+        $dinamika->refresh();
+        $this->changeLogger()->logUpdated($dinamika, $beforeAttributes, auth()->id());
+
         // Obavesti Referenta tehničke pripreme kad se "Dopunska ponuda" tek označi (false → true)
         if (!$prevDopunska && $newDopunska) {
-            $this->notifyReferentDopunskaPonuda($dinamika->fresh());
+            $this->notifyReferentDopunskaPonuda($dinamika);
         }
 
         return redirect()
@@ -507,6 +520,8 @@ class DinamikaIzvodjenjaController extends Controller
             'is_changed' => true,
         ]);
 
+        $this->changeLogger()->logCreated($din, 'created', auth()->id());
+
         if ($din->dopunska_ponuda) {
             $this->notifyReferentDopunskaPonuda($din);
         }
@@ -533,6 +548,7 @@ class DinamikaIzvodjenjaController extends Controller
         }
         
         $verzija = $dinamika->verzija_br;
+        $this->changeLogger()->log($dinamika, 'deleted', [], auth()->id());
         $dinamika->delete();
 
         return redirect()
@@ -595,6 +611,7 @@ class DinamikaIzvodjenjaController extends Controller
             'realni_pocetak' => 'Realni početak',
             'realni_kraj' => 'Realni kraj',
             'status_aktivnosti' => 'Status aktivnosti',
+            'label' => 'Label (kritična / STOP)',
             'jedinica_mere' => 'Jedinica mere',
             'kolicina' => 'Količina',
             'planirana_vrednost_radova' => 'Planirana vrednost',
@@ -620,6 +637,7 @@ class DinamikaIzvodjenjaController extends Controller
                 'realni_pocetak' => $fmtDate($x->realni_pocetak),
                 'realni_kraj' => $fmtDate($x->realni_kraj),
                 'status_aktivnosti' => $x->status_aktivnosti,
+                'label' => DinamikaStavkaChangeLogger::labelDisplay($x->label),
                 'jedinica_mere' => $x->jedinica_mere,
                 'kolicina' => $x->kolicina !== null ? (string) $x->kolicina : null,
                 'planirana_vrednost_radova' => $x->planirana_vrednost_radova !== null ? (string) $x->planirana_vrednost_radova : null,
@@ -722,6 +740,18 @@ class DinamikaIzvodjenjaController extends Controller
         foreach (array_chunk($rows, 500) as $chunk) {
             DinamikaIzvodjenja::insert($chunk);
         }
+
+        $logger = $this->changeLogger();
+        DinamikaIzvodjenja::where('project_id', $projectId)
+            ->where('verzija_br', $newVersion)
+            ->get(['id', 'project_id', 'verzija_br', 'copied_from_id', 'pocetak_ir', 'kraj_ir', 'realni_pocetak', 'realni_kraj', 'planirana_vrednost_radova', 'kolicina', 'status_aktivnosti', 'label', 'grupa_radova_id', 'vrsta_radova_id', 'pozicija_radova_id', 'dopunska_ponuda'])
+            ->each(function (DinamikaIzvodjenja $row) use ($logger, $userId, $currentVersion, $newVersion) {
+                $logger->log($row, 'version_copied', [], $userId, [
+                    'from_verzija' => (int) $currentVersion,
+                    'to_verzija' => (int) $newVersion,
+                    'copied_from_id' => $row->copied_from_id,
+                ]);
+            });
 
         // Update plan ugovaranja if requested
         // ZAKOMENTARISANO: Automatsko ažuriranje plana ugovaranja pri kreiranju nove verzije
@@ -848,6 +878,12 @@ class DinamikaIzvodjenjaController extends Controller
                     
                     if ($stavka->status_aktivnosti != $prethodna->status_aktivnosti) {
                         $promene[] = 'Status: ' . ($prethodna->status_aktivnosti ?? '-') . ' → ' . ($stavka->status_aktivnosti ?? '-');
+                    }
+
+                    if (($stavka->label ?? '') !== ($prethodna->label ?? '')) {
+                        $oldLbl = DinamikaStavkaChangeLogger::labelDisplay($prethodna->label) ?? '—';
+                        $newLbl = DinamikaStavkaChangeLogger::labelDisplay($stavka->label) ?? '—';
+                        $promene[] = 'Label: ' . $oldLbl . ' → ' . $newLbl;
                     }
                     
                     if ($stavka->napomene != $prethodna->napomene) {
@@ -1140,6 +1176,8 @@ class DinamikaIzvodjenjaController extends Controller
             ->where('id', $dinamikaId)
             ->firstOrFail();
 
+        $beforeAttributes = $this->changeLogger()->captureAttributes($dinamika);
+
         $dinamika->update([
             'lokacija_na_objektu_slika' => $request->lokacija_na_objektu_slika,
             'lokacija_pin_x' => $request->lokacija_pin_x,
@@ -1147,6 +1185,9 @@ class DinamikaIzvodjenjaController extends Controller
             'is_changed' => true,
             'updated_by' => auth()->id(),
         ]);
+
+        $dinamika->refresh();
+        $this->changeLogger()->logUpdated($dinamika, $beforeAttributes, auth()->id());
 
         return response()->json(['ok' => true]);
     }
@@ -1163,6 +1204,127 @@ class DinamikaIzvodjenjaController extends Controller
             new DinamikaIzvodjenjaExport($projectId, $verzija),
             $fileName
         );
+    }
+
+    /**
+     * Istorija izmena jedne stavke (JSON za modal).
+     */
+    public function stavkaChangeHistory($projectId, $dinamikaId)
+    {
+        if (!$this->canView()) {
+            abort(403);
+        }
+
+        $stavka = DinamikaIzvodjenja::where('project_id', $projectId)
+            ->where('id', $dinamikaId)
+            ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova'])
+            ->firstOrFail();
+
+        $logger = $this->changeLogger();
+        $entries = DinamikaStavkaChange::where('dinamika_izvodjenja_id', $stavka->id)
+            ->with('user')
+            ->orderByDesc('created_at')
+            ->limit(200)
+            ->get()
+            ->map(function (DinamikaStavkaChange $row) use ($logger) {
+                return [
+                    'id' => $row->id,
+                    'action' => $row->action,
+                    'action_label' => $row->actionLabel(),
+                    'user' => $row->user?->name,
+                    'at' => $row->created_at?->format('d.m.Y H:i'),
+                    'at_iso' => $row->created_at?->toIso8601String(),
+                    'verzija_br' => $row->verzija_br,
+                    'changes' => $logger->formatChangesForDisplay($row->changes ?? []),
+                    'snapshot' => $row->snapshot,
+                    'meta' => $row->meta,
+                ];
+            });
+
+        return response()->json([
+            'ok' => true,
+            'stavka' => [
+                'id' => $stavka->id,
+                'sifra' => $stavka->sifra,
+                'sifra_ugovaranja' => $stavka->sifra_ugovaranja,
+                'opis' => $stavka->opis_radova,
+                'verzija_br' => $stavka->verzija_br,
+            ],
+            'entries' => $entries,
+        ]);
+    }
+
+    /**
+     * Istorija izmena na nivou projekta (pregled + export podataka za analitiku).
+     */
+    public function projectChangeHistory(Request $request, $projectId)
+    {
+        if (!$this->canView()) {
+            abort(403);
+        }
+
+        $project = Project::findOrFail($projectId);
+        $verzija = $request->integer('verzija') ?: null;
+        $action = trim((string) $request->query('action', ''));
+        $field = trim((string) $request->query('field', ''));
+        $datumOd = $request->query('datum_od');
+        $datumDo = $request->query('datum_do');
+
+        $query = DinamikaStavkaChange::where('project_id', $projectId)
+            ->with(['user', 'dinamika.grupaRadova', 'dinamika.vrstaRadova', 'dinamika.pozicijaRadova']);
+
+        if ($verzija) {
+            $query->where('verzija_br', $verzija);
+        }
+        if ($action !== '') {
+            $query->where('action', $action);
+        }
+        if ($datumOd) {
+            $query->whereDate('created_at', '>=', $datumOd);
+        }
+        if ($datumDo) {
+            $query->whereDate('created_at', '<=', $datumDo);
+        }
+        if ($field !== '') {
+            $query->where('changes', 'like', '%"' . $field . '"%');
+        }
+
+        if ($request->query('export') === 'json') {
+            $rows = (clone $query)->orderBy('created_at')->limit(50000)->get();
+
+            return response()->json($rows->map(fn (DinamikaStavkaChange $r) => [
+                'id' => $r->id,
+                'dinamika_izvodjenja_id' => $r->dinamika_izvodjenja_id,
+                'verzija_br' => $r->verzija_br,
+                'action' => $r->action,
+                'user' => $r->user?->name,
+                'created_at' => $r->created_at?->toIso8601String(),
+                'changes' => $r->changes,
+                'snapshot' => $r->snapshot,
+                'meta' => $r->meta,
+            ]));
+        }
+
+        $entries = $query->orderByDesc('created_at')->paginate(50)->withQueryString();
+
+        $versions = DinamikaIzvodjenja::where('project_id', $projectId)
+            ->distinct()
+            ->orderByDesc('verzija_br')
+            ->pluck('verzija_br');
+
+        return view('dinamika.panel.change-history', [
+            'project' => $project,
+            'entries' => $entries,
+            'versions' => $versions,
+            'fieldLabels' => DinamikaStavkaChangeLogger::FIELD_LABELS,
+            'filters' => [
+                'verzija' => $verzija,
+                'action' => $action,
+                'field' => $field,
+                'datum_od' => $datumOd,
+                'datum_do' => $datumDo,
+            ],
+        ]);
     }
 
     /**

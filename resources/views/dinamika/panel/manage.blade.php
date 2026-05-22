@@ -37,6 +37,12 @@
                 title="Kako koristiti Komunikaciju (mail) i vezu sa dinamikom">
                 <i class="bi bi-envelope"></i> Mail — uputstvo
             </a>
+            <a href="{{ route('dinamika.change-history', $project) }}"
+                class="btn btn-sm btn-outline-secondary"
+                data-bs-toggle="tooltip"
+                title="Kompletna istorija izmena sa datumima (analitika)">
+                <i class="bi bi-clock-history"></i> Istorija izmena
+            </a>
         </div>
     </div>
 
@@ -433,6 +439,11 @@
                                         @endif
                                     </div>
                                 @endif
+                                <button type="button"
+                                    class="btn btn-sm btn-link p-0 mt-1 js-dinamika-stavka-history"
+                                    data-stavka-id="{{ $stavka->id }}">
+                                    <i class="bi bi-clock-history"></i> Istorija izmena
+                                </button>
                             </td>
                             {{-- Lokacija na objektu (privremeno isključeno) --}}
                             <!-- <td class="text-end">
@@ -754,6 +765,25 @@
     </div>
 </div>
 
+<!-- Istorija izmena stavke (audit log) -->
+<div class="modal fade" id="dinamikaStavkaHistoryModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-clock-history"></i> Istorija izmena stavke</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="dinamikaHistoryMeta" class="small text-muted mb-3"></div>
+                <div id="dinamikaHistoryList"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- Add Stavka Modal -->
 <div class="modal fade" id="addStavkaModal" tabindex="-1">
     <div class="modal-dialog modal-lg">
@@ -971,6 +1001,13 @@
         document.querySelectorAll('button[data-bs-target^="#editStavkaModal-"]').forEach(function(btn) {
             btn.addEventListener('click', function() {
                 try { editStavkaFromDataset(btn); } catch (e) { console.error('editStavkaFromDataset bind error', e); }
+            });
+        });
+
+        document.querySelectorAll('.js-dinamika-stavka-history').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                const sid = btn.getAttribute('data-stavka-id');
+                if (sid) loadDinamikaStavkaHistory({{ $project->id }}, sid);
             });
         });
 
@@ -1306,6 +1343,84 @@
             } catch (e) {
                 console.error(e);
             }
+        }
+    }
+
+    function formatHistoryValue(v) {
+        if (v === null || v === undefined || v === '') return '<span class="text-muted">—</span>';
+        if (typeof v === 'object' && v !== null && v.label !== undefined) {
+            return escapeHtml(String(v.label));
+        }
+        if (typeof v === 'boolean') return v ? 'Da' : 'Ne';
+        return escapeHtml(String(v));
+    }
+
+    async function loadDinamikaStavkaHistory(projectId, stavkaId) {
+        const meta = document.getElementById('dinamikaHistoryMeta');
+        const list = document.getElementById('dinamikaHistoryList');
+        if (!meta || !list) return;
+
+        const modal = document.getElementById('dinamikaStavkaHistoryModal');
+        if (modal && typeof bootstrap !== 'undefined') {
+            bootstrap.Modal.getOrCreateInstance(modal).show();
+        }
+
+        meta.textContent = 'Učitavam…';
+        list.innerHTML = '<div class="text-muted">Učitavam istoriju…</div>';
+
+        try {
+            const urlTpl = @json(route('dinamika.stavka-history', ['project' => $project->id, 'dinamika' => 'DIN_ID']));
+            const url = urlTpl.replace('DIN_ID', String(stavkaId));
+            const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+            const data = await res.json().catch(() => ({}));
+
+            if (!res.ok || !data.ok) {
+                list.innerHTML = '<div class="alert alert-warning">Nije moguće učitati istoriju.</div>';
+                return;
+            }
+
+            const s = data.stavka || {};
+            meta.innerHTML = `<strong>${escapeHtml(s.opis || 'Stavka #' + s.id)}</strong> · v${escapeHtml(String(s.verzija_br ?? ''))} · #${escapeHtml(String(s.id))}`;
+
+            const entries = Array.isArray(data.entries) ? data.entries : [];
+            if (entries.length === 0) {
+                list.innerHTML = '<p class="text-muted mb-0">Nema zabeleženih izmena (stavka je kreirana pre uvođenja audit loga ili nije menjana).</p>';
+                return;
+            }
+
+            list.innerHTML = entries.map(function(entry) {
+                const changes = Array.isArray(entry.changes) ? entry.changes : [];
+                const changesHtml = changes.length === 0
+                    ? '<div class="small text-muted">Bez detalja polja (npr. kopija verzije).</div>'
+                    : `<table class="table table-sm table-bordered mb-0 mt-2">
+                        <thead><tr><th>Polje</th><th>Staro</th><th>Novo</th></tr></thead>
+                        <tbody>${changes.map(c => `<tr>
+                            <td>${escapeHtml(c.label || c.field || '')}</td>
+                            <td>${formatHistoryValue(c.old)}</td>
+                            <td>${formatHistoryValue(c.new)}</td>
+                        </tr>`).join('')}</tbody></table>`;
+
+                const snap = entry.snapshot || {};
+                const snapParts = [];
+                if (snap.label) snapParts.push('Label: ' + snap.label);
+                if (snap.pocetak_ir) snapParts.push('Plan početak: ' + snap.pocetak_ir);
+                if (snap.kraj_ir) snapParts.push('Plan kraj: ' + snap.kraj_ir);
+                if (snap.realni_pocetak) snapParts.push('Realni početak: ' + snap.realni_pocetak);
+                if (snap.realni_kraj) snapParts.push('Realni kraj: ' + snap.realni_kraj);
+                const snapDates = snapParts.join(' · ');
+
+                return `<div class="border rounded p-2 mb-2">
+                    <div class="d-flex justify-content-between flex-wrap gap-1">
+                        <span class="badge bg-secondary">${escapeHtml(entry.action_label || entry.action || '')}</span>
+                        <span class="small text-muted">${escapeHtml(entry.at || '')}</span>
+                    </div>
+                    <div class="small mt-1"><strong>${escapeHtml(entry.user || 'Sistem')}</strong></div>
+                    ${snapDates ? `<div class="small text-muted mt-1">Snapshot: ${escapeHtml(snapDates)}</div>` : ''}
+                    ${changesHtml}
+                </div>`;
+            }).join('');
+        } catch (e) {
+            list.innerHTML = `<div class="alert alert-danger">${escapeHtml(e?.message || String(e))}</div>`;
         }
     }
 

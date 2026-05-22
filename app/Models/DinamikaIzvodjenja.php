@@ -147,6 +147,11 @@ class DinamikaIzvodjenja extends Model
         return $this->belongsTo(User::class, 'potvrdio_user_id');
     }
 
+    public function stavkaChanges()
+    {
+        return $this->hasMany(DinamikaStavkaChange::class, 'dinamika_izvodjenja_id')->orderByDesc('created_at');
+    }
+
     public function isDraft()
     {
         return $this->status_verzije === 'draft';

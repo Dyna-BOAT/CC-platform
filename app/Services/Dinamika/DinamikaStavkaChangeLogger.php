@@ -1,0 +1,293 @@
+<?php
+
+namespace App\Services\Dinamika;
+
+use App\Models\DinamikaIzvodjenja;
+use App\Models\DinamikaStavkaChange;
+use App\Models\Kategorije\GrupaRadova;
+use App\Models\Kategorije\PodpozicijaRadova;
+use App\Models\Kategorije\PozicijaRadova;
+use App\Models\Kategorije\VrstaRadova;
+use Carbon\Carbon;
+use Illuminate\Support\Arr;
+
+class DinamikaStavkaChangeLogger
+{
+    /** Polja koja pratimo za istoriju i prediktivnu analitiku. */
+    public const TRACKED_ATTRIBUTES = [
+        'sifra_ugovaranja',
+        'sifra',
+        'grupa_radova_id',
+        'vrsta_radova_id',
+        'pozicija_radova_id',
+        'podpozicija_radova_id',
+        'opis_radova',
+        'napomene',
+        'pocetak_ir',
+        'kraj_ir',
+        'potpisivanje_ugovora',
+        'realni_pocetak',
+        'realni_kraj',
+        'status_aktivnosti',
+        'label',
+        'planirana_vrednost_radova',
+        'kolicina',
+        'jedinica_mere',
+        'dopunska_ponuda',
+        'lokacija_na_objektu_opis',
+        'lokacija_pin_x',
+        'lokacija_pin_y',
+        'plan_ugovaranja_id',
+        'odobrena_lista_ponuda_id',
+        'status_verzije',
+        'verzija_br',
+    ];
+
+    public const FIELD_LABELS = [
+        'sifra_ugovaranja' => 'Šifra ugovaranja',
+        'sifra' => 'Šifra',
+        'grupa_radova_id' => 'Grupa radova',
+        'vrsta_radova_id' => 'Vrsta radova',
+        'pozicija_radova_id' => 'Pozicija radova',
+        'podpozicija_radova_id' => 'Podpozicija',
+        'opis_radova' => 'Opis radova',
+        'napomene' => 'Napomene',
+        'pocetak_ir' => 'Planirani početak',
+        'kraj_ir' => 'Planirani kraj',
+        'potpisivanje_ugovora' => 'Datum ugovaranja',
+        'realni_pocetak' => 'Realni početak',
+        'realni_kraj' => 'Realni kraj',
+        'status_aktivnosti' => 'Status aktivnosti',
+        'label' => 'Label (kritična / STOP)',
+        'planirana_vrednost_radova' => 'Planirana vrednost',
+        'kolicina' => 'Količina',
+        'jedinica_mere' => 'Jedinica mere',
+        'dopunska_ponuda' => 'Dopunska ponuda',
+        'lokacija_na_objektu_opis' => 'Lokacija (opis)',
+        'lokacija_pin_x' => 'Pin X',
+        'lokacija_pin_y' => 'Pin Y',
+        'plan_ugovaranja_id' => 'Stavka plana',
+        'odobrena_lista_ponuda_id' => 'Odobrena lista ponuda',
+        'status_verzije' => 'Status verzije',
+        'verzija_br' => 'Verzija dinamike',
+    ];
+
+    /** Snapshot za vremenske serije / ML. */
+    public const SNAPSHOT_ATTRIBUTES = [
+        'pocetak_ir',
+        'kraj_ir',
+        'potpisivanje_ugovora',
+        'realni_pocetak',
+        'realni_kraj',
+        'planirana_vrednost_radova',
+        'kolicina',
+        'status_aktivnosti',
+        'label',
+        'grupa_radova_id',
+        'vrsta_radova_id',
+        'pozicija_radova_id',
+        'verzija_br',
+        'dopunska_ponuda',
+    ];
+
+    public static function labelDisplay(?string $value): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        return match (strtolower(trim($value))) {
+            'kriticna' => 'Kritična',
+            'stop' => 'STOP',
+            default => $value,
+        };
+    }
+
+    public function log(
+        DinamikaIzvodjenja $stavka,
+        string $action,
+        array $changes = [],
+        ?int $userId = null,
+        ?array $meta = null
+    ): ?DinamikaStavkaChange {
+        if ($action === 'updated' && $changes === []) {
+            return null;
+        }
+
+        return DinamikaStavkaChange::create([
+            'dinamika_izvodjenja_id' => $stavka->id,
+            'project_id' => $stavka->project_id,
+            'verzija_br' => $stavka->verzija_br,
+            'action' => $action,
+            'user_id' => $userId,
+            'changes' => $changes,
+            'snapshot' => $this->buildSnapshot($stavka),
+            'meta' => $meta,
+        ]);
+    }
+
+    public function logCreated(DinamikaIzvodjenja $stavka, string $action, ?int $userId): ?DinamikaStavkaChange
+    {
+        $changes = [];
+        foreach (self::TRACKED_ATTRIBUTES as $attr) {
+            $val = $stavka->getAttribute($attr);
+            if ($this->valueIsEmpty($val)) {
+                continue;
+            }
+            $changes[$attr] = [
+                'old' => null,
+                'new' => $this->serializeValue($attr, $val),
+            ];
+        }
+
+        return $this->log($stavka, $action, $changes, $userId);
+    }
+
+    public function logUpdated(DinamikaIzvodjenja $stavka, array $beforeAttributes, ?int $userId): ?DinamikaStavkaChange
+    {
+        $changes = $this->diffAttributes($beforeAttributes, $stavka);
+
+        return $this->log($stavka, 'updated', $changes, $userId);
+    }
+
+    /**
+     * @param  array<string, mixed>  $before  atributi pre izmene (npr. $stavka->getAttributes())
+     */
+    public function diffAttributes(array $before, DinamikaIzvodjenja $after): array
+    {
+        $changes = [];
+        foreach (self::TRACKED_ATTRIBUTES as $attr) {
+            $oldRaw = Arr::get($before, $attr);
+            $newRaw = $after->getAttribute($attr);
+            if ($this->valuesEqual($attr, $oldRaw, $newRaw)) {
+                continue;
+            }
+            $changes[$attr] = [
+                'old' => $this->serializeValue($attr, $oldRaw),
+                'new' => $this->serializeValue($attr, $newRaw),
+            ];
+        }
+
+        return $changes;
+    }
+
+    public function captureAttributes(DinamikaIzvodjenja $stavka): array
+    {
+        return $stavka->only(self::TRACKED_ATTRIBUTES);
+    }
+
+    public function buildSnapshot(DinamikaIzvodjenja $stavka): array
+    {
+        $out = [];
+        foreach (self::SNAPSHOT_ATTRIBUTES as $attr) {
+            $out[$attr] = $this->serializeValue($attr, $stavka->getAttribute($attr));
+        }
+
+        return $out;
+    }
+
+    public function formatChangesForDisplay(array $changes): array
+    {
+        $rows = [];
+        foreach ($changes as $field => $pair) {
+            $rows[] = [
+                'field' => $field,
+                'label' => self::FIELD_LABELS[$field] ?? $field,
+                'old' => $pair['old'] ?? null,
+                'new' => $pair['new'] ?? null,
+            ];
+        }
+
+        return $rows;
+    }
+
+    private function valuesEqual(string $attr, mixed $old, mixed $new): bool
+    {
+        if (in_array($attr, ['pocetak_ir', 'kraj_ir', 'potpisivanje_ugovora', 'realni_pocetak', 'realni_kraj'], true)) {
+            return $this->dateKey($old) === $this->dateKey($new);
+        }
+
+        if (in_array($attr, ['planirana_vrednost_radova', 'kolicina', 'lokacija_pin_x', 'lokacija_pin_y'], true)) {
+            return round((float) ($old ?? 0), 4) === round((float) ($new ?? 0), 4);
+        }
+
+        if ($attr === 'dopunska_ponuda') {
+            return (bool) $old === (bool) $new;
+        }
+
+        if (in_array($attr, ['grupa_radova_id', 'vrsta_radova_id', 'pozicija_radova_id', 'podpozicija_radova_id', 'plan_ugovaranja_id', 'odobrena_lista_ponuda_id'], true)) {
+            return (int) ($old ?? 0) === (int) ($new ?? 0);
+        }
+
+        return (string) ($old ?? '') === (string) ($new ?? '');
+    }
+
+    private function dateKey(mixed $value): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        try {
+            return Carbon::parse($value)->format('Y-m-d');
+        } catch (\Throwable) {
+            return (string) $value;
+        }
+    }
+
+    private function serializeValue(string $attr, mixed $value): mixed
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        if (in_array($attr, ['pocetak_ir', 'kraj_ir', 'potpisivanje_ugovora', 'realni_pocetak', 'realni_kraj'], true)) {
+            try {
+                return Carbon::parse($value)->format('Y-m-d');
+            } catch (\Throwable) {
+                return (string) $value;
+            }
+        }
+
+        if ($attr === 'dopunska_ponuda') {
+            return (bool) $value;
+        }
+
+        if ($attr === 'label') {
+            return self::labelDisplay(is_string($value) ? $value : (string) $value);
+        }
+
+        if (in_array($attr, ['grupa_radova_id', 'vrsta_radova_id', 'pozicija_radova_id', 'podpozicija_radova_id'], true)) {
+            return [
+                'id' => (int) $value,
+                'label' => $this->resolveCategoryLabel($attr, (int) $value),
+            ];
+        }
+
+        if (in_array($attr, ['planirana_vrednost_radova', 'kolicina', 'lokacija_pin_x', 'lokacija_pin_y'], true)) {
+            return is_numeric($value) ? (float) $value : $value;
+        }
+
+        return $value;
+    }
+
+    private function resolveCategoryLabel(string $attr, int $id): string
+    {
+        if ($id <= 0) {
+            return '—';
+        }
+
+        return match ($attr) {
+            'grupa_radova_id' => optional(GrupaRadova::find($id))->naziv ?? ('#' . $id),
+            'vrsta_radova_id' => optional(VrstaRadova::find($id))->naziv ?? ('#' . $id),
+            'pozicija_radova_id' => optional(PozicijaRadova::find($id))->naziv ?? ('#' . $id),
+            'podpozicija_radova_id' => optional(PodpozicijaRadova::find($id))->naziv ?? ('#' . $id),
+            default => '#' . $id,
+        };
+    }
+
+    private function valueIsEmpty(mixed $value): bool
+    {
+        return $value === null || $value === '' || $value === false;
+    }
+}

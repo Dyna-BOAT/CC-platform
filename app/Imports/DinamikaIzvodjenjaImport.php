@@ -482,6 +482,7 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow, WithCustomCsv
             'project_id' => $this->extra['project_id'] ?? null,
             'tender_id' => $this->extra['tender_id'] ?? null,
             'user_id' => $this->extra['user_id'] ?? null,
+            'updated_by' => $this->extra['user_id'] ?? null,
             'plan_ugovaranja_id' => $planUgovaranjaId,
             'sifra' => $sifraNormalized ?? ($row['sifra'] ?? null),
             'sifra_ugovaranja' => $sifra_ugovaranja,
@@ -513,6 +514,15 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow, WithCustomCsv
             'import_date' => $this->extra['import_date'] ?? null,
         ]);
         $this->imported++;
+
+        if ($m instanceof \App\Models\DinamikaIzvodjenja) {
+            app(\App\Services\Dinamika\DinamikaStavkaChangeLogger::class)->logCreated(
+                $m,
+                'imported',
+                $this->extra['user_id'] ?? null
+            );
+        }
+
         return $m;
 
         // return PlanUgovaranja::create([
