@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Project;
 use App\Models\StructureFolder;
+use App\Support\FolderAccessOverview;
 use App\Support\FolderConfigAccessResolver;
 use Illuminate\Http\Request;
 
@@ -33,12 +34,19 @@ class PanelDocumentController extends Controller
         $folderRoles = \App\Models\FolderRole::with('role')->get()->groupBy('path');
 
         $configRulesByPath = FolderConfigAccessResolver::mapForPaths($folderPaths);
+
+        $accessOverviewNotes = FolderAccessOverview::buildNotes(
+            $folderPaths,
+            $folderRoles,
+            $configRulesByPath
+        );
         
         return view('panel.documents.folders', compact(
             'folderPaths',
             'roles',
             'folderRoles',
             'configRulesByPath',
+            'accessOverviewNotes',
         ));
     }
 

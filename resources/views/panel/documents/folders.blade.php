@@ -46,6 +46,20 @@
                         </div>
                     </div>
 
+                    <div class="mb-4">
+                        <label for="accessOverviewNotes" class="form-label fw-semibold mb-2">
+                            <i class="bi bi-journal-text"></i> Napomena — pregled svih foldera i uloga
+                        </label>
+                        <textarea id="accessOverviewNotes"
+                                  class="form-control font-monospace text-sm bg-light"
+                                  rows="14"
+                                  readonly
+                                  onclick="this.select();">{{ $accessOverviewNotes }}</textarea>
+                        <p class="text-muted small mt-1 mb-0">
+                            Samo za čitanje. Klik u polje pa Ctrl+C za kopiranje. Ažurira se pri učitavanju stranice.
+                        </p>
+                    </div>
+
                     <div class="mb-4 p-3 rounded border border-gray-200 bg-gray-50 text-sm">
                         <div class="fw-semibold mb-2">Legenda</div>
                         <div class="d-flex flex-wrap gap-3 align-items-center">
