@@ -7,7 +7,8 @@
         <p class="text-sm text-gray-600 mt-1">
             Globalne dozvole — primenjuju se na sve projekte. Putanja mora biti ista kao na disku
             (npr. <code class="text-xs">1.0 Administracija/1.04 Ugovori/Investitor</code>).
-            Dodela na roditeljskom folderu važi i za sve podfoldere.
+            Dodela na roditeljskom folderu (panel/baza) važi i za sve podfoldere.
+            Žute oznake su iz <code class="text-xs">config/access-rules.php</code> (menja se u kodu).
         </p>
     </x-slot>
 
@@ -45,6 +46,18 @@
                         </div>
                     </div>
 
+                    <div class="mb-4 p-3 rounded border border-gray-200 bg-gray-50 text-sm">
+                        <div class="fw-semibold mb-2">Legenda</div>
+                        <div class="d-flex flex-wrap gap-3 align-items-center">
+                            <span><span class="badge bg-success">Uloga</span> dodeljena na panelu (baza)</span>
+                            <span><span class="badge bg-primary">Grupa</span> dodeljena na panelu (baza)</span>
+                            <span><span class="badge bg-warning text-dark"><i class="bi bi-file-code"></i> Config</span> iz access-rules.php (samo pregled)</span>
+                        </div>
+                        <p class="text-muted small mb-0 mt-2">
+                            Uvek vide sve foldere: {{ implode(', ', \App\Support\FolderConfigAccessResolver::FULL_ACCESS_ROLES) }}.
+                        </p>
+                    </div>
+
                     @if(count($folderPaths) > 0)
                         <div class="space-y-3">
                             @foreach($folderPaths as $path)
@@ -52,6 +65,7 @@
                                     $level = substr_count($path, '/');
                                     $paddingLeft = $level * 20;
                                     $assignedRoles = $folderRoles->get($path, collect());
+                                    $configRules = $configRulesByPath[$path] ?? [];
                                 @endphp
                                 
                                 <div class="border border-gray-200 rounded-lg p-4 hover:border-blue-300 transition"
@@ -64,43 +78,65 @@
                                             </h4>
                                             <p class="text-xs text-gray-500 mt-1">{{ $path }}</p>
                                             
-                                            @if($assignedRoles->count() > 0)
-                                                <div class="mt-2 flex flex-wrap gap-2">
-                                                    @foreach($assignedRoles as $folderRole)
-                                                        @if($folderRole->role_group)
-                                                            <span class="inline-flex items-center px-2 py-1 rounded text-xs font-medium bg-blue-100 text-blue-800">
-                                                                <i class="bi bi-people-fill me-1"></i> {{ $folderRole->role_group }}
-                                                                <form action="{{ route('folders.removeRoleGlobal') }}" 
-                                                                      method="POST" 
-                                                                      class="inline ml-1"
-                                                                      onsubmit="return confirm('Ukloniti grupu rola?');">
-                                                                    @csrf
-                                                                    @method('DELETE')
-                                                                    <input type="hidden" name="path" value="{{ $path }}">
-                                                                    <input type="hidden" name="role_group" value="{{ $folderRole->role_group }}">
-                                                                    <button type="submit" class="text-blue-600 hover:text-blue-900">
-                                                                        <i class="bi bi-x"></i>
-                                                                    </button>
-                                                                </form>
-                                                            </span>
-                                                        @elseif($folderRole->role)
-                                                            <span class="inline-flex items-center px-2 py-1 rounded text-xs font-medium bg-green-100 text-green-800">
-                                                                {{ $folderRole->role->name }}
-                                                                <form action="{{ route('folders.removeRoleGlobal') }}" 
-                                                                      method="POST" 
-                                                                      class="inline ml-1"
-                                                                      onsubmit="return confirm('Ukloniti ulogu?');">
-                                                                    @csrf
-                                                                    @method('DELETE')
-                                                                    <input type="hidden" name="path" value="{{ $path }}">
-                                                                    <input type="hidden" name="role_id" value="{{ $folderRole->role_id }}">
-                                                                    <button type="submit" class="text-green-600 hover:text-green-900">
-                                                                        <i class="bi bi-x"></i>
-                                                                    </button>
-                                                                </form>
-                                                            </span>
-                                                        @endif
-                                                    @endforeach
+                                            @if($assignedRoles->count() > 0 || count($configRules) > 0)
+                                                <div class="mt-2 space-y-2">
+                                                    @if($assignedRoles->count() > 0)
+                                                        <div>
+                                                            <span class="text-xs text-gray-500 d-block mb-1">Panel / baza</span>
+                                                            <div class="flex flex-wrap gap-2">
+                                                                @foreach($assignedRoles as $folderRole)
+                                                                    @if($folderRole->role_group)
+                                                                        <span class="inline-flex items-center px-2 py-1 rounded text-xs font-medium bg-blue-100 text-blue-800">
+                                                                            <i class="bi bi-people-fill me-1"></i> {{ $folderRole->role_group }}
+                                                                            <form action="{{ route('folders.removeRoleGlobal') }}"
+                                                                                  method="POST"
+                                                                                  class="inline ml-1"
+                                                                                  onsubmit="return confirm('Ukloniti grupu rola?');">
+                                                                                @csrf
+                                                                                @method('DELETE')
+                                                                                <input type="hidden" name="path" value="{{ $path }}">
+                                                                                <input type="hidden" name="role_group" value="{{ $folderRole->role_group }}">
+                                                                                <button type="submit" class="text-blue-600 hover:text-blue-900">
+                                                                                    <i class="bi bi-x"></i>
+                                                                                </button>
+                                                                            </form>
+                                                                        </span>
+                                                                    @elseif($folderRole->role)
+                                                                        <span class="inline-flex items-center px-2 py-1 rounded text-xs font-medium bg-green-100 text-green-800">
+                                                                            {{ $folderRole->role->name }}
+                                                                            <form action="{{ route('folders.removeRoleGlobal') }}"
+                                                                                  method="POST"
+                                                                                  class="inline ml-1"
+                                                                                  onsubmit="return confirm('Ukloniti ulogu?');">
+                                                                                @csrf
+                                                                                @method('DELETE')
+                                                                                <input type="hidden" name="path" value="{{ $path }}">
+                                                                                <input type="hidden" name="role_id" value="{{ $folderRole->role_id }}">
+                                                                                <button type="submit" class="text-green-600 hover:text-green-900">
+                                                                                    <i class="bi bi-x"></i>
+                                                                                </button>
+                                                                            </form>
+                                                                        </span>
+                                                                    @endif
+                                                                @endforeach
+                                                            </div>
+                                                        </div>
+                                                    @endif
+                                                    @if(count($configRules) > 0)
+                                                        <div>
+                                                            <span class="text-xs text-gray-500 d-block mb-1">Config (access-rules.php)</span>
+                                                            <div class="flex flex-wrap gap-2">
+                                                                @foreach($configRules as $cfg)
+                                                                    <span class="inline-flex items-center px-2 py-1 rounded text-xs font-medium bg-amber-100 text-amber-900 border border-amber-200"
+                                                                          title="Grupa: {{ $cfg['group'] }}@if($cfg['matched_via'] !== $path) — uparivanje: {{ $cfg['matched_via'] }}@endif">
+                                                                        <i class="bi bi-file-code me-1"></i>
+                                                                        <strong>{{ $cfg['group'] }}</strong>:
+                                                                        {{ implode(', ', $cfg['roles']) }}
+                                                                    </span>
+                                                                @endforeach
+                                                            </div>
+                                                        </div>
+                                                    @endif
                                                 </div>
                                             @endif
                                         </div>

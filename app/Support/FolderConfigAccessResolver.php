@@ -1,0 +1,92 @@
+<?php
+
+namespace App\Support;
+
+/**
+ * Koje grupe/uloge iz config/access-rules.php važe za datu putanju foldera
+ * (ista logika kao ProjectController::folderAllowedByAccessRules).
+ */
+class FolderConfigAccessResolver
+{
+    /** Uloge sa punim pristupom svim folderima (ne dolaze iz config liste po folderu). */
+    public const FULL_ACCESS_ROLES = [
+        'superadmin',
+        'admin',
+        'Koordinator projekta',
+        'Direktor',
+        'Izvršni direktor',
+        'Operativni direktor',
+        'Menadžer gradilišne dokumentacije',
+    ];
+
+    /**
+     * @return array<int, array{group: string, roles: array<int, string>, matched_via: string}>
+     */
+    public static function rulesForFolderPath(string $folderPath): array
+    {
+        $folderPath = trim($folderPath, '/');
+        if ($folderPath === '') {
+            return [];
+        }
+
+        $matches = [];
+
+        foreach (config('access-rules.access_rules', []) as $groupName => $rule) {
+            $matchedVia = null;
+            foreach ($rule['folders'] ?? [] as $allowed) {
+                if (self::folderMatchesAllowed($folderPath, (string) $allowed)) {
+                    $matchedVia = trim((string) $allowed, '/');
+                    break;
+                }
+            }
+
+            if ($matchedVia === null) {
+                continue;
+            }
+
+            $matches[] = [
+                'group' => (string) $groupName,
+                'roles' => array_values($rule['roles'] ?? []),
+                'matched_via' => $matchedVia,
+            ];
+        }
+
+        return $matches;
+    }
+
+    /**
+     * @param  array<int, string>  $folderPaths
+     * @return array<string, array<int, array{group: string, roles: array<int, string>, matched_via: string}>>
+     */
+    public static function mapForPaths(array $folderPaths): array
+    {
+        $out = [];
+        foreach ($folderPaths as $path) {
+            $path = trim((string) $path, '/');
+            if ($path === '') {
+                continue;
+            }
+            $rules = self::rulesForFolderPath($path);
+            if ($rules !== []) {
+                $out[$path] = $rules;
+            }
+        }
+
+        return $out;
+    }
+
+    public static function folderMatchesAllowed(string $folderPath, string $allowed): bool
+    {
+        $folderPath = trim($folderPath, '/');
+        $allowed = trim($allowed, '/');
+        if ($allowed === '') {
+            return false;
+        }
+
+        $basename = basename($folderPath);
+
+        return $allowed === $folderPath
+            || $allowed === $basename
+            || str_ends_with($folderPath, '/' . $allowed);
+    }
+}

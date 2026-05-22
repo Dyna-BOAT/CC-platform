@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Project;
 use App\Models\StructureFolder;
+use App\Support\FolderConfigAccessResolver;
 use Illuminate\Http\Request;
 
 class PanelDocumentController extends Controller
@@ -30,8 +31,15 @@ class PanelDocumentController extends Controller
         
         // Get all folder roles
         $folderRoles = \App\Models\FolderRole::with('role')->get()->groupBy('path');
+
+        $configRulesByPath = FolderConfigAccessResolver::mapForPaths($folderPaths);
         
-        return view('panel.documents.folders', compact('folderPaths', 'roles', 'folderRoles'));
+        return view('panel.documents.folders', compact(
+            'folderPaths',
+            'roles',
+            'folderRoles',
+            'configRulesByPath',
+        ));
     }
 
     // Add roles for folders from DB relation (legacy - per project)
