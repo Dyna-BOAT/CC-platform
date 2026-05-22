@@ -10,18 +10,16 @@ use Illuminate\Http\Request;
 
 class FolderController extends Controller
 {
-    public function __construct()
+    private function ensureFolderPermissions(): void
     {
-        $this->middleware(function ($request, $next) {
-            abort_unless(UserRoleAccess::canManageFolderPermissions($request->user()), 403);
-
-            return $next($request);
-        });
+        abort_unless(UserRoleAccess::canManageFolderPermissions(auth()->user()), 403);
     }
 
     // Store role assignment for a specific folder path (global for all projects)
     public function assignRoleStoreGlobal(Request $request)
     {
+        $this->ensureFolderPermissions();
+
         $request->validate([
             'role_id' => 'nullable|exists:roles,id',
             'role_group' => 'nullable|string',
@@ -61,6 +59,8 @@ class FolderController extends Controller
     // Remove role from folder
     public function removeRoleGlobal(Request $request)
     {
+        $this->ensureFolderPermissions();
+
         $request->validate([
             'role_id' => 'nullable|exists:roles,id',
             'role_group' => 'nullable|string',
@@ -85,6 +85,8 @@ class FolderController extends Controller
 
     public function refreshProjectFolderCache(Request $request)
     {
+        $this->ensureFolderPermissions();
+
         $version = ProjectFolderCache::bump();
 
         return back()->with('success', 'Keš foldera na projektima je osvežen (verzija ' . $version . ').');
@@ -93,7 +95,8 @@ class FolderController extends Controller
     // Legacy method for project-specific folders
     public function assignRoleStore(Request $request, ProjectFolder $folder)
     {
-        // dd($folder);
+        $this->ensureFolderPermissions();
+
         $request->validate([
             'role_id' => 'required|exists:roles,id',
         ]);

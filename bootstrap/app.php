@@ -37,6 +37,7 @@ return $app
             'permission' => \Spatie\Permission\Middleware\PermissionMiddleware::class,
             'role_or_permission' => \Spatie\Permission\Middleware\RoleOrPermissionMiddleware::class,
             'ugovor_investitor' => \App\Http\Middleware\CheckUgovorInvestitorAccess::class,
+            'folder_permissions' => \App\Http\Middleware\EnsureFolderPermissionsAccess::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

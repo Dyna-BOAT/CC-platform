@@ -463,22 +463,25 @@ Route::middleware('auth')->group(function () {
     // Route::get('/projects/{project}/root', [ProjectController::class, 'rootFolders'])
     //     ->name('projects.root');
 
-    Route::get('/panel/{project}/folders', [PanelDocumentController::class, 'rollesFolders'])
-        ->name('roles.folders.root');
+    Route::middleware('folder_permissions')->group(function () {
+        Route::get('/panel/{project}/folders', [PanelDocumentController::class, 'rollesFolders'])
+            ->name('roles.folders.root');
 
-    Route::get('/panel/folders', [PanelDocumentController::class, 'showFolders'])
-        ->name('panel.folders');
+        Route::get('/panel/folders', [PanelDocumentController::class, 'showFolders'])
+            ->name('panel.folders');
 
-    Route::post('/folders/assign-role', [FolderController::class, 'assignRoleStoreGlobal'])
-        ->name('folders.assignRoleGlobal');
+        Route::post('/folders/assign-role', [FolderController::class, 'assignRoleStoreGlobal'])
+            ->name('folders.assignRoleGlobal');
 
-    Route::delete('/folders/remove-role', [FolderController::class, 'removeRoleGlobal'])
-        ->name('folders.removeRoleGlobal');
+        Route::delete('/folders/remove-role', [FolderController::class, 'removeRoleGlobal'])
+            ->name('folders.removeRoleGlobal');
 
-    Route::post('/panel/folders/refresh-cache', [FolderController::class, 'refreshProjectFolderCache'])
-        ->name('panel.folders.refresh-cache');
+        Route::post('/panel/folders/refresh-cache', [FolderController::class, 'refreshProjectFolderCache'])
+            ->name('panel.folders.refresh-cache');
 
-    Route::post('/folders/{folder}/assign-role', [FolderController::class, 'assignRoleStore'])->name('folders.assignRoleStore');
+        Route::post('/folders/{folder}/assign-role', [FolderController::class, 'assignRoleStore'])
+            ->name('folders.assignRoleStore');
+    });
 
     Route::get('/projects/{project}/folder/{path?}', [ProjectController::class, 'folder'])
         ->where('path', '.*')

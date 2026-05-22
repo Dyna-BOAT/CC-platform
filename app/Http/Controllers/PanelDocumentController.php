@@ -11,18 +11,16 @@ use Illuminate\Http\Request;
 
 class PanelDocumentController extends Controller
 {
-    public function __construct()
+    private function ensureFolderPermissions(): void
     {
-        $this->middleware(function ($request, $next) {
-            abort_unless(UserRoleAccess::canManageFolderPermissions($request->user()), 403);
-
-            return $next($request);
-        });
+        abort_unless(UserRoleAccess::canManageFolderPermissions(auth()->user()), 403);
     }
 
     // Show global folder structure with roles (same for all projects)
     public function showFolders(Request $request)
     {
+        $this->ensureFolderPermissions();
+
         // Load global folder structure from CSV
         $csvFile = config_path('folders/struktrua.csv');
         $folderPaths = [];
@@ -63,6 +61,8 @@ class PanelDocumentController extends Controller
     // Add roles for folders from DB relation (legacy - per project)
     public function rollesFolders(Request $request, $project)
     {
+        $this->ensureFolderPermissions();
+
         $project = Project::with('folders')->find($project);
         $roles = \Spatie\Permission\Models\Role::all();
        
