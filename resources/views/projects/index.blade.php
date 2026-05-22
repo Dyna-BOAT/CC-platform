@@ -2,6 +2,10 @@
 @include('layouts.navigation')
 
 @section('content')
+@php
+    $rolesTehDir = \App\Support\TechnicalDirectorRoles::NAMES;
+    $rolesTopExec = array_merge(['admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Izvrsni direktor', 'Operativni direktor', 'Operativni'], $rolesTehDir);
+@endphp
 <div class="container mt-4">
 <h4 class="mb-4">Lista projekata</h4>
     <!-- Filter projekata po statusu -->
@@ -16,7 +20,7 @@
             <button type="submit" class="btn btn-warning btn-outline-dark btn-sm ms-2">Filtriraj</button>
         </form>
 
-        @if(auth()->user()->hasAnyRole(['admin','superadmin', 'Direktor', 'Izvršni direktor', 'Tehnicki direktor', 'Operativni', 'Rukovodilac projektnog biroa']))
+        @if(auth()->user()->hasAnyRole(array_merge($rolesTopExec, ['Rukovodilac projektnog biroa'])))
         <!-- <button class="btn btn-success ms-auto small" data-bs-toggle="modal" data-bs-target="#createProjectModal">
             + Novi projekat
         </button> -->
@@ -65,11 +69,10 @@
                         <small>Ugovor (investitor)</small></a>
                     @endif
                     <!-- Plan ugovaranja - za Admin, Direktor, Izvršni, Operativni, Rukovodioci i Koordinatori -->
-                    @if(auth()->user()->hasAnyRole([
-                    'admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor',
+                    @if(auth()->user()->hasAnyRole(array_merge($rolesTopExec, [
                     'Koordinator projekta', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG',
                     'Menadžer gradilišne dokumentacije', 'Menadzer gradilisne dokumentacije', 'Pravnik', 
-                    'Rukovodilac službe tehničke pripreme', 'Rukovodilac sektora za MEP', 'Referent tehnicke pripreme']))
+                    'Rukovodilac službe tehničke pripreme', 'Rukovodilac sektora za MEP', 'Referent tehnicke pripreme'])))
                     <a href="{{ route('plan-ugovaranja-projekta', $project) }}" 
                     class="btn btn-outline-dark btn-sm">
                         <small>Plan (pod)ugovaranja</small></a>
@@ -77,22 +80,21 @@
                         <small>Gantt diagram</small>
                     </a>
                     @endif
-                    @if(auth()->user()->hasAnyRole(['admin','superadmin', 'Izvršni direktor',
-                    'Direktor', 'Koordinator projekta', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG', 'Referent tehnicke pripreme', 'Plan i analiza', 'Menadžer gradilišne dokumentacije',
-                    'Rukovodilac službe nabavke', 'Rukovodilac sluzbe nabavke', 'Referent službe nabavke', 'Referent sluzbe nabavke']))
+                    @if(auth()->user()->hasAnyRole(array_merge($rolesTopExec, [
+                    'Koordinator projekta', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG', 'Referent tehnicke pripreme', 'Plan i analiza', 'Menadžer gradilišne dokumentacije',
+                    'Rukovodilac službe nabavke', 'Rukovodilac sluzbe nabavke', 'Referent službe nabavke', 'Referent sluzbe nabavke'])))
                     <a href="{{ route('plan-nabavka.project.show', $project) }}" class="btn btn-outline-dark btn-sm">
                         <small>Plan nabavke</small>
                     </a>
                     @endif
 
                     <!-- Dinamika izvođenja -->
-                    @if(auth()->user()->hasAnyRole([
-                    'admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor',
+                    @if(auth()->user()->hasAnyRole(array_merge($rolesTopExec, [
                     'Koordinator projekta', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG',
                     'Rukovodilac pravne službe',
                     'Rukovodilac službe tehničke pripreme', 'Rukovodilac sektora za MEP', 'Plan i analiza',  'Referent tehnicke pripreme',
                     'Menadžer gradilišne dokumentacije', 'Menadzer gradilisne dokumentacije'
-                    ]))
+                    ])))
                     <a href="{{ route('dinamika.manage', $project) }}" class="btn btn-outline-dark btn-sm">
                         <small>📊 Dinamika izvođenja</small>
                     </a>
@@ -148,20 +150,18 @@
                     </a>
                     @endauth
                     --}}
-                    @if(auth()->user()->hasAnyRole([
-                    'admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor',
+                    @if(auth()->user()->hasAnyRole(array_merge($rolesTopExec, [
                     'Koordinator projekta', 'Rukovodilac radova na gradilistu AG', 'Rukovodilac radova na gradilištu AG',
                     'Menadžer gradilišne dokumentacije', 'Menadzer gradilisne dokumentacije', 'Pravnik',
-                    'Rukovodilac službe tehničke pripreme', 'Rukovodilac sektora za MEP', 'Referent tehnicke pripreme']))
+                    'Rukovodilac službe tehničke pripreme', 'Rukovodilac sektora za MEP', 'Referent tehnicke pripreme'])))
                     <a href="{{ route('plan.odobrena-ponuda.index', $project->id) }}" class="btn btn-outline-dark btn-sm">
                         <small>Ažuriranje ponuda</small>
                     </a>
                     @endif
-                    @if(auth()->user()->hasAnyRole([
-                    'admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor',
+                    @if(auth()->user()->hasAnyRole(array_merge($rolesTopExec, [
                     'Koordinator projekta', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG',
                     'Menadžer gradilišne dokumentacije', 'Menadzer gradilisne dokumentacije', 'Pravnik',
-                    'Rukovodilac službe tehničke pripreme', 'Rukovodilac sektora za MEP', 'Referent tehnicke pripreme']))
+                    'Rukovodilac službe tehničke pripreme', 'Rukovodilac sektora za MEP', 'Referent tehnicke pripreme'])))
                     <a href="{{ route('plan.podugovaranja.index', $project->id) }}" class="btn btn-outline-dark btn-sm">
                         <small>Ažuriranje podugovaranja</small>
                     </a>
@@ -171,14 +171,13 @@
                     </a>
                     @endif
                     @endif
-                    @if(auth()->user()->hasAnyRole(['admin','superadmin', 'Direktor', 'Izvršni direktor', 'Tehnički direktor', 'Direktor razvoja', 'Istraživanje i razvoj']))
+                    @if(auth()->user()->hasAnyRole(array_merge($rolesTopExec, ['Direktor razvoja', 'Istraživanje i razvoj'])))
                     <a href="{{ route('finances.finansijskiPresek', $project->id) }}" class="btn btn-outline-dark btn-sm"><small>Finansije</small></a>
                     @endif
                     <!-- Ulazne i Izlazne Situacije - za Admin, Direktor, Izvršni, Operativni, Rukovodioci i Koordinatori -->
-                    @if(auth()->user()->hasAnyRole([
-                    'admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor',
+                    @if(auth()->user()->hasAnyRole(array_merge($rolesTopExec, [
                     'Koordinator projekta', 'Rukovodilac radova na gradilistu AG',
-                    'Rukovodilac službe tehničke pripreme', 'Referent tehnicke pripreme']))
+                    'Rukovodilac službe tehničke pripreme', 'Referent tehnicke pripreme'])))
                     <a href="{{ route('lista-faktura-ulazna', $project) }}"
                         class="btn btn-outline-dark btn-sm">
                         <small>📄 Ulazni računi</small>
@@ -344,7 +343,7 @@ document.addEventListener('DOMContentLoaded', function () {
 @endpush
 
 <!-- Modal za dodavanje novog projekta -->
-@if(auth()->user()->hasAnyRole(['admin','superadmin', 'izvrsni', 'Izvršni direktor', 'Direktor', 'Tehnicki direktor', 'Operativni', 'Rukovodilac projektnog biroa']))
+@if(auth()->user()->hasAnyRole(array_merge($rolesTopExec, ['izvrsni', 'Rukovodilac projektnog biroa'])))
 <div class="modal fade" id="createProjectModal" tabindex="-1" aria-labelledby="createProjectModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content">

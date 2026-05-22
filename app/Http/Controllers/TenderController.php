@@ -8,6 +8,7 @@ use App\Models\TenderDocument;
 use App\Models\TenderPonuda;
 use App\Models\User;
 use App\Services\ProjectLicnaKartaTep0Sync;
+use App\Support\TechnicalDirectorRoles;
 use App\Support\TenderTep0Access;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -21,7 +22,6 @@ class TenderController extends Controller
         'superadmin',
         'Direktor',
         'Izvrsni direktor',
-        'Tehnicki direktor',
         'Operativni',
         'Rukovodilac službe tehnicke pripreme',
         'Rukovodilac službe nabavke',
@@ -36,7 +36,6 @@ class TenderController extends Controller
         'superadmin',
         'Direktor',
         'Izvrsni direktor',
-        'Tehnicki direktor',
         'Operativni',
         'Rukovodilac službe tehnicke pripreme',
         'Rukovodilac službe nabavke',
@@ -51,7 +50,6 @@ class TenderController extends Controller
         'superadmin',
         'Direktor',
         'Izvrsni direktor',
-        'Tehnicki direktor',
         'Operativni',
         'Rukovodilac službe tehnicke pripreme',
         'Referent tehnicke pripreme',
@@ -71,6 +69,12 @@ class TenderController extends Controller
         'Rukovodilac službe tehničke pripreme',
         'Rukovodilac sluzbe tehničke pripreme',
     ];
+
+    /** @return list<string> */
+    private function rolesIncludingTechnicalDirector(array $roles): array
+    {
+        return array_values(array_unique(array_merge($roles, TechnicalDirectorRoles::NAMES)));
+    }
 
     /**
      * Normalizuj naziv sektora za poredjenje (skida dijakritike, ide na lower).
@@ -107,7 +111,9 @@ class TenderController extends Controller
     {
         if (!$u) return false;
         // Admin/superadmin/direktori uvek vide sve - bez filtera po sektoru.
-        if ($u->hasAnyRole(['admin', 'superadmin', 'Direktor', 'direktor', 'Izvrsni direktor', 'izvrsni direktor', 'Tehnicki direktor', 'tehnicki direktor'])) {
+        if ($u->hasAnyRole($this->rolesIncludingTechnicalDirector([
+            'admin', 'superadmin', 'Direktor', 'direktor', 'Izvrsni direktor', 'izvrsni direktor',
+        ]))) {
             return false;
         }
         if (!$u->hasAnyRole(self::RSP_TP_ROLES)) {
@@ -121,7 +127,11 @@ class TenderController extends Controller
     {
         $u = auth()->user();
         if (!$u) return false;
-        if ($u->hasAnyRole(['admin', 'superadmin', 'Direktor', 'direktor', 'Izvrsni direktor', 'izvrsni direktor', 'Tehnicki direktor', 'tehnicki direktor', 'Istraživanje i razvoj'])) return true;
+        if ($u->hasAnyRole($this->rolesIncludingTechnicalDirector([
+            'admin', 'superadmin', 'Direktor', 'direktor', 'Izvrsni direktor', 'izvrsni direktor', 'Istraživanje i razvoj',
+        ]))) {
+            return true;
+        }
 
         // Special rule: If tender was created by "Rukovodilac projektnog biroa",
         // it is visible only to the creator and users in the tender team.
@@ -147,7 +157,9 @@ class TenderController extends Controller
             return $tender->teamMembers()->where('user_id', $u->id)->exists();
         }
 
-        if ($u->hasAnyRole(self::GLOBAL_TENDER_VIEW_ROLES)) return true;
+        if ($u->hasAnyRole($this->rolesIncludingTechnicalDirector(self::GLOBAL_TENDER_VIEW_ROLES))) {
+            return true;
+        }
 
         return $tender->teamMembers()->where('user_id', $u->id)->exists();
     }
@@ -165,7 +177,9 @@ class TenderController extends Controller
     {
         $u = auth()->user();
         if (!$u) return false;
-        if ($u->hasAnyRole(self::TENDER_EDIT_ROLES)) return true;
+        if ($u->hasAnyRole($this->rolesIncludingTechnicalDirector(self::TENDER_EDIT_ROLES))) {
+            return true;
+        }
         return $this->canManageTender($tender);
     }
 
@@ -173,7 +187,7 @@ class TenderController extends Controller
     {
         $u = auth()->user();
         if (!$u) return false;
-        return $u->hasAnyRole(self::TENDER_CREATE_ROLES);
+        return $u->hasAnyRole($this->rolesIncludingTechnicalDirector(self::TENDER_CREATE_ROLES));
     }
 
     public function updatePonudaStatus(Request $request)
@@ -255,7 +269,9 @@ class TenderController extends Controller
 
         // Special restriction: tenders created by "Rukovodilac projektnog biroa" are visible
         // only to creator + tender team (admin/director bypass).
-        if (!$user->hasAnyRole(['admin', 'superadmin', 'Direktor', 'direktor', 'Izvrsni direktor', 'izvrsni direktor', 'Tehnicki direktor', 'tehnicki direktor', 'Istraživanje i razvoj'])) {
+        if (!$user->hasAnyRole($this->rolesIncludingTechnicalDirector([
+            'admin', 'superadmin', 'Direktor', 'direktor', 'Izvrsni direktor', 'izvrsni direktor', 'Istraživanje i razvoj',
+        ]))) {
             $rpbIds = [];
             try {
                 $rpbIds = User::role('Rukovodilac projektnog biroa')->pluck('id')->map(fn ($v) => (int) $v)->all();
@@ -286,7 +302,7 @@ class TenderController extends Controller
                       $tm->where('user_id', $user->id)->whereNotNull('user_id');
                   });
             });
-        } elseif (!$user->hasAnyRole(self::GLOBAL_TENDER_VIEW_ROLES)) {
+        } elseif (!$user->hasAnyRole($this->rolesIncludingTechnicalDirector(self::GLOBAL_TENDER_VIEW_ROLES))) {
             // Ako korisnik nema globalnu ulogu za pregled, vidi samo tendere gde je u team-u
             $query->whereHas('teamMembers', function ($q) use ($user) {
                 $q->where('user_id', $user->id)->whereNotNull('user_id');

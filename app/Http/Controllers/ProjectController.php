@@ -24,6 +24,8 @@ use App\Models\ProjectLicnaKarta;
 use App\Models\Tender;
 use App\Models\ProjectMesecnoPracenje;
 use App\Support\ProjectFolderCache;
+use App\Support\TechnicalDirectorRoles;
+use App\Support\TenderTep0Access;
 use App\Models\PlanUgovaranja;
 use App\Models\DinamikaIzvodjenja;
 use App\Models\SituacijaUlazna;
@@ -262,20 +264,21 @@ class ProjectController extends Controller
         ];
 
         // Lista uloga koje vide SVE projekte:
-        $rolesWithFullAccess = [
+        $rolesWithFullAccess = array_values(array_unique(array_merge([
             'admin',
             'superadmin',
             'izvrsni direktor',
-            'tehnicki direktor',
             'direktor',
             'Direktor',
+            'Izvršni direktor',
+            'Izvrsni direktor',
             'Istraživanje i razvoj',
             'Rukovodilac projektnog biroa',
             'Rukovodilac službe nabavke',
             'Rukovodilac sluzbe nabavke',
             'Referent službe nabavke',
             'Referent sluzbe nabavke',
-        ];
+        ], TechnicalDirectorRoles::NAMES)));
 
         $forceMatrixOnly = $user && $user->hasAnyRole($restrictedToMatrixRoles) && ! $user->hasAnyRole(['admin', 'superadmin']);
         if ($forceMatrixOnly || ($user && ! $user->hasAnyRole($rolesWithFullAccess))) {
@@ -595,8 +598,9 @@ class ProjectController extends Controller
         $ugovor = $project->ugovorInvestitora()->first();
         $licnaKarta = \App\Services\ProjectLicnaKartaTep0Sync::syncTep0ToProject($project);
         $tep0FromTender = (bool) ($project->tender_id && $project->tender);
+        $canViewTep0 = TenderTep0Access::canView(auth()->user());
 
-        return view('projects.licna-karta', compact('project', 'ugovor', 'licnaKarta', 'tep0FromTender'));
+        return view('projects.licna-karta', compact('project', 'ugovor', 'licnaKarta', 'tep0FromTender', 'canViewTep0'));
     }
 
     public function saveLicnaKarta(Request $request, Project $project)
@@ -608,16 +612,11 @@ class ProjectController extends Controller
             abort(403, "Nemate dozvolu za ličnu kartu projekta.");
         }
 
-        $validated = $request->validate([
+        $rules = [
             'pd_stadijum_i_datumi' => 'nullable|string|max:20000',
             'pd_status_pzi' => 'nullable|string|max:20000',
             'pd_razrada_projekta' => 'nullable|string|max:20000',
             'odobrenja_gradjevinska_dozvola' => 'nullable|string|max:20000',
-            'tep0_osnovni_parametri' => 'nullable|string|max:20000',
-            'tep0_ocekivani_prihod' => 'nullable|string|max:20000',
-            'tep0_ocekivani_trosak' => 'nullable|string|max:20000',
-            'tep0_planirani_pokazatelji' => 'nullable|string|max:20000',
-            'tep0_opsti_trosak_gradilista' => 'nullable|string|max:20000',
             'kor_dinamika_i_rokovi' => 'nullable|string|max:20000',
             'kor_rizici_i_korektivne' => 'nullable|string|max:20000',
             'kor_plan_realizacija_i_troskova' => 'nullable|string|max:20000',
@@ -628,7 +627,13 @@ class ProjectController extends Controller
             'stanje_bzo' => 'nullable|string|max:20000',
             'stanje_kontrola_kvaliteta' => 'nullable|string|max:20000',
             'stanje_dinamika_planirano_izvrseno' => 'nullable|string|max:20000',
-        ]);
+        ];
+        if (TenderTep0Access::canView(auth()->user())) {
+            foreach (TenderTep0Access::TEP0_FIELDS as $field) {
+                $rules[$field] = 'nullable|string|max:20000';
+            }
+        }
+        $validated = $request->validate($rules);
 
         ProjectLicnaKarta::updateOrCreate(
             ['project_id' => $project->id],

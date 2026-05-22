@@ -14,7 +14,10 @@ class TenderTep0Access
         'Rukovodilac sluzbe tehničke pripreme',
     ];
 
-    /** @var list<string> Pregled TEP 0 (bez izmene na tenderu) */
+    /**
+     * Pregled TEP 0 (bez izmene na tenderu).
+     * Tehnički direktor namerno nije u listi — ne vidi TEP 0 na tenderu ni u ličnoj karti.
+     */
     public const VIEW_ROLES = [
         'admin',
         'superadmin',

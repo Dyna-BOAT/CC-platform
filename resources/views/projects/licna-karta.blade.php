@@ -17,7 +17,7 @@
         </div>
     </div>
 
-    @if(!empty($tep0FromTender) && $project->tender)
+    @if(($canViewTep0 ?? false) && !empty($tep0FromTender) && $project->tender)
     <div class="alert alert-info py-2 small mb-0">
         <i class="bi bi-info-circle"></i> Sekcija <strong>TEP 0</strong> je preuzeta sa povezanog tendera (lista tendera). Ažuriranje na tenderu ponovo osvežava ove vrednosti pri otvaranju lične karte.
         @if($project->tender->tep0_updated_at)
@@ -110,6 +110,7 @@
                         </td>
                     </tr>
 
+                    @if($canViewTep0 ?? \App\Support\TenderTep0Access::canView(auth()->user()))
                     <tr class="table-info">
                         <td colspan="2">
                             <span class="fw-bold">TEP 0</span>
@@ -152,6 +153,7 @@
                             <textarea name="tep0_opsti_trosak_gradilista" class="form-control form-control-sm" rows="2">{{ old('tep0_opsti_trosak_gradilista', $licnaKarta->tep0_opsti_trosak_gradilista ?? '') }}</textarea>
                         </td>
                     </tr>
+                    @endif
 
                     <tr class="table-info">
                         <td colspan="2" class="fw-bold">Korektivne mere</td>

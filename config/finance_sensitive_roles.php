@@ -12,6 +12,8 @@ return [
         'Izvršni direktor',
         'Zamenik direktora',
         'Tehnicki direktor',
+        'Tehnički direktor',
+        'tehnicki',
         'Operativni',
         'Direktor razvoja',
         'Istraživanje i razvoj',

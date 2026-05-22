@@ -15,14 +15,17 @@ class UserRoleAccess
         'Izvrsni direktor',
         'izvrsni direktor',
         'izvrsni',
-        'Tehnički direktor',
-        'Tehnicki direktor',
-        'tehnicki direktor',
-        'tehnicki',
         'Zamenik direktora',
         'Operativni',
         'Operativni direktor',
+        ...TechnicalDirectorRoles::NAMES,
     ];
+
+    /** @return list<string> */
+    public static function technicalDirectorRoleNames(): array
+    {
+        return TechnicalDirectorRoles::NAMES;
+    }
 
     public static function canView(User $user): bool
     {
