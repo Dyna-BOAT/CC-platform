@@ -448,10 +448,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/projects/{project}/overview', [ProjectController::class, 'overview'])->name('projects.overview');
     Route::get('/projects/{project}/licna-karta', [ProjectController::class, 'licnaKarta'])
         ->name('projects.licna-karta')
-        ->middleware('role:Pravnik|Direktor|admin|superadmin|Direktor razvoja|Rukovodilac službe tehnicke pripreme');
+        ->middleware('role:admin|superadmin|Direktor|Izvršni direktor|Izvrsni direktor');
     Route::put('/projects/{project}/licna-karta', [ProjectController::class, 'saveLicnaKarta'])
         ->name('projects.licna-karta.save')
-        ->middleware('role:Pravnik|Direktor|admin|superadmin|Direktor razvoja|Rukovodilac službe tehnicke pripreme');
+        ->middleware('role:admin|superadmin|Direktor|Izvršni direktor|Izvrsni direktor');
     Route::get('/projects/{project}/mesecno-pracenje', [ProjectController::class, 'mesecnoPracenje'])
         ->name('projects.mesecno-pracenje')
         ->middleware('role:Pravnik|Direktor|admin|superadmin|Direktor razvoja|Rukovodilac službe tehnicke pripreme|Rukovodilac radova na gradilištu AG|Rukovodilac radova na gradilistu AG');

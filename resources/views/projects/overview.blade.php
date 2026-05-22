@@ -33,7 +33,7 @@
     <!-- Project Sections -->
     <div class="row g-3">
         <!-- Lična karta -->
-        @if(auth()->user()?->hasAnyRole(['Pravnik', 'Direktor', 'admin', 'superadmin', 'Direktor razvoja', 'Rukovodilac službe tehnicke pripreme', 'Rukovodilac radova na gradilištu AG', 'Rukovodilac radova na gradilistu AG']))
+        @if(!empty($canAccessLicnaKarta))
             <div class="col-md-6 col-lg-4">
                 <div class="card h-100">
                     <div class="card-body">

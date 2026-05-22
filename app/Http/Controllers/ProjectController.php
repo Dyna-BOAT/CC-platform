@@ -568,6 +568,8 @@ class ProjectController extends Controller
                 ->all()
             : [];
 
+        $canAccessLicnaKarta = $user?->hasAnyRole($this->licnaKartaAllowedRoleNames());
+
         return view('projects.overview', compact(
             'project',
             'hasTender',
@@ -575,6 +577,7 @@ class ProjectController extends Controller
             'canGenerateDinamika',
             'canGeneratePlanNabavka',
             'dinamikaVersions',
+            'canAccessLicnaKarta',
         ));
     }
 
@@ -644,12 +647,11 @@ class ProjectController extends Controller
     private function licnaKartaAllowedRoleNames(): array
     {
         return [
-            'Pravnik',
-            'Direktor',
             'admin',
             'superadmin',
-            'Direktor razvoja',
-            'Rukovodilac službe tehnicke pripreme',
+            'Direktor',
+            'Izvršni direktor',
+            'Izvrsni direktor',
         ];
     }
 
