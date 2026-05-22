@@ -13,13 +13,14 @@
             </div>
             <div class="modal-body">
                 <p class="text-muted small mb-2">
-                    Drive: rekurzivni broj fajlova i foldera od korena projekta na Google Drive-u.
-                    Baza: zapisi vezani za projekat (folderi projekta, fajlovi u <code>files</code>, alarmi, matrica, dinamika, itd.).
-                    Na velikim projektima učitavanje može potrajati.
+                    <strong>Brzi pregled</strong> (podrazumevano): samo glavni folderi 1.0–8.0 i prvi podnivo — obično završi za nekoliko sekundi.
+                    <strong>Detaljna analiza</strong>: lista foldera sa dokumentima (sporije na velikim projektima).
+                    <strong>Shift+klik</strong> na dugme: rekurzivni ukupni brojevi (deep).
                 </p>
                 <pre id="documentationStatsBody" class="bg-light border rounded p-3 small mb-0" style="max-height: 60vh; overflow: auto;">Kliknite ponovo na dugme ili otvorite izveštaj…</pre>
             </div>
             <div class="modal-footer">
+                <button type="button" class="btn btn-sm btn-outline-warning" id="documentationStatsAuditBtn">Detaljna analiza (sporije)</button>
                 <button type="button" class="btn btn-sm btn-outline-primary" id="documentationStatsDownloadBtn" disabled>Preuzmi JSON</button>
                 <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Zatvori</button>
             </div>
@@ -37,7 +38,7 @@
     if (!bodyEl || !modalEl) return;
 
     let lastPayload = null;
-    let deep = false;
+    let nextLoadMode = 'quick';
 
     function renderPayload(data) {
         const d = data.drive || {};
@@ -58,9 +59,11 @@
             if (d.root_mode) {
                 lines.push('Root mode: ' + d.root_mode);
             }
-            const isDeep = !!d.deep;
+            const mode = d.mode || (d.deep ? 'deep' : 'quick');
+            const isDeep = mode === 'deep';
             const trunc = !!d.truncated;
-            lines.push('Režim: ' + (isDeep ? 'deep (rekurzivno)' : 'shallow (samo prvi nivo)') + (trunc ? ' · TRUNCATED' : ''));
+            const modeLabel = mode === 'deep' ? 'deep (rekurzivno)' : (mode === 'standard' ? 'detaljno (audit)' : 'brzo (prvi nivo)');
+            lines.push('Režim: ' + modeLabel + (trunc ? ' · TRUNCATED' : ''));
             if (typeof d.nodes_scanned === 'number') {
                 lines.push('Nodes scanned: ' + d.nodes_scanned);
             }
@@ -138,14 +141,25 @@
         return lines.join('\n');
     }
 
-    modalEl.addEventListener('show.bs.modal', function () {
-        bodyEl.textContent = 'Učitavam…';
+    function buildStatsUrl(mode) {
+        const q = [];
+        if (mode === 'deep') q.push('deep=1');
+        else if (mode === 'standard') q.push('audit=1');
+        const qs = q.length ? ('?' + q.join('&')) : '';
+        return baseUrl + qs;
+    }
+
+    function loadStats(mode) {
+        bodyEl.textContent = 'Učitavam (' + (mode === 'deep' ? 'deep' : (mode === 'standard' ? 'detaljno' : 'brzo')) + ')…';
         if (dlBtn) dlBtn.disabled = true;
-        const url = baseUrl + (baseUrl.includes('?') ? '&' : '?') + 'deep=' + (deep ? '1' : '0');
-        fetch(url, {
+        const controller = new AbortController();
+        const timeoutMs = mode === 'quick' ? 45000 : (mode === 'standard' ? 90000 : 120000);
+        const timer = setTimeout(function () { controller.abort(); }, timeoutMs);
+        return fetch(buildStatsUrl(mode), {
             method: 'GET',
             headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-            credentials: 'same-origin'
+            credentials: 'same-origin',
+            signal: controller.signal
         })
             .then(function (r) {
                 return r.text().then(function (txt) {
@@ -176,11 +190,29 @@
                 if (dlBtn) dlBtn.disabled = false;
             })
             .catch(function (e) {
-                bodyEl.textContent = 'Greška pri učitavanju izveštaja: ' + (e && e.message ? e.message : e);
+                var msg = (e && e.message) ? e.message : String(e);
+                if (e && e.name === 'AbortError') {
+                    msg = 'Isteklo vreme čekanja (' + mode + '). Pokušaj brzi pregled ili ponovi kasnije.';
+                }
+                bodyEl.textContent = 'Greška pri učitavanju izveštaja: ' + msg;
                 lastPayload = null;
                 if (dlBtn) dlBtn.disabled = true;
-            });
+            })
+            .finally(function () { clearTimeout(timer); });
+    }
+
+    modalEl.addEventListener('show.bs.modal', function () {
+        const mode = nextLoadMode;
+        nextLoadMode = 'quick';
+        loadStats(mode);
     });
+
+    const auditBtn = document.getElementById('documentationStatsAuditBtn');
+    if (auditBtn) {
+        auditBtn.addEventListener('click', function () {
+            loadStats('standard');
+        });
+    }
 
     if (dlBtn) {
         dlBtn.addEventListener('click', function () {
@@ -194,13 +226,12 @@
         });
     }
 
-    // Toggle deep mode by Shift-clicking the open button (keeps UI minimal).
     const openBtn = document.getElementById('documentationStatsOpenBtn');
     if (openBtn) {
         openBtn.addEventListener('click', function (e) {
-            if (e && e.shiftKey) deep = !deep;
+            if (e && e.shiftKey) nextLoadMode = 'deep';
         });
-        openBtn.title = 'Shift+klik: deep režim (sporije, rekurzivno)';
+        openBtn.title = 'Brzi pregled. Shift+klik: deep (rekurzivno). U modalu: Detaljna analiza.';
     }
 })();
 </script>

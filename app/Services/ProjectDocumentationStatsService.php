@@ -49,9 +49,23 @@ class ProjectDocumentationStatsService
      */
     private function buildDriveSection(Project $project, array $opts = []): array
     {
-        $deep = (bool) ($opts['deep'] ?? false);
-        $maxSeconds = (float) ($opts['max_seconds'] ?? 12.0);
-            $maxNodes = (int) ($opts['max_nodes'] ?? 12000);
+        $mode = (string) ($opts['mode'] ?? 'quick');
+        if (! in_array($mode, ['quick', 'standard', 'deep'], true)) {
+            $mode = 'quick';
+        }
+        $deep = $mode === 'deep';
+        $withAudit = $mode === 'standard' || $deep;
+
+        $maxSeconds = match ($mode) {
+            'deep' => (float) ($opts['max_seconds'] ?? 22.0),
+            'standard' => (float) ($opts['max_seconds'] ?? 12.0),
+            default => (float) ($opts['max_seconds'] ?? 5.0),
+        };
+        $maxNodes = match ($mode) {
+            'deep' => (int) ($opts['max_nodes'] ?? 15000),
+            'standard' => (int) ($opts['max_nodes'] ?? 5000),
+            default => (int) ($opts['max_nodes'] ?? 800),
+        };
         $t0 = microtime(true);
 
         $expectedRootNames = [
@@ -70,6 +84,7 @@ class ProjectDocumentationStatsService
             'error' => null,
             'warning' => null,
             'root_mode' => null,
+            'mode' => $mode,
             'deep' => $deep,
             'truncated' => false,
             'nodes_scanned' => 0,
@@ -180,32 +195,35 @@ class ProjectDocumentationStatsService
                 ];
             }
 
-            // Always provide a bounded "non-empty folder list" per root (helps auditing where docs actually are).
-            // This avoids deep recursive counting but still shows all folders that contain docs or subfolders.
-            $rootCount = max(1, count($roots));
-            $perRootSeconds = max(3.0, $maxSeconds / $rootCount);
-            foreach ($roots as $dir) {
-                if (!isset($out['top_level'][basename($dir)])) continue;
-                // Give each root a fair share of time so we don't only fill the first root folder.
-                $rootStart = microtime(true);
-                $localTrunc = false;
-                $list = $this->collectNonEmptyFoldersBudget($disk, $dir, $rootStart, $perRootSeconds, $maxNodes, $out, $localTrunc);
-                $out['top_level'][basename($dir)]['non_empty_folders'] = $list;
-                $out['top_level'][basename($dir)]['non_empty_truncated'] = $localTrunc;
+            if ($withAudit) {
+                $rootCount = max(1, count($roots));
+                $perRootSeconds = max(2.0, $maxSeconds / $rootCount);
+                foreach ($roots as $dir) {
+                    if (! isset($out['top_level'][basename($dir)])) {
+                        continue;
+                    }
+                    if ((microtime(true) - $t0) > $maxSeconds) {
+                        $out['truncated'] = true;
+                        break;
+                    }
+                    $rootStart = microtime(true);
+                    $localTrunc = false;
+                    $list = $this->collectNonEmptyFoldersBudget($disk, $dir, $rootStart, $perRootSeconds, $maxNodes, $out, $localTrunc);
+                    $out['top_level'][basename($dir)]['non_empty_folders'] = $list;
+                    $out['top_level'][basename($dir)]['non_empty_truncated'] = $localTrunc;
 
-                // Also collect empty leaf folders (no files, no subfolders) under this root
-                $rootStart2 = microtime(true);
-                $localTrunc2 = false;
-                $empties = $this->collectEmptyLeafFoldersBudget($disk, $dir, $rootStart2, $perRootSeconds, $maxNodes, $out, $localTrunc2);
-                $out['top_level'][basename($dir)]['empty_folders'] = $empties;
-                $out['top_level'][basename($dir)]['empty_truncated'] = $localTrunc2;
+                    $rootStart2 = microtime(true);
+                    $localTrunc2 = false;
+                    $empties = $this->collectEmptyLeafFoldersBudget($disk, $dir, $rootStart2, $perRootSeconds, $maxNodes, $out, $localTrunc2);
+                    $out['top_level'][basename($dir)]['empty_folders'] = $empties;
+                    $out['top_level'][basename($dir)]['empty_truncated'] = $localTrunc2;
 
-                // Sum direct files for scanned (non-empty) folders as an approximation of total uploaded files
-                $sumFiles = 0;
-                foreach ($list as $f) {
-                    $sumFiles += (int) ($f['files_direct'] ?? 0);
+                    $sumFiles = 0;
+                    foreach ($list as $f) {
+                        $sumFiles += (int) ($f['files_direct'] ?? 0);
+                    }
+                    $out['top_level'][basename($dir)]['files_direct_sum_scanned'] = $sumFiles;
                 }
-                $out['top_level'][basename($dir)]['files_direct_sum_scanned'] = $sumFiles;
             }
 
             if ($deep && ! $out['truncated']) {
@@ -229,8 +247,12 @@ class ProjectDocumentationStatsService
                 // Shallow totals: sum direct children only (fast).
                 $out['files_total'] = array_sum(array_map(fn ($v) => (int) ($v['files_direct'] ?? 0), $out['top_level']));
                 $out['folders_total'] = array_sum(array_map(fn ($v) => (int) ($v['folders_direct'] ?? 0), $out['top_level']));
-                if (! $deep) {
-                    $out['warning'] = ($out['warning'] ? ($out['warning'] . ' ') : '') . 'Prikazan je brzi (shallow) režim: broje se samo fajlovi/podfolderi prvog nivoa. Uključi deep=1 za rekurzivno brojanje.';
+                if ($mode === 'quick') {
+                    $out['warning'] = ($out['warning'] ? ($out['warning'] . ' ') : '') .
+                        'Brzi pregled (samo prvi nivo). Za listu svih foldera sa dokumentima koristi „Detaljna analiza”; za rekurzivne ukupne brojeve Shift+klik (deep).';
+                } elseif ($mode === 'standard') {
+                    $out['warning'] = ($out['warning'] ? ($out['warning'] . ' ') : '') .
+                        'Detaljna analiza (ograničena pretraga stabla). Za puno rekurzivno brojanje uključi deep=1.';
                 }
             }
 

@@ -15,20 +15,31 @@ class ProjectDocumentationReportController extends Controller
     {
         abort_unless($request->user(), 403);
 
-        @set_time_limit(180);
+        @set_time_limit(90);
 
         try {
-            $deep = $request->boolean('deep');
-            $cacheKey = 'documentation-stats:' . $project->id . ':deep=' . ($deep ? '1' : '0');
-            $payload = Cache::remember($cacheKey, 120, function () use ($service, $project, $deep) {
-                // Keep a budget below nginx default timeouts.
+            $mode = 'quick';
+            if ($request->boolean('deep')) {
+                $mode = 'deep';
+            } elseif ($request->boolean('audit')) {
+                $mode = 'standard';
+            }
+
+            $cacheKey = 'documentation-stats:' . $project->id . ':mode=' . $mode;
+            $cacheTtl = match ($mode) {
+                'deep' => 3600,
+                'standard' => 1800,
+                default => 600,
+            };
+
+            $payload = Cache::remember($cacheKey, $cacheTtl, function () use ($service, $project, $mode) {
                 return $service->build($project, [
-                    'deep' => $deep,
-                    'max_seconds' => $deep ? 18.0 : 6.0,
-                    'max_nodes' => $deep ? 20000 : 4000,
+                    'mode' => $mode,
+                    'deep' => $mode === 'deep',
                 ]);
             });
-            return response()->json($payload);
+
+            return response()->json($payload)->header('Cache-Control', 'private, max-age=60');
         } catch (\Throwable $e) {
             $rid = bin2hex(random_bytes(6));
             Log::error('documentation-stats failed', [
