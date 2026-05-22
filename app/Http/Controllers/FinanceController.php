@@ -13,11 +13,45 @@ use Illuminate\Support\Str;
 
 class FinanceController extends Controller
 {
+    /**
+     * A. POSLOVNI PRIHODI — zbir po periodu (eksplicitna konta, bez duplog brojanja podkonta).
+     */
+    private function bilansUspehaPoslovniPrihodiExpr(): string
+    {
+        return '60+600+602+604+601+603+605+61+610+612+614+611+613+615+62+630+631+64+65+68';
+    }
+
+    /**
+     * B. POSLOVNI RASHODI — zbir po periodu (52 = ostalo na klasi 52, 520/521 podkonta).
+     */
+    private function bilansUspehaPoslovniRashodiExpr(): string
+    {
+        return '50+51+52+520+521+540+58+53+54+55';
+    }
+
+    private function bilansUspehaFinansijskiPrihodiExpr(): string
+    {
+        return '660+661+662+663+664+665+669';
+    }
+
+    /**
+     * Đ. Finansijski rashodi — zbir po periodu.
+     */
+    private function bilansUspehaFinansijskiRashodiExpr(): string
+    {
+        return '560+561+562+563+564+565+569';
+    }
+
     private function bilansUspehaStructure(): array
     {
+        $poslovniPrihodi = $this->bilansUspehaPoslovniPrihodiExpr();
+        $poslovniRashodi = $this->bilansUspehaPoslovniRashodiExpr();
+        $finPrihodi = $this->bilansUspehaFinansijskiPrihodiExpr();
+        $finRashodi = $this->bilansUspehaFinansijskiRashodiExpr();
+
         // Order matters; this mirrors the user-provided statement layout.
         return [
-            ['group' => '60+61+62+630+64+65+68', 'pos' => 'A. POSLOVNI PRIHODI', 'type' => 'section', 'kind' => 'prihod'],
+            ['group' => $poslovniPrihodi, 'pos' => 'A. POSLOVNI PRIHODI', 'type' => 'section', 'kind' => 'prihod'],
             ['group' => '60', 'pos' => 'I. Prihodi od prodaje robe', 'kind' => 'prihod'],
             ['group' => '600,602,604', 'pos' => '1. Domaće tržište', 'kind' => 'prihod'],
             ['group' => '601,603,605', 'pos' => '2. Inostrano tržište', 'kind' => 'prihod'],
@@ -30,7 +64,7 @@ class FinanceController extends Controller
             ['group' => '64,65', 'pos' => 'VI. Ostali poslovni prihodi', 'kind' => 'prihod'],
             ['group' => '68', 'pos' => 'VII. Usklađivanje vrednosti imovine', 'kind' => 'prihod'],
 
-            ['group' => '50+51+52+540+58+53+54+55', 'pos' => 'B. POSLOVNI RASHODI', 'type' => 'section', 'kind' => 'rashod'],
+            ['group' => $poslovniRashodi, 'pos' => 'B. POSLOVNI RASHODI', 'type' => 'section', 'kind' => 'rashod'],
             ['group' => '50', 'pos' => 'I. Nabavna vrednost prodate robe', 'kind' => 'rashod'],
             ['group' => '51', 'pos' => 'II. Troškovi materijala', 'kind' => 'rashod'],
             ['group' => '52', 'pos' => 'III. Troškovi zarada', 'kind' => 'rashod'],
@@ -43,37 +77,37 @@ class FinanceController extends Controller
             ['group' => '54', 'pos' => 'VII. Rezervisanja', 'kind' => 'rashod'],
             ['group' => '55', 'pos' => 'VIII. Nematerijalni troškovi', 'kind' => 'rashod'],
 
-            ['group' => '(60+61+62+630+64+65+68)-(50+51+52+540+58+53+54+55)', 'pos' => 'V. Poslovni dobitak', 'type' => 'calc', 'kind' => 'calc'],
+            ['group' => '(' . $poslovniPrihodi . ')-(' . $poslovniRashodi . ')', 'pos' => 'V. Poslovni dobitak', 'type' => 'calc', 'kind' => 'calc'],
 
-            ['group' => '660+661+662+663+664+665+669', 'pos' => 'D. Finansijski prihodi', 'type' => 'section', 'kind' => 'prihod'],
+            ['group' => $finPrihodi, 'pos' => 'D. Finansijski prihodi', 'type' => 'section', 'kind' => 'prihod'],
             ['group' => '660,661', 'pos' => 'I. Povezana lica', 'kind' => 'prihod'],
             ['group' => '662', 'pos' => 'II. Kamate', 'kind' => 'prihod'],
             ['group' => '663,664', 'pos' => 'III. Kursne razlike (pozitivne)', 'kind' => 'prihod'],
             ['group' => '665,669', 'pos' => 'IV. Ostali finansijski prihodi', 'kind' => 'prihod'],
 
-            ['group' => '560+561+562+563+564+569', 'pos' => 'Đ. Finansijski rashodi', 'type' => 'section', 'kind' => 'rashod'],
+            ['group' => $finRashodi, 'pos' => 'Đ. Finansijski rashodi', 'type' => 'section', 'kind' => 'rashod'],
             ['group' => '560,561', 'pos' => 'I. Povezana lica', 'kind' => 'rashod'],
             ['group' => '562', 'pos' => 'II. Kamate', 'kind' => 'rashod'],
             ['group' => '563,564', 'pos' => 'III. Kursne razlike (negativne)', 'kind' => 'rashod'],
             ['group' => '565,569', 'pos' => 'IV. Ostali finansijski rashodi', 'kind' => 'rashod'],
 
-            ['group' => '(660+661+662+663+664+665+669)-(560+561+562+563+564+569)', 'pos' => 'E. Dobitak iz finansiranja', 'type' => 'calc', 'kind' => 'calc'],
+            ['group' => '(' . $finPrihodi . ')-(' . $finRashodi . ')', 'pos' => 'E. Dobitak iz finansiranja', 'type' => 'calc', 'kind' => 'calc'],
 
             ['group' => '683,685,686', 'pos' => 'Z. Prihodi od usklađivanja finansijske imovine', 'kind' => 'prihod'],
             ['group' => '583,585,586', 'pos' => 'I. Rashodi od usklađivanja finansijske imovine', 'kind' => 'rashod'],
             ['group' => '67', 'pos' => 'J. Ostali prihodi', 'kind' => 'prihod'],
             ['group' => '57', 'pos' => 'K. Ostali rashodi', 'kind' => 'rashod'],
 
-            ['group' => '67+(660+661+662+663+664+665+669)+(60+61+62+630+64+65+68)', 'pos' => 'L. Ukupni prihodi', 'type' => 'calc', 'kind' => 'prihod'],
-            ['group' => '57+(560+561+562+563+564+569)+(50+51+52+540+58+53+54+55)', 'pos' => 'Lj. Ukupni rashodi', 'type' => 'calc', 'kind' => 'rashod'],
-            ['group' => '(67+(660+661+662+663+664+665+669)+(60+61+62+630+64+65+68))-(57+(560+561+562+563+564+569)+(50+51+52+540+58+53+54+55))', 'pos' => 'M. Dobitak pre oporezivanja', 'type' => 'calc', 'kind' => 'calc'],
+            ['group' => '67+(' . $finPrihodi . ')+(' . $poslovniPrihodi . ')', 'pos' => 'L. Ukupni prihodi', 'type' => 'calc', 'kind' => 'prihod'],
+            ['group' => '57+(' . $finRashodi . ')+(' . $poslovniRashodi . ')', 'pos' => 'Lj. Ukupni rashodi', 'type' => 'calc', 'kind' => 'rashod'],
+            ['group' => '(67+(' . $finPrihodi . ')+(' . $poslovniPrihodi . '))-(57+(' . $finRashodi . ')+(' . $poslovniRashodi . '))', 'pos' => 'M. Dobitak pre oporezivanja', 'type' => 'calc', 'kind' => 'calc'],
 
             ['group' => '721', 'pos' => 'I. Poreski rashod perioda', 'kind' => 'rashod'],
             ['group' => '722 dug', 'pos' => 'II. Odloženi poreski rashodi', 'kind' => 'rashod'],
             ['group' => '722 pot', 'pos' => 'III. Odloženi poreski prihodi', 'kind' => 'prihod'],
             ['group' => '723', 'pos' => 'T. Lična primanja poslodavca', 'kind' => 'rashod'],
 
-            ['group' => '(67+(660+661+662+663+664+665+669)+(60+61+62+630+64+65+68))-(57+(560+561+562+563+564+569)+(50+51+52+540+58+53+54+55))-721-722dug+722pot-723', 'pos' => 'Ć. Neto dobitak', 'type' => 'calc', 'kind' => 'calc'],
+            ['group' => '(67+(' . $finPrihodi . ')+(' . $poslovniPrihodi . '))-(57+(' . $finRashodi . ')+(' . $poslovniRashodi . '))-721-722dug+722pot-723', 'pos' => 'Ć. Neto dobitak', 'type' => 'calc', 'kind' => 'calc'],
             ['group' => '', 'pos' => 'U. Neto gubitak', 'type' => 'calc', 'kind' => 'calc'],
         ];
     }
@@ -244,9 +278,9 @@ class FinanceController extends Controller
             $potMap[$p] = (float) ($potBy[$p][$year] ?? 0);
         }
 
-        // 52 ostalo = 52 - (520 + 521)
-        $dugMap['52_ostalo'] = ($dugMap['52'] ?? 0) - (($dugMap['520'] ?? 0) + ($dugMap['521'] ?? 0));
-        $potMap['52_ostalo'] = ($potMap['52'] ?? 0) - (($potMap['520'] ?? 0) + ($potMap['521'] ?? 0));
+        // Posle longest-prefix dodele, 52 = samo ostalo (konta 52* koja nisu 520/521).
+        $dugMap['52_ostalo'] = (float) ($dugMap['52'] ?? 0);
+        $potMap['52_ostalo'] = (float) ($potMap['52'] ?? 0);
 
         // 722 dug / pot split (positive components)
         $dugMap['722_dug'] = (float) ($dugBy['722'][$year] ?? 0);
@@ -695,16 +729,25 @@ class FinanceController extends Controller
 
         foreach ($kontoAggRows as $r) {
             $broj = (string) ($r->konto_broj ?? '');
-            if ($broj === '') continue;
+            if ($broj === '') {
+                continue;
+            }
+            // Svako konto ide samo u najduži poklapajući prefiks (60 i 600 se ne sabiraju duplo).
+            $matchedPrefix = null;
             foreach ($basePrefixes as $p) {
                 if ($p !== '' && Str::startsWith($broj, $p)) {
-                    foreach ($years as $y) {
-                        $k1 = 'duguje_' . $y;
-                        $k2 = 'potrazuje_' . $y;
-                        $dugBy[$p][$y] += (float) ($r->$k1 ?? 0);
-                        $potBy[$p][$y] += (float) ($r->$k2 ?? 0);
-                    }
+                    $matchedPrefix = $p;
+                    break;
                 }
+            }
+            if ($matchedPrefix === null) {
+                continue;
+            }
+            foreach ($years as $y) {
+                $k1 = 'duguje_' . $y;
+                $k2 = 'potrazuje_' . $y;
+                $dugBy[$matchedPrefix][$y] += (float) ($r->$k1 ?? 0);
+                $potBy[$matchedPrefix][$y] += (float) ($r->$k2 ?? 0);
             }
         }
 
