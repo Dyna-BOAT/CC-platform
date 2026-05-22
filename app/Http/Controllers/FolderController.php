@@ -5,11 +5,20 @@ namespace App\Http\Controllers;
 use App\Models\ProjectFolder;
 use App\Models\FolderRole;
 use App\Support\ProjectFolderCache;
+use App\Support\UserRoleAccess;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 
 class FolderController extends Controller
 {
+    public function __construct()
+    {
+        $this->middleware(function ($request, $next) {
+            abort_unless(UserRoleAccess::canManageFolderPermissions($request->user()), 403);
+
+            return $next($request);
+        });
+    }
+
     // Store role assignment for a specific folder path (global for all projects)
     public function assignRoleStoreGlobal(Request $request)
     {
@@ -76,8 +85,6 @@ class FolderController extends Controller
 
     public function refreshProjectFolderCache(Request $request)
     {
-        abort_unless(Auth::user()?->hasRole(['superadmin', 'admin']), 403);
-
         $version = ProjectFolderCache::bump();
 
         return back()->with('success', 'Keš foldera na projektima je osvežen (verzija ' . $version . ').');

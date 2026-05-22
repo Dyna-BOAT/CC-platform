@@ -6,10 +6,20 @@ use App\Models\Project;
 use App\Models\StructureFolder;
 use App\Support\FolderAccessOverview;
 use App\Support\FolderConfigAccessResolver;
+use App\Support\UserRoleAccess;
 use Illuminate\Http\Request;
 
 class PanelDocumentController extends Controller
 {
+    public function __construct()
+    {
+        $this->middleware(function ($request, $next) {
+            abort_unless(UserRoleAccess::canManageFolderPermissions($request->user()), 403);
+
+            return $next($request);
+        });
+    }
+
     // Show global folder structure with roles (same for all projects)
     public function showFolders(Request $request)
     {

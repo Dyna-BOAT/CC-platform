@@ -34,4 +34,15 @@ class UserRoleAccess
     {
         return $user->hasRole('superadmin');
     }
+
+    /** Panel /panel/folders — dozvole pristupa folderima. */
+    public static function canManageFolderPermissions(?User $user): bool
+    {
+        if (!$user) {
+            return false;
+        }
+
+        return $user->hasRole(['superadmin', 'admin'])
+            || $user->hasAnyRole(self::DIRECTOR_ROLES);
+    }
 }

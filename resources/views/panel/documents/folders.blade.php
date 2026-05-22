@@ -35,7 +35,7 @@
                             <span class="text-sm text-gray-600">
                                 <i class="bi bi-info-circle"></i> Jedna struktura za sve projekte
                             </span>
-                            @if(auth()->user()?->hasRole(['superadmin', 'admin']))
+                            @if(\App\Support\UserRoleAccess::canManageFolderPermissions(auth()->user()))
                                 <form action="{{ route('panel.folders.refresh-cache') }}" method="POST" class="d-inline">
                                     @csrf
                                     <button type="submit" class="btn btn-sm btn-outline-secondary">
