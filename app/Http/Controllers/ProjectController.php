@@ -91,18 +91,23 @@ class ProjectController extends Controller
     private function canAccessProject(Project $project, $user): bool
     {
         if (!$user) return false;
-        $rolesWithFullAccess = [
+        if (TechnicalDirectorRoles::seesAllTendersAndProjects($user)) {
+            return true;
+        }
+        $rolesWithFullAccess = array_values(array_unique(array_merge([
             'admin', 'superadmin',
             'izvrsni direktor', 'tehnicki direktor', 'direktor',
-            'Direktor', 'Izvršni direktor', 'Tehnički direktor',
+            'Direktor', 'Izvršni direktor', 'Izvrsni direktor',
             'Istraživanje i razvoj', 'Istrazivanje i razvoj',
             'Rukovodilac projektnog biroa',
             'Rukovodilac službe nabavke',
             'Rukovodilac sluzbe nabavke',
             'Referent službe nabavke',
             'Referent sluzbe nabavke',
-        ];
-        if ($user->hasAnyRole($rolesWithFullAccess)) return true;
+        ], TechnicalDirectorRoles::NAMES)));
+        if ($user->hasAnyRole($rolesWithFullAccess)) {
+            return true;
+        }
 
         return $project->communicationPlan()
             ->where(function ($q) use ($user) {
@@ -280,13 +285,15 @@ class ProjectController extends Controller
             'Referent sluzbe nabavke',
         ], TechnicalDirectorRoles::NAMES)));
 
-        $forceMatrixOnly = $user && $user->hasAnyRole($restrictedToMatrixRoles) && ! $user->hasAnyRole(['admin', 'superadmin']);
-        if ($forceMatrixOnly || ($user && ! $user->hasAnyRole($rolesWithFullAccess))) {
-            // Proveravamo i user_id (za interne korisnike) i email (za eksterne)
-            $query->whereHas('communicationPlan', function ($q) use ($user) {
-                $q->where('user_id', $user->id)
-                  ->orWhere('email', $user->email);
-            });
+        // Tehnički direktor — svi projekti, bez matrice.
+        if (!TechnicalDirectorRoles::seesAllTendersAndProjects($user)) {
+            $forceMatrixOnly = $user && $user->hasAnyRole($restrictedToMatrixRoles) && ! $user->hasAnyRole(['admin', 'superadmin']);
+            if ($forceMatrixOnly || ($user && ! $user->hasAnyRole($rolesWithFullAccess))) {
+                $query->whereHas('communicationPlan', function ($q) use ($user) {
+                    $q->where('user_id', $user->id)
+                      ->orWhere('email', $user->email);
+                });
+            }
         }
 
         // Filter po statusu ako je prosleđen

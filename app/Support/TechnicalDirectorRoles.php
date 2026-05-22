@@ -20,4 +20,10 @@ class TechnicalDirectorRoles
     {
         return $user !== null && $user->hasAnyRole(self::NAMES);
     }
+
+    /** Vidi sve tendere i sve projekte (bez tima / sektora / matrice). */
+    public static function seesAllTendersAndProjects(?\App\Models\User $user): bool
+    {
+        return self::matches($user);
+    }
 }

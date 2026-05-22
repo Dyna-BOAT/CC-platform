@@ -127,6 +127,9 @@ class TenderController extends Controller
     {
         $u = auth()->user();
         if (!$u) return false;
+        if (TechnicalDirectorRoles::seesAllTendersAndProjects($u)) {
+            return true;
+        }
         if ($u->hasAnyRole($this->rolesIncludingTechnicalDirector([
             'admin', 'superadmin', 'Direktor', 'direktor', 'Izvrsni direktor', 'izvrsni direktor', 'Istraživanje i razvoj',
         ]))) {
@@ -266,6 +269,18 @@ class TenderController extends Controller
             abort(403, 'Morate biti prijavljeni.');
         }
         $query = Tender::query();
+
+        // Tehnički direktor — svi tenderi, bez filtera.
+        if (TechnicalDirectorRoles::seesAllTendersAndProjects($user)) {
+            if ($request->filled('statusFilter')) {
+                $query->where('status', $request->statusFilter);
+            }
+            $tenders = $query->orderBy('rok_za_predaju', 'desc')->with(['teamMembers', 'creator', 'tep0UpdatedBy'])->get();
+            $config = Tender::where('name', 'CONFIG')->first();
+            $statusFilter = $request->input('statusFilter', '');
+
+            return view('tenders.index', compact('tenders', 'config', 'statusFilter'));
+        }
 
         // Special restriction: tenders created by "Rukovodilac projektnog biroa" are visible
         // only to creator + tender team (admin/director bypass).
