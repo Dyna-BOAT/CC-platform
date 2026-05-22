@@ -205,8 +205,12 @@ class PlanPodugovaranjaController extends Controller
         return $candidates->first();
     }
 
-    private function firstOrCreateOdobrenaFileForPlan(PlanUgovaranja $plan, ?string $googleFileId, ?string $filename): ?PlanUgovaranjaFile
-    {
+    private function firstOrCreateOdobrenaFileForPlan(
+        PlanUgovaranja $plan,
+        ?string $googleFileId,
+        ?string $filename,
+        ?PonudaDokument $sourceDoc = null
+    ): ?PlanUgovaranjaFile {
         $googleFileId = $googleFileId ? trim($googleFileId) : null;
         $filename = $filename ? trim((string) $filename) : null;
 
@@ -224,11 +228,22 @@ class PlanPodugovaranjaController extends Controller
             }
         }
 
+        $ponuda = $sourceDoc?->ponuda;
+        $fileValue = (float) ($ponuda?->vrednost_radova ?? $plan->vrednost_radova ?? 0);
+        $fileCurrency = $ponuda?->valuta_placanja ?? $plan->valuta ?? null;
+        if (is_string($fileCurrency) && $fileCurrency !== '') {
+            $fileCurrency = strtoupper(trim($fileCurrency));
+        } else {
+            $fileCurrency = null;
+        }
+
         return PlanUgovaranjaFile::create([
             'plan_ugovaranja_id' => $plan->id,
             'type' => 'odobrena_ponuda',
             'filename' => $filename,
             'google_file_id' => $googleFileId,
+            'value' => $fileValue,
+            'currency' => $fileCurrency,
         ]);
     }
 
@@ -248,7 +263,8 @@ class PlanPodugovaranjaController extends Controller
         $this->firstOrCreateOdobrenaFileForPlan(
             $plan,
             $doc->google_file_id ?: null,
-            $doc->filename ?: ('Odobrena ponuda #' . $doc->id)
+            $doc->filename ?: ('Odobrena ponuda #' . $doc->id),
+            $doc
         );
 
         if (empty($plan->poslovni_partner_id) && !empty($doc->ponuda?->poslovni_partner_id)) {
@@ -946,6 +962,8 @@ class PlanPodugovaranjaController extends Controller
                         'type' => $type ?? 'ugovor',
                         'filename' => $path,
                         'google_file_id' => null,
+                        'value' => 0,
+                        'currency' => null,
                     ]);
 
                     // Cim je ugovor zakacen na stavku plana, status prelazi u "ugovoreno".
@@ -1106,6 +1124,8 @@ class PlanPodugovaranjaController extends Controller
                     'type' => 'ugovor',
                     'filename' => $path,
                     'google_file_id' => null,
+                    'value' => 0,
+                    'currency' => null,
                 ]);
                 // Veza ugovor -> fajl nije eksplicitna u šemi; backdate čuva postojeću logiku prikaza fajla za ovaj ugovor.
                 if ($ugovor->created_at) {
@@ -1938,6 +1958,8 @@ class PlanPodugovaranjaController extends Controller
             'type' => 'odobrena_ponuda',
             'filename' => $path,
             'google_file_id' => null,
+            'value' => (float) ($plan->vrednost_radova ?? 0),
+            'currency' => !empty($plan->valuta) ? strtoupper(trim((string) $plan->valuta)) : null,
         ]);
 
         $dinamikaIds = $request->input('dinamika_ids');
