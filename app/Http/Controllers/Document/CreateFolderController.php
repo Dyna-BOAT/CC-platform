@@ -12,6 +12,7 @@ use App\Models\StructureFolder;
 use Exception;
 use Google\Service\Drive\DriveFile;
 use Illuminate\Http\Request;
+use App\Support\ProjectFolderCache;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -54,8 +55,7 @@ class CreateFolderController extends Controller
             // Direktno kreiraj folder
             $disk->makeDirectory($fullPath);
 
-            $cacheKey = "project:{$project->id}:folder:" . ($currentPath ?: 'root');
-            Cache::forget($cacheKey);
+            ProjectFolderCache::forget($project->id, $currentPath);
 
             return back()->with('success', 'Folder "' . $folderName . '" je kreiran.');
             
@@ -102,8 +102,7 @@ class CreateFolderController extends Controller
             // Obriši folder
             $disk->deleteDirectory($fullPath);
 
-            $cacheKey = "project:{$project->id}:folder:" . ($currentPath ?: 'root');
-            Cache::forget($cacheKey);
+            ProjectFolderCache::forget($project->id, $currentPath);
 
             return back()->with('success', 'Folder "' . $folderName . '" je obrisan.');
             
@@ -231,7 +230,7 @@ class CreateFolderController extends Controller
             });
 
             // Clear cache for this project folder listing
-            Cache::forget("project:{$project->id}:folder:" . ($currentPath ?: 'root'));
+            ProjectFolderCache::forget($project->id, $currentPath);
 
             return back()->with('success', 'Folder uspešno preimenovan.');
         } catch (Exception $e) {

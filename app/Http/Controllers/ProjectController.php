@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\Log;
 use App\Models\ProjectLicnaKarta;
 use App\Models\Tender;
 use App\Models\ProjectMesecnoPracenje;
+use App\Support\ProjectFolderCache;
 use App\Models\PlanUgovaranja;
 use App\Models\DinamikaIzvodjenja;
 use App\Models\SituacijaUlazna;
@@ -927,11 +928,11 @@ class ProjectController extends Controller
         
         $dbFolders = $project->folders()->with(['roles', 'alarms', 'structureFolder'])->get();
         $currentPath = ''; // root
-        $cacheKey = "project:{$project->id}:folder:root";
+        $cacheKey = ProjectFolderCache::key($project->id);
 
         // dd($disk->directories());
         try {
-            $data = Cache::remember($cacheKey, 120, function () use ($disk, $dbFolders, $project, $currentPath) {
+            $data = Cache::remember($cacheKey, ProjectFolderCache::TTL_SECONDS, function () use ($disk, $dbFolders, $project, $currentPath) {
 
                 $files = collect($disk->files($currentPath, false) ?: []);
                 $directories = collect($disk->directories($currentPath, false) ?: []);
@@ -1002,8 +1003,7 @@ class ProjectController extends Controller
                     ];
                 })
                 ->filter(function ($folder) use ($project) {
-                    // Filtriraj foldere prema dozvolama korisnika
-                    return $this->canAccessFolder(Auth::user(), $folder['name'], $project);
+                    return $this->canAccessFolder(Auth::user(), $folder['path'] ?? $folder['name'], $project);
                 })
                 ->values()->toArray();
 
@@ -1061,6 +1061,11 @@ class ProjectController extends Controller
         $dbFolders = $project->folders()->with(['roles', 'alarms', 'structureFolder'])->get();
 
         $currentPath = trim($path, '/');
+
+        if ($currentPath !== '' && !$this->canAccessFolder(Auth::user(), $currentPath, $project)) {
+            abort(403, 'Nemate pristup ovom folderu.');
+        }
+
         // Ensure Google Drive mapping exists for this path (create if missing)
         try {
             $this->getOrCreateGoogleFolderId($project, $currentPath);
@@ -1068,10 +1073,10 @@ class ProjectController extends Controller
             Log::warning('Failed ensuring google folder id for path', ['project_id' => $project->id, 'path' => $currentPath, 'error' => $e->getMessage()]);
         }
 
-        $cacheKey = "project:{$project->id}:folder:" . ($currentPath ?: 'root');
+        $cacheKey = ProjectFolderCache::key($project->id, $currentPath);
 
         try {
-            $data = Cache::remember($cacheKey, 120, function () use ($disk, $dbFolders, $project, $currentPath) {
+            $data = Cache::remember($cacheKey, ProjectFolderCache::TTL_SECONDS, function () use ($disk, $dbFolders, $project, $currentPath) {
 
                 // Dohvati samo jedan nivo (ne rekurzivno)
                 $files = collect($disk->files($currentPath, false) ?: []);
@@ -1154,8 +1159,7 @@ class ProjectController extends Controller
                     ];
                 })
                 ->filter(function ($folder) use ($project) {
-                    // Filtriraj foldere prema dozvolama korisnika
-                    return $this->canAccessFolder(Auth::user(), $folder['name'], $project);
+                    return $this->canAccessFolder(Auth::user(), $folder['path'] ?? $folder['name'], $project);
                 })
                 ->values()->toArray();
                 return [
@@ -1266,102 +1270,116 @@ class ProjectController extends Controller
     }
 
     /**
-     * Provjeri da li korisnik može pristupiti folderu na osnovu uloga i pravila pristupa
-     * 
-     * Prvo provjerava folder_roles tabelu (bazu) - specifične dodijele po projektu
-     * Ako ne nađe u bazi, koristi access_rules iz config-a kao backup
-     * Superadmin i admin imaju pristup svemu
+     * Provjera pristupa folderu (puna putanja iz /panel/folders i diska projekta).
+     *
+     * 1. folder_roles (globalno) — putanja iz panela + nasleđivanje od roditelja
+     * 2. config/access-rules.php — rezerva ako nema zapisa u bazi
      */
-    private function canAccessFolder($user, $folderName, Project $project = null)
+    private function canAccessFolder($user, string $folderPath, Project $project = null): bool
     {
-        // Ako korisnik nema ulogu, nema pristupa
         if (!$user) {
             return false;
         }
 
-        // Superadmin, admin i rukovodioci imaju pristup svemu
+        $folderPath = trim($folderPath, '/');
+        if ($folderPath === '') {
+            return true;
+        }
+
         if ($user->hasRole(['superadmin', 'admin', 'Koordinator projekta', 'Direktor', 'Izvršni direktor', 'Operativni direktor', 'Menadžer gradilišne dokumentacije'])) {
             return true;
         }
 
-        // 1. PRVO - Provjeri folder_roles tabelu (bazu podataka)
-        // Folder dozvole su globalne (iste za sve projekte)
         $userRoleIds = $user->roles()->pluck('roles.id')->toArray();
         $userRoleNames = $user->roles()->pluck('name')->toArray();
-        
-        // Provjeri da li je neki od korisnikovih uloga dodijeljen ovom folderu u bazi
-        $folderRoleInDb = FolderRole::where('path', $folderName)
-            ->whereIn('role_id', $userRoleIds)
-            ->exists();
+        $pathKeys = $this->folderPathLookupKeys($folderPath);
 
-        if ($folderRoleInDb) {
+        if ($this->folderRoleGrantedInDatabase($pathKeys, $userRoleIds, $userRoleNames)) {
             return true;
         }
 
-        // Provjeri da li je grupa rola dodeljena ovom folderu
-        $folderRoleGroups = FolderRole::where('path', $folderName)
-            ->whereNotNull('role_group')
-            ->pluck('role_group');
+        return $this->folderAllowedByAccessRules($folderPath, $user);
+    }
 
-        foreach ($folderRoleGroups as $roleGroup) {
-            // Get role group definition from config
-            $accessRules = config('access-rules.access_rules', []);
-            
-            if (isset($accessRules[$roleGroup])) {
-                $ruleRoles = $accessRules[$roleGroup]['roles'];
-                
-                foreach ($ruleRoles as $requiredRole) {
-                    // Ako uloga završava sa *, to je prefix match
-                    if (substr($requiredRole, -1) === '*') {
-                        $rolePrefix = substr($requiredRole, 0, -1);
-                        foreach ($userRoleNames as $userRole) {
-                            if (strpos($userRole, $rolePrefix) === 0) {
-                                return true;
-                            }
-                        }
-                    } else {
-                        // Egzaktno poklapanje
-                        if (in_array($requiredRole, $userRoleNames)) {
-                            return true;
-                        }
-                    }
-                }
+    /** Putanje za uparivanje sa folder_roles (panel čuva punu putanju). */
+    private function folderPathLookupKeys(string $folderPath): array
+    {
+        $folderPath = trim($folderPath, '/');
+        $keys = [$folderPath, basename($folderPath)];
+        $prefix = '';
+        foreach (explode('/', $folderPath) as $segment) {
+            $prefix = $prefix === '' ? $segment : $prefix . '/' . $segment;
+            $keys[] = $prefix;
+        }
+
+        return array_values(array_unique($keys));
+    }
+
+    private function folderRoleGrantedInDatabase(array $pathKeys, array $userRoleIds, array $userRoleNames): bool
+    {
+        if ($userRoleIds !== []) {
+            $hasRole = FolderRole::query()
+                ->whereIn('path', $pathKeys)
+                ->whereIn('role_id', $userRoleIds)
+                ->exists();
+            if ($hasRole) {
+                return true;
             }
         }
 
-        // 2. DRUGO - Ako nije u bazi, koristi config/access-rules.php kao backup
+        $folderRoleGroups = FolderRole::query()
+            ->whereIn('path', $pathKeys)
+            ->whereNotNull('role_group')
+            ->pluck('role_group')
+            ->unique();
+
         $accessRules = config('access-rules.access_rules', []);
 
-        foreach ($accessRules as $ruleName => $rule) {
-            $userHasRequiredRole = false;
+        foreach ($folderRoleGroups as $roleGroup) {
+            if (!isset($accessRules[$roleGroup])) {
+                continue;
+            }
+            if ($this->userMatchesRuleRoles($accessRules[$roleGroup]['roles'], $userRoleNames)) {
+                return true;
+            }
+        }
 
-            // Provjeri da li korisnik ima jednu od traženih uloga
-            foreach ($rule['roles'] as $requiredRole) {
-                // Ako uloga završava sa *, to je prefix match
-                if (substr($requiredRole, -1) === '*') {
-                    $rolePrefix = substr($requiredRole, 0, -1);
-                    foreach ($user->roles as $userRole) {
-                        if (strpos($userRole->name, $rolePrefix) === 0) {
-                            $userHasRequiredRole = true;
-                            break;
-                        }
-                    }
-                } else {
-                    // Egzaktno poklapanje
-                    if ($user->hasRole($requiredRole)) {
-                        $userHasRequiredRole = true;
-                        break;
+        return false;
+    }
+
+    private function userMatchesRuleRoles(array $requiredRoles, array $userRoleNames): bool
+    {
+        foreach ($requiredRoles as $requiredRole) {
+            if (str_ends_with($requiredRole, '*')) {
+                $rolePrefix = substr($requiredRole, 0, -1);
+                foreach ($userRoleNames as $userRole) {
+                    if (str_starts_with($userRole, $rolePrefix)) {
+                        return true;
                     }
                 }
+            } elseif (in_array($requiredRole, $userRoleNames, true)) {
+                return true;
+            }
+        }
 
-                if ($userHasRequiredRole) {
-                    break;
-                }
+        return false;
+    }
+
+    private function folderAllowedByAccessRules(string $folderPath, $user): bool
+    {
+        $folderPath = trim($folderPath, '/');
+        $basename = basename($folderPath);
+
+        foreach (config('access-rules.access_rules', []) as $rule) {
+            if (!$this->userMatchesRuleRoles($rule['roles'], $user->roles()->pluck('name')->toArray())) {
+                continue;
             }
 
-            // Ako korisnik ima potrebnu ulogu, provjeri da li je folder u dozvoljenim folderima
-            if ($userHasRequiredRole) {
-                if (in_array($folderName, $rule['folders'])) {
+            foreach ($rule['folders'] as $allowed) {
+                $allowed = trim((string) $allowed, '/');
+                if ($allowed === $folderPath
+                    || $allowed === $basename
+                    || str_ends_with($folderPath, '/' . $allowed)) {
                     return true;
                 }
             }

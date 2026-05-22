@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\ProjectFolder;
 use App\Models\FolderRole;
+use App\Support\ProjectFolderCache;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 class FolderController extends Controller
 {
@@ -41,6 +43,7 @@ class FolderController extends Controller
                 'project_id' => 0, // Global (0 means all projects)
                 'folder_id' => '0', // String '0' for global rules
             ]);
+            ProjectFolderCache::bump();
         }
 
         return back()->with('success', $request->role_group ? 'Grupa rola je dodeljena folderu.' : 'Rola je dodeljena folderu.');
@@ -63,9 +66,21 @@ class FolderController extends Controller
             $query->where('role_id', $request->role_id);
         }
         
-        $query->delete();
+        if ($query->exists()) {
+            $query->delete();
+            ProjectFolderCache::bump();
+        }
 
         return back()->with('success', 'Rola je uklonjena.');
+    }
+
+    public function refreshProjectFolderCache(Request $request)
+    {
+        abort_unless(Auth::user()?->hasRole(['superadmin', 'admin']), 403);
+
+        $version = ProjectFolderCache::bump();
+
+        return back()->with('success', 'Keš foldera na projektima je osvežen (verzija ' . $version . ').');
     }
 
     // Legacy method for project-specific folders

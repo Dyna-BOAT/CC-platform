@@ -36,7 +36,7 @@ class DriveFileController extends Controller
             FileModel::where('google_file_id', $fileId)->update(['name' => $newName]);
 
             $folderPath = request()->input('current_path_folder', '');
-        \Illuminate\Support\Facades\Cache::forget("project:{$project->id}:folder:" . ($folderPath ?: 'root'));
+        \App\Support\ProjectFolderCache::forget($project->id, $folderPath ?: null);
 
             return redirect()->back()->with('success', 'Dokument uspešno preimenovan.');
         } catch (\Exception $e) {

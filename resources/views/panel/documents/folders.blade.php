@@ -5,7 +5,9 @@
             {{ __('Dozvole pristupa folderama') }}
         </h2>
         <p class="text-sm text-gray-600 mt-1">
-            Globalne dozvole - primjenjuju se na sve projekte
+            Globalne dozvole — primenjuju se na sve projekte. Putanja mora biti ista kao na disku
+            (npr. <code class="text-xs">1.0 Administracija/1.04 Ugovori/Investitor</code>).
+            Dodela na roditeljskom folderu važi i za sve podfoldere.
         </p>
     </x-slot>
 
@@ -16,15 +18,30 @@
                     <span class="block sm:inline">{{ session('success') }}</span>
                 </div>
             @endif
+            @if(session('error'))
+                <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative mb-4" role="alert">
+                    <span class="block sm:inline">{{ session('error') }}</span>
+                </div>
+            @endif
 
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
                 <div class="p-6 text-gray-900">
-                    <div class="mb-4 flex justify-between items-center">
-                        <h3 class="text-lg font-bold">
+                    <div class="mb-4 flex flex-wrap justify-between items-center gap-3">
+                        <h3 class="text-lg font-bold mb-0">
                             <i class="bi bi-folder-fill"></i> Struktura foldera ({{ count($folderPaths) }})
                         </h3>
-                        <div class="text-sm text-gray-600">
-                            <i class="bi bi-info-circle"></i> Jedna struktura za sve projekte
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <span class="text-sm text-gray-600">
+                                <i class="bi bi-info-circle"></i> Jedna struktura za sve projekte
+                            </span>
+                            @if(auth()->user()?->hasRole(['superadmin', 'admin']))
+                                <form action="{{ route('panel.folders.refresh-cache') }}" method="POST" class="d-inline">
+                                    @csrf
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary">
+                                        <i class="bi bi-arrow-clockwise"></i> Osveži keš foldera
+                                    </button>
+                                </form>
+                            @endif
                         </div>
                     </div>
 

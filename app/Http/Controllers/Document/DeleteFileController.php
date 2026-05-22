@@ -12,6 +12,7 @@ use App\Models\PlanUgovaranjaFile;
 use App\Models\AnalizaFile;
 use App\Models\UgovorInvestitor;
 use App\Models\Project;
+use App\Support\ProjectFolderCache;
 use Google\Exception as GoogleException;
 use Google\Service\Exception;
 use Illuminate\Http\Request;
@@ -42,8 +43,7 @@ class DeleteFileController extends Controller
             // For UgovorInvestitor keep the record but null the reference
             UgovorInvestitor::where('ugovor_dokument_google_file_id', $request->file_id)
                 ->update(['ugovor_dokument_google_file_id' => null]);
-            $cacheKey = "project:{$project->id}:folder:" . ($currentPath ?: 'root');
-            Cache::forget($cacheKey);
+            ProjectFolderCache::forget($project->id, $currentPath);
             if ($request->wantsJson() || $request->ajax()) {
                 return response()->json(['success' => true, 'message' => 'Fajl je obrisan i keš osvežen.']);
             }

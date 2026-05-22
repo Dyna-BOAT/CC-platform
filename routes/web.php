@@ -475,6 +475,9 @@ Route::middleware('auth')->group(function () {
     Route::delete('/folders/remove-role', [FolderController::class, 'removeRoleGlobal'])
         ->name('folders.removeRoleGlobal');
 
+    Route::post('/panel/folders/refresh-cache', [FolderController::class, 'refreshProjectFolderCache'])
+        ->name('panel.folders.refresh-cache');
+
     Route::post('/folders/{folder}/assign-role', [FolderController::class, 'assignRoleStore'])->name('folders.assignRoleStore');
 
     Route::get('/projects/{project}/folder/{path?}', [ProjectController::class, 'folder'])

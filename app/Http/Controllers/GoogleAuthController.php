@@ -321,7 +321,7 @@ class GoogleAuthController extends Controller
         $storeFile->project_fodler_id = $projectFolder->id;
         $storeFile->save();
 
-        Cache::forget("project:{$project->id}:folder:" . ($currentPath ?: 'root'));
+        \App\Support\ProjectFolderCache::forget($project->id, $currentPath ?: null);
 
         return [
             'id' => $file->id,
