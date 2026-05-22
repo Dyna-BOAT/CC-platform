@@ -48,7 +48,17 @@
                                             $vr = optional($ps->vrstaRadova)->naziv ?? optional($ps->vrstaRadova)->sifra ?? '';
                                             $po = optional($ps->pozicijaRadova)->naziv ?? optional($ps->pozicijaRadova)->sifra ?? '';
                                             $kategorije = array_filter([$gr, $vr, $po]);
-                                            $partnerName = (string) (optional($ps->poslovniPartner)->naziv ?? $ps->kooperant ?? '');
+                                            $listaOdobrena = $ps->odobrenaListaPonuda;
+                                            $partnerName = (string) ($ps->kooperant
+                                                ?? optional($listaOdobrena?->poslovniPartner)->naziv
+                                                ?? $listaOdobrena?->naziv_ponudjaca
+                                                ?? optional($ps->odobrenaPonuda?->ponuda?->poslovniPartner)->naziv
+                                                ?? $ps->odobrenaPonuda?->ponuda?->naziv_ponudjaca
+                                                ?? optional($ps->poslovniPartner)->naziv
+                                                ?? '');
+                                            $partnerId = $ps->poslovni_partner_id
+                                                ?? $listaOdobrena?->poslovni_partner_id
+                                                ?? $ps->odobrenaPonuda?->ponuda?->poslovni_partner_id;
                                             $sifra = (string) ($ps->sifra_ugovaranja ?? $ps->id);
                                             $searchBlob = strtolower(trim($sifra . ' ' . implode(' ', $kategorije) . ' ' . $partnerName));
                                         @endphp
@@ -88,6 +98,17 @@
                                             $vr = optional($ps->vrstaRadova)->naziv ?? optional($ps->vrstaRadova)->sifra ?? '';
                                             $po = optional($ps->pozicijaRadova)->naziv ?? optional($ps->pozicijaRadova)->sifra ?? '';
                                             $kategorije = array_filter([$gr, $vr, $po]);
+                                            $listaOdobrena = $ps->odobrenaListaPonuda;
+                                            $partnerName = (string) ($ps->kooperant
+                                                ?? optional($listaOdobrena?->poslovniPartner)->naziv
+                                                ?? $listaOdobrena?->naziv_ponudjaca
+                                                ?? optional($ps->odobrenaPonuda?->ponuda?->poslovniPartner)->naziv
+                                                ?? $ps->odobrenaPonuda?->ponuda?->naziv_ponudjaca
+                                                ?? optional($ps->poslovniPartner)->naziv
+                                                ?? '');
+                                            $partnerId = $ps->poslovni_partner_id
+                                                ?? $listaOdobrena?->poslovni_partner_id
+                                                ?? $ps->odobrenaPonuda?->ponuda?->poslovni_partner_id;
                                         @endphp
                                         <option
                                             value="{{ $ps->id }}"
@@ -97,10 +118,10 @@
                                             data-kraj="{{ $ps->kraj_ir ? \Carbon\Carbon::parse($ps->kraj_ir)->format('Y-m-d') : '' }}"
                                             data-uslovi="{{ e((string) ($ps->dinamika_placanja ?? '')) }}"
                                             data-napomene="{{ e((string) ($ps->napomene ?? '')) }}"
-                                            data-partner-id="{{ $ps->poslovni_partner_id ?? '' }}"
-                                            data-partner-name="{{ e((string) (optional($ps->poslovniPartner)->naziv ?? $ps->kooperant ?? '')) }}"
+                                            data-partner-id="{{ $partnerId ?? '' }}"
+                                            data-partner-name="{{ e($partnerName) }}"
                                         >
-                                            {{ $ps->sifra_ugovaranja ?? $ps->id }} — {{ implode(' / ', $kategorije) ?: 'Plan #' . $ps->id }}
+                                            {{ $ps->sifra_ugovaranja ?? $ps->id }} — {{ implode(' / ', $kategorije) ?: 'Plan #' . $ps->id }}@if($partnerName !== '') — {{ $partnerName }}@endif
                                         </option>
                                     @endforeach
                                 @endisset
@@ -520,6 +541,17 @@
                                             $vr = optional($ps->vrstaRadova)->naziv ?? optional($ps->vrstaRadova)->sifra ?? '';
                                             $po = optional($ps->pozicijaRadova)->naziv ?? optional($ps->pozicijaRadova)->sifra ?? '';
                                             $kategorije = array_filter([$gr, $vr, $po]);
+                                            $listaOdobrena = $ps->odobrenaListaPonuda;
+                                            $partnerName = (string) ($ps->kooperant
+                                                ?? optional($listaOdobrena?->poslovniPartner)->naziv
+                                                ?? $listaOdobrena?->naziv_ponudjaca
+                                                ?? optional($ps->odobrenaPonuda?->ponuda?->poslovniPartner)->naziv
+                                                ?? $ps->odobrenaPonuda?->ponuda?->naziv_ponudjaca
+                                                ?? optional($ps->poslovniPartner)->naziv
+                                                ?? '');
+                                            $partnerId = $ps->poslovni_partner_id
+                                                ?? $listaOdobrena?->poslovni_partner_id
+                                                ?? $ps->odobrenaPonuda?->ponuda?->poslovni_partner_id;
                                         @endphp
                                         <option
                                             value="{{ $ps->id }}"
@@ -529,10 +561,10 @@
                                             data-kraj="{{ $ps->kraj_ir ? \Carbon\Carbon::parse($ps->kraj_ir)->format('Y-m-d') : '' }}"
                                             data-uslovi="{{ e((string) ($ps->dinamika_placanja ?? '')) }}"
                                             data-napomene="{{ e((string) ($ps->napomene ?? '')) }}"
-                                            data-partner-id="{{ $ps->poslovni_partner_id ?? '' }}"
-                                            data-partner-name="{{ e((string) (optional($ps->poslovniPartner)->naziv ?? $ps->kooperant ?? '')) }}"
+                                            data-partner-id="{{ $partnerId ?? '' }}"
+                                            data-partner-name="{{ e($partnerName) }}"
                                         >
-                                            {{ $ps->sifra_ugovaranja ?? $ps->id }} — {{ implode(' / ', $kategorije) ?: 'Plan #' . $ps->id }}
+                                            {{ $ps->sifra_ugovaranja ?? $ps->id }} — {{ implode(' / ', $kategorije) ?: 'Plan #' . $ps->id }}@if($partnerName !== '') — {{ $partnerName }}@endif
                                         </option>
                                     @endforeach
                                 @endisset
@@ -1164,7 +1196,7 @@ function initAzuUgovaranjaPage(){
             odobrenaSelect.value = '';
             if (autoLabel) { autoLabel.classList.add('d-none'); autoLabel.textContent = ''; }
             if (hint) hint.textContent = visibleEligible.length === 0
-                ? 'Nema odobrene ponude sa saglasnošću za kategorije ove stavke (proverite analizu ponuda / Ažuriranje odobrene ponude).'
+                ? 'Nema odobrene ponude za ovu stavku (proverite odobrenu listu na planu ugovaranja ili Ažuriranje odobrene ponude).'
                 : 'Izaberite odobrenu ponudu ručno.';
             odobrenaSelect.classList.remove('d-none');
         }
