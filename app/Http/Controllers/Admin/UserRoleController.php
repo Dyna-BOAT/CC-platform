@@ -35,7 +35,20 @@ class UserRoleController extends Controller
             'office_crna_gora' => 'nullable|boolean',
             'office_sm_net' => 'nullable|boolean',
             'sektor' => 'nullable|string|max:100',
+            'is_active' => 'nullable|boolean',
         ]);
+
+        if ($request->has('is_active')) {
+            if ($user->id === auth()->id()) {
+                return redirect()->route('admin.users.index')
+                    ->with('error', 'Ne možete deaktivirati sopstveni nalog.');
+            }
+            if ($user->hasRole('superadmin')) {
+                return redirect()->route('admin.users.index')
+                    ->with('error', 'Ne možete deaktivirati superadmin nalog.');
+            }
+        }
+
         $user->syncRoles($request->roles ?? []);
         $user->update([
             'office_srbija' => $request->boolean('office_srbija'),
@@ -44,8 +57,15 @@ class UserRoleController extends Controller
             'office_crna_gora' => $request->boolean('office_crna_gora'),
             'office_sm_net' => $request->boolean('office_sm_net'),
             'sektor' => $request->input('sektor') ?: null,
+            'is_active' => $request->has('is_active') ? $request->boolean('is_active') : $user->is_active,
         ]);
-        return redirect()->route('admin.users.index')->with('success', 'Role, office i sektor su ažurirani.');
+
+        $msg = 'Role, office i sektor su ažurirani.';
+        if ($request->has('is_active') && !$user->isActive()) {
+            $msg .= ' Nalog je deaktiviran — korisnik se više ne može prijaviti.';
+        }
+
+        return redirect()->route('admin.users.index')->with('success', $msg);
     }
 
     public function createRole(Request $request)

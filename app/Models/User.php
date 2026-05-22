@@ -40,6 +40,7 @@ class User extends Authenticatable
         'office_makedonija',
         'office_crna_gora',
         'office_sm_net',
+        'is_active',
     ];
 
     /**
@@ -69,7 +70,18 @@ class User extends Authenticatable
         'office_makedonija' => 'boolean',
         'office_crna_gora' => 'boolean',
         'office_sm_net' => 'boolean',
+        'is_active' => 'boolean',
     ];
+
+    public function isActive(): bool
+    {
+        return (bool) ($this->is_active ?? true);
+    }
+
+    public function scopeActive($query)
+    {
+        return $query->where('is_active', true);
+    }
 
     /**
      * Finansijski osetljivi prikazi: Gantt (iznosi), ugovori kooperanta na kartici partnera, itd.

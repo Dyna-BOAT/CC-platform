@@ -167,6 +167,7 @@
                     <tr>
                         <th>Ime</th>
                         <th>Email</th>
+                        <th>Status</th>
                         <th>Office</th>
                         <th>Sektor</th>
                         <th>Role</th>
@@ -177,13 +178,43 @@
                 </thead>
                 <tbody>
                     @foreach($users as $user)
-                    <tr>
+                    <tr class="{{ $user->isActive() ? '' : 'table-secondary' }}">
                         @if($canManage)
                         <form method="POST" action="{{ route('admin.users.updateRoles', $user) }}">
                             @csrf
                         @endif
-                            <td>{{ $user->name }}</td>
+                            <td>
+                                {{ $user->name }}
+                                @if(!$user->isActive())
+                                    <span class="badge bg-danger ms-1">Neaktivan</span>
+                                @endif
+                            </td>
                             <td>{{ $user->email }}</td>
+                            <td>
+                                @if($canManage)
+                                    @if($user->id === auth()->id() || $user->hasRole('superadmin'))
+                                        <span class="badge bg-success">Aktivan</span>
+                                        <small class="text-muted d-block">Zaštićen nalog</small>
+                                    @else
+                                        <input type="hidden" name="is_active" value="0">
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="checkbox"
+                                                   id="is_active_{{ $user->id }}" name="is_active" value="1"
+                                                   {{ $user->isActive() ? 'checked' : '' }}>
+                                            <label class="form-check-label" for="is_active_{{ $user->id }}">
+                                                Aktivan u firmi
+                                            </label>
+                                        </div>
+                                        <small class="text-muted">Isključeno = nema prijave emailom</small>
+                                    @endif
+                                @else
+                                    @if($user->isActive())
+                                        <span class="badge bg-success">Aktivan</span>
+                                    @else
+                                        <span class="badge bg-danger">Nije u firmi</span>
+                                    @endif
+                                @endif
+                            </td>
                             <td>
                                 @if($canManage)
                                 <div class="form-check">
