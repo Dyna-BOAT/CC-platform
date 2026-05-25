@@ -14,19 +14,50 @@ use Illuminate\Support\Str;
 class FinanceController extends Controller
 {
     /**
-     * A. POSLOVNI PRIHODI — zbir po periodu (eksplicitna konta, bez duplog brojanja podkonta).
+     * Grupe iz formule za I. Prihodi od prodaje robe (bez sintetike 60 — ona je samo naslov grupe).
      */
-    private function bilansUspehaPoslovniPrihodiExpr(): string
+    private function bilansUspehaPrihodiRobeExpr(): string
     {
-        return '60+600+602+604+601+603+605+61+610+612+614+611+613+615+62+630+631+64+65+68';
+        return '600+602+604+601+603+605';
     }
 
     /**
-     * B. POSLOVNI RASHODI — zbir po periodu (52 = ostalo na klasi 52, 520/521 podkonta).
+     * Grupe iz formule za II. Prihodi od prodaje proizvoda i usluga (bez sintetike 61).
+     */
+    private function bilansUspehaPrihodiProizvodaExpr(): string
+    {
+        return '610+612+614+611+613+615';
+    }
+
+    /**
+     * A. POSLOVNI PRIHODI — zbir samo eksplicitnih grupa iz formule (bez 60 i 61).
+     */
+    private function bilansUspehaPoslovniPrihodiExpr(): string
+    {
+        return $this->bilansUspehaPrihodiRobeExpr()
+            . '+' . $this->bilansUspehaPrihodiProizvodaExpr()
+            . '+62+630+631+64+65+68';
+    }
+
+    /**
+     * B. POSLOVNI RASHODI — eksplicitne grupe (52, 520, 521 se ne dupliraju u agregaciji po najdužem prefiksu).
      */
     private function bilansUspehaPoslovniRashodiExpr(): string
     {
         return '50+51+52+520+521+540+58+53+54+55';
+    }
+
+    /**
+     * V. Poslovni dobitak — eval: (prihodi)-(rashodi); prikaz: prihodi−rashodi.
+     */
+    private function bilansUspehaPoslovniDobitakExpr(): string
+    {
+        return '(' . $this->bilansUspehaPoslovniPrihodiExpr() . ')-(' . $this->bilansUspehaPoslovniRashodiExpr() . ')';
+    }
+
+    private function bilansUspehaPoslovniDobitakLabel(): string
+    {
+        return $this->bilansUspehaPoslovniPrihodiExpr() . '−' . $this->bilansUspehaPoslovniRashodiExpr();
     }
 
     private function bilansUspehaFinansijskiPrihodiExpr(): string
@@ -42,6 +73,29 @@ class FinanceController extends Controller
         return '560+561+562+563+564+565+569';
     }
 
+    /**
+     * Sintetička konta (60, 61) — zbir samo eksplicitnih podgrupa iz formule, ne sva konta koja počinju sa 60/61.
+     *
+     * @return array<string, string> parent => child expr
+     */
+    private function bilansUspehaRollupParents(): array
+    {
+        return [
+            '60' => $this->bilansUspehaPrihodiRobeExpr(),
+            '61' => $this->bilansUspehaPrihodiProizvodaExpr(),
+        ];
+    }
+
+    /**
+     * Ne agregirati raw FIN po ovim prefiksima — vrednost se računa kao zbir dece iz formule.
+     *
+     * @return array<int, string>
+     */
+    private function bilansUspehaRollupOnlyPrefixes(): array
+    {
+        return array_keys($this->bilansUspehaRollupParents());
+    }
+
     private function bilansUspehaStructure(): array
     {
         $poslovniPrihodi = $this->bilansUspehaPoslovniPrihodiExpr();
@@ -52,10 +106,10 @@ class FinanceController extends Controller
         // Order matters; this mirrors the user-provided statement layout.
         return [
             ['group' => $poslovniPrihodi, 'pos' => 'A. POSLOVNI PRIHODI', 'type' => 'section', 'kind' => 'prihod'],
-            ['group' => '60', 'pos' => 'I. Prihodi od prodaje robe', 'kind' => 'prihod'],
+            ['group' => '60', 'konta' => $this->bilansUspehaPrihodiRobeExpr(), 'pos' => 'I. Prihodi od prodaje robe', 'kind' => 'prihod'],
             ['group' => '600,602,604', 'pos' => '1. Domaće tržište', 'kind' => 'prihod'],
             ['group' => '601,603,605', 'pos' => '2. Inostrano tržište', 'kind' => 'prihod'],
-            ['group' => '61', 'pos' => 'II. Prihodi od prodaje proizvoda i usluga', 'kind' => 'prihod'],
+            ['group' => '61', 'konta' => $this->bilansUspehaPrihodiProizvodaExpr(), 'pos' => 'II. Prihodi od prodaje proizvoda i usluga', 'kind' => 'prihod'],
             ['group' => '610,612,614', 'pos' => '1. Domaće tržište', 'kind' => 'prihod'],
             ['group' => '611,613,615', 'pos' => '2. Inostrano tržište', 'kind' => 'prihod'],
             ['group' => '62', 'pos' => 'III. Aktiviranje učinaka', 'kind' => 'prihod'],
@@ -77,7 +131,13 @@ class FinanceController extends Controller
             ['group' => '54', 'pos' => 'VII. Rezervisanja', 'kind' => 'rashod'],
             ['group' => '55', 'pos' => 'VIII. Nematerijalni troškovi', 'kind' => 'rashod'],
 
-            ['group' => '(' . $poslovniPrihodi . ')-(' . $poslovniRashodi . ')', 'pos' => 'V. Poslovni dobitak', 'type' => 'calc', 'kind' => 'calc'],
+            [
+                'group' => $this->bilansUspehaPoslovniDobitakExpr(),
+                'group_label' => $this->bilansUspehaPoslovniDobitakLabel(),
+                'pos' => 'V. Poslovni dobitak',
+                'type' => 'calc',
+                'kind' => 'calc',
+            ],
 
             ['group' => $finPrihodi, 'pos' => 'D. Finansijski prihodi', 'type' => 'section', 'kind' => 'prihod'],
             ['group' => '660,661', 'pos' => 'I. Povezana lica', 'kind' => 'prihod'],
@@ -293,6 +353,18 @@ class FinanceController extends Controller
         $potMap['722dug'] = $potMap['722_dug'];
         $dugMap['722pot'] = $dugMap['722_pot'];
         $potMap['722pot'] = $potMap['722_pot'];
+
+        foreach ($this->bilansUspehaRollupParents() as $parent => $childExpr) {
+            $dugMap[$parent] = 0.0;
+            $potMap[$parent] = 0.0;
+            foreach ($this->tokenizeExpr($childExpr) as $t) {
+                if (! preg_match('/^\\d+$/', $t)) {
+                    continue;
+                }
+                $dugMap[$parent] += (float) ($dugMap[$t] ?? 0);
+                $potMap[$parent] += (float) ($potMap[$t] ?? 0);
+            }
+        }
 
         return [$dugMap, $potMap];
     }
@@ -718,6 +790,12 @@ class FinanceController extends Controller
         $basePrefixes = array_values(array_unique($basePrefixes));
         usort($basePrefixes, fn ($a, $b) => strlen($b) <=> strlen($a));
 
+        $rollupOnly = $bilansUspehaSignedCalc ? $this->bilansUspehaRollupOnlyPrefixes() : [];
+        $aggregationPrefixes = array_values(array_filter(
+            $basePrefixes,
+            fn ($p) => ! in_array($p, $rollupOnly, true)
+        ));
+
         $dugBy = []; // [key][year] => sum
         $potBy = [];
         foreach ($basePrefixes as $p) {
@@ -734,7 +812,7 @@ class FinanceController extends Controller
             }
             // Svako konto ide samo u najduži poklapajući prefiks (60 i 600 se ne sabiraju duplo).
             $matchedPrefix = null;
-            foreach ($basePrefixes as $p) {
+            foreach ($aggregationPrefixes as $p) {
                 if ($p !== '' && Str::startsWith($broj, $p)) {
                     $matchedPrefix = $p;
                     break;
@@ -774,6 +852,7 @@ class FinanceController extends Controller
                     if ($bilansUspehaSignedCalc && $type === 'calc' && $kind === 'calc') {
                         $signedMap = $this->bilansUspehaSignedExprMap($dugMap, $potMap);
                         $signed = $this->evalExpr($tokens, $signedMap);
+                        $saldoValues[$y] = $signed;
                         if ($signed >= 0.0) {
                             $dugValues[$y] = 0.0;
                             $potValues[$y] = $signed;
@@ -786,13 +865,24 @@ class FinanceController extends Controller
                         $pot = $this->evalExpr($tokens, $potMap);
                         $dugValues[$y] = $dug;
                         $potValues[$y] = $pot;
+                        $saldoValues[$y] = $dugValues[$y] - $potValues[$y];
                     }
-                    $saldoValues[$y] = $dugValues[$y] - $potValues[$y];
                 }
+            }
+
+            $kontaLink = trim((string) ($row['konta'] ?? ''));
+            if ($kontaLink === '') {
+                $kontaLink = $groupExpr;
+            }
+            $groupLabel = trim((string) ($row['group_label'] ?? ''));
+            if ($groupLabel === '') {
+                $groupLabel = $groupExpr;
             }
 
             $rows->push((object) [
                 'group' => $groupExpr,
+                'group_label' => $groupLabel,
+                'konta_link' => $kontaLink,
                 'pos' => $pos,
                 'type' => $type,
                 'kind' => $kind,

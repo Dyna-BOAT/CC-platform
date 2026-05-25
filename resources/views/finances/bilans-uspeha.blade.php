@@ -117,7 +117,7 @@
                         $detailQuery = array_filter(array_merge(($filters ?? []), [
                             'view' => 'detaljno',
                             // prefiksi konta / formula string (controller extracts digits)
-                            'konta' => (string) ($r->group ?? ''),
+                            'konta' => (string) ($r->konta_link ?? $r->group ?? ''),
                             // default: otvori detalje za Period A godinu
                             'datum_od' => !empty($years[0]) ? ((int)$years[0] . '-01-01') : null,
                             'datum_do' => !empty($years[0]) ? ((int)$years[0] . '-12-31') : null,
@@ -130,10 +130,10 @@
                         <td class="{{ $isSection ? 'fw-semibold' : '' }}" style="max-width: 150px; font-size: 0.7rem; word-break: break-word; white-space: normal;">
                             @if($canLink)
                                 <a href="{{ route('finances.kontoStavke', $detailQuery) }}" class="text-decoration-none">
-                                    {{ $r->group }}
+                                    {{ $r->group_label ?? $r->group }}
                                 </a>
                             @else
-                                {{ $r->group ?: '—' }}
+                                {{ ($r->group_label ?? $r->group) ?: '—' }}
                             @endif
                         </td>
                         <td class="{{ $isSection ? 'fw-semibold' : '' }}">{{ $r->pos }}</td>
@@ -148,7 +148,11 @@
                                 $displayKind = (string)($r->kind ?? ($isCalc ? 'calc' : 'calc'));
                                 $displayVal = in_array($displayKind, ['prihod', 'pasiva'], true)
                                     ? $pot
-                                    : (in_array($displayKind, ['rashod', 'aktiva'], true) ? $dug : abs($dug - $pot));
+                                    : (in_array($displayKind, ['rashod', 'aktiva'], true)
+                                        ? $dug
+                                        : ($isCalc
+                                            ? (float) ($r->saldo[$y] ?? ($pot - $dug))
+                                            : abs($dug - $pot)));
                                 $canModal = !$isSection && !empty($r->group);
                             @endphp
                             <td class="text-end">
