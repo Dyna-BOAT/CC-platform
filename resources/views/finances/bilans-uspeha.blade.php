@@ -19,8 +19,9 @@
         <ul class="mb-0 ps-3">
             <li>Podaci se agregiraju iz knjiženja (duguje / potražuje) po kontima koji ulaze u grupu u koloni „Grupa računa“, za svaku godinu perioda A–D, uz opcioni prozor <em>mesec–dan</em> iz filtera.</li>
             <li><strong>Prihodi</strong> u tabeli prikazuju zbir <strong>potražuje</strong> za tu grupu; <strong>rashodi</strong> prikazuju zbir <strong>duguje</strong>; sive sekcije su isto po vrsti stavke.</li>
-            <li><strong>Žuti redovi</strong> (dobici / gubici — formula sa zagradama i minusima): izraz se <strong>ne</strong> računa tako što se posebno saberu sva duguja i posebno sva potražuje pa onda oduzmu — to bi pogrešno „sabralo“ strane knjiženja. Umesto toga, za svaku komponentu formule prvo se odredi <em>potpisani saldo</em>: za prihodne grupe (klase oko 6…) <strong>potražuje − duguje</strong>, za rashodne (klase oko 5…) <strong>duguje − potražuje</strong>, zatim se na te vrednosti primeni ista formula (+/−) kao u koloni grupe. U ćeliji i dalje vidite apsolutnu vrednost tog rezultata kao dosad (|duguje − potražuje| u internom prikazu), ali broj sada odgovara stvarnom oduzimanju prihoda i rashoda.</li>
+            <li><strong>Žuti redovi</strong> (dobici / gubici): za svaku komponentu formule prvo se odredi <em>potpisani saldo</em> (prihod: potražuje − duguje; rashod: duguje − potražuje), zatim se primeni formula sa zagradama i minusima. Gubitak se u periodima prikazuje sa znakom <strong>−</strong>.</li>
             <li>Redovi <strong>L.</strong> i <strong>Lj.</strong> (ukupni prihodi / ukupni rashodi) i dalje prikazuju bruto zbir odgovarajuće strane knjiženja, kao i ranije.</li>
+            <li>U koloni grupe, formule sa oduzimanjem imaju zagrade, npr. <code>(prihodi)−(rashodi)</code>. Kasnije je planiran panel za izmenu grupa računa i jednostavnih operacija (+, −, zagrade).</li>
         </ul>
     </div>
 
@@ -125,15 +126,19 @@
                             'from_bilans' => 1,
                             'bilans_pos' => (string) ($r->pos ?? ''),
                         ]));
+                        $formulaText = (string) ($r->group_label ?? $r->group ?? '');
+                        $groupTdStyle = $isCalc
+                            ? 'min-width: 260px; max-width: 480px; font-size: 0.65rem; word-break: break-all; white-space: normal;'
+                            : 'max-width: 150px; font-size: 0.7rem; word-break: break-word; white-space: normal;';
                     @endphp
                     <tr class="{{ $cls }}">
-                        <td class="{{ $isSection ? 'fw-semibold' : '' }}" style="max-width: 150px; font-size: 0.7rem; word-break: break-word; white-space: normal;">
+                        <td class="{{ $isSection ? 'fw-semibold' : '' }}" style="{{ $groupTdStyle }}" @if($formulaText !== '') title="{{ $formulaText }}" @endif>
                             @if($canLink)
-                                <a href="{{ route('finances.kontoStavke', $detailQuery) }}" class="text-decoration-none">
-                                    {{ $r->group_label ?? $r->group }}
+                                <a href="{{ route('finances.kontoStavke', $detailQuery) }}" class="text-decoration-none" @if($formulaText !== '') title="{{ $formulaText }}" @endif>
+                                    {{ $formulaText }}
                                 </a>
                             @else
-                                {{ ($r->group_label ?? $r->group) ?: '—' }}
+                                {{ $formulaText !== '' ? $formulaText : '—' }}
                             @endif
                         </td>
                         <td class="{{ $isSection ? 'fw-semibold' : '' }}">{{ $r->pos }}</td>

@@ -63,9 +63,36 @@ class FinanceController extends Controller
         return '(' . $this->bilansUspehaPoslovniPrihodiExpr() . ')-(' . $this->bilansUspehaPoslovniRashodiExpr() . ')';
     }
 
+    /**
+     * Prikaz formule sa zagradama (eval i dalje koristi isti izraz sa ASCII minus u zagradama).
+     */
+    private function bilansUspehaParenSubtractLabel(string $minuend, string $subtrahend): string
+    {
+        return '(' . $minuend . ')−(' . $subtrahend . ')';
+    }
+
     private function bilansUspehaPoslovniDobitakLabel(): string
     {
-        return $this->bilansUspehaPoslovniPrihodiExpr() . '−' . $this->bilansUspehaPoslovniRashodiExpr();
+        return $this->bilansUspehaParenSubtractLabel(
+            $this->bilansUspehaPoslovniPrihodiExpr(),
+            $this->bilansUspehaPoslovniRashodiExpr()
+        );
+    }
+
+    private function bilansUspehaFinDobitakLabel(): string
+    {
+        return $this->bilansUspehaParenSubtractLabel(
+            $this->bilansUspehaFinansijskiPrihodiExpr(),
+            $this->bilansUspehaFinansijskiRashodiExpr()
+        );
+    }
+
+    private function bilansUspehaDobitakPreOporezivanjaLabel(string $finPrihodi, string $finRashodi, string $poslovniPrihodi, string $poslovniRashodi): string
+    {
+        $p = '67+(' . $finPrihodi . ')+(' . $poslovniPrihodi . ')';
+        $r = '57+(' . $finRashodi . ')+(' . $poslovniRashodi . ')';
+
+        return '(' . $p . ')−(' . $r . ')';
     }
 
     private function bilansUspehaFinansijskiPrihodiExpr(): string
@@ -160,7 +187,13 @@ class FinanceController extends Controller
             ['group' => '563,564', 'pos' => 'III. Kursne razlike (negativne)', 'kind' => 'rashod'],
             ['group' => '565,569', 'pos' => 'IV. Ostali finansijski rashodi', 'kind' => 'rashod'],
 
-            ['group' => '(' . $finPrihodi . ')-(' . $finRashodi . ')', 'pos' => 'E. Dobitak iz finansiranja', 'type' => 'calc', 'kind' => 'calc'],
+            [
+                'group' => '(' . $finPrihodi . ')-(' . $finRashodi . ')',
+                'group_label' => $this->bilansUspehaFinDobitakLabel(),
+                'pos' => 'E. Dobitak iz finansiranja',
+                'type' => 'calc',
+                'kind' => 'calc',
+            ],
 
             ['group' => '683,685,686', 'pos' => 'Z. Prihodi od usklađivanja finansijske imovine', 'kind' => 'prihod'],
             ['group' => '583,585,586', 'pos' => 'I. Rashodi od usklađivanja finansijske imovine', 'kind' => 'rashod'],
@@ -169,7 +202,13 @@ class FinanceController extends Controller
 
             ['group' => '67+(' . $finPrihodi . ')+(' . $poslovniPrihodi . ')', 'pos' => 'L. Ukupni prihodi', 'type' => 'calc', 'kind' => 'prihod'],
             ['group' => '57+(' . $finRashodi . ')+(' . $poslovniRashodi . ')', 'pos' => 'Lj. Ukupni rashodi', 'type' => 'calc', 'kind' => 'rashod'],
-            ['group' => '(67+(' . $finPrihodi . ')+(' . $poslovniPrihodi . '))-(57+(' . $finRashodi . ')+(' . $poslovniRashodi . '))', 'pos' => 'M. Dobitak pre oporezivanja', 'type' => 'calc', 'kind' => 'calc'],
+            [
+                'group' => '(67+(' . $finPrihodi . ')+(' . $poslovniPrihodi . '))-(57+(' . $finRashodi . ')+(' . $poslovniRashodi . '))',
+                'group_label' => $this->bilansUspehaDobitakPreOporezivanjaLabel($finPrihodi, $finRashodi, $poslovniPrihodi, $poslovniRashodi),
+                'pos' => 'M. Dobitak pre oporezivanja',
+                'type' => 'calc',
+                'kind' => 'calc',
+            ],
 
             ['group' => '721', 'pos' => 'I. Poreski rashod perioda', 'kind' => 'rashod'],
             ['group' => '722 dug', 'pos' => 'II. Odloženi poreski rashodi', 'kind' => 'rashod'],
