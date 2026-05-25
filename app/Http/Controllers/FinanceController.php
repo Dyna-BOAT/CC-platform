@@ -40,11 +40,19 @@ class FinanceController extends Controller
     }
 
     /**
-     * B. POSLOVNI RASHODI — eksplicitne grupe (52, 520, 521 se ne dupliraju u agregaciji po najdužem prefiksu).
+     * III. Troškovi zarada — 520 + 521 + ostala trocifrena 52* (prefiks 52 u agregaciji).
+     */
+    private function bilansUspehaTroskoviZaradaExpr(): string
+    {
+        return '520+521+52_ostalo';
+    }
+
+    /**
+     * B. POSLOVNI RASHODI — 52 je zbir zarada (bez duplog 520/521 u formuli).
      */
     private function bilansUspehaPoslovniRashodiExpr(): string
     {
-        return '50+51+52+520+521+540+58+53+54+55';
+        return '50+51+52+540+58+53+54+55';
     }
 
     /**
@@ -74,7 +82,7 @@ class FinanceController extends Controller
     }
 
     /**
-     * Sintetička konta (60, 61) — zbir samo eksplicitnih podgrupa iz formule, ne sva konta koja počinju sa 60/61.
+     * Sintetička konta — zbir podgrupa iz formule (60/61 eksplicitne grupe; 52 = 520+521+ostalo do 3 cifre).
      *
      * @return array<string, string> parent => child expr
      */
@@ -83,17 +91,18 @@ class FinanceController extends Controller
         return [
             '60' => $this->bilansUspehaPrihodiRobeExpr(),
             '61' => $this->bilansUspehaPrihodiProizvodaExpr(),
+            '52' => $this->bilansUspehaTroskoviZaradaExpr(),
         ];
     }
 
     /**
-     * Ne agregirati raw FIN po ovim prefiksima — vrednost se računa kao zbir dece iz formule.
+     * Ne agregirati raw FIN po sintetici 60/61 — vrednost = zbir dece iz formule.
      *
      * @return array<int, string>
      */
     private function bilansUspehaRollupOnlyPrefixes(): array
     {
-        return array_keys($this->bilansUspehaRollupParents());
+        return ['60', '61'];
     }
 
     private function bilansUspehaStructure(): array
@@ -121,10 +130,10 @@ class FinanceController extends Controller
             ['group' => $poslovniRashodi, 'pos' => 'B. POSLOVNI RASHODI', 'type' => 'section', 'kind' => 'rashod'],
             ['group' => '50', 'pos' => 'I. Nabavna vrednost prodate robe', 'kind' => 'rashod'],
             ['group' => '51', 'pos' => 'II. Troškovi materijala', 'kind' => 'rashod'],
-            ['group' => '52', 'pos' => 'III. Troškovi zarada', 'kind' => 'rashod'],
+            ['group' => '52', 'konta' => '520,521,52', 'pos' => 'III. Troškovi zarada', 'kind' => 'rashod'],
             ['group' => '520', 'pos' => '1. Zarade', 'kind' => 'rashod'],
             ['group' => '521', 'pos' => '2. Porezi i doprinosi', 'kind' => 'rashod'],
-            ['group' => '52 ostalo', 'pos' => '3. Ostali lični rashodi', 'kind' => 'rashod'],
+            ['group' => '52 ostalo', 'konta' => '52', 'pos' => '3. Ostali lični rashodi', 'kind' => 'rashod'],
             ['group' => '540', 'pos' => 'IV. Amortizacija', 'kind' => 'rashod'],
             ['group' => '58', 'pos' => 'V. Usklađivanje vrednosti', 'kind' => 'rashod'],
             ['group' => '53', 'pos' => 'VI. Proizvodne usluge', 'kind' => 'rashod'],
@@ -358,7 +367,7 @@ class FinanceController extends Controller
             $dugMap[$parent] = 0.0;
             $potMap[$parent] = 0.0;
             foreach ($this->tokenizeExpr($childExpr) as $t) {
-                if (! preg_match('/^\\d+$/', $t)) {
+                if (! preg_match('/^\\d+(_ostalo|_dug|_pot)?$/', $t)) {
                     continue;
                 }
                 $dugMap[$parent] += (float) ($dugMap[$t] ?? 0);
