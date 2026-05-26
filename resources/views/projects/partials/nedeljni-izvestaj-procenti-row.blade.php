@@ -9,9 +9,18 @@
 <tr>
     <td class="ps-4">
         <div>{{ $row['label'] ?? '—' }}</div>
-        @if(!empty($row['is_dopunska']))
-            <span class="badge bg-info text-dark" style="font-size: 0.65rem;">dopunska</span>
-        @endif
+        <div class="d-flex flex-wrap gap-1 mt-1">
+            @php $st = $row['status'] ?? 'planirano'; @endphp
+            <span class="badge bg-{{ $st === 'zavrseno' ? 'success' : ($st === 'u_toku' ? 'primary' : ($st === 'odlozeno' ? 'secondary' : 'light text-dark border')) }}" style="font-size: 0.65rem;">
+                {{ $row['status_label'] ?? ($statusOptions[$st] ?? $st) }}
+            </span>
+            @if(!empty($row['is_dopunska']))
+                <span class="badge bg-info text-dark" style="font-size: 0.65rem;">dopunska</span>
+            @endif
+            @if(empty($row['include_in_summary']))
+                <span class="badge bg-secondary" style="font-size: 0.65rem;" title="Ne ulazi u zbirni procenat">van zbira</span>
+            @endif
+        </div>
     </td>
     <td class="text-center">
         @if($canEdit)

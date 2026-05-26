@@ -69,7 +69,15 @@ class ProjectWeeklyReportService
         $saved = $this->loadSavedReport($project, $weekStart);
 
         $percentService = app(ProjectWeeklyReportPercentTableService::class);
-        $percentTable = $percentService->build($project, $verzija, $weekEnd, $weekStart, $weekEnd);
+        $percentTable = $percentService->build(
+            $project,
+            $verzija,
+            $weekEnd,
+            $weekStart,
+            $weekEnd,
+            $statusFilter,
+            $labelFilter
+        );
         if (
             Schema::hasColumn('project_weekly_reports', 'percent_overrides')
             && ! empty($saved?->percent_overrides)

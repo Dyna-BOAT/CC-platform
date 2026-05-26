@@ -21,6 +21,12 @@
     </div>
     <div class="card-body">
         <p class="small text-muted mb-3">{{ $pt['method_note'] ?? '' }}</p>
+        @if(!empty($summary['iskljuceno_odlozeno']))
+            <p class="small text-muted mb-3">
+                Zbirni procenti: {{ $summary['stavki_u_zbiru'] ?? 0 }} stavki
+                ({{ $summary['iskljuceno_odlozeno'] }} odloženih isključeno iz proseka).
+            </p>
+        @endif
 
         <form method="POST" action="{{ route('projects.nedeljni-izvestaj.save-procenti', $project) }}">
             @csrf
@@ -97,6 +103,7 @@
                                         'row' => $row,
                                         'buckets' => $buckets,
                                         'canEdit' => $canEditPercents,
+                                        'statusOptions' => $statusOptions ?? [],
                                     ])
                                 @endforeach
                             @endforeach
@@ -105,6 +112,7 @@
                                     'row' => $row,
                                     'buckets' => $buckets,
                                     'canEdit' => $canEditPercents,
+                                    'statusOptions' => $statusOptions ?? [],
                                 ])
                             @endforeach
                         @empty

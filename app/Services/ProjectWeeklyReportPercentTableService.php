@@ -17,15 +17,24 @@ class ProjectWeeklyReportPercentTableService
   public const BUCKET_DAYS = 15;
 
   /**
+   * @param  list<string>  $statusFilter
+   * @param  list<string>  $labelFilter
    * @return array<string, mixed>
    */
-  public function build(Project $project, int $verzija, Carbon $asOf, Carbon $reportWeekStart, Carbon $reportWeekEnd): array
-  {
+  public function build(
+    Project $project,
+    int $verzija,
+    Carbon $asOf,
+    Carbon $reportWeekStart,
+    Carbon $reportWeekEnd,
+    array $statusFilter = [],
+    array $labelFilter = []
+  ): array {
     $asOf = $asOf->copy()->endOfDay();
     $reportWeekStart = $reportWeekStart->copy()->startOfDay();
     $reportWeekEnd = $reportWeekEnd->copy()->endOfDay();
 
-    $stavke = $this->loadStavke($project, $verzija);
+    $stavke = $this->loadStavke($project, $verzija, $statusFilter, $labelFilter);
 
     $buckets = $this->defineBuckets($asOf);
     $rows = [];
@@ -68,31 +77,80 @@ class ProjectWeeklyReportPercentTableService
       'rows' => $rows,
       'groups' => $this->normalizeGroups($groups),
       'summary' => $summary,
-      'method_note' => 'Kumulativno (do datuma): udeo realnog trajanja do datuma izveštaja. '
-        .'Poslednjih '.self::BUCKET_DAYS.' dana: deo realizovan u tom intervalu. '
-        .'Plan +15/+30 dana: deo planiranog trajanja u narednom periodu (IR datumi). '
-        .'Stavka bez realnih datuma koristi plan za procenu; status „završeno“ = 100%.',
+      'method_note' => 'Status: završeno = 100%; u toku = realni datumi; planirano = samo plan kolone; odloženo = 0% (van zbira). '
+        .'Filteri statusa/prioriteta su isti kao na listi dinamike. Kumulativno = real do datuma izveštaja; '
+        .'plan kolone = IR u narednim intervalima.',
+      'filters_applied' => [
+        'status' => $statusFilter,
+        'labels' => $labelFilter,
+      ],
     ];
   }
 
   /**
+   * @param  list<string>  $statusFilter
+   * @param  list<string>  $labelFilter
    * @return Collection<int, DinamikaIzvodjenja>
    */
-  private function loadStavke(Project $project, int $verzija): Collection
+  private function loadStavke(Project $project, int $verzija, array $statusFilter, array $labelFilter): Collection
   {
     if ($verzija <= 0) {
       return collect();
     }
 
-    return DinamikaIzvodjenja::query()
+    $query = DinamikaIzvodjenja::query()
       ->where('project_id', $project->id)
       ->where('verzija_br', $verzija)
-      ->where('opis_radova', 'not like', '(privremena stavka%')
+      ->where('opis_radova', 'not like', '(privremena stavka%');
+
+    $this->applyStatusLabelQueryFilters($query, $statusFilter, $labelFilter);
+
+    return $query
       ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova'])
       ->orderBy('grupa_radova_id')
       ->orderBy('vrsta_radova_id')
       ->orderBy('pocetak_ir')
       ->get();
+  }
+
+  /**
+   * @param  list<string>  $statusFilter
+   * @param  list<string>  $labelFilter
+   */
+  private function applyStatusLabelQueryFilters($query, array $statusFilter, array $labelFilter): void
+  {
+    if ($statusFilter !== []) {
+      $query->where(function ($q) use ($statusFilter) {
+        $q->whereIn('status_aktivnosti', $statusFilter);
+        if (in_array('planirano', $statusFilter, true)) {
+          $q->orWhereNull('status_aktivnosti')->orWhere('status_aktivnosti', '');
+        }
+      });
+    }
+
+    if ($labelFilter !== []) {
+      $query->where(function ($q) use ($labelFilter) {
+        foreach ($labelFilter as $label) {
+          if ($label === '_normal') {
+            $q->orWhere(function ($q2) {
+              $q2->whereNull('label')->orWhere('label', '');
+            });
+          } else {
+            $q->orWhere('label', $label);
+          }
+        }
+      });
+    }
+  }
+
+  private function normalizeActivityStatus(?string $raw): string
+  {
+    $st = strtolower(trim((string) $raw));
+    if (in_array($st, ['planirano', 'u_toku', 'zavrseno', 'odlozeno'], true)) {
+      return $st;
+    }
+
+    return 'planirano';
   }
 
   /**
@@ -152,8 +210,8 @@ class ProjectWeeklyReportPercentTableService
     Carbon $reportWeekEnd,
     array $buckets
   ): array {
-    $status = strtolower(trim((string) ($s->status_aktivnosti ?? '')));
-    $isDone = $status === 'zavrseno';
+    $status = $this->normalizeActivityStatus($s->status_aktivnosti);
+    $includeInSummary = $status !== 'odlozeno';
 
     $planStart = $s->pocetak_ir ? Carbon::parse($s->pocetak_ir)->startOfDay() : null;
     $planEnd = $s->kraj_ir ? Carbon::parse($s->kraj_ir)->endOfDay() : null;
@@ -173,31 +231,42 @@ class ProjectWeeklyReportPercentTableService
       $weight = 1.0;
     }
 
-    $cumulative = $isDone
-      ? ['pct' => 100.0, 'display' => 'Završena']
-      : $this->cumulativeRealPercent($realStart, $realEnd, $planStart, $planEnd, $asOf);
+    $cumulative = match ($status) {
+      'zavrseno' => ['pct' => 100.0, 'display' => 'Završena'],
+      'odlozeno' => ['pct' => 0.0, 'display' => 'Odloženo'],
+      'planirano' => ['pct' => 0.0, 'display' => '0%'],
+      'u_toku' => $this->cumulativeRealPercent($realStart, $realEnd ?? $planEnd, null, null, $asOf, true),
+      default => ['pct' => 0.0, 'display' => '0%'],
+    };
 
     $bucketValues = [];
     foreach ($buckets as $bucket) {
       $bStart = Carbon::parse($bucket['start'])->startOfDay();
       $bEnd = Carbon::parse($bucket['end'])->endOfDay();
-      if ($bucket['type'] === 'real') {
-        $pct = $this->incrementalPercent($realStart, $realEnd, $planStart, $planEnd, $bStart, $bEnd, true);
-      } else {
-        $pct = $this->incrementalPercent($planStart, $planEnd, $planStart, $planEnd, $bStart, $bEnd, false);
-      }
-      $bucketValues[$bucket['key']] = $pct;
+      $bucketValues[$bucket['key']] = $this->percentForBucket(
+        $status,
+        $bucket['type'],
+        $realStart,
+        $realEnd,
+        $planStart,
+        $planEnd,
+        $bStart,
+        $bEnd
+      );
     }
 
-    $reportPeriodPct = $this->incrementalPercent(
-      $realStart,
-      $realEnd,
-      $planStart,
-      $planEnd,
-      $reportWeekStart,
-      $reportWeekEnd,
-      true
-    );
+    $reportPeriodPct = $status === 'planirano' || $status === 'odlozeno'
+      ? 0.0
+      : $this->incrementalPercent(
+        $realStart,
+        $realEnd,
+        $planStart,
+        $planEnd,
+        $reportWeekStart,
+        $reportWeekEnd,
+        true,
+        $status === 'u_toku'
+      );
 
     $planNext15 = $this->incrementalPercent(
       $planStart,
@@ -206,6 +275,7 @@ class ProjectWeeklyReportPercentTableService
       $planEnd,
       Carbon::parse($buckets[1]['start'])->startOfDay(),
       Carbon::parse($buckets[1]['end'])->endOfDay(),
+      false,
       false
     );
     $planNext30 = $this->incrementalPercent(
@@ -215,8 +285,14 @@ class ProjectWeeklyReportPercentTableService
       $planEnd,
       Carbon::parse($buckets[1]['start'])->startOfDay(),
       Carbon::parse($buckets[2]['end'])->endOfDay(),
+      false,
       false
     );
+
+    if ($status === 'zavrseno') {
+      $planNext15 = 0.0;
+      $planNext30 = 0.0;
+    }
 
     return [
       'id' => $s->id,
@@ -226,7 +302,9 @@ class ProjectWeeklyReportPercentTableService
       'vrsta' => $vrsta,
       'vrsta_key' => $vrsta,
       'is_dopunska' => (bool) $s->dopunska_ponuda,
-      'status' => $status ?: 'planirano',
+      'status' => $status,
+      'status_label' => ProjectWeeklyReportService::STATUS_OPTIONS[$status] ?? $status,
+      'include_in_summary' => $includeInSummary,
       'weight' => $weight,
       'plan_od' => $planStart?->format('d.m.Y'),
       'plan_do' => $planEnd?->format('d.m.Y'),
@@ -245,14 +323,58 @@ class ProjectWeeklyReportPercentTableService
   /**
    * @return array{pct: float, display: string}
    */
+  private function percentForBucket(
+    string $status,
+    string $bucketType,
+    ?Carbon $realStart,
+    ?Carbon $realEnd,
+    ?Carbon $planStart,
+    ?Carbon $planEnd,
+    Carbon $bucketStart,
+    Carbon $bucketEnd
+  ): float {
+    if ($bucketType === 'real') {
+      if (in_array($status, ['planirano', 'odlozeno'], true)) {
+        return 0.0;
+      }
+
+      return $this->incrementalPercent(
+        $realStart,
+        $realEnd,
+        $planStart,
+        $planEnd,
+        $bucketStart,
+        $bucketEnd,
+        true,
+        $status === 'u_toku'
+      );
+    }
+
+    if ($status === 'zavrseno') {
+      return 0.0;
+    }
+
+    return $this->incrementalPercent(
+      $planStart,
+      $planEnd,
+      $planStart,
+      $planEnd,
+      $bucketStart,
+      $bucketEnd,
+      false,
+      false
+    );
+  }
+
   private function cumulativeRealPercent(
     ?Carbon $realStart,
     ?Carbon $realEnd,
     ?Carbon $planStart,
     ?Carbon $planEnd,
-    Carbon $asOf
+    Carbon $asOf,
+    bool $strictRealOnly = false
   ): array {
-    [$start, $end] = $this->resolveRealRange($realStart, $realEnd, $planStart, $planEnd);
+    [$start, $end] = $this->resolveRealRange($realStart, $realEnd, $planStart, $planEnd, $strictRealOnly);
     if (! $start || ! $end) {
       return ['pct' => 0.0, 'display' => '—'];
     }
@@ -280,10 +402,11 @@ class ProjectWeeklyReportPercentTableService
     ?Carbon $planEnd,
     Carbon $bucketStart,
     Carbon $bucketEnd,
-    bool $useRealTimeline
+    bool $useRealTimeline,
+    bool $strictRealOnly = false
   ): float {
     if ($useRealTimeline) {
-      [$start, $end] = $this->resolveRealRange($realStart, $realEnd, $planStart, $planEnd);
+      [$start, $end] = $this->resolveRealRange($realStart, $realEnd, $planStart, $planEnd, $strictRealOnly);
     } else {
       $start = $planStart;
       $end = $planEnd;
@@ -313,8 +436,20 @@ class ProjectWeeklyReportPercentTableService
     ?Carbon $realStart,
     ?Carbon $realEnd,
     ?Carbon $planStart,
-    ?Carbon $planEnd
+    ?Carbon $planEnd,
+    bool $strictRealOnly = false
   ): array {
+    if ($strictRealOnly) {
+      if ($realStart && $realEnd) {
+        return [$realStart, $realEnd];
+      }
+      if ($realStart) {
+        return [$realStart, $realStart->copy()->endOfDay()];
+      }
+
+      return [null, null];
+    }
+
     if ($realStart && $realEnd) {
       return [$realStart, $realEnd];
     }
@@ -386,14 +521,17 @@ class ProjectWeeklyReportPercentTableService
       ];
     }
 
-    $totalWeight = array_sum(array_column($rows, 'weight'));
+    $summaryRows = array_values(array_filter($rows, fn (array $r) => ! empty($r['include_in_summary'])));
+    $totalWeight = array_sum(array_column($summaryRows, 'weight'));
 
     return [
-      'cumulative_pct' => $this->weightedAvg($rows, 'cumulative.pct', $totalWeight),
-      'report_period_pct' => $this->weightedAvg($rows, 'report_period_pct', $totalWeight),
-      'plan_next_15_pct' => $this->weightedAvg($rows, 'plan_next_15_pct', $totalWeight),
-      'plan_next_30_pct' => $this->weightedAvg($rows, 'plan_next_30_pct', $totalWeight),
+      'cumulative_pct' => $this->weightedAvg($summaryRows, 'cumulative.pct', $totalWeight),
+      'report_period_pct' => $this->weightedAvg($summaryRows, 'report_period_pct', $totalWeight),
+      'plan_next_15_pct' => $this->weightedAvg($summaryRows, 'plan_next_15_pct', $totalWeight),
+      'plan_next_30_pct' => $this->weightedAvg($summaryRows, 'plan_next_30_pct', $totalWeight),
       'stavki' => count($rows),
+      'stavki_u_zbiru' => count($summaryRows),
+      'iskljuceno_odlozeno' => count($rows) - count($summaryRows),
     ];
   }
 
@@ -402,7 +540,7 @@ class ProjectWeeklyReportPercentTableService
    */
   private function weightedAvg(array $rows, string $key, float $totalWeight): ?float
   {
-    if ($totalWeight <= 0) {
+    if ($totalWeight <= 0 || $rows === []) {
       return null;
     }
 
@@ -578,6 +716,10 @@ class ProjectWeeklyReportPercentTableService
 
     if (preg_match('/završ|zavrs/i', $trim)) {
       return ['pct' => 100.0, 'display' => 'Završena'];
+    }
+
+    if (preg_match('/odlož|odloz/i', $trim)) {
+      return ['pct' => 0.0, 'display' => 'Odloženo'];
     }
 
     $pct = $this->parsePercentValue($trim);

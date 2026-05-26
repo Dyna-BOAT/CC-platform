@@ -204,6 +204,7 @@
         'weekStart' => $weekStart,
         'reportsTableReady' => $reportsTableReady ?? false,
         'percentEditReady' => $percentEditReady ?? false,
+        'statusOptions' => $statusOptions,
     ])
 
     <ul class="nav nav-tabs mb-3" role="tablist">
