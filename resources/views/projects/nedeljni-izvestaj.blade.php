@@ -24,6 +24,9 @@
             </p>
         </div>
         <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#nedeljniDocxUputstvoModal">
+                Uputstvo za DOCX
+            </button>
             <a href="{{ route('projects.nedeljni-izvestaj.export-docx', array_merge(['project' => $project->id], $queryForExport)) }}"
                class="btn btn-warning btn-outline-dark btn-sm">Preuzmi DOCX</a>
             <form method="POST" action="{{ route('projects.nedeljni-izvestaj.archive-drive', $project) }}" class="d-inline">
@@ -232,6 +235,57 @@
             @empty
                 <p class="text-muted">Nema stavki.</p>
             @endforelse
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="nedeljniDocxUputstvoModal" tabindex="-1" aria-labelledby="nedeljniDocxUputstvoLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="nedeljniDocxUputstvoLabel">Priprema podataka za export u DOCX</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
+            </div>
+            <div class="modal-body small">
+                <p class="mb-3">DOCX se generiše iz podataka na ovoj stranici. Pre preuzimanja proverite sledeće korake:</p>
+
+                <ol class="mb-3 ps-3">
+                    <li class="mb-2">
+                        <strong>Nedelja i verzija dinamike</strong> — izaberite tačan period izveštaja i potvrđenu verziju dinamike (gore levo, filteri).
+                    </li>
+                    <li class="mb-2">
+                        <strong>Dinamika izvođenja</strong> — na stranici <em>Dinamika</em> za stavke u tom periodu popunite:
+                        <ul class="mt-1 mb-0">
+                            <li><strong>Status aktivnosti</strong> (planirano / u toku / završeno / odloženo)</li>
+                            <li><strong>Plan IR</strong> (<code>pocetak_ir</code>, <code>kraj_ir</code>)</li>
+                            <li><strong>Realni datumi</strong> gde su radovi počeli ili završeni</li>
+                            <li>Po želji: prioritet (kritična / STOP), grupa, opis, lokacija na objektu</li>
+                        </ul>
+                    </li>
+                    <li class="mb-2">
+                        <strong>Filteri na ovoj stranici</strong> — status i prioritet važe i za listu stavki i za tabelu procenata (Prilog 1). Podesite ih pre exporta.
+                    </li>
+                    <li class="mb-2">
+                        <strong>Tekstualna polja</strong> — unesite rezime, vreme, odstupanja, BZnR/kvalitet, plan za narednu nedelju i kliknite <em>Sačuvaj tekst</em>.
+                    </li>
+                    <li class="mb-2">
+                        <strong>Procenti (Prilog 1)</strong> — portal predlaže % iz datuma i statusa. Po potrebi korigujte ćelije i kliknite <em>Sačuvaj procente (ručne izmene)</em>.
+                    </li>
+                    <li class="mb-2">
+                        <strong>Tim i ugovor</strong> — matrica komunikacije (članovi tima) i ugovor sa investitorom dopunjavaju zaglavlje automatski.
+                    </li>
+                </ol>
+
+                <div class="alert alert-light border mb-0 py-2">
+                    <strong>Export:</strong> kada su podaci sačuvani, kliknite <em>Preuzmi DOCX</em> (isti filteri nedelje/verzije ulaze u fajl).
+                    Za arhivu na Drive koristite <em>Sačuvaj na Drive</em> — projekat mora imati autorizovan Google Drive.
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Zatvori</button>
+                <a href="{{ route('projects.nedeljni-izvestaj.export-docx', array_merge(['project' => $project->id], $queryForExport)) }}"
+                   class="btn btn-warning btn-outline-dark btn-sm">Preuzmi DOCX</a>
+            </div>
         </div>
     </div>
 </div>
