@@ -2,8 +2,10 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Tender;
 use App\Models\User;
 use App\Support\UserRoleAccess;
+use Illuminate\Validation\Rule;
 use Spatie\Permission\Models\Role;
 use Illuminate\Http\Request;
 
@@ -34,7 +36,7 @@ class UserRoleController extends Controller
             'office_makedonija' => 'nullable|boolean',
             'office_crna_gora' => 'nullable|boolean',
             'office_sm_net' => 'nullable|boolean',
-            'sektor' => 'nullable|string|max:100',
+            'sektor' => ['nullable', 'string', 'max:100', Rule::in(array_merge([''], Tender::SEKTORI))],
             'is_active' => 'nullable|boolean',
         ]);
 

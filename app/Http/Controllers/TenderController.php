@@ -9,26 +9,25 @@ use App\Models\TenderPonuda;
 use App\Models\User;
 use App\Services\ProjectLicnaKartaTep0Sync;
 use App\Support\TechnicalDirectorRoles;
+use App\Support\TenderSektori;
 use App\Support\TenderTep0Access;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Auth;
 use Exception;
 use Illuminate\Support\Str;
 
 class TenderController extends Controller
 {
-    private const GLOBAL_TENDER_VIEW_ROLES = [
+    /** Admin i direktori — pregled svih tendera (bez matrice). */
+    private const TENDER_VIEW_ALL_ROLES = [
         'admin',
         'superadmin',
         'Direktor',
+        'direktor',
         'Izvrsni direktor',
-        'Operativni',
-        'Rukovodilac službe tehnicke pripreme',
-        'Rukovodilac službe nabavke',
-        'Rukovodilac projektnog biroa',
-        'Rukovodilac sektora projektovanja',
-        'Rukovodilac pravne službe',
-        'Istraživanje i razvoj',
+        'izvrsni direktor',
+        'Operativni direktor',
     ];
 
     private const TENDER_CREATE_ROLES = [
@@ -60,111 +59,43 @@ class TenderController extends Controller
         'Koordinator projekta',
     ];
 
-    /**
-     * Uloge "Rukovodilac sluzbe tehnicke pripreme" sa svim varijantama dijakritike.
-     */
-    private const RSP_TP_ROLES = [
-        'Rukovodilac službe tehnicke pripreme',
-        'Rukovodilac sluzbe tehnicke pripreme',
-        'Rukovodilac službe tehničke pripreme',
-        'Rukovodilac sluzbe tehničke pripreme',
-    ];
-
     /** @return list<string> */
     private function rolesIncludingTechnicalDirector(array $roles): array
     {
         return array_values(array_unique(array_merge($roles, TechnicalDirectorRoles::NAMES)));
     }
 
-    /**
-     * Normalizuj naziv sektora za poredjenje (skida dijakritike, ide na lower).
-     */
-    private function normalizeSektor(?string $s): string
+    private function userSeesAllTenders(?User $u): bool
     {
-        $s = trim((string) $s);
-        if ($s === '') return '';
-        $map = [
-            'š' => 's', 'Š' => 's',
-            'đ' => 'dj', 'Đ' => 'dj',
-            'č' => 'c', 'Č' => 'c',
-            'ć' => 'c', 'Ć' => 'c',
-            'ž' => 'z', 'Ž' => 'z',
-        ];
-        return mb_strtolower(strtr($s, $map));
-    }
-
-    /**
-     * "Tehnicka priprema" sektor je specijalan i znaci "vidi sve sektore".
-     */
-    private function userSeesAllSectors($u): bool
-    {
-        $sektor = $this->normalizeSektor($u->sektor ?? null);
-        if ($sektor === '') return true;
-        return in_array($sektor, ['tehnicka priprema', 'tehnicka', 'tp'], true);
-    }
-
-    /**
-     * Da li korisniku treba primeniti filter po sektoru
-     * (npr. Rukovodilac sluzbe tehnicke pripreme ciji sektor je "Opremanje").
-     */
-    private function isSectorScopedUser($u): bool
-    {
-        if (!$u) return false;
-        // Admin/superadmin/direktori uvek vide sve - bez filtera po sektoru.
-        if ($u->hasAnyRole($this->rolesIncludingTechnicalDirector([
-            'admin', 'superadmin', 'Direktor', 'direktor', 'Izvrsni direktor', 'izvrsni direktor',
-        ]))) {
+        if (! $u) {
             return false;
         }
-        if (!$u->hasAnyRole(self::RSP_TP_ROLES)) {
-            return false;
-        }
-        // Filter se primenjuje samo ako korisnik ima specifican sektor (ne "Tehnicka priprema").
-        return !$this->userSeesAllSectors($u);
+
+        return TechnicalDirectorRoles::seesAllTendersAndProjects($u)
+            || $u->hasAnyRole($this->TENDER_VIEW_ALL_ROLES);
+    }
+
+    private function userInTenderCommunicationMatrix(Tender $tender, User $u): bool
+    {
+        return $tender->teamMembers()
+            ->where('user_id', $u->id)
+            ->whereNotNull('user_id')
+            ->where('inactive', false)
+            ->exists();
     }
 
     private function canViewTender(Tender $tender): bool
     {
         $u = auth()->user();
-        if (!$u) return false;
-        if (TechnicalDirectorRoles::seesAllTendersAndProjects($u)) {
-            return true;
-        }
-        if ($u->hasAnyRole($this->rolesIncludingTechnicalDirector([
-            'admin', 'superadmin', 'Direktor', 'direktor', 'Izvrsni direktor', 'izvrsni direktor', 'Istraživanje i razvoj',
-        ]))) {
-            return true;
+        if (! $u) {
+            return false;
         }
 
-        // Special rule: If tender was created by "Rukovodilac projektnog biroa",
-        // it is visible only to the creator and users in the tender team.
-        try {
-            $createdByRpb = $tender->created_by
-                ? User::role('Rukovodilac projektnog biroa')->whereKey((int) $tender->created_by)->exists()
-                : false;
-        } catch (\Throwable $e) {
-            $createdByRpb = false;
-        }
-        if ($createdByRpb) {
-            if ((int) $tender->created_by === (int) $u->id) return true;
-            return $tender->teamMembers()->where('user_id', $u->id)->exists();
-        }
-
-        // Sektor-skopovan rukovodilac TP: vidi tendere samo svog sektora
-        // (ili one gde je u team-u).
-        if ($this->isSectorScopedUser($u)) {
-            $userSektor = $this->normalizeSektor($u->sektor);
-            $tenderSektor = $this->normalizeSektor($tender->sektor);
-            if ($tenderSektor !== '' && $tenderSektor === $userSektor) return true;
-            // fallback: ako je u team-u tendera, vidi ga svejedno
-            return $tender->teamMembers()->where('user_id', $u->id)->exists();
-        }
-
-        if ($u->hasAnyRole($this->rolesIncludingTechnicalDirector(self::GLOBAL_TENDER_VIEW_ROLES))) {
+        if ($this->userSeesAllTenders($u)) {
             return true;
         }
 
-        return $tender->teamMembers()->where('user_id', $u->id)->exists();
+        return $this->userInTenderCommunicationMatrix($tender, $u);
     }
 
     private function canManageTender(Tender $tender): bool
@@ -270,57 +201,11 @@ class TenderController extends Controller
         }
         $query = Tender::query();
 
-        // Tehnički direktor — svi tenderi, bez filtera.
-        if (TechnicalDirectorRoles::seesAllTendersAndProjects($user)) {
-            if ($request->filled('statusFilter')) {
-                $query->where('status', $request->statusFilter);
-            }
-            $tenders = $query->orderBy('rok_za_predaju', 'desc')->with(['teamMembers', 'creator', 'tep0UpdatedBy'])->get();
-            $config = Tender::where('name', 'CONFIG')->first();
-            $statusFilter = $request->input('statusFilter', '');
-
-            return view('tenders.index', compact('tenders', 'config', 'statusFilter'));
-        }
-
-        // Special restriction: tenders created by "Rukovodilac projektnog biroa" are visible
-        // only to creator + tender team (admin/director bypass).
-        if (!$user->hasAnyRole($this->rolesIncludingTechnicalDirector([
-            'admin', 'superadmin', 'Direktor', 'direktor', 'Izvrsni direktor', 'izvrsni direktor', 'Istraživanje i razvoj',
-        ]))) {
-            $rpbIds = [];
-            try {
-                $rpbIds = User::role('Rukovodilac projektnog biroa')->pluck('id')->map(fn ($v) => (int) $v)->all();
-            } catch (\Throwable $e) {
-                $rpbIds = [];
-            }
-
-            if (!empty($rpbIds)) {
-                $query->where(function ($q) use ($rpbIds, $user) {
-                    $q->whereNotIn('created_by', $rpbIds)
-                        ->orWhere('created_by', $user->id)
-                        ->orWhereHas('teamMembers', function ($tm) use ($user) {
-                            $tm->where('user_id', $user->id)->whereNotNull('user_id');
-                        });
-                });
-            }
-        }
-
-        // Sektor-skopovan rukovodilac TP: prikazi samo tendere svog sektora
-        // (ili one gde je clan tima - kao fallback).
-        if ($this->isSectorScopedUser($user)) {
-            // Sektori se biraju iz fiksne liste (konstanta) - pa je case-insensitive
-            // jednakost dovoljna; nije potrebna dijakritika-normalizacija u SQL upitu.
-            $userSektor = trim((string) $user->sektor);
-            $query->where(function ($q) use ($userSektor, $user) {
-                $q->whereRaw('LOWER(sektor) = ?', [mb_strtolower($userSektor)])
-                  ->orWhereHas('teamMembers', function ($tm) use ($user) {
-                      $tm->where('user_id', $user->id)->whereNotNull('user_id');
-                  });
-            });
-        } elseif (!$user->hasAnyRole($this->rolesIncludingTechnicalDirector(self::GLOBAL_TENDER_VIEW_ROLES))) {
-            // Ako korisnik nema globalnu ulogu za pregled, vidi samo tendere gde je u team-u
+        if (! $this->userSeesAllTenders($user)) {
             $query->whereHas('teamMembers', function ($q) use ($user) {
-                $q->where('user_id', $user->id)->whereNotNull('user_id');
+                $q->where('user_id', $user->id)
+                    ->whereNotNull('user_id')
+                    ->where('inactive', false);
             });
         }
 
@@ -568,22 +453,64 @@ class TenderController extends Controller
     }
 
     /**
-     * Store a newly created resource in storage.
+     * @return array<string, mixed>
      */
+    private function sektoriValidationRules(): array
+    {
+        return [
+            'sektori' => ['required', 'array', 'min:1'],
+            'sektori.*' => ['required', 'string', Rule::in(Tender::SEKTORI)],
+        ];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function resolveSektoriForRequest(Request $request): array
+    {
+        $sektori = TenderSektori::sanitizeList($request->input('sektori', []));
+        if ($sektori === []) {
+            $sektori = TenderSektori::defaultForCreator(auth()->user());
+        }
+
+        return $sektori;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function applySektoriToTenderData(array $data, array $sektori): array
+    {
+        $data['sektori'] = $sektori;
+        $data['sektor'] = $sektori[0] ?? null;
+
+        return $data;
+    }
+
     public function store(Request $request)
     {
         if (!$this->canCreateTender()) {
             abort(403, 'Nemate dozvolu da dodate novi tender.');
         }
 
-        $data = $request->all();
+        $request->merge(['sektori' => $this->resolveSektoriForRequest($request)]);
+
+        $validated = $request->validate(array_merge([
+            'name' => 'required|string|max:255',
+            'investitor' => 'required|string|max:255',
+            'projektant' => 'required|string|max:255',
+            'vrsta_projekta' => 'required|string|max:255',
+        ], $this->sektoriValidationRules()));
+
+        $sektori = TenderSektori::sanitizeList($validated['sektori'] ?? []);
+        $data = $this->applySektoriToTenderData($request->except(['sektori', '_token']), $sektori);
         $data['created_by'] = auth()->id();
 
-        // dd($request);
         Tender::create($data);
 
         return redirect()->route('tenders.index')
-            ->with('success', 'Tender created successfully.');
+            ->with('success', 'Tender je uspešno upisan.');
     }
 
     /**
@@ -610,8 +537,11 @@ class TenderController extends Controller
         if (!$this->canEditTender($tender)) {
             abort(403, 'Nemate dozvolu da menjate ovaj tender.');
         }
-        $data = $request->all();
-        // dd($data);
+        $request->merge(['sektori' => $this->resolveSektoriForRequest($request)]);
+        $request->validate($this->sektoriValidationRules());
+        $sektori = TenderSektori::sanitizeList($request->input('sektori', []));
+        $data = $this->applySektoriToTenderData($request->except(['sektori', '_token', '_method']), $sektori);
+
         try {
             $tender->update($data);
         } catch (Exception $e) {
@@ -619,7 +549,7 @@ class TenderController extends Controller
         }
 
         return redirect()->route('tenders.index')
-            ->with('success', 'Lista Tendera je ažurirana.');
+            ->with('success', 'Lista tendera je ažurirana.');
     }
 
     public function updateTep0(Request $request, Tender $tender)

@@ -123,6 +123,7 @@
                         <input type="date" name="rok_za_predaju" class="form-control">
                         <small class="form-text text-muted">Do kada se očekuje da dokumentacija bude predata.</small>
                     </div>
+                    @include('tenders.partials.sektori-multiselect', ['selectedSektori' => old('sektori', [])])
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -214,6 +215,10 @@
                                 <tr>
                                     <td><strong>Način tenderisanja:</strong></td>
                                     <td>{{ $tender->nacin_tenderisanja }}</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Sektori:</strong></td>
+                                    <td>{{ $tender->sektoriLabel() }}</td>
                                 </tr>
                                 <tr>
                                     <td><strong>Investitor:</strong></td>

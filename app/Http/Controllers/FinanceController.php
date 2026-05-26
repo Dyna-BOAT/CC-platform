@@ -250,7 +250,7 @@ class FinanceController extends Controller
             ['group' => '331+332+333+334+335+336+337', 'pos' => 'II. Nerealizovani gubici', 'kind' => 'pasiva'],
             ['group' => '34', 'pos' => 'III. Neraspoređeni dobitak', 'kind' => 'pasiva'],
 
-            ['group' => '40+41+49', 'pos' => 'D. DUGOROČNA REZERVISANJA I OBAVEZE', 'type' => 'section', 'kind' => 'pasiva'],
+            ['group' => '40+41', 'pos' => 'D. DUGOROČNA REZERVISANJA I OBAVEZE', 'type' => 'section', 'kind' => 'pasiva'],
             ['group' => '40', 'pos' => 'I. Dugoročna rezervisanja', 'kind' => 'pasiva'],
             ['group' => '41', 'pos' => 'II. Dugoročne obaveze', 'kind' => 'pasiva'],
 

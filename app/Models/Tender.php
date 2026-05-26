@@ -42,6 +42,7 @@ class Tender extends Model
         'prioritet_tendera',
         'tip_objekta',
         'sektor',
+        'sektori',
         'rok_za_predaju',
         'tep0_osnovni_parametri',
         'tep0_ocekivani_prihod',
@@ -53,6 +54,7 @@ class Tender extends Model
     ];
 
     protected $casts = [
+        'sektori' => 'array',
         'rok_za_predaju' => 'datetime',
         'tep0_updated_at' => 'datetime',
         'created_at' => 'datetime',
@@ -95,5 +97,20 @@ class Tender extends Model
     public function teamMembers()
     {
         return $this->hasMany(CommunicationPlan::class);
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function sektoriList(): array
+    {
+        return \App\Support\TenderSektori::listForTender($this);
+    }
+
+    public function sektoriLabel(): string
+    {
+        $list = $this->sektoriList();
+
+        return $list !== [] ? implode(', ', $list) : '—';
     }
 }

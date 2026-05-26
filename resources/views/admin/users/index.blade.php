@@ -256,7 +256,19 @@
                                 @endif
                                 @endif
                             </td>
-                            <td>{{ $user->sektor ?: '—' }}</td>
+                            <td>
+                                @if($canManage)
+                                <select name="sektor" class="form-select form-select-sm">
+                                    <option value="">— Nije dodeljen —</option>
+                                    @foreach(\App\Models\Tender::SEKTORI as $sektorOpt)
+                                    <option value="{{ $sektorOpt }}" @selected($user->sektor === $sektorOpt)>{{ $sektorOpt }}</option>
+                                    @endforeach
+                                </select>
+                                <small class="text-muted">Za filter tendera (RSP TP po sektoru).</small>
+                                @else
+                                {{ $user->sektor ?: '—' }}
+                                @endif
+                            </td>
                             <td>
                                 @if($canManage)
                                 <select name="roles[]" multiple class="form-control" size="3">
