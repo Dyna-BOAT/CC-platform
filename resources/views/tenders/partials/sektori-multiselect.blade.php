@@ -4,7 +4,8 @@
 
     $selected = TenderSektori::sanitizeList($selectedSektori ?? []);
     $defaultForCreator = TenderSektori::defaultForCreator(auth()->user());
-    if ($selected === [] && !empty($defaultForCreator)) {
+    $applyCreatorDefaultWhenEmpty = $applyCreatorDefaultWhenEmpty ?? false;
+    if ($applyCreatorDefaultWhenEmpty && $selected === [] && $defaultForCreator !== []) {
         $selected = $defaultForCreator;
     }
     $mustPick = TenderSektori::creatorMustPickSektori(auth()->user());
@@ -22,6 +23,11 @@
             <option value="{{ $sektor }}" @selected(in_array($sektor, $selected, true))>{{ $sektor }}</option>
         @endforeach
     </select>
+    @if(!$applyCreatorDefaultWhenEmpty && $selected === [])
+        <div class="alert alert-warning py-2 px-3 small mb-2">
+            Sektori nisu sačuvani u bazi — izaberite bar jedan i kliknite <strong>Sačuvaj</strong> na tenderu.
+        </div>
+    @endif
     <div class="form-text">
         @if($defaultForCreator !== [])
             Podrazumevano: sektor korisnika koji upisuje (<strong>{{ implode(', ', $defaultForCreator) }}</strong>).

@@ -50,6 +50,22 @@ class Tender extends Model
         'tep0_updated_at',
     ];
 
+    protected static function booted(): void
+    {
+        static::saving(function (Tender $tender) {
+            $list = \App\Support\TenderSektori::sanitizeList(
+                is_array($tender->sektori) ? $tender->sektori : []
+            );
+            if ($list === [] && ! empty($tender->sektor)) {
+                $list = \App\Support\TenderSektori::sanitizeList([$tender->sektor]);
+            }
+            if ($list !== []) {
+                $tender->sektori = $list;
+                $tender->sektor = $list[0];
+            }
+        });
+    }
+
     protected $casts = [
         'sektori' => 'array',
         'rok_za_predaju' => 'datetime',

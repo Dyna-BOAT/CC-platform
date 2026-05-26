@@ -63,6 +63,7 @@
 
                         @include('tenders.partials.sektori-multiselect', [
                             'selectedSektori' => old('sektori', $tender->sektoriList()),
+                            'applyCreatorDefaultWhenEmpty' => false,
                         ])
 
                     </div>

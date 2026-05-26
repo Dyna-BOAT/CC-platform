@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Tender;
 use App\Models\User;
+use Illuminate\Support\Facades\Schema;
 
 class TenderSektori
 {
@@ -56,7 +57,13 @@ class TenderSektori
      */
     public static function listForTender(Tender $tender): array
     {
-        $fromJson = is_array($tender->sektori) ? $tender->sektori : [];
+        $fromJson = $tender->sektori;
+        if (is_string($fromJson)) {
+            $decoded = json_decode($fromJson, true);
+            $fromJson = is_array($decoded) ? $decoded : [];
+        } elseif (! is_array($fromJson)) {
+            $fromJson = [];
+        }
         $list = self::sanitizeList($fromJson);
         if ($list === [] && ! empty($tender->sektor)) {
             $list = self::sanitizeList([$tender->sektor]);
@@ -86,8 +93,6 @@ class TenderSektori
     public static function scopeTenderMatchesUserSektor($query, ?string $userSektor): void
     {
         if (! self::isConcreteUserSektor($userSektor)) {
-            $query->whereRaw('0 = 1');
-
             return;
         }
         $userNorm = self::normalize($userSektor);
@@ -95,12 +100,19 @@ class TenderSektori
             Tender::SEKTORI,
             fn (string $label) => self::normalize($label) === $userNorm
         ));
-        $query->where(function ($q) use ($labels) {
+        $hasSektoriColumn = Schema::hasColumn((new Tender)->getTable(), 'sektori');
+
+        $query->where(function ($q) use ($labels, $userNorm, $hasSektoriColumn) {
             foreach ($labels as $label) {
-                $q->orWhere(function ($q2) use ($label) {
-                    $q2->whereJsonContains('sektori', $label)
-                        ->orWhere('sektor', $label);
-                });
+                $q->orWhere('sektor', $label);
+            }
+            $q->orWhereRaw('LOWER(TRIM(COALESCE(sektor, ""))) = ?', [$userNorm]);
+
+            if ($hasSektoriColumn) {
+                foreach ($labels as $label) {
+                    $q->orWhereJsonContains('sektori', $label);
+                    $q->orWhere('sektori', 'like', '%"'.$label.'"%');
+                }
             }
         });
     }

@@ -123,7 +123,10 @@
                         <input type="date" name="rok_za_predaju" class="form-control">
                         <small class="form-text text-muted">Do kada se očekuje da dokumentacija bude predata.</small>
                     </div>
-                    @include('tenders.partials.sektori-multiselect', ['selectedSektori' => old('sektori', [])])
+                    @include('tenders.partials.sektori-multiselect', [
+                        'selectedSektori' => old('sektori', []),
+                        'applyCreatorDefaultWhenEmpty' => true,
+                    ])
                     </div>
                 </div>
                 <div class="modal-footer">
