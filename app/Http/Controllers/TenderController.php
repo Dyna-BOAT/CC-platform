@@ -59,6 +59,14 @@ class TenderController extends Controller
         'Koordinator projekta',
     ];
 
+    /** Rukovodilac službe tehničke pripreme — varijante naziva uloge. */
+    private const RSP_TP_ROLES = [
+        'Rukovodilac službe tehnicke pripreme',
+        'Rukovodilac sluzbe tehnicke pripreme',
+        'Rukovodilac službe tehničke pripreme',
+        'Rukovodilac sluzbe tehničke pripreme',
+    ];
+
     /** @return list<string> */
     private function rolesIncludingTechnicalDirector(array $roles): array
     {
@@ -75,13 +83,47 @@ class TenderController extends Controller
             || $u->hasAnyRole(self::TENDER_VIEW_ALL_ROLES);
     }
 
+    /**
+     * RSP TP sa konkretnim sektorom (npr. Opremanje) — vidi tendere tog sektora + matricu.
+     * Sektor „Tehnička priprema” ili prazan = vidi sve tendere (rukovodilac cele službe).
+     */
+    private function isSectorScopedRspUser(?User $u): bool
+    {
+        if (! $u || ! $u->hasAnyRole(self::RSP_TP_ROLES)) {
+            return false;
+        }
+
+        return ! TenderSektori::userSeesAllSectors($u);
+    }
+
+    private function applyCommunicationMatrixConstraints($query, User $u): void
+    {
+        $email = mb_strtolower(trim((string) $u->email));
+        $query->where('inactive', false)
+            ->where(function ($q) use ($u, $email) {
+                $q->where('user_id', $u->id);
+                if ($email !== '') {
+                    $q->orWhereRaw('LOWER(email) = ?', [$email]);
+                }
+            });
+    }
+
     private function userInTenderCommunicationMatrix(Tender $tender, User $u): bool
     {
         return $tender->teamMembers()
-            ->where('user_id', $u->id)
-            ->whereNotNull('user_id')
-            ->where('inactive', false)
+            ->where(function ($q) use ($u) {
+                $this->applyCommunicationMatrixConstraints($q, $u);
+            })
             ->exists();
+    }
+
+    private function userCanViewTenderBySector(Tender $tender, User $u): bool
+    {
+        if (! $this->isSectorScopedRspUser($u)) {
+            return false;
+        }
+
+        return TenderSektori::tenderMatchesUserSektor($tender, $u->sektor ?? null);
     }
 
     private function canViewTender(Tender $tender): bool
@@ -92,6 +134,14 @@ class TenderController extends Controller
         }
 
         if ($this->userSeesAllTenders($u)) {
+            return true;
+        }
+
+        if (TenderSektori::userSeesAllSectors($u) && $u->hasAnyRole(self::RSP_TP_ROLES)) {
+            return true;
+        }
+
+        if ($this->userCanViewTenderBySector($tender, $u)) {
             return true;
         }
 
@@ -202,11 +252,23 @@ class TenderController extends Controller
         $query = Tender::query();
 
         if (! $this->userSeesAllTenders($user)) {
-            $query->whereHas('teamMembers', function ($q) use ($user) {
-                $q->where('user_id', $user->id)
-                    ->whereNotNull('user_id')
-                    ->where('inactive', false);
-            });
+            if (TenderSektori::userSeesAllSectors($user) && $user->hasAnyRole(self::RSP_TP_ROLES)) {
+                // RSP TP bez dodeljenog sektora ili sa „Tehnička priprema” — svi tenderi.
+            } elseif ($this->isSectorScopedRspUser($user)) {
+                $userSektor = trim((string) $user->sektor);
+                $query->where(function ($q) use ($user, $userSektor) {
+                    $q->whereHas('teamMembers', function ($tm) use ($user) {
+                        $this->applyCommunicationMatrixConstraints($tm, $user);
+                    })->orWhere(function ($q2) use ($userSektor) {
+                        $q2->whereJsonContains('sektori', $userSektor)
+                            ->orWhereRaw('LOWER(sektor) = ?', [mb_strtolower($userSektor)]);
+                    });
+                });
+            } else {
+                $query->whereHas('teamMembers', function ($q) use ($user) {
+                    $this->applyCommunicationMatrixConstraints($q, $user);
+                });
+            }
         }
 
         if ($request->filled('statusFilter')) {
