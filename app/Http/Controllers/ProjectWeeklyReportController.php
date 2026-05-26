@@ -58,6 +58,8 @@ class ProjectWeeklyReportController extends Controller
             'dateMode' => $payload['date_mode'] ?? 'either',
             'verzija' => $payload['verzija'] ?? 0,
             'reportsTableReady' => \Illuminate\Support\Facades\Schema::hasTable('project_weekly_reports'),
+            'percentEditReady' => \Illuminate\Support\Facades\Schema::hasTable('project_weekly_reports')
+                && \Illuminate\Support\Facades\Schema::hasColumn('project_weekly_reports', 'percent_overrides'),
             'loadError' => $loadError,
         ];
 
@@ -100,6 +102,44 @@ class ProjectWeeklyReportController extends Controller
                 'week', 'verzija', 'date_mode', 'status', 'labels',
             ])))
             ->with('success', 'Tekstualna polja izveštaja su sačuvana.');
+    }
+
+    public function savePercents(Request $request, Project $project, ProjectWeeklyReportService $service): RedirectResponse
+    {
+        abort_unless($request->user(), 403);
+
+        $validated = $request->validate([
+            'week' => 'required|date',
+            'percent_overrides' => 'nullable|array',
+            'percent_overrides.stavke' => 'nullable|array',
+            'percent_overrides.summary' => 'nullable|array',
+        ]);
+
+        $ref = Carbon::parse($validated['week']);
+        $weekStart = $ref->copy()->startOfWeek(Carbon::MONDAY);
+        $weekEnd = $ref->copy()->endOfWeek(Carbon::SUNDAY);
+
+        try {
+            $service->savePercentOverrides(
+                $project,
+                $weekStart,
+                $weekEnd,
+                $validated['percent_overrides'] ?? [],
+                $request->user()->id
+            );
+        } catch (\Throwable $e) {
+            return redirect()
+                ->route('projects.nedeljni-izvestaj', array_merge(['project' => $project->id], $request->only([
+                    'week', 'verzija', 'date_mode', 'status', 'labels',
+                ])))
+                ->with('error', 'Čuvanje procenata nije uspelo: '.$e->getMessage());
+        }
+
+        return redirect()
+            ->route('projects.nedeljni-izvestaj', array_merge(['project' => $project->id], $request->only([
+                'week', 'verzija', 'date_mode', 'status', 'labels',
+            ])))
+            ->with('success', 'Procenti izveštaja su sačuvani (ručne izmene).');
     }
 
     public function exportDocx(

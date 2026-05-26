@@ -9,6 +9,7 @@
     $manual = $payload['manual'] ?? [];
     $byGrupa = $payload['dinamika_by_grupa'] ?? [];
     $byStatus = $payload['dinamika_by_status'] ?? [];
+    $percentTable = $payload['percent_table'] ?? [];
     $queryForExport = request()->only(['week', 'verzija', 'date_mode', 'status', 'labels']);
 @endphp
 <div class="container py-4">
@@ -196,6 +197,14 @@
             </div>
         </div>
     </div>
+
+    @include('projects.partials.nedeljni-izvestaj-procenti-table', [
+        'percentTable' => $percentTable,
+        'queryForExport' => $queryForExport,
+        'weekStart' => $weekStart,
+        'reportsTableReady' => $reportsTableReady ?? false,
+        'percentEditReady' => $percentEditReady ?? false,
+    ])
 
     <ul class="nav nav-tabs mb-3" role="tablist">
         <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-lista" type="button">Lista</button></li>

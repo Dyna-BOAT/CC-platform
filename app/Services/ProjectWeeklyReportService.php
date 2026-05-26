@@ -68,6 +68,15 @@ class ProjectWeeklyReportService
         $rows = $dinamika['rows'];
         $saved = $this->loadSavedReport($project, $weekStart);
 
+        $percentService = app(ProjectWeeklyReportPercentTableService::class);
+        $percentTable = $percentService->build($project, $verzija, $weekEnd, $weekStart, $weekEnd);
+        if (
+            Schema::hasColumn('project_weekly_reports', 'percent_overrides')
+            && ! empty($saved?->percent_overrides)
+        ) {
+            $percentTable = $percentService->applyOverrides($percentTable, $saved->percent_overrides);
+        }
+
         return [
             'template_reference' => self::TEMPLATE_REFERENCE,
             'week_start' => $weekStart->toDateString(),
@@ -88,6 +97,7 @@ class ProjectWeeklyReportService
             'dinamika_by_status' => $this->groupRowsByStatus($rows),
             'summary' => $this->summarizeDinamika($rows),
             'available_versions' => $this->availableVersions($project),
+            'percent_table' => $percentTable,
         ];
     }
 
@@ -127,6 +137,14 @@ class ProjectWeeklyReportService
             'dinamika_by_status' => [],
             'summary' => ['total' => 0, 'by_status' => [], 'by_label' => [], 'critical_count' => 0],
             'available_versions' => [],
+            'percent_table' => [
+                'as_of' => $weekEnd->format('d.m.Y'),
+                'rows' => [],
+                'groups' => [],
+                'buckets' => [],
+                'summary' => [],
+                'method_note' => '',
+            ],
         ];
     }
 
@@ -166,6 +184,43 @@ class ProjectWeeklyReportService
     public function recordDrivePath(ProjectWeeklyReport $report, string $path): void
     {
         $report->update(['drive_file_path' => $path]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $percentInput  request percent_overrides structure
+     */
+    public function savePercentOverrides(
+        Project $project,
+        Carbon $weekStart,
+        Carbon $weekEnd,
+        array $percentInput,
+        ?int $userId
+    ): ProjectWeeklyReport {
+        if (! Schema::hasTable('project_weekly_reports')) {
+            throw new \RuntimeException(
+                'Tabela project_weekly_reports ne postoji. Pokrenite: php artisan migrate'
+            );
+        }
+
+        if (! Schema::hasColumn('project_weekly_reports', 'percent_overrides')) {
+            throw new \RuntimeException(
+                'Kolona percent_overrides ne postoji. Pokrenite: php artisan migrate'
+            );
+        }
+
+        $sanitized = app(ProjectWeeklyReportPercentTableService::class)
+            ->sanitizeOverridesFromRequest($percentInput);
+
+        $report = ProjectWeeklyReport::firstOrNew([
+            'project_id' => $project->id,
+            'week_start' => $weekStart->toDateString(),
+        ]);
+        $report->week_end = $weekEnd->toDateString();
+        $report->percent_overrides = $sanitized !== [] ? $sanitized : null;
+        $report->updated_by = $userId;
+        $report->save();
+
+        return $report;
     }
 
     /**

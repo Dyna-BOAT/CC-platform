@@ -506,6 +506,8 @@ Route::middleware('auth')->group(function () {
         ->name('projects.nedeljni-izvestaj');
     Route::post('/projects/{project}/izvestaji/nedeljni', [ProjectWeeklyReportController::class, 'save'])
         ->name('projects.nedeljni-izvestaj.save');
+    Route::post('/projects/{project}/izvestaji/nedeljni/procenti', [ProjectWeeklyReportController::class, 'savePercents'])
+        ->name('projects.nedeljni-izvestaj.save-procenti');
     Route::get('/projects/{project}/izvestaji/nedeljni/export-docx', [ProjectWeeklyReportController::class, 'exportDocx'])
         ->name('projects.nedeljni-izvestaj.export-docx');
     Route::post('/projects/{project}/izvestaji/nedeljni/archive-drive', [ProjectWeeklyReportController::class, 'archiveToDrive'])
