@@ -2,156 +2,210 @@
 
 namespace App\Services;
 
-use PhpOffice\PhpWord\IOFactory;
 use PhpOffice\PhpWord\PhpWord;
+use PhpOffice\PhpWord\SimpleType\Jc;
+use PhpOffice\PhpWord\Element\Table;
 
 class ProjectWeeklyReportDocxExporter
 {
-    /**
-     * @param  array<string, mixed>  $payload  from ProjectWeeklyReportService::build()
-     */
     public function exportToTempFile(array $payload): string
     {
         $phpWord = new PhpWord();
-        $phpWord->setDefaultFontName('Calibri');
+        $phpWord->setDefaultFontName('Arial');
         $phpWord->setDefaultFontSize(10);
 
-        $section = $phpWord->addSection();
+        $section = $phpWord->addSection([
+            'marginTop' => 720,
+            'marginBottom' => 720,
+            'marginLeft' => 720,
+            'marginRight' => 720,
+        ]);
+
+        $this->addCoverPage($section, $payload);
+
+        $section->addPageBreak();
 
         $header = $payload['header'] ?? [];
         $manual = $payload['manual'] ?? [];
+        $weekLabel = $header['week_label'] ?? '';
 
-        $section->addText('NEDELJNI IZVEŠTAJ', ['bold' => true, 'size' => 14]);
-        $section->addText('Obrazac: '.ProjectWeeklyReportService::TEMPLATE_REFERENCE, ['size' => 8, 'italic' => true]);
-        $section->addTextBreak(1);
+        $section->addTitle('Sadržaj izveštaja', 1);
+        $section->addText('Period: '.$weekLabel, ['size' => 10]);
 
-        $this->addHeading($section, '1. Podaci o projektu');
-        $this->addKeyValue($section, 'Projekat', $header['project_name'] ?? '—');
-        $this->addKeyValue($section, 'Zavodni broj', $header['zavodni_broj'] ?? '—');
-        $this->addKeyValue($section, 'Investitor', $header['investitor'] ?? '—');
-        $this->addKeyValue($section, 'Projektant', $header['projektant'] ?? '—');
-        $this->addKeyValue($section, 'Lokacija', $header['lokacija'] ?? '—');
-        $this->addKeyValue($section, 'Generalni izvođač', $header['general_contractor'] ?? '—');
-        $this->addKeyValue($section, 'Period izveštaja', $payload['week_label'] ?? '—');
-        $this->addKeyValue($section, 'Verzija dinamike', (string) ($payload['verzija'] ?? '—'));
+        $this->addManualBlock($section, 'Opšti komentar', $manual['general_comment'] ?? null);
+        $this->addManualBlock($section, 'Komentar o radovima', $manual['works_comment'] ?? null);
+        $this->addManualBlock($section, 'Komentar o BZO', $manual['bzo_comment'] ?? null);
+        $this->addManualBlock($section, 'Komentar o kvalitetu', $manual['quality_comment'] ?? null);
+        $this->addManualBlock($section, 'Komentar o dinamici', $manual['dynamics_comment'] ?? null);
+        $this->addManualBlock($section, 'Komentar o troškovima', $manual['costs_comment'] ?? null);
+        $this->addManualBlock($section, 'Komentar o ugovoru', $manual['contract_comment'] ?? null);
+        $this->addManualBlock($section, 'Komentar o timu', $manual['team_comment'] ?? null);
+        $this->addManualBlock($section, 'Komentar o dokumentaciji', $manual['documentation_comment'] ?? null);
+        $this->addManualBlock($section, 'Komentar o komunikaciji', $manual['communication_comment'] ?? null);
+        $this->addManualBlock($section, 'Komentar o rizicima', $manual['risks_comment'] ?? null);
+        $this->addManualBlock($section, 'Komentar o sledećim aktivnostima', $manual['next_activities_comment'] ?? null);
 
-        if (! empty($header['ugovor_vrednost'])) {
-            $val = number_format((float) $header['ugovor_vrednost'], 2, ',', '.');
-            $this->addKeyValue($section, 'Vrednost ugovora', $val.' '.($header['ugovor_valuta'] ?? 'RSD'));
-        }
-        $this->addKeyValue($section, 'Period ugovora', $header['ugovor_period'] ?? '—');
-
-        $section->addTextBreak(1);
-        $this->addHeading($section, '2. Rezime nedelje');
-        $section->addText($manual['rezime_nedelje'] ?? '—');
-
-        $section->addTextBreak(1);
-        $this->addHeading($section, '3. Vremenske prilike / uslovi na gradilištu');
-        $section->addText($manual['vreme_uslovi'] ?? '—');
-
-        $section->addTextBreak(1);
-        $this->addHeading($section, '4. Izvršeni i planirani radovi (dinamika)');
-        $section->addText(
-            'Stavke u izabranoj nedelji, grupisane po grupi radova. Ukupno: '.(int) ($payload['summary']['total'] ?? 0),
-            ['italic' => true]
-        );
-        $section->addTextBreak(1);
-
-        $byGrupa = $payload['dinamika_by_grupa'] ?? [];
-        if ($byGrupa === []) {
-            $section->addText('Nema stavki za izabrane filtere i period.');
-        } else {
-            foreach ($byGrupa as $grupaName => $items) {
-                $section->addText($grupaName, ['bold' => true, 'size' => 11]);
-                $this->addDinamikaTable($section, $items);
+        $dinamika = $payload['dinamika'] ?? [];
+        if ($dinamika !== []) {
+            $section->addTitle('Dinamika izvođenja', 2);
+            foreach ($dinamika as $group) {
+                $section->addText((string) ($group['label'] ?? 'Grupa'), ['bold' => true, 'size' => 11]);
+                foreach ($group['items'] ?? [] as $item) {
+                    $line = trim(
+                        ($item['sifra'] ?? '').' '.
+                        ($item['naziv'] ?? '').' — '.
+                        ($item['status_label'] ?? '')
+                    );
+                    $section->addText($line, ['size' => 9]);
+                }
                 $section->addTextBreak(1);
             }
         }
 
-        $this->addHeading($section, '5. Odstupanja i kritične stavke');
-        $section->addText($manual['odstupanja'] ?? '—');
-        $critical = (int) ($payload['summary']['critical_count'] ?? 0);
-        if ($critical > 0) {
-            $section->addText("Broj stavki sa prioritetom Kritična/STOP: {$critical}", ['bold' => true]);
-        }
-
-        $section->addTextBreak(1);
-        $this->addHeading($section, '6. BZnR i kontrola kvaliteta');
-        $bznr = trim((string) ($manual['bznr_kvalitet'] ?? ''));
-        if ($bznr === '' && ! empty($header['licna_karta_stanje_bzo'])) {
-            $bznr = 'BZO (lična karta): '.($header['licna_karta_stanje_bzo'] ?? '');
-            if (! empty($header['licna_karta_kvalitet'])) {
-                $bznr .= "\nKvalitet: ".$header['licna_karta_kvalitet'];
-            }
-        }
-        $section->addText($bznr !== '' ? $bznr : '—');
-
-        $section->addTextBreak(1);
-        $this->addHeading($section, '7. Plan za narednu nedelju');
-        $section->addText($manual['plan_naredne_nedelje'] ?? '—');
-
-        $section->addTextBreak(2);
-        $section->addText('Generisano iz Structura Portala: '.now()->format('d.m.Y H:i'), ['size' => 8, 'color' => '666666']);
-
-        $tmp = tempnam(sys_get_temp_dir(), 'nedeljni_');
+        $tmp = tempnam(sys_get_temp_dir(), 'nedeljni_izvestaj_');
         $path = $tmp.'.docx';
         @unlink($tmp);
 
-        $writer = IOFactory::createWriter($phpWord, 'Word2007');
+        $writer = \PhpOffice\PhpWord\IOFactory::createWriter($phpWord, 'Word2007');
         $writer->save($path);
 
         return $path;
     }
 
-    /**
-     * @param  \PhpOffice\PhpWord\Element\Section  $section
-     */
-    private function addHeading($section, string $text): void
+    private function addCoverPage(\PhpOffice\PhpWord\Element\Section $section, array $payload): void
     {
-        $section->addText($text, ['bold' => true, 'size' => 12]);
+        $cover = $payload['header']['docx_cover'] ?? [];
+        $tableBorder = [
+            'borderSize' => 6,
+            'borderColor' => '000000',
+            'cellMargin' => 60,
+        ];
+
+        $top = $section->addTable($tableBorder);
+        $top->addRow(1200);
+
+        $logoCell = $top->addCell(2200, ['valign' => 'center']);
+        $this->addLogo($logoCell);
+
+        $titleCell = $top->addCell(5000, ['valign' => 'center']);
+        $titleCell->addText(
+            'DVONEDELJNI IZVEŠTAJ',
+            ['bold' => true, 'size' => 16],
+            ['alignment' => Jc::CENTER]
+        );
+
+        $metaCell = $top->addCell(2800);
+        $this->addFormMetaTable($metaCell, $cover, $tableBorder);
+
+        $section->addTextBreak(1);
+
+        $info = $section->addTable($tableBorder);
+        $this->addInfoRow($info, 'DVONEDELJNI IZVEŠTAJ BR.', (string) ($cover['report_number'] ?? '—'), true);
+        $this->addInfoRow($info, 'GRADILIŠTE', (string) ($cover['gradiliste'] ?? '—'));
+        $this->addInfoRow($info, 'Datum', (string) ($cover['report_date'] ?? '—'));
+        $this->addInfoRow($info, 'Broj nedelja', (string) ($cover['week_number'] ?? '—'));
+        $this->addInfoRow($info, 'Mesto', (string) ($cover['mesto'] ?? '—'));
+        $this->addInfoRow($info, 'Predmet izveštaja', (string) ($cover['predmet_izvestaja'] ?? '—'));
+        $this->addInfoRow($info, 'Izveštaj pripremio', (string) ($cover['izvestaj_pripremio'] ?? '—'));
+
+        $section->addTextBreak(1);
+        $section->addText('Status Ugovora:', ['bold' => true, 'underline' => 'single', 'size' => 11]);
+        $section->addTextBreak(1);
+
+        $contract = $section->addTable($tableBorder);
+        $this->addContractRow($contract, 'Broj Ugovora :', (string) ($cover['broj_ugovora'] ?? '—'));
+        $this->addContractRow($contract, 'Ugovorni rok:', (string) ($cover['ugovorni_rok'] ?? '—'));
+
+        $grayRow = $contract->addRow();
+        $grayLabel = $grayRow->addCell(3500, ['bgColor' => 'D9D9D9', 'valign' => 'center']);
+        $grayLabel->addText(
+            'Članovi tima:',
+            ['bold' => true, 'italic' => true, 'underline' => 'single', 'size' => 10],
+            ['alignment' => Jc::END]
+        );
+        $grayValue = $grayRow->addCell(6500, ['bgColor' => 'D9D9D9', 'valign' => 'center']);
+        $grayValue->addText(
+            (string) ($cover['team_members_line'] ?? '—'),
+            ['underline' => 'single', 'size' => 10]
+        );
+
+        $this->addContractRow($contract, 'Kordinator projekta:', (string) ($cover['koordinator'] ?? '—'), false, Jc::END);
+        $this->addContractRow($contract, 'Rukovodilac radova:', (string) ($cover['rukovodilac_radova'] ?? '—'), false, Jc::END);
+    }
+
+    private function addLogo(\PhpOffice\PhpWord\Element\Cell $cell): void
+    {
+        $configured = (string) config('weekly-report.logo_path', 'images/SC_logo_dva_reda.jpg');
+        $candidates = [
+            public_path($configured),
+            public_path('images/SC_logo_crna_slova.png'),
+            public_path('images/SC_logo_dva_reda.jpg'),
+        ];
+
+        foreach ($candidates as $path) {
+            if (is_string($path) && $path !== '' && is_file($path)) {
+                $cell->addImage($path, ['width' => 130, 'height' => 55]);
+
+                return;
+            }
+        }
     }
 
     /**
-     * @param  \PhpOffice\PhpWord\Element\Section  $section
+     * @param  array<string, mixed>  $cover
+     * @param  array<string, mixed>  $tableBorder
      */
-    private function addKeyValue($section, string $label, string $value): void
+    private function addFormMetaTable(\PhpOffice\PhpWord\Element\Cell $parent, array $cover, array $tableBorder): void
     {
-        $section->addText("{$label}: {$value}");
+        $meta = $parent->addTable($tableBorder);
+        $rows = [
+            ['Oznaka:', (string) ($cover['form_oznaka'] ?? 'DI.OB.49')],
+            ['Datum:', (string) ($cover['form_datum'] ?? '—')],
+            ['Verzija:', (string) ($cover['form_verzija'] ?? 'A01')],
+        ];
+
+        foreach ($rows as [$label, $value]) {
+            $row = $meta->addRow();
+            $row->addCell(1200)->addText($label, ['size' => 9]);
+            $row->addCell(1600)->addText($value, ['size' => 9]);
+        }
     }
 
-    /**
-     * @param  \PhpOffice\PhpWord\Element\Section  $section
-     * @param  list<array<string, mixed>>  $items
-     */
-    private function addDinamikaTable($section, array $items): void
+    private function addInfoRow(Table $table, string $label, string $value, bool $boldValue = false): void
     {
-        $table = $section->addTable(['borderSize' => 6, 'borderColor' => '999999', 'cellMargin' => 60]);
+        $row = $table->addRow();
+        $row->addCell(3200)->addText($label, ['bold' => true, 'size' => 10]);
+        $valueStyle = ['size' => 10];
+        if ($boldValue) {
+            $valueStyle['bold'] = true;
+        }
+        $row->addCell(6800)->addText($value, $valueStyle);
+    }
 
-        $headerFont = ['bold' => true];
-        $table->addRow();
-        foreach (['Prioritet', 'Status', 'Opis', 'Plan IR', 'Realni', 'Kooperant'] as $h) {
-            $table->addCell(1800)->addText($h, $headerFont);
+    private function addContractRow(
+        Table $table,
+        string $label,
+        string $value,
+        bool $boldLabel = true,
+        string $labelAlign = Jc::START
+    ): void {
+        $row = $table->addRow();
+        $labelStyle = ['size' => 10, 'underline' => 'single'];
+        if ($boldLabel) {
+            $labelStyle['bold'] = true;
+        }
+        $row->addCell(3200)->addText($label, $labelStyle, ['alignment' => $labelAlign]);
+        $row->addCell(6800)->addText($value, ['size' => 10, 'underline' => 'single']);
+    }
+
+    private function addManualBlock(\PhpOffice\PhpWord\Element\Section $section, string $title, ?string $text): void
+    {
+        if ($text === null || trim($text) === '') {
+            return;
         }
 
-        foreach ($items as $row) {
-            $table->addRow();
-            $prio = match ($row['label'] ?? '') {
-                'stop' => 'STOP',
-                'kriticna' => 'Kritična',
-                default => '—',
-            };
-            $status = ProjectWeeklyReportService::STATUS_OPTIONS[$row['status_aktivnosti'] ?? 'planirano']
-                ?? ($row['status_aktivnosti'] ?? '—');
-            $opis = trim(($row['sifra_ugovaranja'] ?? $row['sifra'] ?? '').' '.($row['opis_radova'] ?? ''));
-            $plan = ($row['pocetak_ir'] ?? '—').' – '.($row['kraj_ir'] ?? '—');
-            $real = ($row['realni_pocetak'] ?? '—').' – '.($row['realni_kraj'] ?? '—');
-
-            $table->addCell(1200)->addText($prio);
-            $table->addCell(1200)->addText($status);
-            $table->addCell(3500)->addText($opis);
-            $table->addCell(1500)->addText($plan);
-            $table->addCell(1500)->addText($real);
-            $table->addCell(2000)->addText((string) ($row['kooperant'] ?? '—'));
-        }
+        $section->addText($title, ['bold' => true, 'size' => 10]);
+        $section->addText($text, ['size' => 10]);
+        $section->addTextBreak(1);
     }
 }

@@ -289,7 +289,102 @@ class ProjectWeeklyReportService
             'licna_karta_stanje_bzo' => $licnaKarta?->stanje_bzo,
             'licna_karta_kvalitet' => $licnaKarta?->stanje_kontrola_kvaliteta,
             'licna_karta_dinamika' => $licnaKarta?->stanje_dinamika_planirano_izvrseno,
+            'docx_cover' => $this->buildDocxCoverFields($project, $weekStart, $weekEnd, $ugovor, $team),
         ];
+    }
+
+    /**
+     * Polja za prvu stranu DOCX (obrazac DI.OB.49).
+     *
+     * @param  list<array<string, mixed>>  $team
+     * @return array<string, mixed>
+     */
+    private function buildDocxCoverFields(
+        Project $project,
+        Carbon $weekStart,
+        Carbon $weekEnd,
+        ?UgovorInvestitor $ugovor,
+        array $team
+    ): array {
+        $reportNumber = 1;
+        if (Schema::hasTable('project_weekly_reports')) {
+            $reportNumber = ProjectWeeklyReport::query()
+                ->where('project_id', $project->id)
+                ->whereDate('week_start', '<=', $weekEnd->toDateString())
+                ->count();
+        }
+
+        $teamNames = array_values(array_filter(array_map(
+            fn (array $m) => trim((string) ($m['name'] ?? '')),
+            $team
+        )));
+
+        $gradiliste = trim(implode(', ', array_filter([
+            $ugovor?->poslovniPartner?->naziv ?? $project->investitor,
+            $project->adresa,
+            $project->grad,
+        ])));
+
+        $ugovorPocetak = $ugovor?->pocetak;
+        $ugovorKraj = $ugovor?->kraj;
+        $brojUgovora = '—';
+        if ($project->zavodni_broj) {
+            $brojUgovora = $project->zavodni_broj;
+            if ($ugovorPocetak) {
+                $brojUgovora .= ' od dana '.$ugovorPocetak->format('d.m.Y').'g.';
+            }
+        }
+
+        $ugovorniRok = '—';
+        if ($ugovorPocetak && $ugovorKraj) {
+            $ugovorniRok = 'od '.$ugovorPocetak->format('d.m.Y').'. do '.$ugovorKraj->format('d.m.Y').'.';
+            $ext = trim((string) config('weekly-report.ugovor_rok_extension_note', ''));
+            if ($ext !== '') {
+                $ugovorniRok .= $ext;
+            }
+        }
+
+        return [
+            'form_oznaka' => config('weekly-report.form_oznaka', 'DI.OB.49'),
+            'form_verzija' => config('weekly-report.form_verzija', 'A01'),
+            'form_datum' => Carbon::now()->format('d.m.Y'),
+            'report_number' => $reportNumber,
+            'gradiliste' => $gradiliste !== '' ? $gradiliste : ($project->name ?? '—'),
+            'report_date' => $weekEnd->format('d.m.Y').'.',
+            'week_number' => $weekEnd->isoWeek(),
+            'mesto' => $project->grad ?? '—',
+            'predmet_izvestaja' => config('weekly-report.predmet_izvestaja', 'Uvid u tok izvođenja radova'),
+            'izvestaj_pripremio' => config('weekly-report.izvestaj_pripremio', 'SC Tim gradilišta'),
+            'broj_ugovora' => $brojUgovora,
+            'ugovorni_rok' => $ugovorniRok,
+            'team_members_line' => $teamNames !== [] ? implode(', ', $teamNames) : '—',
+            'koordinator' => $this->findTeamMemberByPosition($team, ['Koordinator projekta']) ?? '—',
+            'rukovodilac_radova' => $this->findTeamMemberByPosition($team, [
+                'Rukovodilac radova na gradilištu AG',
+                'Rukovodilac radova na gradilistu AG',
+                'Rukovodilac radova na gradilištu',
+                'Rukovodilac radova na gradilistu',
+            ]) ?? '—',
+        ];
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $team
+     * @param  string|list<string>  $positions
+     */
+    private function findTeamMemberByPosition(array $team, string|array $positions): ?string
+    {
+        $needles = is_array($positions) ? $positions : [$positions];
+        foreach ($team as $member) {
+            $pos = trim((string) ($member['position'] ?? ''));
+            foreach ($needles as $needle) {
+                if ($pos !== '' && strcasecmp($pos, $needle) === 0) {
+                    return trim((string) ($member['name'] ?? '')) ?: null;
+                }
+            }
+        }
+
+        return null;
     }
 
     private function loadSavedReport(Project $project, Carbon $weekStart): ?ProjectWeeklyReport
