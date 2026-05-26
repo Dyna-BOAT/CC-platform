@@ -84,12 +84,11 @@ class TenderController extends Controller
     }
 
     /**
-     * RSP TP sa konkretnim sektorom (npr. Opremanje) — vidi tendere tog sektora + matricu.
-     * Sektor „Tehnička priprema” ili prazan = vidi sve tendere (rukovodilac cele službe).
+     * Korisnik ima dodeljen konkretan sektor (npr. Opremanje) — ne „Tehnička priprema” i ne prazan.
      */
-    private function isSectorScopedRspUser(?User $u): bool
+    private function userHasConcreteSector(?User $u): bool
     {
-        if (! $u || ! $u->hasAnyRole(self::RSP_TP_ROLES)) {
+        if (! $u) {
             return false;
         }
 
@@ -119,11 +118,28 @@ class TenderController extends Controller
 
     private function userCanViewTenderBySector(Tender $tender, User $u): bool
     {
-        if (! $this->isSectorScopedRspUser($u)) {
+        if (! $this->userHasConcreteSector($u)) {
             return false;
         }
 
         return TenderSektori::tenderMatchesUserSektor($tender, $u->sektor ?? null);
+    }
+
+    /** Lista tendera: sektor korisnika ILI matrica (za korisnike sa konkretnim sektorom). */
+    private function applySectorOrMatrixVisibilityScope($query, User $user): void
+    {
+        $userSektor = trim((string) $user->sektor);
+        $query->where(function ($q) use ($user, $userSektor) {
+            $q->whereHas('teamMembers', function ($tm) use ($user) {
+                $this->applyCommunicationMatrixConstraints($tm, $user);
+            });
+            if ($userSektor !== '') {
+                $q->orWhere(function ($q2) use ($userSektor) {
+                    $q2->whereJsonContains('sektori', $userSektor)
+                        ->orWhereRaw('LOWER(sektor) = ?', [mb_strtolower($userSektor)]);
+                });
+            }
+        });
     }
 
     private function canViewTender(Tender $tender): bool
@@ -253,17 +269,9 @@ class TenderController extends Controller
 
         if (! $this->userSeesAllTenders($user)) {
             if (TenderSektori::userSeesAllSectors($user) && $user->hasAnyRole(self::RSP_TP_ROLES)) {
-                // RSP TP bez dodeljenog sektora ili sa „Tehnička priprema” — svi tenderi.
-            } elseif ($this->isSectorScopedRspUser($user)) {
-                $userSektor = trim((string) $user->sektor);
-                $query->where(function ($q) use ($user, $userSektor) {
-                    $q->whereHas('teamMembers', function ($tm) use ($user) {
-                        $this->applyCommunicationMatrixConstraints($tm, $user);
-                    })->orWhere(function ($q2) use ($userSektor) {
-                        $q2->whereJsonContains('sektori', $userSektor)
-                            ->orWhereRaw('LOWER(sektor) = ?', [mb_strtolower($userSektor)]);
-                    });
-                });
+                // RSP TP bez sektora ili „Tehnička priprema” — svi tenderi.
+            } elseif ($this->userHasConcreteSector($user)) {
+                $this->applySectorOrMatrixVisibilityScope($query, $user);
             } else {
                 $query->whereHas('teamMembers', function ($q) use ($user) {
                     $this->applyCommunicationMatrixConstraints($q, $user);
