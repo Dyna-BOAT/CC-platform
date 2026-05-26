@@ -5,7 +5,7 @@
 @php
     $summary = $payload['summary'] ?? [];
     $rows = $payload['dinamika']['rows'] ?? [];
-    $header = $payload['header'] ?? [];
+    $reportHeader = $payload['header'] ?? [];
     $manual = $payload['manual'] ?? [];
     $byGrupa = $payload['dinamika_by_grupa'] ?? [];
     $byStatus = $payload['dinamika_by_status'] ?? [];
@@ -71,10 +71,10 @@
     <div class="card mb-3">
         <div class="card-header bg-light"><strong>Podaci o projektu (automatski)</strong></div>
         <div class="card-body small row g-2">
-            <div class="col-md-4"><span class="text-muted">Investitor:</span> {{ $header['investitor'] ?? '—' }}</div>
-            <div class="col-md-4"><span class="text-muted">Lokacija:</span> {{ $header['lokacija'] ?? '—' }}</div>
-            <div class="col-md-4"><span class="text-muted">GI:</span> {{ $header['general_contractor'] ?? '—' }}</div>
-            <div class="col-md-4"><span class="text-muted">Ugovor:</span> {{ $header['ugovor_period'] ?? '—' }}</div>
+            <div class="col-md-4"><span class="text-muted">Investitor:</span> {{ $reportHeader['investitor'] ?? '—' }}</div>
+            <div class="col-md-4"><span class="text-muted">Lokacija:</span> {{ $reportHeader['lokacija'] ?? '—' }}</div>
+            <div class="col-md-4"><span class="text-muted">GI:</span> {{ $reportHeader['general_contractor'] ?? '—' }}</div>
+            <div class="col-md-4"><span class="text-muted">Ugovor:</span> {{ $reportHeader['ugovor_period'] ?? '—' }}</div>
         </div>
     </div>
 
@@ -167,8 +167,8 @@
             <div class="col-md-6">
                 <label class="form-label small">BZnR i kvalitet</label>
                 <textarea name="bznr_kvalitet" class="form-control form-control-sm" rows="2">{{ old('bznr_kvalitet', $manual['bznr_kvalitet'] ?? '') }}</textarea>
-                @if(!empty($header['licna_karta_stanje_bzo']))
-                    <div class="form-text">Iz lične karte: {{ \Illuminate\Support\Str::limit((string) $header['licna_karta_stanje_bzo'], 120) }}</div>
+                @if(!empty($reportHeader['licna_karta_stanje_bzo']))
+                    <div class="form-text">Iz lične karte: {{ \Illuminate\Support\Str::limit((string) $reportHeader['licna_karta_stanje_bzo'], 120) }}</div>
                 @endif
             </div>
             <div class="col-md-6">
