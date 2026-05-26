@@ -45,7 +45,7 @@ class UserRoleController extends Controller
         if (TenderSektori::rolesIncludeRspTp($roleNames)
             && ! TenderSektori::isConcreteUserSektor($request->input('sektor'))) {
             return redirect()->route('admin.users.index')
-                ->with('error', 'Rukovodilac službe tehničke pripreme mora imati dodeljen sektor (Opremanje, Građevina, MEP, Projektovanje ili Nabavka).');
+                ->with('error', 'Rukovodilac službe tehničke pripreme mora imati dodeljen sektor (Tehnička priprema, Opremanje, Građevina, MEP, Projektovanje ili Nabavka).');
         }
 
         if ($request->has('is_active')) {

@@ -135,17 +135,12 @@ class TenderSektori
         return self::sanitizeList([$sektor]);
     }
 
-    /**
-     * Konkretan sektor na korisniku (npr. Opremanje) — obavezan za RSP TP.
-     */
+    /** Dodeljen sektor na korisniku (uključujući Tehničku pripremu) — obavezan za RSP TP. */
     public static function isConcreteUserSektor(?string $sektor): bool
     {
         $sektor = trim((string) $sektor);
-        if ($sektor === '' || ! in_array($sektor, Tender::SEKTORI, true)) {
-            return false;
-        }
 
-        return ! self::isAllSectorsSektorLabel($sektor);
+        return $sektor !== '' && in_array($sektor, Tender::SEKTORI, true);
     }
 
     /** @param  list<string>  $roleNames */
@@ -159,32 +154,10 @@ class TenderSektori
         return $user && $user->hasAnyRole(self::RSP_TP_ROLE_NAMES);
     }
 
-    /**
-     * @return list<string>
-     */
+    /** @return list<string> */
     public static function concreteSektoriForUserAssignment(): array
     {
-        return array_values(array_filter(
-            Tender::SEKTORI,
-            fn (string $s) => ! self::isAllSectorsSektorLabel($s)
-        ));
-    }
-
-    public static function userSeesAllSectors(?User $user): bool
-    {
-        if (! $user) {
-            return false;
-        }
-
-        return self::isAllSectorsSektorLabel($user->sektor ?? null)
-            || trim((string) ($user->sektor ?? '')) === '';
-    }
-
-    private static function isAllSectorsSektorLabel(?string $sektor): bool
-    {
-        $norm = self::normalize($sektor);
-
-        return in_array($norm, ['tehnicka priprema', 'tehnicka', 'tp'], true);
+        return Tender::SEKTORI;
     }
 
     public static function creatorMustPickSektori(?User $user): bool

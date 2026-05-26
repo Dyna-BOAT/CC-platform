@@ -260,9 +260,7 @@
                                 @if($canManage)
                                 @php
                                     $userIsRspTp = $user->hasAnyRole(\App\Support\TenderSektori::RSP_TP_ROLE_NAMES);
-                                    $sektorOptions = $userIsRspTp
-                                        ? \App\Support\TenderSektori::concreteSektoriForUserAssignment()
-                                        : \App\Models\Tender::SEKTORI;
+                                    $sektorOptions = \App\Models\Tender::SEKTORI;
                                 @endphp
                                 <select name="sektor" class="form-select form-select-sm @if($userIsRspTp && !\App\Support\TenderSektori::isConcreteUserSektor($user->sektor)) border-warning @endif" @if($userIsRspTp) required @endif>
                                     <option value="">— Izaberite sektor —</option>
