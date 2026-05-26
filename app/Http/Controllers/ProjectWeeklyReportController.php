@@ -32,12 +32,19 @@ class ProjectWeeklyReportController extends Controller
         ];
     }
 
-    public function show(Request $request, Project $project, ProjectWeeklyReportService $service): View
+    public function show(Request $request, Project $project, ProjectWeeklyReportService $service): View|RedirectResponse
     {
         abort_unless($request->user(), 403);
 
         $filters = $this->filterParams($request);
-        $payload = $service->build($project, $filters);
+
+        try {
+            $payload = $service->build($project, $filters);
+        } catch (\Throwable $e) {
+            return redirect()
+                ->route('projects.overview', $project)
+                ->with('error', 'Nedeljni izveštaj trenutno nije dostupan: '.$e->getMessage());
+        }
 
         return view('projects.nedeljni-izvestaj', [
             'project' => $project,
@@ -50,6 +57,7 @@ class ProjectWeeklyReportController extends Controller
             'selectedLabels' => $payload['filters']['labels'],
             'dateMode' => $payload['date_mode'],
             'verzija' => $payload['verzija'],
+            'reportsTableReady' => \Illuminate\Support\Facades\Schema::hasTable('project_weekly_reports'),
         ]);
     }
 

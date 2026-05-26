@@ -101,6 +101,12 @@ class ProjectWeeklyReportService
         array $manual,
         ?int $userId
     ): ProjectWeeklyReport {
+        if (! Schema::hasTable('project_weekly_reports')) {
+            throw new \RuntimeException(
+                'Tabela project_weekly_reports ne postoji. Pokrenite: php artisan migrate'
+            );
+        }
+
         return ProjectWeeklyReport::updateOrCreate(
             [
                 'project_id' => $project->id,
@@ -136,9 +142,16 @@ class ProjectWeeklyReportService
 
         $team = [];
         if (Schema::hasTable('communication_plans')) {
-            $team = CommunicationPlan::query()
-                ->where('project_id', $project->id)
-                ->where('inactive', false)
+            $teamQuery = CommunicationPlan::query()
+                ->where('project_id', $project->id);
+
+            if (Schema::hasColumn('communication_plans', 'inactive')) {
+                $teamQuery->where(function ($q) {
+                    $q->where('inactive', false)->orWhereNull('inactive');
+                });
+            }
+
+            $team = $teamQuery
                 ->orderBy('name')
                 ->get(['name', 'contributor_role', 'position', 'email', 'phone'])
                 ->map(fn ($m) => [
@@ -150,7 +163,9 @@ class ProjectWeeklyReportService
                 ->all();
         }
 
-        $licnaKarta = ProjectLicnaKarta::query()->where('project_id', $project->id)->first();
+        $licnaKarta = Schema::hasTable('project_licna_kartas')
+            ? ProjectLicnaKarta::query()->where('project_id', $project->id)->first()
+            : null;
 
         return [
             'project_name' => $project->name,

@@ -49,6 +49,13 @@
     @if(session('error'))
         <div class="alert alert-danger">{{ session('error') }}</div>
     @endif
+    @if(empty($reportsTableReady))
+        <div class="alert alert-warning py-2 small mb-3">
+            Tabela za čuvanje teksta izveštaja još nije kreirana. Na serveru pokrenite:
+            <code>php artisan migrate</code>
+            (migracija <code>2026_05_23_100000_create_project_weekly_reports_table</code>).
+        </div>
+    @endif
     @if(!empty($payload['drive_file_path']))
         <div class="alert alert-info py-2 small mb-3">
             Poslednja arhiva na Drive: <code>{{ $payload['drive_file_path'] }}</code>
