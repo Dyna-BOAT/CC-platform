@@ -72,7 +72,7 @@ class TenderController extends Controller
         }
 
         return TechnicalDirectorRoles::seesAllTendersAndProjects($u)
-            || $u->hasAnyRole($this->TENDER_VIEW_ALL_ROLES);
+            || $u->hasAnyRole(self::TENDER_VIEW_ALL_ROLES);
     }
 
     private function userInTenderCommunicationMatrix(Tender $tender, User $u): bool
