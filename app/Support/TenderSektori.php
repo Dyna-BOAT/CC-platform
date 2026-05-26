@@ -7,6 +7,14 @@ use App\Models\User;
 
 class TenderSektori
 {
+    /** Rukovodilac službe tehničke pripreme — varijante naziva uloge u bazi. */
+    public const RSP_TP_ROLE_NAMES = [
+        'Rukovodilac službe tehnicke pripreme',
+        'Rukovodilac sluzbe tehnicke pripreme',
+        'Rukovodilac službe tehničke pripreme',
+        'Rukovodilac sluzbe tehničke pripreme',
+    ];
+
     public static function normalize(?string $s): string
     {
         $s = trim((string) $s);
@@ -90,17 +98,56 @@ class TenderSektori
         return self::sanitizeList([$sektor]);
     }
 
+    /**
+     * Konkretan sektor na korisniku (npr. Opremanje) — obavezan za RSP TP.
+     */
+    public static function isConcreteUserSektor(?string $sektor): bool
+    {
+        $sektor = trim((string) $sektor);
+        if ($sektor === '' || ! in_array($sektor, Tender::SEKTORI, true)) {
+            return false;
+        }
+
+        return ! self::isAllSectorsSektorLabel($sektor);
+    }
+
+    /** @param  list<string>  $roleNames */
+    public static function rolesIncludeRspTp(array $roleNames): bool
+    {
+        return (bool) array_intersect($roleNames, self::RSP_TP_ROLE_NAMES);
+    }
+
+    public static function userIsRspTp(?User $user): bool
+    {
+        return $user && $user->hasAnyRole(self::RSP_TP_ROLE_NAMES);
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function concreteSektoriForUserAssignment(): array
+    {
+        return array_values(array_filter(
+            Tender::SEKTORI,
+            fn (string $s) => ! self::isAllSectorsSektorLabel($s)
+        ));
+    }
+
     public static function userSeesAllSectors(?User $user): bool
     {
         if (! $user) {
             return false;
         }
-        $sektor = self::normalize($user->sektor ?? null);
-        if ($sektor === '') {
-            return true;
-        }
 
-        return in_array($sektor, ['tehnicka priprema', 'tehnicka', 'tp'], true);
+        return self::isAllSectorsSektorLabel($user->sektor ?? null)
+            || trim((string) ($user->sektor ?? '')) === '';
+    }
+
+    private static function isAllSectorsSektorLabel(?string $sektor): bool
+    {
+        $norm = self::normalize($sektor);
+
+        return in_array($norm, ['tehnicka priprema', 'tehnicka', 'tp'], true);
     }
 
     public static function creatorMustPickSektori(?User $user): bool

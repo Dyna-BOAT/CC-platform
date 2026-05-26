@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Tender;
 use App\Models\User;
+use App\Support\TenderSektori;
 use App\Support\UserRoleAccess;
 use Illuminate\Validation\Rule;
 use Spatie\Permission\Models\Role;
@@ -39,6 +40,13 @@ class UserRoleController extends Controller
             'sektor' => ['nullable', 'string', 'max:100', Rule::in(array_merge([''], Tender::SEKTORI))],
             'is_active' => 'nullable|boolean',
         ]);
+
+        $roleNames = $request->input('roles', []);
+        if (TenderSektori::rolesIncludeRspTp($roleNames)
+            && ! TenderSektori::isConcreteUserSektor($request->input('sektor'))) {
+            return redirect()->route('admin.users.index')
+                ->with('error', 'Rukovodilac službe tehničke pripreme mora imati dodeljen sektor (Opremanje, Građevina, MEP, Projektovanje ili Nabavka).');
+        }
 
         if ($request->has('is_active')) {
             if ($user->id === auth()->id()) {

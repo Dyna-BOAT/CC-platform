@@ -6,10 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class Tender extends Model
 {
-    /**
-     * Lista dozvoljenih sektora. "Tehnicka priprema" ima specijalno znacenje
-     * (vidi sve sektore) - vidi TenderController::userSeesAllSectors().
-     */
+    /** Lista dozvoljenih sektora na tenderu. Za korisnike RSP TP obavezan je konkretan sektor (ne „Tehnička priprema”). */
     public const SEKTORI = [
         'Tehnicka priprema',
         'Opremanje',

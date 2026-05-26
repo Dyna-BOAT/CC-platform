@@ -59,14 +59,6 @@ class TenderController extends Controller
         'Koordinator projekta',
     ];
 
-    /** Rukovodilac službe tehničke pripreme — varijante naziva uloge. */
-    private const RSP_TP_ROLES = [
-        'Rukovodilac službe tehnicke pripreme',
-        'Rukovodilac sluzbe tehnicke pripreme',
-        'Rukovodilac službe tehničke pripreme',
-        'Rukovodilac sluzbe tehničke pripreme',
-    ];
-
     /** @return list<string> */
     private function rolesIncludingTechnicalDirector(array $roles): array
     {
@@ -85,15 +77,15 @@ class TenderController extends Controller
 
     /**
      * Rukovodilac službe tehničke pripreme sa konkretnim sektorom (npr. Opremanje).
-     * Ne važi za „Tehnička priprema” / prazan sektor (tada vidi sve tendere).
+     * Zahteva dodeljen konkretan sektor (Opremanje, Građevina, …).
      */
     private function isRspTpSectorScoped(?User $u): bool
     {
-        if (! $u || ! $u->hasAnyRole(self::RSP_TP_ROLES)) {
+        if (! TenderSektori::userIsRspTp($u)) {
             return false;
         }
 
-        return ! TenderSektori::userSeesAllSectors($u);
+        return TenderSektori::isConcreteUserSektor($u->sektor ?? null);
     }
 
     private function applyCommunicationMatrixConstraints($query, User $u): void
@@ -170,10 +162,6 @@ class TenderController extends Controller
         }
 
         if ($this->userSeesAllTenders($u)) {
-            return true;
-        }
-
-        if (TenderSektori::userSeesAllSectors($u) && $u->hasAnyRole(self::RSP_TP_ROLES)) {
             return true;
         }
 
@@ -289,9 +277,7 @@ class TenderController extends Controller
         $query = Tender::query();
 
         if (! $this->userSeesAllTenders($user)) {
-            if (TenderSektori::userSeesAllSectors($user) && $user->hasAnyRole(self::RSP_TP_ROLES)) {
-                // RSP TP — rukovodilac cele službe (Tehnička priprema / bez sektora): svi tenderi.
-            } elseif ($this->isRspTpSectorScoped($user)) {
+            if ($this->isRspTpSectorScoped($user)) {
                 $this->applyRspTpSectorOrMatrixScope($query, $user);
                 $this->applyOfficeVisibilityScope($query, $user);
             } else {

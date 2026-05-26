@@ -258,13 +258,25 @@
                             </td>
                             <td>
                                 @if($canManage)
-                                <select name="sektor" class="form-select form-select-sm">
-                                    <option value="">— Nije dodeljen —</option>
-                                    @foreach(\App\Models\Tender::SEKTORI as $sektorOpt)
+                                @php
+                                    $userIsRspTp = $user->hasAnyRole(\App\Support\TenderSektori::RSP_TP_ROLE_NAMES);
+                                    $sektorOptions = $userIsRspTp
+                                        ? \App\Support\TenderSektori::concreteSektoriForUserAssignment()
+                                        : \App\Models\Tender::SEKTORI;
+                                @endphp
+                                <select name="sektor" class="form-select form-select-sm @if($userIsRspTp && !\App\Support\TenderSektori::isConcreteUserSektor($user->sektor)) border-warning @endif" @if($userIsRspTp) required @endif>
+                                    <option value="">— Izaberite sektor —</option>
+                                    @foreach($sektorOptions as $sektorOpt)
                                     <option value="{{ $sektorOpt }}" @selected($user->sektor === $sektorOpt)>{{ $sektorOpt }}</option>
                                     @endforeach
                                 </select>
-                                <small class="text-muted">Za filter tendera (RSP TP po sektoru).</small>
+                                <small class="text-muted">
+                                    @if($userIsRspTp)
+                                        <span class="text-warning">Obavezno</span> za rukovodioca TP (filter tendera po sektoru).
+                                    @else
+                                        Opciono; za RSP TP postaje obavezno pri dodeli uloge.
+                                    @endif
+                                </small>
                                 @else
                                 {{ $user->sektor ?: '—' }}
                                 @endif
