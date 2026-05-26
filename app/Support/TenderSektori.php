@@ -81,6 +81,31 @@ class TenderSektori
     }
 
     /**
+     * @param  \Illuminate\Database\Eloquent\Builder<\App\Models\Tender>  $query
+     */
+    public static function scopeTenderMatchesUserSektor($query, ?string $userSektor): void
+    {
+        if (! self::isConcreteUserSektor($userSektor)) {
+            $query->whereRaw('0 = 1');
+
+            return;
+        }
+        $userNorm = self::normalize($userSektor);
+        $labels = array_values(array_filter(
+            Tender::SEKTORI,
+            fn (string $label) => self::normalize($label) === $userNorm
+        ));
+        $query->where(function ($q) use ($labels) {
+            foreach ($labels as $label) {
+                $q->orWhere(function ($q2) use ($label) {
+                    $q2->whereJsonContains('sektori', $label)
+                        ->orWhere('sektor', $label);
+                });
+            }
+        });
+    }
+
+    /**
      * Podrazumevani sektori pri unosu tendera (kreatorov dodeljeni sektor).
      *
      * @return list<string>

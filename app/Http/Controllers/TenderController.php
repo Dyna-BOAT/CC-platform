@@ -75,19 +75,6 @@ class TenderController extends Controller
             || $u->hasAnyRole(self::TENDER_VIEW_ALL_ROLES);
     }
 
-    /**
-     * Rukovodilac službe tehničke pripreme sa konkretnim sektorom (npr. Opremanje).
-     * Zahteva dodeljen konkretan sektor (Opremanje, Građevina, …).
-     */
-    private function isRspTpSectorScoped(?User $u): bool
-    {
-        if (! TenderSektori::userIsRspTp($u)) {
-            return false;
-        }
-
-        return TenderSektori::isConcreteUserSektor($u->sektor ?? null);
-    }
-
     private function applyCommunicationMatrixConstraints($query, User $u): void
     {
         $email = mb_strtolower(trim((string) $u->email));
@@ -109,33 +96,31 @@ class TenderController extends Controller
             ->exists();
     }
 
-    /** RSP TP: tender pripada sektoru korisnika (polje sektori / sektor na tenderu). */
-    private function userCanViewTenderBySector(Tender $tender, User $u): bool
-    {
-        if (! $this->isRspTpSectorScoped($u)) {
-            return false;
-        }
-
-        return TenderSektori::tenderMatchesUserSektor($tender, $u->sektor ?? null);
-    }
-
     /**
-     * RSP TP (npr. sektor Opremanje): tenderi tog sektora ILI tenderi gde je u matrici komunikacije.
+     * Rukovodilac TP: tenderi svog sektora ILI tenderi gde je u matrici komunikacije.
      */
     private function applyRspTpSectorOrMatrixScope($query, User $user): void
     {
-        $userSektor = trim((string) $user->sektor);
-        $query->where(function ($q) use ($user, $userSektor) {
+        $query->where(function ($q) use ($user) {
             $q->whereHas('teamMembers', function ($tm) use ($user) {
                 $this->applyCommunicationMatrixConstraints($tm, $user);
             });
-            if ($userSektor !== '') {
-                $q->orWhere(function ($q2) use ($userSektor) {
-                    $q2->whereJsonContains('sektori', $userSektor)
-                        ->orWhereRaw('LOWER(sektor) = ?', [mb_strtolower($userSektor)]);
+            if (TenderSektori::isConcreteUserSektor($user->sektor ?? null)) {
+                $q->orWhere(function ($q2) use ($user) {
+                    TenderSektori::scopeTenderMatchesUserSektor($q2, $user->sektor);
                 });
             }
         });
+    }
+
+    private function rspTpCanViewTender(Tender $tender, User $u): bool
+    {
+        if ($this->userInTenderCommunicationMatrix($tender, $u)) {
+            return true;
+        }
+
+        return TenderSektori::isConcreteUserSektor($u->sektor ?? null)
+            && TenderSektori::tenderMatchesUserSektor($tender, $u->sektor ?? null);
     }
 
     /**
@@ -165,9 +150,8 @@ class TenderController extends Controller
             return true;
         }
 
-        if ($this->isRspTpSectorScoped($u)) {
-            return $this->userCanViewTenderBySector($tender, $u)
-                || $this->userInTenderCommunicationMatrix($tender, $u);
+        if (TenderSektori::userIsRspTp($u)) {
+            return $this->rspTpCanViewTender($tender, $u);
         }
 
         return $this->userInTenderCommunicationMatrix($tender, $u);
@@ -277,13 +261,12 @@ class TenderController extends Controller
         $query = Tender::query();
 
         if (! $this->userSeesAllTenders($user)) {
-            if ($this->isRspTpSectorScoped($user)) {
+            if (TenderSektori::userIsRspTp($user)) {
                 $this->applyRspTpSectorOrMatrixScope($query, $user);
-                $this->applyOfficeVisibilityScope($query, $user);
             } else {
                 $this->applyMatrixOnlyVisibilityScope($query, $user);
-                $this->applyOfficeVisibilityScope($query, $user);
             }
+            $this->applyOfficeVisibilityScope($query, $user);
         }
 
         if ($request->filled('statusFilter')) {
