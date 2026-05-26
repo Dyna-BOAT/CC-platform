@@ -33,6 +33,18 @@
     <!-- Project Sections -->
     <div class="row g-3">
         <!-- Lična karta -->
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title">📋 Nedeljni izveštaj</h5>
+                    <p class="card-text text-muted">Stavke iz dinamike po datumu, statusu i prioritetu (label)</p>
+                    <a href="{{ route('projects.nedeljni-izvestaj', $project) }}" class="btn btn-outline-dark btn-sm w-100">
+                        Pripremi
+                    </a>
+                </div>
+            </div>
+        </div>
+
         @if(!empty($canAccessLicnaKarta))
             <div class="col-md-6 col-lg-4">
                 <div class="card h-100">

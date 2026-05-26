@@ -47,6 +47,7 @@ use App\Http\Controllers\UgovorInvestitorController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\ProjectDocumentationReportController;
 use App\Http\Controllers\ProjectPonudeIzvestajController;
+use App\Http\Controllers\ProjectWeeklyReportController;
 use App\Http\Controllers\PredmerAiPrepareController;
 use App\Http\NabavkeController as HttpNabavkeController;
 
@@ -500,6 +501,15 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/projects/{project}/izvestaji-ponude', [ProjectPonudeIzvestajController::class, 'show'])
         ->name('projects.ponude-izvestaj');
+
+    Route::get('/projects/{project}/izvestaji/nedeljni', [ProjectWeeklyReportController::class, 'show'])
+        ->name('projects.nedeljni-izvestaj');
+    Route::post('/projects/{project}/izvestaji/nedeljni', [ProjectWeeklyReportController::class, 'save'])
+        ->name('projects.nedeljni-izvestaj.save');
+    Route::get('/projects/{project}/izvestaji/nedeljni/export-docx', [ProjectWeeklyReportController::class, 'exportDocx'])
+        ->name('projects.nedeljni-izvestaj.export-docx');
+    Route::post('/projects/{project}/izvestaji/nedeljni/archive-drive', [ProjectWeeklyReportController::class, 'archiveToDrive'])
+        ->name('projects.nedeljni-izvestaj.archive-drive');
 
     Route::get('/projects/{project}/{parentFolder?}', [ProjectController::class, 'show'])
         ->name('projects.show');

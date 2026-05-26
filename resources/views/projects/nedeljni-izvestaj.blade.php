@@ -1,0 +1,215 @@
+@extends('layouts.app')
+@include('layouts.navigation')
+
+@section('content')
+@php
+    $summary = $payload['summary'] ?? [];
+    $rows = $payload['dinamika']['rows'] ?? [];
+    $header = $payload['header'] ?? [];
+    $manual = $payload['manual'] ?? [];
+    $byGrupa = $payload['dinamika_by_grupa'] ?? [];
+    $byStatus = $payload['dinamika_by_status'] ?? [];
+    $queryForExport = request()->only(['week', 'verzija', 'date_mode', 'status', 'labels']);
+@endphp
+<div class="container py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+        <div>
+            <h1 class="h4 mb-1">Nedeljni izveštaj</h1>
+            <p class="text-muted small mb-0">
+                {{ $payload['template_reference'] ?? 'DI.OB.49' }}
+                · <strong>{{ $project->name }}</strong>
+                · {{ $payload['week_label'] }}
+                · dinamika v{{ $payload['verzija'] ?: '—' }}
+            </p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{{ route('projects.nedeljni-izvestaj.export-docx', array_merge(['project' => $project->id], $queryForExport)) }}"
+               class="btn btn-warning btn-outline-dark btn-sm">Preuzmi DOCX</a>
+            <form method="POST" action="{{ route('projects.nedeljni-izvestaj.archive-drive', $project) }}" class="d-inline">
+                @csrf
+                @foreach($queryForExport as $k => $v)
+                    @if(is_array($v))
+                        @foreach($v as $item)
+                            <input type="hidden" name="{{ $k }}[]" value="{{ $item }}">
+                        @endforeach
+                    @else
+                        <input type="hidden" name="{{ $k }}" value="{{ $v }}">
+                    @endif
+                @endforeach
+                <button type="submit" class="btn btn-outline-primary btn-sm">Sačuvaj na Drive</button>
+            </form>
+            <a href="{{ route('dinamika.manage', ['project' => $project->id, 'verzija' => $verzija ?: 1]) }}" class="btn btn-outline-dark btn-sm">Dinamika</a>
+            <a href="{{ route('projects.overview', $project) }}" class="btn btn-outline-secondary btn-sm">← Projekat</a>
+        </div>
+    </div>
+
+    @if(session('success'))
+        <div class="alert alert-success">{{ session('success') }}</div>
+    @endif
+    @if(session('error'))
+        <div class="alert alert-danger">{{ session('error') }}</div>
+    @endif
+    @if(!empty($payload['drive_file_path']))
+        <div class="alert alert-info py-2 small mb-3">
+            Poslednja arhiva na Drive: <code>{{ $payload['drive_file_path'] }}</code>
+        </div>
+    @endif
+
+    <div class="card mb-3">
+        <div class="card-header bg-light"><strong>Podaci o projektu (automatski)</strong></div>
+        <div class="card-body small row g-2">
+            <div class="col-md-4"><span class="text-muted">Investitor:</span> {{ $header['investitor'] ?? '—' }}</div>
+            <div class="col-md-4"><span class="text-muted">Lokacija:</span> {{ $header['lokacija'] ?? '—' }}</div>
+            <div class="col-md-4"><span class="text-muted">GI:</span> {{ $header['general_contractor'] ?? '—' }}</div>
+            <div class="col-md-4"><span class="text-muted">Ugovor:</span> {{ $header['ugovor_period'] ?? '—' }}</div>
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-header bg-light"><strong>Filteri dinamike</strong></div>
+        <div class="card-body">
+            <form method="GET" action="{{ route('projects.nedeljni-izvestaj', $project) }}" class="row g-3 align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label small">Nedelja</label>
+                    <input type="date" name="week" class="form-control form-control-sm" value="{{ $weekStart }}">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small">Verzija</label>
+                    <select name="verzija" class="form-select form-select-sm">
+                        @forelse($payload['available_versions'] as $v)
+                            <option value="{{ $v }}" @selected($verzija === $v)>v{{ $v }}</option>
+                        @empty
+                            <option value="">—</option>
+                        @endforelse
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small">Datum u periodu</label>
+                    <select name="date_mode" class="form-select form-select-sm">
+                        <option value="either" @selected($dateMode === 'either')>Plan ili realni</option>
+                        <option value="plan" @selected($dateMode === 'plan')>Samo plan (IR)</option>
+                        <option value="real" @selected($dateMode === 'real')>Samo realni</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small">Status</label>
+                    <div class="d-flex flex-wrap gap-2">
+                        @foreach($statusOptions as $val => $label)
+                            <div class="form-check form-check-inline mb-0">
+                                <input class="form-check-input" type="checkbox" name="status[]" value="{{ $val }}" id="st_{{ $val }}"
+                                    @checked(in_array($val, $selectedStatus, true))>
+                                <label class="form-check-label small" for="st_{{ $val }}">{{ $label }}</label>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small">Prioritet</label>
+                    <div class="d-flex flex-wrap gap-2">
+                        @foreach($labelOptions as $val => $label)
+                            <div class="form-check form-check-inline mb-0">
+                                <input class="form-check-input" type="checkbox" name="labels[]" value="{{ $val }}" id="lb_{{ $val }}"
+                                    @checked(in_array($val, $selectedLabels, true))>
+                                <label class="form-check-label small" for="lb_{{ $val }}">{{ $label }}</label>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-warning btn-outline-dark btn-sm w-100">Primeni</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <form method="POST" action="{{ route('projects.nedeljni-izvestaj.save', $project) }}" class="card mb-4">
+        @csrf
+        <input type="hidden" name="week" value="{{ $weekStart }}">
+        @foreach($queryForExport as $k => $v)
+            @if($k !== 'week' && is_array($v))
+                @foreach($v as $item)
+                    <input type="hidden" name="{{ $k }}[]" value="{{ $item }}">
+                @endforeach
+            @elseif($k !== 'week')
+                <input type="hidden" name="{{ $k }}" value="{{ $v }}">
+            @endif
+        @endforeach
+        <div class="card-header bg-light d-flex justify-content-between align-items-center">
+            <strong>Tekstualna polja izveštaja</strong>
+            <button type="submit" class="btn btn-sm btn-warning btn-outline-dark">Sačuvaj tekst</button>
+        </div>
+        <div class="card-body row g-3">
+            <div class="col-12">
+                <label class="form-label small">Rezime nedelje</label>
+                <textarea name="rezime_nedelje" class="form-control form-control-sm" rows="2">{{ old('rezime_nedelje', $manual['rezime_nedelje'] ?? '') }}</textarea>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label small">Vremenske prilike / uslovi</label>
+                <textarea name="vreme_uslovi" class="form-control form-control-sm" rows="2">{{ old('vreme_uslovi', $manual['vreme_uslovi'] ?? '') }}</textarea>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label small">Odstupanja</label>
+                <textarea name="odstupanja" class="form-control form-control-sm" rows="2">{{ old('odstupanja', $manual['odstupanja'] ?? '') }}</textarea>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label small">BZnR i kvalitet</label>
+                <textarea name="bznr_kvalitet" class="form-control form-control-sm" rows="2">{{ old('bznr_kvalitet', $manual['bznr_kvalitet'] ?? '') }}</textarea>
+                @if(!empty($header['licna_karta_stanje_bzo']))
+                    <div class="form-text">Iz lične karte: {{ Str::limit($header['licna_karta_stanje_bzo'], 120) }}</div>
+                @endif
+            </div>
+            <div class="col-md-6">
+                <label class="form-label small">Plan za narednu nedelju</label>
+                <textarea name="plan_naredne_nedelje" class="form-control form-control-sm" rows="2">{{ old('plan_naredne_nedelje', $manual['plan_naredne_nedelje'] ?? '') }}</textarea>
+            </div>
+        </div>
+    </form>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="card border-0 bg-light h-100">
+                <div class="card-body py-3">
+                    <div class="text-muted small">Stavki u nedelji</div>
+                    <div class="fs-4 fw-bold">{{ $summary['total'] ?? 0 }}</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 bg-light h-100">
+                <div class="card-body py-3">
+                    <div class="text-muted small">Kritično / STOP</div>
+                    <div class="fs-4 fw-bold text-danger">{{ $summary['critical_count'] ?? 0 }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <ul class="nav nav-tabs mb-3" role="tablist">
+        <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-lista" type="button">Lista</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-grupa" type="button">Po grupi radova</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-status" type="button">Po statusu</button></li>
+    </ul>
+
+    <div class="tab-content">
+        <div class="tab-pane fade show active" id="tab-lista">
+            @include('projects.partials.nedeljni-izvestaj-dinamika-table', ['rows' => $rows, 'statusOptions' => $statusOptions])
+        </div>
+        <div class="tab-pane fade" id="tab-grupa">
+            @forelse($byGrupa as $grupaName => $grupaRows)
+                <h6 class="mt-3">{{ $grupaName }} <span class="badge bg-secondary">{{ count($grupaRows) }}</span></h6>
+                @include('projects.partials.nedeljni-izvestaj-dinamika-table', ['rows' => $grupaRows, 'statusOptions' => $statusOptions])
+            @empty
+                <p class="text-muted">Nema stavki.</p>
+            @endforelse
+        </div>
+        <div class="tab-pane fade" id="tab-status">
+            @forelse($byStatus as $statusName => $statusRows)
+                <h6 class="mt-3">{{ $statusName }} <span class="badge bg-secondary">{{ count($statusRows) }}</span></h6>
+                @include('projects.partials.nedeljni-izvestaj-dinamika-table', ['rows' => $statusRows, 'statusOptions' => $statusOptions])
+            @empty
+                <p class="text-muted">Nema stavki.</p>
+            @endforelse
+        </div>
+    </div>
+</div>
+@endsection

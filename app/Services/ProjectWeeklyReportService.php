@@ -1,0 +1,515 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\CommunicationPlan;
+use App\Models\DinamikaIzvodjenja;
+use App\Models\Project;
+use App\Models\ProjectLicnaKarta;
+use App\Models\ProjectWeeklyReport;
+use App\Models\UgovorInvestitor;
+use Carbon\Carbon;
+use Illuminate\Support\Facades\Schema;
+
+class ProjectWeeklyReportService
+{
+    public const STATUS_OPTIONS = [
+        'planirano' => 'Planirano',
+        'u_toku' => 'U toku',
+        'zavrseno' => 'Završeno',
+        'odlozeno' => 'Odloženo',
+    ];
+
+    public const LABEL_OPTIONS = [
+        'kriticna' => 'Kritična',
+        'stop' => 'STOP',
+        '_normal' => 'Bez prioriteta',
+    ];
+
+    public const TEMPLATE_REFERENCE = 'DI.OB.49 — Prilog 08 Nedeljni izveštaj (public/sabloniIzvodjenje/izvestaji/)';
+
+    /**
+     * @param  array{
+     *   week_start?: string,
+     *   week_end?: string,
+     *   week?: string,
+     *   verzija?: int|null,
+     *   date_mode?: string,
+     *   status?: list<string>,
+     *   labels?: list<string>,
+     * }  $filters
+     * @return array<string, mixed>
+     */
+    public function build(Project $project, array $filters = []): array
+    {
+        [$weekStart, $weekEnd] = $this->resolveWeekRange($filters);
+
+        $verzija = isset($filters['verzija']) && (int) $filters['verzija'] > 0
+            ? (int) $filters['verzija']
+            : $this->resolvePreferredVersion($project);
+
+        $dateMode = in_array($filters['date_mode'] ?? 'either', ['plan', 'real', 'either'], true)
+            ? ($filters['date_mode'] ?? 'either')
+            : 'either';
+
+        $statusFilter = $this->sanitizeStatusFilter($filters['status'] ?? []);
+        $labelFilter = $this->sanitizeLabelFilter($filters['labels'] ?? []);
+
+        $dinamika = $this->fetchDinamikaForWeek(
+            $project,
+            $verzija,
+            $weekStart,
+            $weekEnd,
+            $dateMode,
+            $statusFilter,
+            $labelFilter
+        );
+
+        $rows = $dinamika['rows'];
+        $saved = $this->loadSavedReport($project, $weekStart);
+
+        return [
+            'template_reference' => self::TEMPLATE_REFERENCE,
+            'week_start' => $weekStart->toDateString(),
+            'week_end' => $weekEnd->toDateString(),
+            'week_label' => $weekStart->format('d.m.Y').' – '.$weekEnd->format('d.m.Y'),
+            'verzija' => $verzija,
+            'date_mode' => $dateMode,
+            'filters' => [
+                'status' => $statusFilter,
+                'labels' => $labelFilter,
+            ],
+            'header' => $this->buildHeader($project, $weekStart, $weekEnd),
+            'manual' => $this->manualFieldsFromReport($saved),
+            'saved_report_id' => $saved?->id,
+            'drive_file_path' => $saved?->drive_file_path,
+            'dinamika' => $dinamika,
+            'dinamika_by_grupa' => $this->groupRowsByGrupa($rows),
+            'dinamika_by_status' => $this->groupRowsByStatus($rows),
+            'summary' => $this->summarizeDinamika($rows),
+            'available_versions' => $this->availableVersions($project),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $manual
+     */
+    public function saveManualFields(
+        Project $project,
+        Carbon $weekStart,
+        Carbon $weekEnd,
+        array $manual,
+        ?int $userId
+    ): ProjectWeeklyReport {
+        return ProjectWeeklyReport::updateOrCreate(
+            [
+                'project_id' => $project->id,
+                'week_start' => $weekStart->toDateString(),
+            ],
+            [
+                'week_end' => $weekEnd->toDateString(),
+                'rezime_nedelje' => $manual['rezime_nedelje'] ?? null,
+                'vreme_uslovi' => $manual['vreme_uslovi'] ?? null,
+                'odstupanja' => $manual['odstupanja'] ?? null,
+                'bznr_kvalitet' => $manual['bznr_kvalitet'] ?? null,
+                'plan_naredne_nedelje' => $manual['plan_naredne_nedelje'] ?? null,
+                'updated_by' => $userId,
+            ]
+        );
+    }
+
+    public function recordDrivePath(ProjectWeeklyReport $report, string $path): void
+    {
+        $report->update(['drive_file_path' => $path]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function buildHeader(Project $project, Carbon $weekStart, Carbon $weekEnd): array
+    {
+        $ugovor = UgovorInvestitor::query()
+            ->where('project_id', $project->id)
+            ->with('poslovniPartner')
+            ->orderByDesc('id')
+            ->first();
+
+        $team = [];
+        if (Schema::hasTable('communication_plans')) {
+            $team = CommunicationPlan::query()
+                ->where('project_id', $project->id)
+                ->where('inactive', false)
+                ->orderBy('name')
+                ->get(['name', 'contributor_role', 'position', 'email', 'phone'])
+                ->map(fn ($m) => [
+                    'name' => $m->name,
+                    'role' => trim(($m->contributor_role ?? '').' '.($m->position ?? '')),
+                    'email' => $m->email,
+                    'phone' => $m->phone,
+                ])
+                ->all();
+        }
+
+        $licnaKarta = ProjectLicnaKarta::query()->where('project_id', $project->id)->first();
+
+        return [
+            'project_name' => $project->name,
+            'zavodni_broj' => $project->zavodni_broj,
+            'investitor' => $ugovor?->poslovniPartner?->naziv ?? $project->investitor,
+            'projektant' => $project->projektant,
+            'lokacija' => trim(implode(', ', array_filter([
+                $project->grad,
+                $project->adresa,
+                $project->drzava,
+            ]))),
+            'general_contractor' => config('weekly-report.general_contractor'),
+            'izvodjac' => $project->izvodjac_radova,
+            'week_label' => $weekStart->format('d.m.Y').' – '.$weekEnd->format('d.m.Y'),
+            'ugovor_vrednost' => $ugovor?->vrednost_ugovora,
+            'ugovor_valuta' => $ugovor?->valuta ?? 'RSD',
+            'ugovor_period' => ($ugovor?->pocetak?->format('d.m.Y') ?? '—').' – '.($ugovor?->kraj?->format('d.m.Y') ?? '—'),
+            'team' => $team,
+            'licna_karta_stanje_bzo' => $licnaKarta?->stanje_bzo,
+            'licna_karta_kvalitet' => $licnaKarta?->stanje_kontrola_kvaliteta,
+            'licna_karta_dinamika' => $licnaKarta?->stanje_dinamika_planirano_izvrseno,
+        ];
+    }
+
+    private function loadSavedReport(Project $project, Carbon $weekStart): ?ProjectWeeklyReport
+    {
+        if (! Schema::hasTable('project_weekly_reports')) {
+            return null;
+        }
+
+        return ProjectWeeklyReport::query()
+            ->where('project_id', $project->id)
+            ->whereDate('week_start', $weekStart->toDateString())
+            ->first();
+    }
+
+    /**
+     * @return array<string, string|null>
+     */
+    private function manualFieldsFromReport(?ProjectWeeklyReport $report): array
+    {
+        return [
+            'rezime_nedelje' => $report?->rezime_nedelje,
+            'vreme_uslovi' => $report?->vreme_uslovi,
+            'odstupanja' => $report?->odstupanja,
+            'bznr_kvalitet' => $report?->bznr_kvalitet,
+            'plan_naredne_nedelje' => $report?->plan_naredne_nedelje,
+        ];
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $rows
+     * @return array<string, list<array<string, mixed>>>
+     */
+    public function groupRowsByGrupa(array $rows): array
+    {
+        $groups = [];
+        foreach ($rows as $row) {
+            $key = trim((string) ($row['grupa'] ?? '')) ?: 'Bez grupe radova';
+            $groups[$key][] = $row;
+        }
+        ksort($groups);
+
+        return $groups;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $rows
+     * @return array<string, list<array<string, mixed>>>
+     */
+    public function groupRowsByStatus(array $rows): array
+    {
+        $order = array_keys(self::STATUS_OPTIONS);
+        $groups = [];
+        foreach ($rows as $row) {
+            $st = (string) ($row['status_aktivnosti'] ?? 'planirano');
+            $label = self::STATUS_OPTIONS[$st] ?? $st;
+            $groups[$label][] = $row;
+        }
+        $sorted = [];
+        foreach ($order as $key) {
+            $label = self::STATUS_OPTIONS[$key];
+            if (! empty($groups[$label])) {
+                $sorted[$label] = $groups[$label];
+            }
+        }
+        foreach ($groups as $label => $items) {
+            if (! isset($sorted[$label])) {
+                $sorted[$label] = $items;
+            }
+        }
+
+        return $sorted;
+    }
+
+    /**
+     * @return array{0: Carbon, 1: Carbon}
+     */
+    private function resolveWeekRange(array $filters): array
+    {
+        if (! empty($filters['week_start']) && ! empty($filters['week_end'])) {
+            return [
+                Carbon::parse($filters['week_start'])->startOfDay(),
+                Carbon::parse($filters['week_end'])->endOfDay(),
+            ];
+        }
+
+        $ref = ! empty($filters['week']) ? Carbon::parse($filters['week']) : Carbon::now();
+
+        return [
+            $ref->copy()->startOfWeek(Carbon::MONDAY)->startOfDay(),
+            $ref->copy()->endOfWeek(Carbon::SUNDAY)->endOfDay(),
+        ];
+    }
+
+    public function resolvePreferredVersion(Project $project): int
+    {
+        $confirmed = DinamikaIzvodjenja::query()
+            ->where('project_id', $project->id)
+            ->where('status_verzije', 'confirmed')
+            ->max('verzija_br');
+
+        if ($confirmed) {
+            return (int) $confirmed;
+        }
+
+        return (int) (DinamikaIzvodjenja::query()
+            ->where('project_id', $project->id)
+            ->max('verzija_br') ?? 0);
+    }
+
+    /**
+     * @return list<int>
+     */
+    public function availableVersions(Project $project): array
+    {
+        return DinamikaIzvodjenja::query()
+            ->where('project_id', $project->id)
+            ->orderByDesc('verzija_br')
+            ->pluck('verzija_br')
+            ->unique()
+            ->values()
+            ->map(fn ($v) => (int) $v)
+            ->all();
+    }
+
+    /**
+     * @param  list<string>  $statusFilter
+     * @param  list<string>  $labelFilter
+     * @return array{rows: list<array<string, mixed>>, total_before_date: int}
+     */
+    private function fetchDinamikaForWeek(
+        Project $project,
+        int $verzija,
+        Carbon $weekStart,
+        Carbon $weekEnd,
+        string $dateMode,
+        array $statusFilter,
+        array $labelFilter
+    ): array {
+        if ($verzija <= 0) {
+            return ['rows' => [], 'total_before_date' => 0];
+        }
+
+        $query = DinamikaIzvodjenja::query()
+            ->where('project_id', $project->id)
+            ->where('verzija_br', $verzija)
+            ->where('opis_radova', 'not like', '(privremena stavka%')
+            ->with([
+                'grupaRadova',
+                'vrstaRadova',
+                'pozicijaRadova',
+                'podpozicijaRadova',
+                'planUgovaranja.poslovniPartner',
+            ]);
+
+        if ($statusFilter !== []) {
+            $query->where(function ($q) use ($statusFilter) {
+                $q->whereIn('status_aktivnosti', $statusFilter);
+                if (in_array('planirano', $statusFilter, true)) {
+                    $q->orWhereNull('status_aktivnosti')->orWhere('status_aktivnosti', '');
+                }
+            });
+        }
+
+        if ($labelFilter !== []) {
+            $query->where(function ($q) use ($labelFilter) {
+                foreach ($labelFilter as $label) {
+                    if ($label === '_normal') {
+                        $q->orWhere(function ($q2) {
+                            $q2->whereNull('label')->orWhere('label', '');
+                        });
+                    } else {
+                        $q->orWhere('label', $label);
+                    }
+                }
+            });
+        }
+
+        $beforeDate = (clone $query)->count();
+
+        $rows = $query->get()
+            ->filter(fn (DinamikaIzvodjenja $s) => $this->stavkaOverlapsWeek($s, $weekStart, $weekEnd, $dateMode))
+            ->sort(function (DinamikaIzvodjenja $a, DinamikaIzvodjenja $b) {
+                $byLabel = $this->labelSortKey($a->label) <=> $this->labelSortKey($b->label);
+                if ($byLabel !== 0) {
+                    return $byLabel;
+                }
+
+                return ($a->pocetak_ir?->timestamp ?? PHP_INT_MAX) <=> ($b->pocetak_ir?->timestamp ?? PHP_INT_MAX);
+            })
+            ->values()
+            ->map(fn (DinamikaIzvodjenja $s) => $this->mapStavkaRow($s, $weekStart, $weekEnd, $dateMode))
+            ->all();
+
+        return [
+            'rows' => $rows,
+            'total_before_date' => $beforeDate,
+        ];
+    }
+
+    private function labelSortKey(?string $label): int
+    {
+        return match ($label) {
+            'stop' => 0,
+            'kriticna' => 1,
+            default => 2,
+        };
+    }
+
+    private function stavkaOverlapsWeek(
+        DinamikaIzvodjenja $s,
+        Carbon $weekStart,
+        Carbon $weekEnd,
+        string $dateMode
+    ): bool {
+        if ($dateMode === 'plan' || $dateMode === 'either') {
+            if ($this->dateRangeOverlaps($s->pocetak_ir, $s->kraj_ir, $weekStart, $weekEnd)) {
+                return true;
+            }
+        }
+        if ($dateMode === 'real' || $dateMode === 'either') {
+            if ($this->dateRangeOverlaps($s->realni_pocetak, $s->realni_kraj, $weekStart, $weekEnd)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function dateRangeOverlaps(
+        mixed $rangeStart,
+        mixed $rangeEnd,
+        Carbon $weekStart,
+        Carbon $weekEnd
+    ): bool {
+        if (! $rangeStart && ! $rangeEnd) {
+            return false;
+        }
+
+        $start = $rangeStart ? Carbon::parse($rangeStart)->startOfDay() : Carbon::parse($rangeEnd)->startOfDay();
+        $end = $rangeEnd ? Carbon::parse($rangeEnd)->endOfDay() : Carbon::parse($rangeStart)->endOfDay();
+
+        if ($end->lt($start)) {
+            [$start, $end] = [$end, $start];
+        }
+
+        return $start->lte($weekEnd) && $end->gte($weekStart);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function mapStavkaRow(
+        DinamikaIzvodjenja $s,
+        Carbon $weekStart,
+        Carbon $weekEnd,
+        string $dateMode
+    ): array {
+        $planOverlap = $this->dateRangeOverlaps($s->pocetak_ir, $s->kraj_ir, $weekStart, $weekEnd);
+        $realOverlap = $this->dateRangeOverlaps($s->realni_pocetak, $s->realni_kraj, $weekStart, $weekEnd);
+
+        return [
+            'id' => $s->id,
+            'sifra' => $s->sifra,
+            'sifra_ugovaranja' => $s->sifra_ugovaranja,
+            'opis_radova' => $s->opis_radova,
+            'status_aktivnosti' => $s->status_aktivnosti ?: 'planirano',
+            'label' => $s->label,
+            'label_display' => self::LABEL_OPTIONS[$s->label ?? ''] ?? '—',
+            'grupa' => $s->grupaRadova ? trim($s->grupaRadova->sifra.' '.$s->grupaRadova->naziv) : null,
+            'grupa_key' => $s->grupaRadova ? trim($s->grupaRadova->sifra.' '.$s->grupaRadova->naziv) : 'Bez grupe radova',
+            'vrsta' => $s->vrstaRadova ? trim($s->vrstaRadova->sifra.' '.$s->vrstaRadova->naziv) : null,
+            'pozicija' => $s->pozicijaRadova ? trim($s->pozicijaRadova->sifra.' '.$s->pozicijaRadova->naziv) : null,
+            'kooperant' => $s->planUgovaranja?->kooperant
+                ?? $s->planUgovaranja?->poslovniPartner?->naziv,
+            'pocetak_ir' => $s->pocetak_ir?->format('d.m.Y'),
+            'kraj_ir' => $s->kraj_ir?->format('d.m.Y'),
+            'realni_pocetak' => $s->realni_pocetak?->format('d.m.Y'),
+            'realni_kraj' => $s->realni_kraj?->format('d.m.Y'),
+            'planirana_vrednost' => $s->planirana_vrednost_radova !== null
+                ? (float) $s->planirana_vrednost_radova
+                : null,
+            'napomene' => $s->napomene,
+            'lokacija' => $s->lokacija_na_objektu_opis,
+            'in_week_by' => array_values(array_filter([
+                $planOverlap ? 'plan' : null,
+                $realOverlap ? 'real' : null,
+            ])),
+        ];
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $rows
+     * @return array<string, mixed>
+     */
+    private function summarizeDinamika(array $rows): array
+    {
+        $byStatus = [];
+        $byLabel = [];
+
+        foreach ($rows as $row) {
+            $st = (string) ($row['status_aktivnosti'] ?? 'planirano');
+            $byStatus[$st] = ($byStatus[$st] ?? 0) + 1;
+
+            $lb = (string) ($row['label'] ?? '');
+            $key = $lb !== '' ? $lb : '_normal';
+            $byLabel[$key] = ($byLabel[$key] ?? 0) + 1;
+        }
+
+        return [
+            'total' => count($rows),
+            'by_status' => $byStatus,
+            'by_label' => $byLabel,
+            'critical_count' => ($byLabel['kriticna'] ?? 0) + ($byLabel['stop'] ?? 0),
+        ];
+    }
+
+    /**
+     * @param  mixed  $input
+     * @return list<string>
+     */
+    private function sanitizeStatusFilter($input): array
+    {
+        $items = is_array($input) ? $input : [];
+        $allowed = array_keys(self::STATUS_OPTIONS);
+
+        return array_values(array_intersect($items, $allowed));
+    }
+
+    /**
+     * @param  mixed  $input
+     * @return list<string>
+     */
+    private function sanitizeLabelFilter($input): array
+    {
+        $items = is_array($input) ? $input : [];
+        $allowed = array_keys(self::LABEL_OPTIONS);
+
+        return array_values(array_intersect($items, $allowed));
+    }
+}
