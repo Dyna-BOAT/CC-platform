@@ -31,7 +31,7 @@
                     </td>
                     <td>
                         <div class="fw-medium">{{ $row['sifra_ugovaranja'] ?? $row['sifra'] ?? '—' }}</div>
-                        <div class="small text-muted">{{ Str::limit($row['opis_radova'] ?? '', 100) }}</div>
+                        <div class="small text-muted">{{ \Illuminate\Support\Str::limit((string) ($row['opis_radova'] ?? ''), 100) }}</div>
                     </td>
                     <td class="small">{{ $row['grupa'] ?? '—' }}</td>
                     <td class="small text-nowrap">{{ $row['pocetak_ir'] ?? '—' }} – {{ $row['kraj_ir'] ?? '—' }}</td>

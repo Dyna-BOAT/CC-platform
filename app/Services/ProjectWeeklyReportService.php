@@ -92,6 +92,45 @@ class ProjectWeeklyReportService
     }
 
     /**
+     * Prazan payload kada build() ne uspe — stranica i dalje prikazuje UI.
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
+     */
+    public function emptyPayload(Project $project, array $filters = []): array
+    {
+        [$weekStart, $weekEnd] = $this->resolveWeekRange($filters);
+
+        return [
+            'template_reference' => self::TEMPLATE_REFERENCE,
+            'week_start' => $weekStart->toDateString(),
+            'week_end' => $weekEnd->toDateString(),
+            'week_label' => $weekStart->format('d.m.Y').' – '.$weekEnd->format('d.m.Y'),
+            'verzija' => 0,
+            'date_mode' => $filters['date_mode'] ?? 'either',
+            'filters' => [
+                'status' => $this->sanitizeStatusFilter($filters['status'] ?? []),
+                'labels' => $this->sanitizeLabelFilter($filters['labels'] ?? []),
+            ],
+            'header' => [
+                'project_name' => $project->name,
+                'investitor' => $project->investitor,
+                'lokacija' => null,
+                'general_contractor' => config('weekly-report.general_contractor'),
+                'ugovor_period' => '—',
+            ],
+            'manual' => $this->manualFieldsFromReport(null),
+            'saved_report_id' => null,
+            'drive_file_path' => null,
+            'dinamika' => ['rows' => [], 'total_before_date' => 0],
+            'dinamika_by_grupa' => [],
+            'dinamika_by_status' => [],
+            'summary' => ['total' => 0, 'by_status' => [], 'by_label' => [], 'critical_count' => 0],
+            'available_versions' => [],
+        ];
+    }
+
+    /**
      * @param  array<string, mixed>  $manual
      */
     public function saveManualFields(

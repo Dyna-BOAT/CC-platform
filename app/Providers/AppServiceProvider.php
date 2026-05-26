@@ -65,20 +65,27 @@ class AppServiceProvider extends ServiceProvider
         });
 
         View::composer('*', function ($view) {
-            if (Auth::check()) {
-                $user = Auth::user();
+            $name = (string) ($view->getName() ?? '');
+            if (str_contains($name, 'exceptions-renderer') || str_contains($name, 'errors::')) {
+                return;
+            }
 
-                // Koristi cache da ne pravi upit svaki put
-                $notifications = cache()->remember(
-                    'user_notifications_' . $user->id,
-                    now()->addMinutes(360), // cache 2 minuta
-                    fn() => method_exists($user, 'unreadNotifications')
-                        ? $user->unreadNotifications()->latest()->take(5)->get()
-                        : collect()
+            try {
+                if (Auth::check()) {
+                    $user = Auth::user();
 
-                );
+                    $notifications = cache()->remember(
+                        'user_notifications_'.$user->id,
+                        now()->addMinutes(360),
+                        fn () => method_exists($user, 'unreadNotifications')
+                            ? $user->unreadNotifications()->latest()->take(5)->get()
+                            : collect()
+                    );
 
-                $view->with('userNotifications', $notifications);
+                    $view->with('userNotifications', $notifications);
+                }
+            } catch (\Throwable) {
+                $view->with('userNotifications', collect());
             }
         });
 

@@ -49,6 +49,12 @@
     @if(session('error'))
         <div class="alert alert-danger">{{ session('error') }}</div>
     @endif
+    @if(!empty($loadError))
+        <div class="alert alert-danger">
+            <strong>Podaci iz dinamike nisu učitani.</strong> {{ $loadError }}
+            <div class="small mt-1">Proverite migracije (<code>php artisan migrate</code>) i osvežite stranicu.</div>
+        </div>
+    @endif
     @if(empty($reportsTableReady))
         <div class="alert alert-warning py-2 small mb-3">
             Tabela za čuvanje teksta izveštaja još nije kreirana. Na serveru pokrenite:
@@ -84,7 +90,7 @@
                     <label class="form-label small">Verzija</label>
                     <select name="verzija" class="form-select form-select-sm">
                         @forelse($payload['available_versions'] as $v)
-                            <option value="{{ $v }}" @selected($verzija === $v)>v{{ $v }}</option>
+                            <option value="{{ $v }}" {{ (int) $verzija === (int) $v ? 'selected' : '' }}>v{{ $v }}</option>
                         @empty
                             <option value="">—</option>
                         @endforelse
@@ -93,9 +99,9 @@
                 <div class="col-md-3">
                     <label class="form-label small">Datum u periodu</label>
                     <select name="date_mode" class="form-select form-select-sm">
-                        <option value="either" @selected($dateMode === 'either')>Plan ili realni</option>
-                        <option value="plan" @selected($dateMode === 'plan')>Samo plan (IR)</option>
-                        <option value="real" @selected($dateMode === 'real')>Samo realni</option>
+                        <option value="either" {{ $dateMode === 'either' ? 'selected' : '' }}>Plan ili realni</option>
+                        <option value="plan" {{ $dateMode === 'plan' ? 'selected' : '' }}>Samo plan (IR)</option>
+                        <option value="real" {{ $dateMode === 'real' ? 'selected' : '' }}>Samo realni</option>
                     </select>
                 </div>
                 <div class="col-md-4">
@@ -104,7 +110,7 @@
                         @foreach($statusOptions as $val => $label)
                             <div class="form-check form-check-inline mb-0">
                                 <input class="form-check-input" type="checkbox" name="status[]" value="{{ $val }}" id="st_{{ $val }}"
-                                    @checked(in_array($val, $selectedStatus, true))>
+                                    {{ in_array($val, $selectedStatus ?? [], true) ? 'checked' : '' }}>
                                 <label class="form-check-label small" for="st_{{ $val }}">{{ $label }}</label>
                             </div>
                         @endforeach
@@ -116,7 +122,7 @@
                         @foreach($labelOptions as $val => $label)
                             <div class="form-check form-check-inline mb-0">
                                 <input class="form-check-input" type="checkbox" name="labels[]" value="{{ $val }}" id="lb_{{ $val }}"
-                                    @checked(in_array($val, $selectedLabels, true))>
+                                    {{ in_array($val, $selectedLabels ?? [], true) ? 'checked' : '' }}>
                                 <label class="form-check-label small" for="lb_{{ $val }}">{{ $label }}</label>
                             </div>
                         @endforeach
@@ -162,7 +168,7 @@
                 <label class="form-label small">BZnR i kvalitet</label>
                 <textarea name="bznr_kvalitet" class="form-control form-control-sm" rows="2">{{ old('bznr_kvalitet', $manual['bznr_kvalitet'] ?? '') }}</textarea>
                 @if(!empty($header['licna_karta_stanje_bzo']))
-                    <div class="form-text">Iz lične karte: {{ Str::limit($header['licna_karta_stanje_bzo'], 120) }}</div>
+                    <div class="form-text">Iz lične karte: {{ \Illuminate\Support\Str::limit((string) $header['licna_karta_stanje_bzo'], 120) }}</div>
                 @endif
             </div>
             <div class="col-md-6">

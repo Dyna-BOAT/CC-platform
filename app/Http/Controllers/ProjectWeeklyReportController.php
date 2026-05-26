@@ -32,33 +32,42 @@ class ProjectWeeklyReportController extends Controller
         ];
     }
 
-    public function show(Request $request, Project $project, ProjectWeeklyReportService $service): View|RedirectResponse
+    public function show(Request $request, Project $project, ProjectWeeklyReportService $service): View
     {
         abort_unless($request->user(), 403);
 
         $filters = $this->filterParams($request);
+        $loadError = null;
 
         try {
             $payload = $service->build($project, $filters);
         } catch (\Throwable $e) {
-            return redirect()
-                ->route('projects.overview', $project)
-                ->with('error', 'Nedeljni izveštaj trenutno nije dostupan: '.$e->getMessage());
+            $loadError = $e->getMessage();
+            $payload = $service->emptyPayload($project, $filters);
         }
 
-        return view('projects.nedeljni-izvestaj', [
+        $viewData = [
             'project' => $project,
             'payload' => $payload,
             'statusOptions' => ProjectWeeklyReportService::STATUS_OPTIONS,
             'labelOptions' => ProjectWeeklyReportService::LABEL_OPTIONS,
             'weekStart' => $filters['week_start'],
             'weekEnd' => $filters['week_end'],
-            'selectedStatus' => $payload['filters']['status'],
-            'selectedLabels' => $payload['filters']['labels'],
-            'dateMode' => $payload['date_mode'],
-            'verzija' => $payload['verzija'],
+            'selectedStatus' => $payload['filters']['status'] ?? [],
+            'selectedLabels' => $payload['filters']['labels'] ?? [],
+            'dateMode' => $payload['date_mode'] ?? 'either',
+            'verzija' => $payload['verzija'] ?? 0,
             'reportsTableReady' => \Illuminate\Support\Facades\Schema::hasTable('project_weekly_reports'),
-        ]);
+            'loadError' => $loadError,
+        ];
+
+        try {
+            return view('projects.nedeljni-izvestaj', $viewData);
+        } catch (\Throwable $e) {
+            return view('projects.nedeljni-izvestaj-simple', array_merge($viewData, [
+                'loadError' => trim(($loadError ? $loadError.' | ' : '').'Prikaz: '.$e->getMessage()),
+            ]));
+        }
     }
 
     public function save(Request $request, Project $project, ProjectWeeklyReportService $service): RedirectResponse
