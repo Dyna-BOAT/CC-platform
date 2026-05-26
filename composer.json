@@ -12,7 +12,8 @@
         "google/apiclient": "^2.0",
         "laravel/framework": "^12.0",
         "laravel/tinker": "^2.10.1",
-        "maatwebsite/excel": "*",
+        "maatwebsite/excel": "^3.1",
+        "phpoffice/phpspreadsheet": "^1.29",
         "masbug/flysystem-google-drive-ext": "^2.4",
         "phpoffice/phpword": "^1.3",
         "spatie/laravel-permission": "^6.21"
