@@ -16,6 +16,7 @@ class ProjectWeeklyReport extends Model
         'odstupanja',
         'bznr_kvalitet',
         'plan_naredne_nedelje',
+        'sections',
         'percent_overrides',
         'drive_file_path',
         'updated_by',
@@ -24,6 +25,7 @@ class ProjectWeeklyReport extends Model
     protected $casts = [
         'week_start' => 'date',
         'week_end' => 'date',
+        'sections' => 'array',
         'percent_overrides' => 'array',
     ];
 

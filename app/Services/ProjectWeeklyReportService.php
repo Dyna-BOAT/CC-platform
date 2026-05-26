@@ -172,20 +172,28 @@ class ProjectWeeklyReportService
             );
         }
 
+        $sections = $this->normalizeSectionsInput($manual['sections'] ?? []);
+
+        $attrs = [
+            'week_end' => $weekEnd->toDateString(),
+            'rezime_nedelje' => $sections['mikro_dinamika'] ?? $manual['rezime_nedelje'] ?? null,
+            'vreme_uslovi' => $sections['vreme_uslovi'] ?? $manual['vreme_uslovi'] ?? null,
+            'odstupanja' => $sections['kasnjenja'] ?? $manual['odstupanja'] ?? null,
+            'bznr_kvalitet' => $sections['bznr_kvalitet'] ?? $manual['bznr_kvalitet'] ?? null,
+            'plan_naredne_nedelje' => $sections['radovi_naredne_dve_nedelje'] ?? $manual['plan_naredne_nedelje'] ?? null,
+            'updated_by' => $userId,
+        ];
+
+        if (Schema::hasColumn('project_weekly_reports', 'sections')) {
+            $attrs['sections'] = $sections !== [] ? $sections : null;
+        }
+
         return ProjectWeeklyReport::updateOrCreate(
             [
                 'project_id' => $project->id,
                 'week_start' => $weekStart->toDateString(),
             ],
-            [
-                'week_end' => $weekEnd->toDateString(),
-                'rezime_nedelje' => $manual['rezime_nedelje'] ?? null,
-                'vreme_uslovi' => $manual['vreme_uslovi'] ?? null,
-                'odstupanja' => $manual['odstupanja'] ?? null,
-                'bznr_kvalitet' => $manual['bznr_kvalitet'] ?? null,
-                'plan_naredne_nedelje' => $manual['plan_naredne_nedelje'] ?? null,
-                'updated_by' => $userId,
-            ]
+            $attrs
         );
     }
 
@@ -404,13 +412,47 @@ class ProjectWeeklyReportService
      */
     private function manualFieldsFromReport(?ProjectWeeklyReport $report): array
     {
-        return [
+        $legacy = [
             'rezime_nedelje' => $report?->rezime_nedelje,
             'vreme_uslovi' => $report?->vreme_uslovi,
             'odstupanja' => $report?->odstupanja,
             'bznr_kvalitet' => $report?->bznr_kvalitet,
             'plan_naredne_nedelje' => $report?->plan_naredne_nedelje,
         ];
+
+        $sections = Schema::hasColumn('project_weekly_reports', 'sections') && is_array($report?->sections)
+            ? $report->sections
+            : [];
+
+        foreach (config('weekly-report.section_fields', []) as $key => $meta) {
+            if (! empty($sections[$key]) || empty($meta['legacy'])) {
+                continue;
+            }
+            $legacyKey = $meta['legacy'];
+            if (isset($legacy[$legacyKey]) && trim((string) $legacy[$legacyKey]) !== '') {
+                $sections[$key] = $legacy[$legacyKey];
+            }
+        }
+
+        return array_merge($legacy, ['sections' => $sections]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     * @return array<string, string|null>
+     */
+    private function normalizeSectionsInput(array $input): array
+    {
+        $out = [];
+        foreach (array_keys(config('weekly-report.section_fields', [])) as $key) {
+            if (! array_key_exists($key, $input)) {
+                continue;
+            }
+            $val = is_string($input[$key]) ? trim($input[$key]) : null;
+            $out[$key] = $val !== '' ? $val : null;
+        }
+
+        return $out;
     }
 
     /**

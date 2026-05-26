@@ -76,25 +76,22 @@ class ProjectWeeklyReportController extends Controller
     {
         abort_unless($request->user(), 403);
 
-        $validated = $request->validate([
+        $sectionRules = [];
+        foreach (array_keys(config('weekly-report.section_fields', [])) as $key) {
+            $sectionRules['sections.'.$key] = 'nullable|string|max:50000';
+        }
+
+        $validated = $request->validate(array_merge([
             'week' => 'required|date',
-            'rezime_nedelje' => 'nullable|string|max:20000',
-            'vreme_uslovi' => 'nullable|string|max:20000',
-            'odstupanja' => 'nullable|string|max:20000',
-            'bznr_kvalitet' => 'nullable|string|max:20000',
-            'plan_naredne_nedelje' => 'nullable|string|max:20000',
-        ]);
+            'sections' => 'nullable|array',
+        ], $sectionRules));
 
         $ref = Carbon::parse($validated['week']);
         $weekStart = $ref->copy()->startOfWeek(Carbon::MONDAY);
         $weekEnd = $ref->copy()->endOfWeek(Carbon::SUNDAY);
 
         $service->saveManualFields($project, $weekStart, $weekEnd, [
-            'rezime_nedelje' => $validated['rezime_nedelje'] ?? null,
-            'vreme_uslovi' => $validated['vreme_uslovi'] ?? null,
-            'odstupanja' => $validated['odstupanja'] ?? null,
-            'bznr_kvalitet' => $validated['bznr_kvalitet'] ?? null,
-            'plan_naredne_nedelje' => $validated['plan_naredne_nedelje'] ?? null,
+            'sections' => $validated['sections'] ?? [],
         ], $request->user()->id);
 
         return redirect()

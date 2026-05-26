@@ -7,6 +7,9 @@
     $rows = $payload['dinamika']['rows'] ?? [];
     $reportHeader = $payload['header'] ?? [];
     $manual = $payload['manual'] ?? [];
+    $sections = $manual['sections'] ?? [];
+    $sectionFields = config('weekly-report.section_fields', []);
+    $sectionGroups = config('weekly-report.section_groups', []);
     $byGrupa = $payload['dinamika_by_grupa'] ?? [];
     $byStatus = $payload['dinamika_by_status'] ?? [];
     $percentTable = $payload['percent_table'] ?? [];
@@ -155,30 +158,40 @@
             <strong>Tekstualna polja izveštaja</strong>
             <button type="submit" class="btn btn-sm btn-warning btn-outline-dark">Sačuvaj tekst</button>
         </div>
-        <div class="card-body row g-3">
-            <div class="col-12">
-                <label class="form-label small">Rezime nedelje</label>
-                <textarea name="rezime_nedelje" class="form-control form-control-sm" rows="2">{{ old('rezime_nedelje', $manual['rezime_nedelje'] ?? '') }}</textarea>
-            </div>
-            <div class="col-md-6">
-                <label class="form-label small">Vremenske prilike / uslovi</label>
-                <textarea name="vreme_uslovi" class="form-control form-control-sm" rows="2">{{ old('vreme_uslovi', $manual['vreme_uslovi'] ?? '') }}</textarea>
-            </div>
-            <div class="col-md-6">
-                <label class="form-label small">Odstupanja</label>
-                <textarea name="odstupanja" class="form-control form-control-sm" rows="2">{{ old('odstupanja', $manual['odstupanja'] ?? '') }}</textarea>
-            </div>
-            <div class="col-md-6">
-                <label class="form-label small">BZnR i kvalitet</label>
-                <textarea name="bznr_kvalitet" class="form-control form-control-sm" rows="2">{{ old('bznr_kvalitet', $manual['bznr_kvalitet'] ?? '') }}</textarea>
-                @if(!empty($reportHeader['licna_karta_stanje_bzo']))
-                    <div class="form-text">Iz lične karte: {{ \Illuminate\Support\Str::limit((string) $reportHeader['licna_karta_stanje_bzo'], 120) }}</div>
+        <div class="card-body">
+            <p class="small text-muted mb-3">
+                Polja odgovaraju sekcijama u obrascu DI.OB.49 (dvonedeljni izveštaj). Naslovi sa „Prilog 1.“ / „Prilog 2.“ u DOCX se generišu automatski.
+            </p>
+            @php
+                $fieldsByGroup = [];
+                foreach ($sectionFields as $key => $meta) {
+                    $fieldsByGroup[$meta['group'] ?? 'ostalo'][$key] = $meta;
+                }
+            @endphp
+            @foreach($sectionGroups as $groupKey => $groupTitle)
+                @if(empty($fieldsByGroup[$groupKey]))
+                    @continue
                 @endif
-            </div>
-            <div class="col-md-6">
-                <label class="form-label small">Plan za narednu nedelju</label>
-                <textarea name="plan_naredne_nedelje" class="form-control form-control-sm" rows="2">{{ old('plan_naredne_nedelje', $manual['plan_naredne_nedelje'] ?? '') }}</textarea>
-            </div>
+                <h6 class="text-uppercase text-muted small mt-3 mb-2">{{ $groupTitle }}</h6>
+                <div class="row g-3">
+                    @foreach($fieldsByGroup[$groupKey] as $key => $meta)
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold">{{ $meta['label'] ?? $key }}</label>
+                            <textarea
+                                name="sections[{{ $key }}]"
+                                class="form-control form-control-sm"
+                                rows="{{ (int) ($meta['rows'] ?? 3) }}"
+                            >{{ old('sections.'.$key, $sections[$key] ?? '') }}</textarea>
+                            @if(!empty($meta['hint']))
+                                <div class="form-text">{{ $meta['hint'] }}</div>
+                            @endif
+                            @if($key === 'bznr_kvalitet' && !empty($reportHeader['licna_karta_stanje_bzo']))
+                                <div class="form-text">Iz lične karte (BZO): {{ \Illuminate\Support\Str::limit((string) $reportHeader['licna_karta_stanje_bzo'], 120) }}</div>
+                            @endif
+                        </div>
+                    @endforeach
+                </div>
+            @endforeach
         </div>
     </form>
 
@@ -266,7 +279,7 @@
                         <strong>Filteri na ovoj stranici</strong> — status i prioritet važe i za listu stavki i za tabelu procenata (Prilog 1). Podesite ih pre exporta.
                     </li>
                     <li class="mb-2">
-                        <strong>Tekstualna polja</strong> — unesite rezime, vreme, odstupanja, BZnR/kvalitet, plan za narednu nedelju i kliknite <em>Sačuvaj tekst</em>.
+                        <strong>Tekstualna polja</strong> — popunite sekcije (Mikro dinamika, AG radovi, instalacije, plan, kritični put, fotodokumentacija…) i kliknite <em>Sačuvaj tekst</em>.
                     </li>
                     <li class="mb-2">
                         <strong>Procenti (Prilog 1)</strong> — portal predlaže % iz datuma i statusa. Po potrebi korigujte ćelije i kliknite <em>Sačuvaj procente (ručne izmene)</em>.
