@@ -85,6 +85,17 @@ class ProjectWeeklyReportService
             $percentTable = $percentService->applyOverrides($percentTable, $saved->percent_overrides);
         }
 
+        $manual = $this->manualFieldsFromReport($saved);
+        $manual['sections'] = $this->applySuggestedSections(
+            is_array($manual['sections'] ?? null) ? $manual['sections'] : [],
+            $project,
+            $verzija,
+            $weekStart,
+            $weekEnd,
+            $statusFilter,
+            $labelFilter
+        );
+
         return [
             'template_reference' => self::TEMPLATE_REFERENCE,
             'week_start' => $weekStart->toDateString(),
@@ -97,7 +108,7 @@ class ProjectWeeklyReportService
                 'labels' => $labelFilter,
             ],
             'header' => $this->buildHeader($project, $weekStart, $weekEnd),
-            'manual' => $this->manualFieldsFromReport($saved),
+            'manual' => $manual,
             'saved_report_id' => $saved?->id,
             'drive_file_path' => $saved?->drive_file_path,
             'dinamika' => $dinamika,
@@ -453,6 +464,231 @@ class ProjectWeeklyReportService
         }
 
         return $out;
+    }
+
+    /**
+     * Auto-popuni sekcije iz dinamike (samo ako korisnik nije već uneo tekst).
+     *
+     * @param  array<string, string|null>  $existing
+     * @param  list<string>  $statusFilter
+     * @param  list<string>  $labelFilter
+     * @return array<string, string|null>
+     */
+    private function applySuggestedSections(
+        array $existing,
+        Project $project,
+        int $verzija,
+        Carbon $weekStart,
+        Carbon $weekEnd,
+        array $statusFilter,
+        array $labelFilter
+    ): array {
+        $existing = $this->normalizeSectionsInput($existing);
+
+        if ($verzija <= 0) {
+            return $existing;
+        }
+
+        // Učitavamo stavke za tekuću nedelju (već filtrirano u build-u, ali ovde držimo izolovano)
+        $weekRows = $this->fetchDinamikaForWeek(
+            $project,
+            $verzija,
+            $weekStart,
+            $weekEnd,
+            'either',
+            $statusFilter,
+            $labelFilter
+        )['rows'];
+
+        // Plan za naredne dve nedelje (plan IR)
+        $nextStart = $weekEnd->copy()->addDay()->startOfDay();
+        $nextEnd = $weekEnd->copy()->addDays(14)->endOfDay();
+        $nextRows = $this->fetchDinamikaForWeek(
+            $project,
+            $verzija,
+            $nextStart,
+            $nextEnd,
+            'plan',
+            $statusFilter,
+            $labelFilter
+        )['rows'];
+
+        $suggested = $this->suggestSectionsFromDinamika($weekRows, $nextRows);
+
+        foreach ($suggested as $key => $text) {
+            if (! array_key_exists($key, $existing) || trim((string) $existing[$key]) === '') {
+                $existing[$key] = $text;
+            }
+        }
+
+        return $existing;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $weekRows
+     * @param  list<array<string, mixed>>  $nextRows
+     * @return array<string, string>
+     */
+    private function suggestSectionsFromDinamika(array $weekRows, array $nextRows): array
+    {
+        return array_filter([
+            'mikro_dinamika' => $this->suggestMikroDinamika($weekRows),
+            'ag_radovi' => $this->suggestOpsByCategory($weekRows, 'ag'),
+            'tt_vik_instalacije' => $this->suggestOpsByCategory($weekRows, 'tt_vik'),
+            'ee_instalacije' => $this->suggestOpsByCategory($weekRows, 'ee'),
+            'radovi_naredne_dve_nedelje' => $this->suggestNextTwoWeeksPlan($nextRows),
+        ], fn ($v) => is_string($v) && trim($v) !== '');
+    }
+
+    /**
+     * Kratak rezime po vrstama/grupama radova.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     */
+    private function suggestMikroDinamika(array $rows): string
+    {
+        $items = [];
+        foreach ($rows as $r) {
+            $st = (string) ($r['status_aktivnosti'] ?? 'planirano');
+            if (! in_array($st, ['u_toku', 'zavrseno'], true)) {
+                continue;
+            }
+            $name = trim((string) ($r['vrsta'] ?? '')) ?: trim((string) ($r['grupa'] ?? ''));
+            if ($name === '') {
+                continue;
+            }
+            $items[$name] = true;
+        }
+
+        $list = array_keys($items);
+        sort($list);
+        $list = array_slice($list, 0, 10);
+
+        if ($list === []) {
+            return '';
+        }
+
+        return 'Tokom izveštajnog perioda izvođeni su: '.implode(', ', $list).'.';
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $rows
+     */
+    private function suggestOpsByCategory(array $rows, string $category): string
+    {
+        $picked = $this->filterRowsByCategory($rows, $category);
+        if ($picked === []) {
+            return '';
+        }
+
+        $groups = [];
+        foreach ($picked as $r) {
+            $bucket = trim((string) ($r['lokacija'] ?? '')) ?: trim((string) ($r['pozicija'] ?? '')) ?: 'Ostalo';
+            $text = trim((string) ($r['opis_radova'] ?? ''));
+            if ($text === '') {
+                continue;
+            }
+            $groups[$bucket][] = $text;
+        }
+
+        if ($groups === []) {
+            return '';
+        }
+
+        ksort($groups);
+        $out = [];
+        foreach ($groups as $bucket => $lines) {
+            $out[] = $bucket;
+            $unique = [];
+            foreach ($lines as $l) {
+                $unique[$l] = true;
+            }
+            $lines = array_keys($unique);
+            $lines = array_slice($lines, 0, 12);
+            foreach ($lines as $l) {
+                $out[] = '- '.$l;
+            }
+            $out[] = '';
+        }
+
+        return rtrim(implode("\n", $out));
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $rows
+     * @return list<array<string, mixed>>
+     */
+    private function filterRowsByCategory(array $rows, string $category): array
+    {
+        $needles = match ($category) {
+            'ee' => ['ee', 'elekt', 'struj', 'rasvet', 'sks', 'ups', 'grom', 'kab'],
+            'tt_vik' => ['vik', 'tt', 'hvac', 'vent', 'vav', 'spiro', 'fc', 'fancoil', 'voda', 'kanal', 'podstan'],
+            'ag' => ['ag', 'arh', 'fasad', 'gk', 'mol', 'keram', 'pod', 'mikrocement', 'beton', 'ytong', 'zid', 'plafon'],
+            default => [],
+        };
+
+        if ($needles === []) {
+            return [];
+        }
+
+        $out = [];
+        foreach ($rows as $r) {
+            $hay = strtolower(trim(implode(' ', array_filter([
+                (string) ($r['grupa'] ?? ''),
+                (string) ($r['vrsta'] ?? ''),
+                (string) ($r['pozicija'] ?? ''),
+                (string) ($r['lokacija'] ?? ''),
+                (string) ($r['opis_radova'] ?? ''),
+                (string) ($r['napomene'] ?? ''),
+            ]))));
+
+            if ($hay === '') {
+                continue;
+            }
+
+            foreach ($needles as $n) {
+                if (str_contains($hay, $n)) {
+                    $out[] = $r;
+                    break;
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $rows
+     */
+    private function suggestNextTwoWeeksPlan(array $rows): string
+    {
+        if ($rows === []) {
+            return '';
+        }
+
+        $out = [];
+        foreach ($rows as $r) {
+            $st = (string) ($r['status_aktivnosti'] ?? 'planirano');
+            if ($st === 'odlozeno') {
+                continue;
+            }
+            $text = trim((string) ($r['opis_radova'] ?? ''));
+            if ($text === '') {
+                continue;
+            }
+            $loc = trim((string) ($r['lokacija'] ?? '')) ?: trim((string) ($r['pozicija'] ?? ''));
+            $prefix = $loc !== '' ? $loc.': ' : '';
+            $out[$prefix.$text] = true;
+        }
+
+        $lines = array_keys($out);
+        $lines = array_slice($lines, 0, 20);
+
+        if ($lines === []) {
+            return '';
+        }
+
+        return implode(\"\\n\", array_map(fn ($l) => '- '.$l, $lines));
     }
 
     /**
