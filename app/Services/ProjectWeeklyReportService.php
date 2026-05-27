@@ -688,7 +688,7 @@ class ProjectWeeklyReportService
             return '';
         }
 
-        return implode(\"\\n\", array_map(fn ($l) => '- '.$l, $lines));
+        return implode("\n", array_map(fn ($l) => '- '.$l, $lines));
     }
 
     /**
