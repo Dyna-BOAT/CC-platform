@@ -230,6 +230,19 @@
                                    autocomplete="off">
                             <div class="small text-muted mt-1">Kada je pretraga upisana, primaoci se prikazuju kao žuti okviri; isključite <strong>Uključi u slanje</strong> da osoba ne uđe u poruku (To/CC se onemogućavaju).</div>
                         </div>
+                        <div class="mb-2">
+                            <div class="small text-muted mb-1">Izabrani primaoci:</div>
+                            <div class="d-flex flex-wrap gap-2 align-items-center">
+                                <div class="d-flex flex-wrap gap-2 align-items-center">
+                                    <span class="small text-muted me-1">To</span>
+                                    <div id="js-selected-to" class="d-flex flex-wrap gap-2"></div>
+                                </div>
+                                <div class="d-flex flex-wrap gap-2 align-items-center">
+                                    <span class="small text-muted me-1">CC</span>
+                                    <div id="js-selected-cc" class="d-flex flex-wrap gap-2"></div>
+                                </div>
+                            </div>
+                        </div>
                         <div class="border rounded p-2" style="max-height: 240px; overflow:auto;">
                             <div class="row g-2" id="js-matrix-recipient-list">
                                 @foreach(($matrixPeople ?? []) as $p)
@@ -242,7 +255,10 @@
                                             (string) ($p->email ?? ''),
                                         ])));
                                     @endphp
-                                    <div class="col-12 col-md-6 js-matrix-recipient" data-search="{{ e($matrixSearchBlob) }}">
+                                    <div class="col-12 col-md-6 js-matrix-recipient"
+                                         data-search="{{ e($matrixSearchBlob) }}"
+                                         data-person-name="{{ e((string) ($p->name ?? '')) }}"
+                                         data-person-email="{{ e((string) ($p->email ?? '')) }}">
                                         <div class="js-matrix-recipient-box border rounded p-2 h-100">
                                             <div class="form-check mb-2 js-matrix-include-row d-none">
                                                 <input type="checkbox" class="form-check-input js-matrix-include" id="matrix_include_{{ $p->id }}" checked autocomplete="off">
@@ -621,21 +637,83 @@
 @push('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', function(){
+    const selectedToEl = document.getElementById('js-selected-to');
+    const selectedCcEl = document.getElementById('js-selected-cc');
+
+    function tagHtml(name, email) {
+        const nm = (name || '').trim();
+        const em = (email || '').trim();
+        if (nm && em) return `${nm} | ${em}`;
+        return nm || em || '—';
+    }
+
+    function findWrapByPersonId(id) {
+        const inp = document.querySelector('.js-to[value="' + id + '"], .js-cc[value="' + id + '"]');
+        return inp ? inp.closest('.js-matrix-recipient') : null;
+    }
+
+    function renderSelectedTags() {
+        if (!selectedToEl || !selectedCcEl) return;
+
+        selectedToEl.innerHTML = '';
+        selectedCcEl.innerHTML = '';
+
+        document.querySelectorAll('.js-to:checked').forEach(inp => {
+            const id = inp.value;
+            const wrap = findWrapByPersonId(id);
+            const name = wrap ? (wrap.getAttribute('data-person-name') || '') : '';
+            const email = wrap ? (wrap.getAttribute('data-person-email') || '') : '';
+
+            const tag = document.createElement('span');
+            tag.className = 'btn bg-warning btn-outline-dark d-flex align-items-center gap-1';
+            tag.style.padding = '0.35em 0.6em';
+            tag.style.fontSize = '0.85em';
+            tag.innerHTML = `<span>${tagHtml(name, email)}</span><button type="button" class="btn-close btn-close-white btn-sm ms-1" style="font-size:0.6em;"></button>`;
+            tag.querySelector('button').addEventListener('click', () => {
+                inp.checked = false;
+                inp.dispatchEvent(new Event('change', { bubbles: true }));
+            });
+            selectedToEl.appendChild(tag);
+        });
+
+        document.querySelectorAll('.js-cc:checked').forEach(inp => {
+            const id = inp.value;
+            const wrap = findWrapByPersonId(id);
+            const name = wrap ? (wrap.getAttribute('data-person-name') || '') : '';
+            const email = wrap ? (wrap.getAttribute('data-person-email') || '') : '';
+
+            const tag = document.createElement('span');
+            tag.className = 'btn bg-warning btn-outline-dark d-flex align-items-center gap-1';
+            tag.style.padding = '0.35em 0.6em';
+            tag.style.fontSize = '0.85em';
+            tag.innerHTML = `<span>${tagHtml(name, email)}</span><button type="button" class="btn-close btn-close-white btn-sm ms-1" style="font-size:0.6em;"></button>`;
+            tag.querySelector('button').addEventListener('click', () => {
+                inp.checked = false;
+                inp.dispatchEvent(new Event('change', { bubbles: true }));
+            });
+            selectedCcEl.appendChild(tag);
+        });
+    }
+
     // Prevent selecting same person as To and CC
     document.querySelectorAll('.js-to').forEach(el => {
         el.addEventListener('change', function(){
-            if (!this.checked) return;
-            const id = this.value;
-            const cc = document.querySelector('.js-cc[value="' + id + '"]');
-            if (cc) cc.checked = false;
+            if (this.checked) {
+                const id = this.value;
+                const cc = document.querySelector('.js-cc[value="' + id + '"]');
+                if (cc) cc.checked = false;
+            }
+            renderSelectedTags();
         });
     });
     document.querySelectorAll('.js-cc').forEach(el => {
         el.addEventListener('change', function(){
-            if (!this.checked) return;
-            const id = this.value;
-            const to = document.querySelector('.js-to[value="' + id + '"]');
-            if (to) to.checked = false;
+            if (this.checked) {
+                const id = this.value;
+                const to = document.querySelector('.js-to[value="' + id + '"]');
+                if (to) to.checked = false;
+            }
+            renderSelectedTags();
         });
     });
 
@@ -708,8 +786,13 @@ document.addEventListener('DOMContentLoaded', function(){
     }
 
     document.querySelectorAll('.js-matrix-include').forEach(function (cb) {
-        cb.addEventListener('change', applyMatrixRecipientFilter);
+        cb.addEventListener('change', function () {
+            applyMatrixRecipientFilter();
+            renderSelectedTags();
+        });
     });
+
+    renderSelectedTags();
 
     const btnLoad = document.getElementById('btnDriveLoad');
     const btnOpenDrivePick = document.getElementById('btnOpenDrivePick');
