@@ -6,9 +6,12 @@ use App\Models\CommunicationPlan;
 use App\Models\DinamikaIzvodjenja;
 use App\Models\Project;
 use App\Models\ProjectLicnaKarta;
+use App\Models\ProjectCommMailDopunskePonude;
+use App\Models\ProjectCommMailMs;
 use App\Models\ProjectWeeklyReport;
 use App\Models\UgovorInvestitor;
 use Carbon\Carbon;
+use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Schema;
 
 class ProjectWeeklyReportService
@@ -491,35 +494,41 @@ class ProjectWeeklyReportService
     ): array {
         $existing = $this->normalizeSectionsInput($existing);
 
-        if ($verzija <= 0) {
-            return $existing;
+        $suggested = [];
+
+        if ($verzija > 0) {
+            // Učitavamo stavke za tekuću nedelju (već filtrirano u build-u, ali ovde držimo izolovano)
+            $weekRows = $this->fetchDinamikaForWeek(
+                $project,
+                $verzija,
+                $weekStart,
+                $weekEnd,
+                'either',
+                $statusFilter,
+                $labelFilter
+            )['rows'];
+
+            // Plan za naredne dve nedelje (plan IR)
+            $nextStart = $weekEnd->copy()->addDay()->startOfDay();
+            $nextEnd = $weekEnd->copy()->addDays(14)->endOfDay();
+            $nextRows = $this->fetchDinamikaForWeek(
+                $project,
+                $verzija,
+                $nextStart,
+                $nextEnd,
+                'plan',
+                $statusFilter,
+                $labelFilter
+            )['rows'];
+
+            $suggested = array_merge($suggested, $this->suggestSectionsFromDinamika($weekRows, $nextRows));
         }
 
-        // Učitavamo stavke za tekuću nedelju (već filtrirano u build-u, ali ovde držimo izolovano)
-        $weekRows = $this->fetchDinamikaForWeek(
-            $project,
-            $verzija,
-            $weekStart,
-            $weekEnd,
-            'either',
-            $statusFilter,
-            $labelFilter
-        )['rows'];
-
-        // Plan za naredne dve nedelje (plan IR)
-        $nextStart = $weekEnd->copy()->addDay()->startOfDay();
-        $nextEnd = $weekEnd->copy()->addDays(14)->endOfDay();
-        $nextRows = $this->fetchDinamikaForWeek(
-            $project,
-            $verzija,
-            $nextStart,
-            $nextEnd,
-            'plan',
-            $statusFilter,
-            $labelFilter
-        )['rows'];
-
-        $suggested = $this->suggestSectionsFromDinamika($weekRows, $nextRows);
+        // Dopunske ponude iz Komunikacije (mail evidencija), nezavisno od verzije dinamike.
+        $suggested = array_merge($suggested, [
+            'dodatne_ponude' => $this->suggestDodatnePonudeFromCommunication($project, $weekEnd),
+            'status_nabavke' => $this->suggestStatusNabavkeFromMs($project, $weekEnd),
+        ]);
 
         foreach ($suggested as $key => $text) {
             if (! array_key_exists($key, $existing) || trim((string) $existing[$key]) === '') {
@@ -543,6 +552,7 @@ class ProjectWeeklyReportService
             'tt_vik_instalacije' => $this->suggestOpsByCategory($weekRows, 'tt_vik'),
             'ee_instalacije' => $this->suggestOpsByCategory($weekRows, 'ee'),
             'radovi_naredne_dve_nedelje' => $this->suggestNextTwoWeeksPlan($nextRows),
+            'radovi_kriticni_put' => $this->suggestCriticalPath($weekRows),
         ], fn ($v) => is_string($v) && trim($v) !== '');
     }
 
@@ -695,6 +705,287 @@ class ProjectWeeklyReportService
         }
 
         return implode("\n", array_map(fn ($l) => '- '.$l, $lines));
+    }
+
+    /**
+     * RADOVI NA KRITIČNOM PUTU = stavke sa labelom "kriticna".
+     *
+     * @param  list<array<string, mixed>>  $rows
+     */
+    private function suggestCriticalPath(array $rows): string
+    {
+        $out = [];
+        foreach ($rows as $r) {
+            if (($r['label'] ?? null) !== 'kriticna') {
+                continue;
+            }
+
+            $text = trim((string) ($r['opis_radova'] ?? ''));
+            if ($text === '') {
+                continue;
+            }
+
+            $loc = trim((string) ($r['lokacija'] ?? '')) ?: trim((string) ($r['pozicija'] ?? ''));
+            $prefix = $loc !== '' ? $loc.': ' : '';
+            $out[$prefix.$text] = true;
+        }
+
+        $lines = array_keys($out);
+        $lines = array_slice($lines, 0, 25);
+
+        if ($lines === []) {
+            return '';
+        }
+
+        return implode("\n", array_map(fn ($l) => '- '.$l, $lines));
+    }
+
+    private function suggestDodatnePonudeFromCommunication(Project $project, Carbon $asOf): string
+    {
+        if (! Schema::hasTable('project_comm_mail_dopunske_ponude')) {
+            return '';
+        }
+
+        $msgs = ProjectCommMailDopunskePonude::query()
+            ->where('project_id', $project->id)
+            ->where('created_at', '<=', $asOf->copy()->endOfDay())
+            ->latest('created_at')
+            ->limit(200)
+            ->get(['id', 'status', 'subject', 'meta', 'created_at']);
+
+        if ($msgs->isEmpty()) {
+            return '';
+        }
+
+        // Uzimamo poslednji status po dinamičkoj stavci (ako postoji veza).
+        $latestByDinId = [];
+        $allDinIds = [];
+        foreach ($msgs as $m) {
+            $meta = is_array($m->meta) ? $m->meta : [];
+            $dinIds = $meta['dinamika_ids'] ?? [];
+            if (! is_array($dinIds)) {
+                $dinIds = [];
+            }
+            foreach ($dinIds as $id) {
+                $id = (int) $id;
+                if ($id <= 0) {
+                    continue;
+                }
+                if (! isset($latestByDinId[$id])) {
+                    $latestByDinId[$id] = [
+                        'status' => (string) ($m->status ?? 'poslato'),
+                        'created_at' => $m->created_at?->toDateString(),
+                        'subject' => (string) ($m->subject ?? ''),
+                    ];
+                }
+                $allDinIds[$id] = true;
+            }
+        }
+
+        $dinIds = array_keys($allDinIds);
+        if ($dinIds === []) {
+            // Fallback: ako nema vezanih stavki, bar prikaži subject-e poslednjih poruka
+            $lines = $msgs
+                ->take(20)
+                ->map(function ($m) {
+                    $st = $this->commStatusLabel((string) ($m->status ?? 'poslato'));
+                    $subj = trim((string) ($m->subject ?? ''));
+                    $subj = $subj !== '' ? $subj : 'Dopunska ponuda';
+                    return '- '.$subj.' — '.$st;
+                })
+                ->all();
+
+            return implode("\n", $lines);
+        }
+
+        $stavke = DinamikaIzvodjenja::query()
+            ->where('project_id', $project->id)
+            ->whereIn('id', $dinIds)
+            ->get(['id', 'sifra_ugovaranja', 'opis_radova']);
+
+        $byId = [];
+        foreach ($stavke as $s) {
+            $byId[(int) $s->id] = [
+                'sifra' => trim((string) ($s->sifra_ugovaranja ?? '')),
+                'opis' => trim((string) ($s->opis_radova ?? '')),
+            ];
+        }
+
+        $lines = [];
+        foreach ($dinIds as $id) {
+            $meta = $latestByDinId[$id] ?? null;
+            if ($meta === null) {
+                continue;
+            }
+            $stLabel = $this->commStatusLabel((string) ($meta['status'] ?? 'poslato'));
+            $sifra = trim((string) ($byId[$id]['sifra'] ?? ''));
+            $opis = trim((string) ($byId[$id]['opis'] ?? ''));
+
+            $label = $sifra !== '' ? $sifra : ('Stavka #'.$id);
+            $desc = $opis !== '' ? Str::limit($opis, 160) : ($meta['subject'] ?? '');
+            $desc = trim((string) $desc);
+            $line = $label;
+            if ($desc !== '') {
+                $line .= ' — '.$desc;
+            }
+            $line .= ' — '.$stLabel;
+            $lines[] = $line;
+        }
+
+        sort($lines);
+        $lines = array_slice($lines, 0, 50);
+
+        return implode("\n", $lines);
+    }
+
+    private function commStatusLabel(string $status): string
+    {
+        return match ($status) {
+            'potvrdjeno' => 'odobreno',
+            'u_toku' => 'dostavljeno',
+            'poslato' => 'poslato',
+            default => $status,
+        };
+    }
+
+    /**
+     * STATUS NABAVKE MATERIJALA: izvuci podneske materijala (MS) iz Komunikacije i grupiši po procedurama.
+     * Popunjava se kao tekstualni "registar" (po grupi: AG/TS/EE/TT/VIK).
+     */
+    private function suggestStatusNabavkeFromMs(Project $project, Carbon $asOf): string
+    {
+        if (! Schema::hasTable('project_comm_mail_ms')) {
+            return '';
+        }
+
+        $msgs = ProjectCommMailMs::query()
+            ->where('project_id', $project->id)
+            ->where('created_at', '<=', $asOf->copy()->endOfDay())
+            ->latest('created_at')
+            ->with('attachments')
+            ->limit(200)
+            ->get(['id', 'subject', 'body', 'status', 'created_at']);
+
+        if ($msgs->isEmpty()) {
+            return '';
+        }
+
+        $buckets = [
+            'AG' => [],
+            'TS' => [],
+            'EE' => [],
+            'TT' => [],
+            'VIK' => [],
+            'OSTALO' => [],
+        ];
+
+        foreach ($msgs as $m) {
+            $group = $this->msProcedureGroup((string) ($m->subject ?? ''), (string) ($m->body ?? ''), $m->attachments?->pluck('original_name')->all() ?? []);
+
+            $date = $m->created_at ? $m->created_at->format('d.m.Y') : '';
+            $status = $this->commStatusLabel((string) ($m->status ?? 'poslato'));
+            $subj = trim((string) ($m->subject ?? ''));
+            $subj = $subj !== '' ? $subj : 'MS';
+            $subj = Str::limit($subj, 180);
+
+            $line = trim(implode(' — ', array_filter([
+                $date !== '' ? $date : null,
+                $subj,
+                $status !== '' ? $status : null,
+            ])));
+
+            $buckets[$group][] = $line;
+        }
+
+        foreach ($buckets as $k => $lines) {
+            $lines = array_values(array_unique(array_filter($lines)));
+            $lines = array_slice($lines, 0, 30);
+            $buckets[$k] = $lines;
+        }
+
+        // Format: po procedurama (kao u konfiguraciji Prilog 2), sa listom ispod.
+        $out = [];
+        $order = [
+            'AG' => 'Prilog 2. -Registar podneska materijala-AG radovi',
+            'TS' => 'Prilog 2. -Registar podneska materijala-TS instalacije',
+            'EE' => 'Prilog 2. -Registar podneska materijala-EE instalacije',
+            'TT' => 'Prilog 2. -Registar podneska materijala-TT instalacije',
+            'VIK' => 'Prilog 2. -Registar podneska materijala-VIK instalacije',
+        ];
+
+        $hasAny = false;
+        foreach ($order as $key => $heading) {
+            $lines = $buckets[$key] ?? [];
+            if ($lines === []) {
+                continue;
+            }
+            $hasAny = true;
+            $out[] = $heading;
+            foreach ($lines as $l) {
+                $out[] = '- '.$l;
+            }
+            $out[] = '';
+        }
+
+        if (! $hasAny) {
+            // fallback: ako ništa nije klasifikovano, pokaži ostalo (poslednjih 20)
+            $lines = array_slice($buckets['OSTALO'] ?? [], 0, 20);
+            if ($lines === []) {
+                return '';
+            }
+            $out[] = 'Prilog 2. -Registar podneska materijala';
+            foreach ($lines as $l) {
+                $out[] = '- '.$l;
+            }
+        }
+
+        return rtrim(implode("\n", $out));
+    }
+
+    /**
+     * @param  list<string>  $attachmentNames
+     * @return 'AG'|'TS'|'EE'|'TT'|'VIK'|'OSTALO'
+     */
+    private function msProcedureGroup(string $subject, string $body, array $attachmentNames): string
+    {
+        $hay = strtolower(trim(implode(' ', array_filter([
+            $subject,
+            $body,
+            implode(' ', $attachmentNames),
+        ]))));
+
+        if ($hay === '') {
+            return 'OSTALO';
+        }
+
+        $has = fn (array $needles) => (bool) array_filter($needles, fn ($n) => $n !== '' && str_contains($hay, $n));
+
+        // VIK (vodovod/kanalizacija) – najpre da ne upadne u TS/TT
+        if ($has(['vik', 'vodov', 'kanal', 'fekal', 'kisn', 'geber', 'dyson', 'sanitar', 'sliv', 'odvod', 'cev'])) {
+            return 'VIK';
+        }
+
+        // EE
+        if ($has(['ee', 'elekt', 'rasvet', 'kabl', 'sks', 'ups', 'grom', 'razvod', 'ro ', 'gro', 'cctv', 'access', 'dojava', 'bms'])) {
+            return 'EE';
+        }
+
+        // TS (HVAC/termotehnika)
+        if ($has(['hvac', 'vent', 'vav', 'spiro', 'fc', 'fancoil', 'chiller', 'topl', 'hladn', 'podstan', 'klima', 'termoteh'])) {
+            return 'TS';
+        }
+
+        // TT (telekom / niskonaponske / IT – fallback)
+        if ($has(['tt', 'telekom', 'it ', 'data', 'internet', 'wifi', 'lan', 'patch', 'rack', 'server', 'interfon', 'ozvuc', 'protivproval'])) {
+            return 'TT';
+        }
+
+        // AG
+        if ($has(['ag', 'arh', 'fasad', 'gk', 'knauf', 'mol', 'keram', 'pod', 'mikrocement', 'zid', 'plafon', 'stolar', 'brav'])) {
+            return 'AG';
+        }
+
+        return 'OSTALO';
     }
 
     /**
