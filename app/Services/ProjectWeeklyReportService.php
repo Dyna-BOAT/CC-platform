@@ -864,7 +864,7 @@ class ProjectWeeklyReportService
             ->latest('created_at')
             ->with('attachments')
             ->limit(200)
-            ->get(['id', 'subject', 'body', 'status', 'created_at']);
+            ->get(['id', 'subject', 'body', 'status', 'meta', 'created_at']);
 
         if ($msgs->isEmpty()) {
             return '';
@@ -880,7 +880,11 @@ class ProjectWeeklyReportService
         ];
 
         foreach ($msgs as $m) {
-            $group = $this->msProcedureGroup((string) ($m->subject ?? ''), (string) ($m->body ?? ''), $m->attachments?->pluck('original_name')->all() ?? []);
+            $meta = is_array($m->meta) ? $m->meta : [];
+            $explicit = strtoupper(trim((string) ($meta['ms_group'] ?? '')));
+            $group = in_array($explicit, ['AG', 'TS', 'EE', 'TT', 'VIK'], true)
+                ? $explicit
+                : $this->msProcedureGroup((string) ($m->subject ?? ''), (string) ($m->body ?? ''), $m->attachments?->pluck('original_name')->all() ?? []);
 
             $date = $m->created_at ? $m->created_at->format('d.m.Y') : '';
             $status = $this->commStatusLabel((string) ($m->status ?? 'poslato'));

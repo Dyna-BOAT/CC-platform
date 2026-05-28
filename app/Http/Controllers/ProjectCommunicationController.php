@@ -916,6 +916,7 @@ class ProjectCommunicationController extends Controller
             'log_dopisi' => 'nullable|boolean',
             'log_td' => 'nullable|boolean',
             'log_dopunske_ponude' => 'nullable|boolean',
+            'ms_group' => 'nullable|string|in:AG,TS,EE,TT,VIK',
             'attachments' => 'nullable',
             'attachments.*' => 'file|max:20480',
             'dopunska_ponuda' => 'nullable|boolean',
@@ -946,6 +947,12 @@ class ProjectCommunicationController extends Controller
         if (!in_array(true, $logTargets, true)) {
             // Default: if nothing checked, log into RFI (most common)
             $logTargets['rfi'] = true;
+        }
+
+        if ($logTargets['ms'] && empty($data['ms_group'])) {
+            return back()
+                ->withInput()
+                ->with('error', 'Za evidenciju u MS potrebno je izabrati grupu radova (AG/TS/EE/TT/VIK).');
         }
 
         $sender = Auth::user();
@@ -1039,6 +1046,9 @@ class ProjectCommunicationController extends Controller
                     ->all();
                 if (!empty($dinIds)) {
                     $meta['dinamika_ids'] = $dinIds;
+                }
+                if ($logTargets['ms'] && !empty($data['ms_group'])) {
+                    $meta['ms_group'] = (string) $data['ms_group'];
                 }
 
                 $payloadBase = [

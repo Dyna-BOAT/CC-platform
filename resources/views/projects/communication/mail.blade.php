@@ -296,7 +296,7 @@
                                 <span class="form-check-label">RFC</span>
                             </label>
                             <label class="form-check">
-                                <input class="form-check-input" type="checkbox" name="log_ms" value="1" @checked(old('log_ms'))>
+                                <input class="form-check-input" type="checkbox" name="log_ms" value="1" id="log_ms" @checked(old('log_ms'))>
                                 <span class="form-check-label">MS</span>
                             </label>
                             <label class="form-check">
@@ -325,6 +325,17 @@
                             </label>
                         </div>
                         <div class="small text-muted mt-1">Ako ništa ne čekiraš, poruka se upisuje u RFI. U modu „Dopunska ponuda" automatski se evidentira i u „Dopunske ponude".</div>
+                    </div>
+
+                    <div class="col-12 col-lg-6 d-none" id="msGroupWrap">
+                        <label class="form-label fw-semibold">MS — grupa radova</label>
+                        <select class="form-select" name="ms_group" id="ms_group">
+                            <option value="">Izaberi…</option>
+                            @foreach(['AG' => 'AG radovi', 'TS' => 'TS instalacije', 'EE' => 'EE instalacije', 'TT' => 'TT instalacije', 'VIK' => 'VIK instalacije'] as $k => $lbl)
+                                <option value="{{ $k }}" @selected(old('ms_group') === $k)>{{ $lbl }}</option>
+                            @endforeach
+                        </select>
+                        <div class="small text-muted mt-1">Potrebno za “Status nabavke materijala” u izveštaju.</div>
                     </div>
 
                     <div class="col-12 col-lg-3">
@@ -509,6 +520,26 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+    (function () {
+        const cb = document.getElementById('log_ms');
+        const wrap = document.getElementById('msGroupWrap');
+        const sel = document.getElementById('ms_group');
+        if (!cb || !wrap || !sel) return;
+
+        function sync() {
+            const on = !!cb.checked;
+            wrap.classList.toggle('d-none', !on);
+            if (!on) sel.value = '';
+        }
+
+        cb.addEventListener('change', sync);
+        sync();
+    })();
+</script>
+@endpush
 
 <!-- Drive pick modal -->
 <div class="modal fade" id="drivePickModal" tabindex="-1" aria-hidden="true">
