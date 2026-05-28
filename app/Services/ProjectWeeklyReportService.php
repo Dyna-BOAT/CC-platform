@@ -363,6 +363,11 @@ class ProjectWeeklyReportService
             }
         }
 
+        $ugovorneObaveze = trim((string) ($ugovor?->obaveza_izvodjaca ?? ''));
+        if ($ugovorneObaveze === '') {
+            $ugovorneObaveze = trim((string) ($ugovor?->predmet_ugovora ?? ''));
+        }
+
         return [
             'form_oznaka' => config('weekly-report.form_oznaka', 'DI.OB.49'),
             'form_verzija' => config('weekly-report.form_verzija', 'A01'),
@@ -376,6 +381,7 @@ class ProjectWeeklyReportService
             'izvestaj_pripremio' => config('weekly-report.izvestaj_pripremio', 'SC Tim gradilišta'),
             'broj_ugovora' => $brojUgovora,
             'ugovorni_rok' => $ugovorniRok,
+            'ugovorne_obaveze' => $ugovorneObaveze !== '' ? $ugovorneObaveze : '—',
             'team_members_line' => $teamNames !== [] ? implode(', ', $teamNames) : '—',
             'koordinator' => $this->findTeamMemberByPosition($team, ['Koordinator projekta']) ?? '—',
             'rukovodilac_radova' => $this->findTeamMemberByPosition($team, [

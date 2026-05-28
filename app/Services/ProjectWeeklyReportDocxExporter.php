@@ -299,6 +299,7 @@ class ProjectWeeklyReportDocxExporter
         $contract = $section->addTable($this->tableBorder);
         $this->addContractRow($contract, 'Broj Ugovora :', (string) ($cover['broj_ugovora'] ?? '—'));
         $this->addContractRow($contract, 'Ugovorni rok:', (string) ($cover['ugovorni_rok'] ?? '—'));
+        $this->addContractRow($contract, 'Ugovorne obaveze:', (string) ($cover['ugovorne_obaveze'] ?? '—'));
 
         $grayRow = $contract->addRow();
         $grayLabel = $grayRow->addCell(3500, ['bgColor' => 'D9D9D9', 'valign' => 'center']);
