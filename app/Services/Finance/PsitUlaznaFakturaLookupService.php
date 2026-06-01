@@ -475,12 +475,9 @@ class PsitUlaznaFakturaLookupService
 
         $joinType = $innerPartnerJoin ? 'INNER JOIN' : 'LEFT JOIN';
         $partnerJoin = '';
-        foreach ([
-            'pp_poslovni_partner_id' => 'p.pp_poslovni_partner_id',
-            'poslovni_partner_id' => 'p.pp_poslovni_partner_id',
-        ] as $localCol => $remoteCol) {
+        foreach (['pp_poslovni_partner_id', 'poslovni_partner_id'] as $localCol) {
             if ($has($localCol)) {
-                $partnerJoin = "{$joinType} {$schema}pp_poslovni_partner p ON p.{$remoteCol} = {$alias}.{$localCol}";
+                $partnerJoin = "{$joinType} {$schema}pp_poslovni_partner p ON p.pp_poslovni_partner_id = {$alias}.{$localCol}";
                 break;
             }
         }
