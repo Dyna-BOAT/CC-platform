@@ -182,7 +182,7 @@ class SituacijaUlaznaController extends Controller
             $items[] = ['bar' => $bar, 'label' => $label, 'source' => 'portal'];
         }
 
-        $psit = $lookup->listExisting((string) $partner->naziv, $godina);
+        $psit = $lookup->listExisting((string) $partner->naziv, $godina, (string) ($partner->pib ?? ''));
         if ($psit['ok'] ?? false) {
             foreach ($psit['items'] ?? [] as $item) {
                 $bar = trim((string) ($item['bar'] ?? ''));
@@ -224,7 +224,9 @@ class SituacijaUlaznaController extends Controller
             $project,
             (string) $validated['bar'],
             (string) $partner->naziv,
-            isset($validated['godina']) ? (int) $validated['godina'] : null
+            isset($validated['godina']) ? (int) $validated['godina'] : null,
+            (string) ($partner->pib ?? ''),
+            (int) $partner->id
         );
 
         if (! ($result['ok'] ?? false)) {
