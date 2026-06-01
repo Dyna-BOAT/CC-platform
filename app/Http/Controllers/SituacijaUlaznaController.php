@@ -11,6 +11,7 @@ use App\Models\PlanUgovaranja;
 use App\Models\PoslovniPartner;
 use App\Models\SituacijaIzlazna;
 use App\Models\UgovorPodizvodjac;
+use App\Services\Finance\PsitUlaznaFakturaLookupService;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -141,6 +142,27 @@ class SituacijaUlaznaController extends Controller
 
         return back()->with('success', 'Situacija uspešno dodata.');
     }
+    public function lookupPsit(Project $project, Request $request, PsitUlaznaFakturaLookupService $lookup)
+    {
+        $request->validate([
+            'bar' => 'required|string|max:255',
+        ]);
+
+        $result = $lookup->lookup($project, (string) $request->input('bar'));
+
+        if (! ($result['ok'] ?? false)) {
+            return response()->json([
+                'ok' => false,
+                'message' => $result['message'] ?? 'Pretraga nije uspela.',
+            ], 422);
+        }
+
+        return response()->json([
+            'ok' => true,
+            'data' => $result['data'] ?? [],
+        ]);
+    }
+
     public function getKategorijeByKooperant(Project $project, $kooperantId)
     {
         $kooperant = PoslovniPartner::where('id', $kooperantId)->first();

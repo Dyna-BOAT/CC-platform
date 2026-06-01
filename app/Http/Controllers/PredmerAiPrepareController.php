@@ -11,6 +11,7 @@ class PredmerAiPrepareController extends Controller
 {
     public function show(Project $project, PredmerDriveUploadService $driveUpload)
     {
+        abort_unless(auth()->user()?->hasAnyRole(['admin', 'superadmin']), 403);
         $project->load('tender');
         $driveStatus = $project->tender
             ? $driveUpload->driveStatus($project->tender)
@@ -21,6 +22,7 @@ class PredmerAiPrepareController extends Controller
 
     public function upload(Request $request, Project $project, PredmerDriveUploadService $driveUpload)
     {
+        abort_unless(auth()->user()?->hasAnyRole(['admin', 'superadmin']), 403);
         $request->validate([
             'files' => 'required|array|min:1',
             'files.*' => 'required|file|max:512000|mimes:xlsx,xls,csv,zip',
@@ -47,6 +49,7 @@ class PredmerAiPrepareController extends Controller
 
     public function run(Request $request, Project $project, PredmerPrepareForAiService $service, PredmerDriveUploadService $driveUpload)
     {
+        abort_unless(auth()->user()?->hasAnyRole(['admin', 'superadmin']), 403);
         $project->load('tender');
         $driveStatus = $project->tender ? $driveUpload->driveStatus($project->tender) : null;
 

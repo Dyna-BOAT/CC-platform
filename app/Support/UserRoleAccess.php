@@ -38,6 +38,16 @@ class UserRoleAccess
         return $user->hasRole('superadmin');
     }
 
+    /** Kartica „Administracija” na projektu (izmena, Google, pristup). */
+    public static function canManageProjectAdministration(?User $user): bool
+    {
+        if (!$user) {
+            return false;
+        }
+
+        return $user->hasAnyRole(['admin', 'superadmin']);
+    }
+
     /** Panel /panel/folders — dozvole pristupa folderima. */
     public static function canManageFolderPermissions(?User $user): bool
     {

@@ -4,17 +4,25 @@ namespace App\Http\Controllers;
 
 use App\Models\Project;
 use App\Models\User;
+use App\Support\UserRoleAccess;
 use Google_Client;
 use Google\Service\Drive as Google_Service_Drive;
 use Illuminate\Http\Request;
 
 class ProjectAccessController extends Controller
 {
+    private function ensureProjectAdministrationAccess(): void
+    {
+        abort_unless(UserRoleAccess::canManageProjectAdministration(auth()->user()), 403);
+    }
+
     /**
      * Dodaj korisnika na Google Drive folder projekta
      */
     public function addUserToProject(Request $request, Project $project)
     {
+        $this->ensureProjectAdministrationAccess();
+
         $request->validate([
             'email' => 'required|email',
             'role' => 'required|in:reader,writer,commenter'
@@ -103,6 +111,8 @@ class ProjectAccessController extends Controller
      */
     public function listProjectUsers(Project $project)
     {
+        $this->ensureProjectAdministrationAccess();
+
         try {
             $client = new Google_Client();
             $client->setClientId($project->google_client_id);
@@ -141,6 +151,8 @@ class ProjectAccessController extends Controller
      */
     public function addAllProjectUsers(Project $project)
     {
+        $this->ensureProjectAdministrationAccess();
+
         try {
             // Dohvati sve korisnike koji rade na projektu (iz project_user pivot tabele ili slično)
             $users = $project->users; // Pretpostavljam da postoji relacija

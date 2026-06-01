@@ -6,11 +6,13 @@ use App\Http\Controllers\GoogleOAuthController;
 
 Route::middleware(['auth'])->group(function () {
 
-    // PROJECT DRIVE
-    Route::get('/google/project/{project}/authorize', [GoogleAuthController::class, 'authorizeProject'])
-        ->name('google.project.authorize');
-    Route::get('/google/project/{project}/callback', [GoogleAuthController::class, 'projectCallback'])
-        ->name('google.project.callback');
+    // PROJECT DRIVE — samo admin
+    Route::middleware('role:admin|superadmin')->group(function () {
+        Route::get('/google/project/{project}/authorize', [GoogleAuthController::class, 'authorizeProject'])
+            ->name('google.project.authorize');
+        Route::get('/google/project/{project}/callback', [GoogleAuthController::class, 'projectCallback'])
+            ->name('google.project.callback');
+    });
 
     // TENDER DRIVE
     Route::get('/google/tender/{tender}/authorize', [GoogleAuthController::class, 'authorizeTender'])

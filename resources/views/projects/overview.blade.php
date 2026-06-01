@@ -317,7 +317,7 @@
         </div>
 
         <!-- Admin Options -->
-        @if(auth()->user()->hasAnyRole(['admin','superadmin']))
+        @if(!empty($canManageProjectAdministration))
         <div class="col-md-6 col-lg-4">
             <div class="card h-100 border-primary">
                 <div class="card-body">
@@ -346,7 +346,7 @@
     </div>
 
     <!-- Modal za izmenu projekta -->
-    @if(auth()->user()->hasAnyRole(['admin','superadmin']))
+    @if(!empty($canManageProjectAdministration))
     <div class="modal fade" id="editProjectModal" tabindex="-1" aria-labelledby="editProjectModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-centered">
             <div class="modal-content">

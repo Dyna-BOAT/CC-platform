@@ -167,6 +167,7 @@
                     <tr>
                         <th>Ime</th>
                         <th>Email</th>
+                        <th>Telefon</th>
                         <th>Status</th>
                         <th>Office</th>
                         <th>Sektor</th>
@@ -190,6 +191,7 @@
                                 @endif
                             </td>
                             <td>{{ $user->email }}</td>
+                            <td>{{ trim((string) ($user->signature_phone ?? '')) !== '' ? $user->signature_phone : '—' }}</td>
                             <td>
                                 @if($canManage)
                                     @if($user->id === auth()->id() || $user->hasRole('superadmin'))

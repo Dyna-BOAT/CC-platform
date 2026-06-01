@@ -10,6 +10,7 @@ use App\Models\ProjectFolder;
 use App\Models\StructureFolder;
 use App\Models\Tender;
 use App\Models\User;
+use App\Support\UserRoleAccess;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth as FacadesAuth;
@@ -21,6 +22,8 @@ class GoogleAuthController extends Controller
     // ======== PROJECT DRIVE AUTH ========
     public function authorizeProject(Project $project)
     {
+        abort_unless(UserRoleAccess::canManageProjectAdministration(auth()->user()), 403);
+
         $client = new Google_Client();
         $clientId = $project->google_client_id ?: config('services.google.client_id');
         $clientSecret = $project->google_client_secret ?: config('services.google.client_secret');
@@ -44,6 +47,8 @@ class GoogleAuthController extends Controller
 
     public function projectCallback(Request $request, Project $project)
     {
+        abort_unless(UserRoleAccess::canManageProjectAdministration(auth()->user()), 403);
+
         $client = new Google_Client();
         $clientId = $project->google_client_id ?: config('services.google.client_id');
         $clientSecret = $project->google_client_secret ?: config('services.google.client_secret');

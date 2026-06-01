@@ -321,6 +321,9 @@ class PlanNabavkaController extends Controller
      */
     public function generateFromDinamikaPredmer(Request $request, Project $project, PlanNabavkaFromDinamikaPredmerGenerator $generator)
     {
+        if (!auth()->user()?->hasAnyRole(['admin', 'superadmin'])) {
+            abort(403, 'Nemate dozvolu za generisanje plana nabavke.');
+        }
         if (!$this->canImport()) {
             abort(403, 'Nemate dozvolu za generisanje plana nabavke.');
         }

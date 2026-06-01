@@ -26,6 +26,7 @@ use App\Models\ProjectMesecnoPracenje;
 use App\Support\ProjectFolderCache;
 use App\Support\TechnicalDirectorRoles;
 use App\Support\TenderTep0Access;
+use App\Support\UserRoleAccess;
 use App\Models\PlanUgovaranja;
 use App\Models\DinamikaIzvodjenja;
 use App\Models\SituacijaUlazna;
@@ -548,26 +549,11 @@ class ProjectController extends Controller
         $canGenerateDinamika = $hasTender && $user?->hasAnyRole([
             'admin',
             'superadmin',
-            'Koordinator projekta',
-            'Rukovodilac radova na gradilištu AG',
-            'Rukovodilac radova na gradilistu AG',
-            'Menadžer gradilišne dokumentacije',
-            'Menadzer gradilisne dokumentacije',
-            'Rukovodilac službe tehnicke pripreme',
         ]);
 
         $canGeneratePlanNabavka = $hasDinamika && $user?->hasAnyRole([
             'admin',
             'superadmin',
-            'Koordinator projekta',
-            'Rukovodilac radova na gradilištu AG',
-            'Rukovodilac radova na gradilistu AG',
-            'Menadžer gradilišne dokumentacije',
-            'Menadzer gradilisne dokumentacije',
-            'Rukovodilac službe nabavke',
-            'Rukovodilac sluzbe nabavke',
-            'Referent službe nabavke',
-            'Referent sluzbe nabavke',
         ]);
 
         $dinamikaVersions = $hasDinamika
@@ -580,6 +566,7 @@ class ProjectController extends Controller
             : [];
 
         $canAccessLicnaKarta = $user?->hasAnyRole($this->licnaKartaAllowedRoleNames());
+        $canManageProjectAdministration = UserRoleAccess::canManageProjectAdministration($user);
 
         return view('projects.overview', compact(
             'project',
@@ -589,6 +576,7 @@ class ProjectController extends Controller
             'canGeneratePlanNabavka',
             'dinamikaVersions',
             'canAccessLicnaKarta',
+            'canManageProjectAdministration',
         ));
     }
 
@@ -1260,6 +1248,8 @@ class ProjectController extends Controller
      */
     public function update(Request $request, Project $project)
     {
+        abort_unless(UserRoleAccess::canManageProjectAdministration(auth()->user()), 403);
+
         $data = $request->all();
         // dd($data);
         try {

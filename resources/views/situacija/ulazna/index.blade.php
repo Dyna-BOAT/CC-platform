@@ -91,7 +91,11 @@
 
                 <div class="col-md-2">
                     <label class="form-label mb-1"><small>Broj</small></label>
-                    <input type="text" name="bar" class="form-control" placeholder="Broj fakture">
+                    <div class="input-group input-group-sm">
+                        <input type="text" name="bar" id="fakturaBroj" class="form-control" placeholder="Broj fakture" autocomplete="off">
+                        <button type="button" id="btnPsitLookup" class="btn btn-outline-primary" title="Učitaj podatke iz PSIT">PSIT</button>
+                    </div>
+                    <div id="psitLookupStatus" class="form-text"></div>
                 </div>
                 <div class="col-md-2">
                     <label class="form-label mb-1"><small>Datum izdavanja</small></label>
@@ -250,12 +254,94 @@ document.addEventListener('DOMContentLoaded', function() {
     const kooperantNameInput = document.getElementById('kooperantName');
     const kooperantIdFormInput = document.getElementById('kooperantIdForm');
     const ugovorPodSelect = document.getElementById('ugovorPodizvodjacSelect');
-    // backward-compat: some scripts expect an element with id 'kooperantId'
     const kooperantIdLegacy = document.getElementById('kooperantId');
     const suggestionsBox = document.getElementById('kooperantSuggestions');
     const grupaSelect = document.getElementById('grupaRadovaSelect');
     const vrstaSelect = document.getElementById('vrstaRadovaSelect');
     const pozicijaSelect = document.getElementById('pozicijaRadovaSelect');
+
+    const psitLookupUrl = @json(route('faktura-ulazna.psit-lookup', $project));
+    const fakturaBrojInput = document.getElementById('fakturaBroj');
+    const btnPsitLookup = document.getElementById('btnPsitLookup');
+    const psitLookupStatus = document.getElementById('psitLookupStatus');
+
+    function setPsitStatus(msg, isError) {
+        if (!psitLookupStatus) return;
+        psitLookupStatus.textContent = msg || '';
+        psitLookupStatus.className = 'form-text ' + (isError ? 'text-danger' : 'text-success');
+    }
+
+    function fillField(selector, value) {
+        const el = document.querySelector(selector);
+        if (!el || value === undefined || value === null || value === '') return;
+        el.value = value;
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    async function loadFromPsit() {
+        const broj = (fakturaBrojInput?.value || '').trim();
+        if (!broj) {
+            setPsitStatus('Unesite broj fakture.', true);
+            return;
+        }
+        setPsitStatus('Pretraga u PSIT…', false);
+        if (btnPsitLookup) btnPsitLookup.disabled = true;
+        try {
+            const res = await fetch(`${psitLookupUrl}?bar=${encodeURIComponent(broj)}`, {
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            });
+            const payload = await res.json().catch(() => ({}));
+            if (!res.ok || !payload.ok) {
+                setPsitStatus(payload.message || 'Faktura nije pronađena u PSIT.', true);
+                return;
+            }
+            const d = payload.data || {};
+            fillField('input[name="bar"]', d.bar);
+            fillField('input[name="naziv"]', d.naziv);
+            fillField('select[name="tip"]', d.tip);
+            fillField('input[name="datum_izdavanja"]', d.datum_izdavanja);
+            fillField('input[name="datum"]', d.datum);
+            fillField('input[name="datum_naplate"]', d.datum_naplate);
+            fillField('select[name="valuta"]', d.valuta);
+            fillField('#ukupnoPoFakturi', d.vrednost);
+            fillField('textarea[name="opis"]', d.opis);
+            if (d.kooperant_id && kooperantNameInput && kooperantIdFormInput) {
+                kooperantNameInput.value = d.kooperant_naziv || '';
+                kooperantIdFormInput.value = d.kooperant_id;
+                if (kooperantSearch) kooperantSearch.value = d.kooperant_naziv || '';
+                if (kooperantFilterIdInput) kooperantFilterIdInput.value = d.kooperant_id;
+                if (ugovorPodSelect) {
+                    Array.from(ugovorPodSelect.options).forEach((o, idx) => {
+                        if (idx === 0) return;
+                        const pid = parseInt(o.getAttribute('data-partner-id') || '0', 10);
+                        o.hidden = pid !== parseInt(d.kooperant_id, 10);
+                    });
+                    ugovorPodSelect.value = '';
+                }
+                fetchCategories(d.kooperant_id);
+            } else if (d.kooperant_naziv && kooperantNameInput) {
+                kooperantNameInput.value = d.kooperant_naziv;
+                setPsitStatus('Podaci učitani. Kooperant nije u šifrarniku — izaberite ručno.', false);
+                document.getElementById('ukupnoPoFakturi')?.dispatchEvent(new Event('input', { bubbles: true }));
+                return;
+            }
+            document.getElementById('ukupnoPoFakturi')?.dispatchEvent(new Event('input', { bubbles: true }));
+            setPsitStatus('Podaci učitani iz PSIT.', false);
+        } catch (e) {
+            console.error(e);
+            setPsitStatus('Greška pri povezivanju sa PSIT.', true);
+        } finally {
+            if (btnPsitLookup) btnPsitLookup.disabled = false;
+        }
+    }
+
+    btnPsitLookup?.addEventListener('click', loadFromPsit);
+    fakturaBrojInput?.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            loadFromPsit();
+        }
+    });
 
     // Recalculate percentage from ukupnoPoFakturi and selected pozicija dataset.ugovorena
     function recalcProcenat() {

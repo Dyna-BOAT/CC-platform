@@ -276,6 +276,7 @@ Route::middleware('auth')->group(function () {
     Route::get('plan-nabavka/{project}/template', [PlanNabavkaController::class, 'downloadTemplate'])->name('plan-nabavka.template.download');
     Route::post('plan-nabavka/{project}/import', [PlanNabavkaController::class, 'import'])->name('plan-nabavka.import');
     Route::post('plan-nabavka/{project}/generate-from-dinamika-predmer', [PlanNabavkaController::class, 'generateFromDinamikaPredmer'])
+        ->middleware('role:admin|superadmin')
         ->name('plan-nabavka.generate-from-dinamika-predmer');
     Route::post('plan-nabavka/{project}', [PlanNabavkaController::class, 'update'])->name('plan_nabavkas.update');
     Route::post('plan-nabavka/{project}/confirm-version/{verzija}', [PlanNabavkaController::class, 'confirmVersion'])
@@ -430,21 +431,23 @@ Route::middleware('auth')->group(function () {
     // Store communication plan entry for a project
     Route::post('/projects/{project}/communication-plan', [CommunicationPlanController::class, 'store'])
         ->name('projects.communication-plan.store');
-    // Project Access Management (Google Drive Permissions)
-    Route::get('/projects/{project}/access', [ProjectAccessController::class, 'listProjectUsers'])->name('projects.access');
-    Route::post('/projects/{project}/access/add', [ProjectAccessController::class, 'addUserToProject'])->name('projects.access.add');
-    Route::delete('/projects/{project}/access/remove', [ProjectAccessController::class, 'removeUserFromProject'])->name('projects.access.remove');
-    Route::post('/projects/{project}/access/add-all', [ProjectAccessController::class, 'addAllProjectUsers'])->name('projects.access.addAll');
+    // Project Access Management (Google Drive Permissions) — samo admin
+    Route::middleware('role:admin|superadmin')->group(function () {
+        Route::get('/projects/{project}/access', [ProjectAccessController::class, 'listProjectUsers'])->name('projects.access');
+        Route::post('/projects/{project}/access/add', [ProjectAccessController::class, 'addUserToProject'])->name('projects.access.add');
+        Route::delete('/projects/{project}/access/remove', [ProjectAccessController::class, 'removeUserFromProject'])->name('projects.access.remove');
+        Route::post('/projects/{project}/access/add-all', [ProjectAccessController::class, 'addAllProjectUsers'])->name('projects.access.addAll');
+    });
 
     // File Proxy Routes - servira fajlove kroz aplikacione kredencijale umesto direktnih Google Drive linkova
     Route::get('/projects/{project}/file/{fileId}', [FileProxyController::class, 'viewFile'])->name('projects.file.view');
     Route::get('/projects/{project}/file/{fileId}/download', [FileProxyController::class, 'downloadFile'])->name('projects.file.download');
 
     Route::put('/projects/{project}', [ProjectController::class, 'update'])
-    ->name('projects.update');
+        ->name('projects.update')
+        ->middleware('role:admin|superadmin');
 
     Route::post('/projects', [\App\Http\Controllers\ProjectController::class, 'store'])->name('projects.store');
-    Route::put('/projects/{project}', [\App\Http\Controllers\ProjectController::class, 'update'])->name('projects.update');
 
     Route::get('/projects/{project}/overview', [ProjectController::class, 'overview'])->name('projects.overview');
     Route::get('/projects/{project}/licna-karta', [ProjectController::class, 'licnaKarta'])
@@ -577,9 +580,15 @@ Route::middleware('auth')->group(function () {
         Route::get('/project/{project}/plan-files', [DinamikaDinamikaIzvodjenjaController::class, 'planFiles'])->name('dinamika.plan-files');
         Route::post('/project/{project}/plan-files', [DinamikaDinamikaIzvodjenjaController::class, 'uploadPlanFile'])->name('dinamika.plan-files.upload');
         Route::get('/export-template', [DinamikaDinamikaIzvodjenjaController::class, 'exportTemplate'])->name('dinamika.export-template');
-        Route::get('/project/{project}/predmer-prepare', [PredmerAiPrepareController::class, 'show'])->name('dinamika.predmer-prepare');
-        Route::post('/project/{project}/predmer-prepare/upload', [PredmerAiPrepareController::class, 'upload'])->name('dinamika.predmer-prepare.upload');
-        Route::post('/project/{project}/predmer-prepare', [PredmerAiPrepareController::class, 'run'])->name('dinamika.predmer-prepare.run');
+        Route::get('/project/{project}/predmer-prepare', [PredmerAiPrepareController::class, 'show'])
+            ->middleware('role:admin|superadmin')
+            ->name('dinamika.predmer-prepare');
+        Route::post('/project/{project}/predmer-prepare/upload', [PredmerAiPrepareController::class, 'upload'])
+            ->middleware('role:admin|superadmin')
+            ->name('dinamika.predmer-prepare.upload');
+        Route::post('/project/{project}/predmer-prepare', [PredmerAiPrepareController::class, 'run'])
+            ->middleware('role:admin|superadmin')
+            ->name('dinamika.predmer-prepare.run');
     });
 });
 
@@ -771,6 +780,7 @@ Route::delete('/kategorije/podpozicija/{podpozicija}', [KategorijeController::cl
 
 Route::get('/faktura-ulazna/{project}', [SituacijaUlaznaController::class, 'index'])->name('lista-faktura-ulazna');
 Route::post('/faktura-ulazna/{project}', [SituacijaUlaznaController::class, 'store'])->name('faktura-ulazna.store');
+Route::get('/faktura-ulazna/{project}/psit-lookup', [SituacijaUlaznaController::class, 'lookupPsit'])->name('faktura-ulazna.psit-lookup');
 Route::get('/faktura-ulazna/{project}/{kooperant}/kategorije', [SituacijaUlaznaController::class, 'getKategorijeByKooperant'])->name('faktura-ulazna.kooperant.kategorije');
 
 Route::get('/situacija-izlazna/{project}', [SituacijaIzlaznaController::class, 'index'])->name('lista-situacija-izlazna');
