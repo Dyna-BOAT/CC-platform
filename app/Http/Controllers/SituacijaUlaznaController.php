@@ -144,11 +144,20 @@ class SituacijaUlaznaController extends Controller
     }
     public function lookupPsit(Project $project, Request $request, PsitUlaznaFakturaLookupService $lookup)
     {
-        $request->validate([
+        $validated = $request->validate([
             'bar' => 'required|string|max:255',
+            'kooperant_id' => 'required|integer|exists:poslovni_partners,id',
+            'godina' => 'nullable|integer|min:2000|max:2100',
         ]);
 
-        $result = $lookup->lookup($project, (string) $request->input('bar'));
+        $partner = PoslovniPartner::query()->findOrFail((int) $validated['kooperant_id']);
+
+        $result = $lookup->lookup(
+            $project,
+            (string) $validated['bar'],
+            (string) $partner->naziv,
+            isset($validated['godina']) ? (int) $validated['godina'] : null
+        );
 
         if (! ($result['ok'] ?? false)) {
             return response()->json([

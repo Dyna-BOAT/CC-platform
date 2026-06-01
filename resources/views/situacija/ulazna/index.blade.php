@@ -92,10 +92,10 @@
                 <div class="col-md-2">
                     <label class="form-label mb-1"><small>Broj</small></label>
                     <div class="input-group input-group-sm">
-                        <input type="text" name="bar" id="fakturaBroj" class="form-control" placeholder="Broj fakture" autocomplete="off">
-                        <button type="button" id="btnPsitLookup" class="btn btn-outline-primary" title="Učitaj podatke iz PSIT">PSIT</button>
+                        <input type="text" name="bar" id="fakturaBroj" class="form-control" placeholder="npr. 273-25" autocomplete="off" title="Broj-godina (crtica je samo oznaka godine)">
+                        <button type="button" id="btnPsitLookup" class="btn btn-outline-primary" title="Učitaj iz PSIT (broj + godina + kooperant)">PSIT</button>
                     </div>
-                    <div id="psitLookupStatus" class="form-text"></div>
+                    <div id="psitLookupStatus" class="form-text">Prvo izaberite kooperanta. Unos 273-25 traži broj 273, godinu 2025 i tog partnera.</div>
                 </div>
                 <div class="col-md-2">
                     <label class="form-label mb-1"><small>Datum izdavanja</small></label>
@@ -280,14 +280,20 @@ document.addEventListener('DOMContentLoaded', function() {
 
     async function loadFromPsit() {
         const broj = (fakturaBrojInput?.value || '').trim();
+        const kooperantId = (kooperantIdFormInput?.value || '').trim();
         if (!broj) {
-            setPsitStatus('Unesite broj fakture.', true);
+            setPsitStatus('Unesite broj fakture (npr. 273-25).', true);
+            return;
+        }
+        if (!kooperantId) {
+            setPsitStatus('Prvo izaberite kooperanta, pa PSIT.', true);
             return;
         }
         setPsitStatus('Pretraga u PSIT…', false);
         if (btnPsitLookup) btnPsitLookup.disabled = true;
         try {
-            const res = await fetch(`${psitLookupUrl}?bar=${encodeURIComponent(broj)}`, {
+            const qs = new URLSearchParams({ bar: broj, kooperant_id: kooperantId });
+            const res = await fetch(`${psitLookupUrl}?${qs.toString()}`, {
                 headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
             });
             const payload = await res.json().catch(() => ({}));
