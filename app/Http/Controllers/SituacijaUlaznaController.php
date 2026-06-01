@@ -142,6 +142,74 @@ class SituacijaUlaznaController extends Controller
 
         return back()->with('success', 'Situacija uspešno dodata.');
     }
+    public function listPsitInvoices(Project $project, Request $request, PsitUlaznaFakturaLookupService $lookup)
+    {
+        $validated = $request->validate([
+            'kooperant_id' => 'required|integer|exists:poslovni_partners,id',
+            'godina' => 'nullable|integer|min:2000|max:2100',
+        ]);
+
+        $partner = PoslovniPartner::query()->findOrFail((int) $validated['kooperant_id']);
+        $godina = isset($validated['godina']) ? (int) $validated['godina'] : (int) date('Y');
+
+        $items = [];
+        $seen = [];
+
+        $local = SituacijaUlazna::query()
+            ->where('project_id', $project->id)
+            ->where('kooperant_id', $partner->id)
+            ->whereNotNull('bar')
+            ->where('bar', '!=', '')
+            ->orderByDesc('datum_izdavanja')
+            ->orderByDesc('id')
+            ->limit(30)
+            ->get(['bar', 'naziv', 'datum_izdavanja', 'vrednost', 'valuta']);
+
+        foreach ($local as $row) {
+            $bar = trim((string) $row->bar);
+            if ($bar === '' || isset($seen[$bar])) {
+                continue;
+            }
+            $seen[$bar] = true;
+            $label = $bar;
+            if ($row->datum_izdavanja) {
+                $label .= ' | ' . $row->datum_izdavanja->format('d.m.Y');
+            }
+            if ($row->vrednost !== null) {
+                $label .= ' | ' . number_format((float) $row->vrednost, 2, ',', '.') . ' ' . ($row->valuta ?: 'RSD');
+            }
+            $label .= ' | portal';
+            $items[] = ['bar' => $bar, 'label' => $label, 'source' => 'portal'];
+        }
+
+        $psit = $lookup->listExisting((string) $partner->naziv, $godina);
+        if ($psit['ok'] ?? false) {
+            foreach ($psit['items'] ?? [] as $item) {
+                $bar = trim((string) ($item['bar'] ?? ''));
+                if ($bar === '' || isset($seen[$bar])) {
+                    continue;
+                }
+                $seen[$bar] = true;
+                $items[] = $item;
+            }
+        }
+
+        if ($items === [] && ! ($psit['ok'] ?? false)) {
+            return response()->json([
+                'ok' => false,
+                'message' => $psit['message'] ?? 'Nema faktura za prikaz.',
+                'items' => [],
+            ], 422);
+        }
+
+        return response()->json([
+            'ok' => true,
+            'items' => $items,
+            'godina' => $godina,
+            'message' => $items === [] ? 'Nema postojećih faktura za ovog kooperanta i godinu.' : null,
+        ]);
+    }
+
     public function lookupPsit(Project $project, Request $request, PsitUlaznaFakturaLookupService $lookup)
     {
         $validated = $request->validate([

@@ -95,7 +95,10 @@
                         <input type="text" name="bar" id="fakturaBroj" class="form-control" placeholder="npr. 273-25" autocomplete="off" title="Broj-godina (crtica je samo oznaka godine)">
                         <button type="button" id="btnPsitLookup" class="btn btn-outline-primary" title="Učitaj iz PSIT (broj + godina + kooperant)">PSIT</button>
                     </div>
-                    <div id="psitLookupStatus" class="form-text">Prvo izaberite kooperanta. Unos 273-25 traži broj 273, godinu 2025 i tog partnera.</div>
+                    <select id="psitInvoiceSelect" class="form-select form-select-sm mt-1" style="display:none;">
+                        <option value="">— Izaberite postojeću fakturu —</option>
+                    </select>
+                    <div id="psitLookupStatus" class="form-text">Izaberite kooperanta. Bez broja: PSIT prikaže listu. Sa brojem (npr. 273-25): učitava podatke.</div>
                 </div>
                 <div class="col-md-2">
                     <label class="form-label mb-1"><small>Datum izdavanja</small></label>
@@ -261,9 +264,83 @@ document.addEventListener('DOMContentLoaded', function() {
     const pozicijaSelect = document.getElementById('pozicijaRadovaSelect');
 
     const psitLookupUrl = @json(route('faktura-ulazna.psit-lookup', $project));
+    const psitListUrl = @json(route('faktura-ulazna.psit-list', $project));
     const fakturaBrojInput = document.getElementById('fakturaBroj');
     const btnPsitLookup = document.getElementById('btnPsitLookup');
     const psitLookupStatus = document.getElementById('psitLookupStatus');
+    const psitInvoiceSelect = document.getElementById('psitInvoiceSelect');
+
+    function hidePsitInvoiceSelect() {
+        if (!psitInvoiceSelect) return;
+        psitInvoiceSelect.style.display = 'none';
+        psitInvoiceSelect.innerHTML = '<option value="">— Izaberite postojeću fakturu —</option>';
+    }
+
+    function showPsitInvoiceSelect(items) {
+        if (!psitInvoiceSelect) return;
+        psitInvoiceSelect.innerHTML = '<option value="">— Izaberite postojeću fakturu —</option>';
+        (items || []).forEach(function(it) {
+            const opt = document.createElement('option');
+            opt.value = it.bar || '';
+            opt.textContent = it.label || it.bar || '';
+            psitInvoiceSelect.appendChild(opt);
+        });
+        psitInvoiceSelect.style.display = items && items.length ? 'block' : 'none';
+    }
+
+    async function fetchPsitInvoiceList() {
+        const kooperantId = (kooperantIdFormInput?.value || '').trim();
+        if (!kooperantId) {
+            setPsitStatus('Prvo izaberite kooperanta.', true);
+            hidePsitInvoiceSelect();
+            return;
+        }
+        setPsitStatus('Učitavam listu faktura…', false);
+        if (btnPsitLookup) btnPsitLookup.disabled = true;
+        try {
+            const qs = new URLSearchParams({
+                kooperant_id: kooperantId,
+                godina: String(new Date().getFullYear()),
+            });
+            const res = await fetch(`${psitListUrl}?${qs.toString()}`, {
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            });
+            const payload = await res.json().catch(() => ({}));
+            if (!res.ok || !payload.ok) {
+                setPsitStatus(payload.message || 'Lista faktura nije dostupna.', true);
+                hidePsitInvoiceSelect();
+                return;
+            }
+            const items = payload.items || [];
+            if (!items.length) {
+                setPsitStatus(payload.message || 'Nema postojećih faktura za ovog kooperanta.', true);
+                hidePsitInvoiceSelect();
+                return;
+            }
+            showPsitInvoiceSelect(items);
+            setPsitStatus('Izaberite fakturu iz liste ili unesite broj ručno.', false);
+        } catch (e) {
+            console.error(e);
+            setPsitStatus('Greška pri učitavanju liste faktura.', true);
+            hidePsitInvoiceSelect();
+        } finally {
+            if (btnPsitLookup) btnPsitLookup.disabled = false;
+        }
+    }
+
+    psitInvoiceSelect?.addEventListener('change', function() {
+        const val = (psitInvoiceSelect.value || '').trim();
+        if (!val) return;
+        if (fakturaBrojInput) fakturaBrojInput.value = val;
+        hidePsitInvoiceSelect();
+        loadFromPsit();
+    });
+
+    fakturaBrojInput?.addEventListener('input', function() {
+        if ((fakturaBrojInput.value || '').trim() !== '') {
+            hidePsitInvoiceSelect();
+        }
+    });
 
     function setPsitStatus(msg, isError) {
         if (!psitLookupStatus) return;
@@ -281,14 +358,15 @@ document.addEventListener('DOMContentLoaded', function() {
     async function loadFromPsit() {
         const broj = (fakturaBrojInput?.value || '').trim();
         const kooperantId = (kooperantIdFormInput?.value || '').trim();
-        if (!broj) {
-            setPsitStatus('Unesite broj fakture (npr. 273-25).', true);
-            return;
-        }
         if (!kooperantId) {
             setPsitStatus('Prvo izaberite kooperanta, pa PSIT.', true);
             return;
         }
+        if (!broj) {
+            await fetchPsitInvoiceList();
+            return;
+        }
+        hidePsitInvoiceSelect();
         setPsitStatus('Pretraga u PSIT…', false);
         if (btnPsitLookup) btnPsitLookup.disabled = true;
         try {

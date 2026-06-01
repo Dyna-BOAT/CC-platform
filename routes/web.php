@@ -781,6 +781,7 @@ Route::delete('/kategorije/podpozicija/{podpozicija}', [KategorijeController::cl
 Route::get('/faktura-ulazna/{project}', [SituacijaUlaznaController::class, 'index'])->name('lista-faktura-ulazna');
 Route::post('/faktura-ulazna/{project}', [SituacijaUlaznaController::class, 'store'])->name('faktura-ulazna.store');
 Route::get('/faktura-ulazna/{project}/psit-lookup', [SituacijaUlaznaController::class, 'lookupPsit'])->name('faktura-ulazna.psit-lookup');
+Route::get('/faktura-ulazna/{project}/psit-list', [SituacijaUlaznaController::class, 'listPsitInvoices'])->name('faktura-ulazna.psit-list');
 Route::get('/faktura-ulazna/{project}/{kooperant}/kategorije', [SituacijaUlaznaController::class, 'getKategorijeByKooperant'])->name('faktura-ulazna.kooperant.kategorije');
 
 Route::get('/situacija-izlazna/{project}', [SituacijaIzlaznaController::class, 'index'])->name('lista-situacija-izlazna');

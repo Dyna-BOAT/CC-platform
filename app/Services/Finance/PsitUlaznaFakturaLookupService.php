@@ -103,6 +103,105 @@ class PsitUlaznaFakturaLookupService
     }
 
     /**
+     * Lista postojećih faktura u PSIT (partner + godina) kada korisnik nije uneo broj.
+     *
+     * @return array{ok: bool, message?: string, items: list<array{bar: string, label: string, source: string}>}
+     */
+    public function listExisting(string $partnerNaziv, ?int $godinaOverride = null): array
+    {
+        $partnerNaziv = trim($partnerNaziv);
+        if ($partnerNaziv === '') {
+            return ['ok' => false, 'message' => 'Izaberite kooperanta.', 'items' => []];
+        }
+
+        if (! $this->connectionConfigured()) {
+            return ['ok' => false, 'message' => 'PSIT konekcija nije podešena.', 'items' => []];
+        }
+
+        $godina = $godinaOverride ?? (int) date('Y');
+        $conn = 'sqlsrv_finance';
+        $schema = $this->schemaPrefix($conn);
+        $table = $this->invoiceTable();
+        $alias = 'ir';
+
+        $columns = $this->tableColumns($conn, $table);
+        if ($columns === []) {
+            return ['ok' => false, 'message' => "Tabela {$table} nije dostupna.", 'items' => []];
+        }
+
+        $docColumns = $this->resolveDocSearchColumns($columns);
+        if ($docColumns === []) {
+            return ['ok' => false, 'message' => 'Nema kolone za broj dokumenta.', 'items' => []];
+        }
+
+        $yearFilter = $this->buildYearFilter($columns, $alias, $godina);
+        $partnerFilter = $this->buildPartnerFilter($columns, $alias, $partnerNaziv);
+        if ($yearFilter === null || $partnerFilter === null) {
+            return ['ok' => false, 'message' => 'Nije moguće filtrirati listu po godini ili partneru.', 'items' => []];
+        }
+
+        $docCol = $docColumns[0];
+        $brojExpr = "CAST({$alias}.{$docCol} AS NVARCHAR(255))";
+        $fromSql = $this->baseFromSql($schema, $table, $alias, $columns, true);
+        $selectCore = $this->buildSelectSql($fromSql, $alias, $columns, $docColumns);
+
+        $whereParts = [$yearFilter['where'], $partnerFilter['where'], "{$brojExpr} IS NOT NULL", "{$brojExpr} <> ''"];
+        $params = array_merge($yearFilter['params'], $partnerFilter['params']);
+
+        $orderCol = $this->resolveColumn($columns, '', ['datum_izdavanja', 'datum_dokumenta', 'datum', 'datum_promene'])
+            ?? $docCol;
+
+        $limit = max(10, min(100, (int) env('DB_FIN_INVOICE_LIST_LIMIT', 50)));
+
+        $sql = str_replace('SELECT TOP 5', "SELECT TOP {$limit}", $selectCore) . '
+            WHERE ' . implode(' AND ', $whereParts) . "
+            ORDER BY {$alias}.{$orderCol} DESC
+        ";
+
+        try {
+            $rows = collect(DB::connection($conn)->select($sql, $params));
+        } catch (\Throwable $e) {
+            return ['ok' => false, 'message' => 'Greška pri čitanju liste iz PSIT: ' . $e->getMessage(), 'items' => []];
+        }
+
+        $items = [];
+        $seen = [];
+        foreach ($rows as $row) {
+            $bar = trim((string) ($row->broj_dokumenta ?? ''));
+            if ($bar === '' || isset($seen[$bar])) {
+                continue;
+            }
+            $seen[$bar] = true;
+
+            $datum = $this->formatDate($row->datum_naloga ?? $row->datum_promene ?? null);
+            $iznos = $this->rowAmount($row);
+            $valuta = strtoupper(trim((string) ($row->valuta ?? 'RSD'))) ?: 'RSD';
+            $label = $bar;
+            if ($datum) {
+                $ts = strtotime($datum);
+                if ($ts !== false) {
+                    $label .= ' | ' . date('d.m.Y', $ts);
+                }
+            }
+            if ($iznos > 0) {
+                $label .= ' | ' . number_format($iznos, 2, ',', '.') . ' ' . $valuta;
+            }
+
+            $items[] = [
+                'bar' => $bar,
+                'label' => $label,
+                'source' => 'psit',
+            ];
+        }
+
+        return [
+            'ok' => true,
+            'items' => $items,
+            'godina' => $godina,
+        ];
+    }
+
+    /**
      * Razdvaja unos tipa „273-25”: broj=273, godina=2025 (crtica + godina se ne traže u broj_dokumenta).
      *
      * @return array{broj: string, godina: ?int}
