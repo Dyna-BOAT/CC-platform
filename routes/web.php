@@ -786,6 +786,8 @@ Route::get('/faktura-ulazna/{project}/{kooperant}/kategorije', [SituacijaUlaznaC
 
 Route::get('/situacija-izlazna/{project}', [SituacijaIzlaznaController::class, 'index'])->name('lista-situacija-izlazna');
 Route::post('/situacija-izlazna/{project}', [SituacijaIzlaznaController::class, 'store'])->name('situacija-izlazna.store');
+Route::get('/situacija-izlazna/{project}/psit-lookup', [SituacijaIzlaznaController::class, 'lookupPsit'])->name('situacija-izlazna.psit-lookup');
+Route::get('/situacija-izlazna/{project}/psit-list', [SituacijaIzlaznaController::class, 'listPsitInvoices'])->name('situacija-izlazna.psit-list');
 Route::post('/situacija-izlazna/{project}/generate-invoice', [SituacijaIzlaznaController::class, 'generateInvoice'])->name('situacija.izlazna.generateInvoice');
 
 

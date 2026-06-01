@@ -9,6 +9,7 @@ use App\Models\SituacijaIzlazna;
 use App\Models\DinamikaIzvodjenja;
 use App\Models\Project;
 use App\Models\PoslovniPartner;
+use App\Services\Finance\PsitIzlaznaFakturaLookupService;
 use App\Models\UgovorInvestitor;
 use App\Models\AnexUgovorInvestitor;
 use Illuminate\Http\Request;
@@ -251,5 +252,123 @@ class SituacijaIzlaznaController extends Controller
         }
 
         return back()->with('error', 'Neuspešno generisanje fakture.');
+    }
+
+    public function listPsitInvoices(Project $project, Request $request, PsitIzlaznaFakturaLookupService $lookup)
+    {
+        $partner = $this->resolveInvestitorPartner($project);
+        if (! $partner) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Projekat nema investitora na ugovoru.',
+                'items' => [],
+            ], 422);
+        }
+
+        $validated = $request->validate([
+            'godina' => 'nullable|integer|min:2000|max:2100',
+        ]);
+        $godina = isset($validated['godina']) ? (int) $validated['godina'] : (int) date('Y');
+
+        $items = [];
+        $seen = [];
+
+        $local = SituacijaIzlazna::query()
+            ->where('project_id', $project->id)
+            ->where('investitor_id', $partner->id)
+            ->whereNotNull('bar')
+            ->where('bar', '!=', '')
+            ->orderByDesc('datum_izdavanja')
+            ->orderByDesc('id')
+            ->limit(30)
+            ->get(['bar', 'naziv', 'datum_izdavanja', 'vrednost', 'valuta']);
+
+        foreach ($local as $row) {
+            $bar = trim((string) $row->bar);
+            if ($bar === '' || isset($seen[$bar])) {
+                continue;
+            }
+            $seen[$bar] = true;
+            $label = $bar;
+            if ($row->datum_izdavanja) {
+                $label .= ' | ' . $row->datum_izdavanja->format('d.m.Y');
+            }
+            if ($row->vrednost !== null) {
+                $label .= ' | ' . number_format((float) $row->vrednost, 2, ',', '.') . ' ' . ($row->valuta ?: 'RSD');
+            }
+            $label .= ' | portal';
+            $items[] = ['bar' => $bar, 'label' => $label, 'source' => 'portal'];
+        }
+
+        $psit = $lookup->listExisting((string) $partner->naziv, $godina, (string) ($partner->pib ?? ''));
+        if ($psit['ok'] ?? false) {
+            foreach ($psit['items'] ?? [] as $item) {
+                $bar = trim((string) ($item['bar'] ?? ''));
+                if ($bar === '' || isset($seen[$bar])) {
+                    continue;
+                }
+                $seen[$bar] = true;
+                $items[] = $item;
+            }
+        }
+
+        if ($items === [] && ! ($psit['ok'] ?? false)) {
+            return response()->json([
+                'ok' => false,
+                'message' => $psit['message'] ?? 'Nema faktura za prikaz.',
+                'items' => [],
+            ], 422);
+        }
+
+        return response()->json([
+            'ok' => true,
+            'items' => $items,
+            'godina' => $godina,
+            'message' => $items === [] ? 'Nema postojećih izlaznih faktura za investitora i godinu.' : null,
+        ]);
+    }
+
+    public function lookupPsit(Project $project, Request $request, PsitIzlaznaFakturaLookupService $lookup)
+    {
+        $partner = $this->resolveInvestitorPartner($project);
+        if (! $partner) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Projekat nema investitora na ugovoru.',
+            ], 422);
+        }
+
+        $validated = $request->validate([
+            'bar' => 'required|string|max:255',
+            'godina' => 'nullable|integer|min:2000|max:2100',
+        ]);
+
+        $result = $lookup->lookup(
+            $project,
+            (string) $validated['bar'],
+            (string) $partner->naziv,
+            isset($validated['godina']) ? (int) $validated['godina'] : null,
+            (string) ($partner->pib ?? ''),
+            (int) $partner->id
+        );
+
+        if (! ($result['ok'] ?? false)) {
+            return response()->json([
+                'ok' => false,
+                'message' => $result['message'] ?? 'Pretraga nije uspela.',
+            ], 422);
+        }
+
+        return response()->json([
+            'ok' => true,
+            'data' => $result['data'] ?? [],
+        ]);
+    }
+
+    private function resolveInvestitorPartner(Project $project): ?PoslovniPartner
+    {
+        $ugovor = $project->ugovorInvestitora()->first();
+
+        return $ugovor?->poslovniPartner;
     }
 }

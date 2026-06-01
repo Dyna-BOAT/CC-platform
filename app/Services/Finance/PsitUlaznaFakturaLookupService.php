@@ -12,8 +12,22 @@ class PsitUlaznaFakturaLookupService
     /** @var array<string, array<string, list<string>>> */
     private static array $tableColumnsCache = [];
 
+    public function __construct(
+        private readonly string $direction = 'ulazna'
+    ) {}
+
+    private function isIzlazna(): bool
+    {
+        return $this->direction === 'izlazna';
+    }
+
+    private function tableAlias(): string
+    {
+        return $this->isIzlazna() ? 'ir' : 'ur';
+    }
+
     /**
-     * Pretraga u fd_ir: broj BEZ crtice/godine, filter po godini i nazivu partnera.
+     * Pretraga u fd_ur (ulazne) / fd_ir (izlazne): broj BEZ crtice/godine, filter po godini i partneru.
      *
      * @return array{ok: bool, message?: string, data?: array<string, mixed>}
      */
@@ -32,7 +46,12 @@ class PsitUlaznaFakturaLookupService
 
         $partnerNaziv = trim($partnerNaziv);
         if ($partnerNaziv === '') {
-            return ['ok' => false, 'message' => 'Izaberite kooperanta pre pretrage u PSIT.'];
+            return [
+                'ok' => false,
+                'message' => $this->isIzlazna()
+                    ? 'Projekat nema investitora na ugovoru — PSIT pretraga nije moguća.'
+                    : 'Izaberite kooperanta pre pretrage u PSIT.',
+            ];
         }
 
         if (! $this->connectionConfigured()) {
@@ -57,7 +76,7 @@ class PsitUlaznaFakturaLookupService
         $conn = 'sqlsrv_finance';
         $schema = $this->schemaPrefix($conn);
         $table = $this->invoiceTable();
-        $alias = 'ir';
+        $alias = $this->tableAlias();
 
         $columns = $this->tableColumns($conn, $table);
         if ($columns === []) {
@@ -120,7 +139,13 @@ class PsitUlaznaFakturaLookupService
     {
         $partnerNaziv = trim($partnerNaziv);
         if ($partnerNaziv === '') {
-            return ['ok' => false, 'message' => 'Izaberite kooperanta.', 'items' => []];
+            return [
+                'ok' => false,
+                'message' => $this->isIzlazna()
+                    ? 'Nema investitora na ugovoru.'
+                    : 'Izaberite kooperanta.',
+                'items' => [],
+            ];
         }
 
         if (! $this->connectionConfigured()) {
@@ -131,7 +156,7 @@ class PsitUlaznaFakturaLookupService
         $conn = 'sqlsrv_finance';
         $schema = $this->schemaPrefix($conn);
         $table = $this->invoiceTable();
-        $alias = 'ir';
+        $alias = $this->tableAlias();
 
         $columns = $this->tableColumns($conn, $table);
         if ($columns === []) {
@@ -164,8 +189,9 @@ class PsitUlaznaFakturaLookupService
         $whereParts = [$yearFilter['where'], $partnerFilter['where'], "{$brojExpr} IS NOT NULL", "{$brojExpr} <> ''"];
         $params = array_merge($yearFilter['params'], $partnerFilter['params']);
 
-        $orderCol = $this->resolveColumn($columns, '', ['datum_racuna', 'datum_isporuke', 'fd_ir_id', 'datum'])
-            ?? $docCol;
+        $orderCol = $this->resolveColumn($columns, '', [
+            'datum_racuna', 'datum_isporuke', 'fd_ur_id', 'fd_ir_id', 'datum',
+        ]) ?? $docCol;
 
         $limit = max(10, min(100, (int) env('DB_FIN_INVOICE_LIST_LIMIT', 50)));
 
@@ -253,9 +279,15 @@ class PsitUlaznaFakturaLookupService
 
     private function invoiceTable(): string
     {
-        $table = trim((string) env('DB_FIN_INVOICE_TABLE', 'fd_ir'));
+        if ($this->isIzlazna()) {
+            $table = trim((string) env('DB_FIN_OUTGOING_INVOICE_TABLE', 'fd_ir'));
 
-        return $table !== '' ? $table : 'fd_ir';
+            return $table !== '' ? $table : 'fd_ir';
+        }
+
+        $table = trim((string) env('DB_FIN_INVOICE_TABLE', 'fd_ur'));
+
+        return $table !== '' ? $table : 'fd_ur';
     }
 
     private function connectionConfigured(): bool
@@ -308,7 +340,10 @@ class PsitUlaznaFakturaLookupService
      */
     private function resolveDocSearchColumns(array $columns): array
     {
-        $envList = trim((string) env('DB_FIN_INVOICE_SEARCH_COLUMNS', ''));
+        $envKey = $this->isIzlazna()
+            ? 'DB_FIN_OUTGOING_INVOICE_SEARCH_COLUMNS'
+            : 'DB_FIN_INVOICE_SEARCH_COLUMNS';
+        $envList = trim((string) env($envKey, ''));
         $candidates = $envList !== ''
             ? array_map('trim', explode(',', $envList))
             : array_filter([
@@ -382,7 +417,7 @@ class PsitUlaznaFakturaLookupService
 
     /**
      * PSIT pp_poslovni_partner_id ≠ poslovni_partners.id u portalu.
-     * Prvo pretraga u PSIT šifrarniku partnera po nazivu (i PIB-u), pa filter fd_ir po tim ID-jevima.
+     * Prvo pretraga u PSIT šifrarniku partnera po nazivu (i PIB-u), pa filter fd_ur/fd_ir po tim ID-jevima.
      *
      * @param  list<string>  $columns
      * @return array{where: string, params: list<mixed>}|null
@@ -502,7 +537,7 @@ class PsitUlaznaFakturaLookupService
             $pick('poziv_na_broj', ['poziv_na_broj']),
             $pick('spoljni_broj', ['spoljni_broj']),
             $pick('datum_naloga', ['datum_racuna', 'datum_isporuke', 'datum_izdavanja', 'datum_dokumenta', 'datum']),
-            $pick('tip_naloga', ['fd_ir_tip_id', 'konacni_racun', 'tip', 'tip_dokumenta']),
+            $pick('tip_naloga', ['fd_ur_tip_id', 'fd_ir_tip_id', 'konacni_racun', 'tip', 'tip_dokumenta']),
             $pick('datum_promene', ['datum_racuna', 'timestamp', 'datum_promene']),
             $pick('datum_nastanka_dpo', ['datum_isporuke', 'datum_za_pdv_obracun', 'datum_nastanka_dpo']),
             $pick('rok_placanja', ['rok_placanja', 'datum_valute']),
@@ -510,7 +545,7 @@ class PsitUlaznaFakturaLookupService
             $pick('valuta', ['valuta_sifra', 'valuta', 'oznaka_valute'], "'RSD'"),
         ];
 
-        $totalExpr = $this->fdIrTotalAmountExpr($alias, $columns);
+        $totalExpr = $this->invoiceTotalAmountExpr($alias, $columns);
         if ($totalExpr !== null) {
             $parts[] = "{$totalExpr} AS vrednost_ukupno";
         } else {
@@ -649,7 +684,7 @@ class PsitUlaznaFakturaLookupService
         $orderCol = $this->resolveColumn(
             $this->tableColumns($conn, $this->invoiceTable()),
             '',
-            ['datum_racuna', 'datum_isporuke', 'fd_ir_id', 'datum_izdavanja', 'datum']
+            ['datum_racuna', 'datum_isporuke', 'fd_ur_id', 'fd_ir_id', 'datum_izdavanja', 'datum']
         ) ?? $docColumns[0];
 
         $sql = $selectCore . '
@@ -661,9 +696,9 @@ class PsitUlaznaFakturaLookupService
     }
 
     /**
-     * Ukupan iznos fakture iz fd_ir kolona (PDV + osnovice).
+     * Ukupan iznos fakture iz kolona osnovica/PDV (fd_ur / fd_ir).
      */
-    private function fdIrTotalAmountExpr(string $alias, array $columns): ?string
+    private function invoiceTotalAmountExpr(string $alias, array $columns): ?string
     {
         $sumParts = [];
         foreach ([
@@ -731,7 +766,9 @@ class PsitUlaznaFakturaLookupService
 
         $bar = $displayBroj;
 
-        return array_filter([
+        $partnerNazivOut = $partnerNaziv !== '' ? $partnerNaziv : trim((string) ($row->partner_naziv ?? ''));
+
+        $payload = [
             'bar' => $bar,
             'naziv' => $naziv,
             'tip' => $tip,
@@ -741,11 +778,19 @@ class PsitUlaznaFakturaLookupService
             'valuta' => $valuta,
             'vrednost' => $vrednost > 0 ? round($vrednost, 2) : null,
             'opis' => $opis !== '' ? $opis : null,
-            'kooperant_id' => $appKooperantId,
-            'kooperant_naziv' => $partnerNaziv !== '' ? $partnerNaziv : null,
             'partner_pib' => trim((string) ($row->partner_pib ?? '')) ?: null,
             'broj_naloga_psit' => trim((string) ($row->broj_naloga ?? '')) ?: null,
-        ], fn ($v) => $v !== null && $v !== '');
+        ];
+
+        if ($this->isIzlazna()) {
+            $payload['investitor_id'] = $appKooperantId;
+            $payload['investitor_naziv'] = $partnerNazivOut !== '' ? $partnerNazivOut : null;
+        } else {
+            $payload['kooperant_id'] = $appKooperantId;
+            $payload['kooperant_naziv'] = $partnerNazivOut !== '' ? $partnerNazivOut : null;
+        }
+
+        return array_filter($payload, fn ($v) => $v !== null && $v !== '');
     }
 
     private function resolvePartner(object $row): ?PoslovniPartner

@@ -94,7 +94,20 @@
 
                 <div class="col-md-2">
                     <label class="form-label mb-1"><small>Broj računa</small></label>
-                    <input type="text" name="bar" class="form-control" placeholder="Broj računa">
+                    <div class="input-group input-group-sm">
+                        <input type="text" name="bar" id="izlaznaBroj" class="form-control" placeholder="npr. 273-25" autocomplete="off" title="Broj izlaznog računa (broj-godina)">
+                        <button type="button" id="btnPsitLookupIzlazna" class="btn btn-outline-primary" title="Učitaj iz PSIT (fd_ir)" @disabled(!$investitor)>PSIT</button>
+                    </div>
+                    <select id="psitInvoiceSelectIzlazna" class="form-select form-select-sm mt-1" style="display:none;">
+                        <option value="">— Izaberite postojeći izlazni račun —</option>
+                    </select>
+                    <div id="psitLookupStatusIzlazna" class="form-text">
+                        @if($investitor)
+                            Bez broja: PSIT prikaže listu izlaznih faktura za investitora. Sa brojem (npr. 273-25): učitava podatke.
+                        @else
+                            <span class="text-danger">Projekat nema investitora na ugovoru — PSIT nije dostupan.</span>
+                        @endif
+                    </div>
                 </div>
 
                 <div class="col-md-2">
@@ -406,6 +419,141 @@
 @push('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+    const psitLookupUrl = @json(route('situacija-izlazna.psit-lookup', $project));
+    const psitListUrl = @json(route('situacija-izlazna.psit-list', $project));
+    const hasInvestitor = @json((bool) $investitor);
+    const brojInput = document.getElementById('izlaznaBroj');
+    const btnPsit = document.getElementById('btnPsitLookupIzlazna');
+    const psitSelect = document.getElementById('psitInvoiceSelectIzlazna');
+    const psitStatus = document.getElementById('psitLookupStatusIzlazna');
+
+    function setPsitStatus(msg, isError) {
+        if (!psitStatus) return;
+        psitStatus.textContent = msg || '';
+        psitStatus.className = 'form-text ' + (isError ? 'text-danger' : 'text-success');
+    }
+
+    function hidePsitSelect() {
+        if (!psitSelect) return;
+        psitSelect.style.display = 'none';
+        psitSelect.innerHTML = '<option value="">— Izaberite postojeći izlazni račun —</option>';
+    }
+
+    function showPsitSelect(items) {
+        if (!psitSelect) return;
+        psitSelect.innerHTML = '<option value="">— Izaberite postojeći izlazni račun —</option>';
+        (items || []).forEach(function (it) {
+            const opt = document.createElement('option');
+            opt.value = it.bar || '';
+            opt.textContent = it.label || it.bar || '';
+            psitSelect.appendChild(opt);
+        });
+        psitSelect.style.display = items && items.length ? 'block' : 'none';
+    }
+
+    function fillField(selector, value) {
+        const el = document.querySelector(selector);
+        if (!el || value === undefined || value === null || value === '') return;
+        el.value = value;
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    async function fetchPsitInvoiceList() {
+        if (!hasInvestitor) {
+            setPsitStatus('Projekat nema investitora na ugovoru.', true);
+            hidePsitSelect();
+            return;
+        }
+        setPsitStatus('Učitavam listu izlaznih faktura…', false);
+        if (btnPsit) btnPsit.disabled = true;
+        try {
+            const qs = new URLSearchParams({ godina: String(new Date().getFullYear()) });
+            const res = await fetch(`${psitListUrl}?${qs.toString()}`, {
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            });
+            const payload = await res.json().catch(() => ({}));
+            if (!res.ok || !payload.ok) {
+                setPsitStatus(payload.message || 'Lista nije dostupna.', true);
+                hidePsitSelect();
+                return;
+            }
+            const items = payload.items || [];
+            if (!items.length) {
+                setPsitStatus(payload.message || 'Nema izlaznih faktura za investitora.', true);
+                hidePsitSelect();
+                return;
+            }
+            showPsitSelect(items);
+            setPsitStatus('Izaberite račun iz liste ili unesite broj ručno.', false);
+        } catch (e) {
+            console.error(e);
+            setPsitStatus('Greška pri učitavanju liste.', true);
+            hidePsitSelect();
+        } finally {
+            if (btnPsit) btnPsit.disabled = false;
+        }
+    }
+
+    async function loadFromPsit() {
+        if (!hasInvestitor) {
+            setPsitStatus('Projekat nema investitora na ugovoru.', true);
+            return;
+        }
+        const broj = (brojInput?.value || '').trim();
+        if (!broj) {
+            await fetchPsitInvoiceList();
+            return;
+        }
+        hidePsitSelect();
+        setPsitStatus('Pretraga izlaznog računa u PSIT…', false);
+        if (btnPsit) btnPsit.disabled = true;
+        try {
+            const qs = new URLSearchParams({ bar: broj });
+            const res = await fetch(`${psitLookupUrl}?${qs.toString()}`, {
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            });
+            const payload = await res.json().catch(() => ({}));
+            if (!res.ok || !payload.ok) {
+                setPsitStatus(payload.message || 'Izlazni račun nije pronađen u PSIT.', true);
+                return;
+            }
+            const d = payload.data || {};
+            fillField('input[name="bar"]', d.bar);
+            fillField('input[name="naziv"]', d.naziv);
+            fillField('select[name="tip"]', d.tip);
+            fillField('input[name="datum_izdavanja"]', d.datum_izdavanja);
+            fillField('input[name="datum"]', d.datum);
+            fillField('input[name="datum_naplate"]', d.datum_naplate);
+            fillField('select[name="valuta"]', d.valuta);
+            fillField('input[name="vrednost"]', d.vrednost);
+            fillField('textarea[name="opis"]', d.opis);
+            setPsitStatus('Podaci učitani iz PSIT (izlazni račun).', false);
+        } catch (e) {
+            console.error(e);
+            setPsitStatus('Greška pri povezivanju sa PSIT.', true);
+        } finally {
+            if (btnPsit) btnPsit.disabled = false;
+        }
+    }
+
+    btnPsit?.addEventListener('click', loadFromPsit);
+    brojInput?.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            loadFromPsit();
+        }
+    });
+    brojInput?.addEventListener('input', function () {
+        if ((brojInput.value || '').trim() !== '') hidePsitSelect();
+    });
+    psitSelect?.addEventListener('change', function () {
+        const val = (psitSelect.value || '').trim();
+        if (!val) return;
+        if (brojInput) brojInput.value = val;
+        hidePsitSelect();
+        loadFromPsit();
+    });
+
     const modalEl = document.getElementById('generateInvoiceModal');
     const modal = new bootstrap.Modal(modalEl);
 
