@@ -64,12 +64,12 @@
             <form method="POST" action="#">
             @endif
                 @csrf
-                <table class="table table-bordered m-0">
+                <table class="table table-bordered m-0 analiza-ponuda-table">
                     <thead class="table-secondary">
                         <tr>
                             <th>Ponudjac</th>
                             <th>Datum</th>
-                            <th>Vrednost</th>
+                            <th class="vrednost-col">Vrednost</th>
                             <th>Tip angažovanja</th>
                             <th>Revidovanje</th>
                             <th class="kategorije-radova-col">Kategorije radova</th>
@@ -81,11 +81,11 @@
                         <tr>
                             <td>{{ $ponuda->poslovniPartner?->naziv ?: $ponuda->naziv_ponudjaca ?: $ponuda->poslovni_partner_name ?: '-' }}</td>
                             <td>{{ $ponuda->created_at->format('d.m.Y') }}</td>
-                            <td class="kategorije-radova-col">
+                            <td class="kategorije-radova-col vrednost-col">
                                 <div class="d-flex align-items-center gap-2">
                                     <span>{{ $ponuda->vrednost_radova ? number_format($ponuda->vrednost_radova, 2, ',', '.') : '-' }}</span>
                                     <button type="button"
-                                        class="btn btn-sm btn-outline-secondary btn-edit-vrednost"
+                                        class="btn btn-sm btn-outline-secondary btn-edit-vrednost icon-btn"
                                         data-ponuda-id="{{ $ponuda->id }}"
                                         data-vrednost="{{ $ponuda->vrednost_radova ? number_format($ponuda->vrednost_radova, 2, ',', '.') : '' }}"
                                         title="Izmeni vrednost">
@@ -105,7 +105,12 @@
                                         <option value="materijal" {{ $trenutniTip === 'materijal' ? 'selected' : '' }}>Materijal</option>
                                         <option value="radimaterijal" {{ $trenutniTip === 'radimaterijal' ? 'selected' : '' }}>Rad i Materijal</option>
                                     </select>
-                                    <button type="button" class="btn btn-sm btn-outline-dark btn-save-tip-angazovanja" data-ponuda-id="{{ $ponuda->id }}">Izmeni</button>
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-dark btn-save-tip-angazovanja icon-btn"
+                                            data-ponuda-id="{{ $ponuda->id }}"
+                                            title="Izmeni">
+                                        ✎
+                                    </button>
                                 </div>
                             </td>
                             <td class="text-center">
@@ -117,10 +122,11 @@
                                 <div class="small text-muted mt-1">Vraćeno na reviziju</div>
                                 @if((bool)($ponuda->revidovanje ?? false) && (int)($ponuda->revidovanje_comment_user_id ?? 0) === (int)auth()->id())
                                     <button type="button"
-                                            class="btn btn-sm btn-outline-secondary mt-1 btn-edit-revidovanje-comment"
+                                            class="btn btn-sm btn-outline-secondary mt-1 btn-edit-revidovanje-comment icon-btn"
                                             data-ponuda-id="{{ $ponuda->id }}"
-                                            data-revidovanje-comment="{{ e((string)($ponuda->revidovanje_comment ?? '')) }}">
-                                        Izmeni komentar
+                                            data-revidovanje-comment="{{ e((string)($ponuda->revidovanje_comment ?? '')) }}"
+                                            title="Izmeni komentar">
+                                        ✎
                                     </button>
                                 @endif
                                 @if(!empty($ponuda->revidovanje_comment))
@@ -153,7 +159,8 @@
                                     @endforeach
                                 </div>
                                 @endif
-                                <button type="button" class="btn btn-sm {{ $hasKat ? 'btn-outline-secondary' : 'btn-outline-dark' }} btn-edit-kategorije"
+                                <button type="button"
+                                    class="btn btn-sm {{ $hasKat ? 'btn-outline-secondary' : 'btn-outline-dark' }} btn-edit-kategorije icon-btn"
                                     data-ponuda-id="{{ $ponuda->id }}"
                                     data-grupa-id="{{ $ponuda->grupa_radova_id ?? '' }}"
                                     data-grupe='@json(($ponuda->grupeRadova?->count() ? $ponuda->grupeRadova : ($ponuda->grupaRadova ? collect([$ponuda->grupaRadova]) : collect([])))->map(fn($g) => ["id"=>$g->id, "sifra"=>$g->sifra, "naziv"=>$g->naziv])->values())'
@@ -161,7 +168,7 @@
                                     data-pozicije='@json(($ponuda->pozicijaRadova ?? collect([]))->map(fn($p) => ["id"=>$p->id, "sifra"=>$p->sifra, "naziv"=>$p->naziv])->values())'
                                     data-vrsta-ids="{{ $ponuda->vrstaRadova->pluck('id')->implode(',') }}"
                                     data-pozicija-ids="{{ $ponuda->pozicijaRadova ? $ponuda->pozicijaRadova->pluck('id')->implode(',') : '' }}">
-                                    {{ $hasKat ? 'Izmeni kategorije' : 'Dodaj kategorije' }}
+                                    ✎
                                 </button>
                             </td>
                             <td>
@@ -538,6 +545,8 @@
     .revidovanje-checkbox { transform: scale(1.05); accent-color: #fd7e14; border: 1px solid grey; }
     .accordion-button:not(.collapsed) { background-color: #e9ecef; color: #000; }
     .accordion-button { font-size: 0.85rem; }
+    .analiza-ponuda-table .vrednost-col { width: 130px; white-space: nowrap; font-size: 12px; }
+    .analiza-ponuda-table .icon-btn { padding: 2px 6px; line-height: 1.1; font-size: 12px; }
 </style>
 
 <script>
