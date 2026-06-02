@@ -246,9 +246,41 @@ class AnalizaPonudaController extends Controller
 
         $data = $request->validate([
             'revidovanje' => 'required|boolean',
+            'comment' => 'nullable|string|max:5000',
         ]);
 
-        $ponuda->revidovanje = (bool) $data['revidovanje'];
+        $checked = (bool) $data['revidovanje'];
+        $comment = trim((string) ($data['comment'] ?? ''));
+
+        if ($checked && $comment === '') {
+            return response()->json([
+                'success' => false,
+                'error' => 'Komentar je obavezan kada vraćate ponudu na reviziju.',
+            ], 422);
+        }
+
+        $ponuda->revidovanje = $checked;
+        if ($checked) {
+            if (Schema::hasColumn('lista_ponudas', 'revidovanje_comment')) {
+                $ponuda->revidovanje_comment = $comment;
+            }
+            if (Schema::hasColumn('lista_ponudas', 'revidovanje_comment_user_id')) {
+                $ponuda->revidovanje_comment_user_id = Auth::id();
+            }
+            if (Schema::hasColumn('lista_ponudas', 'revidovanje_comment_at')) {
+                $ponuda->revidovanje_comment_at = now();
+            }
+        } else {
+            if (Schema::hasColumn('lista_ponudas', 'revidovanje_comment')) {
+                $ponuda->revidovanje_comment = null;
+            }
+            if (Schema::hasColumn('lista_ponudas', 'revidovanje_comment_user_id')) {
+                $ponuda->revidovanje_comment_user_id = null;
+            }
+            if (Schema::hasColumn('lista_ponudas', 'revidovanje_comment_at')) {
+                $ponuda->revidovanje_comment_at = null;
+            }
+        }
         $ponuda->save();
 
         return response()->json(['success' => true, 'revidovanje' => (bool) $ponuda->revidovanje]);

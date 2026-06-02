@@ -22,6 +22,9 @@ class ListaPonuda extends Model
         'odobrio_user_id',
         'finalna',
         'revidovanje',
+        'revidovanje_comment',
+        'revidovanje_comment_user_id',
+        'revidovanje_comment_at',
         'plan_ugovaranja_id',
         'poslovni_partner_id',
         'poslovni_partner_name',
@@ -41,6 +44,7 @@ class ListaPonuda extends Model
         'radimaterijal' => 'boolean',
         'rad' => 'boolean',
         'revidovanje' => 'boolean',
+        'revidovanje_comment_at' => 'datetime',
         'vrednost_radova' => 'decimal:2',
     ];
 
