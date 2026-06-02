@@ -112,8 +112,17 @@
                                 <input type="checkbox"
                                        class="form-check-input revidovanje-checkbox"
                                        data-ponuda-id="{{ $ponuda->id }}"
+                                       data-revidovanje-comment="{{ e((string)($ponuda->revidovanje_comment ?? '')) }}"
                                        @checked((bool)($ponuda->revidovanje ?? false))>
                                 <div class="small text-muted mt-1">Vraćeno na reviziju</div>
+                                @if((bool)($ponuda->revidovanje ?? false) && (int)($ponuda->revidovanje_comment_user_id ?? 0) === (int)auth()->id())
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-secondary mt-1 btn-edit-revidovanje-comment"
+                                            data-ponuda-id="{{ $ponuda->id }}"
+                                            data-revidovanje-comment="{{ e((string)($ponuda->revidovanje_comment ?? '')) }}">
+                                        Izmeni komentar
+                                    </button>
+                                @endif
                                 @if(!empty($ponuda->revidovanje_comment))
                                     <div class="small text-muted mt-1 text-start">
                                         <div class="fw-semibold">Komentar:</div>
@@ -564,7 +573,7 @@ document.addEventListener('DOMContentLoaded', function() {
     // Revidovanje (vraćeno na reviziju)
     var revidModalEl = document.getElementById('revidovanjeCommentModal');
     var revidModal = revidModalEl ? new bootstrap.Modal(revidModalEl) : null;
-    var revidActive = { checkbox: null, ponudaId: null };
+    var revidActive = { checkbox: null, ponudaId: null, mode: 'new' };
 
     function postRevidovanje(ponudaId, checked, comment, cb) {
         fetch(revidBaseUrl + '/' + ponudaId, {
@@ -610,8 +619,35 @@ document.addEventListener('DOMContentLoaded', function() {
 
             revidActive.checkbox = cb;
             revidActive.ponudaId = ponudaId;
+            revidActive.mode = 'new';
             var ta = document.getElementById('revidovanjeCommentInput');
             if (ta) ta.value = '';
+            var title = document.getElementById('revidovanjeCommentModalTitle');
+            if (title) title.textContent = 'Vraćeno na reviziju — komentar';
+            var saveLabel = document.getElementById('revidovanjeCommentSave');
+            if (saveLabel) saveLabel.textContent = 'Sačuvaj';
+            revidModal.show();
+        });
+    });
+
+    document.querySelectorAll('.btn-edit-revidovanje-comment').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            if (!revidModal) {
+                alert('Modal nije dostupan.');
+                return;
+            }
+            var ponudaId = this.getAttribute('data-ponuda-id');
+            var existing = this.getAttribute('data-revidovanje-comment') || '';
+            var cb = document.querySelector('.revidovanje-checkbox[data-ponuda-id="' + ponudaId + '"]');
+            revidActive.checkbox = cb;
+            revidActive.ponudaId = ponudaId;
+            revidActive.mode = 'edit';
+            var ta = document.getElementById('revidovanjeCommentInput');
+            if (ta) ta.value = existing;
+            var title = document.getElementById('revidovanjeCommentModalTitle');
+            if (title) title.textContent = 'Izmeni komentar — vraćeno na reviziju';
+            var saveLabel = document.getElementById('revidovanjeCommentSave');
+            if (saveLabel) saveLabel.textContent = 'Sačuvaj izmenu';
             revidModal.show();
         });
     });
@@ -631,7 +667,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     revidModalEl && revidModalEl.addEventListener('hidden.bs.modal', function() {
         // Ako zatvori modal bez čuvanja — vrati checkbox na false
-        if (revidActive.checkbox && revidActive.checkbox.checked) {
+        if (revidActive.mode === 'new' && revidActive.checkbox && revidActive.checkbox.checked) {
             var ta = document.getElementById('revidovanjeCommentInput');
             var comment = ta ? String(ta.value || '').trim() : '';
             if (!comment) {
@@ -640,6 +676,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
         revidActive.checkbox = null;
         revidActive.ponudaId = null;
+        revidActive.mode = 'new';
     });
 
     document.querySelectorAll('.btn-upload-saglasnost').forEach(function(btn) {
@@ -1034,7 +1071,7 @@ document.addEventListener('DOMContentLoaded', function() {
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">Vraćeno na reviziju — komentar</h5>
+                <h5 class="modal-title" id="revidovanjeCommentModalTitle">Vraćeno na reviziju — komentar</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">

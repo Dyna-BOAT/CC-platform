@@ -259,6 +259,20 @@ class AnalizaPonudaController extends Controller
             ], 422);
         }
 
+        // Ako je već vraćeno na reviziju i postoji autor komentara, izmenu komentara može da uradi samo taj korisnik.
+        if (
+            $checked
+            && $ponuda->revidovanje
+            && Schema::hasColumn('lista_ponudas', 'revidovanje_comment_user_id')
+            && $ponuda->revidovanje_comment_user_id !== null
+            && (int) $ponuda->revidovanje_comment_user_id !== (int) Auth::id()
+        ) {
+            return response()->json([
+                'success' => false,
+                'error' => 'Samo korisnik koji je uneo komentar može da ga izmeni.',
+            ], 403);
+        }
+
         $ponuda->revidovanje = $checked;
         if ($checked) {
             if (Schema::hasColumn('lista_ponudas', 'revidovanje_comment')) {
