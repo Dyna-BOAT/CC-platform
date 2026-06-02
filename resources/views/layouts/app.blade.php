@@ -197,6 +197,15 @@
         background-color: #f8f9fa;
     }
 
+    .lg-container {
+        width: 100%;
+        max-width: 100%;
+        margin-left: auto;
+        margin-right: auto;
+        padding-left: 0.75rem;
+        padding-right: 0.75rem;
+    }
+
     /* TinyMCE toolbar z-index fix */
     .tox.tox-tinymce {
         z-index: 2000 !important;

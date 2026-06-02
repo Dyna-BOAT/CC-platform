@@ -2,7 +2,7 @@
 @include('layouts.navigation')
 
 @section('content')
-<div class="container">
+<div class="lg-container">
 
     <!-- Filter Forma -->
     <div class="card">
