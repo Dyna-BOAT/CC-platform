@@ -66,13 +66,6 @@ class PsitUlaznaFakturaLookupService
             return ['ok' => false, 'message' => 'Unesite ispravan broj fakture.'];
         }
 
-        if ($godina === null) {
-            return [
-                'ok' => false,
-                'message' => 'Navedite godinu (npr. 273-25 za 2025.) ili pošaljite parametar godina.',
-            ];
-        }
-
         $conn = 'sqlsrv_finance';
         $schema = $this->schemaPrefix($conn);
         $table = $this->invoiceTable();
@@ -88,11 +81,6 @@ class PsitUlaznaFakturaLookupService
             return ['ok' => false, 'message' => "U tabeli {$table} nema kolone broj_dokumenta / poziv_na_broj."];
         }
 
-        $yearFilter = $this->buildYearFilter($columns, $alias, $godina);
-        if ($yearFilter === null) {
-            return ['ok' => false, 'message' => 'U PSIT tabeli nije pronađena kolona za godinu (godina ili datum).'];
-        }
-
         $partnerFilter = $this->buildPartnerFilter($conn, $schema, $columns, $alias, $partnerNaziv, $partnerPib);
         if ($partnerFilter === null) {
             return [
@@ -101,7 +89,14 @@ class PsitUlaznaFakturaLookupService
             ];
         }
 
-        $extraFilters = [$yearFilter, $partnerFilter];
+        $extraFilters = [$partnerFilter];
+        if ($godina !== null) {
+            $yearFilter = $this->buildYearFilter($columns, $alias, $godina);
+            if ($yearFilter === null) {
+                return ['ok' => false, 'message' => 'U PSIT tabeli nije pronađena kolona za godinu (godina ili datum).'];
+            }
+            $extraFilters[] = $yearFilter;
+        }
 
         $fromSql = $this->baseFromSql($schema, $table, $alias, $columns, false);
         $selectSql = $this->buildSelectSql($fromSql, $alias, $columns, $docColumns);
@@ -118,7 +113,7 @@ class PsitUlaznaFakturaLookupService
         if ($rows->isEmpty()) {
             return [
                 'ok' => false,
-                'message' => "Faktura nije pronađena u PSIT (broj {$brojCore}, godina {$godina}, partner).",
+                'message' => "Faktura nije pronađena u PSIT (broj „{$brojCore}”, partner).",
             ];
         }
 
@@ -126,7 +121,13 @@ class PsitUlaznaFakturaLookupService
 
         return [
             'ok' => true,
-            'data' => $this->mapRowToForm($row, $brojCore, $godina, $appKooperantId, $partnerNaziv),
+            'data' => $this->mapRowToForm(
+                $row,
+                $brojCore,
+                $godina ?? (int) date('Y'),
+                $appKooperantId,
+                $partnerNaziv
+            ),
         ];
     }
 
@@ -244,24 +245,24 @@ class PsitUlaznaFakturaLookupService
     }
 
     /**
-     * Razdvaja unos tipa „273-25”: broj=273, godina=2025 (crtica + godina se ne traže u broj_dokumenta).
+     * Broj fakture = tačan unos korisnika. Godina samo iz query parametra (opciono).
      *
      * @return array{broj: string, godina: ?int}
      */
     private function parseBrojGodina(string $raw, ?int $godinaOverride): array
     {
         $raw = trim($raw);
-        $broj = $raw;
-        $godina = $godinaOverride;
 
-        if (preg_match('/^(.+?)-(\d{2,4})$/u', $raw, $m)) {
-            $broj = trim($m[1]);
-            if ($godina === null) {
-                $godina = $this->normalizeGodina($m[2]);
-            }
-        }
+        // Razdvajanje broja i godine iz sufiksa (npr. 273-25) isključeno — traži se ceo unos.
+        // if (preg_match('/^(.+?)-(\d{2,4})$/u', $raw, $m)) {
+        //     $broj = trim($m[1]);
+        //     if ($godinaOverride === null) {
+        //         $godinaOverride = $this->normalizeGodina($m[2]);
+        //     }
+        //     return ['broj' => $broj, 'godina' => $godinaOverride];
+        // }
 
-        return ['broj' => $broj, 'godina' => $godina];
+        return ['broj' => $raw, 'godina' => $godinaOverride];
     }
 
     private function normalizeGodina(string|int $value): int
@@ -590,47 +591,23 @@ class PsitUlaznaFakturaLookupService
     }
 
     /**
-     * Broj za pretragu bez godine; za broj_dokumenta dodatno prefiks „273-” (godina ide u poseban filter).
+     * Pretraga broja dokumenta tačno po unosu (bez razdvajanja crtice/godine).
      *
      * @param  list<string>  $docColumns
      * @return array{where: string, params: list<mixed>}
      */
-    private function buildDocSearchCondition(string $alias, array $docColumns, string $brojCore, bool $like): array
+    private function buildDocSearchCondition(string $alias, array $docColumns, string $brojSearch, bool $like): array
     {
         $parts = [];
         $params = [];
 
         foreach ($docColumns as $col) {
-            if (in_array($col, ['broj_dokumenta', 'broj_dokuemnta'], true)) {
-                if ($like) {
-                    $parts[] = "CAST({$alias}.{$col} AS NVARCHAR(255)) LIKE ?";
-                    $params[] = $brojCore . '-%';
-                } else {
-                    $parts[] = "(CAST({$alias}.{$col} AS NVARCHAR(255)) = ? OR CAST({$alias}.{$col} AS NVARCHAR(255)) LIKE ?)";
-                    $params[] = $brojCore;
-                    $params[] = $brojCore . '-%';
-                }
-                continue;
-            }
-
-            // poziv_na_broj / spoljni_broj — samo jezgro broja, bez crtice i godine
-            if (in_array($col, ['poziv_na_broj', 'spoljni_broj'], true)) {
-                if ($like) {
-                    $parts[] = "CAST({$alias}.{$col} AS NVARCHAR(255)) LIKE ?";
-                    $params[] = '%' . $brojCore . '%';
-                } else {
-                    $parts[] = "CAST({$alias}.{$col} AS NVARCHAR(255)) = ?";
-                    $params[] = $brojCore;
-                }
-                continue;
-            }
-
             if ($like) {
                 $parts[] = "CAST({$alias}.{$col} AS NVARCHAR(255)) LIKE ?";
-                $params[] = '%' . $brojCore . '%';
+                $params[] = '%' . $brojSearch . '%';
             } else {
                 $parts[] = "CAST({$alias}.{$col} AS NVARCHAR(255)) = ?";
-                $params[] = $brojCore;
+                $params[] = $brojSearch;
             }
         }
 
@@ -749,7 +726,7 @@ class PsitUlaznaFakturaLookupService
         $partnerNaziv = trim((string) ($appPartnerNaziv ?? $row->partner_naziv ?? ''));
         $displayBroj = (string) ($row->broj_dokumenta ?? $row->poziv_na_broj ?? '');
         if ($displayBroj === '') {
-            $displayBroj = $brojCore . '-' . ($godina % 100);
+            $displayBroj = $brojCore;
         }
         $naziv = $opis !== '' ? $opis : ($partnerNaziv !== '' ? $partnerNaziv . ' — ' . $displayBroj : 'Faktura ' . $displayBroj);
 

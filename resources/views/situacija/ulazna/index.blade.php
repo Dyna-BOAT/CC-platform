@@ -92,13 +92,13 @@
                 <div class="col-md-2">
                     <label class="form-label mb-1"><small>Broj</small></label>
                     <div class="input-group input-group-sm">
-                        <input type="text" name="bar" id="fakturaBroj" class="form-control" placeholder="npr. 273-25" autocomplete="off" title="Broj-godina (crtica je samo oznaka godine)">
+                        <input type="text" name="bar" id="fakturaBroj" class="form-control" placeholder="Broj računa" autocomplete="off" title="Tačan broj kao u PSIT-u">
                         <button type="button" id="btnPsitLookup" class="btn btn-outline-primary" title="Učitaj iz PSIT (broj + godina + kooperant)">PSIT</button>
                     </div>
                     <select id="psitInvoiceSelect" class="form-select form-select-sm mt-1" style="display:none;">
                         <option value="">— Izaberite postojeću fakturu —</option>
                     </select>
-                    <div id="psitLookupStatus" class="form-text">Izaberite kooperanta. Bez broja: PSIT prikaže listu. Sa brojem (npr. 273-25): učitava podatke.</div>
+                    <div id="psitLookupStatus" class="form-text">Izaberite kooperanta. Bez broja: PSIT prikaže listu. Sa brojem: pretraga tačnog unosa.</div>
                 </div>
                 <div class="col-md-2">
                     <label class="form-label mb-1"><small>Datum izdavanja</small></label>

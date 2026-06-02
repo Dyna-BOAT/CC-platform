@@ -95,7 +95,7 @@
                 <div class="col-md-2">
                     <label class="form-label mb-1"><small>Broj računa</small></label>
                     <div class="input-group input-group-sm">
-                        <input type="text" name="bar" id="izlaznaBroj" class="form-control" placeholder="npr. 273-25" autocomplete="off" title="Broj izlaznog računa (broj-godina)">
+                        <input type="text" name="bar" id="izlaznaBroj" class="form-control" placeholder="Broj računa" autocomplete="off" title="Tačan broj kao u PSIT-u">
                         <button type="button" id="btnPsitLookupIzlazna" class="btn btn-outline-primary" title="Učitaj iz PSIT (fd_ir)" @disabled(!$investitor)>PSIT</button>
                     </div>
                     <select id="psitInvoiceSelectIzlazna" class="form-select form-select-sm mt-1" style="display:none;">
@@ -103,7 +103,7 @@
                     </select>
                     <div id="psitLookupStatusIzlazna" class="form-text">
                         @if($investitor)
-                            Bez broja: PSIT prikaže listu izlaznih faktura za investitora. Sa brojem (npr. 273-25): učitava podatke.
+                            Bez broja: PSIT prikaže listu izlaznih faktura za investitora. Sa brojem: pretraga tačnog unosa.
                         @else
                             <span class="text-danger">Projekat nema investitora na ugovoru — PSIT nije dostupan.</span>
                         @endif
