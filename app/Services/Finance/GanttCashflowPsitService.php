@@ -18,7 +18,7 @@ class GanttCashflowPsitService
     {
         $ugovor = $project->ugovorInvestitora()->with('poslovniPartner')->first();
         $partnerNaziv = trim((string) ($ugovor?->poslovniPartner?->naziv ?? ''));
-        $ojSifre = $this->resolveOjSifre($project);
+        $ojSifre = $this->resolveOjSifre();
 
         return [
             'connected' => $this->connectionConfigured(),
@@ -153,7 +153,7 @@ class GanttCashflowPsitService
 
         $ugovor = $project->ugovorInvestitora()->with('poslovniPartner')->first();
         $partnerNaziv = trim((string) ($ugovor?->poslovniPartner?->naziv ?? ''));
-        $ojSifre = $this->resolveOjSifre($project);
+        $ojSifre = $this->resolveOjSifre();
 
         if ($partnerNaziv === '' || $ojSifre === []) {
             return [];
@@ -291,26 +291,11 @@ class GanttCashflowPsitService
     /**
      * @return list<string>
      */
-    private function resolveOjSifre(Project $project): array
+    private function resolveOjSifre(): array
     {
-        $unique = [];
+        $oj = trim((string) env('DB_FIN_GANTT_OJ_SIFRA', '114'));
 
-        $envOj = trim((string) env('DB_FIN_GANTT_OJ_SIFRA', ''));
-        if ($envOj !== '') {
-            $unique[] = $envOj;
-        }
-
-        $zavodni = trim((string) ($project->zavodni_broj ?? ''));
-        if ($zavodni !== '' && ! in_array($zavodni, $unique, true)) {
-            $unique[] = $zavodni;
-        }
-
-        // Samo čist numerički zavodni broj (npr. "114"), ne izvlačiti brojeve iz "3256/2025-..."
-        if ($zavodni !== '' && preg_match('/^\d{1,6}$/', $zavodni) && ! in_array($zavodni, $unique, true)) {
-            $unique[] = $zavodni;
-        }
-
-        return $unique;
+        return $oj !== '' ? [$oj] : ['114'];
     }
 
     private function isEurValuta(mixed $valuta): bool

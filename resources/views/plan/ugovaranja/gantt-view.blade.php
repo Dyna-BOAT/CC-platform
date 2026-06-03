@@ -712,7 +712,7 @@
                                                         @elseif(empty($ganttPsitNaplacenoContext['partner']))
                                                             <span class="text-danger d-block">Nema investitora na ugovoru projekta.</span>
                                                         @elseif(empty($ganttPsitNaplacenoContext['oj_sifre']))
-                                                            <span class="text-danger d-block">Nema OJ — postavi DB_FIN_GANTT_OJ_SIFRA=114 u .env.</span>
+                                                            <span class="text-danger d-block">Nema OJ za PSIT upit.</span>
                                                         @else
                                                             <span class="text-danger d-block">Upit vratio 0 redova (partner: {{ $ganttPsitNaplacenoContext['partner'] }}, OJ: {{ implode(', ', $ganttPsitNaplacenoContext['oj_sifre'] ?? []) }}).</span>
                                                         @endif
