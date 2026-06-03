@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use App\Models\User;
+
 /**
  * Koje grupe/uloge iz config/access-rules.php važe za datu putanju foldera
  * (ista logika kao ProjectController::folderAllowedByAccessRules).
@@ -19,6 +21,11 @@ class FolderConfigAccessResolver
         'Menadžer gradilišne dokumentacije',
         'Rukovodilac projektnog biroa',
     ];
+
+    public static function userHasFullDocumentationAccess(?User $user): bool
+    {
+        return $user !== null && $user->hasAnyRole(self::FULL_ACCESS_ROLES);
+    }
 
     /**
      * @return array<int, array{group: string, roles: array<int, string>, matched_via: string}>

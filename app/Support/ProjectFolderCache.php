@@ -34,7 +34,7 @@ class ProjectFolderCache
             $normalized = 'root';
         }
 
-        return 'project:' . $projectId . ':folder:v' . self::version() . ':' . $normalized;
+        return 'project:' . $projectId . ':folder:v2:' . self::version() . ':' . $normalized;
     }
 
     public static function forget(int $projectId, ?string $path = null): void

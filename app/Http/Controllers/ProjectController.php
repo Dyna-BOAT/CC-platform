@@ -998,9 +998,6 @@ class ProjectController extends Controller
                         'documents' => $documentsForFolder,
                     ];
                 })
-                ->filter(function ($folder) use ($project) {
-                    return $this->canAccessFolder(Auth::user(), $folder['path'] ?? $folder['name'], $project);
-                })
                 ->values()->toArray();
 
                 return [
@@ -1008,6 +1005,7 @@ class ProjectController extends Controller
                     'documents' => $documents,
                 ];
             });
+            $data = $this->filterFolderListingForUser($data, $project);
         } catch (\Throwable $e) {
             Log::error("Greška pri generisanju show() za project {$project->id}: " . $e->getMessage());
             $data = ['folders' => [], 'documents' => []];
@@ -1154,15 +1152,13 @@ class ProjectController extends Controller
                         'google_folder_id' => $folder?->google_folder_id ?? '',
                     ];
                 })
-                ->filter(function ($folder) use ($project) {
-                    return $this->canAccessFolder(Auth::user(), $folder['path'] ?? $folder['name'], $project);
-                })
                 ->values()->toArray();
                 return [
                     'folders' => $folders,
                     'documents' => $documents,
                 ];
             });
+            $data = $this->filterFolderListingForUser($data, $project);
         } catch (\Throwable $e) {
             // Ako je cache closure bacio grešku, loguj i postavi fallback strukturu
             Log::error("Greška pri generisanju folder view za project {$project->id}, path '{$currentPath}': " . $e->getMessage());
@@ -1267,6 +1263,18 @@ class ProjectController extends Controller
         //
     }
 
+    /** Filtriranje po korisniku mora biti van keša (keš je po projektu, ne po ulozi). */
+    private function filterFolderListingForUser(array $data, Project $project): array
+    {
+        $user = Auth::user();
+        $data['folders'] = collect($data['folders'] ?? [])
+            ->filter(fn ($folder) => $this->canAccessFolder($user, $folder['path'] ?? $folder['name'], $project))
+            ->values()
+            ->toArray();
+
+        return $data;
+    }
+
     /**
      * Provjera pristupa folderu (puna putanja iz /panel/folders i diska projekta).
      *
@@ -1284,7 +1292,7 @@ class ProjectController extends Controller
             return true;
         }
 
-        if ($user->hasRole(FolderConfigAccessResolver::FULL_ACCESS_ROLES)) {
+        if (FolderConfigAccessResolver::userHasFullDocumentationAccess($user)) {
             return true;
         }
 
