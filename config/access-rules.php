@@ -289,7 +289,7 @@ return [
             ]
         ],
         'Rukovodilac sektora' => [
-            'roles' => ['Rukovodilac sektora za MEP'],
+            'roles' => ['Rukovodilac sektora za MEP', 'Rukovodilac projektnog biroa'],
             'folders' => [
                 '1.0 Administracija',
                 '1.01 Prijave',
@@ -342,6 +342,34 @@ return [
                 '7.0 Primopredaja radova',
                 '8.0 Razno'
             ]
+        ],
+        'Projektanti' => [
+            'roles' => ['Projektant'],
+            'folders' => [
+                '3.0 Projektovanje',
+                '3.0 Projektovanje/3.01 IDR',
+                '3.0 Projektovanje/3.01 PGD',
+                '3.0 Projektovanje/3.02 IDP',
+                '3.0 Projektovanje/3.02 Tender',
+                '3.0 Projektovanje/3.03 PGD',
+                '3.0 Projektovanje/3.04 PZI',
+                '3.0 Projektovanje/3.07 PIO',
+                '3.0 Projektovanje/3.09 3D modeli'
+            ],
+        ],
+        'Projektant saradnik' => [
+            'roles' => ['Projektant saradnik'],
+            'folders' => [
+                '3.0 Projektovanje',
+                '3.0 Projektovanje/3.01 IDR',
+                '3.0 Projektovanje/3.01 PGD',
+                '3.0 Projektovanje/3.02 IDP',
+                '3.0 Projektovanje/3.02 Tender',
+                '3.0 Projektovanje/3.03 PGD',
+                '3.0 Projektovanje/3.04 PZI',
+                '3.0 Projektovanje/3.07 PIO',
+                '3.0 Projektovanje/3.09 3D modeli'
+            ],
         ],
         'Plan i analiza' => [
             'roles' => ['Plan i analiza'],

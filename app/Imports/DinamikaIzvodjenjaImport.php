@@ -292,7 +292,7 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow, WithCustomCsv
         $realni_pocetak = null;  // Datum početka radova
         $realni_kraj = null;  // Datum kraja radova
 
-        $rawPlaniraniPocetak = $getCell($row, ['planirani_pocetak', 'planirani početak', 'pocetak', 'pocetak_ir', 'planirani_start']);
+        $rawPlaniraniPocetak = $getCell($row, ['planirani_pocetak', 'planirani početak', 'pocetak', 'pocetak_ir', 'planirani_start', 'start']);
         if ($rawPlaniraniPocetak) {
             try {
                 $startValue = is_numeric($rawPlaniraniPocetak) ? (int)$rawPlaniraniPocetak : strtotime($rawPlaniraniPocetak);
@@ -308,7 +308,7 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow, WithCustomCsv
         }
 
         // Parse planirani_kraj (Planirani kraj) using the same flexible header matching
-        $rawPlaniraniKraj = $getCell($row, ['planirani_kraj', 'planirani kraj', 'kraj', 'kraj_ir', 'planirani_end']);
+        $rawPlaniraniKraj = $getCell($row, ['planirani_kraj', 'planirani kraj', 'kraj', 'kraj_ir', 'planirani_end', 'finish']);
         if ($rawPlaniraniKraj) {
             try {
                 $endValue = is_numeric($rawPlaniraniKraj) ? (int)$rawPlaniraniKraj : strtotime($rawPlaniraniKraj);
@@ -470,6 +470,9 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow, WithCustomCsv
         $lokacijaPinX = ($lokacijaPinX === '' || $lokacijaPinX === null) ? null : (float) $lokacijaPinX;
         $lokacijaPinY = ($lokacijaPinY === '' || $lokacijaPinY === null) ? null : (float) $lokacijaPinY;
 
+        $opisAktivnosti = $getCell($row, ['opis_aktivnosti', 'opis aktivnosti', 'task name', 'task_name', 'naziv'])
+            ?? ($row['opis_aktivnosti'] ?? null);
+
         Log::info('Dinamika import: creating Dinamika row', [
             'project_id' => $this->extra['project_id'] ?? null,
             'sifra' => $row['sifra'] ?? null,
@@ -490,7 +493,7 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow, WithCustomCsv
             'vrsta_radova_id' => $vrsta_id,
             'pozicija_radova_id' => $pozicija_id,
             'podpozicija_radova_id' => $podpozicija_id,
-            'opis_radova' => $row['opis_aktivnosti'] ?? null,
+            'opis_radova' => $opisAktivnosti,
             'kolicina' => $kolicina,
             'jedinica_mere' => $jedinica_mere,
             'pocetak_ir' => $pocetak_ir,  // Planirani početak

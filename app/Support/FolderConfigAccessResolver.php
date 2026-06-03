@@ -17,6 +17,7 @@ class FolderConfigAccessResolver
         'Izvršni direktor',
         'Operativni direktor',
         'Menadžer gradilišne dokumentacije',
+        'Rukovodilac projektnog biroa',
     ];
 
     /**
@@ -87,6 +88,7 @@ class FolderConfigAccessResolver
 
         return $allowed === $folderPath
             || $allowed === $basename
-            || str_ends_with($folderPath, '/' . $allowed);
+            || str_ends_with($folderPath, '/' . $allowed)
+            || str_starts_with($folderPath, $allowed . '/');
     }
 }

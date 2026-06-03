@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\Log;
 use App\Models\ProjectLicnaKarta;
 use App\Models\Tender;
 use App\Models\ProjectMesecnoPracenje;
+use App\Support\FolderConfigAccessResolver;
 use App\Support\ProjectFolderCache;
 use App\Support\TechnicalDirectorRoles;
 use App\Support\TenderTep0Access;
@@ -1283,7 +1284,7 @@ class ProjectController extends Controller
             return true;
         }
 
-        if ($user->hasRole(['superadmin', 'admin', 'Koordinator projekta', 'Direktor', 'Izvršni direktor', 'Operativni direktor', 'Menadžer gradilišne dokumentacije'])) {
+        if ($user->hasRole(FolderConfigAccessResolver::FULL_ACCESS_ROLES)) {
             return true;
         }
 
@@ -1365,7 +1366,6 @@ class ProjectController extends Controller
     private function folderAllowedByAccessRules(string $folderPath, $user): bool
     {
         $folderPath = trim($folderPath, '/');
-        $basename = basename($folderPath);
 
         foreach (config('access-rules.access_rules', []) as $rule) {
             if (!$this->userMatchesRuleRoles($rule['roles'], $user->roles()->pluck('name')->toArray())) {
@@ -1373,10 +1373,7 @@ class ProjectController extends Controller
             }
 
             foreach ($rule['folders'] as $allowed) {
-                $allowed = trim((string) $allowed, '/');
-                if ($allowed === $folderPath
-                    || $allowed === $basename
-                    || str_ends_with($folderPath, '/' . $allowed)) {
+                if (FolderConfigAccessResolver::folderMatchesAllowed($folderPath, (string) $allowed)) {
                     return true;
                 }
             }
