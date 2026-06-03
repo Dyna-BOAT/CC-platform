@@ -3,18 +3,7 @@
 
 @section('content')
 @php
-    $canManageCommMatrix = auth()->user()->hasAnyRole([
-        'admin',
-        'superadmin',
-        'Koordinator projekta',
-        'Rukovodilac radova na gradilištu AG',
-        'Rukovodilac radova na gradilistu AG',
-        'Menadžer gradilišne dokumentacije',
-        'Menadzer gradilisne dokumentacije',
-        'Rukovodilac službe nabavke',
-        'Rukovodilac sluzbe nabavke',
-        'Rukovodilac nabavke',
-    ]);
+    $canManageCommMatrix = \App\Support\CommunicationMatrixAccess::canManage(auth()->user());
 @endphp
 <div class="container mt-4">
     <h5>Tim za komunikaciju</h5>

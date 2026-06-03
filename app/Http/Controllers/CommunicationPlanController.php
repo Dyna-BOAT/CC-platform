@@ -6,6 +6,7 @@ use App\Models\CommunicationPlan;
 use App\Models\Project;
 use App\Models\Tender;
 use App\Models\User;
+use App\Support\CommunicationMatrixAccess;
 use Illuminate\Http\Request;
 
 class CommunicationPlanController extends Controller
@@ -13,23 +14,7 @@ class CommunicationPlanController extends Controller
     /** Uređivanje matrice komunikacije na projektu (dodavanje / izmena / brisanje stavki). */
     private function canManageProjectCommunicationMatrix(): bool
     {
-        $u = auth()->user();
-        if (! $u) {
-            return false;
-        }
-
-        return $u->hasAnyRole([
-            'admin',
-            'superadmin',
-            'Koordinator projekta',
-            'Rukovodilac radova na gradilištu AG',
-            'Rukovodilac radova na gradilistu AG',
-            'Menadžer gradilišne dokumentacije',
-            'Menadzer gradilisne dokumentacije',
-            'Rukovodilac službe nabavke',
-            'Rukovodilac sluzbe nabavke',
-            'Rukovodilac nabavke',
-        ]);
+        return CommunicationMatrixAccess::canManage(auth()->user());
     }
 
     private function canEditCommunicationPlanRow(CommunicationPlan $communicationPlan): bool
