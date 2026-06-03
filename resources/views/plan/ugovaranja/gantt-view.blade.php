@@ -684,10 +684,38 @@
                                             </div>
                                         </div>
                                         <div class="col-12 col-xl-4">
-                                            <div class="p-2 rounded border border-dark border-opacity-10 bg-white">
-                                                <div class="fw-semibold">2) Naplaceno investitoru</div>
-                                                <div class="small text-muted">Izvor: izlazne situacije/fakture i naplate od investitora.</div>
-                                                <div class="small text-muted">Status: u pripremi</div>
+                                            <div class="p-2 rounded border border-success border-opacity-25 bg-white">
+                                                <div class="fw-semibold text-success">2) Naplaćeno investitoru</div>
+                                                <div class="small text-muted">
+                                                    Izvor:
+                                                    @if(($ganttNaplacenoSource ?? null) === 'psit')
+                                                        PSIT knjiženja (konto 2040, investitor + OJ {{ $project->zavodni_broj ?? '—' }}).
+                                                    @elseif(($ganttNaplacenoSource ?? null) === 'portal')
+                                                        izlazne situacije/fakture u portalu.
+                                                    @else
+                                                        izlazne situacije/fakture i naplate od investitora (PSIT ili portal).
+                                                    @endif
+                                                </div>
+                                                @if($canSeeMoney)
+                                                    <div class="mt-1">
+                                                        <span class="fw-bold">
+                                                            {{ number_format((float)($ganttNaplacenoTotalRsd ?? 0), 2, ',', '.') }}
+                                                        </span>
+                                                        <span class="text-muted">RSD</span>
+                                                        @if(($ganttNaplacenoTotalEur ?? 0) > 0)
+                                                            <span class="mx-1 text-muted">+</span>
+                                                            <span class="fw-bold">
+                                                                {{ number_format((float)($ganttNaplacenoTotalEur ?? 0), 2, ',', '.') }}
+                                                            </span>
+                                                            <span class="text-muted">EUR</span>
+                                                        @endif
+                                                    </div>
+                                                    @if(($ganttNaplacenoTotalRsd ?? 0) <= 0 && ($ganttNaplacenoTotalEur ?? 0) <= 0)
+                                                        <div class="small text-muted">— nema evidentiranih uplata</div>
+                                                    @endif
+                                                @else
+                                                    <div class="small text-muted">—</div>
+                                                @endif
                                             </div>
                                         </div>
                                         <div class="col-12 col-xl-4">

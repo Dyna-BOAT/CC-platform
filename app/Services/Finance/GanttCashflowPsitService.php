@@ -15,6 +15,52 @@ class GanttCashflowPsitService
      */
     public function naplacenoByMonth(Project $project, ?Carbon $from = null, ?Carbon $to = null): array
     {
+        $byMonth = [];
+        foreach ($this->fetchNaplacenoRows($project, $from, $to) as $row) {
+            $monthKey = $this->monthKeyFromDate($row->datum_promene ?? null);
+            if ($monthKey === null) {
+                continue;
+            }
+            $amount = $this->naplacenoAmountInDin($row);
+            if ($amount <= 0) {
+                continue;
+            }
+            $byMonth[$monthKey] = ($byMonth[$monthKey] ?? 0) + $amount;
+        }
+
+        return $byMonth;
+    }
+
+    public function naplacenoForMonth(Project $project, int $year, int $month): float
+    {
+        $from = Carbon::create($year, $month, 1)->startOfDay();
+        $to = $from->copy()->endOfMonth()->endOfDay();
+        $map = $this->naplacenoByMonth($project, $from, $to);
+        $key = sprintf('%04d-%02d', $year, $month);
+
+        return (float) ($map[$key] ?? 0);
+    }
+
+    /**
+     * Ukupno naplaćeno po originalnoj valuti (bez preračuna EUR u DIN).
+     *
+     * @return array{RSD: float, EUR: float}
+     */
+    public function naplacenoTotalsByCurrency(Project $project, ?Carbon $from = null, ?Carbon $to = null): array
+    {
+        $totals = ['RSD' => 0.0, 'EUR' => 0.0];
+        foreach ($this->fetchNaplacenoRows($project, $from, $to) as $row) {
+            $this->addRowToCurrencyTotals($row, $totals);
+        }
+
+        return $totals;
+    }
+
+    /**
+     * @return list<object>
+     */
+    private function fetchNaplacenoRows(Project $project, ?Carbon $from = null, ?Carbon $to = null): array
+    {
         if (! $this->connectionConfigured()) {
             return [];
         }
@@ -64,7 +110,7 @@ class GanttCashflowPsitService
         ";
 
         try {
-            $rows = DB::connection($conn)->select($sql, [
+            return DB::connection($conn)->select($sql, [
                 $cpPreduzeceId,
                 $kontoPrefix . '%',
                 $from->toDateString(),
@@ -75,31 +121,35 @@ class GanttCashflowPsitService
         } catch (\Throwable) {
             return [];
         }
-
-        $byMonth = [];
-        foreach ($rows as $row) {
-            $monthKey = $this->monthKeyFromDate($row->datum_promene ?? null);
-            if ($monthKey === null) {
-                continue;
-            }
-            $amount = $this->naplacenoAmountInDin($row);
-            if ($amount <= 0) {
-                continue;
-            }
-            $byMonth[$monthKey] = ($byMonth[$monthKey] ?? 0) + $amount;
-        }
-
-        return $byMonth;
     }
 
-    public function naplacenoForMonth(Project $project, int $year, int $month): float
+    /**
+     * @param  array{RSD: float, EUR: float}  $totals
+     */
+    private function addRowToCurrencyTotals(object $row, array &$totals): void
     {
-        $from = Carbon::create($year, $month, 1)->startOfDay();
-        $to = $from->copy()->endOfMonth()->endOfDay();
-        $map = $this->naplacenoByMonth($project, $from, $to);
-        $key = sprintf('%04d-%02d', $year, $month);
+        $potrazuje = (float) ($row->potrazuje ?? 0);
+        $dpotrazuje = (float) ($row->dpotrazuje ?? 0);
+        if ($potrazuje <= 0 && $dpotrazuje <= 0) {
+            return;
+        }
 
-        return (float) ($map[$key] ?? 0);
+        $valuta = strtoupper(trim((string) ($row->valuta ?? 'RSD')));
+        if (in_array($valuta, ['EUR', 'EURO', 'EVRO', '€'], true) && $potrazuje > 0) {
+            $totals['EUR'] += $potrazuje;
+
+            return;
+        }
+
+        if ($dpotrazuje > 0) {
+            $totals['RSD'] += $dpotrazuje;
+
+            return;
+        }
+
+        if ($potrazuje > 0) {
+            $totals['RSD'] += $potrazuje;
+        }
     }
 
     private function naplacenoAmountInDin(object $row): float

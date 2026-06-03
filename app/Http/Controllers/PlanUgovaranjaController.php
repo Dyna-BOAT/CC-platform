@@ -1885,6 +1885,49 @@ class PlanUgovaranjaController extends Controller
             Log::warning('Gantt PSIT naplaceno nije učitano: ' . $e->getMessage());
         }
 
+        $ganttNaplacenoTotalRsd = 0.0;
+        $ganttNaplacenoTotalEur = 0.0;
+        $ganttNaplacenoSource = null;
+        $ganttCashflowFrom = $minDate ? Carbon::parse($minDate)->startOfMonth() : null;
+        $ganttCashflowTo = $maxDate ? Carbon::parse($maxDate)->endOfMonth() : null;
+        try {
+            $psitTotals = app(GanttCashflowPsitService::class)->naplacenoTotalsByCurrency(
+                $project,
+                $ganttCashflowFrom,
+                $ganttCashflowTo
+            );
+            $ganttNaplacenoTotalRsd = (float) ($psitTotals['RSD'] ?? 0);
+            $ganttNaplacenoTotalEur = (float) ($psitTotals['EUR'] ?? 0);
+            if ($ganttNaplacenoTotalRsd > 0 || $ganttNaplacenoTotalEur > 0) {
+                $ganttNaplacenoSource = 'psit';
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Gantt PSIT naplaceno totali nisu učitani: ' . $e->getMessage());
+        }
+
+        if ($ganttNaplacenoSource === null) {
+            try {
+                $izlazneTotals = SituacijaIzlazna::where('project_id', $project->id)->get(['vrednost', 'valuta']);
+                foreach ($izlazneTotals as $row) {
+                    $v = (float) ($row->vrednost ?? 0);
+                    if ($v <= 0) {
+                        continue;
+                    }
+                    $cur = strtoupper(trim((string) ($row->valuta ?: 'RSD')));
+                    if ($cur === 'EUR') {
+                        $ganttNaplacenoTotalEur += $v;
+                    } else {
+                        $ganttNaplacenoTotalRsd += $v;
+                    }
+                }
+                if ($ganttNaplacenoTotalRsd > 0 || $ganttNaplacenoTotalEur > 0) {
+                    $ganttNaplacenoSource = 'portal';
+                }
+            } catch (\Throwable $e) {
+                // ignore
+            }
+        }
+
         // Plan avansa po mesecu: iz ugovora podizvođača (avans=true, avans_iznos)
         $ganttPlanAvansByMonth = [];
         try {
@@ -2000,6 +2043,9 @@ class PlanUgovaranjaController extends Controller
             'ganttMonthlyWeekDetails',
             'ganttIsplacenoByMonth',
             'ganttNaplacenoByMonth',
+            'ganttNaplacenoTotalRsd',
+            'ganttNaplacenoTotalEur',
+            'ganttNaplacenoSource',
             'ganttPlanAvansByMonth',
             'ganttTotalPuPlan',
             'ganttTotalPuByCurrency',
