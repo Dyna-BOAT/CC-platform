@@ -10,6 +10,25 @@ use Illuminate\Support\Facades\Log;
 class GanttCashflowPsitService
 {
     /**
+     * Kontekst za dijagnostiku kada Gantt prikaže prazno Napl.
+     *
+     * @return array{connected: bool, partner: ?string, oj_sifre: list<string>, row_count: int}
+     */
+    public function naplacenoFetchContext(Project $project, ?Carbon $from = null, ?Carbon $to = null): array
+    {
+        $ugovor = $project->ugovorInvestitora()->with('poslovniPartner')->first();
+        $partnerNaziv = trim((string) ($ugovor?->poslovniPartner?->naziv ?? ''));
+        $ojSifre = $this->resolveOjSifre($project);
+
+        return [
+            'connected' => $this->connectionConfigured(),
+            'partner' => $partnerNaziv !== '' ? $partnerNaziv : null,
+            'oj_sifre' => $ojSifre,
+            'row_count' => count($this->fetchNaplacenoRows($project, $from, $to)),
+        ];
+    }
+
+    /**
      * @return array<string, float> Y-m => iznos u DIN/RSD
      */
     public function naplacenoByMonth(Project $project, ?Carbon $from = null, ?Carbon $to = null): array
@@ -32,21 +51,21 @@ class GanttCashflowPsitService
                 continue;
             }
 
-            $potrazuje = (float) ($row->potrazuje ?? 0);
-            if ($potrazuje <= 0) {
+            $amount = $this->rowNaplacenoAmount($row);
+            if ($amount <= 0) {
                 continue;
             }
 
             if ($this->isEurValuta($row->valuta ?? null)) {
-                $eurByMonth[$monthKey] = ($eurByMonth[$monthKey] ?? 0) + $potrazuje;
+                $eurByMonth[$monthKey] = ($eurByMonth[$monthKey] ?? 0) + $amount;
                 $kurs = (float) ($row->kurs ?? 0);
                 if ($kurs <= 0) {
                     $kurs = (float) env('DB_FIN_GANTT_EUR_TO_RSD_RATE', 118);
                 }
-                $dinByMonth[$monthKey] = ($dinByMonth[$monthKey] ?? 0) + ($potrazuje * $kurs);
+                $dinByMonth[$monthKey] = ($dinByMonth[$monthKey] ?? 0) + ($amount * $kurs);
             } else {
-                $rsdByMonth[$monthKey] = ($rsdByMonth[$monthKey] ?? 0) + $potrazuje;
-                $dinByMonth[$monthKey] = ($dinByMonth[$monthKey] ?? 0) + $potrazuje;
+                $rsdByMonth[$monthKey] = ($rsdByMonth[$monthKey] ?? 0) + $amount;
+                $dinByMonth[$monthKey] = ($dinByMonth[$monthKey] ?? 0) + $amount;
             }
         }
 
@@ -58,8 +77,6 @@ class GanttCashflowPsitService
     }
 
     /**
-     * Prikaz po mesecu za Gantt badge: iznos + valuta iz PSIT potražuje.
-     *
      * @return array<string, array{amount: float, valuta: string, label: string}>
      */
     public function naplacenoDisplayByMonth(Project $project, ?Carbon $from = null, ?Carbon $to = null): array
@@ -145,12 +162,14 @@ class GanttCashflowPsitService
         $from = ($from ?? now()->copy()->startOfYear()->startOfDay());
         $to = ($to ?? now()->copy()->endOfYear()->endOfDay());
 
-        $rows = $this->runNaplacenoQuery($partnerNaziv, $ojSifre, $from, $to, true);
-        if ($rows !== []) {
-            return $rows;
+        foreach ([true, false] as $fullJoins) {
+            $rows = $this->runNaplacenoQuery($partnerNaziv, $ojSifre, $from, $to, $fullJoins);
+            if ($rows !== []) {
+                return $rows;
+            }
         }
 
-        return $this->runNaplacenoQuery($partnerNaziv, $ojSifre, $from, $to, false);
+        return [];
     }
 
     /**
@@ -168,22 +187,30 @@ class GanttCashflowPsitService
         }
 
         $ojPlaceholders = implode(', ', array_fill(0, count($ojSifre), '?'));
+        $partnerNorm = $this->normalizePartnerName($partnerNaziv);
         $bindings = [
             $cpPreduzeceId,
             $kontoPrefix . '%',
             $from->toDateString(),
             $to->toDateString(),
-            $partnerNaziv,
+            $partnerNorm,
             ...$ojSifre,
         ];
 
+        $partnerMatchSql = "REPLACE(LOWER(LTRIM(RTRIM(pp.naziv))), '.', '') = ?";
+        $amountFilterSql = '(COALESCE(s.potrazuje, 0) > 0 OR COALESCE(s.dpotrazuje, 0) > 0)';
+
+        $select = '
+            SELECT
+                s.datum_promene,
+                s.potrazuje,
+                s.dpotrazuje,
+                s.valuta,
+                s.kurs
+        ';
+
         if ($fullJoins) {
-            $sql = "
-                SELECT
-                    s.datum_promene,
-                    s.potrazuje,
-                    s.valuta,
-                    s.kurs
+            $sql = $select . "
                 FROM {$schema}fk_kp_kontni_plan kp
                 INNER JOIN {$schema}fk_nk_nalog_za_knjizenje n
                     ON kp.fk_kp_kontni_plan_id = n.fk_kp_kontni_plan_id
@@ -201,17 +228,12 @@ class GanttCashflowPsitService
                   AND k.broj LIKE ?
                   AND s.datum_promene >= ?
                   AND s.datum_promene <= ?
-                  AND LOWER(LTRIM(RTRIM(pp.naziv))) = LOWER(LTRIM(RTRIM(?)))
+                  AND {$partnerMatchSql}
                   AND oj.sifra IN ({$ojPlaceholders})
-                  AND COALESCE(s.potrazuje, 0) > 0
+                  AND {$amountFilterSql}
             ";
         } else {
-            $sql = "
-                SELECT
-                    s.datum_promene,
-                    s.potrazuje,
-                    s.valuta,
-                    s.kurs
+            $sql = $select . "
                 FROM {$schema}fk_nk_stavka_naloga_za_knjizenje s
                 INNER JOIN {$schema}fk_nk_nalog_za_knjizenje n
                     ON n.fk_nk_nalog_za_knjizenje_id = s.fk_nk_nalog_za_knjizenje_id
@@ -225,9 +247,9 @@ class GanttCashflowPsitService
                   AND k.broj LIKE ?
                   AND s.datum_promene >= ?
                   AND s.datum_promene <= ?
-                  AND LOWER(LTRIM(RTRIM(pp.naziv))) = LOWER(LTRIM(RTRIM(?)))
+                  AND {$partnerMatchSql}
                   AND oj.sifra IN ({$ojPlaceholders})
-                  AND COALESCE(s.potrazuje, 0) > 0
+                  AND {$amountFilterSql}
             ";
         }
 
@@ -237,6 +259,7 @@ class GanttCashflowPsitService
             Log::warning('Gantt PSIT naplaceno upit nije uspeo: ' . $e->getMessage(), [
                 'full_joins' => $fullJoins,
                 'oj_sifre' => $ojSifre,
+                'partner' => $partnerNaziv,
             ]);
 
             return [];
@@ -244,31 +267,47 @@ class GanttCashflowPsitService
     }
 
     /**
+     * Iznos za Napl: potražuje, inače d.potražuje (uplata kupca u RSD).
+     */
+    private function rowNaplacenoAmount(object $row): float
+    {
+        $potrazuje = (float) ($row->potrazuje ?? 0);
+        if ($potrazuje > 0) {
+            return $potrazuje;
+        }
+
+        $dpotrazuje = (float) ($row->dpotrazuje ?? 0);
+
+        return $dpotrazuje > 0 ? $dpotrazuje : 0.0;
+    }
+
+    private function normalizePartnerName(string $naziv): string
+    {
+        $naziv = strtolower(trim($naziv));
+
+        return str_replace('.', '', $naziv);
+    }
+
+    /**
      * @return list<string>
      */
     private function resolveOjSifre(Project $project): array
     {
-        $candidates = [];
+        $unique = [];
 
         $envOj = trim((string) env('DB_FIN_GANTT_OJ_SIFRA', ''));
         if ($envOj !== '') {
-            $candidates[] = $envOj;
+            $unique[] = $envOj;
         }
 
         $zavodni = trim((string) ($project->zavodni_broj ?? ''));
-        if ($zavodni !== '') {
-            $candidates[] = $zavodni;
-            if (preg_match('/\b(\d{2,4})\b/', $zavodni, $m)) {
-                $candidates[] = $m[1];
-            }
+        if ($zavodni !== '' && ! in_array($zavodni, $unique, true)) {
+            $unique[] = $zavodni;
         }
 
-        $unique = [];
-        foreach ($candidates as $c) {
-            $c = trim($c);
-            if ($c !== '' && ! in_array($c, $unique, true)) {
-                $unique[] = $c;
-            }
+        // Samo čist numerički zavodni broj (npr. "114"), ne izvlačiti brojeve iz "3256/2025-..."
+        if ($zavodni !== '' && preg_match('/^\d{1,6}$/', $zavodni) && ! in_array($zavodni, $unique, true)) {
+            $unique[] = $zavodni;
         }
 
         return $unique;

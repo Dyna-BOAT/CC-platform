@@ -705,7 +705,18 @@
                                                     @endif
                                                 </div>
                                                 <div class="small text-muted">
-                                                    Izvor: PSIT (konto 2040, zbir potražuje; pp.naziv = investitor, oj.sifra = OJ).
+                                                    Izvor: PSIT (konto 2040, zbir potražuje / d.potražuje; pp.naziv = investitor, oj.sifra = OJ).
+                                                    @if($canSeeMoney && ($ganttNaplacenoTotalRsd ?? 0) <= 0 && ($ganttNaplacenoTotalEur ?? 0) <= 0 && !empty($ganttPsitNaplacenoContext))
+                                                        @if(!($ganttPsitNaplacenoContext['connected'] ?? false))
+                                                            <span class="text-danger d-block">PSIT nije povezan (DB_FIN_HOST / DB_FIN_DATABASE).</span>
+                                                        @elseif(empty($ganttPsitNaplacenoContext['partner']))
+                                                            <span class="text-danger d-block">Nema investitora na ugovoru projekta.</span>
+                                                        @elseif(empty($ganttPsitNaplacenoContext['oj_sifre']))
+                                                            <span class="text-danger d-block">Nema OJ — postavi DB_FIN_GANTT_OJ_SIFRA=114 u .env.</span>
+                                                        @else
+                                                            <span class="text-danger d-block">Upit vratio 0 redova (partner: {{ $ganttPsitNaplacenoContext['partner'] }}, OJ: {{ implode(', ', $ganttPsitNaplacenoContext['oj_sifre'] ?? []) }}).</span>
+                                                        @endif
+                                                    @endif
                                                 </div>
                                                 @if(!$canSeeMoney)
                                                     <div class="small text-muted">—</div>
