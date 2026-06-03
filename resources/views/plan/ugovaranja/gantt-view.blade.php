@@ -774,6 +774,7 @@
                                 @php
                                     $monthKey = $month->format('Y-m');
                                     $mm = $ganttMonthlyMetrics[$monthKey] ?? null;
+                                    $currency = $timelineCurrency;
                                     $naplacenoEur = (float) (($ganttNaplacenoEurByMonth[$monthKey] ?? 0) ?: 0);
                                     $naplacenoRsd = (float) (($ganttNaplacenoRsdByMonth[$monthKey] ?? 0) ?: 0);
                                     $naplaceno = strtoupper((string) $currency) === 'EUR'
@@ -781,7 +782,6 @@
                                         : (float) (($ganttNaplacenoByMonth[$monthKey] ?? 0) ?: 0);
                                     $isplaceno = (float) (($ganttIsplacenoByMonth[$monthKey] ?? 0) ?: 0);
                                     $planAvans = (float) (($ganttPlanAvansByMonth[$monthKey] ?? 0) ?: 0);
-                                    $currency = $timelineCurrency;
                                 @endphp
                                 <div class="border rounded bg-white p-1"
                                      style="min-width: 190px; text-align: center; vertical-align: top; cursor: pointer;"
