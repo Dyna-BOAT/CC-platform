@@ -1842,16 +1842,20 @@ class PlanUgovaranjaController extends Controller
 
         // Naplaćeno investitoru: isključivo PSIT (konto 2040, investitor, OJ = zavodni broj).
         $ganttNaplacenoByMonth = [];
+        $ganttNaplacenoEurByMonth = [];
+        $ganttNaplacenoRsdByMonth = [];
         $ganttNaplacenoTotalRsd = 0.0;
         $ganttNaplacenoTotalEur = 0.0;
         $ganttCashflowFrom = $minDate ? Carbon::parse($minDate)->startOfMonth() : null;
         $ganttCashflowTo = $maxDate ? Carbon::parse($maxDate)->endOfMonth() : null;
         try {
             $psitService = app(GanttCashflowPsitService::class);
-            $ganttNaplacenoByMonth = $psitService->naplacenoByMonth($project, $ganttCashflowFrom, $ganttCashflowTo);
-            $psitTotals = $psitService->naplacenoTotalsByCurrency($project, $ganttCashflowFrom, $ganttCashflowTo);
-            $ganttNaplacenoTotalRsd = (float) ($psitTotals['RSD'] ?? 0);
-            $ganttNaplacenoTotalEur = (float) ($psitTotals['EUR'] ?? 0);
+            $naplacenoGrouped = $psitService->naplacenoGroupedByMonth($project, $ganttCashflowFrom, $ganttCashflowTo);
+            $ganttNaplacenoByMonth = $naplacenoGrouped['din'];
+            $ganttNaplacenoEurByMonth = $naplacenoGrouped['eur'];
+            $ganttNaplacenoRsdByMonth = $naplacenoGrouped['rsd'];
+            $ganttNaplacenoTotalRsd = array_sum($ganttNaplacenoRsdByMonth);
+            $ganttNaplacenoTotalEur = array_sum($ganttNaplacenoEurByMonth);
         } catch (\Throwable $e) {
             Log::warning('Gantt PSIT naplaceno nije učitano: ' . $e->getMessage());
         }
@@ -1971,6 +1975,8 @@ class PlanUgovaranjaController extends Controller
             'ganttMonthlyWeekDetails',
             'ganttIsplacenoByMonth',
             'ganttNaplacenoByMonth',
+            'ganttNaplacenoEurByMonth',
+            'ganttNaplacenoRsdByMonth',
             'ganttNaplacenoTotalRsd',
             'ganttNaplacenoTotalEur',
             'ganttPlanAvansByMonth',

@@ -10,25 +10,63 @@ class GanttCashflowPsitService
 {
     /**
      * Naplaćeno od investitora po mesecu (PSIT knjiženja, konto 2040%, OJ = zavodni broj projekta).
+     * Zbir RSD + EUR×kurs po mesecu (za prikaz u jednoj valuti plana).
      *
      * @return array<string, float> Y-m => iznos u DIN/RSD
      */
     public function naplacenoByMonth(Project $project, ?Carbon $from = null, ?Carbon $to = null): array
     {
-        $byMonth = [];
+        $grouped = $this->naplacenoGroupedByMonth($project, $from, $to);
+
+        return $grouped['din'];
+    }
+
+    /**
+     * Naplaćeno po mesecu razdvojeno po valuti (originalni iznosi iz PSIT-a).
+     *
+     * @return array{eur: array<string, float>, rsd: array<string, float>, din: array<string, float>}
+     */
+    public function naplacenoGroupedByMonth(Project $project, ?Carbon $from = null, ?Carbon $to = null): array
+    {
+        $eurByMonth = [];
+        $rsdByMonth = [];
+        $dinByMonth = [];
+
         foreach ($this->fetchNaplacenoRows($project, $from, $to) as $row) {
             $monthKey = $this->monthKeyFromDate($row->datum_promene ?? null);
             if ($monthKey === null) {
                 continue;
             }
-            $amount = $this->naplacenoAmountInDin($row);
-            if ($amount <= 0) {
+
+            $eurAmount = $this->naplacenoEurAmount($row);
+            $rsdAmount = $this->naplacenoRsdAmount($row);
+            if ($eurAmount <= 0 && $rsdAmount <= 0) {
                 continue;
             }
-            $byMonth[$monthKey] = ($byMonth[$monthKey] ?? 0) + $amount;
+
+            if ($eurAmount > 0) {
+                $eurByMonth[$monthKey] = ($eurByMonth[$monthKey] ?? 0) + $eurAmount;
+            }
+            if ($rsdAmount > 0) {
+                $rsdByMonth[$monthKey] = ($rsdByMonth[$monthKey] ?? 0) + $rsdAmount;
+            }
+
+            $dinAmount = $rsdAmount;
+            if ($eurAmount > 0) {
+                $kurs = (float) ($row->kurs ?? 0);
+                if ($kurs <= 0) {
+                    $kurs = (float) env('DB_FIN_GANTT_EUR_TO_RSD_RATE', 118);
+                }
+                $dinAmount += $eurAmount * $kurs;
+            }
+            $dinByMonth[$monthKey] = ($dinByMonth[$monthKey] ?? 0) + $dinAmount;
         }
 
-        return $byMonth;
+        return [
+            'eur' => $eurByMonth,
+            'rsd' => $rsdByMonth,
+            'din' => $dinByMonth,
+        ];
     }
 
     public function naplacenoForMonth(Project $project, int $year, int $month): float
@@ -42,18 +80,18 @@ class GanttCashflowPsitService
     }
 
     /**
-     * Ukupno naplaćeno po originalnoj valuti (bez preračuna EUR u DIN).
+     * Ukupno naplaćeno po originalnoj valuti — zbir mesečnih iznosa iz istog PSIT upita.
      *
      * @return array{RSD: float, EUR: float}
      */
     public function naplacenoTotalsByCurrency(Project $project, ?Carbon $from = null, ?Carbon $to = null): array
     {
-        $totals = ['RSD' => 0.0, 'EUR' => 0.0];
-        foreach ($this->fetchNaplacenoRows($project, $from, $to) as $row) {
-            $this->addRowToCurrencyTotals($row, $totals);
-        }
+        $grouped = $this->naplacenoGroupedByMonth($project, $from, $to);
 
-        return $totals;
+        return [
+            'RSD' => array_sum($grouped['rsd']),
+            'EUR' => array_sum($grouped['eur']),
+        ];
     }
 
     /**
@@ -123,36 +161,19 @@ class GanttCashflowPsitService
         }
     }
 
-    /**
-     * @param  array{RSD: float, EUR: float}  $totals
-     */
-    private function addRowToCurrencyTotals(object $row, array &$totals): void
+    private function naplacenoEurAmount(object $row): float
     {
         $potrazuje = (float) ($row->potrazuje ?? 0);
-        $dpotrazuje = (float) ($row->dpotrazuje ?? 0);
-        if ($potrazuje <= 0 && $dpotrazuje <= 0) {
-            return;
+        if ($potrazuje <= 0) {
+            return 0;
         }
 
         $valuta = strtoupper(trim((string) ($row->valuta ?? 'RSD')));
-        if (in_array($valuta, ['EUR', 'EURO', 'EVRO', '€'], true) && $potrazuje > 0) {
-            $totals['EUR'] += $potrazuje;
 
-            return;
-        }
-
-        if ($dpotrazuje > 0) {
-            $totals['RSD'] += $dpotrazuje;
-
-            return;
-        }
-
-        if ($potrazuje > 0) {
-            $totals['RSD'] += $potrazuje;
-        }
+        return in_array($valuta, ['EUR', 'EURO', 'EVRO', '€'], true) ? $potrazuje : 0.0;
     }
 
-    private function naplacenoAmountInDin(object $row): float
+    private function naplacenoRsdAmount(object $row): float
     {
         $dpotrazuje = (float) ($row->dpotrazuje ?? 0);
         if ($dpotrazuje > 0) {
@@ -166,12 +187,7 @@ class GanttCashflowPsitService
 
         $valuta = strtoupper(trim((string) ($row->valuta ?? 'RSD')));
         if (in_array($valuta, ['EUR', 'EURO', 'EVRO', '€'], true)) {
-            $kurs = (float) ($row->kurs ?? 0);
-            if ($kurs > 0) {
-                return $potrazuje * $kurs;
-            }
-
-            return $potrazuje * (float) env('DB_FIN_GANTT_EUR_TO_RSD_RATE', 118);
+            return 0;
         }
 
         return $potrazuje;
