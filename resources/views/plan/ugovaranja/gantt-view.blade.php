@@ -685,33 +685,29 @@
                                         </div>
                                         <div class="col-12 col-xl-4">
                                             <div class="p-2 rounded border border-success border-opacity-25 bg-white">
-                                                <div class="fw-semibold text-success">2) Naplaćeno investitoru</div>
-                                                <div class="small text-muted">
-                                                    Izvor: PSIT knjiženja (konto 2040, investitor sa ugovora, OJ {{ $project->zavodni_broj ?? '—' }}).
-                                                    Ukupno = zbir kolone Napl po mesecima (stvarno naplaćeno).
-                                                </div>
-                                                @if($canSeeMoney)
-                                                    <div class="mt-1">
-                                                        @if(($ganttNaplacenoTotalEur ?? 0) > 0)
-                                                            <span class="fw-bold">
-                                                                {{ number_format((float)($ganttNaplacenoTotalEur ?? 0), 2, ',', '.') }}
-                                                            </span>
-                                                            <span class="text-muted">EUR</span>
+                                                <div class="fw-semibold text-success">
+                                                    2) Naplaćeno investitoru
+                                                    @if($canSeeMoney)
+                                                        @php
+                                                            $naplLabelParts = [];
+                                                            if (($ganttNaplacenoTotalEur ?? 0) > 0) {
+                                                                $naplLabelParts[] = number_format((float) $ganttNaplacenoTotalEur, 2, ',', '.') . ' EUR';
+                                                            }
+                                                            if (($ganttNaplacenoTotalRsd ?? 0) > 0) {
+                                                                $naplLabelParts[] = number_format((float) $ganttNaplacenoTotalRsd, 2, ',', '.') . ' RSD';
+                                                            }
+                                                        @endphp
+                                                        @if(!empty($naplLabelParts))
+                                                            <span class="text-dark">: {{ implode(' + ', $naplLabelParts) }}</span>
+                                                        @else
+                                                            <span class="text-muted fw-normal">: —</span>
                                                         @endif
-                                                        @if(($ganttNaplacenoTotalRsd ?? 0) > 0)
-                                                            @if(($ganttNaplacenoTotalEur ?? 0) > 0)
-                                                                <span class="mx-1 text-muted">+</span>
-                                                            @endif
-                                                            <span class="fw-bold">
-                                                                {{ number_format((float)($ganttNaplacenoTotalRsd ?? 0), 2, ',', '.') }}
-                                                            </span>
-                                                            <span class="text-muted">RSD</span>
-                                                        @endif
-                                                    </div>
-                                                    @if(($ganttNaplacenoTotalRsd ?? 0) <= 0 && ($ganttNaplacenoTotalEur ?? 0) <= 0)
-                                                        <div class="small text-muted">— nema evidentiranih uplata</div>
                                                     @endif
-                                                @else
+                                                </div>
+                                                <div class="small text-muted">
+                                                    Izvor: PSIT (konto 2040, zbir potražuje; pp.naziv = investitor, oj.sifra = OJ).
+                                                </div>
+                                                @if(!$canSeeMoney)
                                                     <div class="small text-muted">—</div>
                                                 @endif
                                             </div>
@@ -801,6 +797,9 @@
                                     $mm = $ganttMonthlyMetrics[$monthKey] ?? null;
                                     $currency = $timelineCurrency;
                                     $naplaceno = (float) (($ganttNaplacenoDisplayByMonth[$monthKey] ?? 0) ?: 0);
+                                    $naplValuta = ($ganttIsEurTimeline ?? false)
+                                        ? 'EUR'
+                                        : ((($ganttNaplacenoEurByMonth[$monthKey] ?? 0) > 0 && $naplaceno <= 0) ? 'EUR' : $currency);
                                     $projektovanaNaplata = (float) (($ganttProjektovanaNaplataByMonth[$monthKey] ?? 0) ?: 0);
                                     $projNaplValuta = $ganttProjektovanaNaplataValuta ?? $currency;
                                     $isplaceno = (float) (($ganttIsplacenoByMonth[$monthKey] ?? 0) ?: 0);
@@ -848,14 +847,15 @@
                                             <span class="badge bg-success js-cashflow-info"
                                                   style="font-size: 9px; font-weight: 700; max-width: 100%; white-space: normal; line-height: 1.2; cursor:pointer;"
                                                   data-cf-title="Napl"
-                                                  data-cf-body="Napl (naplaćeno od investitora)\n\nŠta znači: stvarno naplaćeno od investitora u ovom mesecu.\n\nKako se računa: PSIT stavke knjiženja na kontu 2040 (potražuje); EUR u originalnoj valuti, RSD direktno.\n\nKoji datum određuje mesec: datum_promene stavke naloga.\n\nFilter: investitor sa ugovora + OJ šifra = zavodni broj projekta.\n\nIzvor: PSIT (fk_nk_stavka_naloga_za_knjizenje). Sekcija „2) Naplaćeno investitoru” = zbir kolone Napl.">
-                                                Napl <span class="ms-1" style="font-weight: 900; font-size: 10px; line-height: 1;">i</span>
+                                                  data-cf-body="Napl (naplaćeno od investitora)\n\nŠta znači: zbir potražuje (stvarno naplaćeno) od investitora u ovom mesecu.\n\nKako se računa: PSIT stavke knjiženja na kontu 2040 — sabira se kolona potražuje po valuti dokumenta.\n\nFilter: cp_preduzece_id, k.broj LIKE 2040%, s.datum_promene u mesecu, LOWER(pp.naziv) = naziv investitora sa ugovora, oj.sifra = OJ projekta.\n\nIzvor: fk_nk_stavka_naloga_za_knjizenje (+ nalog, konto, partner, OJ). Sekcija „2) Naplaćeno investitoru” = zbir kolone Napl.">
+                                                Napl
                                                 @if($canSeeMoney)
                                                     {{ $naplaceno > 0 ? number_format($naplaceno, 0, ',', '.') : '—' }}
+                                                    {{ $naplValuta }}
                                                 @else
                                                     —
                                                 @endif
-                                                {{ $currency }}
+                                                <span class="ms-1" style="font-weight: 900; font-size: 10px; line-height: 1;">i</span>
                                             </span>
 
                                             <span class="badge bg-info text-dark js-cashflow-info"
