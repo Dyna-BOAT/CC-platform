@@ -1909,31 +1909,11 @@ class PlanUgovaranjaController extends Controller
             $ganttNaplacenoByMonth = $naplacenoGrouped['din'];
             $ganttNaplacenoEurByMonth = $naplacenoGrouped['eur'];
             $ganttNaplacenoRsdByMonth = $naplacenoGrouped['rsd'];
+            $ganttNaplacenoDisplayByMonth = $psitService->naplacenoDisplayByMonth($project, $ganttCashflowFrom, $ganttCashflowTo);
+            $ganttNaplacenoTotalEur = array_sum($ganttNaplacenoEurByMonth);
+            $ganttNaplacenoTotalRsd = array_sum($ganttNaplacenoRsdByMonth);
         } catch (\Throwable $e) {
             Log::warning('Gantt PSIT naplaceno nije učitano: ' . $e->getMessage());
-        }
-
-        foreach ($ganttMonthlyMetrics as $monthKey => $_mm) {
-            $psitEur = (float) ($ganttNaplacenoEurByMonth[$monthKey] ?? 0);
-            $psitRsd = (float) ($ganttNaplacenoRsdByMonth[$monthKey] ?? 0);
-            $psitDin = (float) ($ganttNaplacenoByMonth[$monthKey] ?? 0);
-
-            if ($ganttIsEurTimeline) {
-                if ($psitEur > 0) {
-                    $ganttNaplacenoDisplayByMonth[$monthKey] = $psitEur;
-                    $ganttNaplacenoTotalEur += $psitEur;
-                }
-                continue;
-            }
-
-            $rsdPart = $psitRsd > 0 ? $psitRsd : ($psitDin > 0 ? $psitDin : 0.0);
-            if ($rsdPart > 0) {
-                $ganttNaplacenoDisplayByMonth[$monthKey] = $rsdPart;
-                $ganttNaplacenoTotalRsd += $rsdPart;
-            }
-            if ($psitEur > 0) {
-                $ganttNaplacenoTotalEur += $psitEur;
-            }
         }
 
         // Projektovana vrednost za naplatu: vrednost_ugovora investitora raspoređena po mesecima.

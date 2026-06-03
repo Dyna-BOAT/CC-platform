@@ -714,23 +714,18 @@
                                         </div>
                                         <div class="col-12 col-xl-4">
                                             <div class="p-2 rounded border border-primary border-opacity-25 bg-white">
-                                                <div class="fw-semibold text-primary">Projektovana vrednost za naplatu</div>
-                                                <div class="small text-muted">
-                                                    Izvor: ugovor sa investitorom (<code>vrednost_ugovora</code>, raspodela po danima ugovora).
-                                                    Ukupno = zbir kolone Za napl. po mesecima.
+                                                <div class="fw-semibold text-primary">
+                                                    Projektovana vrednost za naplatu
+                                                    @if($canSeeMoney && ($ganttProjektovanaNaplataTotal ?? 0) > 0)
+                                                        <span class="text-dark">: {{ number_format((float) $ganttProjektovanaNaplataTotal, 2, ',', '.') }} {{ $ganttProjektovanaNaplataValuta ?? 'RSD' }}</span>
+                                                    @elseif($canSeeMoney)
+                                                        <span class="text-muted fw-normal">: —</span>
+                                                    @endif
                                                 </div>
-                                                @if($canSeeMoney)
-                                                    <div class="mt-1">
-                                                        @if(($ganttProjektovanaNaplataTotal ?? 0) > 0)
-                                                            <span class="fw-bold">
-                                                                {{ number_format((float)($ganttProjektovanaNaplataTotal ?? 0), 2, ',', '.') }}
-                                                            </span>
-                                                            <span class="text-muted">{{ $ganttProjektovanaNaplataValuta ?? 'RSD' }}</span>
-                                                        @else
-                                                            <div class="small text-muted">— nije uneta vrednost ugovora ili datumi</div>
-                                                        @endif
-                                                    </div>
-                                                @else
+                                                <div class="small text-muted">
+                                                    Izvor: ugovor investitora (<code>vrednost_ugovora</code> po danima). Nije isto što i Napl (PSIT).
+                                                </div>
+                                                @if(!$canSeeMoney)
                                                     <div class="small text-muted">—</div>
                                                 @endif
                                             </div>
@@ -774,7 +769,7 @@
                     <!-- Vremenska skala: planirani trošak (PU) po mesecu -->
                     <div class="p-2 border-top bg-light">
                         <div class="small text-muted mb-2 px-1">
-                            Po mesecu: <strong>PU</strong> = planirani trošak; <strong>Napl</strong> = stvarno naplaćeno (PSIT); <strong>Za napl.</strong> = projektovana vrednost iz ugovora investitora.
+                            Po mesecu: <strong>PU</strong> = planirani trošak (klik na mesec → „Ugovoreno po nedeljama”); <strong>Napl</strong> = stvarno naplaćeno iz PSIT (potražuje); <strong>Za napl.</strong> = projektovana vrednost iz ugovora investitora.
                             <span class="text-muted">Plan/real % ostaju kao pomoćne informacije.</span>
                         </div>
                         <div style="overflow-x:auto; -webkit-overflow-scrolling:touch;">
@@ -796,10 +791,8 @@
                                     $monthKey = $month->format('Y-m');
                                     $mm = $ganttMonthlyMetrics[$monthKey] ?? null;
                                     $currency = $timelineCurrency;
-                                    $naplaceno = (float) (($ganttNaplacenoDisplayByMonth[$monthKey] ?? 0) ?: 0);
-                                    $naplValuta = ($ganttIsEurTimeline ?? false)
-                                        ? 'EUR'
-                                        : ((($ganttNaplacenoEurByMonth[$monthKey] ?? 0) > 0 && $naplaceno <= 0) ? 'EUR' : $currency);
+                                    $naplDisplay = $ganttNaplacenoDisplayByMonth[$monthKey] ?? null;
+                                    $naplLabel = is_array($naplDisplay) ? (string) ($naplDisplay['label'] ?? '') : '';
                                     $projektovanaNaplata = (float) (($ganttProjektovanaNaplataByMonth[$monthKey] ?? 0) ?: 0);
                                     $projNaplValuta = $ganttProjektovanaNaplataValuta ?? $currency;
                                     $isplaceno = (float) (($ganttIsplacenoByMonth[$monthKey] ?? 0) ?: 0);
@@ -850,8 +843,7 @@
                                                   data-cf-body="Napl (naplaćeno od investitora)\n\nŠta znači: zbir potražuje (stvarno naplaćeno) od investitora u ovom mesecu.\n\nKako se računa: PSIT stavke knjiženja na kontu 2040 — sabira se kolona potražuje po valuti dokumenta.\n\nFilter: cp_preduzece_id, k.broj LIKE 2040%, s.datum_promene u mesecu, LOWER(pp.naziv) = naziv investitora sa ugovora, oj.sifra = OJ projekta.\n\nIzvor: fk_nk_stavka_naloga_za_knjizenje (+ nalog, konto, partner, OJ). Sekcija „2) Naplaćeno investitoru” = zbir kolone Napl.">
                                                 Napl
                                                 @if($canSeeMoney)
-                                                    {{ $naplaceno > 0 ? number_format($naplaceno, 0, ',', '.') : '—' }}
-                                                    {{ $naplValuta }}
+                                                    {{ $naplLabel !== '' ? $naplLabel : '—' }}
                                                 @else
                                                     —
                                                 @endif
