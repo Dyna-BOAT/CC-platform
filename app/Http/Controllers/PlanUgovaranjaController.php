@@ -1580,6 +1580,55 @@ class PlanUgovaranjaController extends Controller
         return $out;
     }
 
+    /**
+     * Projektovana vrednost za naplatu po mesecu: vrednost_ugovora sa ugovora investitora,
+     * raspoređena proporcionalno danima ugovora (pocetak–kraj) u svakom mesecu.
+     *
+     * @return array<string, float> Y-m => iznos
+     */
+    private function computeGanttProjektovanaNaplataByMonth($ugovor, ?Carbon $minDate, ?Carbon $maxDate): array
+    {
+        if (!$ugovor || !$minDate || !$maxDate || empty($ugovor->pocetak) || empty($ugovor->kraj)) {
+            return [];
+        }
+
+        $vrednost = (float) ($ugovor->vrednost_ugovora ?? 0);
+        if ($vrednost <= 0) {
+            return [];
+        }
+
+        $ugStart = Carbon::parse($ugovor->pocetak)->startOfDay();
+        $ugEnd = Carbon::parse($ugovor->kraj)->startOfDay();
+        if ($ugEnd->lt($ugStart)) {
+            return [];
+        }
+
+        $totalUgovorDays = $ugStart->diffInDays($ugEnd) + 1;
+        if ($totalUgovorDays <= 0) {
+            return [];
+        }
+
+        $projectStart = $minDate->copy()->startOfDay();
+        $projectEnd = $maxDate->copy()->startOfDay();
+
+        $result = [];
+        $cursor = $minDate->copy()->startOfMonth();
+        while ($cursor->lte($maxDate)) {
+            $monthKey = $cursor->format('Y-m');
+            $monthStart = $cursor->copy()->startOfMonth()->startOfDay()->max($projectStart);
+            $monthEnd = $cursor->copy()->endOfMonth()->startOfDay()->min($projectEnd);
+
+            $overlapDays = $this->ganttOverlapDaysInclusive($ugStart, $ugEnd, $monthStart, $monthEnd);
+            if ($overlapDays > 0) {
+                $result[$monthKey] = round($vrednost * ($overlapDays / $totalUgovorDays), 2);
+            }
+
+            $cursor->addMonth();
+        }
+
+        return $result;
+    }
+
     private function cashflowBucketMonthKey($row): ?string
     {
         try {
@@ -1827,6 +1876,11 @@ class PlanUgovaranjaController extends Controller
         $ganttMonthlyMetrics = $this->computeGanttMonthlyMetrics($planItems, $minDate, $maxDate);
         $ganttMonthlyWeekDetails = $this->computeGanttMonthlyWeekDetails($planItems, $minDate, $maxDate);
 
+        $ganttTimelineValuta = $planItems->pluck('valuta')->filter()->first()
+            ?? optional($ugovor)->valuta
+            ?? 'RSD';
+        $ganttIsEurTimeline = strtoupper((string) $ganttTimelineValuta) === 'EUR';
+
         // Isplaćeno kooperantima po mesecu: ulazne situacije u portalu.
         $ganttIsplacenoByMonth = [];
         try {
@@ -1840,10 +1894,11 @@ class PlanUgovaranjaController extends Controller
             // keep gantt rendering even if situacija schema differs
         }
 
-        // Naplaćeno investitoru: isključivo PSIT (konto 2040, investitor, OJ = zavodni broj).
+        // Naplaćeno investitoru: isključivo PSIT (konto 2040).
         $ganttNaplacenoByMonth = [];
         $ganttNaplacenoEurByMonth = [];
         $ganttNaplacenoRsdByMonth = [];
+        $ganttNaplacenoDisplayByMonth = [];
         $ganttNaplacenoTotalRsd = 0.0;
         $ganttNaplacenoTotalEur = 0.0;
         $ganttCashflowFrom = $minDate ? Carbon::parse($minDate)->startOfMonth() : null;
@@ -1854,11 +1909,37 @@ class PlanUgovaranjaController extends Controller
             $ganttNaplacenoByMonth = $naplacenoGrouped['din'];
             $ganttNaplacenoEurByMonth = $naplacenoGrouped['eur'];
             $ganttNaplacenoRsdByMonth = $naplacenoGrouped['rsd'];
-            $ganttNaplacenoTotalRsd = array_sum($ganttNaplacenoRsdByMonth);
-            $ganttNaplacenoTotalEur = array_sum($ganttNaplacenoEurByMonth);
         } catch (\Throwable $e) {
             Log::warning('Gantt PSIT naplaceno nije učitano: ' . $e->getMessage());
         }
+
+        foreach ($ganttMonthlyMetrics as $monthKey => $_mm) {
+            $psitEur = (float) ($ganttNaplacenoEurByMonth[$monthKey] ?? 0);
+            $psitRsd = (float) ($ganttNaplacenoRsdByMonth[$monthKey] ?? 0);
+            $psitDin = (float) ($ganttNaplacenoByMonth[$monthKey] ?? 0);
+
+            if ($ganttIsEurTimeline) {
+                if ($psitEur > 0) {
+                    $ganttNaplacenoDisplayByMonth[$monthKey] = $psitEur;
+                    $ganttNaplacenoTotalEur += $psitEur;
+                }
+                continue;
+            }
+
+            $rsdPart = $psitRsd > 0 ? $psitRsd : ($psitDin > 0 ? $psitDin : 0.0);
+            if ($rsdPart > 0) {
+                $ganttNaplacenoDisplayByMonth[$monthKey] = $rsdPart;
+                $ganttNaplacenoTotalRsd += $rsdPart;
+            }
+            if ($psitEur > 0) {
+                $ganttNaplacenoTotalEur += $psitEur;
+            }
+        }
+
+        // Projektovana vrednost za naplatu: vrednost_ugovora investitora raspoređena po mesecima.
+        $ganttProjektovanaNaplataByMonth = $this->computeGanttProjektovanaNaplataByMonth($ugovor, $minDate, $maxDate);
+        $ganttProjektovanaNaplataTotal = array_sum($ganttProjektovanaNaplataByMonth);
+        $ganttProjektovanaNaplataValuta = (string) ($ugovor?->valuta ?? $ganttTimelineValuta ?? 'RSD');
 
         // Plan avansa po mesecu: iz ugovora podizvođača (avans=true, avans_iznos)
         $ganttPlanAvansByMonth = [];
@@ -1960,9 +2041,7 @@ class PlanUgovaranjaController extends Controller
             })
             ->whereNotNull('valuta')
             ->value('valuta')
-            ?? $planItems->pluck('valuta')->filter()->first()
-            ?? optional($ugovor)->valuta
-            ?? 'RSD';
+            ?? $ganttTimelineValuta;
 
         return view('plan.ugovaranja.gantt-view', compact(
             'project',
@@ -1977,8 +2056,14 @@ class PlanUgovaranjaController extends Controller
             'ganttNaplacenoByMonth',
             'ganttNaplacenoEurByMonth',
             'ganttNaplacenoRsdByMonth',
+            'ganttNaplacenoDisplayByMonth',
             'ganttNaplacenoTotalRsd',
             'ganttNaplacenoTotalEur',
+            'ganttProjektovanaNaplataByMonth',
+            'ganttProjektovanaNaplataTotal',
+            'ganttProjektovanaNaplataValuta',
+            'ganttTimelineValuta',
+            'ganttIsEurTimeline',
             'ganttPlanAvansByMonth',
             'ganttTotalPuPlan',
             'ganttTotalPuByCurrency',
