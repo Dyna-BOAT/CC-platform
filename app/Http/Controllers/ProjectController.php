@@ -801,18 +801,7 @@ class ProjectController extends Controller
 
         $bucketMonthKey = sprintf('%04d-%02d', $year, $month);
         try {
-            $psitNapl = app(GanttCashflowPsitService::class)->naplacenoForMonth($project, $year, $month);
-            if ($psitNapl > 0) {
-                $naplaceno = $psitNapl;
-            } else {
-                $izlazne = SituacijaIzlazna::where('project_id', $project->id)->get(['datum', 'datum_izdavanja', 'datum_naplate', 'vrednost']);
-                foreach ($izlazne as $r) {
-                    $d = $r->datum_naplate ?? $r->datum_izdavanja ?? $r->datum;
-                    if (!$d) continue;
-                    $k = \Carbon\Carbon::parse($d)->format('Y-m');
-                    if ($k === $bucketMonthKey) $naplaceno += (float) ($r->vrednost ?? 0);
-                }
-            }
+            $naplaceno = app(GanttCashflowPsitService::class)->naplacenoForMonth($project, $year, $month);
         } catch (\Throwable $e) {}
 
         try {

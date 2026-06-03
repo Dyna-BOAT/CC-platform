@@ -687,14 +687,8 @@
                                             <div class="p-2 rounded border border-success border-opacity-25 bg-white">
                                                 <div class="fw-semibold text-success">2) Naplaćeno investitoru</div>
                                                 <div class="small text-muted">
-                                                    Izvor:
-                                                    @if(($ganttNaplacenoSource ?? null) === 'psit')
-                                                        PSIT knjiženja (konto 2040, investitor + OJ {{ $project->zavodni_broj ?? '—' }}).
-                                                    @elseif(($ganttNaplacenoSource ?? null) === 'portal')
-                                                        izlazne situacije/fakture u portalu.
-                                                    @else
-                                                        izlazne situacije/fakture i naplate od investitora (PSIT ili portal).
-                                                    @endif
+                                                    Izvor: PSIT knjiženja (konto 2040, investitor sa ugovora, OJ {{ $project->zavodni_broj ?? '—' }}).
+                                                    Ukupno = isti upit kao kolona Napl po mesecima.
                                                 </div>
                                                 @if($canSeeMoney)
                                                     <div class="mt-1">
@@ -827,7 +821,7 @@
                                             <span class="badge bg-success js-cashflow-info"
                                                   style="font-size: 9px; font-weight: 700; max-width: 100%; white-space: normal; line-height: 1.2; cursor:pointer;"
                                                   data-cf-title="Napl"
-                                                  data-cf-body="Napl (naplaćeno od investitora)\n\nŠta znači: zbir naplaćenih uplata investitora u ovom mesecu.\n\nKako se računa: PSIT stavke knjiženja na kontu 2040 (potražuje), u valuti DIN; EUR se preračunava kursom 118 dok ne uvedemo zvaničan kurs.\n\nKoji datum određuje mesec: datum_promene stavke naloga.\n\nFilter: investitor sa ugovora + OJ šifra = zavodni broj projekta.\n\nIzvor: PSIT (fk_nk_stavka_naloga_za_knjizenje). Ako PSIT nije dostupan, koristi se lista izlaznih situacija iz portala.">
+                                                  data-cf-body="Napl (naplaćeno od investitora)\n\nŠta znači: zbir naplaćenih uplata investitora u ovom mesecu.\n\nKako se računa: PSIT stavke knjiženja na kontu 2040 (potražuje); u prikazu po mesecu EUR se preračunava u DIN kursom 118.\n\nKoji datum određuje mesec: datum_promene stavke naloga.\n\nFilter: investitor sa ugovora + OJ šifra = zavodni broj projekta.\n\nIzvor: PSIT (fk_nk_stavka_naloga_za_knjizenje). Sekcija „2) Naplaćeno investitoru” prikazuje ukupno RSD + EUR iz istog upita.">
                                                 Napl <span class="ms-1" style="font-weight: 900; font-size: 10px; line-height: 1;">i</span>
                                                 @if($canSeeMoney)
                                                     {{ $naplaceno > 0 ? number_format($naplaceno, 0, ',', '.') : '—' }}

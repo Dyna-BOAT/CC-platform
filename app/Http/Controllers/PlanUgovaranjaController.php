@@ -1598,23 +1598,6 @@ class PlanUgovaranjaController extends Controller
     }
 
     /**
-     * Stub za SQL kontrolu (sledeća iteracija): ovde će se uvesti upit ka sqlsrv_finance
-     * (stvarno plaćeno/naplaćeno). Za sada vraća prazne nizove da UI i kontroler imaju stabilan interfejs.
-     *
-     * @return array{isplaceno_by_month: array<string, float>, naplaceno_by_month: array<string, float>}
-     */
-    private function computeCashflowFromSqlFinance(Project $project, ?Carbon $from = null, ?Carbon $to = null): array
-    {
-        $service = app(GanttCashflowPsitService::class);
-        $naplacenoByMonth = $service->naplacenoByMonth($project, $from, $to);
-
-        return [
-            'isplaceno_by_month' => [],
-            'naplaceno_by_month' => $naplacenoByMonth,
-        ];
-    }
-
-    /**
      * Prikaži linearni gantt prikaz za ceo projekat
      */
     public function ganttView(Project $project)
@@ -1844,10 +1827,8 @@ class PlanUgovaranjaController extends Controller
         $ganttMonthlyMetrics = $this->computeGanttMonthlyMetrics($planItems, $minDate, $maxDate);
         $ganttMonthlyWeekDetails = $this->computeGanttMonthlyWeekDetails($planItems, $minDate, $maxDate);
 
-        // Realizacija po mesecu (1. iteracija): iz ulaznih/izlaznih situacija po projektu.
+        // Isplaćeno kooperantima po mesecu: ulazne situacije u portalu.
         $ganttIsplacenoByMonth = [];
-        $ganttNaplacenoByMonth = [];
-
         try {
             $ulazne = SituacijaUlazna::where('project_id', $project->id)->get(['datum', 'datum_izdavanja', 'datum_naplate', 'vrednost', 'valuta']);
             foreach ($ulazne as $u) {
@@ -1859,73 +1840,20 @@ class PlanUgovaranjaController extends Controller
             // keep gantt rendering even if situacija schema differs
         }
 
-        try {
-            $izlazne = SituacijaIzlazna::where('project_id', $project->id)->get(['datum', 'datum_izdavanja', 'datum_naplate', 'vrednost', 'valuta']);
-            foreach ($izlazne as $i) {
-                $k = $this->cashflowBucketMonthKey($i);
-                if (!$k) continue;
-                $ganttNaplacenoByMonth[$k] = ($ganttNaplacenoByMonth[$k] ?? 0) + (float) ($i->vrednost ?? 0);
-            }
-        } catch (\Throwable $e) {
-            // ignore
-        }
-
-        // PSIT (konto 2040, OJ = zavodni broj, investitor sa ugovora) — zamenjuje portal izlazne situacije kad ima podatke.
-        try {
-            $sqlCashflow = $this->computeCashflowFromSqlFinance(
-                $project,
-                $minDate ? Carbon::parse($minDate)->startOfMonth() : null,
-                $maxDate ? Carbon::parse($maxDate)->endOfMonth() : null
-            );
-            $psitNaplaceno = $sqlCashflow['naplaceno_by_month'] ?? [];
-            if ($psitNaplaceno !== []) {
-                $ganttNaplacenoByMonth = $psitNaplaceno;
-            }
-        } catch (\Throwable $e) {
-            Log::warning('Gantt PSIT naplaceno nije učitano: ' . $e->getMessage());
-        }
-
+        // Naplaćeno investitoru: isključivo PSIT (konto 2040, investitor, OJ = zavodni broj).
+        $ganttNaplacenoByMonth = [];
         $ganttNaplacenoTotalRsd = 0.0;
         $ganttNaplacenoTotalEur = 0.0;
-        $ganttNaplacenoSource = null;
         $ganttCashflowFrom = $minDate ? Carbon::parse($minDate)->startOfMonth() : null;
         $ganttCashflowTo = $maxDate ? Carbon::parse($maxDate)->endOfMonth() : null;
         try {
-            $psitTotals = app(GanttCashflowPsitService::class)->naplacenoTotalsByCurrency(
-                $project,
-                $ganttCashflowFrom,
-                $ganttCashflowTo
-            );
+            $psitService = app(GanttCashflowPsitService::class);
+            $ganttNaplacenoByMonth = $psitService->naplacenoByMonth($project, $ganttCashflowFrom, $ganttCashflowTo);
+            $psitTotals = $psitService->naplacenoTotalsByCurrency($project, $ganttCashflowFrom, $ganttCashflowTo);
             $ganttNaplacenoTotalRsd = (float) ($psitTotals['RSD'] ?? 0);
             $ganttNaplacenoTotalEur = (float) ($psitTotals['EUR'] ?? 0);
-            if ($ganttNaplacenoTotalRsd > 0 || $ganttNaplacenoTotalEur > 0) {
-                $ganttNaplacenoSource = 'psit';
-            }
         } catch (\Throwable $e) {
-            Log::warning('Gantt PSIT naplaceno totali nisu učitani: ' . $e->getMessage());
-        }
-
-        if ($ganttNaplacenoSource === null) {
-            try {
-                $izlazneTotals = SituacijaIzlazna::where('project_id', $project->id)->get(['vrednost', 'valuta']);
-                foreach ($izlazneTotals as $row) {
-                    $v = (float) ($row->vrednost ?? 0);
-                    if ($v <= 0) {
-                        continue;
-                    }
-                    $cur = strtoupper(trim((string) ($row->valuta ?: 'RSD')));
-                    if ($cur === 'EUR') {
-                        $ganttNaplacenoTotalEur += $v;
-                    } else {
-                        $ganttNaplacenoTotalRsd += $v;
-                    }
-                }
-                if ($ganttNaplacenoTotalRsd > 0 || $ganttNaplacenoTotalEur > 0) {
-                    $ganttNaplacenoSource = 'portal';
-                }
-            } catch (\Throwable $e) {
-                // ignore
-            }
+            Log::warning('Gantt PSIT naplaceno nije učitano: ' . $e->getMessage());
         }
 
         // Plan avansa po mesecu: iz ugovora podizvođača (avans=true, avans_iznos)
@@ -2045,7 +1973,6 @@ class PlanUgovaranjaController extends Controller
             'ganttNaplacenoByMonth',
             'ganttNaplacenoTotalRsd',
             'ganttNaplacenoTotalEur',
-            'ganttNaplacenoSource',
             'ganttPlanAvansByMonth',
             'ganttTotalPuPlan',
             'ganttTotalPuByCurrency',
