@@ -13,6 +13,7 @@ use App\Models\Tender;
 use App\Models\UgovorPodizvodjac;
 use App\Models\SituacijaUlazna;
 use App\Models\SituacijaIzlazna;
+use App\Services\Finance\GanttCashflowPsitService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -1602,11 +1603,14 @@ class PlanUgovaranjaController extends Controller
      *
      * @return array{isplaceno_by_month: array<string, float>, naplaceno_by_month: array<string, float>}
      */
-    private function computeCashflowFromSqlFinance(Project $project): array
+    private function computeCashflowFromSqlFinance(Project $project, ?Carbon $from = null, ?Carbon $to = null): array
     {
+        $service = app(GanttCashflowPsitService::class);
+        $naplacenoByMonth = $service->naplacenoByMonth($project, $from, $to);
+
         return [
             'isplaceno_by_month' => [],
-            'naplaceno_by_month' => [],
+            'naplaceno_by_month' => $naplacenoByMonth,
         ];
     }
 
@@ -1864,6 +1868,21 @@ class PlanUgovaranjaController extends Controller
             }
         } catch (\Throwable $e) {
             // ignore
+        }
+
+        // PSIT (konto 2040, OJ = zavodni broj, investitor sa ugovora) — zamenjuje portal izlazne situacije kad ima podatke.
+        try {
+            $sqlCashflow = $this->computeCashflowFromSqlFinance(
+                $project,
+                $minDate ? Carbon::parse($minDate)->startOfMonth() : null,
+                $maxDate ? Carbon::parse($maxDate)->endOfMonth() : null
+            );
+            $psitNaplaceno = $sqlCashflow['naplaceno_by_month'] ?? [];
+            if ($psitNaplaceno !== []) {
+                $ganttNaplacenoByMonth = $psitNaplaceno;
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Gantt PSIT naplaceno nije učitano: ' . $e->getMessage());
         }
 
         // Plan avansa po mesecu: iz ugovora podizvođača (avans=true, avans_iznos)

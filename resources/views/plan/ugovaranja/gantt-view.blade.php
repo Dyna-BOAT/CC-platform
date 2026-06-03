@@ -799,7 +799,7 @@
                                             <span class="badge bg-success js-cashflow-info"
                                                   style="font-size: 9px; font-weight: 700; max-width: 100%; white-space: normal; line-height: 1.2; cursor:pointer;"
                                                   data-cf-title="Napl"
-                                                  data-cf-body="Napl (naplaćeno od investitora)\n\nŠta znači: zbir naplaćenih izlaznih situacija/faktura u ovom mesecu (1. iteracija).\n\nKako se računa: sabira se vrednost iz svih izlaznih situacija za projekat, grupisano po mesecu.\n\nKoji datum određuje mesec: datum_naplate (ako postoji), inače datum_izdavanja, inače datum.\n\nIzvor: lista izlaznih situacija (situacija_izlazna).">
+                                                  data-cf-body="Napl (naplaćeno od investitora)\n\nŠta znači: zbir naplaćenih uplata investitora u ovom mesecu.\n\nKako se računa: PSIT stavke knjiženja na kontu 2040 (potražuje), u valuti DIN; EUR se preračunava kursom 118 dok ne uvedemo zvaničan kurs.\n\nKoji datum određuje mesec: datum_promene stavke naloga.\n\nFilter: investitor sa ugovora + OJ šifra = zavodni broj projekta.\n\nIzvor: PSIT (fk_nk_stavka_naloga_za_knjizenje). Ako PSIT nije dostupan, koristi se lista izlaznih situacija iz portala.">
                                                 Napl <span class="ms-1" style="font-weight: 900; font-size: 10px; line-height: 1;">i</span>
                                                 @if($canSeeMoney)
                                                     {{ $naplaceno > 0 ? number_format($naplaceno, 0, ',', '.') : '—' }}
