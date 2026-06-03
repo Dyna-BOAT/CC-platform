@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Document;
 
 use App\Http\Adapter\ProjectStorage;
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Concerns\AuthorizesProjectFolderAccess;
 use App\Http\Controllers\GoogleAuthController;
 use App\Http\Controllers\ProjectController;
 use App\Models\Project;
@@ -20,6 +21,7 @@ use Illuminate\Support\Str;
 
 class CreateFolderController extends Controller
 {
+    use AuthorizesProjectFolderAccess;
 
     public function createFolder(Request $request)
     {
@@ -47,6 +49,8 @@ class CreateFolderController extends Controller
         if (!$project) {
             return back()->with('error', 'Projekat nije pronađen.');
         }
+
+        $this->authorizeProjectFolderAccess($project, $currentPath);
         
         try {
             $disk = (new ProjectStorage())->getDiskForProject($project);
@@ -92,12 +96,12 @@ class CreateFolderController extends Controller
         if (!$project) {
             return back()->with('error', 'Projekat nije pronađen.');
         }
+
+        $fullPath = $currentPath ? trim($currentPath . '/' . $folderName, '/') : $folderName;
+        $this->authorizeProjectFolderAccess($project, $fullPath);
         
         try {
             $disk = (new ProjectStorage())->getDiskForProject($project);
-
-            // Kreiraj punu putanju do foldera koji se briše
-            $fullPath = $currentPath ? $currentPath . '/' . $folderName : $folderName;
 
             // Obriši folder
             $disk->deleteDirectory($fullPath);
@@ -146,8 +150,10 @@ class CreateFolderController extends Controller
         $project = Project::find($request->project_id);
         if (! $project) return back()->with('error', 'Projekat nije pronađen.');
 
+        $oldPath = $currentPath ? trim($currentPath . '/' . $folderName, '/') : $folderName;
+        $this->authorizeProjectFolderAccess($project, $oldPath);
+
         try {
-            $oldPath = $currentPath ? trim($currentPath . '/' . $folderName, '/') : $folderName;
             $newPath = $currentPath ? trim($currentPath . '/' . $newName, '/') : $newName;
 
             // Find structure folder mapping if exists (do NOT hard-fail if missing)

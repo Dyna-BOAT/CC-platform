@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use App\Models\Project;
 use App\Models\File as FileModel;
+use App\Support\ProjectFolderAccess;
 
 class DriveFileController extends Controller
 {
@@ -14,10 +15,8 @@ class DriveFileController extends Controller
             'new_name' => 'required|string|max:255',
         ]);
 
-        $user = auth()->user();
-        if (! $user || ! $user->hasRole(['superadmin', 'admin'])) {
-            abort(403);
-        }
+        $folderPath = trim((string) $request->input('current_path_folder', ''), '/');
+        ProjectFolderAccess::authorize(auth()->user(), $project, $folderPath);
 
         $newName = trim($request->input('new_name'));
         if ($newName === '') {

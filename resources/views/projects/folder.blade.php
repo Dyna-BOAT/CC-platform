@@ -2,6 +2,9 @@
 @include('layouts.navigation')
 
 @section('content')
+@php
+    $canManageDocumentation = $canManageDocumentation ?? \App\Support\ProjectFolderAccess::canAccess(auth()->user(), $project, $path ?? '');
+@endphp
 <div class="container">
     <div class="col-md-12 mb-3" style="overflow:hidden">
         <button type="button" class="btn btn-sm btn-warning btn-outline-dark col-md-6" style="float:left" data-bs-toggle="modal"
@@ -95,7 +98,7 @@
                     </td>
 
                     <td class="text-end">
-                        @if(auth()->user()->hasRole(['superadmin', 'admin', 'Menadžer gradilišne dokumentacije']))
+                        @if(!empty($folder['can_manage']))
                         <form method="POST" action="{{ route('delete.folder') }}" class="d-inline">
                                 @csrf
                                 <input type="hidden" name="folder_name" value="{{ $folder['name'] }}">
@@ -110,7 +113,7 @@
                             </form>
                         @endif
 
-                        @if(auth()->user()->hasRole(['superadmin', 'admin', 'Menadžer gradilišne dokumentacije', 'Koordinator projekta', '']))
+                        @if(!empty($folder['can_manage']))
                         <!-- Rename folder -->
                         <!-- <button type="button" class="btn btn-sm btn-outline-secondary ms-2" data-bs-toggle="modal" data-bs-target="#renameFolderModal-{{ $folder['name'] }}" title="Preimenuj folder"> -->
                             <button type="button" class="btn btn-sm btn-outline-secondary ms-2" data-bs-toggle="modal" data-bs-target="#renameFolderModal-{{ $folderSafeId }}" title="Preimenuj folder">
@@ -190,7 +193,7 @@
                             ⬇️
                         </a>
                         @endif
-                        @if(auth()->user()->hasRole(['superadmin', 'admin', 'Menadžer gradilišne dokumentacije', 'Koordinator projekta', 'Pravnik']) && $docId)
+                        @if(!empty($canManageDocumentation) && $docId)
                         @php
                             $renameRoute = route('projects.drive.rename', ['project' => $project->id, 'file' => $docId]);
                         @endphp
@@ -223,7 +226,7 @@
                             </div>
                         </div>
                         @endif
-                        @if(auth()->user()->hasRole(['superadmin', 'admin', 'Menadžer gradilišne dokumentacije']))
+                        @if(!empty($canManageDocumentation))
                         <form method="POST" action="{{ route('delete.file') }}" class="ms-2">
                             @csrf
                             <input type="hidden" name="file_id" value="{{ $docId ?? '' }}">
@@ -453,11 +456,11 @@
                         // Ukloni stare dokumente, prikaži nove sa opcijom brisanja za admin
                         const container = document.querySelector('#documents-container');
                         if (!container) return;
-                        const isAdmin = {{ auth()->user()->hasRole(['superadmin','admin']) ? 'true' : 'false' }};
+                        const canManage = {{ !empty($canManageDocumentation) ? 'true' : 'false' }};
                         container.innerHTML = data.documents.map(d => {
                             const fileId = d.id || d.file_id || d.path || '';
                             let html = `<a href="${d.link}" target="_blank">${d.name}</a>`;
-                            if (isAdmin && fileId) {
+                            if (canManage && fileId) {
                                 html += ` <button type="button" class="btn btn-sm btn-outline-danger ms-2" onclick="deleteDocument('${fileId}')">✖</button>`;
                             }
                             return `<div class=\"mb-1\">${html}</div>`;

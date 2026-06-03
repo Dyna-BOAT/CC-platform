@@ -6,6 +6,7 @@ use Google\Service\Drive as GoogleServiceDrive;
 
 use App\Http\Adapter\ProjectStorage;
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Concerns\AuthorizesProjectFolderAccess;
 use App\Models\File;
 use App\Models\PonudaDokument;
 use App\Models\PlanUgovaranjaFile;
@@ -21,10 +22,18 @@ use Illuminate\Support\Str;
 
 class DeleteFileController extends Controller
 {
+    use AuthorizesProjectFolderAccess;
+
     public function deleteFile(Request $request)
     {
         $project = Project::find($request->project_id);
+        if (! $project) {
+            abort(404, 'Projekat nije pronađen.');
+        }
+
         $currentPath = urldecode(Str::after($request->current_path, 'folder/')) ?: '';
+        $currentPath = trim($currentPath, '/');
+        $this->authorizeProjectFolderAccess($project, $currentPath);
 
         $client = new \Google\Client();
         $client->setClientId($project->google_client_id);

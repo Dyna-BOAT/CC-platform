@@ -1187,6 +1187,7 @@ class ProjectController extends Controller
             'data' => $data,
             'folders' => $foldersOut,
             'documents' => $documentsOut,
+            'canManageDocumentation' => $this->userCanAccessFolder(Auth::user(), $currentPath, $project),
         ]);
     }
 
@@ -1263,12 +1264,23 @@ class ProjectController extends Controller
         //
     }
 
+    public function userCanAccessFolder($user, string $folderPath, ?Project $project = null): bool
+    {
+        return $this->canAccessFolder($user, $folderPath, $project);
+    }
+
     /** Filtriranje po korisniku mora biti van keša (keš je po projektu, ne po ulozi). */
     private function filterFolderListingForUser(array $data, Project $project): array
     {
         $user = Auth::user();
         $data['folders'] = collect($data['folders'] ?? [])
             ->filter(fn ($folder) => $this->canAccessFolder($user, $folder['path'] ?? $folder['name'], $project))
+            ->map(function ($folder) use ($user, $project) {
+                $path = $folder['path'] ?? $folder['name'] ?? '';
+                $folder['can_manage'] = $this->canAccessFolder($user, $path, $project);
+
+                return $folder;
+            })
             ->values()
             ->toArray();
 
