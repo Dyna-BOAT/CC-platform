@@ -47,22 +47,31 @@
                     @endforeach
                 </select>
             </div>
-                <div class="col-md-2 position-relative">
-            {{-- Kooperant --}}
+            <div class="col-md-3 position-relative">
                 <label class="form-label mb-1"><small>Kooperant</small></label>
-                <input id="kooperantSearch" type="text" class="form-control" placeholder="Pretraga kooperanta" autocomplete="off">
-                <input id="filterKooperantId" type="hidden" name="kooperant_id">
+                <input id="kooperantSearch" type="text" class="form-control" placeholder="Pretraga kooperanta" autocomplete="off"
+                       value="{{ $filterKooperantNaziv ?? '' }}">
+                <input id="filterKooperantId" type="hidden" name="kooperant_id" value="{{ $filterKooperantId ?? '' }}">
                 <div id="kooperantSuggestions" class="list-group position-absolute" style="z-index:99; width:100%; max-height:240px; overflow:auto; display:none"></div>
             </div>
+            <div class="col-md-4">
+                <label class="form-label mb-1"><small>Ugovor / aneks</small></label>
+                <select name="ugovor_ref" id="filterUgovorRef" class="form-control" disabled>
+                    <option value="">— Prvo izaberite kooperanta —</option>
+                </select>
+            </div>
             <div class="col-md-2">
+                <label class="form-label mb-1"><small>Datum</small></label>
                 <input type="date" name="datum" value="{{ request('datum') }}" class="form-control">
             </div>
-            <div class="col-md-2 d-flex gap-2">
+            <div class="col-md-3 d-flex gap-2 align-items-end">
                 <button class="btn btn-primary btn-sm w-100">Filtriraj</button>
                 <a href="{{ route('lista-faktura-ulazna', $project) }}" class="btn btn-outline-secondary btn-sm w-100">Očisti filtere</a>
             </div>
         </div>
     </form>
+
+    @include('situacija.ulazna.partials.evidentirani-racuni')
 
     {{-- ================== UNOS SITUACIJE ================== --}}
     <div class="card card-body mb-5">
@@ -139,19 +148,11 @@
                 </div>
 
                 <div class="col-md-4">
-                    <label class="form-label mb-1"><small>Ugovor (podizvođač) — opcionalno</small></label>
-                    <select name="ugovor_podizvodjac_id" id="ugovorPodizvodjacSelect" class="form-control">
-                        <option value="">(nije izabrano)</option>
-                        @foreach(($ugovoriPodizvodjaci ?? []) as $u)
-                            <option value="{{ $u->id }}" data-partner-id="{{ (int) ($u->poslovni_partner_id ?? 0) }}">
-                                Ugovor #{{ $u->id }} — {{ number_format((float)($u->vrednost ?? 0), 2, ',', '.') }} {{ $u->valuta ?? '—' }}
-                                @if($u->pocetak || $u->kraj)
-                                    ({{ $u->pocetak?->format('d.m.Y') ?? '—' }}–{{ $u->kraj?->format('d.m.Y') ?? '—' }})
-                                @endif
-                            </option>
-                        @endforeach
+                    <label class="form-label mb-1"><small>Ugovor / aneks</small></label>
+                    <select name="ugovor_ref" id="formUgovorRef" class="form-control" disabled>
+                        <option value="">— Prvo izaberite kooperanta —</option>
                     </select>
-                    <div class="form-text">Ako kooperant ima više ugovora/aneksa, izaberi tačan ugovor.</div>
+                    <div class="form-text">Ugovor i aneksi (dokumenti) za tog kooperanta na projektu.</div>
                 </div>
 
                 {{-- Dinamički dropdown za Grupa/Vrsta/Pozicija --}}
@@ -196,7 +197,15 @@
         </form>
     </div>
 
-    @include('situacija.ulazna.partials.pregled-isplata', ['pregledIsplata' => $pregledIsplata ?? ['rows' => [], 'bez_ugovora' => []]])
+    @if(!empty($filterUgovorRef))
+        @include('situacija.ulazna.partials.pregled-isplata', ['pregledIsplata' => $pregledIsplata ?? ['rows' => [], 'bez_ugovora' => []]])
+    @elseif(!empty($filterKooperantId))
+        <div class="alert alert-info mb-4">
+            Izaberite <strong>ugovor ili aneks</strong> u filteru da vidite pregled isplata (avans, privremene, konačna) i listu faktura samo za taj ugovor.
+        </div>
+    @else
+        @include('situacija.ulazna.partials.pregled-isplata', ['pregledIsplata' => $pregledIsplata ?? ['rows' => [], 'bez_ugovora' => []]])
+    @endif
 
     {{-- ================== LISTA SITUACIJA ================== --}}
     <h5 class="mb-3">Lista faktura</h5>
@@ -240,6 +249,9 @@
                         <a href="{{ route('plan.podugovaranja.index', $project->id) }}#edit-ugovor-{{ $s->ugovor_podizvodjac_id }}" class="text-decoration-none">
                             #{{ $s->ugovor_podizvodjac_id }}
                         </a>
+                        @if($s->anexUgovorPodizvodjac)
+                            <br><small class="text-muted">Aneks #{{ $s->anexUgovorPodizvodjac->id }}</small>
+                        @endif
                     @else
                         <span class="text-warning small">nije vezano</span>
                     @endif
@@ -277,12 +289,16 @@
  @push('scripts')
 
  <script>
+window.__ulaznaUgovorOpcije = @json($ugovorOpcije ?? ['by_partner' => [], 'situacije_by_ref' => []]);
+window.__ulaznaFilterUgovorRef = @json($filterUgovorRef ?? null);
+
 document.addEventListener('DOMContentLoaded', function() {
     const kooperantSearch = document.getElementById('kooperantSearch');
     const kooperantFilterIdInput = document.getElementById('filterKooperantId');
     const kooperantNameInput = document.getElementById('kooperantName');
     const kooperantIdFormInput = document.getElementById('kooperantIdForm');
-    const ugovorPodSelect = document.getElementById('ugovorPodizvodjacSelect');
+    const filterUgovorRefSelect = document.getElementById('filterUgovorRef');
+    const formUgovorRefSelect = document.getElementById('formUgovorRef');
     const kooperantIdLegacy = document.getElementById('kooperantId');
     const suggestionsBox = document.getElementById('kooperantSuggestions');
     const grupaSelect = document.getElementById('grupaRadovaSelect');
@@ -295,6 +311,97 @@ document.addEventListener('DOMContentLoaded', function() {
     const btnPsitLookup = document.getElementById('btnPsitLookup');
     const psitLookupStatus = document.getElementById('psitLookupStatus');
     const psitInvoiceSelect = document.getElementById('psitInvoiceSelect');
+
+    function fillUgovorSelect(selectEl, partnerId, selectedRef) {
+        if (!selectEl) return;
+        const byPartner = window.__ulaznaUgovorOpcije?.by_partner || {};
+        const opts = byPartner[String(partnerId)] || [];
+        selectEl.innerHTML = '';
+        const empty = document.createElement('option');
+        empty.value = '';
+        empty.textContent = partnerId
+            ? (opts.length ? '— Izaberite ugovor ili aneks —' : '— Nema ugovora za kooperanta —')
+            : '— Prvo izaberite kooperanta —';
+        selectEl.appendChild(empty);
+        opts.forEach(function (o) {
+            const opt = document.createElement('option');
+            opt.value = o.ref;
+            opt.textContent = o.label;
+            selectEl.appendChild(opt);
+        });
+        selectEl.disabled = !partnerId || opts.length === 0;
+        if (selectedRef) {
+            selectEl.value = selectedRef;
+        }
+    }
+
+    function populateUgovorSelects(partnerId, selectedRef) {
+        const ref = selectedRef || window.__ulaznaFilterUgovorRef || '';
+        fillUgovorSelect(filterUgovorRefSelect, partnerId, ref);
+        fillUgovorSelect(formUgovorRefSelect, partnerId, ref);
+        renderEvidentiraniRacuni(ref || filterUgovorRefSelect?.value || formUgovorRefSelect?.value || '');
+    }
+
+    function renderEvidentiraniRacuni(ref) {
+        const card = document.getElementById('evidentiraniRacuniCard');
+        const subtitle = document.getElementById('evidentiraniRacuniSubtitle');
+        const emptyBox = document.getElementById('evidentiraniRacuniEmpty');
+        const tableWrap = document.getElementById('evidentiraniRacuniTableWrap');
+        const tbody = document.getElementById('evidentiraniRacuniTbody');
+        if (!card || !tbody) return;
+
+        if (!ref) {
+            card.style.display = 'none';
+            return;
+        }
+
+        const byRef = window.__ulaznaUgovorOpcije?.situacije_by_ref || {};
+        const items = byRef[ref] || [];
+        const partnerId = kooperantFilterIdInput?.value || kooperantIdFormInput?.value || '';
+        const opts = (window.__ulaznaUgovorOpcije?.by_partner || {})[String(partnerId)] || [];
+        const label = (opts.find(function (o) { return o.ref === ref; }) || {}).label || ref;
+
+        card.style.display = 'block';
+        if (subtitle) subtitle.textContent = label;
+
+        tbody.innerHTML = '';
+        if (!items.length) {
+            emptyBox.style.display = 'block';
+            tableWrap.style.display = 'none';
+            return;
+        }
+        emptyBox.style.display = 'none';
+        tableWrap.style.display = 'block';
+        items.forEach(function (it, idx) {
+            const tr = document.createElement('tr');
+            tr.innerHTML =
+                '<td>' + (idx + 1) + '</td>' +
+                '<td>' + (it.tip_label || '—') + '</td>' +
+                '<td>' + (it.bar || '—') + '</td>' +
+                '<td>' + (it.naziv || '—') + '</td>' +
+                '<td>' + (it.datum || '—') + '</td>' +
+                '<td class="text-end">' + Number(it.vrednost || 0).toLocaleString('sr-RS', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + (it.valuta || 'RSD') + '</td>';
+            tbody.appendChild(tr);
+        });
+    }
+
+    filterUgovorRefSelect?.addEventListener('change', function () {
+        const ref = filterUgovorRefSelect.value || '';
+        if (formUgovorRefSelect) formUgovorRefSelect.value = ref;
+        renderEvidentiraniRacuni(ref);
+        if (ref && kooperantFilterIdInput?.value) {
+            filterUgovorRefSelect.closest('form')?.submit();
+        }
+    });
+
+    formUgovorRefSelect?.addEventListener('change', function () {
+        renderEvidentiraniRacuni(formUgovorRefSelect.value || '');
+    });
+
+    const initPartnerId = (kooperantFilterIdInput?.value || kooperantIdFormInput?.value || '').trim();
+    if (initPartnerId) {
+        populateUgovorSelects(initPartnerId, window.__ulaznaFilterUgovorRef || '');
+    }
 
     function hidePsitInvoiceSelect() {
         if (!psitInvoiceSelect) return;
@@ -423,14 +530,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 kooperantIdFormInput.value = d.kooperant_id;
                 if (kooperantSearch) kooperantSearch.value = d.kooperant_naziv || '';
                 if (kooperantFilterIdInput) kooperantFilterIdInput.value = d.kooperant_id;
-                if (ugovorPodSelect) {
-                    Array.from(ugovorPodSelect.options).forEach((o, idx) => {
-                        if (idx === 0) return;
-                        const pid = parseInt(o.getAttribute('data-partner-id') || '0', 10);
-                        o.hidden = pid !== parseInt(d.kooperant_id, 10);
-                    });
-                    ugovorPodSelect.value = '';
-                }
+                populateUgovorSelects(d.kooperant_id, '');
                 fetchCategories(d.kooperant_id);
             } else if (d.kooperant_naziv && kooperantNameInput) {
                 kooperantNameInput.value = d.kooperant_naziv;
@@ -560,14 +660,7 @@ document.addEventListener('DOMContentLoaded', function() {
                             if (kooperantIdFormInput) kooperantIdFormInput.value = id;
                             // also set legacy element if present for other scripts
                             if (kooperantIdLegacy) kooperantIdLegacy.value = id;
-                            if (ugovorPodSelect) {
-                                Array.from(ugovorPodSelect.options).forEach((o, idx) => {
-                                    if (idx === 0) return;
-                                    const pid = parseInt(o.getAttribute('data-partner-id') || '0', 10);
-                                    o.hidden = pid !== parseInt(id, 10);
-                                });
-                                ugovorPodSelect.value = '';
-                            }
+                            populateUgovorSelects(id, '');
                             suggestionsBox.style.display = 'none';
                             suggestionsBox.innerHTML = '';
                             // fetch categories for selected kooperant
@@ -630,14 +723,7 @@ document.addEventListener('DOMContentLoaded', function() {
                                 if (kooperantFilterIdInput) kooperantFilterIdInput.value = id;
                                 if (kooperantSearch) kooperantSearch.value = name;
                                 if (kooperantIdLegacy) kooperantIdLegacy.value = id;
-                                if (ugovorPodSelect) {
-                                    Array.from(ugovorPodSelect.options).forEach((o, idx) => {
-                                        if (idx === 0) return;
-                                        const pid = parseInt(o.getAttribute('data-partner-id') || '0', 10);
-                                        o.hidden = pid !== parseInt(id, 10);
-                                    });
-                                    ugovorPodSelect.value = '';
-                                }
+                                populateUgovorSelects(id, '');
                                 kooperantFormSuggestions.style.display = 'none';
                                 kooperantFormSuggestions.innerHTML = '';
                                 fetchCategories(id);

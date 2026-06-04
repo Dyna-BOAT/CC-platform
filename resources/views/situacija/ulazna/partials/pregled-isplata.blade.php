@@ -33,7 +33,11 @@
                     @foreach($rows as $row)
                     <tr>
                         <td class="text-nowrap">
-                            <strong>#{{ $row['ugovor_id'] }}</strong><br>
+                            <strong>#{{ $row['ugovor_id'] }}</strong>
+                            @if(!empty($row['anex_label']))
+                                <br><span class="badge bg-info text-dark">{{ $row['anex_label'] }}</span>
+                            @endif
+                            <br>
                             <small class="text-muted">
                                 {{ number_format($row['ugovor_vrednost'], 2, ',', '.') }} {{ $row['ugovor_valuta'] }}<br>
                                 {{ $row['ugovor_period'] }}

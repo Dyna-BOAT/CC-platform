@@ -5,7 +5,9 @@ namespace App\Services\Finance;
 use App\Models\Project;
 use App\Models\SituacijaUlazna;
 use App\Models\UgovorPodizvodjac;
+use App\Support\UlaznaFakturaUgovorRef;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Schema;
 
 class UlaznaFakturaUgovorPregledBuilder
 {
@@ -17,8 +19,10 @@ class UlaznaFakturaUgovorPregledBuilder
      *   bez_ugovora: array<int, array<string, mixed>>
      * }
      */
-    public function build(Project $project, ?int $filterKooperantId = null): array
+    public function build(Project $project, ?int $filterKooperantId = null, ?string $filterUgovorRef = null): array
     {
+        $parsedRef = UlaznaFakturaUgovorRef::parse($filterUgovorRef);
+
         $ugovoriQuery = UgovorPodizvodjac::query()
             ->whereHas('planUgovaranja', function ($q) use ($project) {
                 $q->where('project_id', $project->id);
@@ -37,6 +41,19 @@ class UlaznaFakturaUgovorPregledBuilder
             $ugovoriQuery->where('poslovni_partner_id', $filterKooperantId);
         }
 
+        if ($parsedRef !== null) {
+            if ($parsedRef['type'] === 'u') {
+                $ugovoriQuery->where('id', $parsedRef['id']);
+            } else {
+                $anex = \App\Models\AnexUgovorPodizvodjac::find($parsedRef['id']);
+                if ($anex?->ugovor_podizvodjac_id) {
+                    $ugovoriQuery->where('id', $anex->ugovor_podizvodjac_id);
+                } else {
+                    $ugovoriQuery->whereRaw('1 = 0');
+                }
+            }
+        }
+
         $ugovori = $ugovoriQuery->get();
 
         $situacijeQuery = SituacijaUlazna::query()
@@ -48,14 +65,37 @@ class UlaznaFakturaUgovorPregledBuilder
             $situacijeQuery->where('kooperant_id', $filterKooperantId);
         }
 
+        if ($parsedRef !== null) {
+            if ($parsedRef['type'] === 'a') {
+                $situacijeQuery->where('anex_ugovor_podizvodjac_id', $parsedRef['id']);
+            } else {
+                $situacijeQuery->where('ugovor_podizvodjac_id', $parsedRef['id'])
+                    ->whereNull('anex_ugovor_podizvodjac_id');
+            }
+        }
+
         $situacije = $situacijeQuery->with(['kooperant:id,naziv'])->get();
 
-        $byUgovor = $situacije->whereNotNull('ugovor_podizvodjac_id')->groupBy('ugovor_podizvodjac_id');
         $bezUgovora = $situacije->whereNull('ugovor_podizvodjac_id');
 
         $rows = [];
         foreach ($ugovori as $ugovor) {
-            $rows[] = $this->buildUgovorRow($ugovor, $byUgovor->get($ugovor->id, collect()));
+            $hasAnexCol = Schema::hasColumn('situacija_ulazna', 'anex_ugovor_podizvodjac_id');
+            if ($parsedRef !== null && $parsedRef['type'] === 'a' && $hasAnexCol) {
+                $anexSits = $situacije->filter(
+                    fn (SituacijaUlazna $s) => (int) ($s->anex_ugovor_podizvodjac_id ?? 0) === $parsedRef['id']
+                );
+                $rows[] = $this->buildUgovorRow($ugovor, $anexSits, $parsedRef['id']);
+            } else {
+                $ugovorSits = $situacije->filter(function (SituacijaUlazna $s) use ($ugovor, $hasAnexCol) {
+                    if ((int) ($s->ugovor_podizvodjac_id ?? 0) !== (int) $ugovor->id) {
+                        return false;
+                    }
+
+                    return !$hasAnexCol || empty($s->anex_ugovor_podizvodjac_id);
+                });
+                $rows[] = $this->buildUgovorRow($ugovor, $ugovorSits, null);
+            }
         }
 
         $bezUgovoraGrouped = $this->buildBezUgovoraGroups($bezUgovora);
@@ -70,7 +110,7 @@ class UlaznaFakturaUgovorPregledBuilder
      * @param  Collection<int, SituacijaUlazna>  $situacije
      * @return array<string, mixed>
      */
-    private function buildUgovorRow(UgovorPodizvodjac $ugovor, Collection $situacije): array
+    private function buildUgovorRow(UgovorPodizvodjac $ugovor, Collection $situacije, ?int $filterAnexId = null): array
     {
         $avansSituacije = $situacije->filter(fn (SituacijaUlazna $s) => $this->normalizeTip($s->tip) === 'avans')->values();
         $privremene = $situacije->filter(fn (SituacijaUlazna $s) => $this->normalizeTip($s->tip) === 'privremena')->values();
@@ -85,8 +125,16 @@ class UlaznaFakturaUgovorPregledBuilder
         $grupa = $plan?->grupaRadova?->naziv ?? '—';
         $pozicija = $plan?->pozicijaRadova?->naziv ?? '';
 
+        $anexLabel = null;
+        if ($filterAnexId) {
+            $anex = $ugovor->anexi?->firstWhere('id', $filterAnexId);
+            $anexLabel = $anex ? ('Aneks #' . $anex->id . ' — ' . ($anex->original_name ?: 'dokument')) : ('Aneks #' . $filterAnexId);
+        }
+
         return [
             'ugovor_id' => $ugovor->id,
+            'anex_id' => $filterAnexId,
+            'anex_label' => $anexLabel,
             'partner_naziv' => $ugovor->partner?->naziv ?? ($plan?->kooperant ?? '—'),
             'partner_id' => (int) ($ugovor->poslovni_partner_id ?? 0),
             'stavka_label' => trim($grupa . ($pozicija !== '' ? ' — ' . $pozicija : '')),

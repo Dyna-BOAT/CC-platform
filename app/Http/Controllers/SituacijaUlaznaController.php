@@ -12,7 +12,10 @@ use App\Models\PoslovniPartner;
 use App\Models\SituacijaIzlazna;
 use App\Models\UgovorPodizvodjac;
 use App\Services\Finance\PsitUlaznaFakturaLookupService;
+use App\Services\Finance\UlaznaFakturaUgovorOpcijeBuilder;
 use App\Services\Finance\UlaznaFakturaUgovorPregledBuilder;
+use App\Support\UlaznaFakturaUgovorRef;
+use App\Models\AnexUgovorPodizvodjac;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -51,16 +54,8 @@ class SituacijaUlaznaController extends Controller
             ->pluck('kooperant');
         $kooperanti = PoslovniPartner::whereIn('naziv', $kooperantiPU)->get();
 
-        // Ugovori podizvođača (za dropdown po kooperantu)
-        $ugovoriPodizvodjaci = UgovorPodizvodjac::query()
-            ->whereHas('planUgovaranja', function ($q) use ($project) {
-                $q->where('project_id', $project->id);
-            })
-            ->orderBy('created_at', 'desc')
-            ->get(['id', 'poslovni_partner_id', 'vrednost', 'valuta', 'pocetak', 'kraj', 'avans', 'avans_iznos']);
-        // dd($kooperanti);
         $query = SituacijaUlazna::where('project_id', $project->id)
-            ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'kooperant']);
+            ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'kooperant', 'ugovorPodizvodjac', 'anexUgovorPodizvodjac']);
 
         if ($request->filled('grupa')) {
             $query->where('grupa_radova_id', $request->grupa);
@@ -74,13 +69,30 @@ class SituacijaUlaznaController extends Controller
             $query->where('pozicija_radova_id', $request->pozicija);
         }
 
+        $filterKooperantId = null;
         if ($request->filled('kooperant')) {
-            // Privremeno: ako kooperant_id kolona ne postoji, pokušaj sa kooperant tekstom
-            $kooperant = \App\Models\PoslovniPartner::find($request->kooperant);
-            if ($kooperant && Schema::hasColumn('situacija_ulazna', 'kooperant_id')) {
-                $query->where('kooperant_id', $request->kooperant);
-            } elseif ($kooperant) {
+            $filterKooperantId = (int) $request->kooperant;
+        } elseif ($request->filled('kooperant_id')) {
+            $filterKooperantId = (int) $request->kooperant_id;
+        }
+
+        if ($filterKooperantId && Schema::hasColumn('situacija_ulazna', 'kooperant_id')) {
+            $query->where('kooperant_id', $filterKooperantId);
+        } elseif ($filterKooperantId) {
+            $kooperant = PoslovniPartner::find($filterKooperantId);
+            if ($kooperant) {
                 $query->where('kooperant', $kooperant->naziv);
+            }
+        }
+
+        $filterUgovorRef = $request->filled('ugovor_ref') ? (string) $request->ugovor_ref : null;
+        $parsedRef = UlaznaFakturaUgovorRef::parse($filterUgovorRef);
+        if ($parsedRef !== null) {
+            if ($parsedRef['type'] === 'a') {
+                $query->where('anex_ugovor_podizvodjac_id', $parsedRef['id']);
+            } else {
+                $query->where('ugovor_podizvodjac_id', $parsedRef['id'])
+                    ->whereNull('anex_ugovor_podizvodjac_id');
             }
         }
 
@@ -89,21 +101,20 @@ class SituacijaUlaznaController extends Controller
         }
 
         $situacije = $query
-            ->with(['ugovorPodizvodjac'])
             ->orderByDesc('datum_izdavanja')
             ->orderByDesc('datum')
             ->orderByDesc('id')
             ->get();
 
-        $filterKooperantId = null;
-        if ($request->filled('kooperant')) {
-            $filterKooperantId = (int) $request->kooperant;
-        } elseif ($request->filled('kooperant_id')) {
-            $filterKooperantId = (int) $request->kooperant_id;
-        }
-
         $pregledIsplata = app(UlaznaFakturaUgovorPregledBuilder::class)
-            ->build($project, $filterKooperantId ?: null);
+            ->build($project, $filterKooperantId ?: null, $filterUgovorRef);
+
+        $ugovorOpcije = app(UlaznaFakturaUgovorOpcijeBuilder::class)->build($project);
+
+        $filterKooperantNaziv = null;
+        if ($filterKooperantId) {
+            $filterKooperantNaziv = PoslovniPartner::where('id', $filterKooperantId)->value('naziv');
+        }
 
         return view('situacija.ulazna.index', compact(
             'project',
@@ -112,8 +123,11 @@ class SituacijaUlaznaController extends Controller
             'vrste',
             'pozicije',
             'kooperanti',
-            'ugovoriPodizvodjaci',
-            'pregledIsplata'
+            'pregledIsplata',
+            'ugovorOpcije',
+            'filterKooperantId',
+            'filterKooperantNaziv',
+            'filterUgovorRef'
         ));
     }
 
@@ -135,10 +149,29 @@ class SituacijaUlaznaController extends Controller
             'pozicija_radova_id' => 'nullable|integer',
             'kooperant_id' => 'nullable|integer',
             'ugovor_podizvodjac_id' => 'nullable|integer',
+            'ugovor_ref' => 'nullable|string|max:32',
+            'anex_ugovor_podizvodjac_id' => 'nullable|integer',
         ]);
 
         $data = $validated;
+        unset($data['ugovor_ref']);
         $data['project_id'] = $project->id;
+
+        if (!empty($request->input('ugovor_ref'))) {
+            $parsed = UlaznaFakturaUgovorRef::parse((string) $request->input('ugovor_ref'));
+            if ($parsed !== null) {
+                if ($parsed['type'] === 'a') {
+                    $anex = AnexUgovorPodizvodjac::find($parsed['id']);
+                    if ($anex) {
+                        $data['anex_ugovor_podizvodjac_id'] = $anex->id;
+                        $data['ugovor_podizvodjac_id'] = $anex->ugovor_podizvodjac_id;
+                    }
+                } else {
+                    $data['ugovor_podizvodjac_id'] = $parsed['id'];
+                    $data['anex_ugovor_podizvodjac_id'] = null;
+                }
+            }
+        }
 
         // Ensure ugovor_podizvodjac matches selected kooperant (best-effort)
         if (!empty($data['ugovor_podizvodjac_id'])) {
@@ -148,6 +181,16 @@ class SituacijaUlaznaController extends Controller
             }
             if (!$q->exists()) {
                 $data['ugovor_podizvodjac_id'] = null;
+                $data['anex_ugovor_podizvodjac_id'] = null;
+            }
+        }
+
+        if (!Schema::hasColumn('situacija_ulazna', 'anex_ugovor_podizvodjac_id')) {
+            unset($data['anex_ugovor_podizvodjac_id']);
+        } elseif (!empty($data['anex_ugovor_podizvodjac_id'])) {
+            $anex = AnexUgovorPodizvodjac::find((int) $data['anex_ugovor_podizvodjac_id']);
+            if (!$anex || (int) ($data['ugovor_podizvodjac_id'] ?? 0) !== (int) $anex->ugovor_podizvodjac_id) {
+                $data['anex_ugovor_podizvodjac_id'] = null;
             }
         }
 

@@ -23,6 +23,7 @@ class SituacijaUlazna extends Model
         'project_id',
         'kooperant_id',
         'ugovor_podizvodjac_id',
+        'anex_ugovor_podizvodjac_id',
         'grupa_radova_id',
         'vrsta_radova_id',
         'pozicija_radova_id',
@@ -98,6 +99,11 @@ class SituacijaUlazna extends Model
     public function ugovorPodizvodjac()
     {
         return $this->belongsTo(UgovorPodizvodjac::class, 'ugovor_podizvodjac_id');
+    }
+
+    public function anexUgovorPodizvodjac()
+    {
+        return $this->belongsTo(AnexUgovorPodizvodjac::class, 'anex_ugovor_podizvodjac_id');
     }
 
 }
