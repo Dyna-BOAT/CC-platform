@@ -95,4 +95,9 @@ class SituacijaUlazna extends Model
         return $this->belongsTo(PoslovniPartner::class, 'kooperant_id');
     }
 
+    public function ugovorPodizvodjac()
+    {
+        return $this->belongsTo(UgovorPodizvodjac::class, 'ugovor_podizvodjac_id');
+    }
+
 }

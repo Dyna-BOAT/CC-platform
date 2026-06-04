@@ -196,14 +196,18 @@
         </form>
     </div>
 
+    @include('situacija.ulazna.partials.pregled-isplata', ['pregledIsplata' => $pregledIsplata ?? ['rows' => [], 'bez_ugovora' => []]])
+
     {{-- ================== LISTA SITUACIJA ================== --}}
     <h5 class="mb-3">Lista faktura</h5>
     <table class="table table-sm table-bordered">
         <thead class="table-light">
             <tr>
                 <th>Datum</th>
+                <th>Tip</th>
                 <th>Naziv</th>
                 <th>Kooperant</th>
+                <th>Ugovor</th>
                 <th>% Radova</th>
                 <th>Datum naplate</th>
                 <th>Valuta</th>
@@ -215,9 +219,31 @@
         <tbody>
             @forelse($situacije as $s)
             <tr>
-                <td>{{ $s->datum?->format('d.m.Y') ?? 'N/A' }}</td>
+                <td>{{ ($s->datum_izdavanja ?? $s->datum)?->format('d.m.Y') ?? 'N/A' }}</td>
+                <td>
+                    @php
+                        $tipLabels = ['avans' => 'Avans', 'privremena' => 'Privremena', 'konacna' => 'Konačna'];
+                        $tipKey = strtolower(trim((string) ($s->tip ?? '')));
+                    @endphp
+                    @if($tipKey && isset($tipLabels[$tipKey]))
+                        <span class="badge bg-light text-dark border">{{ $tipLabels[$tipKey] }}</span>
+                    @elseif($tipKey)
+                        <span class="badge bg-secondary">{{ $s->tip }}</span>
+                    @else
+                        <span class="text-muted">—</span>
+                    @endif
+                </td>
                 <td>{{ $s->naziv }}</td>
                 <td>{{ $s->kooperant?->naziv ?? 'N/A' }}</td>
+                <td>
+                    @if($s->ugovor_podizvodjac_id)
+                        <a href="{{ route('plan.podugovaranja.index', $project->id) }}#edit-ugovor-{{ $s->ugovor_podizvodjac_id }}" class="text-decoration-none">
+                            #{{ $s->ugovor_podizvodjac_id }}
+                        </a>
+                    @else
+                        <span class="text-warning small">nije vezano</span>
+                    @endif
+                </td>
                 <td>{{ $s->procenat_izvedenih_radova ? $s->procenat_izvedenih_radova . '%' : 'N/A' }}</td>
                 <td>{{ $s->datum_naplate?->format('d.m.Y') ?? 'N/A' }}</td>
                 <td>{{ $s->valuta ?: 'RSD' }}</td>
@@ -241,7 +267,7 @@
             </tr>
             @empty
             <tr>
-                <td colspan="10" class="text-center text-muted">Nema situacija</td>
+                <td colspan="12" class="text-center text-muted">Nema situacija</td>
             </tr>
             @endforelse
         </tbody>

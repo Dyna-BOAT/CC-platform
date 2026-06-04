@@ -12,6 +12,7 @@ use App\Models\PoslovniPartner;
 use App\Models\SituacijaIzlazna;
 use App\Models\UgovorPodizvodjac;
 use App\Services\Finance\PsitUlaznaFakturaLookupService;
+use App\Services\Finance\UlaznaFakturaUgovorPregledBuilder;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -52,9 +53,11 @@ class SituacijaUlaznaController extends Controller
 
         // Ugovori podizvođača (za dropdown po kooperantu)
         $ugovoriPodizvodjaci = UgovorPodizvodjac::query()
-            ->whereIn('poslovni_partner_id', $kooperanti->pluck('id')->all())
+            ->whereHas('planUgovaranja', function ($q) use ($project) {
+                $q->where('project_id', $project->id);
+            })
             ->orderBy('created_at', 'desc')
-            ->get(['id', 'poslovni_partner_id', 'vrednost', 'valuta', 'pocetak', 'kraj']);
+            ->get(['id', 'poslovni_partner_id', 'vrednost', 'valuta', 'pocetak', 'kraj', 'avans', 'avans_iznos']);
         // dd($kooperanti);
         $query = SituacijaUlazna::where('project_id', $project->id)
             ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'kooperant']);
@@ -85,8 +88,22 @@ class SituacijaUlaznaController extends Controller
             $query->whereDate('datum', $request->datum);
         }
 
-        // $situacije = $query->orderBy('datum', 'desc')->get();
-        $situacije = $query->get();
+        $situacije = $query
+            ->with(['ugovorPodizvodjac'])
+            ->orderByDesc('datum_izdavanja')
+            ->orderByDesc('datum')
+            ->orderByDesc('id')
+            ->get();
+
+        $filterKooperantId = null;
+        if ($request->filled('kooperant')) {
+            $filterKooperantId = (int) $request->kooperant;
+        } elseif ($request->filled('kooperant_id')) {
+            $filterKooperantId = (int) $request->kooperant_id;
+        }
+
+        $pregledIsplata = app(UlaznaFakturaUgovorPregledBuilder::class)
+            ->build($project, $filterKooperantId ?: null);
 
         return view('situacija.ulazna.index', compact(
             'project',
@@ -95,7 +112,8 @@ class SituacijaUlaznaController extends Controller
             'vrste',
             'pozicije',
             'kooperanti',
-            'ugovoriPodizvodjaci'
+            'ugovoriPodizvodjaci',
+            'pregledIsplata'
         ));
     }
 
