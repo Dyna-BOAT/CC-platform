@@ -229,7 +229,7 @@
 
                 <div class="col-md-4">
                     <label class="form-label mb-1"><small>Vrednost (RSD)</small></label>
-                    <input type="number" step="0.01" name="vrednost" class="form-control" placeholder="0.00">
+                    <input type="number" step="0.01" name="vrednost" id="izlaznaVrednost" class="form-control" placeholder="0.00">
                 </div>
 
                 <div class="col-md-12 text-end">
@@ -458,6 +458,13 @@ document.addEventListener('DOMContentLoaded', function () {
         el.dispatchEvent(new Event('change', { bubbles: true }));
     }
 
+    function setVrednost(value) {
+        const el = document.getElementById('izlaznaVrednost');
+        if (!el || value === undefined || value === null || value === '') return;
+        el.value = value;
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
     async function fetchPsitInvoiceList() {
         if (!hasInvestitor) {
             setPsitStatus('Projekat nema investitora na ugovoru.', true);
@@ -507,6 +514,7 @@ document.addEventListener('DOMContentLoaded', function () {
         hidePsitSelect();
         setPsitStatus('Pretraga izlaznog računa u PSIT…', false);
         if (btnPsit) btnPsit.disabled = true;
+        const brojUnet = broj;
         try {
             const qs = new URLSearchParams({ bar: broj });
             const res = await fetch(`${psitLookupUrl}?${qs.toString()}`, {
@@ -518,14 +526,16 @@ document.addEventListener('DOMContentLoaded', function () {
                 return;
             }
             const d = payload.data || {};
-            fillField('input[name="bar"]', d.bar);
+            if (brojInput) {
+                brojInput.value = brojUnet || d.bar || '';
+            }
             fillField('input[name="naziv"]', d.naziv);
             fillField('select[name="tip"]', d.tip);
             fillField('input[name="datum_izdavanja"]', d.datum_izdavanja);
             fillField('input[name="datum"]', d.datum);
             fillField('input[name="datum_naplate"]', d.datum_naplate);
             fillField('select[name="valuta"]', d.valuta);
-            fillField('input[name="vrednost"]', d.vrednost);
+            setVrednost(d.vrednost);
             fillField('textarea[name="opis"]', d.opis);
             setPsitStatus('Podaci učitani iz PSIT (izlazni račun).', false);
         } catch (e) {
@@ -661,7 +671,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const selectedDatum = this.dataset.datum || null;
 
             document.getElementById('invoice_naziv').value = naziv;
-            document.getElementById('invoice_bar').value = bar || broj;
+            document.getElementById('invoice_bar').value = bar;
             document.getElementById('invoice_project').value = projectname;
             // default rows depending on type
             const type = document.getElementById('invoice_type').value;

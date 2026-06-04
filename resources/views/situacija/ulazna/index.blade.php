@@ -369,6 +369,7 @@ document.addEventListener('DOMContentLoaded', function() {
         hidePsitInvoiceSelect();
         setPsitStatus('Pretraga u PSIT…', false);
         if (btnPsitLookup) btnPsitLookup.disabled = true;
+        const brojUnet = broj;
         try {
             const qs = new URLSearchParams({ bar: broj, kooperant_id: kooperantId });
             const res = await fetch(`${psitLookupUrl}?${qs.toString()}`, {
@@ -380,7 +381,9 @@ document.addEventListener('DOMContentLoaded', function() {
                 return;
             }
             const d = payload.data || {};
-            fillField('input[name="bar"]', d.bar);
+            if (fakturaBrojInput) {
+                fakturaBrojInput.value = brojUnet || d.bar || '';
+            }
             fillField('input[name="naziv"]', d.naziv);
             fillField('select[name="tip"]', d.tip);
             fillField('input[name="datum_izdavanja"]', d.datum_izdavanja);

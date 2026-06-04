@@ -700,14 +700,33 @@ class PsitUlaznaFakturaLookupService
     private function rowAmount(object $row): float
     {
         if (isset($row->vrednost_ukupno)) {
-            return (float) $row->vrednost_ukupno;
+            $total = (float) $row->vrednost_ukupno;
+            if ($total > 0) {
+                return $total;
+            }
         }
 
         $duguje = (float) ($row->duguje ?? 0);
         $potrazuje = (float) ($row->potrazuje ?? 0);
-        $max = max($duguje, $potrazuje);
 
-        return $max > 0 ? $max : ($duguje + $potrazuje);
+        // Izlazna (fd_ir): ukupan iznos fakture obično u duguje; ulazna (fd_ur): u potrazuje.
+        if ($this->isIzlazna()) {
+            if ($duguje > 0) {
+                return $duguje;
+            }
+            if ($potrazuje > 0) {
+                return $potrazuje;
+            }
+        } else {
+            if ($potrazuje > 0) {
+                return $potrazuje;
+            }
+            if ($duguje > 0) {
+                return $duguje;
+            }
+        }
+
+        return max($duguje, $potrazuje);
     }
 
     /**
@@ -741,7 +760,8 @@ class PsitUlaznaFakturaLookupService
 
         $tip = $this->mapTipNaloga((string) ($row->tip_naloga ?? ''));
 
-        $bar = $displayBroj;
+        // Zadrži tačan broj koji je korisnik uneo / izabrao (ne prepisuj PSIT formatom dokumenta).
+        $bar = $brojCore !== '' ? $brojCore : $displayBroj;
 
         $partnerNazivOut = $partnerNaziv !== '' ? $partnerNaziv : trim((string) ($row->partner_naziv ?? ''));
 
