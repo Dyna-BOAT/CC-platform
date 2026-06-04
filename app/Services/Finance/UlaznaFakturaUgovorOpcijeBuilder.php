@@ -23,7 +23,7 @@ class UlaznaFakturaUgovorOpcijeBuilder
             ->whereHas('planUgovaranja', fn ($q) => $q->where('project_id', $project->id))
             ->with([
                 'partner:id,naziv',
-                'anexi' => fn ($q) => $q->orderBy('id'),
+                'aneksi' => fn ($q) => $q->orderBy('id'),
                 'planUgovaranja:id,grupa_radova_id,pozicija_radova_id',
                 'planUgovaranja.grupaRadova:id,naziv',
                 'planUgovaranja.pozicijaRadova:id,naziv',
@@ -54,7 +54,7 @@ class UlaznaFakturaUgovorOpcijeBuilder
                 'stavka' => $stavka,
             ];
 
-            foreach ($ugovor->anexi ?? [] as $anex) {
+            foreach ($ugovor->aneksi ?? [] as $anex) {
                 $byPartner[$partnerId][] = [
                     'ref' => UlaznaFakturaUgovorRef::forAnex($anex->id),
                     'kind' => 'anex',

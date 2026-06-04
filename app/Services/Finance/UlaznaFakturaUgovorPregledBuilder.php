@@ -29,6 +29,7 @@ class UlaznaFakturaUgovorPregledBuilder
             })
             ->with([
                 'partner:id,naziv',
+                'aneksi' => fn ($q) => $q->orderBy('id'),
                 'planUgovaranja:id,project_id,grupa_radova_id,pozicija_radova_id,kooperant',
                 'planUgovaranja.grupaRadova:id,naziv,sifra',
                 'planUgovaranja.pozicijaRadova:id,naziv,sifra',
@@ -127,7 +128,7 @@ class UlaznaFakturaUgovorPregledBuilder
 
         $anexLabel = null;
         if ($filterAnexId) {
-            $anex = $ugovor->anexi?->firstWhere('id', $filterAnexId);
+            $anex = $ugovor->aneksi?->firstWhere('id', $filterAnexId);
             $anexLabel = $anex ? ('Aneks #' . $anex->id . ' — ' . ($anex->original_name ?: 'dokument')) : ('Aneks #' . $filterAnexId);
         }
 
