@@ -3,9 +3,13 @@
 
 @section('content')
 <div class="container py-3">
-    <div class="d-flex justify-content-between align-items-center mb-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h4 class="mb-0">Spisak kategorija radova</h4>
-        <a href="{{ route('kategorije.index') }}" class="btn btn-sm btn-outline-secondary">Nazad na upravljanje</a>
+        <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-sm btn-outline-primary" id="spisakOpenAll">Otvori sve</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="spisakCloseAll">Zatvori sve</button>
+            <a href="{{ route('kategorije.index') }}" class="btn btn-sm btn-outline-secondary">Nazad na upravljanje</a>
+        </div>
     </div>
 
     @if($grupe->isEmpty())
@@ -18,16 +22,16 @@
                 @endphp
                 <div class="accordion-item mb-2">
                     <h2 class="accordion-header" id="grupaHead{{ $grupa->id }}">
-                        <button class="accordion-button {{ $loop->first ? '' : 'collapsed' }}" type="button"
+                        <button class="accordion-button" type="button"
                                 data-bs-toggle="collapse" data-bs-target="#grupaBody{{ $grupa->id }}"
-                                aria-expanded="{{ $loop->first ? 'true' : 'false' }}" aria-controls="grupaBody{{ $grupa->id }}">
+                                aria-expanded="true" aria-controls="grupaBody{{ $grupa->id }}">
                             <span class="badge bg-dark me-2">{{ $grupa->sifra ?: '-' }}</span>
                             <strong>{{ $grupa->naziv }}</strong>
                             <span class="text-muted ms-2">({{ $vrste->count() }} vrste)</span>
                         </button>
                     </h2>
-                    <div id="grupaBody{{ $grupa->id }}" class="accordion-collapse collapse {{ $loop->first ? 'show' : '' }}"
-                         aria-labelledby="grupaHead{{ $grupa->id }}" data-bs-parent="#grupeAccordion">
+                    <div id="grupaBody{{ $grupa->id }}" class="accordion-collapse collapse show"
+                         aria-labelledby="grupaHead{{ $grupa->id }}">
                         <div class="accordion-body">
                             @if($vrste->isEmpty())
                                 <div class="text-muted small">Nema vrsta radova u ovoj grupi.</div>
@@ -86,4 +90,27 @@
         </div>
     @endif
 </div>
+
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const accordion = document.getElementById('grupeAccordion');
+    if (!accordion) return;
+
+    const setAll = function (open) {
+        accordion.querySelectorAll('.accordion-collapse').forEach(function (el) {
+            const inst = bootstrap.Collapse.getOrCreateInstance(el, { toggle: false });
+            open ? inst.show() : inst.hide();
+        });
+        accordion.querySelectorAll('.accordion-button').forEach(function (btn) {
+            btn.classList.toggle('collapsed', !open);
+            btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        });
+    };
+
+    document.getElementById('spisakOpenAll')?.addEventListener('click', function () { setAll(true); });
+    document.getElementById('spisakCloseAll')?.addEventListener('click', function () { setAll(false); });
+});
+</script>
+@endpush
 @endsection
