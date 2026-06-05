@@ -516,8 +516,10 @@
 
     {{-- Modal za izmenu postojećeg ugovora podizvođača --}}
     <div class="modal fade" id="editUgovorModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-lg modal-dialog-scrollable">
-            <div class="modal-content">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <form id="editUgovorForm" method="POST" action="" enctype="multipart/form-data" class="modal-content">
+                @csrf
+                <input type="hidden" name="_ajax" value="1">
                 <div class="modal-header">
                     <div>
                         <h5 class="modal-title mb-0">Izmena ugovora podizvođača</h5>
@@ -525,10 +527,7 @@
                     </div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
-                <form id="editUgovorForm" method="POST" action="" enctype="multipart/form-data">
-                    @csrf
-                    <input type="hidden" name="_ajax" value="1">
-                    <div class="modal-body">
+                <div class="modal-body">
                         <div id="editUgovorMsg" class="small mb-2"></div>
                         <div class="mb-2">
                             <label class="form-label">Stavka plana ugovaranja <span class="text-danger">*</span></label>
@@ -680,13 +679,12 @@
                             </div>
                         </div>
                         <div class="form-text mt-2">Promene se čuvaju na postojećem ugovoru; ako je izabrana nova datoteka, ona postaje link za „Pogledaj ugovor”.</div>
-                    </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Otkaži</button>
-                        <button type="submit" class="btn btn-primary" id="editUgovorSaveBtn">Sačuvaj izmene</button>
-                    </div>
-                </form>
-            </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Otkaži</button>
+                    <button type="submit" class="btn btn-primary" id="editUgovorSaveBtn">Sačuvaj izmene</button>
+                </div>
+            </form>
         </div>
     </div>
 </div>
