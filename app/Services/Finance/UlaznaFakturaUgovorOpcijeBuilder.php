@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Schema;
 
 class UlaznaFakturaUgovorOpcijeBuilder
 {
-    public const GARANTNI_ZADRZAVANJE_PROCENAT = 10.0;
+    public const GARANTNI_ZADRZAVANJE_PROCENAT = UgovorPodizvodjac::ZADRZAVANJE_PROCENAT;
 
     /**
      * @return array{
@@ -144,22 +144,28 @@ class UlaznaFakturaUgovorOpcijeBuilder
      */
     private function buildUgovorTerms(UgovorPodizvodjac $ugovor): array
     {
-        $avansPredvidjen = (bool) $ugovor->avans && (float) ($ugovor->avans_iznos ?? 0) > 0;
+        $avansProcenat = $ugovor->avansProcenat();
+        $avansPredvidjen = (bool) $ugovor->avans && $avansProcenat > 0;
         $dobroIzvrsenje = (bool) $ugovor->dobro_izvrsenje_posla;
         $zadrzProcenat = $dobroIzvrsenje ? self::GARANTNI_ZADRZAVANJE_PROCENAT : 0.0;
+        $zadrzIznos = $ugovor->izracunatiZadrzavanjeIznos();
 
         return [
             'ugovor_id' => $ugovor->id,
             'vrednost_ugovora' => (float) ($ugovor->vrednost ?? 0),
             'valuta' => $ugovor->valuta ?: 'RSD',
             'avans_predvidjen' => $avansPredvidjen,
-            'avans_iznos_ugovor' => (float) ($ugovor->avans_iznos ?? 0),
+            'avans_procenat' => $avansProcenat,
+            'avans_iznos_ugovor' => $ugovor->izracunatiAvansIznos(),
             'avans_evidentirano' => 0.0,
             'avans_status' => $avansPredvidjen ? 'nije_evidentirano' : 'nije_u_ugovoru',
             'dobro_izvrsenje_posla' => $dobroIzvrsenje,
             'zadrzavanje_procenat' => $zadrzProcenat,
+            'zadrzavanje_iznos' => $zadrzIznos,
             'zadrzavanje_opis' => $dobroIzvrsenje
-                ? 'Pri privremenim fakturama zadržava se ' . number_format($zadrzProcenat, 0, ',', '.') . '% na ime garancije za dobro izvršenje posla (isplata posle primopredaje).'
+                ? 'Zadržava se ' . number_format($zadrzProcenat, 0, ',', '.') . '% od ugovorene vrednosti'
+                . ($zadrzIznos > 0 ? ' (' . SrAmountFormat::format($zadrzIznos) . ' ' . ($ugovor->valuta ?: 'RSD') . ')' : '')
+                . ' na ime garancije za dobro izvršenje posla (isplata posle primopredaje).'
                 : 'U ugovoru nije označena garancija za dobro izvršenje posla — zadržavanje se ne primenjuje.',
         ];
     }

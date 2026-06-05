@@ -1924,7 +1924,7 @@ class PlanUgovaranjaController extends Controller
         $ganttProjektovanaNaplataTotal = array_sum($ganttProjektovanaNaplataByMonth);
         $ganttProjektovanaNaplataValuta = (string) ($ugovor?->valuta ?? $ganttTimelineValuta ?? 'RSD');
 
-        // Plan avansa po mesecu: iz ugovora podizvođača (avans=true, avans_iznos)
+        // Plan avansa po mesecu: iz ugovora podizvođača (avans=true, procenat × vrednost)
         $ganttPlanAvansByMonth = [];
         try {
             $ugovori = UgovorPodizvodjac::query()
@@ -1933,7 +1933,7 @@ class PlanUgovaranjaController extends Controller
                     $q->where('project_id', $project->id);
                 })
                 ->with(['planUgovaranja:id,project_id,pocetak_ir'])
-                ->get(['id', 'plan_ugovaranja_id', 'avans_iznos', 'pocetak']);
+                ->get(['id', 'plan_ugovaranja_id', 'avans_iznos', 'vrednost', 'pocetak']);
 
             foreach ($ugovori as $ug) {
                 $d = null;
@@ -1944,7 +1944,7 @@ class PlanUgovaranjaController extends Controller
                 }
                 if (!$d) continue;
                 $k = $d->format('Y-m');
-                $amt = (float) ($ug->avans_iznos ?? 0);
+                $amt = $ug->izracunatiAvansIznos();
                 if ($amt <= 0) continue;
                 $ganttPlanAvansByMonth[$k] = ($ganttPlanAvansByMonth[$k] ?? 0) + $amt;
             }

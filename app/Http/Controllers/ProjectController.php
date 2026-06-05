@@ -821,12 +821,12 @@ class ProjectController extends Controller
                 $ugovori = UgovorPodizvodjac::query()
                     ->where('avans', true)
                     ->whereIn('plan_ugovaranja_id', $planIds)
-                    ->get(['avans_iznos', 'pocetak', 'plan_ugovaranja_id']);
+                    ->get(['avans_iznos', 'vrednost', 'avans', 'pocetak', 'plan_ugovaranja_id']);
                 foreach ($ugovori as $u) {
                     $d = $u->pocetak ?: ($planItems->firstWhere('id', $u->plan_ugovaranja_id)?->pocetak_ir);
                     if (!$d) continue;
                     $k = \Carbon\Carbon::parse($d)->format('Y-m');
-                    if ($k === $bucketMonthKey) $avans += (float) ($u->avans_iznos ?? 0);
+                    if ($k === $bucketMonthKey) $avans += $u->izracunatiAvansIznos();
                 }
             }
         } catch (\Throwable $e) {}

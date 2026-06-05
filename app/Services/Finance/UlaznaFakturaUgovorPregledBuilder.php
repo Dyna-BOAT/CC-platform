@@ -119,8 +119,9 @@ class UlaznaFakturaUgovorPregledBuilder
         $konacne = $situacije->filter(fn (SituacijaUlazna $s) => $this->normalizeTip($s->tip) === 'konacna')->values();
         $ostalo = $situacije->filter(fn (SituacijaUlazna $s) => $this->normalizeTip($s->tip) === 'ostalo')->values();
 
-        $avansOcekivan = (bool) $ugovor->avans && (float) ($ugovor->avans_iznos ?? 0) > 0;
-        $avansIznosUgovor = (float) ($ugovor->avans_iznos ?? 0);
+        $avansProcenat = $ugovor->avansProcenat();
+        $avansOcekivan = (bool) $ugovor->avans && $avansProcenat > 0;
+        $avansIznosUgovor = $ugovor->izracunatiAvansIznos();
         $avansIznosEvidentirano = (float) $avansSituacije->sum(fn (SituacijaUlazna $s) => (float) ($s->vrednost ?? 0));
 
         $plan = $ugovor->planUgovaranja;
@@ -145,6 +146,7 @@ class UlaznaFakturaUgovorPregledBuilder
             'ugovor_period' => $this->formatPeriod($ugovor->pocetak?->format('Y-m-d'), $ugovor->kraj?->format('Y-m-d')),
             'avans' => [
                 'ocekivan' => $avansOcekivan,
+                'procenat' => $avansProcenat,
                 'iznos_ugovor' => $avansIznosUgovor,
                 'iznos_evidentirano' => $avansIznosEvidentirano,
                 'status' => $this->avansStatus($avansOcekivan, $avansSituacije),
@@ -154,6 +156,7 @@ class UlaznaFakturaUgovorPregledBuilder
             'zadrzavanje_procenat' => $ugovor->dobro_izvrsenje_posla
                 ? UlaznaFakturaUgovorOpcijeBuilder::GARANTNI_ZADRZAVANJE_PROCENAT
                 : 0.0,
+            'zadrzavanje_iznos' => $ugovor->izracunatiZadrzavanjeIznos(),
             'privremene' => $privremene->values()->map(function (SituacijaUlazna $s, int $index) {
                 return [
                     'redni_broj' => $index + 1,

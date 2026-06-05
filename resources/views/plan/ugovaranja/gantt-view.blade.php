@@ -890,7 +890,7 @@
                                             <span class="badge bg-danger js-cashflow-info"
                                                   style="font-size: 9px; font-weight: 700; max-width: 100%; white-space: normal; line-height: 1.2; cursor:pointer;"
                                                   data-cf-title="Avans"
-                                                  data-cf-body="Avans (plan avansa)\n\nŠta znači: planirani avansi prema podizvođačima/dobavljačima u ovom mesecu.\n\nKako se računa: sabira se avans_iznos sa ugovora podizvođača gde je avans=true.\n\nKoji datum određuje mesec: mesec početka ugovora (ugovor.pocetak); ako nije unet, koristi se početak plana (plan.pocetak_ir) povezane stavke.\n\nIzvor: ugovori podizvođača (ugovor_podizvodjacs) + veza na plan ugovaranja.">
+                                                  data-cf-body="Avans (plan avansa)\n\nŠta znači: planirani avansi prema podizvođačima/dobavljačima u ovom mesecu.\n\nKako se računa: za ugovore sa avans=true, iznos = vrednost ugovora × avans (%) / 100.\n\nKoji datum određuje mesec: mesec početka ugovora (ugovor.pocetak); ako nije unet, koristi se početak plana (plan.pocetak_ir) povezane stavke.\n\nIzvor: ugovori podizvođača (ugovor_podizvodjacs) + veza na plan ugovaranja.">
                                                 Avans <span class="ms-1" style="font-weight: 900; font-size: 10px; line-height: 1;">i</span>
                                                 @if($canSeeMoney)
                                                     {{ $planAvans > 0 ? number_format($planAvans, 0, ',', '.') : '—' }}

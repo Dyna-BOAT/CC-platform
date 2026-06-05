@@ -34,9 +34,20 @@
                     </div>
                     <div class="small">
                         @if(!empty($row['dobro_izvrsenje_posla']))
-                            <span class="badge bg-info text-dark">Zadrž. {{ number_format($row['zadrzavanje_procenat'] ?? 10, 0, ',', '.') }}%</span>
+                            <span class="badge bg-info text-dark">
+                                Zadrž. {{ number_format($row['zadrzavanje_procenat'] ?? 10, 0, ',', '.') }}%
+                                @if(!empty($row['zadrzavanje_iznos']))
+                                    ({{ SrAmountFormat::format($row['zadrzavanje_iznos']) }} {{ $row['ugovor_valuta'] }})
+                                @endif
+                            </span>
                         @else
                             <span class="badge bg-secondary">Bez zadržavanja</span>
+                        @endif
+                        @if(!empty($row['avans']['ocekivan']))
+                            <span class="badge bg-light text-dark border ms-1">
+                                Avans {{ rtrim(rtrim(number_format((float) ($row['avans']['procenat'] ?? 0), 2, ',', '.'), '0'), ',') }}%
+                                ({{ SrAmountFormat::format($row['avans']['iznos_ugovor'] ?? 0) }} {{ $row['ugovor_valuta'] }})
+                            </span>
                         @endif
                     </div>
                 </div>

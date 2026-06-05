@@ -399,8 +399,10 @@ document.addEventListener('DOMContentLoaded', function() {
             const statusBadge = terms.avans_status === 'evidentirano'
                 ? '<span class="badge bg-success">Evidentirano</span>'
                 : '<span class="badge bg-warning text-dark">Nije evidentirano</span>';
+            const avansPct = terms.avans_procenat != null ? (terms.avans_procenat + '%') : '—';
             avansEl.innerHTML =
-                '<div class="mb-1"><strong>Predviđen avans:</strong> ' + formatMoney(terms.avans_iznos_ugovor, terms.valuta) + '</div>' +
+                '<div class="mb-1"><strong>Predviđen avans:</strong> ' + avansPct + ' = ' + formatMoney(terms.avans_iznos_ugovor, terms.valuta) + '</div>' +
+                '<div class="mb-1 text-muted small">Od ugovorene vrednosti: ' + formatMoney(terms.vrednost_ugovora, terms.valuta) + '</div>' +
                 '<div class="mb-1"><strong>Evidentirano u portalu:</strong> ' + formatMoney(terms.avans_evidentirano, terms.valuta) + ' ' + statusBadge + '</div>' +
                 (terms.anex_naziv ? '<div class="text-muted">' + (terms.napomena || '') + '</div>' : '');
         } else {
@@ -409,7 +411,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
         if (terms.dobro_izvrsenje_posla) {
             zadrEl.innerHTML =
-                '<div class="mb-1"><span class="badge bg-info text-dark">Da — ' + terms.zadrzavanje_procenat + '%</span></div>' +
+                '<div class="mb-1"><span class="badge bg-info text-dark">Da — ' + terms.zadrzavanje_procenat + '%</span> = ' + formatMoney(terms.zadrzavanje_iznos, terms.valuta) + '</div>' +
                 '<div class="text-muted">' + (terms.zadrzavanje_opis || '') + '</div>';
         } else {
             zadrEl.innerHTML = '<span class="text-muted">Nema zadržavanja (garancija za dobro izvršenje nije označena na ugovoru).</span>';

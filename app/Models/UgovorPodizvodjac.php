@@ -9,6 +9,9 @@ class UgovorPodizvodjac extends Model
 {
     use HasFactory;
 
+    /** Procenat zadržavanja na ime garancije za dobro izvršenje posla. */
+    public const ZADRZAVANJE_PROCENAT = 10.0;
+
     protected $fillable = [
         'plan_ugovaranja_id',
         'odobrena_ponuda_file_id',
@@ -66,5 +69,40 @@ class UgovorPodizvodjac extends Model
     public function aneksi()
     {
         return $this->hasMany(AnexUgovorPodizvodjac::class, 'ugovor_podizvodjac_id');
+    }
+
+    /** Avans kao procenat (0–100) od ugovorene vrednosti — čuva se u `avans_iznos`. */
+    public function avansProcenat(): float
+    {
+        return (float) ($this->avans_iznos ?? 0);
+    }
+
+    public function izracunatiAvansIznos(): float
+    {
+        if (!(bool) $this->avans) {
+            return 0.0;
+        }
+
+        $procenat = $this->avansProcenat();
+        $vrednost = (float) ($this->vrednost ?? 0);
+        if ($procenat <= 0 || $vrednost <= 0) {
+            return 0.0;
+        }
+
+        return round($vrednost * $procenat / 100, 2);
+    }
+
+    public function izracunatiZadrzavanjeIznos(): float
+    {
+        if (!(bool) $this->dobro_izvrsenje_posla) {
+            return 0.0;
+        }
+
+        $vrednost = (float) ($this->vrednost ?? 0);
+        if ($vrednost <= 0) {
+            return 0.0;
+        }
+
+        return round($vrednost * self::ZADRZAVANJE_PROCENAT / 100, 2);
     }
 }

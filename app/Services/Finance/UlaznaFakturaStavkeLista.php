@@ -26,15 +26,18 @@ class UlaznaFakturaStavkeLista
         $konacne = $situacije->filter(fn ($s) => $normalize($s) === 'konacna')->values();
         $ostalo = $situacije->filter(fn ($s) => $normalize($s) === 'ostalo')->values();
 
-        $avansOcekivan = (bool) $ugovor->avans && (float) ($ugovor->avans_iznos ?? 0) > 0;
-        $avansIznosUgovor = (float) ($ugovor->avans_iznos ?? 0);
+        $avansProcenat = $ugovor->avansProcenat();
+        $avansOcekivan = (bool) $ugovor->avans && $avansProcenat > 0;
+        $avansIznosUgovor = $ugovor->izracunatiAvansIznos();
         $valuta = $ugovor->valuta ?: 'RSD';
 
         $list = [];
         $rb = 0;
 
         if ($avansOcekivan && $avansRows->isEmpty()) {
-            $list[] = self::placeholderRow(++$rb, 'Avans', 'avans', 'nije_evidentirano', $avansIznosUgovor, $valuta, 'Predviđen avans po ugovoru');
+            $avansNaziv = 'Predviđen avans po ugovoru'
+                . ($avansProcenat > 0 ? ' (' . rtrim(rtrim(number_format($avansProcenat, 2, ',', '.'), '0'), ',') . '%)' : '');
+            $list[] = self::placeholderRow(++$rb, 'Avans', 'avans', 'nije_evidentirano', $avansIznosUgovor, $valuta, $avansNaziv);
         } elseif ($avansRows->isNotEmpty()) {
             foreach ($avansRows as $s) {
                 $list[] = self::rowFromSituacija(++$rb, 'Avans', 'avans', 'evidentirano', $s);

@@ -198,7 +198,9 @@
                                     <input class="form-check-input" type="checkbox" value="1" id="ugovor_avans" name="avans">
                                     <label class="form-check-label" for="ugovor_avans">Avans</label>
                                 </div>
-                                <input type="number" step="0.01" name="avans_iznos" id="ugovor_avans_iznos" class="form-control mt-1" placeholder="Iznos avansa (opciono)">
+                                <label class="form-label small mb-0 mt-1" for="ugovor_avans_iznos">Avans (% od vrednosti ugovora)</label>
+                                <input type="number" step="0.01" min="0" max="100" name="avans_iznos" id="ugovor_avans_iznos" class="form-control" placeholder="npr. 20">
+                                <div id="ugovor_avans_preview" class="form-text"></div>
                             </div>
                             <div class="col-md-6">
                                 <div class="form-check mt-2">
@@ -223,7 +225,7 @@
                                     </div>
                                     <div class="form-check m-0">
                                         <input class="form-check-input" type="checkbox" value="1" id="ugovor_dobro" name="dobro_izvrsenje_posla">
-                                        <label class="form-check-label" for="ugovor_dobro">Dobro izvršenje posla</label>
+                                        <label class="form-check-label" for="ugovor_dobro">Dobro izvršenje posla (zadržava se 10%)</label>
                                     </div>
                                     <div class="form-check m-0">
                                         <input class="form-check-input" type="checkbox" value="1" id="ugovor_garantni" name="garancija_garantni_rok">
@@ -234,6 +236,7 @@
                                         <label class="form-check-label" for="ugovor_depozit">Depozit</label>
                                     </div>
                                 </div>
+                                <div id="ugovor_zadrzavanje_preview" class="form-text mt-1"></div>
                             </div>
                         </div>
                         <div class="mb-2">
@@ -640,7 +643,9 @@
                                     <input class="form-check-input" type="checkbox" value="1" id="edit_avans" name="avans">
                                     <label class="form-check-label" for="edit_avans">Avans</label>
                                 </div>
-                                <input type="number" step="0.01" name="avans_iznos" id="edit_avans_iznos" class="form-control mt-1" placeholder="Iznos avansa (opciono)">
+                                <label class="form-label small mb-0 mt-1" for="edit_avans_iznos">Avans (% od vrednosti ugovora)</label>
+                                <input type="number" step="0.01" min="0" max="100" name="avans_iznos" id="edit_avans_iznos" class="form-control" placeholder="npr. 20">
+                                <div id="edit_avans_preview" class="form-text"></div>
                             </div>
                             <div class="col-md-6">
                                 <div class="form-check mt-2">
@@ -665,7 +670,7 @@
                                     </div>
                                     <div class="form-check m-0">
                                         <input class="form-check-input" type="checkbox" value="1" id="edit_dobro" name="dobro_izvrsenje_posla">
-                                        <label class="form-check-label" for="edit_dobro">Dobro izvršenje posla</label>
+                                        <label class="form-check-label" for="edit_dobro">Dobro izvršenje posla (zadržava se 10%)</label>
                                     </div>
                                     <div class="form-check m-0">
                                         <input class="form-check-input" type="checkbox" value="1" id="edit_garantni" name="garancija_garantni_rok">
@@ -676,6 +681,7 @@
                                         <label class="form-check-label" for="edit_depozit">Depozit</label>
                                     </div>
                                 </div>
+                                <div id="edit_zadrzavanje_preview" class="form-text mt-1"></div>
                             </div>
                         </div>
                         <div class="form-text mt-2">Promene se čuvaju na postojećem ugovoru; ako je izabrana nova datoteka, ona postaje link za „Pogledaj ugovor”.</div>
@@ -695,6 +701,84 @@ window.__eligibleOdobrenaByPlan = @json($eligibleOdobrenaIdsByPlan ?? []);
 window.__autoOdobrenaByPlanId = @json($autoOdobrenaByPlanId ?? []);
 
 function initAzuUgovaranjaPage(){
+    const ZADRZAVANJE_PROCENAT = 10;
+
+    function formatDerivedAmount(amount, valuta) {
+        const n = Number(amount);
+        if (!Number.isFinite(n) || n <= 0) return '';
+        const parts = n.toFixed(2).split('.');
+        parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+        return parts.join(',') + ' ' + (valuta || '');
+    }
+
+    function bindUgovorDerivedPreview(cfg) {
+        const vrednostEl = document.getElementById(cfg.vrednostId);
+        const valutaEl = document.getElementById(cfg.valutaId);
+        const avansChk = document.getElementById(cfg.avansChkId);
+        const avansPct = document.getElementById(cfg.avansPctId);
+        const avansPreview = document.getElementById(cfg.avansPreviewId);
+        const dobroChk = document.getElementById(cfg.dobroChkId);
+        const zadrPreview = document.getElementById(cfg.zadrPreviewId);
+        if (!vrednostEl) return;
+
+        function sync() {
+            const vrednost = parseFloat(vrednostEl.value || '') || 0;
+            const valuta = (valutaEl && valutaEl.value) ? valutaEl.value : '';
+
+            if (avansPreview) {
+                const pct = parseFloat(avansPct?.value || '') || 0;
+                const avansChecked = !!(avansChk && avansChk.checked);
+                if (avansChecked && pct > 0 && vrednost > 0) {
+                    const iznos = Math.round(vrednost * pct) / 100;
+                    avansPreview.textContent = '≈ ' + formatDerivedAmount(iznos, valuta) + ' (' + pct + '% od ' + formatDerivedAmount(vrednost, valuta) + ')';
+                } else if (avansChecked && pct > 0) {
+                    avansPreview.textContent = pct + '% — unesite vrednost ugovora za izračun iznosa.';
+                } else {
+                    avansPreview.textContent = '';
+                }
+            }
+
+            if (zadrPreview) {
+                const dobroChecked = !!(dobroChk && dobroChk.checked);
+                if (dobroChecked && vrednost > 0) {
+                    const iznos = Math.round(vrednost * ZADRZAVANJE_PROCENAT) / 100;
+                    zadrPreview.textContent = 'Zadržavanje: ' + ZADRZAVANJE_PROCENAT + '% = ' + formatDerivedAmount(iznos, valuta);
+                } else if (dobroChecked) {
+                    zadrPreview.textContent = 'Zadržavanje: ' + ZADRZAVANJE_PROCENAT + '% — unesite vrednost ugovora.';
+                } else {
+                    zadrPreview.textContent = '';
+                }
+            }
+        }
+
+        [vrednostEl, valutaEl, avansChk, avansPct, dobroChk].forEach(function (el) {
+            if (!el) return;
+            el.addEventListener('input', sync);
+            el.addEventListener('change', sync);
+        });
+        sync();
+        return sync;
+    }
+
+    let syncUploadDerivedPreview = bindUgovorDerivedPreview({
+        vrednostId: 'ugovor_vrednost',
+        valutaId: 'ugovor_valuta',
+        avansChkId: 'ugovor_avans',
+        avansPctId: 'ugovor_avans_iznos',
+        avansPreviewId: 'ugovor_avans_preview',
+        dobroChkId: 'ugovor_dobro',
+        zadrPreviewId: 'ugovor_zadrzavanje_preview',
+    });
+    let syncEditDerivedPreview = bindUgovorDerivedPreview({
+        vrednostId: 'edit_vrednost',
+        valutaId: 'edit_valuta',
+        avansChkId: 'edit_avans',
+        avansPctId: 'edit_avans_iznos',
+        avansPreviewId: 'edit_avans_preview',
+        dobroChkId: 'edit_dobro',
+        zadrPreviewId: 'edit_zadrzavanje_preview',
+    });
+
     let selectedOdobrenaFileId = null;
 
     // Autofill ugovor fields from selected plan stavka
@@ -810,6 +894,7 @@ function initAzuUgovaranjaPage(){
         }
 
         syncHeaderBadges();
+        if (typeof syncUploadDerivedPreview === 'function') syncUploadDerivedPreview();
     }
     if (planSelect) {
         planSelect.addEventListener('change', fillFromPlan);
@@ -1370,6 +1455,7 @@ function initAzuUgovaranjaPage(){
             setEditField('edit_dobro', btn.getAttribute('data-dobro-izvrsenje-posla'));
             setEditField('edit_garantni', btn.getAttribute('data-garancija-garantni-rok'));
             setEditField('edit_depozit', btn.getAttribute('data-depozit'));
+            if (typeof syncEditDerivedPreview === 'function') syncEditDerivedPreview();
         });
 
         const hash = window.location.hash || '';
