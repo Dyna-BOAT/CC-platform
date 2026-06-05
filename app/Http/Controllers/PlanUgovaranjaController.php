@@ -14,6 +14,8 @@ use App\Models\UgovorPodizvodjac;
 use App\Models\SituacijaUlazna;
 use App\Models\SituacijaIzlazna;
 use App\Services\Finance\GanttCashflowPsitService;
+use App\Services\Finance\UlaznaFakturaUgovorSaldo;
+use Illuminate\Support\Facades\Schema;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -2026,6 +2028,8 @@ class PlanUgovaranjaController extends Controller
             ->value('valuta')
             ?? $ganttTimelineValuta;
 
+        $ganttSaldoByUgovorId = $this->buildGanttSaldoByUgovorId($project);
+
         return view('plan.ugovaranja.gantt-view', compact(
             'project',
             'ugovor',
@@ -2058,8 +2062,42 @@ class PlanUgovaranjaController extends Controller
             'ganttDinamikaUkupnoStavki',
             'ganttDinamikaUgovoreneStavke',
             'ganttDinamikaNeugovoreneStavke',
-            'ganttDinamikaNeugovorenePct'
+            'ganttDinamikaNeugovorenePct',
+            'ganttSaldoByUgovorId'
         ));
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function buildGanttSaldoByUgovorId(Project $project): array
+    {
+        $ugovori = UgovorPodizvodjac::query()
+            ->whereHas('planUgovaranja', fn ($q) => $q->where('project_id', $project->id))
+            ->get();
+
+        if ($ugovori->isEmpty()) {
+            return [];
+        }
+
+        $situacije = SituacijaUlazna::query()
+            ->where('project_id', $project->id)
+            ->whereNotNull('ugovor_podizvodjac_id')
+            ->get()
+            ->groupBy('ugovor_podizvodjac_id');
+
+        $hasAnexCol = Schema::hasColumn('situacija_ulazna', 'anex_ugovor_podizvodjac_id');
+        $map = [];
+
+        foreach ($ugovori as $ugovor) {
+            $group = $situacije->get($ugovor->id, collect());
+            if ($hasAnexCol) {
+                $group = $group->filter(fn (SituacijaUlazna $s) => empty($s->anex_ugovor_podizvodjac_id));
+            }
+            $map[$ugovor->id] = UlaznaFakturaUgovorSaldo::izracunaj($ugovor, collect($group));
+        }
+
+        return $map;
     }
 
     /**

@@ -9,7 +9,7 @@
     <h5 class="mb-2">Pregled avansa i situacija</h5>
     <p class="text-muted small mb-3">
         Jedna lista po ugovoru: <strong>avans</strong> → <strong>privremene</strong> (1, 2, …) → <strong>konačna</strong>.
-        Iznosi: tačka za hiljade, zarez za decimale (npr. 1.234.567,89).
+        Avans i privremene ukupno do <strong>90%</strong> ugovorene vrednosti; konačna situacija koristi <strong>preostalo od ugovora</strong>.
     </p>
 
     @if($rows === [])
@@ -51,6 +51,8 @@
                         @endif
                     </div>
                 </div>
+
+                @include('situacija.ulazna.partials.saldo-ugovor', ['saldo' => $row['saldo'] ?? null])
 
                 @include('situacija.ulazna.partials.stavke-lista-table', ['stavke' => $row['lista_stavki'] ?? []])
             </div>

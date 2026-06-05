@@ -2,6 +2,8 @@
     <h6 class="mb-2">Pregled avansa i situacija — izabrani ugovor</h6>
     <p class="text-muted small mb-2" id="evidentiraniRacuniSubtitle"></p>
 
+    <div id="ugovorSaldoPanel" class="mb-3" style="display:none;"></div>
+
     <div id="ugovorUsloviPanel" class="row g-2 mb-3" style="display:none;">
         <div class="col-md-6">
             <div class="border rounded p-2 h-100 bg-light">

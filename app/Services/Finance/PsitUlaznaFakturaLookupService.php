@@ -541,10 +541,10 @@ class PsitUlaznaFakturaLookupService
             $pick('tip_naloga', ['fd_ur_tip_id', 'fd_ir_tip_id', 'konacni_racun', 'tip', 'tip_dokumenta']),
             $pick('datum_promene', ['datum_racuna', 'timestamp', 'datum_promene']),
             $pick('datum_nastanka_dpo', ['datum_isporuke', 'datum_za_pdv_obracun', 'datum_nastanka_dpo']),
-            $pick('rok_placanja', ['rok_placanja', 'datum_valute', 'datum_placanja', 'valuta_placanja']),
+            $pick('rok_placanja', ['rok_placanja', 'datum_valute', 'datum_placanja']),
             $pick('datum_valute', ['datum_valute', 'rok_placanja', 'datum_placanja']),
             $pick('opis', ['napomena', 'svrha', 'placeno_opis', 'opis', 'komentar'], "''"),
-            $pick('valuta', ['valuta_sifra', 'valuta', 'oznaka_valute'], "'RSD'"),
+            $pick('valuta', ['valuta_placanja', 'valuta_sifra', 'valuta', 'oznaka_valute'], "'RSD'"),
         ];
 
         $totalExpr = $this->invoiceTotalAmountExpr($alias, $columns);
@@ -758,10 +758,7 @@ class PsitUlaznaFakturaLookupService
         );
         $datumPrometa = $this->formatDate($row->datum_nastanka_dpo ?? $row->datum_isporuke ?? null);
 
-        $valuta = strtoupper(trim((string) ($row->valuta ?? 'RSD')));
-        if ($valuta === '') {
-            $valuta = 'RSD';
-        }
+        $valuta = $this->normalizeValutaPlacanja($row->valuta ?? null);
 
         $tip = $this->mapTipNaloga((string) ($row->tip_naloga ?? ''));
 
@@ -860,5 +857,22 @@ class PsitUlaznaFakturaLookupService
         } catch (\Throwable) {
             return null;
         }
+    }
+
+    /**
+     * Valuta plaćanja na fakturi. Ulazne fakture (fd_ur) — isplata kooperantu u RSD.
+     */
+    private function normalizeValutaPlacanja(mixed $raw): string
+    {
+        if (! $this->isIzlazna()) {
+            return 'RSD';
+        }
+
+        $v = strtoupper(trim((string) ($raw ?? '')));
+        if (in_array($v, ['RSD', 'EUR', 'USD'], true)) {
+            return $v;
+        }
+
+        return 'RSD';
     }
 }

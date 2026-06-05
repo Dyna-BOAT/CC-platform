@@ -157,6 +157,9 @@ class SituacijaUlaznaController extends Controller
         unset($data['ugovor_ref']);
         $data['project_id'] = $project->id;
 
+        $valuta = strtoupper(trim((string) ($data['valuta'] ?? '')));
+        $data['valuta'] = in_array($valuta, ['RSD', 'EUR', 'USD'], true) ? $valuta : 'RSD';
+
         if (!empty($request->input('ugovor_ref'))) {
             $parsed = UlaznaFakturaUgovorRef::parse((string) $request->input('ugovor_ref'));
             if ($parsed !== null) {

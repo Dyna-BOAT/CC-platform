@@ -354,6 +354,26 @@
                                                 @else
                                                     <span class="text-muted">nije unesena ugovorna vrednost</span>
                                                 @endif
+                                                @php
+                                                    $saldoGantt = ($ugovorPod && !empty($ganttSaldoByUgovorId[$ugovorPod->id]))
+                                                        ? $ganttSaldoByUgovorId[$ugovorPod->id]
+                                                        : null;
+                                                @endphp
+                                                @if($saldoGantt && (float) ($saldoGantt['vrednost_ugovora'] ?? 0) > 0)
+                                                    <div class="small mt-1" title="Avans + privremene do 90% ugovora; konačna = preostalo">
+                                                        <span class="text-primary fw-semibold">Preostalo: {{ $saldoGantt['preostalo_za_konacnu_fmt'] }} {{ $saldoGantt['valuta'] }}</span>
+                                                        <br>
+                                                        <span class="{{ !empty($saldoGantt['unutar_limita_90']) ? 'text-success' : 'text-danger' }}">
+                                                            Iskorišćeno {{ number_format((float) ($saldoGantt['iskorisceno_procenat'] ?? 0), 1, ',', '.') }}%
+                                                            / max {{ number_format((float) ($saldoGantt['limit_privremene_procenat'] ?? 90), 0, ',', '.') }}%
+                                                        </span>
+                                                        @if($ugovorPod->poslovni_partner_id)
+                                                            <br>
+                                                            <a href="{{ route('lista-faktura-ulazna', $project) }}?kooperant_id={{ $ugovorPod->poslovni_partner_id }}&ugovor_ref=u:{{ $ugovorPod->id }}"
+                                                               class="text-decoration-none">Ulazne fakture</a>
+                                                        @endif
+                                                    </div>
+                                                @endif
                                             @else
                                                 <span class="text-muted">-</span>
                                             @endif

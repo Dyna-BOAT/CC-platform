@@ -172,6 +172,7 @@ class UlaznaFakturaUgovorPregledBuilder
             'ostalo' => $ostalo->map(fn (SituacijaUlazna $s) => $this->situacijaSummary($s))->all(),
             'ukupno_evidentirano' => (float) $situacije->sum(fn (SituacijaUlazna $s) => (float) ($s->vrednost ?? 0)),
             'lista_stavki' => UlaznaFakturaStavkeLista::build($ugovor, $situacije),
+            'saldo' => UlaznaFakturaUgovorSaldo::izracunaj($ugovor, $situacije),
         ];
     }
 

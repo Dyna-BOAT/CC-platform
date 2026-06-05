@@ -116,18 +116,16 @@ class UlaznaFakturaUgovorOpcijeBuilder
         foreach ($ugovori as $ugovor) {
             $ugRef = UlaznaFakturaUgovorRef::forUgovor($ugovor->id);
             if (isset($termsByRef[$ugRef])) {
-                $termsByRef[$ugRef]['lista_stavki'] = UlaznaFakturaStavkeLista::build(
-                    $ugovor,
-                    collect($situacijeByRef[$ugRef] ?? [])
-                );
+                $ugSituacije = collect($situacijeByRef[$ugRef] ?? []);
+                $termsByRef[$ugRef]['lista_stavki'] = UlaznaFakturaStavkeLista::build($ugovor, $ugSituacije);
+                $termsByRef[$ugRef]['saldo'] = UlaznaFakturaUgovorSaldo::izracunaj($ugovor, $ugSituacije);
             }
             foreach ($ugovor->aneksi ?? [] as $anex) {
                 $aRef = UlaznaFakturaUgovorRef::forAnex($anex->id);
                 if (isset($termsByRef[$aRef])) {
-                    $termsByRef[$aRef]['lista_stavki'] = UlaznaFakturaStavkeLista::build(
-                        $ugovor,
-                        collect($situacijeByRef[$aRef] ?? [])
-                    );
+                    $anexSituacije = collect($situacijeByRef[$aRef] ?? []);
+                    $termsByRef[$aRef]['lista_stavki'] = UlaznaFakturaStavkeLista::build($ugovor, $anexSituacije);
+                    $termsByRef[$aRef]['saldo'] = UlaznaFakturaUgovorSaldo::izracunaj($ugovor, $anexSituacije);
                 }
             }
         }

@@ -116,22 +116,23 @@
                     <input type="date" name="datum_izdavanja" class="form-control" title="Datum izdavanja">
                 </div>
                 <div class="col-md-2">
+                    <label class="form-label mb-1"><small>Datum valute plaćanja</small></label>
+                    <input type="date" name="datum" class="form-control" title="Datum valute plaćanja">
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label mb-1"><small>Datum prometa usluge</small></label>
+                    <input type="date" name="datum_naplate" class="form-control" title="Datum prometa usluge">
+                </div>
+
+                <div class="col-md-2">
                     <label class="form-label mb-1"><small>Valuta plaćanja</small></label>
-                    <input type="date" name="datum" class="form-control" title="Valuta plaćanja">
-                </div>
-
-                <div class="col-md-2">
-                    <label class="form-label mb-1"><small>Datum  prometa usluge</small></label>
-                    <input type="date" name="datum_naplate" class="form-control" title="Datum naplate">
-                </div>
-
-                <div class="col-md-2">
-                    <label class="form-label mb-1"><small>Valuta (RSD/EUR)</small></label>
                     <select name="valuta" id="valutaSelect" class="form-control">
-                        <option value="RSD">RSD</option>
+                        <option value="RSD" selected>RSD</option>
                         <option value="EUR">EUR</option>
                         <option value="USD">USD</option>
                     </select>
+                    <div class="form-text">Podrazumevano RSD.</div>
                 </div>
 
                 <div class="col-md-2">
@@ -418,6 +419,44 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
+    function renderUgovorSaldo(ref) {
+        const panel = document.getElementById('ugovorSaldoPanel');
+        if (!panel) return;
+
+        const saldo = (window.__ulaznaUgovorOpcije?.terms_by_ref || {})[ref]?.saldo;
+        if (!ref || !saldo || !(Number(saldo.vrednost_ugovora) > 0)) {
+            panel.style.display = 'none';
+            panel.innerHTML = '';
+            return;
+        }
+
+        const limitOk = !!saldo.unutar_limita_90;
+        const limitBadge = limitOk
+            ? '<span class="badge bg-success">Unutar limita ' + (saldo.limit_privremene_procenat || 90) + '%</span>'
+            : '<span class="badge bg-danger">Prekoračen limit ' + (saldo.limit_privremene_procenat || 90) + '%</span>';
+
+        panel.className = 'mb-3 border rounded p-2 ' + (limitOk ? 'bg-light' : 'bg-warning bg-opacity-10 border-warning');
+        panel.innerHTML =
+            '<div class="fw-semibold small mb-2">Saldo ugovora — preostalo za naplatu</div>' +
+            '<div class="row g-2 small">' +
+                '<div class="col-md-4"><div class="text-muted">Ugovoreno</div><div><strong>' + formatMoney(saldo.vrednost_ugovora, saldo.valuta) + '</strong></div></div>' +
+                '<div class="col-md-4"><div class="text-muted">Evidentirano (avans + privremene)</div>' +
+                    '<div><strong>' + formatMoney(saldo.iskorisceno_avans_i_privremene, saldo.valuta) + '</strong> ' +
+                    '<span class="text-muted">(' + formatSrAmount(saldo.iskorisceno_procenat) + '%)</span></div>' +
+                    '<div class="text-muted">avans ' + formatMoney(saldo.avans_evidentirano, saldo.valuta) +
+                    ' · privremene ' + formatMoney(saldo.privremene_evidentirano, saldo.valuta) + '</div></div>' +
+                '<div class="col-md-4"><div class="text-muted">Preostalo za konačnu situaciju</div>' +
+                    '<div class="fs-6"><strong class="text-primary">' + formatMoney(saldo.preostalo_za_konacnu, saldo.valuta) + '</strong></div></div>' +
+                '<div class="col-12">' + limitBadge +
+                    (limitOk
+                        ? ' <span class="text-muted ms-1">Još do limita za privremene: <strong>' + formatMoney(saldo.preostalo_do_limita_90, saldo.valuta) + '</strong></span>'
+                        : ' <span class="text-muted ms-1">Maks. avans + privremene: <strong>' + formatMoney(saldo.limit_privremene_iznos, saldo.valuta) + '</strong></span>') +
+                '</div>' +
+            '</div>' +
+            '<div class="form-text mt-1 mb-0">' + (saldo.opis_pravilo || '') + '</div>';
+        panel.style.display = 'block';
+    }
+
     function renderEvidentiraniRacuni(ref) {
         const card = document.getElementById('evidentiraniRacuniCard');
         const subtitle = document.getElementById('evidentiraniRacuniSubtitle');
@@ -440,6 +479,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
         card.style.display = 'block';
         if (subtitle) subtitle.textContent = label;
+        renderUgovorSaldo(ref);
         renderUgovorUslovi(ref);
 
         tbody.innerHTML = '';
@@ -612,8 +652,8 @@ document.addEventListener('DOMContentLoaded', function() {
             fillField('input[name="datum_izdavanja"]', d.datum_izdavanja);
             fillField('input[name="datum"]', d.datum);
             fillField('input[name="datum_naplate"]', d.datum_naplate);
-            fillField('#valutaSelect', d.valuta);
-            fillField('select[name="valuta"]', d.valuta);
+            fillField('#valutaSelect', d.valuta || 'RSD');
+            fillField('select[name="valuta"]', d.valuta || 'RSD');
             const iznos = d.vrednost ?? d.potrazuje;
             fillField('#ukupnoPoFakturi', iznos);
             fillField('textarea[name="opis"]', d.opis);
