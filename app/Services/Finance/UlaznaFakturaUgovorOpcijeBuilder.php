@@ -7,6 +7,7 @@ use App\Models\Project;
 use App\Models\SituacijaUlazna;
 use App\Models\UgovorPodizvodjac;
 use App\Support\UlaznaFakturaUgovorRef;
+use App\Support\SrAmountFormat;
 use Illuminate\Support\Facades\Schema;
 
 class UlaznaFakturaUgovorOpcijeBuilder
@@ -112,6 +113,25 @@ class UlaznaFakturaUgovorOpcijeBuilder
         }
         unset($terms);
 
+        foreach ($ugovori as $ugovor) {
+            $ugRef = UlaznaFakturaUgovorRef::forUgovor($ugovor->id);
+            if (isset($termsByRef[$ugRef])) {
+                $termsByRef[$ugRef]['lista_stavki'] = UlaznaFakturaStavkeLista::build(
+                    $ugovor,
+                    collect($situacijeByRef[$ugRef] ?? [])
+                );
+            }
+            foreach ($ugovor->aneksi ?? [] as $anex) {
+                $aRef = UlaznaFakturaUgovorRef::forAnex($anex->id);
+                if (isset($termsByRef[$aRef])) {
+                    $termsByRef[$aRef]['lista_stavki'] = UlaznaFakturaStavkeLista::build(
+                        $ugovor,
+                        collect($situacijeByRef[$aRef] ?? [])
+                    );
+                }
+            }
+        }
+
         return [
             'by_partner' => $byPartner,
             'situacije_by_ref' => $situacijeByRef,
@@ -187,6 +207,7 @@ class UlaznaFakturaUgovorOpcijeBuilder
             'bar' => $s->bar,
             'datum' => $datum?->format('d.m.Y'),
             'vrednost' => (float) ($s->vrednost ?? 0),
+            'vrednost_fmt' => SrAmountFormat::format((float) ($s->vrednost ?? 0)),
             'valuta' => $s->valuta ?: 'RSD',
             'procenat' => $s->procenat_izvedenih_radova,
         ];

@@ -71,7 +71,9 @@
         </div>
     </form>
 
-    @include('situacija.ulazna.partials.evidentirani-racuni')
+    @if(empty($filterUgovorRef))
+        @include('situacija.ulazna.partials.evidentirani-racuni')
+    @endif
 
     {{-- ================== UNOS SITUACIJE ================== --}}
     <div class="card card-body mb-5">
@@ -202,7 +204,7 @@
         @include('situacija.ulazna.partials.pregled-isplata', ['pregledIsplata' => $pregledIsplata ?? ['rows' => [], 'bez_ugovora' => []]])
     @elseif(!empty($filterKooperantId))
         <div class="alert alert-info mb-4">
-            Izaberite <strong>ugovor ili aneks</strong> u filteru da vidite pregled isplata (avans, privremene, konačna) i listu faktura samo za taj ugovor.
+            Izaberite <strong>ugovor ili aneks</strong> u filteru da vidite pregled avansa i situacija za taj ugovor.
         </div>
     @else
         @include('situacija.ulazna.partials.pregled-isplata', ['pregledIsplata' => $pregledIsplata ?? ['rows' => [], 'bez_ugovora' => []]])
@@ -262,7 +264,7 @@
                 <td>{{ $s->valuta ?: 'RSD' }}</td>
                 <td>
                     @if($s->vrednost !== null)
-                        {{ number_format((float)$s->vrednost, 2, ',', '.') }}
+                        {{ \App\Support\SrAmountFormat::format((float) $s->vrednost) }}
                     @else
                         N/A
                     @endif
@@ -365,8 +367,23 @@ document.addEventListener('DOMContentLoaded', function() {
         renderEvidentiraniRacuni(ref || filterUgovorRefSelect?.value || formUgovorRefSelect?.value || '');
     }
 
+    function formatSrAmount(amount) {
+        const n = Number(amount || 0);
+        if (Number.isNaN(n)) return '0,00';
+        const fixed = n.toFixed(2);
+        const parts = fixed.split('.');
+        parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+        return parts.join(',');
+    }
+
     function formatMoney(amount, valuta) {
-        return Number(amount || 0).toLocaleString('sr-RS', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + (valuta || 'RSD');
+        return formatSrAmount(amount) + ' ' + (valuta || 'RSD');
+    }
+
+    function statusBadgeHtml(status) {
+        if (status === 'evidentirano') return '<span class="badge bg-success">Evidentirano</span>';
+        if (status === 'nije_evidentirano') return '<span class="badge bg-warning text-dark">Nije evidentirano</span>';
+        return '<span class="badge bg-secondary">' + (status || '—') + '</span>';
     }
 
     function renderUgovorUslovi(ref) {
@@ -417,33 +434,41 @@ document.addEventListener('DOMContentLoaded', function() {
             return;
         }
 
-        const byRef = window.__ulaznaUgovorOpcije?.situacije_by_ref || {};
-        const items = byRef[ref] || [];
         const partnerId = kooperantFilterIdInput?.value || kooperantIdFormInput?.value || '';
         const opts = (window.__ulaznaUgovorOpcije?.by_partner || {})[String(partnerId)] || [];
         const label = (opts.find(function (o) { return o.ref === ref; }) || {}).label || ref;
+
+        const terms = (window.__ulaznaUgovorOpcije?.terms_by_ref || {})[ref] || {};
+        const lista = terms.lista_stavki || [];
 
         card.style.display = 'block';
         if (subtitle) subtitle.textContent = label;
         renderUgovorUslovi(ref);
 
         tbody.innerHTML = '';
-        if (!items.length) {
+        if (!lista.length) {
             emptyBox.style.display = 'block';
             tableWrap.style.display = 'none';
             return;
         }
         emptyBox.style.display = 'none';
         tableWrap.style.display = 'block';
-        items.forEach(function (it, idx) {
+        lista.forEach(function (st) {
             const tr = document.createElement('tr');
+            if (st.status === 'nije_evidentirano') tr.classList.add('table-warning');
+            const iznos = (st.vrednost !== null && st.vrednost !== undefined && (st.vrednost > 0 || st.status === 'nije_evidentirano'))
+                ? (st.vrednost_fmt || formatSrAmount(st.vrednost)) + ' ' + (st.valuta || '')
+                  + (st.status === 'nije_evidentirano' ? ' <small class="text-muted">(očekivano)</small>' : '')
+                  + (st.procenat ? ' <small class="text-muted">· ' + st.procenat + '%</small>' : '')
+                : '<span class="text-muted">—</span>';
             tr.innerHTML =
-                '<td>' + (idx + 1) + '</td>' +
-                '<td>' + (it.tip_label || '—') + '</td>' +
-                '<td>' + (it.bar || '—') + '</td>' +
-                '<td>' + (it.naziv || '—') + '</td>' +
-                '<td>' + (it.datum || '—') + '</td>' +
-                '<td class="text-end">' + formatMoney(it.vrednost, it.valuta) + '</td>';
+                '<td>' + (st.rb || '') + '</td>' +
+                '<td><span class="badge bg-light text-dark border">' + (st.tip_label || '—') + '</span></td>' +
+                '<td>' + (st.bar || '—') + '</td>' +
+                '<td>' + (st.naziv || '—') + '</td>' +
+                '<td>' + (st.datum || '—') + '</td>' +
+                '<td class="text-end text-nowrap">' + iznos + '</td>' +
+                '<td>' + statusBadgeHtml(st.status) + '</td>';
             tbody.appendChild(tr);
         });
     }

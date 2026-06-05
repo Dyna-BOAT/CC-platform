@@ -6,6 +6,7 @@ use App\Models\Project;
 use App\Models\SituacijaUlazna;
 use App\Models\UgovorPodizvodjac;
 use App\Support\UlaznaFakturaUgovorRef;
+use App\Support\SrAmountFormat;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Schema;
 
@@ -167,6 +168,7 @@ class UlaznaFakturaUgovorPregledBuilder
             ],
             'ostalo' => $ostalo->map(fn (SituacijaUlazna $s) => $this->situacijaSummary($s))->all(),
             'ukupno_evidentirano' => (float) $situacije->sum(fn (SituacijaUlazna $s) => (float) ($s->vrednost ?? 0)),
+            'lista_stavki' => UlaznaFakturaStavkeLista::build($ugovor, $situacije),
         ];
     }
 
@@ -247,6 +249,7 @@ class UlaznaFakturaUgovorPregledBuilder
             'datum' => $datum?->format('d.m.Y'),
             'datum_sort' => $datum?->format('Y-m-d'),
             'vrednost' => (float) ($s->vrednost ?? 0),
+            'vrednost_fmt' => SrAmountFormat::format((float) ($s->vrednost ?? 0)),
             'valuta' => $s->valuta ?: 'RSD',
             'procenat' => $s->procenat_izvedenih_radova,
         ];
