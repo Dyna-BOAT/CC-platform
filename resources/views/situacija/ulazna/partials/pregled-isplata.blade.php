@@ -25,6 +25,7 @@
                         <th>Kooperant</th>
                         <th>Stavka PU</th>
                         <th>Avans</th>
+                        <th>Zadrž. 10%</th>
                         <th>Privremene</th>
                         <th>Konačna</th>
                     </tr>
@@ -66,6 +67,14 @@
                                 @if($av['iznos_ugovor'] > 0 && abs($av['iznos_evidentirano'] - $av['iznos_ugovor']) > 0.01)
                                     <div class="small text-warning">Ugovor avans: {{ number_format($av['iznos_ugovor'], 2, ',', '.') }}</div>
                                 @endif
+                            @endif
+                        </td>
+                        <td>
+                            @if(!empty($row['dobro_izvrsenje_posla']))
+                                <span class="badge bg-info text-dark">Da — {{ number_format($row['zadrzavanje_procenat'] ?? 10, 0) }}%</span>
+                                <div class="small text-muted mt-1">Zadržava se pri privremenim fakturama</div>
+                            @else
+                                <span class="badge bg-secondary">Ne</span>
                             @endif
                         </td>
                         <td>

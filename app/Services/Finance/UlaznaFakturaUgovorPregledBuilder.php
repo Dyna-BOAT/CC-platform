@@ -149,6 +149,10 @@ class UlaznaFakturaUgovorPregledBuilder
                 'status' => $this->avansStatus($avansOcekivan, $avansSituacije),
                 'situacije' => $avansSituacije->map(fn (SituacijaUlazna $s) => $this->situacijaSummary($s))->all(),
             ],
+            'dobro_izvrsenje_posla' => (bool) $ugovor->dobro_izvrsenje_posla,
+            'zadrzavanje_procenat' => $ugovor->dobro_izvrsenje_posla
+                ? UlaznaFakturaUgovorOpcijeBuilder::GARANTNI_ZADRZAVANJE_PROCENAT
+                : 0.0,
             'privremene' => $privremene->values()->map(function (SituacijaUlazna $s, int $index) {
                 return [
                     'redni_broj' => $index + 1,

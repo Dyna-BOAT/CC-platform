@@ -541,7 +541,8 @@ class PsitUlaznaFakturaLookupService
             $pick('tip_naloga', ['fd_ur_tip_id', 'fd_ir_tip_id', 'konacni_racun', 'tip', 'tip_dokumenta']),
             $pick('datum_promene', ['datum_racuna', 'timestamp', 'datum_promene']),
             $pick('datum_nastanka_dpo', ['datum_isporuke', 'datum_za_pdv_obracun', 'datum_nastanka_dpo']),
-            $pick('rok_placanja', ['rok_placanja', 'datum_valute']),
+            $pick('rok_placanja', ['rok_placanja', 'datum_valute', 'datum_placanja', 'valuta_placanja']),
+            $pick('datum_valute', ['datum_valute', 'rok_placanja', 'datum_placanja']),
             $pick('opis', ['napomena', 'svrha', 'placeno_opis', 'opis', 'komentar'], "''"),
             $pick('valuta', ['valuta_sifra', 'valuta', 'oznaka_valute'], "'RSD'"),
         ];
@@ -699,17 +700,10 @@ class PsitUlaznaFakturaLookupService
 
     private function rowAmount(object $row): float
     {
-        if (isset($row->vrednost_ukupno)) {
-            $total = (float) $row->vrednost_ukupno;
-            if ($total > 0) {
-                return $total;
-            }
-        }
-
         $duguje = (float) ($row->duguje ?? 0);
         $potrazuje = (float) ($row->potrazuje ?? 0);
 
-        // Izlazna (fd_ir): ukupan iznos fakture obično u duguje; ulazna (fd_ur): u potrazuje.
+        // Ulazna (fd_ur): iznos za isplatu kooperantu = potražuje; izlazna (fd_ir): duguje.
         if ($this->isIzlazna()) {
             if ($duguje > 0) {
                 return $duguje;
@@ -723,6 +717,13 @@ class PsitUlaznaFakturaLookupService
             }
             if ($duguje > 0) {
                 return $duguje;
+            }
+        }
+
+        if (isset($row->vrednost_ukupno)) {
+            $total = (float) $row->vrednost_ukupno;
+            if ($total > 0) {
+                return $total;
             }
         }
 
@@ -750,7 +751,11 @@ class PsitUlaznaFakturaLookupService
         $naziv = $opis !== '' ? $opis : ($partnerNaziv !== '' ? $partnerNaziv . ' — ' . $displayBroj : 'Faktura ' . $displayBroj);
 
         $datumIzdavanja = $this->formatDate($row->datum_naloga ?? $row->datum_promene ?? null);
-        $datumValuta = $this->formatDate($row->rok_placanja ?? null);
+        $datumValuta = $this->formatDate(
+            $row->rok_placanja
+            ?? $row->datum_valute
+            ?? null
+        );
         $datumPrometa = $this->formatDate($row->datum_nastanka_dpo ?? $row->datum_isporuke ?? null);
 
         $valuta = strtoupper(trim((string) ($row->valuta ?? 'RSD')));
@@ -765,6 +770,13 @@ class PsitUlaznaFakturaLookupService
 
         $partnerNazivOut = $partnerNaziv !== '' ? $partnerNaziv : trim((string) ($row->partner_naziv ?? ''));
 
+        if (! $this->isIzlazna()) {
+            $potrazuje = (float) ($row->potrazuje ?? 0);
+            if ($potrazuje > 0) {
+                $vrednost = $potrazuje;
+            }
+        }
+
         $payload = [
             'bar' => $bar,
             'naziv' => $naziv,
@@ -774,6 +786,9 @@ class PsitUlaznaFakturaLookupService
             'datum_naplate' => $datumPrometa,
             'valuta' => $valuta,
             'vrednost' => $vrednost > 0 ? round($vrednost, 2) : null,
+            'potrazuje' => ! $this->isIzlazna() && ($row->potrazuje ?? null) !== null
+                ? round((float) $row->potrazuje, 2)
+                : null,
             'opis' => $opis !== '' ? $opis : null,
             'partner_pib' => trim((string) ($row->partner_pib ?? '')) ?: null,
             'broj_naloga_psit' => trim((string) ($row->broj_naloga ?? '')) ?: null,

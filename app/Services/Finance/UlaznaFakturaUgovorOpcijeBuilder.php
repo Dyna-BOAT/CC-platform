@@ -11,10 +11,13 @@ use Illuminate\Support\Facades\Schema;
 
 class UlaznaFakturaUgovorOpcijeBuilder
 {
+    public const GARANTNI_ZADRZAVANJE_PROCENAT = 10.0;
+
     /**
      * @return array{
      *   by_partner: array<string, array<int, array<string, mixed>>>,
-     *   situacije_by_ref: array<string, array<int, array<string, mixed>>>
+     *   situacije_by_ref: array<string, array<int, array<string, mixed>>>,
+     *   terms_by_ref: array<string, array<string, mixed>>
      * }
      */
     public function build(Project $project): array
@@ -34,6 +37,7 @@ class UlaznaFakturaUgovorOpcijeBuilder
             ->get();
 
         $byPartner = [];
+        $termsByRef = [];
         foreach ($ugovori as $ugovor) {
             $partnerId = (int) ($ugovor->poslovni_partner_id ?? 0);
             if ($partnerId <= 0) {
@@ -44,19 +48,22 @@ class UlaznaFakturaUgovorOpcijeBuilder
             $pozicija = $ugovor->planUgovaranja?->pozicijaRadova?->naziv ?? '';
             $stavka = trim($grupa . ($pozicija !== '' ? ' — ' . $pozicija : ''));
 
+            $ugovorRef = UlaznaFakturaUgovorRef::forUgovor($ugovor->id);
             $byPartner[$partnerId] ??= [];
             $byPartner[$partnerId][] = [
-                'ref' => UlaznaFakturaUgovorRef::forUgovor($ugovor->id),
+                'ref' => $ugovorRef,
                 'kind' => 'ugovor',
                 'ugovor_id' => $ugovor->id,
                 'anex_id' => null,
                 'label' => $this->ugovorLabel($ugovor, $stavka),
                 'stavka' => $stavka,
             ];
+            $termsByRef[$ugovorRef] = $this->buildUgovorTerms($ugovor);
 
             foreach ($ugovor->aneksi ?? [] as $anex) {
+                $anexRef = UlaznaFakturaUgovorRef::forAnex($anex->id);
                 $byPartner[$partnerId][] = [
-                    'ref' => UlaznaFakturaUgovorRef::forAnex($anex->id),
+                    'ref' => $anexRef,
                     'kind' => 'anex',
                     'ugovor_id' => $ugovor->id,
                     'anex_id' => $anex->id,
@@ -64,6 +71,11 @@ class UlaznaFakturaUgovorOpcijeBuilder
                     'stavka' => $stavka,
                     'parent_ugovor_id' => $ugovor->id,
                 ];
+                $termsByRef[$anexRef] = array_merge($this->buildUgovorTerms($ugovor), [
+                    'anex_id' => $anex->id,
+                    'anex_naziv' => $anex->original_name ?: 'dokument',
+                    'napomena' => 'Uslovi avansa i zadržavanja važe iz osnovnog ugovora #' . $ugovor->id . '.',
+                ]);
             }
         }
 
@@ -83,9 +95,52 @@ class UlaznaFakturaUgovorOpcijeBuilder
             $situacijeByRef[$ref][] = $this->situacijaPayload($s);
         }
 
+        foreach ($termsByRef as $ref => &$terms) {
+            $sits = $situacijeByRef[$ref] ?? [];
+            $avansEvidentirano = 0.0;
+            foreach ($sits as $sit) {
+                if (strtolower(trim((string) ($sit['tip'] ?? ''))) === 'avans') {
+                    $avansEvidentirano += (float) ($sit['vrednost'] ?? 0);
+                }
+            }
+            $terms['avans_evidentirano'] = round($avansEvidentirano, 2);
+            if ($terms['avans_predvidjen']) {
+                $terms['avans_status'] = $avansEvidentirano > 0 ? 'evidentirano' : 'nije_evidentirano';
+            } else {
+                $terms['avans_status'] = 'nije_u_ugovoru';
+            }
+        }
+        unset($terms);
+
         return [
             'by_partner' => $byPartner,
             'situacije_by_ref' => $situacijeByRef,
+            'terms_by_ref' => $termsByRef,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function buildUgovorTerms(UgovorPodizvodjac $ugovor): array
+    {
+        $avansPredvidjen = (bool) $ugovor->avans && (float) ($ugovor->avans_iznos ?? 0) > 0;
+        $dobroIzvrsenje = (bool) $ugovor->dobro_izvrsenje_posla;
+        $zadrzProcenat = $dobroIzvrsenje ? self::GARANTNI_ZADRZAVANJE_PROCENAT : 0.0;
+
+        return [
+            'ugovor_id' => $ugovor->id,
+            'vrednost_ugovora' => (float) ($ugovor->vrednost ?? 0),
+            'valuta' => $ugovor->valuta ?: 'RSD',
+            'avans_predvidjen' => $avansPredvidjen,
+            'avans_iznos_ugovor' => (float) ($ugovor->avans_iznos ?? 0),
+            'avans_evidentirano' => 0.0,
+            'avans_status' => $avansPredvidjen ? 'nije_evidentirano' : 'nije_u_ugovoru',
+            'dobro_izvrsenje_posla' => $dobroIzvrsenje,
+            'zadrzavanje_procenat' => $zadrzProcenat,
+            'zadrzavanje_opis' => $dobroIzvrsenje
+                ? 'Pri privremenim fakturama zadržava se ' . number_format($zadrzProcenat, 0, ',', '.') . '% na ime garancije za dobro izvršenje posla (isplata posle primopredaje).'
+                : 'U ugovoru nije označena garancija za dobro izvršenje posla — zadržavanje se ne primenjuje.',
         ];
     }
 
