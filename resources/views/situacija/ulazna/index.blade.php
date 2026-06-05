@@ -78,7 +78,7 @@
     {{-- ================== UNOS SITUACIJE ================== --}}
     <div class="card card-body mb-5">
         <h5 class="mb-3">Nova ulazna faktura</h5>
-        <form method="POST" action="{{ route('faktura-ulazna.store', $project) }}" enctype="multipart/form-data">
+        <form method="POST" action="{{ route('faktura-ulazna.store', $project) }}">
             @csrf
             <div class="row g-3">
 
@@ -181,11 +181,6 @@
                 <div class="col-md-4">
                     <label class="form-label mb-1"><small>Napomena/Opis</small></label>
                     <textarea name="opis" rows="2" class="form-control" placeholder="Napomena"></textarea>
-                </div>
-
-                <div class="col-md-4">
-                    <label class="form-label mb-1"><small>Datoteka</small></label>
-                    <input type="file" name="file" class="form-control">
                 </div>
 
                 <div class="col-md-4">
