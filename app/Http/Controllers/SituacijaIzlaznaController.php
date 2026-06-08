@@ -116,8 +116,24 @@ class SituacijaIzlaznaController extends Controller
             $query->whereDate('datum', '<=', $request->datum_do);
         }
 
-        $situacije = $query->with(['investitor', 'grupaRadova', 'vrstaRadova', 'pozicijaRadova'])
+        $situacije = $query->with([
+            'investitor',
+            'grupaRadova',
+            'vrstaRadova',
+            'pozicijaRadova',
+            'dinamikaIzvodjenja.grupaRadova',
+            'dinamikaIzvodjenja.vrstaRadova',
+            'dinamikaIzvodjenja.pozicijaRadova',
+        ])
             ->orderBy('datum', 'desc')
+            ->get();
+
+        $dopunskaPonudaStavke = DinamikaIzvodjenja::query()
+            ->where('project_id', $project->id)
+            ->where('dopunska_ponuda', true)
+            ->with(['grupaRadova:id,sifra,naziv', 'vrstaRadova:id,sifra,naziv', 'pozicijaRadova:id,sifra,naziv'])
+            ->orderByDesc('verzija_br')
+            ->orderByDesc('id')
             ->get();
 
         return view('situacija.izlazna.index', compact(
@@ -128,6 +144,7 @@ class SituacijaIzlaznaController extends Controller
             'pozicije',
             'investitor',
             'dinamikaItems',
+            'dopunskaPonudaStavke',
             'ugovoriInvestitor',
             'anexiInvestitor',
             'ugovorenoRsd',
@@ -144,53 +161,13 @@ class SituacijaIzlaznaController extends Controller
         $ugovor = $project->ugovorInvestitora()->first();
         $investitorId = $ugovor ? $ugovor->poslovni_partner_id : null;
 
-        // Validate input
-        $validated = $request->validate([
-            'tip' => 'nullable|string|max:50',
-            'naziv' => 'required|string|max:255',
-            'bar' => 'nullable|string|max:255',
-            'datum' => 'nullable|date',
-            'datum_izdavanja' => 'nullable|date',
-            'datum_naplate' => 'nullable|date',
-            'valuta' => 'nullable|string|max:10',
-            'procenat_izvedenih_radova' => 'nullable|numeric',
-            'opis' => 'nullable|string',
-            'vrednost' => 'nullable|numeric',
-            'ugovor_investitor_id' => 'nullable|integer',
-            'anex_ugovor_investitor_id' => 'nullable|integer',
-            'grupa_radova_id' => 'nullable|integer',
-            'vrsta_radova_id' => 'nullable|integer',
-            'pozicija_radova_id' => 'nullable|integer',
+        $validated = $request->validate(array_merge($this->situacijaValidationRules(), [
             'dinamika_items' => 'nullable|array',
-        ]);
+        ]));
 
-        // Build payload from validated data
-        $data = $validated;
+        $data = $this->prepareSituacijaPayload($project, $validated, $request);
         $data['project_id'] = $project->id;
         $data['investitor_id'] = $investitorId;
-
-        // Validate that selected contract/anex belongs to this project (best-effort)
-        if (!empty($data['ugovor_investitor_id'])) {
-            $ok = UgovorInvestitor::where('id', (int) $data['ugovor_investitor_id'])
-                ->where('project_id', $project->id)
-                ->exists();
-            if (!$ok) $data['ugovor_investitor_id'] = null;
-        }
-        if (!empty($data['anex_ugovor_investitor_id'])) {
-            $ok = AnexUgovorInvestitor::where('id', (int) $data['anex_ugovor_investitor_id'])
-                ->where('project_id', $project->id)
-                ->exists();
-            if (!$ok) $data['anex_ugovor_investitor_id'] = null;
-        }
-
-        // Remove presentation-only fields that are not DB columns
-        if (array_key_exists('broj_projekta', $data)) {
-            unset($data['broj_projekta']);
-        }
-        if (array_key_exists('dinamika_items', $data)) {
-            // we'll handle linking dinamika items separately; remove from insert payload
-            unset($data['dinamika_items']);
-        }
 
         if ($request->hasFile('file')) {
             $data['file_path'] = $request->file('file')
@@ -200,6 +177,172 @@ class SituacijaIzlaznaController extends Controller
         SituacijaIzlazna::create($data);
 
         return back()->with('success', 'Izlazna situacija uspešno dodata.');
+    }
+
+    public function update(Project $project, SituacijaIzlazna $situacija, Request $request)
+    {
+        $this->ensureSituacijaBelongsToProject($project, $situacija);
+
+        $validated = $request->validate($this->situacijaValidationRules());
+        $data = $this->prepareSituacijaPayload($project, $validated, $request);
+
+        if ($request->hasFile('file')) {
+            if ($situacija->file_path) {
+                Storage::disk('public')->delete($situacija->file_path);
+            }
+            $data['file_path'] = $request->file('file')->store('situacije', 'public');
+        }
+
+        $situacija->update($data);
+
+        return back()->with('success', 'Izlazna situacija je ažurirana.');
+    }
+
+    public function destroy(Project $project, SituacijaIzlazna $situacija)
+    {
+        $this->ensureSituacijaBelongsToProject($project, $situacija);
+
+        if ($situacija->file_path) {
+            Storage::disk('public')->delete($situacija->file_path);
+        }
+
+        $situacija->delete();
+
+        return back()->with('success', 'Izlazna situacija je obrisana.');
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function situacijaValidationRules(): array
+    {
+        return [
+            'tip' => 'nullable|string|max:50',
+            'tip_racuna' => 'nullable|string|in:ugovor,anex,dopunska_ponuda',
+            'naziv' => 'required|string|max:255',
+            'bar' => 'nullable|string|max:255',
+            'datum' => 'nullable|date',
+            'datum_izdavanja' => 'nullable|date',
+            'datum_naplate' => 'nullable|date',
+            'valuta' => 'nullable|string|max:10',
+            'procenat_izvedenih_radova' => 'nullable|numeric',
+            'opis' => 'nullable|string',
+            'vrednost' => 'nullable',
+            'ugovor_investitor_id' => 'nullable|integer',
+            'anex_ugovor_investitor_id' => 'nullable|integer',
+            'dinamika_izvodjenja_id' => 'nullable|integer',
+            'grupa_radova_id' => 'nullable|integer',
+            'vrsta_radova_id' => 'nullable|integer',
+            'pozicija_radova_id' => 'nullable|integer',
+            'file' => 'nullable|file|max:10240',
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    private function prepareSituacijaPayload(Project $project, array $validated, Request $request): array
+    {
+        $data = $validated;
+        unset($data['file']);
+
+        $valuta = strtoupper(trim((string) ($data['valuta'] ?? '')));
+        $data['valuta'] = in_array($valuta, ['RSD', 'EUR', 'USD'], true) ? $valuta : 'RSD';
+
+        if (array_key_exists('broj_projekta', $data)) {
+            unset($data['broj_projekta']);
+        }
+        if (array_key_exists('dinamika_items', $data)) {
+            unset($data['dinamika_items']);
+        }
+
+        $tipRacuna = $data['tip_racuna'] ?? null;
+
+        if ($tipRacuna === 'ugovor') {
+            $data['anex_ugovor_investitor_id'] = null;
+            $data['dinamika_izvodjenja_id'] = null;
+            if (!empty($data['ugovor_investitor_id'])) {
+                $ok = UgovorInvestitor::where('id', (int) $data['ugovor_investitor_id'])
+                    ->where('project_id', $project->id)
+                    ->exists();
+                if (!$ok) {
+                    $data['ugovor_investitor_id'] = null;
+                }
+            } else {
+                $data['ugovor_investitor_id'] = null;
+            }
+        } elseif ($tipRacuna === 'anex') {
+            $data['dinamika_izvodjenja_id'] = null;
+            if (!empty($data['anex_ugovor_investitor_id'])) {
+                $anex = AnexUgovorInvestitor::where('id', (int) $data['anex_ugovor_investitor_id'])
+                    ->where('project_id', $project->id)
+                    ->first();
+                if ($anex) {
+                    $data['ugovor_investitor_id'] = $anex->ugovor_investitor_id;
+                } else {
+                    $data['anex_ugovor_investitor_id'] = null;
+                }
+            } else {
+                $data['anex_ugovor_investitor_id'] = null;
+            }
+        } elseif ($tipRacuna === 'dopunska_ponuda') {
+            $data['ugovor_investitor_id'] = null;
+            $data['anex_ugovor_investitor_id'] = null;
+            if (!empty($data['dinamika_izvodjenja_id'])) {
+                $ok = DinamikaIzvodjenja::where('id', (int) $data['dinamika_izvodjenja_id'])
+                    ->where('project_id', $project->id)
+                    ->where('dopunska_ponuda', true)
+                    ->exists();
+                if (!$ok) {
+                    $data['dinamika_izvodjenja_id'] = null;
+                }
+            } else {
+                $data['dinamika_izvodjenja_id'] = null;
+            }
+        } else {
+            if (!empty($data['ugovor_investitor_id'])) {
+                $ok = UgovorInvestitor::where('id', (int) $data['ugovor_investitor_id'])
+                    ->where('project_id', $project->id)
+                    ->exists();
+                if (!$ok) {
+                    $data['ugovor_investitor_id'] = null;
+                }
+            } else {
+                $data['ugovor_investitor_id'] = null;
+            }
+
+            if (!empty($data['anex_ugovor_investitor_id'])) {
+                $ok = AnexUgovorInvestitor::where('id', (int) $data['anex_ugovor_investitor_id'])
+                    ->where('project_id', $project->id)
+                    ->exists();
+                if (!$ok) {
+                    $data['anex_ugovor_investitor_id'] = null;
+                }
+            } else {
+                $data['anex_ugovor_investitor_id'] = null;
+            }
+
+            if (!empty($data['dinamika_izvodjenja_id'])) {
+                $ok = DinamikaIzvodjenja::where('id', (int) $data['dinamika_izvodjenja_id'])
+                    ->where('project_id', $project->id)
+                    ->exists();
+                if (!$ok) {
+                    $data['dinamika_izvodjenja_id'] = null;
+                }
+            } else {
+                $data['dinamika_izvodjenja_id'] = null;
+            }
+        }
+
+        return $data;
+    }
+
+    private function ensureSituacijaBelongsToProject(Project $project, SituacijaIzlazna $situacija): void
+    {
+        if ((int) $situacija->project_id !== (int) $project->id) {
+            abort(404);
+        }
     }
 
     /**

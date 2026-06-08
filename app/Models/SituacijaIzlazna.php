@@ -12,6 +12,7 @@ class SituacijaIzlazna extends Model
 
     protected $fillable = [
         'tip',
+        'tip_racuna',
         'broj_projekta',
         'naziv',
         'opis',
@@ -25,6 +26,7 @@ class SituacijaIzlazna extends Model
         'investitor_id',
         'ugovor_investitor_id',
         'anex_ugovor_investitor_id',
+        'dinamika_izvodjenja_id',
         'grupa_radova_id',
         'vrsta_radova_id',
         'pozicija_radova_id',
@@ -104,5 +106,38 @@ class SituacijaIzlazna extends Model
     public function pozicijaRadova()
     {
         return $this->belongsTo(\App\Models\Kategorije\PozicijaRadova::class);
+    }
+
+    public function dinamikaIzvodjenja()
+    {
+        return $this->belongsTo(DinamikaIzvodjenja::class, 'dinamika_izvodjenja_id');
+    }
+
+    public function resolvedTipRacuna(): ?string
+    {
+        if (!empty($this->tip_racuna)) {
+            return (string) $this->tip_racuna;
+        }
+        if (!empty($this->anex_ugovor_investitor_id)) {
+            return 'anex';
+        }
+        if (!empty($this->dinamika_izvodjenja_id)) {
+            return 'dopunska_ponuda';
+        }
+        if (!empty($this->ugovor_investitor_id)) {
+            return 'ugovor';
+        }
+
+        return null;
+    }
+
+    public function tipRacunaLabel(): string
+    {
+        return match ($this->resolvedTipRacuna()) {
+            'ugovor' => 'Ugovor',
+            'anex' => 'Aneks',
+            'dopunska_ponuda' => 'Dopunska ponuda',
+            default => '—',
+        };
     }
 }

@@ -78,7 +78,7 @@
             <div class="row g-3">
 
                 <div class="col-md-2">
-                    <label class="form-label mb-1"><small>Tip</small></label>
+                    <label class="form-label mb-1"><small>Tip situacije</small></label>
                     <select name="tip" class="form-control">
                         <option value="">(nije definisano)</option>
                         <option value="avans">Avans</option>
@@ -152,30 +152,7 @@
                     @endif
                 </div>
 
-                <div class="col-md-4">
-                    <label class="form-label mb-1"><small>Ugovor / Aneks (investitor)</small></label>
-                    <select name="ugovor_investitor_id" class="form-control">
-                        <option value="">(auto / nije izabrano)</option>
-                        @foreach(($ugovoriInvestitor ?? []) as $u)
-                            <option value="{{ $u->id }}">
-                                Ugovor #{{ $u->id }} — {{ optional($u->poslovniPartner)->naziv ?? 'partner' }}
-                                ({{ $u->valuta_placanja ?? $u->valuta ?? '—' }})
-                            </option>
-                        @endforeach
-                    </select>
-                    <div class="form-text">Ako postoji više ugovora/aneksa za istog partnera na projektu, izaberi tačan ugovor.</div>
-                    @if(!empty($anexiInvestitor) && count($anexiInvestitor) > 0)
-                        <select name="anex_ugovor_investitor_id" class="form-control mt-1">
-                            <option value="">(opciono: veži aneks)</option>
-                            @foreach(($anexiInvestitor ?? []) as $a)
-                                <option value="{{ $a->id }}">
-                                    Aneks #{{ $a->id }} — Ugovor #{{ $a->ugovor_investitor_id ?? '—' }}
-                                    ({{ $a->valuta_placanja ?? '—' }})
-                                </option>
-                            @endforeach
-                        </select>
-                    @endif
-                </div>
+                @include('situacija.izlazna.partials.tip-racuna-fields', ['prefix' => ''])
 
                 <!-- <div class="col-md-4">
                     <label class="form-label mb-1"><small>Grupa radova</small></label>
@@ -208,16 +185,6 @@
                 </div> -->
 
                 <div class="col-md-4">
-                    <label class="form-label mb-1"><small>Poveži stavke dinamike (višestruko)</small></label>
-                    <select name="dinamika_items[]" class="form-control" multiple size="6">
-                        @foreach($dinamikaItems as $d)
-                        <option value="{{ $d->id }}">{{ $d->sifra }}-{{ $d->opis_radova }}</option>
-                        @endforeach
-                    </select>
-                    <small class="text-muted">Odaberite jednu ili više stavki iz poslednje dinamike izvođenja.</small>
-                </div>
-
-                <div class="col-md-4">
                     <label class="form-label mb-1"><small>Napomena/Opis</small></label>
                     <textarea name="opis" rows="2" class="form-control" placeholder="Napomena"></textarea>
                 </div>
@@ -246,7 +213,8 @@
         <thead class="table-light">
             <tr>
                 <th>Datum</th>
-                <th>Tip</th>
+                <th>Tip situacije</th>
+                <th>Tip računa</th>
                 <th>Naziv</th>
                 <th>Broj projekta</th>
                 <th>Investitor</th>
@@ -264,6 +232,16 @@
             <tr>
                 <td>{{ $s->datum?->format('d.m.Y') ?? 'N/A' }}</td>
                 <td>{{ $s->tip ?? '—' }}</td>
+                <td>
+                    {{ $s->tipRacunaLabel() }}
+                    @if($s->resolvedTipRacuna() === 'ugovor' && $s->ugovor_investitor_id)
+                        <br><small class="text-muted">#{{ $s->ugovor_investitor_id }}</small>
+                    @elseif($s->resolvedTipRacuna() === 'anex' && $s->anex_ugovor_investitor_id)
+                        <br><small class="text-muted">aneks #{{ $s->anex_ugovor_investitor_id }}</small>
+                    @elseif($s->resolvedTipRacuna() === 'dopunska_ponuda' && $s->dinamikaIzvodjenja)
+                        <br><small class="text-muted">{{ $s->dinamikaIzvodjenja->sifra ?? ('#' . $s->dinamika_izvodjenja_id) }}</small>
+                    @endif
+                </td>
                 <td>{{ $s->naziv }}</td>
                 <td>{{ $s->broj_projekta ?? ($project->zavodni_broj ?? '-') }}</td>
                 <td>{{ $s->investitor?->naziv ?? 'N/A' }}</td>
@@ -291,7 +269,38 @@
                     <span class="text-muted">-</span>
                     @endif
                 </td>
-                <td>
+                <td class="text-nowrap">
+                    <button type="button"
+                        class="btn btn-sm btn-outline-warning edit-izlazna-btn mb-1"
+                        data-bs-toggle="modal"
+                        data-bs-target="#editIzlaznaModal"
+                        data-id="{{ $s->id }}"
+                        data-tip="{{ $s->tip ?? '' }}"
+                        data-tip-racuna="{{ $s->resolvedTipRacuna() ?? '' }}"
+                        data-naziv="{{ e($s->naziv) }}"
+                        data-bar="{{ e($s->bar ?? '') }}"
+                        data-datum="{{ $s->datum?->format('Y-m-d') ?? '' }}"
+                        data-datum-izdavanja="{{ $s->datum_izdavanja?->format('Y-m-d') ?? '' }}"
+                        data-datum-naplate="{{ $s->datum_naplate?->format('Y-m-d') ?? '' }}"
+                        data-valuta="{{ $s->valuta ?: 'RSD' }}"
+                        data-procenat="{{ $s->procenat_izvedenih_radova ?? '' }}"
+                        data-vrednost="{{ $s->vrednost !== null ? (float) $s->vrednost : '' }}"
+                        data-opis="{{ e($s->opis ?? '') }}"
+                        data-ugovor-investitor-id="{{ $s->ugovor_investitor_id ?? '' }}"
+                        data-anex-ugovor-investitor-id="{{ $s->anex_ugovor_investitor_id ?? '' }}"
+                        data-dinamika-id="{{ $s->dinamika_izvodjenja_id ?? '' }}"
+                        data-has-file="{{ $s->file_path ? '1' : '0' }}"
+                    >
+                        Izmeni
+                    </button>
+                    <form method="POST"
+                        action="{{ route('situacija-izlazna.destroy', [$project, $s]) }}"
+                        class="d-inline"
+                        onsubmit="return confirm('Obrisati ovu izlaznu situaciju?');">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="btn btn-sm btn-outline-danger mb-1">Izbriši</button>
+                    </form>
                     <button type="button" class="btn btn-sm btn-primary generate-invoice-btn"
                         data-id="{{ $s->id }}"
                         data-datum="{{ $s->datum?->format('Y-m-d') }}"
@@ -307,12 +316,114 @@
             </tr>
             @empty
             <tr>
-                <td colspan="12" class="text-center text-muted">Nema situacija</td>
+                <td colspan="13" class="text-center text-muted">Nema situacija</td>
             </tr>
             @endforelse
         </tbody>
     </table>
         </div>
+</div>
+
+<!-- Modal: izmena postojeće izlazne situacije -->
+<div class="modal fade" id="editIzlaznaModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <form id="editIzlaznaForm" method="POST" action="" enctype="multipart/form-data" class="modal-content">
+            @csrf
+            @method('PUT')
+            <div class="modal-header">
+                <h5 class="modal-title">Izmena izlazne situacije</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted mb-3">
+                    Ispravite vrednost i ostala polja ako su pogrešno sačuvani (npr. format broja).
+                    Vrednost možete uneti kao <code>1234.56</code> ili <code>1.234,56</code>.
+                </p>
+                <div class="row g-3">
+                    <div class="col-md-3">
+                        <label class="form-label mb-1"><small>Tip</small></label>
+                        <select name="tip" id="edit_izlazna_tip" class="form-control">
+                            <option value="">(nije definisano)</option>
+                            <option value="avans">Avans</option>
+                            <option value="privremena">Privremena</option>
+                            <option value="konacna">Konačna</option>
+                        </select>
+                    </div>
+                    <div class="col-md-9">
+                        <label class="form-label mb-1"><small>Naziv situacije</small></label>
+                        <input type="text" name="naziv" id="edit_izlazna_naziv" class="form-control" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label mb-1"><small>Broj računa</small></label>
+                        <input type="text" name="bar" id="edit_izlazna_bar" class="form-control">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label mb-1"><small>Datum situacije</small></label>
+                        <input type="date" name="datum" id="edit_izlazna_datum" class="form-control">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label mb-1"><small>Datum izdavanja</small></label>
+                        <input type="date" name="datum_izdavanja" id="edit_izlazna_datum_izdavanja" class="form-control">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label mb-1"><small>Datum naplate</small></label>
+                        <input type="date" name="datum_naplate" id="edit_izlazna_datum_naplate" class="form-control">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label mb-1"><small>Valuta plaćanja</small></label>
+                        <select name="valuta" id="edit_izlazna_valuta" class="form-control">
+                            <option value="RSD">RSD</option>
+                            <option value="EUR">EUR</option>
+                            <option value="USD">USD</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label mb-1"><small>% izvedenih radova</small></label>
+                        <input type="number" step="0.01" min="0" max="100" name="procenat_izvedenih_radova" id="edit_izlazna_procenat" class="form-control">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label mb-1"><small>Vrednost</small></label>
+                        <input type="text" inputmode="decimal" name="vrednost" id="edit_izlazna_vrednost" class="form-control" placeholder="0,00">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label mb-1"><small>Ugovor investitora</small></label>
+                        <select name="ugovor_investitor_id" id="edit_izlazna_ugovor" class="form-control">
+                            <option value="">(nije izabrano)</option>
+                            @foreach(($ugovoriInvestitor ?? []) as $u)
+                                <option value="{{ $u->id }}">
+                                    Ugovor #{{ $u->id }} — {{ optional($u->poslovniPartner)->naziv ?? 'partner' }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label mb-1"><small>Aneks (opciono)</small></label>
+                        <select name="anex_ugovor_investitor_id" id="edit_izlazna_anex" class="form-control">
+                            <option value="">(nije izabrano)</option>
+                            @foreach(($anexiInvestitor ?? []) as $a)
+                                <option value="{{ $a->id }}">
+                                    Aneks #{{ $a->id }} — Ugovor #{{ $a->ugovor_investitor_id ?? '—' }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label mb-1"><small>Napomena / opis</small></label>
+                        <textarea name="opis" id="edit_izlazna_opis" rows="2" class="form-control"></textarea>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label mb-1"><small>Nova datoteka (opciono)</small></label>
+                        <input type="file" name="file" class="form-control">
+                        <div class="form-text" id="edit_izlazna_file_hint">—</div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Otkaži</button>
+                <button type="submit" class="btn btn-primary">Sačuvaj izmene</button>
+            </div>
+        </form>
+    </div>
 </div>
 
 <!-- Invoice generation modal -->
@@ -419,6 +530,57 @@
 @push('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+    const editIzlaznaModal = document.getElementById('editIzlaznaModal');
+    const editIzlaznaForm = document.getElementById('editIzlaznaForm');
+    const updateUrlTemplate = @json(url('/situacija-izlazna/' . $project->id . '/__ID__'));
+
+    function setEditField(id, value) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.value = value ?? '';
+    }
+
+    if (editIzlaznaModal && editIzlaznaForm) {
+        editIzlaznaModal.addEventListener('show.bs.modal', function (event) {
+            const btn = event.relatedTarget;
+            if (!btn || !btn.classList.contains('edit-izlazna-btn')) return;
+
+            const id = btn.getAttribute('data-id') || '';
+            editIzlaznaForm.action = updateUrlTemplate.replace('__ID__', encodeURIComponent(id));
+
+            setEditField('edit_izlazna_tip', btn.getAttribute('data-tip'));
+            setEditField('edit_izlazna_naziv', btn.getAttribute('data-naziv'));
+            setEditField('edit_izlazna_bar', btn.getAttribute('data-bar'));
+            setEditField('edit_izlazna_datum', btn.getAttribute('data-datum'));
+            setEditField('edit_izlazna_datum_izdavanja', btn.getAttribute('data-datum-izdavanja'));
+            setEditField('edit_izlazna_datum_naplate', btn.getAttribute('data-datum-naplate'));
+            setEditField('edit_izlazna_valuta', btn.getAttribute('data-valuta') || 'RSD');
+            setEditField('edit_izlazna_procenat', btn.getAttribute('data-procenat'));
+
+            const vrednost = btn.getAttribute('data-vrednost');
+            const vEl = document.getElementById('edit_izlazna_vrednost');
+            if (vEl) {
+                if (vrednost !== null && vrednost !== '') {
+                    const n = parseFloat(vrednost);
+                    vEl.value = Number.isFinite(n) ? n.toFixed(2).replace('.', ',') : vrednost;
+                } else {
+                    vEl.value = '';
+                }
+            }
+
+            setEditField('edit_izlazna_opis', btn.getAttribute('data-opis'));
+            setEditField('edit_izlazna_ugovor', btn.getAttribute('data-ugovor-investitor-id'));
+            setEditField('edit_izlazna_anex', btn.getAttribute('data-anex-ugovor-investitor-id'));
+
+            const fileHint = document.getElementById('edit_izlazna_file_hint');
+            if (fileHint) {
+                fileHint.textContent = btn.getAttribute('data-has-file') === '1'
+                    ? 'Postoji priložen dokument — novi fajl ga zamenjuje.'
+                    : 'Trenutno nema priloženog dokumenta.';
+            }
+        });
+    }
+
     const psitLookupUrl = @json(route('situacija-izlazna.psit-lookup', $project));
     const psitListUrl = @json(route('situacija-izlazna.psit-list', $project));
     const hasInvestitor = @json((bool) $investitor);
