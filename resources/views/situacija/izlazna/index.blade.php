@@ -78,9 +78,10 @@
             <div class="row g-3">
 
                 <div class="col-md-2">
-                    <label class="form-label mb-1"><small>Tip situacije</small></label>
+                    <label class="form-label mb-1"><small>Tip računa</small></label>
                     <select name="tip" class="form-control">
                         <option value="">(nije definisano)</option>
+                        <option value="racun">Račun</option>
                         <option value="avans">Avans</option>
                         <option value="privremena">Privremena</option>
                         <option value="konacna">Konačna</option>
@@ -223,8 +224,8 @@
         <thead class="table-light">
             <tr>
                 <th>Datum</th>
-                <th>Tip situacije</th>
                 <th>Tip računa</th>
+                <th>Tip obligacije</th>
                 <th>Naziv</th>
                 <th>Broj projekta</th>
                 <th>Investitor</th>
@@ -351,9 +352,10 @@
                 </p>
                 <div class="row g-3">
                     <div class="col-md-3">
-                        <label class="form-label mb-1"><small>Tip situacije</small></label>
+                        <label class="form-label mb-1"><small>Tip računa</small></label>
                         <select name="tip" id="edit_izlazna_tip" class="form-control">
                             <option value="">(nije definisano)</option>
+                            <option value="racun">Račun</option>
                             <option value="avans">Avans</option>
                             <option value="privremena">Privremena</option>
                             <option value="konacna">Konačna</option>

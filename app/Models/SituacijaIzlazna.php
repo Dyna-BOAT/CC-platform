@@ -133,6 +133,17 @@ class SituacijaIzlazna extends Model
 
     public function tipRacunaLabel(): string
     {
+        return match ((string) ($this->tip ?? '')) {
+            'avans' => 'Avans',
+            'privremena' => 'Privremena',
+            'konacna' => 'Konačna',
+            'racun' => 'Račun',
+            default => $this->tip ? (string) $this->tip : '—',
+        };
+    }
+
+    public function tipObligacijeLabel(): string
+    {
         return match ($this->resolvedTipRacuna()) {
             'ugovor' => 'Ugovor',
             'anex' => 'Aneks',

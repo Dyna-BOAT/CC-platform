@@ -826,6 +826,7 @@ class PsitUlaznaFakturaLookupService
                 'avans' => 'Avans',
                 'privremena' => 'Privremena situacija',
                 'konacna' => 'Konačna situacija',
+                'racun' => 'Račun',
                 default => 'Izlazna situacija',
             };
 
@@ -960,6 +961,9 @@ class PsitUlaznaFakturaLookupService
         }
         if (str_contains($t, 'privrem')) {
             return 'privremena';
+        }
+        if (str_contains($t, 'racun') || str_contains($t, 'račun') || str_contains($t, 'faktur')) {
+            return 'racun';
         }
 
         return null;

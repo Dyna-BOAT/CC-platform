@@ -8,7 +8,7 @@
 @endphp
 
 <div class="col-md-3">
-    <label class="form-label mb-1" for="{{ $idPrefix }}tip_racuna"><small>Tip računa</small></label>
+    <label class="form-label mb-1" for="{{ $idPrefix }}tip_racuna"><small>Tip obligacije</small></label>
     <select name="tip_racuna" id="{{ $idPrefix }}tip_racuna" class="form-control tip-racuna-select" data-prefix="{{ $prefix }}">
         <option value="">— Izaberite —</option>
         <option value="ugovor" @selected($tipRacunaValue === 'ugovor')>Ugovor</option>
