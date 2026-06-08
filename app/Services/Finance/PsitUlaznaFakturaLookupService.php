@@ -128,6 +128,7 @@ class PsitUlaznaFakturaLookupService
                 $appKooperantId,
                 $partnerNaziv
             ),
+            'psit' => $this->mapRowToPreview($row),
         ];
     }
 
@@ -748,7 +749,6 @@ class PsitUlaznaFakturaLookupService
         if ($displayBroj === '') {
             $displayBroj = $brojCore;
         }
-        $naziv = $opis !== '' ? $opis : ($partnerNaziv !== '' ? $partnerNaziv . ' — ' . $displayBroj : 'Faktura ' . $displayBroj);
 
         $datumIzdavanja = $this->formatDate($row->datum_naloga ?? $row->datum_promene ?? null);
         $datumValuta = $this->formatDate(
@@ -765,6 +765,8 @@ class PsitUlaznaFakturaLookupService
         // Zadrži tačan broj koji je korisnik uneo / izabrao (ne prepisuj PSIT formatom dokumenta).
         $bar = $brojCore !== '' ? $brojCore : $displayBroj;
 
+        $naziv = $this->buildFormNaziv($opis, $partnerNaziv, $bar, $displayBroj, $tip);
+
         $partnerNazivOut = $partnerNaziv !== '' ? $partnerNaziv : trim((string) ($row->partner_naziv ?? ''));
 
         if (! $this->isIzlazna()) {
@@ -773,6 +775,10 @@ class PsitUlaznaFakturaLookupService
                 $vrednost = $potrazuje;
             }
         }
+
+        $duguje = isset($row->duguje) ? round((float) $row->duguje, 2) : null;
+        $potrazuje = isset($row->potrazuje) ? round((float) $row->potrazuje, 2) : null;
+        $vrednostUkupno = isset($row->vrednost_ukupno) ? round((float) $row->vrednost_ukupno, 2) : null;
 
         $payload = [
             'bar' => $bar,
@@ -783,9 +789,9 @@ class PsitUlaznaFakturaLookupService
             'datum_naplate' => $datumPrometa,
             'valuta' => $valuta,
             'vrednost' => $vrednost > 0 ? round($vrednost, 2) : null,
-            'potrazuje' => ! $this->isIzlazna() && ($row->potrazuje ?? null) !== null
-                ? round((float) $row->potrazuje, 2)
-                : null,
+            'duguje' => $duguje,
+            'potrazuje' => $potrazuje,
+            'vrednost_ukupno' => $vrednostUkupno,
             'opis' => $opis !== '' ? $opis : null,
             'partner_pib' => trim((string) ($row->partner_pib ?? '')) ?: null,
             'broj_naloga_psit' => trim((string) ($row->broj_naloga ?? '')) ?: null,
@@ -800,6 +806,122 @@ class PsitUlaznaFakturaLookupService
         }
 
         return array_filter($payload, fn ($v) => $v !== null && $v !== '');
+    }
+
+    private function buildFormNaziv(
+        string $opis,
+        string $partnerNaziv,
+        string $bar,
+        string $displayBroj,
+        ?string $tip
+    ): string {
+        if ($opis !== '') {
+            return $opis;
+        }
+
+        $brojZaNaziv = $bar !== '' ? $bar : $displayBroj;
+
+        if ($this->isIzlazna()) {
+            $tipLabel = match ($tip) {
+                'avans' => 'Avans',
+                'privremena' => 'Privremena situacija',
+                'konacna' => 'Konačna situacija',
+                default => 'Izlazna situacija',
+            };
+
+            $naziv = $tipLabel;
+            if ($brojZaNaziv !== '') {
+                $naziv .= ' br. ' . $brojZaNaziv;
+            }
+            if ($partnerNaziv !== '') {
+                return $partnerNaziv . ' — ' . $naziv;
+            }
+
+            return $naziv !== '' ? $naziv : ('Račun ' . ($brojZaNaziv !== '' ? $brojZaNaziv : 'bez broja'));
+        }
+
+        if ($partnerNaziv !== '' && $brojZaNaziv !== '') {
+            return $partnerNaziv . ' — ' . $brojZaNaziv;
+        }
+
+        return $brojZaNaziv !== '' ? ('Faktura ' . $brojZaNaziv) : 'Faktura';
+    }
+
+    /**
+     * Svi relevantni podaci iz PSIT reda za prikaz u UI (ne za direktno čuvanje u formi).
+     *
+     * @return array<string, string>
+     */
+    private function mapRowToPreview(object $row): array
+    {
+        $preview = [];
+
+        $stringFields = [
+            'broj_dokumenta' => 'Broj dokumenta',
+            'poziv_na_broj' => 'Poziv na broj',
+            'spoljni_broj' => 'Spoljni broj',
+            'tip_naloga' => 'Tip naloga (PSIT)',
+            'partner_naziv' => 'Partner',
+            'partner_pib' => 'PIB partnera',
+            'valuta' => 'Valuta',
+            'opis' => 'Napomena / opis',
+        ];
+
+        foreach ($stringFields as $key => $label) {
+            $value = trim((string) ($row->{$key} ?? ''));
+            if ($value !== '') {
+                $preview[$label] = $value;
+            }
+        }
+
+        $dateFields = [
+            'datum_naloga' => 'Datum računa',
+            'datum_promene' => 'Datum promene',
+            'datum_nastanka_dpo' => 'Datum prometa (DPO)',
+            'rok_placanja' => 'Rok plaćanja',
+            'datum_valute' => 'Datum valute',
+        ];
+
+        foreach ($dateFields as $key => $label) {
+            $formatted = $this->formatDateForPreview($row->{$key} ?? null);
+            if ($formatted !== null) {
+                $preview[$label] = $formatted;
+            }
+        }
+
+        foreach ([
+            'duguje' => 'Duguje',
+            'potrazuje' => 'Potražuje',
+            'vrednost_ukupno' => 'Ukupno (PSIT kolone PDV)',
+        ] as $key => $label) {
+            if (! isset($row->{$key})) {
+                continue;
+            }
+            $amount = (float) $row->{$key};
+            if ($amount != 0.0) {
+                $valuta = strtoupper(trim((string) ($row->valuta ?? 'RSD'))) ?: 'RSD';
+                $preview[$label] = number_format($amount, 2, ',', '.') . ' ' . $valuta;
+            }
+        }
+
+        $iznos = $this->rowAmount($row);
+        if ($iznos > 0) {
+            $valuta = strtoupper(trim((string) ($row->valuta ?? 'RSD'))) ?: 'RSD';
+            $preview['Iznos za unos (vrednost)'] = number_format($iznos, 2, ',', '.') . ' ' . $valuta;
+        }
+
+        return $preview;
+    }
+
+    private function formatDateForPreview(mixed $value): ?string
+    {
+        $iso = $this->formatDate($value);
+        if ($iso === null) {
+            return null;
+        }
+        $ts = strtotime($iso);
+
+        return $ts !== false ? date('d.m.Y', $ts) : $iso;
     }
 
     private function resolvePartner(object $row): ?PoslovniPartner

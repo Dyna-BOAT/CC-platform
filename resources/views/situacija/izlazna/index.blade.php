@@ -89,7 +89,7 @@
 
                 <div class="col-md-4">
                     <label class="form-label mb-1"><small>Naziv situacije</small></label>
-                    <input type="text" name="naziv" class="form-control" placeholder="Naziv situacije" required>
+                    <input type="text" name="naziv" id="izlaznaNaziv" class="form-control" placeholder="Naziv situacije" required>
                 </div>
 
                 <div class="col-md-2">
@@ -107,6 +107,15 @@
                         @else
                             <span class="text-danger">Projekat nema investitora na ugovoru — PSIT nije dostupan.</span>
                         @endif
+                    </div>
+                </div>
+
+                <div class="col-12" id="psitPreviewIzlazna" style="display:none;">
+                    <div class="card border bg-light">
+                        <div class="card-body py-2 px-3">
+                            <div class="small fw-semibold mb-2">Podaci iz PSIT (fd_ir)</div>
+                            <dl id="psitPreviewListIzlazna" class="row g-1 mb-0 small"></dl>
+                        </div>
                     </div>
                 </div>
 
@@ -195,8 +204,9 @@
                 </div>
 
                 <div class="col-md-4">
-                    <label class="form-label mb-1"><small>Vrednost (RSD)</small></label>
-                    <input type="number" step="0.01" name="vrednost" id="izlaznaVrednost" class="form-control" placeholder="0.00">
+                    <label class="form-label mb-1"><small>Vrednost</small></label>
+                    <input type="text" inputmode="decimal" name="vrednost" id="izlaznaVrednost" class="form-control" placeholder="0,00">
+                    <div class="form-text text-muted">Automatski iz PSIT-a pri učitavanju računa.</div>
                 </div>
 
                 <div class="col-md-12 text-end">
@@ -341,7 +351,7 @@
                 </p>
                 <div class="row g-3">
                     <div class="col-md-3">
-                        <label class="form-label mb-1"><small>Tip</small></label>
+                        <label class="form-label mb-1"><small>Tip situacije</small></label>
                         <select name="tip" id="edit_izlazna_tip" class="form-control">
                             <option value="">(nije definisano)</option>
                             <option value="avans">Avans</option>
@@ -385,28 +395,13 @@
                         <label class="form-label mb-1"><small>Vrednost</small></label>
                         <input type="text" inputmode="decimal" name="vrednost" id="edit_izlazna_vrednost" class="form-control" placeholder="0,00">
                     </div>
-                    <div class="col-md-6">
-                        <label class="form-label mb-1"><small>Ugovor investitora</small></label>
-                        <select name="ugovor_investitor_id" id="edit_izlazna_ugovor" class="form-control">
-                            <option value="">(nije izabrano)</option>
-                            @foreach(($ugovoriInvestitor ?? []) as $u)
-                                <option value="{{ $u->id }}">
-                                    Ugovor #{{ $u->id }} — {{ optional($u->poslovniPartner)->naziv ?? 'partner' }}
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label mb-1"><small>Aneks (opciono)</small></label>
-                        <select name="anex_ugovor_investitor_id" id="edit_izlazna_anex" class="form-control">
-                            <option value="">(nije izabrano)</option>
-                            @foreach(($anexiInvestitor ?? []) as $a)
-                                <option value="{{ $a->id }}">
-                                    Aneks #{{ $a->id }} — Ugovor #{{ $a->ugovor_investitor_id ?? '—' }}
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
+                    @include('situacija.izlazna.partials.tip-racuna-fields', [
+                        'prefix' => 'edit',
+                        'tipRacunaValue' => '',
+                        'ugovorId' => '',
+                        'anexId' => '',
+                        'dinamikaId' => '',
+                    ])
                     <div class="col-12">
                         <label class="form-label mb-1"><small>Napomena / opis</small></label>
                         <textarea name="opis" id="edit_izlazna_opis" rows="2" class="form-control"></textarea>
@@ -540,6 +535,35 @@ document.addEventListener('DOMContentLoaded', function () {
         el.value = value ?? '';
     }
 
+    function syncTipRacunaPanels(prefix) {
+        prefix = prefix || '';
+        const idPrefix = prefix !== '' ? prefix + '_' : '';
+        const select = document.getElementById(idPrefix + 'tip_racuna');
+        if (!select) return;
+
+        document.querySelectorAll('.tip-racuna-panel[data-prefix="' + prefix + '"]').forEach(function (el) {
+            el.style.display = 'none';
+        });
+
+        const value = select.value;
+        let panelClass = null;
+        if (value === 'ugovor') panelClass = 'tip-racuna-ugovor';
+        else if (value === 'anex') panelClass = 'tip-racuna-anex';
+        else if (value === 'dopunska_ponuda') panelClass = 'tip-racuna-dopunska';
+
+        if (panelClass) {
+            const panel = document.querySelector('.' + panelClass + '[data-prefix="' + prefix + '"]');
+            if (panel) panel.style.display = '';
+        }
+    }
+
+    document.querySelectorAll('.tip-racuna-select').forEach(function (sel) {
+        sel.addEventListener('change', function () {
+            syncTipRacunaPanels(sel.dataset.prefix || '');
+        });
+        syncTipRacunaPanels(sel.dataset.prefix || '');
+    });
+
     if (editIzlaznaModal && editIzlaznaForm) {
         editIzlaznaModal.addEventListener('show.bs.modal', function (event) {
             const btn = event.relatedTarget;
@@ -569,8 +593,11 @@ document.addEventListener('DOMContentLoaded', function () {
             }
 
             setEditField('edit_izlazna_opis', btn.getAttribute('data-opis'));
-            setEditField('edit_izlazna_ugovor', btn.getAttribute('data-ugovor-investitor-id'));
-            setEditField('edit_izlazna_anex', btn.getAttribute('data-anex-ugovor-investitor-id'));
+            setEditField('edit_tip_racuna', btn.getAttribute('data-tip-racuna'));
+            setEditField('edit_ugovor_investitor_id', btn.getAttribute('data-ugovor-investitor-id'));
+            setEditField('edit_anex_ugovor_investitor_id', btn.getAttribute('data-anex-ugovor-investitor-id'));
+            setEditField('edit_dinamika_izvodjenja_id', btn.getAttribute('data-dinamika-id'));
+            syncTipRacunaPanels('edit');
 
             const fileHint = document.getElementById('edit_izlazna_file_hint');
             if (fileHint) {
@@ -620,11 +647,50 @@ document.addEventListener('DOMContentLoaded', function () {
         el.dispatchEvent(new Event('change', { bubbles: true }));
     }
 
+    function formatVrednostInput(value) {
+        const n = parseFloat(String(value).replace(/\s/g, '').replace(',', '.'));
+        if (!Number.isFinite(n)) return '';
+        return n.toFixed(2).replace('.', ',');
+    }
+
     function setVrednost(value) {
         const el = document.getElementById('izlaznaVrednost');
-        if (!el || value === undefined || value === null || value === '') return;
-        el.value = value;
+        if (!el) return;
+        const formatted = formatVrednostInput(value);
+        if (formatted === '') return;
+        el.value = formatted;
         el.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    function renderPsitPreview(psitFields) {
+        const container = document.getElementById('psitPreviewIzlazna');
+        const dl = document.getElementById('psitPreviewListIzlazna');
+        if (!container || !dl) return;
+
+        dl.innerHTML = '';
+        const entries = Object.entries(psitFields || {});
+        if (!entries.length) {
+            container.style.display = 'none';
+            return;
+        }
+
+        entries.forEach(function ([label, value]) {
+            if (value === undefined || value === null || value === '') return;
+            const dt = document.createElement('dt');
+            dt.className = 'col-sm-4 col-md-3 text-muted';
+            dt.textContent = label;
+            const dd = document.createElement('dd');
+            dd.className = 'col-sm-8 col-md-9 mb-1';
+            dd.textContent = String(value);
+            dl.appendChild(dt);
+            dl.appendChild(dd);
+        });
+
+        container.style.display = dl.children.length ? 'block' : 'none';
+    }
+
+    function hidePsitPreview() {
+        renderPsitPreview({});
     }
 
     async function fetchPsitInvoiceList() {
@@ -684,21 +750,28 @@ document.addEventListener('DOMContentLoaded', function () {
             });
             const payload = await res.json().catch(() => ({}));
             if (!res.ok || !payload.ok) {
+                hidePsitPreview();
                 setPsitStatus(payload.message || 'Izlazni račun nije pronađen u PSIT.', true);
                 return;
             }
             const d = payload.data || {};
             if (brojInput) {
-                brojInput.value = brojUnet || d.bar || '';
+                brojInput.value = brojUnet;
             }
-            fillField('input[name="naziv"]', d.naziv);
+            const nazivEl = document.getElementById('izlaznaNaziv');
+            if (nazivEl) {
+                const naziv = (d.naziv || '').trim();
+                nazivEl.value = naziv !== '' ? naziv : (brojUnet ? ('Izlazna situacija br. ' + brojUnet) : '');
+            }
             fillField('select[name="tip"]', d.tip);
             fillField('input[name="datum_izdavanja"]', d.datum_izdavanja);
             fillField('input[name="datum"]', d.datum);
             fillField('input[name="datum_naplate"]', d.datum_naplate);
             fillField('select[name="valuta"]', d.valuta);
-            setVrednost(d.vrednost);
+            const iznos = d.vrednost ?? d.duguje ?? d.potrazuje ?? d.vrednost_ukupno;
+            setVrednost(iznos);
             fillField('textarea[name="opis"]', d.opis);
+            renderPsitPreview(payload.psit || {});
             setPsitStatus('Podaci učitani iz PSIT (izlazni račun).', false);
         } catch (e) {
             console.error(e);
@@ -716,7 +789,10 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
     brojInput?.addEventListener('input', function () {
-        if ((brojInput.value || '').trim() !== '') hidePsitSelect();
+        if ((brojInput.value || '').trim() !== '') {
+            hidePsitSelect();
+            hidePsitPreview();
+        }
     });
     psitSelect?.addEventListener('change', function () {
         const val = (psitSelect.value || '').trim();

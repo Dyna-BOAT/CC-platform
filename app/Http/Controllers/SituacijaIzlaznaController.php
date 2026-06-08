@@ -161,9 +161,7 @@ class SituacijaIzlaznaController extends Controller
         $ugovor = $project->ugovorInvestitora()->first();
         $investitorId = $ugovor ? $ugovor->poslovni_partner_id : null;
 
-        $validated = $request->validate(array_merge($this->situacijaValidationRules(), [
-            'dinamika_items' => 'nullable|array',
-        ]));
+        $validated = $request->validate($this->situacijaValidationRules());
 
         $data = $this->prepareSituacijaPayload($project, $validated, $request);
         $data['project_id'] = $project->id;
@@ -505,6 +503,7 @@ class SituacijaIzlaznaController extends Controller
         return response()->json([
             'ok' => true,
             'data' => $result['data'] ?? [],
+            'psit' => $result['psit'] ?? [],
         ]);
     }
 

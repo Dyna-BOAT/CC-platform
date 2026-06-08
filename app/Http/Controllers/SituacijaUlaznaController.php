@@ -303,6 +303,7 @@ class SituacijaUlaznaController extends Controller
         return response()->json([
             'ok' => true,
             'data' => $result['data'] ?? [],
+            'psit' => $result['psit'] ?? [],
         ]);
     }
 

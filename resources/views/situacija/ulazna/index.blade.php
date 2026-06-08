@@ -111,6 +111,15 @@
                     </select>
                     <div id="psitLookupStatus" class="form-text">Izaberite kooperanta. Bez broja: PSIT prikaže listu. Sa brojem: pretraga tačnog unosa.</div>
                 </div>
+
+                <div class="col-12" id="psitPreviewUlazna" style="display:none;">
+                    <div class="card border bg-light">
+                        <div class="card-body py-2 px-3">
+                            <div class="small fw-semibold mb-2">Podaci iz PSIT (fd_ur)</div>
+                            <dl id="psitPreviewListUlazna" class="row g-1 mb-0 small"></dl>
+                        </div>
+                    </div>
+                </div>
                 <div class="col-md-2">
                     <label class="form-label mb-1"><small>Datum izdavanja</small></label>
                     <input type="date" name="datum_izdavanja" class="form-control" title="Datum izdavanja">
@@ -602,6 +611,7 @@ document.addEventListener('DOMContentLoaded', function() {
     fakturaBrojInput?.addEventListener('input', function() {
         if ((fakturaBrojInput.value || '').trim() !== '') {
             hidePsitInvoiceSelect();
+            hidePsitPreview();
         }
     });
 
@@ -616,6 +626,52 @@ document.addEventListener('DOMContentLoaded', function() {
         if (!el || value === undefined || value === null || value === '') return;
         el.value = value;
         el.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    function formatVrednostInput(value) {
+        const n = parseFloat(String(value).replace(/\s/g, '').replace(',', '.'));
+        if (!Number.isFinite(n)) return '';
+        return n.toFixed(2).replace('.', ',');
+    }
+
+    function setVrednostFromPsit(value) {
+        const el = document.getElementById('ukupnoPoFakturi');
+        if (!el) return;
+        const formatted = formatVrednostInput(value);
+        if (formatted === '') return;
+        el.value = formatted.replace(',', '.');
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    function renderPsitPreview(psitFields) {
+        const container = document.getElementById('psitPreviewUlazna');
+        const dl = document.getElementById('psitPreviewListUlazna');
+        if (!container || !dl) return;
+
+        dl.innerHTML = '';
+        const entries = Object.entries(psitFields || {});
+        if (!entries.length) {
+            container.style.display = 'none';
+            return;
+        }
+
+        entries.forEach(function ([label, value]) {
+            if (value === undefined || value === null || value === '') return;
+            const dt = document.createElement('dt');
+            dt.className = 'col-sm-4 col-md-3 text-muted';
+            dt.textContent = label;
+            const dd = document.createElement('dd');
+            dd.className = 'col-sm-8 col-md-9 mb-1';
+            dd.textContent = String(value);
+            dl.appendChild(dt);
+            dl.appendChild(dd);
+        });
+
+        container.style.display = dl.children.length ? 'block' : 'none';
+    }
+
+    function hidePsitPreview() {
+        renderPsitPreview({});
     }
 
     async function loadFromPsit() {
@@ -640,6 +696,7 @@ document.addEventListener('DOMContentLoaded', function() {
             });
             const payload = await res.json().catch(() => ({}));
             if (!res.ok || !payload.ok) {
+                hidePsitPreview();
                 setPsitStatus(payload.message || 'Faktura nije pronađena u PSIT.', true);
                 return;
             }
@@ -654,9 +711,10 @@ document.addEventListener('DOMContentLoaded', function() {
             fillField('input[name="datum_naplate"]', d.datum_naplate);
             fillField('#valutaSelect', d.valuta || 'RSD');
             fillField('select[name="valuta"]', d.valuta || 'RSD');
-            const iznos = d.vrednost ?? d.potrazuje;
-            fillField('#ukupnoPoFakturi', iznos);
+            const iznos = d.vrednost ?? d.potrazuje ?? d.duguje ?? d.vrednost_ukupno;
+            setVrednostFromPsit(iznos);
             fillField('textarea[name="opis"]', d.opis);
+            renderPsitPreview(payload.psit || {});
             if (d.kooperant_id) {
                 applyKooperantSelection(String(d.kooperant_id), d.kooperant_naziv || '', {});
             } else if (d.kooperant_naziv && kooperantNameInput) {
