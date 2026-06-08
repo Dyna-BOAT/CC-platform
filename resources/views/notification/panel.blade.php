@@ -23,10 +23,10 @@
         @foreach($notifications as $notification)
         <div class="list-group-item {{ $notification->read_at ? 'bg-light' : 'bg-white' }}">
             <div class="d-flex justify-content-between align-items-start">
-                <a href="{{ $notification->data['url'] ?? route('notifications.show', $notification->id) }}" class="text-decoration-none text-dark flex-grow-1">
+                <a href="{{ $notification->data['url'] ?? ($notification->data['href'] ?? route('notifications.show', $notification->id)) }}" class="text-decoration-none text-dark flex-grow-1">
                     <div class="d-flex align-items-center gap-2 mb-2">
                         <h6 class="mb-0 text-dark fw-semibold">
-                            {{ $notification->data['title'] ?? 'Nova notifikacija' }}
+                            {{ $notification->data['title'] ?? (!empty($notification->data['list']) ? 'Podsetnik ' . $notification->data['list'] : 'Nova notifikacija') }}
                         </h6>
                         @if(!empty($notification->data['iz_importa']))
                         <span class="badge bg-primary" title="Verzija kreirana iz Excel importa">
@@ -42,7 +42,7 @@
                         @endif
                     </div>
                     <p class="mb-2 text-muted">
-                        {{ $notification->data['message'] ?? '' }}
+                        {{ $notification->data['message'] ?? ($notification->data['opis'] ?? '') }}
                     </p>
                     
                     @if(!empty($notification->data['izmene']) && count($notification->data['izmene']) > 0)

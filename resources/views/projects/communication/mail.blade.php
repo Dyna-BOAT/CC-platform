@@ -481,14 +481,22 @@
                                             </td>
                                             <td style="min-width:160px;">
                                                 @php
-                                                    $remVal = $row->reminder_at ? $row->reminder_at->format('Y-m-d') : '';
+                                                    $reminderDate = $row->reminder_at;
+                                                    if (!$reminderDate && !empty($row->meta['reminder_at'])) {
+                                                        try {
+                                                            $reminderDate = \Carbon\Carbon::parse($row->meta['reminder_at']);
+                                                        } catch (\Throwable $e) {
+                                                            $reminderDate = null;
+                                                        }
+                                                    }
+                                                    $remVal = $reminderDate ? $reminderDate->format('Y-m-d') : '';
                                                     $statusForRem = $row->status ?? 'poslato';
                                                     $reminderPending = $remVal !== '' && $statusForRem !== 'potvrdjeno' && empty($row->reminder_sent_at);
                                                 @endphp
                                                 @if($remVal !== '')
-                                                    <div class="small fw-semibold mb-1">{{ $row->reminder_at->format('d.m.Y') }}</div>
+                                                    <div class="small fw-semibold mb-1 js-comm-reminder-label">{{ $reminderDate->format('d.m.Y') }}</div>
                                                 @else
-                                                    <div class="small text-muted mb-1">—</div>
+                                                    <div class="small text-muted mb-1 js-comm-reminder-label">—</div>
                                                 @endif
                                                 <input type="date"
                                                        class="form-control form-control-sm js-comm-reminder"
@@ -1105,6 +1113,22 @@ document.addEventListener('DOMContentLoaded', function(){
 
                 this.dataset.prev = data.reminder_at || '';
                 this.value = data.reminder_at || '';
+
+                const label = this.closest('td')?.querySelector('.js-comm-reminder-label');
+                if (label) {
+                    if (data.reminder_at) {
+                        const parts = data.reminder_at.split('-');
+                        label.textContent = parts.length === 3
+                            ? `${parts[2]}.${parts[1]}.${parts[0]}`
+                            : data.reminder_at;
+                        label.classList.remove('text-muted');
+                        label.classList.add('fw-semibold');
+                    } else {
+                        label.textContent = '—';
+                        label.classList.add('text-muted');
+                        label.classList.remove('fw-semibold');
+                    }
+                }
             } catch (e) {
                 this.value = prev;
             }

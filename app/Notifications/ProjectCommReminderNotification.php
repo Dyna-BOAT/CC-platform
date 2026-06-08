@@ -29,12 +29,18 @@ class ProjectCommReminderNotification extends Notification
     public function toDatabase(object $notifiable): array
     {
         $who = trim(($this->toName ?? '') . ($this->toEmail ? " ({$this->toEmail})" : ''));
-        $datePart = $this->reminderDate ? " (rok: {$this->reminderDate})" : '';
+        $datePart = $this->reminderDate ? " Rok: {$this->reminderDate}." : '';
+        $message = "Projekat: {$this->projectName}.{$datePart} Predmet: {$this->subject}";
+        if ($who !== '') {
+            $message .= " | Kome: {$who}";
+        }
+        $message .= ' Status nije potvrđen — proverite odgovor.';
 
         return [
             'project' => $this->projectName,
-            'opis' => "Podsetnik ({$this->listLabel}): status nije potvrđen{$datePart}. Predmet: {$this->subject}" . ($who ? " | Kome: {$who}" : ''),
-            'href' => "/projects/{$this->projectId}/komunikacija",
+            'title' => "Podsetnik {$this->listLabel} — status nije potvrđen",
+            'message' => $message,
+            'url' => route('projects.communication.mail', $this->projectId),
             'list' => $this->listLabel,
             'message_id' => $this->messageId,
         ];

@@ -29,15 +29,15 @@
             @forelse($notifications as $notification)
             <div class="list-group-item list-group-item-action {{ $notification->read_at ? 'bg-light' : 'bg-white' }} p-0">
                 <div class="d-flex justify-content-between align-items-start" style="border-bottom:1px solid darkgray;">
-                    <a href="{{ $notification->data['url'] ?? '#' }}" class="flex-grow-1 text-decoration-none text-dark p-3">
+                    <a href="{{ $notification->data['url'] ?? ($notification->data['href'] ?? '#') }}" class="flex-grow-1 text-decoration-none text-dark p-3">
                         <div class="d-flex justify-content-between align-items-center">
                             <div class="flex-grow-1">
                                 <h6 class="mb-1 text-dark fw-semibold">
-                                    {{ $notification->data['title'] ?? 'Nova notifikacija' }}
+                                    {{ $notification->data['title'] ?? (!empty($notification->data['list']) ? 'Podsetnik ' . $notification->data['list'] : 'Nova notifikacija') }}
                                 </h6>
                                 <div class="d-flex align-items-center gap-2 mb-1">
                                     <p class="mb-0 text-muted small">
-                                        {{ $notification->data['message'] ?? '' }}
+                                        {{ $notification->data['message'] ?? ($notification->data['opis'] ?? '') }}
                                     </p>
                                     @if(!empty($notification->data['iz_importa']))
                                     <span class="badge bg-primary" title="Verzija kreirana iz Excel importa"><i class="bi bi-file-earmark-excel"></i> Import</span>

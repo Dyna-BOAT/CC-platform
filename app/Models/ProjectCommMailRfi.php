@@ -23,6 +23,8 @@ class ProjectCommMailRfi extends Model
         'status',
         'body',
         'meta',
+        'reminder_at',
+        'reminder_sent_at',
     ];
 
     protected $casts = [

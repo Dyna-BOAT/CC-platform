@@ -1052,6 +1052,9 @@ class ProjectCommunicationController extends Controller
                 if ($logTargets['ms'] && !empty($data['ms_group'])) {
                     $meta['ms_group'] = (string) $data['ms_group'];
                 }
+                if ($reminderAt) {
+                    $meta['reminder_at'] = $reminderAt->toDateString();
+                }
 
                 $payloadBase = [
                     'project_id' => $project->id,

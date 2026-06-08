@@ -38,10 +38,11 @@ class NotifyProjectCommReminders extends Command
         Log::info('🔔 Project comm reminders: start', ['now' => $now->toDateTimeString()]);
 
         $rolesToNotify = [
-            // PM
+            // PM / koordinator
             'Menadžer projekta',
             'Menadzer projekta',
             'Project Manager',
+            'Koordinator projekta',
             // Site manager / chief of construction site
             'Rukovodilac radova na gradilištu AG',
             'Rukovodilac radova na gradilistu AG',
@@ -88,14 +89,18 @@ class NotifyProjectCommReminders extends Command
                         if ($creator) $recipients->push($creator);
                     }
 
-                    // PM + site manager from this project's communication plan
+                    // PM / koordinator / šef gradilišta iz plana komunikacije (pozicija ili Spatie uloga)
                     $roleUsers = CommunicationPlan::query()
                         ->where('project_id', $project->id)
                         ->whereNull('deleted_at')
-                        ->whereHas('user', function ($qb) use ($rolesToNotify) {
-                            $qb->whereHas('roles', function ($rqb) use ($rolesToNotify) {
-                                $rqb->whereIn('name', $rolesToNotify);
-                            });
+                        ->whereNotNull('user_id')
+                        ->where(function ($q) use ($rolesToNotify) {
+                            $q->whereIn('position', $rolesToNotify)
+                                ->orWhereHas('user', function ($qb) use ($rolesToNotify) {
+                                    $qb->whereHas('roles', function ($rqb) use ($rolesToNotify) {
+                                        $rqb->whereIn('name', $rolesToNotify);
+                                    });
+                                });
                         })
                         ->with('user')
                         ->get()
