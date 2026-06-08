@@ -26,6 +26,10 @@ class CommunicationMatrixAccess
             return false;
         }
 
+        if (TechnicalDirectorRoles::matches($user)) {
+            return true;
+        }
+
         if ($user->hasAnyRole(self::MANAGE_ROLES)) {
             return true;
         }
