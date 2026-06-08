@@ -33,7 +33,7 @@ class ProjectCommReminderNotification extends Notification
 
         return [
             'project' => $this->projectName,
-            'opis' => "Podsetnik: {$this->listLabel}{$datePart} nije rešen. Predmet: {$this->subject}" . ($who ? " | Kome: {$who}" : ''),
+            'opis' => "Podsetnik ({$this->listLabel}): status nije potvrđen{$datePart}. Predmet: {$this->subject}" . ($who ? " | Kome: {$who}" : ''),
             'href' => "/projects/{$this->projectId}/komunikacija",
             'list' => $this->listLabel,
             'message_id' => $this->messageId,

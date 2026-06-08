@@ -375,7 +375,9 @@
                     <div class="col-12 col-lg-3">
                         <label class="form-label fw-semibold">Podsetnik (datum)</label>
                         <input type="date" class="form-control" name="reminder_at" value="{{ old('reminder_at') }}">
-                        <div class="small text-muted mt-1">Opciono: poslaće podsetnik ako nije rešeno.</div>
+                        <div class="small text-muted mt-1">
+                            Na izabrani datum (ujutru) dobijate notifikaciju u portalu ako status nije „Potvrđeno".
+                        </div>
                     </div>
 
                     <div class="col-12">
@@ -479,16 +481,26 @@
                                             </td>
                                             <td style="min-width:160px;">
                                                 @php
-                                                    $remVal = optional($row->reminder_at)->format('Y-m-d');
+                                                    $remVal = $row->reminder_at ? $row->reminder_at->format('Y-m-d') : '';
+                                                    $statusForRem = $row->status ?? 'poslato';
+                                                    $reminderPending = $remVal !== '' && $statusForRem !== 'potvrdjeno' && empty($row->reminder_sent_at);
                                                 @endphp
+                                                @if($remVal !== '')
+                                                    <div class="small fw-semibold mb-1">{{ $row->reminder_at->format('d.m.Y') }}</div>
+                                                @else
+                                                    <div class="small text-muted mb-1">—</div>
+                                                @endif
                                                 <input type="date"
                                                        class="form-control form-control-sm js-comm-reminder"
                                                        data-list="{{ $t['key'] }}"
                                                        data-id="{{ $row->id }}"
                                                        data-prev="{{ $remVal }}"
-                                                       value="{{ $remVal }}">
-                                                @if(!empty($row->reminder_sent_at))
-                                                    <div class="small text-muted mt-1">Poslato: {{ optional($row->reminder_sent_at)->format('d.m.Y') }}</div>
+                                                       value="{{ $remVal }}"
+                                                       title="Datum podsetnika">
+                                                @if($reminderPending)
+                                                    <div class="small text-warning mt-1">Čeka podsetnik</div>
+                                                @elseif(!empty($row->reminder_sent_at))
+                                                    <div class="small text-muted mt-1">Notif. poslata: {{ $row->reminder_sent_at->format('d.m.Y') }}</div>
                                                 @endif
                                             </td>
                                             <td>{{ $row->subject }}</td>

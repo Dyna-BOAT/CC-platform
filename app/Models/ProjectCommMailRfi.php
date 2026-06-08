@@ -3,11 +3,13 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasProjectCommAttachments;
+use App\Models\Concerns\HasProjectCommReminderFields;
 use Illuminate\Database\Eloquent\Model;
 
 class ProjectCommMailRfi extends Model
 {
     use HasProjectCommAttachments;
+    use HasProjectCommReminderFields;
 
     protected $table = 'project_comm_mail_rfi';
 

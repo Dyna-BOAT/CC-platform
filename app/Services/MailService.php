@@ -174,10 +174,33 @@ class MailService
      */
     private function wrapHtml(string $html): string
     {
-        return '<div lang="sr" style="font-family:' . EmailSignatureRenderer::fontFamilyCss()
+        $inner = '<div lang="sr" style="font-family:' . EmailSignatureRenderer::fontFamilyCss()
             . ';font-size:14px;line-height:1.5;color:#212529;">'
             . $html
             . '</div>';
+
+        return '<!DOCTYPE html><html lang="sr"><head>'
+            . '<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">'
+            . '</head><body style="margin:0;padding:0;">'
+            . $inner
+            . '</body></html>';
+    }
+
+    /**
+     * RFC 2047 enkodiranje za zaglavlja (From ime, Subject, imena priloga).
+     */
+    private function encodeMimeHeaderValue(string $value): string
+    {
+        $value = trim($value);
+        if ($value === '' || preg_match('/^[\x00-\x7F]*$/', $value)) {
+            return $value;
+        }
+
+        if (!mb_check_encoding($value, 'UTF-8')) {
+            $value = mb_convert_encoding($value, 'UTF-8', 'UTF-8');
+        }
+
+        return '=?UTF-8?B?' . base64_encode($value) . '?=';
     }
 
     /**
@@ -215,8 +238,8 @@ class MailService
         $boundaryMixed = uniqid('mix_', true);
         $boundaryAlt = uniqid('alt_', true);
 
-        // Encode subject for UTF-8 characters (RFC 2047)
-        $encodedSubject = '=?UTF-8?B?' . base64_encode($subject) . '?=';
+        $encodedSubject = $this->encodeMimeHeaderValue($subject);
+        $encodedFromName = $this->encodeMimeHeaderValue($fromName);
 
         // Prepare bodies
         if ($bodyIsHtml) {
@@ -236,7 +259,9 @@ class MailService
             $signaturePlain = $renderer->renderPlain($user);
             $appendHtml = $greetingHtml . $signatureHtml;
             if ($appendHtml !== '') {
-                if (str_ends_with($bodyHtml, '</div>')) {
+                if (str_ends_with($bodyHtml, '</body></html>')) {
+                    $bodyHtml = str_replace('</body></html>', $appendHtml . '</body></html>', $bodyHtml);
+                } elseif (str_ends_with($bodyHtml, '</div>')) {
                     $bodyHtml = substr($bodyHtml, 0, -strlen('</div>')) . $appendHtml . '</div>';
                 } else {
                     $bodyHtml .= $appendHtml;
@@ -256,7 +281,7 @@ class MailService
 
         $bodyTextCrlf = str_replace("\n", "\r\n", $bodyText);
 
-        $raw = "From: $fromName <{$user->email}>\r\n";
+        $raw = "From: {$encodedFromName} <{$user->email}>\r\n";
         $raw .= "To: $to\r\n";
         if (!empty($cc)) {
             $raw .= "Cc: " . implode(', ', $cc) . "\r\n";
@@ -287,10 +312,11 @@ class MailService
             $content = base64_encode(file_get_contents($file->getRealPath()));
             $name = $file->getClientOriginalName();
             $mime = $file->getMimeType();
+            $encodedName = $this->encodeMimeHeaderValue($name);
 
             $raw .= "--$boundaryMixed\r\n";
-            $raw .= "Content-Type: $mime; name=\"$name\"\r\n";
-            $raw .= "Content-Disposition: attachment; filename=\"$name\"\r\n";
+            $raw .= "Content-Type: $mime; name=\"{$encodedName}\"\r\n";
+            $raw .= "Content-Disposition: attachment; filename=\"{$encodedName}\"\r\n";
             $raw .= "Content-Transfer-Encoding: base64\r\n\r\n";
             $raw .= chunk_split($content) . "\r\n";
         }

@@ -28,6 +28,7 @@ class NotifyProjectCommReminders extends Command
             'obavestenja' => ['table' => 'project_comm_mail_obavestenja', 'label' => 'Obaveštenja'],
             'dopisi' => ['table' => 'project_comm_mail_dopisi', 'label' => 'Dopisi'],
             'td' => ['table' => 'project_comm_mail_td', 'label' => 'TD'],
+            'dopunske_ponude' => ['table' => 'project_comm_mail_dopunske_ponude', 'label' => 'Dopunske ponude'],
         ];
     }
 
@@ -63,7 +64,7 @@ class NotifyProjectCommReminders extends Command
                 $rows = DB::table($table)
                     ->whereNotNull('reminder_at')
                     ->whereNull('reminder_sent_at')
-                    ->where('reminder_at', '<=', $now)
+                    ->whereDate('reminder_at', '<=', $now->toDateString())
                     ->where(function ($q) {
                         $q->whereNull('status')->orWhere('status', '!=', 'potvrdjeno');
                     })
@@ -101,12 +102,13 @@ class NotifyProjectCommReminders extends Command
                         ->pluck('user')
                         ->filter();
 
-                    $recipients = $recipients->merge($roleUsers)->filter()->unique('id')->values();
-
-                    $recipients = NotificationSubscriptions::filterUsers(
-                        $recipients,
+                    $creatorOnly = $recipients->filter()->unique('id')->values();
+                    $roleUsersFiltered = NotificationSubscriptions::filterUsers(
+                        $roleUsers->filter()->unique('id')->values(),
                         ProjectCommReminderNotification::class
                     );
+                    // Pošiljalac uvek dobija podsetnik; PM/šef gradilišta po podešavanju pretplate.
+                    $recipients = $creatorOnly->merge($roleUsersFiltered)->unique('id')->values();
 
                     foreach ($recipients as $u) {
                         try {
