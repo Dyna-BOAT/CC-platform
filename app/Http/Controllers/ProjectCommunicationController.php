@@ -1011,9 +1011,11 @@ class ProjectCommunicationController extends Controller
 
         $bodyFinal = (string) $data['body'];
         if (!empty($pickedDriveLinks)) {
-            $bodyFinal .= "\n\nDokumentacija (Drive, 4.0 Izvođenje):\n";
+            $bodyFinal .= '<br><br><strong>Dokumentacija (Drive, 4.0 Izvođenje):</strong><br>';
             foreach ($pickedDriveLinks as $l) {
-                $bodyFinal .= "- {$l['name']}: {$l['url']}\n";
+                $name = e((string) ($l['name'] ?? 'Dokument'));
+                $url = e((string) ($l['url'] ?? ''));
+                $bodyFinal .= "{$name}: <a href=\"{$url}\" target=\"_blank\" rel=\"noopener\">{$url}</a><br>";
             }
         }
 
@@ -1021,7 +1023,7 @@ class ProjectCommunicationController extends Controller
             try {
                 // 1: Send email (1 per recipient)
                 $ccForThisTo = array_values(array_filter($ccEmailsAll, fn ($e) => $e !== $p->email));
-                $mailService->sendUpit($sender, $p->email, $data['subject'], $bodyFinal, $attachments, $ccForThisTo);
+                $mailService->sendUpit($sender, $p->email, $data['subject'], $bodyFinal, $attachments, $ccForThisTo, true);
                 $sent++;
 
                 // 2: Persist to selected lists

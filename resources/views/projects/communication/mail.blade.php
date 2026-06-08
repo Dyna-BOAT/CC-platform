@@ -17,6 +17,15 @@
         line-height: 1.5;
     }
 
+    .communication-mail-page .ck-editor__editable_inline,
+    .communication-mail-page .ck.ck-content {
+        font-family: "Segoe UI", Tahoma, Arial, "Helvetica Neue", Helvetica, sans-serif;
+        font-size: 14px;
+        line-height: 1.5;
+        color: #212529;
+        min-height: 180px;
+    }
+
     .js-matrix-recipient-box.is-matrix-search-ui {
         white-space: normal;
         cursor: default;
@@ -371,7 +380,10 @@
 
                     <div class="col-12">
                         <label class="form-label fw-semibold">Tekst poruke</label>
-                        <textarea name="body" class="form-control communication-mail-editor" rows="6" required>{{ old('body', $mailPrefillBody ?? '') }}</textarea>
+                        <textarea id="communication_mail_body" name="body" class="form-control communication-mail-editor" rows="6" required>{{ old('body', $mailPrefillBody ?? '') }}</textarea>
+                        <div class="form-text text-muted">
+                            Formatiranje teksta (podebljano, liste, linkovi) — isti editor kao pri slanju upita za ponudu.
+                        </div>
                     </div>
 
                     <div class="col-12">
@@ -635,8 +647,55 @@
 </div>
 
 @push('scripts')
+<script src="https://cdn.ckeditor.com/ckeditor5/39.0.1/classic/ckeditor.js"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function(){
+    const commMailForm = document.querySelector('form[action="{{ route('projects.communication.mail.send', $project) }}"]');
+    const commBodyEl = document.getElementById('communication_mail_body');
+
+    if (commBodyEl && typeof ClassicEditor !== 'undefined') {
+        ClassicEditor
+            .create(commBodyEl, {
+                toolbar: [
+                    'bold', 'italic', 'underline', 'strikethrough', '|',
+                    'link', 'bulletedList', 'numberedList', '|',
+                    'undo', 'redo'
+                ],
+                removePlugins: ['Table', 'TableToolbar'],
+            })
+            .then(function (editor) {
+                window.communicationMailEditor = editor;
+                try {
+                    const root = editor.editing.view.document.getRoot();
+                    editor.editing.view.change(function (writer) {
+                        writer.setStyle('font-family', '"Segoe UI", Tahoma, Arial, "Helvetica Neue", Helvetica, sans-serif', root);
+                        writer.setStyle('font-size', '14px', root);
+                        writer.setStyle('line-height', '1.5', root);
+                        writer.setStyle('color', '#212529', root);
+                    });
+                } catch (e) { /* fallback na CSS */ }
+            })
+            .catch(function (error) {
+                console.error('CKEditor init failed:', error);
+            });
+    }
+
+    commMailForm?.addEventListener('submit', function (e) {
+        if (window.communicationMailEditor) {
+            const html = (window.communicationMailEditor.getData() || '').trim();
+            if (!html) {
+                e.preventDefault();
+                alert('Unesite tekst poruke.');
+                return;
+            }
+            if (typeof window.communicationMailEditor.updateSourceElement === 'function') {
+                window.communicationMailEditor.updateSourceElement();
+            } else if (commBodyEl) {
+                commBodyEl.value = html;
+            }
+        }
+    });
+
     const selectedToEl = document.getElementById('js-selected-to');
     const selectedCcEl = document.getElementById('js-selected-cc');
 
