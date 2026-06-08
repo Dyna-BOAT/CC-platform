@@ -25,7 +25,9 @@ use App\Models\Tender;
 use App\Models\ProjectMesecnoPracenje;
 use App\Support\FolderConfigAccessResolver;
 use App\Support\ProjectFolderCache;
+use App\Support\CommunicationMatrixAccess;
 use App\Support\TechnicalDirectorRoles;
+use App\Support\TenderSektori;
 use App\Support\TenderTep0Access;
 use App\Support\UserRoleAccess;
 use App\Models\PlanUgovaranja;
@@ -109,6 +111,10 @@ class ProjectController extends Controller
             'Referent sluzbe nabavke',
         ], TechnicalDirectorRoles::NAMES)));
         if ($user->hasAnyRole($rolesWithFullAccess)) {
+            return true;
+        }
+
+        if (CommunicationMatrixAccess::canAccessProjectMatrix($user, $project)) {
             return true;
         }
 
@@ -291,10 +297,18 @@ class ProjectController extends Controller
         // Tehnički direktor — svi projekti, bez matrice.
         if (!TechnicalDirectorRoles::seesAllTendersAndProjects($user)) {
             $forceMatrixOnly = $user && $user->hasAnyRole($restrictedToMatrixRoles) && ! $user->hasAnyRole(['admin', 'superadmin']);
+            $managedSector = CommunicationMatrixAccess::managedSector($user);
             if ($forceMatrixOnly || ($user && ! $user->hasAnyRole($rolesWithFullAccess))) {
-                $query->whereHas('communicationPlan', function ($q) use ($user) {
-                    $q->where('user_id', $user->id)
-                      ->orWhere('email', $user->email);
+                $query->where(function ($q) use ($user, $managedSector) {
+                    $q->whereHas('communicationPlan', function ($cp) use ($user) {
+                        $cp->where('user_id', $user->id)
+                          ->orWhere('email', $user->email);
+                    });
+                    if ($managedSector !== null) {
+                        $q->orWhereHas('tender', function ($tq) use ($managedSector) {
+                            TenderSektori::scopeTenderMatchesUserSektor($tq, $managedSector);
+                        });
+                    }
                 });
             }
         }
