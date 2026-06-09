@@ -40,10 +40,16 @@
     </div>
     </div>
 
+    @include('situacija.izlazna.partials.obracun-grid')
+
     {{-- ================== NOVA SITUACIJA ================== --}}
     <div class="card mb-4">
     <div class="card-body">
         <h5 class="mb-3">Nova izlazna situacija</h5>
+
+        @if($errors->has('obracun'))
+            <div class="alert alert-danger">{{ $errors->first('obracun') }}</div>
+        @endif
 
         <div class="alert alert-light border mb-3">
             <div class="row g-2 align-items-center">
@@ -73,13 +79,16 @@
             </div>
         </div>
 
-        <form method="POST" action="{{ route('situacija-izlazna.store', $project) }}" enctype="multipart/form-data">
+        <form method="POST" action="{{ route('situacija-izlazna.store', $project) }}" enctype="multipart/form-data" id="novaIzlaznaForm">
             @csrf
+            @if($ugovor ?? null)
+                <input type="hidden" name="ugovor_investitor_id" value="{{ $ugovor->id }}">
+            @endif
             <div class="row g-3">
 
                 <div class="col-md-2">
                     <label class="form-label mb-1"><small>Tip računa</small></label>
-                    <select name="tip" class="form-control">
+                    <select name="tip" id="izlaznaTip" class="form-control">
                         <option value="">(nije definisano)</option>
                         <option value="racun">Račun</option>
                         <option value="avans">Avans</option>
@@ -151,7 +160,19 @@
 
                 <div class="col-md-2">
                     <label class="form-label mb-1"><small>% izvedenih radova</small></label>
-                    <input type="number" step="0.01" name="procenat_izvedenih_radova" class="form-control" placeholder="0.00" min="0" max="100">
+                    <input type="number" step="0.01" name="procenat_izvedenih_radova" id="izlaznaProcenat" class="form-control" placeholder="0.00" min="0" max="100">
+                    <div class="form-text text-muted" id="izlaznaProcenatHint">Kumulativni % za privremenu situaciju.</div>
+                </div>
+
+                <div class="col-12" id="obracunPreviewBox" style="display:none;">
+                    <div class="card border-info bg-light">
+                        <div class="card-body py-2 px-3">
+                            <div class="small fw-semibold mb-2">Pregled obračuna (automatski)</div>
+                            <div id="obracunPreviewErrors" class="small text-danger mb-2" style="display:none;"></div>
+                            <div class="row g-2 small" id="obracunPreviewRows"></div>
+                            <p id="obracunPreviewOpis" class="small text-muted mb-0 mt-2" style="display:none;"></p>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="col-md-4">
@@ -205,9 +226,9 @@
                 </div>
 
                 <div class="col-md-4">
-                    <label class="form-label mb-1"><small>Vrednost</small></label>
+                    <label class="form-label mb-1"><small>Vrednost (za naplatu)</small></label>
                     <input type="text" inputmode="decimal" name="vrednost" id="izlaznaVrednost" class="form-control" placeholder="0,00">
-                    <div class="form-text text-muted">Automatski iz PSIT-a pri učitavanju računa.</div>
+                    <div class="form-text text-muted">Za avans/privremenu/konačnu automatski iz obračuna; inače iz PSIT-a.</div>
                 </div>
 
                 <div class="col-md-12 text-end">
@@ -240,6 +261,19 @@
         </thead>
         <tbody>
             @forelse($situacije as $s)
+            @php
+                $obrJson = is_array($s->obracun_json) ? $s->obracun_json : [];
+                $imaObracun = in_array($s->tip ?? '', ['avans', 'privremena', 'konacna'], true);
+                $opisObracuna = $obrJson['opis'] ?? null;
+                if (!$opisObracuna && $imaObracun && !empty($obracunSaldo['columns'])) {
+                    foreach ($obracunSaldo['columns'] as $obrCol) {
+                        if ((int) ($obrCol['id'] ?? 0) === (int) $s->id) {
+                            $opisObracuna = $obrCol['opis'] ?? null;
+                            break;
+                        }
+                    }
+                }
+            @endphp
             <tr>
                 <td>{{ $s->datum?->format('d.m.Y') ?? 'N/A' }}</td>
                 <td>{{ $s->tip ?? '—' }}</td>
@@ -262,6 +296,9 @@
                 <td>
                     @if($s->vrednost !== null)
                         {{ number_format((float)$s->vrednost, 2, ',', '.') }}
+                        @if($imaObracun)
+                            <div class="small text-muted">za naplatu</div>
+                        @endif
                     @else
                         N/A
                     @endif
@@ -325,6 +362,23 @@
                     </button>
                 </td>
             </tr>
+            @if($imaObracun)
+            <tr class="table-light">
+                <td colspan="13" class="small py-2">
+                    <span class="fw-semibold text-muted">Obračun:</span>
+                    @if(!empty($opisObracuna))
+                        {{ $opisObracuna }}
+                    @elseif(!empty($obrJson))
+                        Bruto {{ number_format((float)($obrJson['bruto'] ?? 0), 2, ',', '.') }},
+                        odbitak avansa {{ number_format((float)($obrJson['odbitak_avans'] ?? 0), 2, ',', '.') }},
+                        retencija {{ number_format((float)($obrJson['retencija'] ?? 0), 2, ',', '.') }},
+                        za naplatu {{ number_format((float)($obrJson['za_naplatu'] ?? $s->vrednost ?? 0), 2, ',', '.') }}.
+                    @else
+                        <span class="text-muted">Nema sačuvanog detalja — izmenite i sačuvajte situaciju da se ponovo izračuna.</span>
+                    @endif
+                </td>
+            </tr>
+            @endif
             @empty
             <tr>
                 <td colspan="13" class="text-center text-muted">Nema situacija</td>
@@ -612,7 +666,104 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const psitLookupUrl = @json(route('situacija-izlazna.psit-lookup', $project));
     const psitListUrl = @json(route('situacija-izlazna.psit-list', $project));
+    const obracunPreviewUrl = @json(route('situacija-izlazna.obracun-preview', $project));
+    const defaultUgovorId = @json($ugovor?->id);
     const hasInvestitor = @json((bool) $investitor);
+    const obracunTipovi = ['avans', 'privremena', 'konacna'];
+
+    const izlaznaTipEl = document.getElementById('izlaznaTip');
+    const izlaznaProcenatEl = document.getElementById('izlaznaProcenat');
+    const obracunPreviewBox = document.getElementById('obracunPreviewBox');
+    const obracunPreviewRows = document.getElementById('obracunPreviewRows');
+    const obracunPreviewErrors = document.getElementById('obracunPreviewErrors');
+    const obracunPreviewOpis = document.getElementById('obracunPreviewOpis');
+    let obracunPreviewTimer = null;
+
+    function fmtMoney(n) {
+        const x = parseFloat(n);
+        if (!Number.isFinite(x)) return '—';
+        return x.toFixed(2).replace('.', ',');
+    }
+
+    function renderObracunPreview(data) {
+        if (!obracunPreviewBox || !obracunPreviewRows) return;
+        const obr = data.obracun || {};
+        const errors = data.errors || [];
+        const tip = (izlaznaTipEl?.value || '').trim();
+
+        if (!obracunTipovi.includes(tip)) {
+            obracunPreviewBox.style.display = 'none';
+            return;
+        }
+
+        obracunPreviewBox.style.display = '';
+        if (obracunPreviewErrors) {
+            if (errors.length) {
+                obracunPreviewErrors.style.display = '';
+                obracunPreviewErrors.textContent = errors.join(' ');
+            } else {
+                obracunPreviewErrors.style.display = 'none';
+                obracunPreviewErrors.textContent = '';
+            }
+        }
+
+        const fields = [
+            ['Bruto', obr.bruto],
+            ['Odbitak avansa', obr.odbitak_avans],
+            ['Retencija', obr.retencija],
+            ['Oslobođena retencija', obr.oslobodjena_retencija],
+            ['Za naplatu', obr.za_naplatu],
+        ];
+
+        obracunPreviewRows.innerHTML = fields.map(function (pair) {
+            return '<div class="col-md-2 col-6"><span class="text-muted">' + pair[0] + ':</span> <strong>' + fmtMoney(pair[1]) + '</strong></div>';
+        }).join('');
+
+        if (obr.za_naplatu != null && document.getElementById('izlaznaVrednost')) {
+            setVrednost(obr.za_naplatu);
+        }
+
+        if (obracunPreviewOpis) {
+            if (obr.opis) {
+                obracunPreviewOpis.style.display = '';
+                obracunPreviewOpis.textContent = obr.opis;
+            } else {
+                obracunPreviewOpis.style.display = 'none';
+                obracunPreviewOpis.textContent = '';
+            }
+        }
+    }
+
+    async function fetchObracunPreview() {
+        const tip = (izlaznaTipEl?.value || '').trim();
+        if (!obracunTipovi.includes(tip)) {
+            if (obracunPreviewBox) obracunPreviewBox.style.display = 'none';
+            return;
+        }
+
+        const qs = new URLSearchParams({ tip: tip });
+        if (defaultUgovorId) qs.set('ugovor_investitor_id', String(defaultUgovorId));
+        const proc = (izlaznaProcenatEl?.value || '').trim();
+        if (proc !== '') qs.set('procenat_izvedenih_radova', proc);
+
+        try {
+            const res = await fetch(obracunPreviewUrl + '?' + qs.toString(), {
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            });
+            const payload = await res.json().catch(() => ({}));
+            renderObracunPreview(payload);
+        } catch (e) {
+            console.error(e);
+        }
+    }
+
+    function scheduleObracunPreview() {
+        clearTimeout(obracunPreviewTimer);
+        obracunPreviewTimer = setTimeout(fetchObracunPreview, 350);
+    }
+
+    izlaznaTipEl?.addEventListener('change', scheduleObracunPreview);
+    izlaznaProcenatEl?.addEventListener('input', scheduleObracunPreview);
     const brojInput = document.getElementById('izlaznaBroj');
     const btnPsit = document.getElementById('btnPsitLookupIzlazna');
     const psitSelect = document.getElementById('psitInvoiceSelectIzlazna');

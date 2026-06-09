@@ -36,9 +36,9 @@
     <div class="card">
         <div class="card-body text-center py-5">
             <h5 class="mb-3">Plan podugovaranja</h5>
-            <p class="text-muted mb-4">Preuzmite Excel sa pregledom <strong>šta je ugovoreno i sa kim</strong> za projekat.</p>
+            <p class="text-muted mb-4">Preuzmite Excel sa listom <strong>ugovorenih podizvođača / kooperanata</strong> (stavke sa ugovorom ili statusom „Ugovoreno”).</p>
             <a href="{{ route('plan.podugovaranja.export', $project->id) }}" class="btn btn-success btn-lg">
-                📥 Export plana (Excel)
+                📥 Lista ugovorenih kooperanata (Excel)
             </a>
         </div>
     </div>
@@ -60,7 +60,7 @@
                 Dinamika izvođenja
             </a>
             <a href="{{ route('plan.podugovaranja.export', $project->id) }}" class="btn btn-success btn-sm">
-                📥 Export plana (Excel)
+                📥 Lista ugovorenih kooperanata
             </a>
         </div>
     </div>

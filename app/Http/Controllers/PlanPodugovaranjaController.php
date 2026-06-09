@@ -736,9 +736,9 @@ class PlanPodugovaranjaController extends Controller
     }
 
     /**
-     * Export plana podugovaranja u Excel — pregled "šta je ugovoreno i sa kim".
-     * Po podrazumevanim podešavanjima ne uključuje finansijske kolone (vrednost/valuta);
-     * uloga "Koordinator projekta" (i admini) dobijaju i te kolone.
+     * Export liste ugovorenih podizvođača/kooperanata sa plana podugovaranja.
+     * Uključuje samo stavke sa ugovorom ili statusom „ugovoreno” i poznatim kooperantom.
+     * Finansijske kolone (vrednost/valuta) vide Koordinator projekta, Plan i analiza i direktori.
      */
     public function exportPodugovaranje(Request $request, $projectId)
     {
@@ -771,6 +771,17 @@ class PlanPodugovaranjaController extends Controller
         $includeFinancials = (bool) $user->hasAnyRole($financialsRoles);
 
         $planStavke = PlanUgovaranja::where('project_id', $projectId)
+            ->where(function ($q) {
+                $q->whereHas('poslednjiUgovorPodizvodjac')
+                    ->orWhere(function ($q2) {
+                        $q2->where('status', 'ugovoreno')
+                            ->where(function ($q3) {
+                                $q3->where(function ($q4) {
+                                    $q4->whereNotNull('kooperant')->where('kooperant', '!=', '');
+                                })->orWhereNotNull('poslovni_partner_id');
+                            });
+                    });
+            })
             ->with([
                 'grupaRadova',
                 'vrstaRadova',
@@ -794,19 +805,29 @@ class PlanPodugovaranjaController extends Controller
             }
 
             $ugovor = $plan->poslednjiUgovorPodizvodjac;
-            $status = $ugovor ? 'Ugovoreno' : 'Nije ugovoreno';
-            $partnerNaziv = optional($ugovor?->partner)->naziv
+            $partnerNaziv = trim((string) (
+                optional($ugovor?->partner)->naziv
                 ?? optional($plan->poslovniPartner)->naziv
-                ?? (string) ($plan->kooperant ?? '');
-
-            $vrednost = $ugovor ? (float) ($ugovor->vrednost ?? 0) : null;
-            $valuta = $ugovor ? (string) ($ugovor->valuta ?? '') : '';
-            $datumUgovora = null;
-            if ($ugovor && !empty($ugovor->created_at)) {
-                $datumUgovora = Carbon::parse($ugovor->created_at)->format('d.m.Y');
+                ?? ($plan->kooperant ?? '')
+            ));
+            if ($partnerNaziv === '' && ! $ugovor) {
+                continue;
             }
-            $pocetakIr = !empty($plan->pocetak_ir) ? Carbon::parse($plan->pocetak_ir)->format('d.m.Y') : '';
-            $krajIr = !empty($plan->kraj_ir) ? Carbon::parse($plan->kraj_ir)->format('d.m.Y') : '';
+
+            $vrednost = $ugovor
+                ? (float) ($ugovor->vrednost ?? 0)
+                : (float) ($plan->vrednost_radova ?? 0);
+            $valuta = $ugovor
+                ? (string) ($ugovor->valuta ?? '')
+                : (string) ($plan->valuta ?? '');
+
+            $datumUgovora = $this->formatPlanExportDate($plan->potpisivanje_ugovora)
+                ?: ($ugovor && ! empty($ugovor->pocetak) ? $this->formatPlanExportDate($ugovor->pocetak) : '')
+                ?: ($ugovor && ! empty($ugovor->created_at) ? Carbon::parse($ugovor->created_at)->format('d.m.Y') : '');
+
+            $pocetakIr = $this->formatPlanExportDate($plan->pocetak_ir);
+            $krajIr = $this->formatPlanExportDate($plan->kraj_ir);
+            $rokOdobrenja = $this->formatPlanExportDate($plan->krajnji_datum_odobrenje_podizvodjaca);
 
             $sifra = (string) ($plan->sifra_ugovaranja ?? '');
             if ($sifra === '') {
@@ -817,33 +838,48 @@ class PlanPodugovaranjaController extends Controller
                 $rows[] = [
                     $sifra,
                     $kategorija,
-                    $status,
                     $partnerNaziv,
-                    $vrednost !== null && $vrednost > 0 ? $vrednost : '',
+                    $vrednost > 0 ? $vrednost : '',
                     $valuta,
-                    $datumUgovora ?: '',
+                    $datumUgovora,
                     $pocetakIr,
                     $krajIr,
+                    $rokOdobrenja,
                 ];
             } else {
                 $rows[] = [
                     $sifra,
                     $kategorija,
-                    $status,
                     $partnerNaziv,
-                    $datumUgovora ?: '',
+                    $datumUgovora,
                     $pocetakIr,
                     $krajIr,
+                    $rokOdobrenja,
                 ];
             }
         }
 
-        $filename = 'plan_podugovaranja_' . preg_replace('/[^A-Za-z0-9_-]+/', '_', (string) $project->name) . '_' . date('Ymd_His') . '.xlsx';
+        $filename = 'lista_ugovorenih_podizvodjaca_'
+            . preg_replace('/[^A-Za-z0-9_-]+/', '_', (string) $project->name)
+            . '_' . date('Ymd_His') . '.xlsx';
 
         return Excel::download(
             new PlanPodugovaranjaExport($rows, (string) ($project->name ?? ''), null, $includeFinancials),
             $filename
         );
+    }
+
+    private function formatPlanExportDate(mixed $value): string
+    {
+        if ($value === null || $value === '') {
+            return '';
+        }
+
+        try {
+            return Carbon::parse($value)->format('d.m.Y');
+        } catch (\Throwable $e) {
+            return '';
+        }
     }
 
     public function upload(Request $request, $projectId)

@@ -32,9 +32,8 @@ class SituacijaIzlazna extends Model
         'pozicija_radova_id',
         'file_path',
         'vrednost',
+        'obracun_json',
     ];
-
-
 
     protected $casts = [
         'datum' => 'date',
@@ -42,6 +41,7 @@ class SituacijaIzlazna extends Model
         'datum_naplate' => 'date',
         'procenat_izvedenih_radova' => 'decimal:2',
         'vrednost' => 'decimal:2',
+        'obracun_json' => 'array',
     ];
 
     public function setVrednostAttribute($value)

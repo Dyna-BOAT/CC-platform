@@ -9,6 +9,7 @@ use App\Models\SituacijaIzlazna;
 use App\Models\DinamikaIzvodjenja;
 use App\Models\Project;
 use App\Models\PoslovniPartner;
+use App\Services\Finance\IzlaznaSituacijaObracunService;
 use App\Services\Finance\PsitIzlaznaFakturaLookupService;
 use App\Models\UgovorInvestitor;
 use App\Models\AnexUgovorInvestitor;
@@ -21,7 +22,7 @@ class SituacijaIzlaznaController extends Controller
     public function index(Project $project, Request $request)
     {
         // Get investitor from project's ugovor investitora
-        $ugovor = $project->ugovorInvestitora()->first();
+        $ugovor = $project->ugovorInvestitora()->with('anexi')->first();
         $investitor = $ugovor ? $ugovor->poslovniPartner : null;
         $ugovoriInvestitor = $project->ugovorInvestitora()
             ->with('anexi')
@@ -136,6 +137,16 @@ class SituacijaIzlaznaController extends Controller
             ->orderByDesc('id')
             ->get();
 
+        $obracunSaldo = null;
+        if ($ugovor) {
+            $obracunSaldo = app(IzlaznaSituacijaObracunService::class)->buildSaldo(
+                $ugovor,
+                SituacijaIzlazna::where('project_id', $project->id)
+                    ->where('ugovor_investitor_id', $ugovor->id)
+                    ->get()
+            );
+        }
+
         return view('situacija.izlazna.index', compact(
             'project',
             'situacije',
@@ -151,14 +162,44 @@ class SituacijaIzlaznaController extends Controller
             'ugovorenaValuta',
             'fakturisanoRsd',
             'fakturisanoOther',
-            'ostaloZaNaplatuRsd'
+            'ostaloZaNaplatuRsd',
+            'ugovor',
+            'obracunSaldo',
         ));
     }
 
-    public function store(Project $project, Request $request)
+    public function obracunPreview(Project $project, Request $request, IzlaznaSituacijaObracunService $obracun)
     {
-        // Get investitor from project's ugovor investitora
-        $ugovor = $project->ugovorInvestitora()->first();
+        $ugovor = $this->resolveUgovorInvestitor($project, $request);
+        if (! $ugovor) {
+            return response()->json(['ok' => false, 'errors' => ['Nema ugovora investitora za obračun.']], 422);
+        }
+
+        $validated = $request->validate([
+            'tip' => 'required|string|in:avans,privremena,konacna',
+            'procenat_izvedenih_radova' => 'nullable|numeric|min:0|max:100',
+            'exclude_id' => 'nullable|integer|min:1',
+            'ugovor_investitor_id' => 'nullable|integer|min:1',
+        ]);
+
+        $postojece = SituacijaIzlazna::where('project_id', $project->id)
+            ->where('ugovor_investitor_id', $ugovor->id)
+            ->get();
+
+        $result = $obracun->preview(
+            $ugovor,
+            $postojece,
+            (string) $validated['tip'],
+            isset($validated['procenat_izvedenih_radova']) ? (float) $validated['procenat_izvedenih_radova'] : null,
+            isset($validated['exclude_id']) ? (int) $validated['exclude_id'] : null,
+        );
+
+        return response()->json($result, ($result['ok'] ?? false) ? 200 : 422);
+    }
+
+    public function store(Project $project, Request $request, IzlaznaSituacijaObracunService $obracun)
+    {
+        $ugovor = $this->resolveUgovorInvestitor($project, $request);
         $investitorId = $ugovor ? $ugovor->poslovni_partner_id : null;
 
         $validated = $request->validate($this->situacijaValidationRules());
@@ -166,6 +207,36 @@ class SituacijaIzlaznaController extends Controller
         $data = $this->prepareSituacijaPayload($project, $validated, $request);
         $data['project_id'] = $project->id;
         $data['investitor_id'] = $investitorId;
+
+        $tip = (string) ($data['tip'] ?? '');
+        if ($ugovor && in_array($tip, ['avans', 'privremena', 'konacna'], true)) {
+            $postojece = SituacijaIzlazna::where('project_id', $project->id)
+                ->where('ugovor_investitor_id', $ugovor->id)
+                ->get();
+
+            $result = $obracun->preview(
+                $ugovor,
+                $postojece,
+                $tip,
+                isset($data['procenat_izvedenih_radova']) ? (float) $data['procenat_izvedenih_radova'] : null,
+            );
+
+            if (! ($result['ok'] ?? false)) {
+                return back()
+                    ->withInput()
+                    ->withErrors(['obracun' => implode(' ', $result['errors'] ?? ['Obračun nije validan.'])]);
+            }
+
+            $obr = $result['obracun'] ?? [];
+            $data['vrednost'] = $obr['za_naplatu'] ?? $data['vrednost'] ?? null;
+            if (isset($obr['kumulativni_procenat'])) {
+                $data['procenat_izvedenih_radova'] = $obr['kumulativni_procenat'];
+            }
+            $data['obracun_json'] = $obr;
+            if (empty($data['ugovor_investitor_id'])) {
+                $data['ugovor_investitor_id'] = $ugovor->id;
+            }
+        }
 
         if ($request->hasFile('file')) {
             $data['file_path'] = $request->file('file')
@@ -177,12 +248,44 @@ class SituacijaIzlaznaController extends Controller
         return back()->with('success', 'Izlazna situacija uspešno dodata.');
     }
 
-    public function update(Project $project, SituacijaIzlazna $situacija, Request $request)
+    public function update(Project $project, SituacijaIzlazna $situacija, Request $request, IzlaznaSituacijaObracunService $obracun)
     {
         $this->ensureSituacijaBelongsToProject($project, $situacija);
 
         $validated = $request->validate($this->situacijaValidationRules());
         $data = $this->prepareSituacijaPayload($project, $validated, $request);
+
+        $ugovor = $situacija->ugovor_investitor_id
+            ? UgovorInvestitor::where('id', $situacija->ugovor_investitor_id)->where('project_id', $project->id)->first()
+            : $project->ugovorInvestitora()->first();
+
+        $tip = (string) ($data['tip'] ?? $situacija->tip ?? '');
+        if ($ugovor && in_array($tip, ['avans', 'privremena', 'konacna'], true)) {
+            $postojece = SituacijaIzlazna::where('project_id', $project->id)
+                ->where('ugovor_investitor_id', $ugovor->id)
+                ->get();
+
+            $result = $obracun->preview(
+                $ugovor,
+                $postojece,
+                $tip,
+                isset($data['procenat_izvedenih_radova']) ? (float) $data['procenat_izvedenih_radova'] : null,
+                (int) $situacija->id,
+            );
+
+            if (! ($result['ok'] ?? false)) {
+                return back()
+                    ->withInput()
+                    ->withErrors(['obracun' => implode(' ', $result['errors'] ?? ['Obračun nije validan.'])]);
+            }
+
+            $obr = $result['obracun'] ?? [];
+            $data['vrednost'] = $obr['za_naplatu'] ?? $data['vrednost'] ?? null;
+            if (isset($obr['kumulativni_procenat'])) {
+                $data['procenat_izvedenih_radova'] = $obr['kumulativni_procenat'];
+            }
+            $data['obracun_json'] = $obr;
+        }
 
         if ($request->hasFile('file')) {
             if ($situacija->file_path) {
@@ -509,8 +612,18 @@ class SituacijaIzlaznaController extends Controller
 
     private function resolveInvestitorPartner(Project $project): ?PoslovniPartner
     {
-        $ugovor = $project->ugovorInvestitora()->first();
+        $ugovor = $project->ugovorInvestitora()->with('anexi')->first();
 
         return $ugovor?->poslovniPartner;
+    }
+
+    private function resolveUgovorInvestitor(Project $project, Request $request): ?UgovorInvestitor
+    {
+        $id = (int) $request->input('ugovor_investitor_id', 0);
+        if ($id > 0) {
+            return UgovorInvestitor::where('id', $id)->where('project_id', $project->id)->first();
+        }
+
+        return $project->ugovorInvestitora()->with('anexi')->first();
     }
 }

@@ -25,15 +25,23 @@ class PlanPodugovaranjaExport implements WithDrawings, WithStyles, WithEvents
 
     protected bool $includeFinancials;
 
+    protected string $documentTitle;
+
     /**
      * @param array<int, array<int, mixed>> $data
      */
-    public function __construct(array $data, string $nazivProjekta, ?string $logo = null, bool $includeFinancials = false)
-    {
+    public function __construct(
+        array $data,
+        string $nazivProjekta,
+        ?string $logo = null,
+        bool $includeFinancials = false,
+        string $documentTitle = 'LISTA PODIZVOĐAČA — UGOVORENI KOOPERANTI',
+    ) {
         $this->data = $data;
         $this->nazivProjekta = $nazivProjekta;
         $this->logo = $logo;
         $this->includeFinancials = $includeFinancials;
+        $this->documentTitle = $documentTitle;
     }
 
     /**
@@ -47,24 +55,24 @@ class PlanPodugovaranjaExport implements WithDrawings, WithStyles, WithEvents
             return [
                 'Šifra ugovaranja',
                 'Grupa / Vrsta / Pozicija radova',
-                'Status',
-                'Podizvođač / Dobavljač',
+                'Podizvođač / Kooperant',
                 'Vrednost ugovora',
                 'Valuta',
                 'Datum ugovora',
                 'Početak IR',
                 'Kraj IR',
+                'Rok odobrenja podizvođača',
             ];
         }
 
         return [
             'Šifra ugovaranja',
             'Grupa / Vrsta / Pozicija radova',
-            'Status',
-            'Podizvođač / Dobavljač',
+            'Podizvođač / Kooperant',
             'Datum ugovora',
             'Početak IR',
             'Kraj IR',
+            'Rok odobrenja podizvođača',
         ];
     }
 
@@ -97,8 +105,8 @@ class PlanPodugovaranjaExport implements WithDrawings, WithStyles, WithEvents
     public function styles(Worksheet $sheet)
     {
         $widths = $this->includeFinancials
-            ? ['A' => 14, 'B' => 40, 'C' => 18, 'D' => 30, 'E' => 18, 'F' => 10, 'G' => 14, 'H' => 14, 'I' => 14]
-            : ['A' => 14, 'B' => 40, 'C' => 18, 'D' => 30, 'E' => 14, 'F' => 14, 'G' => 14];
+            ? ['A' => 14, 'B' => 40, 'C' => 30, 'D' => 18, 'E' => 10, 'F' => 14, 'G' => 14, 'H' => 14, 'I' => 18]
+            : ['A' => 14, 'B' => 40, 'C' => 30, 'D' => 14, 'E' => 14, 'F' => 14, 'G' => 18];
 
         foreach ($widths as $col => $w) {
             $sheet->getColumnDimension($col)->setWidth($w);
@@ -120,7 +128,7 @@ class PlanPodugovaranjaExport implements WithDrawings, WithStyles, WithEvents
                 $sheet->mergeCells('B3:' . $lastCol . '3');
 
                 $sheet->setCellValue('B1', 'STRUCTURA CONCEPT d.o.o. Beograd – Generalni izvođač');
-                $sheet->setCellValue('B2', 'PLAN PODUGOVARANJA — šta je ugovoreno i sa kim');
+                $sheet->setCellValue('B2', $this->documentTitle);
                 $sheet->setCellValue('B3', 'PROJEKAT: ' . ($this->nazivProjekta ?: '—'));
 
                 $sheet->getStyle('B1:' . $lastCol . '3')->getFont()->setBold(true);
@@ -156,13 +164,12 @@ class PlanPodugovaranjaExport implements WithDrawings, WithStyles, WithEvents
 
                 $sheet->getStyle('B5:B' . $lastRow)->getAlignment()->setWrapText(true);
                 $sheet->getStyle('A5:A' . $lastRow)->getAlignment()->setHorizontal('center');
-                $sheet->getStyle('C5:C' . $lastRow)->getAlignment()->setHorizontal('center');
 
                 if ($this->includeFinancials) {
-                    $sheet->getStyle('E5:E' . $lastRow)->getNumberFormat()->setFormatCode('#,##0.00');
-                    $sheet->getStyle('F5:' . $lastCol . $lastRow)->getAlignment()->setHorizontal('center');
-                } else {
+                    $sheet->getStyle('D5:D' . $lastRow)->getNumberFormat()->setFormatCode('#,##0.00');
                     $sheet->getStyle('E5:' . $lastCol . $lastRow)->getAlignment()->setHorizontal('center');
+                } else {
+                    $sheet->getStyle('D5:' . $lastCol . $lastRow)->getAlignment()->setHorizontal('center');
                 }
             },
         ];

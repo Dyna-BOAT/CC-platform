@@ -45,10 +45,14 @@ class UgovorInvestitor extends Model
         'garancija_dobro_izvrsenje_posla',
         'garancija_garantni_rok',
         'garancija_depozit',
+        'retencija_dobro_izvrsenje_procenat',
+        'primopredaja_datum',
     ];
     protected $casts = [
         'pocetak' => 'datetime',
         'kraj' => 'datetime',
+        'primopredaja_datum' => 'date',
+        'retencija_dobro_izvrsenje_procenat' => 'decimal:2',
         'bznr' => 'boolean',
         'otpad' => 'boolean',
         'bankarska_garancija' => 'boolean',

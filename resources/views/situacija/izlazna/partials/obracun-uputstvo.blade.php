@@ -1,0 +1,112 @@
+@php
+    $saldo = $obracunSaldo ?? null;
+    $ug = $ugovor ?? null;
+    $fmt = fn ($n) => number_format((float) $n, 2, ',', '.');
+@endphp
+
+<div class="accordion mb-3" id="obracunUputstvoAccordion">
+    <div class="accordion-item">
+        <h2 class="accordion-header">
+            <button class="accordion-button collapsed py-2" type="button" data-bs-toggle="collapse" data-bs-target="#obracunUputstvoBody" aria-expanded="false">
+                Kako se obračunava (pravila i formule)
+            </button>
+        </h2>
+        <div id="obracunUputstvoBody" class="accordion-collapse collapse" data-bs-parent="#obracunUputstvoAccordion">
+            <div class="accordion-body small">
+                <p class="mb-2">
+                    Obračun važi za tipove <strong>Avans</strong>, <strong>Privremena</strong> i <strong>Konačna</strong> situacija
+                    prema investitoru. Osnova je <strong>ugovorena vrednost</strong> (osnovni ugovor + aneksi), bez PDV-a.
+                    @if($saldo)
+                        Za ovaj projekat: <strong>{{ $fmt($saldo['ugovoreno'] ?? 0) }} {{ $saldo['valuta'] ?? 'RSD' }}</strong>.
+                    @endif
+                </p>
+
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <div class="border rounded p-2 h-100 bg-white">
+                            <div class="fw-semibold mb-1">1. Avans</div>
+                            <ul class="mb-0 ps-3">
+                                <li>Bruto = ugovoreno × (avans % ÷ 100)</li>
+                                <li>Avans % uzima se sa ugovora investitora ili se unosi ručno</li>
+                                <li>Nema odbitka avansa ni retencije</li>
+                                <li><strong>Za naplatu = bruto</strong></li>
+                                <li>Dozvoljena je jedna avansna situacija po ugovoru</li>
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="border rounded p-2 h-100 bg-white">
+                            <div class="fw-semibold mb-1">2. Privremena situacija</div>
+                            <ul class="mb-0 ps-3">
+                                <li>Unosi se <strong>kumulativni %</strong> izvedenih radova (ne inkrementalni)</li>
+                                <li>Bruto = ugovoreno × (tekući kum. % − prethodni kum. %) ÷ 100</li>
+                                <li>Odbitak avansa — proporcionalno, dok se ne zatvori primljeni avans</li>
+                                <li>Osnovica = bruto − odbitak avansa</li>
+                                <li>Retencija = osnovica × retencija % (ako je uključena garancija dobro izvršenje)</li>
+                                <li><strong>Za naplatu = osnovica − retencija</strong></li>
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="border rounded p-2 h-100 bg-white">
+                            <div class="fw-semibold mb-1">3. Konačna situacija</div>
+                            <ul class="mb-0 ps-3">
+                                <li>Moguća tek posle <strong>primopredaje</strong> objekta</li>
+                                <li>Bruto = preostali radovi (ugovoreno − fakturisano po privremenim)</li>
+                                <li>Odbitak = preostali nezatvoreni avans</li>
+                                <li>Oslobađa se ukupna retencija zadržana na privremenim</li>
+                                <li><strong>Za naplatu = bruto − avans + oslobođena retencija</strong></li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-3 p-2 border rounded bg-light">
+                    <div class="fw-semibold mb-1">Kontrole i parametri na ugovoru</div>
+                    <ul class="mb-0 ps-3">
+                        <li>
+                            <strong>Limit 90%</strong> — pre primopredaje zbir (za naplatu + retencija) ne sme preći 90% ugovorene vrednosti.
+                            @if($saldo)
+                                Limit: {{ $fmt($saldo['limit_90'] ?? 0) }} {{ $saldo['valuta'] ?? 'RSD' }}.
+                            @endif
+                        </li>
+                        <li>
+                            <strong>Retencija</strong> —
+                            @if($ug && $ug->garancija_dobro_izvrsenje_posla)
+                                uključena, {{ $fmt($saldo['retencija_procenat'] ?? ($ug->retencija_dobro_izvrsenje_procenat ?? 10)) }}%
+                                (podrazumevano 10% ako nije drugačije uneto na ugovoru).
+                            @else
+                                nije uključena (garancija dobro izvršenje nije označena na ugovoru).
+                            @endif
+                        </li>
+                        <li>
+                            <strong>Primopredaja</strong> —
+                            @if($saldo && ($saldo['primopredaja'] ?? false))
+                                evidentirana
+                                @if($ug?->primopredaja_datum)
+                                    ({{ $ug->primopredaja_datum->format('d.m.Y') }})
+                                @endif
+                                — konačna situacija je dozvoljena.
+                            @else
+                                nije uneta — konačna situacija nije dozvoljena dok se ne unese datum primopredaje na ugovoru investitora.
+                            @endif
+                        </li>
+                        <li>
+                            <strong>Avans na ugovoru</strong> —
+                            @if($saldo && ($saldo['avans_procenat'] ?? 0) > 0)
+                                {{ $fmt($saldo['avans_procenat']) }}% ({{ $fmt($saldo['avans_iznos'] ?? 0) }} {{ $saldo['valuta'] ?? 'RSD' }}).
+                            @else
+                                nije definisan — pri avansnoj situaciji unesite procenat ručno.
+                            @endif
+                        </li>
+                    </ul>
+                </div>
+
+                <p class="text-muted mb-0 mt-2">
+                    Pri čuvanju situacije obračun se ponovo izvršava na serveru; vrednost „za naplatu” i detalji se čuvaju u polju <code>obracun_json</code>.
+                    Pregled ispod tabele prikazuje tačan opis za svaku evidentiranu situaciju.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
