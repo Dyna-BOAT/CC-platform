@@ -8,6 +8,13 @@
         Lista i unos izlaznih situacija – projekat {{ $project->name }}
     </h4>
 
+    @if(session('success'))
+        <div class="alert alert-success">{{ session('success') }}</div>
+    @endif
+    @if(session('error'))
+        <div class="alert alert-danger">{{ session('error') }}</div>
+    @endif
+
     {{-- ================== FILTER ================== --}}
     <div class="card mb-4">
     <div class="card-body">
@@ -349,8 +356,18 @@
                         @method('DELETE')
                         <button type="submit" class="btn btn-sm btn-outline-danger mb-1">Izbriši</button>
                     </form>
-                    <button type="button" class="btn btn-sm btn-primary generate-invoice-btn"
+                    @if($imaObracun)
+                    <form method="POST" action="{{ route('situacija.izlazna.generateInvoice', $project) }}" class="d-inline">
+                        @csrf
+                        <input type="hidden" name="situacija_id" value="{{ $s->id }}">
+                        <button type="submit" class="btn btn-sm btn-primary mb-1" title="Generiši JSON nacrt iz sačuvanog obračuna">Generiši</button>
+                    </form>
+                    @endif
+                    <button type="button" class="btn btn-sm btn-outline-primary generate-invoice-btn mb-1"
+                        data-bs-toggle="modal"
+                        data-bs-target="#generateInvoiceModal"
                         data-id="{{ $s->id }}"
+                        data-tip="{{ $s->tip ?? '' }}"
                         data-datum="{{ $s->datum?->format('Y-m-d') }}"
                         data-naziv="{{ htmlspecialchars($s->naziv, ENT_QUOTES) }}"
                         data-bar="{{ $s->bar ?? '' }}"
@@ -358,7 +375,7 @@
                         data-projectname="{{ htmlspecialchars($project->name, ENT_QUOTES) }}"
                         data-vrednost="{{ $s->vrednost ?? 0 }}"
                     >
-                        Generiši fakturu
+                        Modal
                     </button>
                 </td>
             </tr>
@@ -483,6 +500,7 @@
         <div class="modal-content">
             <form id="generateInvoiceForm" method="POST" action="{{ route('situacija.izlazna.generateInvoice', $project) }}">
                 @csrf
+                <input type="hidden" name="situacija_id" id="invoice_situacija_id" value="">
                 <div class="modal-header">
                     <h5 class="modal-title">Generiši fakturu</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
@@ -492,10 +510,10 @@
                         <div class="col-md-3">
                             <label class="form-label"><small>Tip fakture</small></label>
                             <select id="invoice_type" name="invoice_type" class="form-control">
-                                <option value="privremena">Avans</option>
-                                <option value="konacna">Faktura</option>
+                                <option value="avans">Avans</option>
                                 <option value="privremena">Privremena</option>
-                                <option value="konacna">Končna</option>
+                                <option value="konacna">Konačna</option>
+                                <option value="racun">Račun</option>
                             </select>
                         </div>
 
@@ -571,7 +589,7 @@
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
-                    <button type="submit" class="btn btn-primary">Generiši PDF / Sačuvaj</button>
+                    <button type="submit" class="btn btn-primary">Generiši nacrt (JSON)</button>
                 </div>
             </form>
         </div>
@@ -1060,12 +1078,23 @@ document.addEventListener('DOMContentLoaded', function () {
             const vrednost = this.dataset.vrednost || '';
             const selectedId = parseInt(this.dataset.id || '0');
             const selectedDatum = this.dataset.datum || null;
+            const tip = (this.dataset.tip || '').trim();
+
+            const situacijaIdEl = document.getElementById('invoice_situacija_id');
+            if (situacijaIdEl) {
+                situacijaIdEl.value = selectedId > 0 ? String(selectedId) : '';
+            }
 
             document.getElementById('invoice_naziv').value = naziv;
             document.getElementById('invoice_bar').value = bar;
             document.getElementById('invoice_project').value = projectname;
-            // default rows depending on type
-            const type = document.getElementById('invoice_type').value;
+
+            const typeSelect = document.getElementById('invoice_type');
+            if (typeSelect && tip && ['avans', 'privremena', 'konacna', 'racun'].includes(tip)) {
+                typeSelect.value = tip;
+            }
+
+            const type = typeSelect?.value || 'privremena';
             if (type === 'privremena') {
                 // Build full sequence: contract value, deductions for previous privremena, optional advances,
                 // preostalo, 10% holdback, final payable

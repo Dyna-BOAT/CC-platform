@@ -447,12 +447,16 @@ class SituacijaIzlaznaController extends Controller
     }
 
     /**
-     * Generate invoice (temporary implementation: save invoice JSON and download)
+     * Generate invoice JSON from situacija obračun or modal line items.
      */
-    public function generateInvoice(Project $project, Request $request)
+    public function generateInvoice(Project $project, Request $request, IzlaznaSituacijaObracunService $obracun)
     {
+        if ($request->filled('situacija_id')) {
+            return $this->generateInvoiceFromSituacija($project, $request, $obracun);
+        }
+
         $validated = $request->validate([
-            'invoice_type' => 'required|string',
+            'invoice_type' => 'required|string|in:avans,privremena,konacna,racun',
             'datum_izdavanja' => 'nullable|date',
             'datum_naplate' => 'nullable|date',
             'datum_valuta_placanja' => 'nullable|date',
@@ -461,13 +465,24 @@ class SituacijaIzlaznaController extends Controller
             'project_name' => 'nullable|string',
             'mesto' => 'nullable|string',
             'items' => 'required|array|min:1',
+            'items.*.opis' => 'nullable|string',
+            'items.*.bezpdv' => 'nullable|numeric',
+            'items.*.pdv' => 'nullable|numeric',
             'total_bezpdv' => 'nullable|numeric',
             'total_pdv' => 'nullable|numeric',
             'total_sa_pdv' => 'nullable|numeric',
         ]);
 
+        $items = $this->normalizeInvoiceItems($validated['items']);
+        if ($items === []) {
+            return back()->with('error', 'Faktura mora imati bar jednu stavku sa iznosom.');
+        }
+
+        $totals = $this->invoiceTotalsFromItems($items, $validated);
+
         $invoice = [
             'project_id' => $project->id,
+            'direction' => 'izlazna',
             'invoice_type' => $validated['invoice_type'],
             'datum_izdavanja' => $validated['datum_izdavanja'] ?? null,
             'datum_naplate' => $validated['datum_naplate'] ?? null,
@@ -476,26 +491,204 @@ class SituacijaIzlaznaController extends Controller
             'bar' => $validated['bar'] ?? null,
             'project_name' => $validated['project_name'] ?? $project->name,
             'mesto' => $validated['mesto'] ?? 'Beograd',
-            'items' => $validated['items'],
-            'totals' => [
-                'bezpdv' => $validated['total_bezpdv'] ?? 0,
-                'pdv' => $validated['total_pdv'] ?? 0,
-                'sa_pdv' => $validated['total_sa_pdv'] ?? 0,
-            ],
+            'items' => $items,
+            'totals' => $totals,
             'created_at' => now()->toDateTimeString(),
         ];
 
-        $filename = 'invoice_' . $project->id . '_' . now()->format('Ymd_His') . '.json';
-        $path = 'invoices/' . $filename;
-        \Illuminate\Support\Facades\Storage::disk('local')->put($path, json_encode($invoice, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+        return $this->downloadInvoiceJson($project, $invoice, 'invoice');
+    }
 
-        // Return file download (JSON). Replace with PDF generation later.
-        $fullPath = storage_path('app/' . $path);
-        if (file_exists($fullPath)) {
-            return response()->download($fullPath, $filename)->deleteFileAfterSend(false);
+    private function generateInvoiceFromSituacija(Project $project, Request $request, IzlaznaSituacijaObracunService $obracun)
+    {
+        $validated = $request->validate([
+            'situacija_id' => 'required|integer|min:1',
+            'mesto' => 'nullable|string|max:120',
+        ]);
+
+        $situacija = SituacijaIzlazna::where('project_id', $project->id)
+            ->where('id', (int) $validated['situacija_id'])
+            ->first();
+
+        if (! $situacija) {
+            return back()->with('error', 'Izlazna situacija nije pronađena.');
         }
 
-        return back()->with('error', 'Neuspešno generisanje fakture.');
+        $obr = is_array($situacija->obracun_json) ? $situacija->obracun_json : [];
+
+        if ($obr === [] && in_array((string) ($situacija->tip ?? ''), ['avans', 'privremena', 'konacna'], true)) {
+            $ugovor = $situacija->ugovor_investitor_id
+                ? UgovorInvestitor::where('id', $situacija->ugovor_investitor_id)->where('project_id', $project->id)->with('anexi')->first()
+                : $project->ugovorInvestitora()->with('anexi')->first();
+
+            if ($ugovor) {
+                $postojece = SituacijaIzlazna::where('project_id', $project->id)
+                    ->where('ugovor_investitor_id', $ugovor->id)
+                    ->get();
+
+                $result = $obracun->preview(
+                    $ugovor,
+                    $postojece,
+                    (string) $situacija->tip,
+                    $situacija->procenat_izvedenih_radova !== null ? (float) $situacija->procenat_izvedenih_radova : null,
+                    (int) $situacija->id,
+                );
+                if ($result['ok'] ?? false) {
+                    $obr = $result['obracun'] ?? [];
+                }
+            }
+        }
+
+        if ($obr === []) {
+            return back()->with('error', 'Nema obračuna za ovu situaciju. Sačuvajte je ponovo kao avans/privremenu/konačnu da se izračuna obračun.');
+        }
+
+        $items = $this->itemsFromObracun($obr, (string) ($situacija->tip ?? ''));
+        $totals = $this->invoiceTotalsFromItems($items, [
+            'total_bezpdv' => (float) ($obr['za_naplatu'] ?? $situacija->vrednost ?? 0),
+            'total_pdv' => 0,
+            'total_sa_pdv' => (float) ($obr['za_naplatu'] ?? $situacija->vrednost ?? 0),
+        ]);
+
+        $invoice = [
+            'project_id' => $project->id,
+            'situacija_id' => $situacija->id,
+            'direction' => 'izlazna',
+            'invoice_type' => $situacija->tip,
+            'datum_izdavanja' => $situacija->datum_izdavanja?->format('Y-m-d') ?? $situacija->datum?->format('Y-m-d'),
+            'datum_naplate' => $situacija->datum_naplate?->format('Y-m-d'),
+            'naziv_situacije' => $situacija->naziv,
+            'bar' => $situacija->bar,
+            'project_name' => $project->name,
+            'valuta' => $situacija->valuta ?: 'RSD',
+            'mesto' => $validated['mesto'] ?? 'Beograd',
+            'obracun' => $obr,
+            'items' => $items,
+            'totals' => $totals,
+            'created_at' => now()->toDateTimeString(),
+        ];
+
+        $slug = preg_replace('/[^a-z0-9_-]+/i', '_', (string) ($situacija->bar ?: $situacija->id));
+
+        return $this->downloadInvoiceJson($project, $invoice, 'izlazna_' . $slug);
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $rawItems
+     * @return array<int, array<string, mixed>>
+     */
+    private function normalizeInvoiceItems(array $rawItems): array
+    {
+        $items = [];
+        $i = 1;
+        foreach ($rawItems as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $bezpdv = (float) ($row['bezpdv'] ?? 0);
+            $pdvPct = (float) ($row['pdv'] ?? 0);
+            $opis = trim((string) ($row['opis'] ?? ''));
+            if ($opis === '' && abs($bezpdv) < 0.0001) {
+                continue;
+            }
+            $pdvAmount = round($bezpdv * $pdvPct / 100, 2);
+            $items[] = [
+                'rb' => $i,
+                'opis' => $opis !== '' ? $opis : ('Stavka ' . $i),
+                'bezpdv' => round($bezpdv, 2),
+                'pdv_procenat' => round($pdvPct, 2),
+                'pdv_iznos' => $pdvAmount,
+                'sa_pdv' => round($bezpdv + $pdvAmount, 2),
+            ];
+            $i++;
+        }
+
+        return $items;
+    }
+
+    /**
+     * @param  array<string, mixed>  $obr
+     * @return array<int, array<string, mixed>>
+     */
+    private function itemsFromObracun(array $obr, string $tip): array
+    {
+        $rows = [];
+        $bruto = (float) ($obr['bruto'] ?? 0);
+        $odbitak = (float) ($obr['odbitak_avans'] ?? 0);
+        $retencija = (float) ($obr['retencija'] ?? 0);
+        $oslobodjena = (float) ($obr['oslobodjena_retencija'] ?? 0);
+        $zaNaplatu = (float) ($obr['za_naplatu'] ?? 0);
+
+        if ($tip === 'avans') {
+            $rows[] = ['opis' => 'Avans po ugovoru — za naplatu', 'bezpdv' => $zaNaplatu, 'pdv' => 0];
+        } else {
+            if (abs($bruto) > 0.0001) {
+                $rows[] = ['opis' => 'Bruto vrednost izvedenih radova (ova situacija)', 'bezpdv' => $bruto, 'pdv' => 0];
+            }
+            if (abs($odbitak) > 0.0001) {
+                $rows[] = ['opis' => 'Odbitak avansa', 'bezpdv' => -$odbitak, 'pdv' => 0];
+            }
+            if (abs($retencija) > 0.0001) {
+                $rows[] = ['opis' => 'Retencija (garancija dobro izvršenje)', 'bezpdv' => -$retencija, 'pdv' => 0];
+            }
+            if (abs($oslobodjena) > 0.0001) {
+                $rows[] = ['opis' => 'Oslobođena retencija', 'bezpdv' => $oslobodjena, 'pdv' => 0];
+            }
+        }
+
+        $rows[] = ['opis' => 'Ukupno za naplatu', 'bezpdv' => $zaNaplatu, 'pdv' => 0];
+
+        return $this->normalizeInvoiceItems($rows);
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $items
+     * @param  array<string, mixed>  $fallback
+     * @return array{bezpdv: float, pdv: float, sa_pdv: float}
+     */
+    private function invoiceTotalsFromItems(array $items, array $fallback = []): array
+    {
+        $bez = 0.0;
+        $pdv = 0.0;
+        $sa = 0.0;
+        foreach ($items as $row) {
+            $bez += (float) ($row['bezpdv'] ?? 0);
+            $pdv += (float) ($row['pdv_iznos'] ?? 0);
+            $sa += (float) ($row['sa_pdv'] ?? 0);
+        }
+
+        if ($items === []) {
+            return [
+                'bezpdv' => round((float) ($fallback['total_bezpdv'] ?? 0), 2),
+                'pdv' => round((float) ($fallback['total_pdv'] ?? 0), 2),
+                'sa_pdv' => round((float) ($fallback['total_sa_pdv'] ?? 0), 2),
+            ];
+        }
+
+        return [
+            'bezpdv' => round($bez, 2),
+            'pdv' => round($pdv, 2),
+            'sa_pdv' => round($sa, 2),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $invoice
+     */
+    private function downloadInvoiceJson(Project $project, array $invoice, string $namePrefix)
+    {
+        $filename = $namePrefix . '_' . $project->id . '_' . now()->format('Ymd_His') . '.json';
+        $relative = 'invoices/' . $filename;
+
+        Storage::disk('local')->makeDirectory('invoices');
+        Storage::disk('local')->put($relative, json_encode($invoice, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+
+        $fullPath = storage_path('app/' . $relative);
+        if (! file_exists($fullPath)) {
+            return back()->with('error', 'Neuspešno generisanje fakture — fajl nije kreiran.');
+        }
+
+        return response()->download($fullPath, $filename);
     }
 
     public function listPsitInvoices(Project $project, Request $request, PsitIzlaznaFakturaLookupService $lookup)
