@@ -28,6 +28,7 @@ class SituacijaUlazna extends Model
         'vrsta_radova_id',
         'pozicija_radova_id',
         'file_path',
+        'obracun_json',
     ];
 
     protected $casts = [
@@ -36,6 +37,7 @@ class SituacijaUlazna extends Model
         'datum_naplate' => 'date',
         'procenat_izvedenih_radova' => 'decimal:2',
         'vrednost' => 'decimal:2',
+        'obracun_json' => 'array',
     ];
 
     /**

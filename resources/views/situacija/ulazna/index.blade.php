@@ -75,10 +75,17 @@
         @include('situacija.ulazna.partials.evidentirani-racuni')
     @endif
 
+    @include('situacija.ulazna.partials.obracun-grid')
+
     {{-- ================== UNOS SITUACIJE ================== --}}
     <div class="card card-body mb-5">
         <h5 class="mb-3">Nova ulazna faktura</h5>
-        <form method="POST" action="{{ route('faktura-ulazna.store', $project) }}">
+
+        @if($errors->has('obracun'))
+            <div class="alert alert-danger">{{ $errors->first('obracun') }}</div>
+        @endif
+
+        <form method="POST" action="{{ route('faktura-ulazna.store', $project) }}" enctype="multipart/form-data" id="novaUlaznaForm">
             @csrf
             <div class="row g-3">
 
@@ -86,9 +93,11 @@
                     <label class="form-label mb-1"><small>Oznaka projekta</small></label>
                     <input type="text" name="oznaka_projekta" class="form-control" value="{{ $project->zavodni_broj }}" readonly>
                 </div>
+                <input type="hidden" name="ugovor_podizvodjac_id" id="formUgovorPodizvodjacId" value="{{ $ugovorPodizvodjac?->id ?? '' }}">
+
                 <div class="col-md-4">
                     <label class="form-label mb-1"><small>Tip</small></label>
-                    <select name="tip" class="form-control">
+                    <select name="tip" id="ulaznaTip" class="form-control">
                         <option value="">(nije definisano)</option>
                         <option value="avans">Avans</option>
                         <option value="privremena">Privremena</option>
@@ -146,9 +155,20 @@
 
                 <div class="col-md-2">
                     <label class="form-label mb-1"><small>% izvedenih radova</small></label>
-                    <input id="procenatIzvedenih" type="number" step="0.01" name="procenat_izvedenih_radova" class="form-control" 
-                    value=""
-                    placeholder="0.00" title="Procenat izvedenih radova" min="0" max="100" readonly>
+                    <input id="procenatIzvedenih" type="number" step="0.01" name="procenat_izvedenih_radova" class="form-control"
+                    value="" placeholder="0.00" title="Kumulativni % za privremenu fakturu" min="0" max="100">
+                    <div class="form-text text-muted">Kumulativni % — za privremenu fakturu.</div>
+                </div>
+
+                <div class="col-12" id="ulaznaObracunPreviewBox" style="display:none;">
+                    <div class="card border-info bg-light">
+                        <div class="card-body py-2 px-3">
+                            <div class="small fw-semibold mb-2">Pregled obračuna (automatski)</div>
+                            <div id="ulaznaObracunPreviewErrors" class="small text-danger mb-2" style="display:none;"></div>
+                            <div class="row g-2 small" id="ulaznaObracunPreviewRows"></div>
+                            <p id="ulaznaObracunPreviewOpis" class="small text-muted mb-0 mt-2" style="display:none;"></p>
+                        </div>
+                    </div>
                 </div>
 
                 {{-- Kooperant (pretraga po nazivu, popunjava polje za Novu fakturu) --}}
@@ -194,12 +214,19 @@
                 </div>
 
                 <div class="col-md-4">
-                    <label class="form-label mb-1"><small>Ukupna vrednost izvedenih radova (RSD)</small></label>
+                    <label class="form-label mb-1"><small>Iznos za isplatu</small></label>
                     <input id="ukupnoPoFakturi" type="number" step="0.01" name="vrednost" class="form-control" placeholder="0.00" min="0">
+                    <div class="form-text text-muted">Za avans/privremenu/konačnu automatski iz obračuna.</div>
                 </div>
 
-                <div class="col-md-12 text-end">
-                    <button class="btn btn-success">Sačuvaj</button>
+                <div class="col-md-4">
+                    <label class="form-label mb-1"><small>Prilog (PDF/sliku)</small></label>
+                    <input type="file" name="file" class="form-control" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx">
+                </div>
+
+                <div class="col-md-12 d-flex flex-wrap gap-2 justify-content-end">
+                    <button type="button" id="btnGenerisiUlaznuFakturu" class="btn btn-outline-primary" disabled>Generiši nacrt fakture</button>
+                    <button type="submit" class="btn btn-success">Sačuvaj</button>
                 </div>
             </div>
         </form>
@@ -231,10 +258,15 @@
                 <th>Vrednost</th>
                 <th>Kategorija</th>
                 <th>Dokument</th>
+                <th>Akcije</th>
             </tr>
         </thead>
         <tbody>
             @forelse($situacije as $s)
+            @php
+                $obrJson = is_array($s->obracun_json) ? $s->obracun_json : [];
+                $imaObracun = in_array(strtolower((string)($s->tip ?? '')), ['avans', 'privremena', 'konacna'], true);
+            @endphp
             <tr>
                 <td>{{ ($s->datum_izdavanja ?? $s->datum)?->format('d.m.Y') ?? 'N/A' }}</td>
                 <td>
@@ -284,10 +316,37 @@
                     <a href="{{ asset('storage/'.$s->file_path) }}" target="_blank">Dokument</a>
                     @endif
                 </td>
+                <td class="text-nowrap">
+                    @if($imaObracun && $s->ugovor_podizvodjac_id)
+                    <form method="POST" action="{{ route('faktura-ulazna.generateInvoice', $project) }}" class="d-inline">
+                        @csrf
+                        <input type="hidden" name="invoice_type" value="{{ $s->tip }}">
+                        <input type="hidden" name="ugovor_podizvodjac_id" value="{{ $s->ugovor_podizvodjac_id }}">
+                        <input type="hidden" name="naziv_situacije" value="{{ $s->naziv }}">
+                        <input type="hidden" name="bar" value="{{ $s->bar }}">
+                        <input type="hidden" name="datum_izdavanja" value="{{ $s->datum_izdavanja?->format('Y-m-d') }}">
+                        <input type="hidden" name="datum_naplate" value="{{ $s->datum_naplate?->format('Y-m-d') }}">
+                        <input type="hidden" name="procenat_izvedenih_radova" value="{{ $s->procenat_izvedenih_radova }}">
+                        <input type="hidden" name="obracun[bruto]" value="{{ $obrJson['bruto'] ?? '' }}">
+                        <input type="hidden" name="obracun[za_isplatu]" value="{{ $obrJson['za_isplatu'] ?? $s->vrednost }}">
+                        <button type="submit" class="btn btn-sm btn-outline-primary mb-1">Nacrt</button>
+                    </form>
+                    @endif
+                    <form method="POST" action="{{ route('faktura-ulazna.destroy', [$project, $s]) }}" class="d-inline" onsubmit="return confirm('Obrisati ovu fakturu?');">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="btn btn-sm btn-outline-danger">Izbriši</button>
+                    </form>
+                </td>
             </tr>
+            @if($imaObracun && !empty($obrJson['opis']))
+            <tr class="table-light">
+                <td colspan="13" class="small py-2"><span class="fw-semibold text-muted">Obračun:</span> {{ $obrJson['opis'] }}</td>
+            </tr>
+            @endif
             @empty
             <tr>
-                <td colspan="12" class="text-center text-muted">Nema situacija</td>
+                <td colspan="13" class="text-center text-muted">Nema situacija</td>
             </tr>
             @endforelse
         </tbody>
@@ -315,6 +374,11 @@ document.addEventListener('DOMContentLoaded', function() {
 
     const psitLookupUrl = @json(route('faktura-ulazna.psit-lookup', $project));
     const psitListUrl = @json(route('faktura-ulazna.psit-list', $project));
+    const obracunPreviewUrl = @json(route('faktura-ulazna.obracun-preview', $project));
+    const generateInvoiceUrl = @json(route('faktura-ulazna.generateInvoice', $project));
+    const kategorijeUrlTemplate = @json(route('faktura-ulazna.kooperant.kategorije', [$project, '__KOOPERANT__']));
+    const obracunTipovi = ['avans', 'privremena', 'konacna'];
+    let lastUlaznaObracun = null;
     const fakturaBrojInput = document.getElementById('fakturaBroj');
     const btnPsitLookup = document.getElementById('btnPsitLookup');
     const psitLookupStatus = document.getElementById('psitLookupStatus');
@@ -365,10 +429,29 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
+    function ugovorIdFromRef(ref) {
+        if (!ref) return '';
+        const byPartner = window.__ulaznaUgovorOpcije?.by_partner || {};
+        for (const pid of Object.keys(byPartner)) {
+            const found = (byPartner[pid] || []).find(function (o) { return o.ref === ref; });
+            if (found) return String(found.ugovor_id || '');
+        }
+        const m = String(ref).match(/^u:(\d+)$/);
+        return m ? m[1] : '';
+    }
+
+    function syncFormUgovorPodizvodjacId() {
+        const ref = formUgovorRefSelect?.value || '';
+        const el = document.getElementById('formUgovorPodizvodjacId');
+        if (el) el.value = ugovorIdFromRef(ref);
+        scheduleUlaznaObracunPreview();
+    }
+
     function populateUgovorSelects(partnerId, selectedRef) {
         const ref = selectedRef || window.__ulaznaFilterUgovorRef || '';
         fillUgovorSelect(filterUgovorRefSelect, partnerId, ref);
         fillUgovorSelect(formUgovorRefSelect, partnerId, ref);
+        syncFormUgovorPodizvodjacId();
         renderEvidentiraniRacuni(ref || filterUgovorRefSelect?.value || formUgovorRefSelect?.value || '');
     }
 
@@ -769,7 +852,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
         if (!kooperantId) return;
 
-        fetch(`/situacija-ulazna/{{ $project->id }}/${kooperantId}/kategorije/`)
+        fetch(kategorijeUrlTemplate.replace('__KOOPERANT__', encodeURIComponent(kooperantId)))
             .then(res => res.json())
             .then(data => {
                 data.grupe.forEach(g => {
@@ -913,6 +996,124 @@ document.addEventListener('DOMContentLoaded', function() {
             }, 250);
         });
     }
+
+    const ulaznaTipEl = document.getElementById('ulaznaTip');
+    const procenatEl = document.getElementById('procenatIzvedenih');
+    const obracunBox = document.getElementById('ulaznaObracunPreviewBox');
+    const obracunRows = document.getElementById('ulaznaObracunPreviewRows');
+    const obracunErrors = document.getElementById('ulaznaObracunPreviewErrors');
+    const obracunOpis = document.getElementById('ulaznaObracunPreviewOpis');
+    const btnGenerisi = document.getElementById('btnGenerisiUlaznuFakturu');
+    let obracunTimer = null;
+
+    function renderUlaznaObracunPreview(payload) {
+        const obr = payload.obracun || {};
+        const errors = payload.errors || [];
+        const tip = (ulaznaTipEl?.value || '').trim();
+        if (!obracunTipovi.includes(tip)) {
+            if (obracunBox) obracunBox.style.display = 'none';
+            if (btnGenerisi) btnGenerisi.disabled = true;
+            lastUlaznaObracun = null;
+            return;
+        }
+        if (obracunBox) obracunBox.style.display = '';
+        if (obracunErrors) {
+            if (errors.length) {
+                obracunErrors.style.display = '';
+                obracunErrors.textContent = errors.join(' ');
+            } else {
+                obracunErrors.style.display = 'none';
+                obracunErrors.textContent = '';
+            }
+        }
+        const fields = [
+            ['Bruto', obr.bruto],
+            ['Odbitak avansa', obr.odbitak_avans],
+            ['Zadržavanje', obr.retencija],
+            ['Za isplatu', obr.za_isplatu ?? obr.za_naplatu],
+        ];
+        if (obracunRows) {
+            obracunRows.innerHTML = fields.map(function (p) {
+                return '<div class="col-md-3 col-6"><span class="text-muted">' + p[0] + ':</span> <strong>' + formatSrAmount(p[1]) + '</strong></div>';
+            }).join('');
+        }
+        const zaIsplatu = obr.za_isplatu ?? obr.za_naplatu;
+        if (zaIsplatu != null && document.getElementById('ukupnoPoFakturi')) {
+            document.getElementById('ukupnoPoFakturi').value = Number(zaIsplatu).toFixed(2);
+        }
+        if (obracunOpis) {
+            if (obr.opis) {
+                obracunOpis.style.display = '';
+                obracunOpis.textContent = obr.opis;
+            } else {
+                obracunOpis.style.display = 'none';
+                obracunOpis.textContent = '';
+            }
+        }
+        lastUlaznaObracun = payload.ok ? obr : null;
+        if (btnGenerisi) btnGenerisi.disabled = !(payload.ok && lastUlaznaObracun);
+    }
+
+    async function fetchUlaznaObracunPreview() {
+        const tip = (ulaznaTipEl?.value || '').trim();
+        const ugovorId = document.getElementById('formUgovorPodizvodjacId')?.value || '';
+        if (!obracunTipovi.includes(tip) || !ugovorId) {
+            renderUlaznaObracunPreview({ obracun: {}, errors: [] });
+            return;
+        }
+        const qs = new URLSearchParams({ tip: tip, ugovor_podizvodjac_id: ugovorId });
+        const proc = (procenatEl?.value || '').trim();
+        if (proc !== '') qs.set('procenat_izvedenih_radova', proc);
+        try {
+            const res = await fetch(obracunPreviewUrl + '?' + qs.toString(), {
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            });
+            const payload = await res.json().catch(() => ({}));
+            renderUlaznaObracunPreview(payload);
+        } catch (e) {
+            console.error(e);
+        }
+    }
+
+    function scheduleUlaznaObracunPreview() {
+        clearTimeout(obracunTimer);
+        obracunTimer = setTimeout(fetchUlaznaObracunPreview, 350);
+    }
+
+    ulaznaTipEl?.addEventListener('change', scheduleUlaznaObracunPreview);
+    procenatEl?.addEventListener('input', scheduleUlaznaObracunPreview);
+    formUgovorRefSelect?.addEventListener('change', syncFormUgovorPodizvodjacId);
+
+    btnGenerisi?.addEventListener('click', function () {
+        if (!lastUlaznaObracun) return;
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = generateInvoiceUrl;
+        const csrf = document.querySelector('#novaUlaznaForm input[name="_token"]')?.value;
+        if (!csrf) return;
+        const fields = {
+            _token: csrf,
+            invoice_type: ulaznaTipEl?.value || '',
+            ugovor_podizvodjac_id: document.getElementById('formUgovorPodizvodjacId')?.value || '',
+            naziv_situacije: document.querySelector('#novaUlaznaForm input[name="naziv"]')?.value || 'Ulazna faktura',
+            bar: document.getElementById('fakturaBroj')?.value || '',
+            kooperant_naziv: kooperantNameInput?.value || '',
+            procenat_izvedenih_radova: procenatEl?.value || '',
+            'obracun[bruto]': lastUlaznaObracun.bruto ?? '',
+            'obracun[za_isplatu]': lastUlaznaObracun.za_isplatu ?? lastUlaznaObracun.za_naplatu ?? '',
+            'obracun[opis]': lastUlaznaObracun.opis ?? '',
+        };
+        Object.keys(fields).forEach(function (k) {
+            const inp = document.createElement('input');
+            inp.type = 'hidden';
+            inp.name = k;
+            inp.value = fields[k];
+            form.appendChild(inp);
+        });
+        document.body.appendChild(form);
+        form.submit();
+        form.remove();
+    });
 
     // Funkcija za chained dropdown
     function chainSelect(parentId, childId, dataAttr) {

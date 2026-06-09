@@ -14,6 +14,7 @@ use App\Models\UgovorPodizvodjac;
 use App\Services\Finance\PsitUlaznaFakturaLookupService;
 use App\Services\Finance\UlaznaFakturaUgovorOpcijeBuilder;
 use App\Services\Finance\UlaznaFakturaUgovorPregledBuilder;
+use App\Services\Finance\UlaznaSituacijaObracunService;
 use App\Support\UlaznaFakturaUgovorRef;
 use App\Models\AnexUgovorPodizvodjac;
 use Illuminate\Support\Facades\Schema;
@@ -24,9 +25,6 @@ class SituacijaUlaznaController extends Controller
 {
     public function index(Project $project, Request $request)
     {
-        if ($request->all() !== []) {
-            $data = $request;
-        }
         $grupe = GrupaRadova::whereIn('id', function ($q) use ($project) {
             $q->select('grupa_radova_id')
                 ->from('plan_ugovaranjas')
@@ -116,6 +114,22 @@ class SituacijaUlaznaController extends Controller
             $filterKooperantNaziv = PoslovniPartner::where('id', $filterKooperantId)->value('naziv');
         }
 
+        $obracunSaldo = null;
+        $ugovorPodizvodjac = null;
+        if ($parsedRef !== null && $parsedRef['type'] === 'u') {
+            $ugovorPodizvodjac = UgovorPodizvodjac::find($parsedRef['id']);
+            if ($ugovorPodizvodjac) {
+                $sits = SituacijaUlazna::where('project_id', $project->id)
+                    ->where('ugovor_podizvodjac_id', $ugovorPodizvodjac->id)
+                    ->when(
+                        Schema::hasColumn('situacija_ulazna', 'anex_ugovor_podizvodjac_id'),
+                        fn ($q) => $q->whereNull('anex_ugovor_podizvodjac_id')
+                    )
+                    ->get();
+                $obracunSaldo = app(UlaznaSituacijaObracunService::class)->buildSaldo($ugovorPodizvodjac, $sits);
+            }
+        }
+
         return view('situacija.ulazna.index', compact(
             'project',
             'situacije',
@@ -127,11 +141,46 @@ class SituacijaUlaznaController extends Controller
             'ugovorOpcije',
             'filterKooperantId',
             'filterKooperantNaziv',
-            'filterUgovorRef'
+            'filterUgovorRef',
+            'obracunSaldo',
+            'ugovorPodizvodjac',
         ));
     }
 
-    public function store(Project $project, Request $request)
+    public function obracunPreview(Project $project, Request $request, UlaznaSituacijaObracunService $obracun)
+    {
+        $validated = $request->validate([
+            'ugovor_podizvodjac_id' => 'required|integer|min:1',
+            'tip' => 'required|string|in:avans,privremena,konacna',
+            'procenat_izvedenih_radova' => 'nullable|numeric|min:0|max:100',
+            'exclude_id' => 'nullable|integer|min:1',
+        ]);
+
+        $ugovor = UgovorPodizvodjac::query()
+            ->whereHas('planUgovaranja', fn ($q) => $q->where('project_id', $project->id))
+            ->where('id', (int) $validated['ugovor_podizvodjac_id'])
+            ->first();
+
+        if (! $ugovor) {
+            return response()->json(['ok' => false, 'errors' => ['Ugovor podizvođača nije pronađen.']], 422);
+        }
+
+        $postojece = SituacijaUlazna::where('project_id', $project->id)
+            ->where('ugovor_podizvodjac_id', $ugovor->id)
+            ->get();
+
+        $result = $obracun->preview(
+            $ugovor,
+            $postojece,
+            (string) $validated['tip'],
+            isset($validated['procenat_izvedenih_radova']) ? (float) $validated['procenat_izvedenih_radova'] : null,
+            isset($validated['exclude_id']) ? (int) $validated['exclude_id'] : null,
+        );
+
+        return response()->json($result, ($result['ok'] ?? false) ? 200 : 422);
+    }
+
+    public function store(Project $project, Request $request, UlaznaSituacijaObracunService $obracun)
     {
         $validated = $request->validate([
             'tip' => 'nullable|string|max:50',
@@ -143,7 +192,8 @@ class SituacijaUlaznaController extends Controller
             'valuta' => 'nullable|string|max:10',
             'procenat_izvedenih_radova' => 'nullable|numeric',
             'opis' => 'nullable|string',
-            'vrednost' => 'nullable|numeric',
+            'vrednost' => 'nullable',
+            'file' => 'nullable|file|max:10240',
             'grupa_radova_id' => 'nullable|integer',
             'vrsta_radova_id' => 'nullable|integer',
             'pozicija_radova_id' => 'nullable|integer',
@@ -197,6 +247,40 @@ class SituacijaUlaznaController extends Controller
             }
         }
 
+        $tip = (string) ($data['tip'] ?? '');
+        $ugovor = ! empty($data['ugovor_podizvodjac_id'])
+            ? UgovorPodizvodjac::query()
+                ->whereHas('planUgovaranja', fn ($q) => $q->where('project_id', $project->id))
+                ->where('id', (int) $data['ugovor_podizvodjac_id'])
+                ->first()
+            : null;
+
+        if ($ugovor && in_array($tip, ['avans', 'privremena', 'konacna'], true)) {
+            $postojece = SituacijaUlazna::where('project_id', $project->id)
+                ->where('ugovor_podizvodjac_id', $ugovor->id)
+                ->get();
+
+            $result = $obracun->preview(
+                $ugovor,
+                $postojece,
+                $tip,
+                isset($data['procenat_izvedenih_radova']) ? (float) $data['procenat_izvedenih_radova'] : null,
+            );
+
+            if (! ($result['ok'] ?? false)) {
+                return back()
+                    ->withInput()
+                    ->withErrors(['obracun' => implode(' ', $result['errors'] ?? ['Obračun nije validan.'])]);
+            }
+
+            $obr = $result['obracun'] ?? [];
+            $data['vrednost'] = $obr['za_isplatu'] ?? $obr['za_naplatu'] ?? $data['vrednost'] ?? null;
+            if (isset($obr['kumulativni_procenat'])) {
+                $data['procenat_izvedenih_radova'] = $obr['kumulativni_procenat'];
+            }
+            $data['obracun_json'] = $obr;
+        }
+
         if ($request->hasFile('file')) {
             $data['file_path'] = $request->file('file')
                 ->store('situacije', 'public');
@@ -204,7 +288,130 @@ class SituacijaUlaznaController extends Controller
 
         SituacijaUlazna::create($data);
 
-        return back()->with('success', 'Situacija uspešno dodata.');
+        return back()->with('success', 'Ulazna faktura uspešno dodata.');
+    }
+
+    public function update(Project $project, SituacijaUlazna $situacija, Request $request, UlaznaSituacijaObracunService $obracun)
+    {
+        $this->ensureUlaznaBelongsToProject($project, $situacija);
+
+        $validated = $request->validate([
+            'tip' => 'nullable|string|max:50',
+            'naziv' => 'required|string|max:255',
+            'bar' => 'nullable|string|max:255',
+            'datum' => 'nullable|date',
+            'datum_izdavanja' => 'nullable|date',
+            'datum_naplate' => 'nullable|date',
+            'valuta' => 'nullable|string|max:10',
+            'procenat_izvedenih_radova' => 'nullable|numeric',
+            'opis' => 'nullable|string',
+            'vrednost' => 'nullable',
+            'file' => 'nullable|file|max:10240',
+        ]);
+
+        $data = $validated;
+        $valuta = strtoupper(trim((string) ($data['valuta'] ?? $situacija->valuta ?? '')));
+        $data['valuta'] = in_array($valuta, ['RSD', 'EUR', 'USD'], true) ? $valuta : 'RSD';
+
+        $ugovor = $situacija->ugovor_podizvodjac_id
+            ? UgovorPodizvodjac::query()
+                ->whereHas('planUgovaranja', fn ($q) => $q->where('project_id', $project->id))
+                ->where('id', $situacija->ugovor_podizvodjac_id)
+                ->first()
+            : null;
+
+        $tip = (string) ($data['tip'] ?? $situacija->tip ?? '');
+        if ($ugovor && in_array($tip, ['avans', 'privremena', 'konacna'], true)) {
+            $postojece = SituacijaUlazna::where('project_id', $project->id)
+                ->where('ugovor_podizvodjac_id', $ugovor->id)
+                ->get();
+
+            $result = $obracun->preview(
+                $ugovor,
+                $postojece,
+                $tip,
+                isset($data['procenat_izvedenih_radova']) ? (float) $data['procenat_izvedenih_radova'] : null,
+                (int) $situacija->id,
+            );
+
+            if (! ($result['ok'] ?? false)) {
+                return back()
+                    ->withInput()
+                    ->withErrors(['obracun' => implode(' ', $result['errors'] ?? ['Obračun nije validan.'])]);
+            }
+
+            $obr = $result['obracun'] ?? [];
+            $data['vrednost'] = $obr['za_isplatu'] ?? $obr['za_naplatu'] ?? $data['vrednost'] ?? null;
+            if (isset($obr['kumulativni_procenat'])) {
+                $data['procenat_izvedenih_radova'] = $obr['kumulativni_procenat'];
+            }
+            $data['obracun_json'] = $obr;
+        }
+
+        if ($request->hasFile('file')) {
+            if ($situacija->file_path) {
+                Storage::disk('public')->delete($situacija->file_path);
+            }
+            $data['file_path'] = $request->file('file')->store('situacije', 'public');
+        }
+
+        $situacija->update($data);
+
+        return back()->with('success', 'Ulazna faktura je ažurirana.');
+    }
+
+    public function destroy(Project $project, SituacijaUlazna $situacija)
+    {
+        $this->ensureUlaznaBelongsToProject($project, $situacija);
+
+        if ($situacija->file_path) {
+            Storage::disk('public')->delete($situacija->file_path);
+        }
+
+        $situacija->delete();
+
+        return back()->with('success', 'Ulazna faktura je obrisana.');
+    }
+
+    public function generateInvoice(Project $project, Request $request)
+    {
+        $validated = $request->validate([
+            'invoice_type' => 'required|string|in:avans,privremena,konacna',
+            'ugovor_podizvodjac_id' => 'nullable|integer|min:1',
+            'datum_izdavanja' => 'nullable|date',
+            'datum_naplate' => 'nullable|date',
+            'naziv_situacije' => 'required|string',
+            'bar' => 'nullable|string',
+            'kooperant_naziv' => 'nullable|string',
+            'procenat_izvedenih_radova' => 'nullable|numeric|min:0|max:100',
+            'obracun' => 'nullable|array',
+        ]);
+
+        $invoice = [
+            'project_id' => $project->id,
+            'direction' => 'ulazna',
+            'invoice_type' => $validated['invoice_type'],
+            'ugovor_podizvodjac_id' => $validated['ugovor_podizvodjac_id'] ?? null,
+            'datum_izdavanja' => $validated['datum_izdavanja'] ?? null,
+            'datum_naplate' => $validated['datum_naplate'] ?? null,
+            'naziv_situacije' => $validated['naziv_situacije'],
+            'bar' => $validated['bar'] ?? null,
+            'kooperant_naziv' => $validated['kooperant_naziv'] ?? null,
+            'procenat_izvedenih_radova' => $validated['procenat_izvedenih_radova'] ?? null,
+            'obracun' => $validated['obracun'] ?? [],
+            'created_at' => now()->toDateTimeString(),
+        ];
+
+        $filename = 'ulazna_faktura_' . $project->id . '_' . now()->format('Ymd_His') . '.json';
+        $path = 'invoices/' . $filename;
+        Storage::disk('local')->put($path, json_encode($invoice, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+
+        $fullPath = storage_path('app/' . $path);
+        if (file_exists($fullPath)) {
+            return response()->download($fullPath, $filename);
+        }
+
+        return back()->with('error', 'Neuspešno generisanje fakture.');
     }
     public function listPsitInvoices(Project $project, Request $request, PsitUlaznaFakturaLookupService $lookup)
     {
@@ -310,6 +517,9 @@ class SituacijaUlaznaController extends Controller
     public function getKategorijeByKooperant(Project $project, $kooperantId)
     {
         $kooperant = PoslovniPartner::where('id', $kooperantId)->first();
+        if (! $kooperant) {
+            return response()->json(['grupe' => [], 'vrste' => [], 'pozicije' => []]);
+        }
         $plan = PlanUgovaranja::where('project_id', $project->id)
             ->where('kooperant', $kooperant->naziv)
             ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova'])
@@ -356,5 +566,12 @@ class SituacijaUlaznaController extends Controller
          $merged = $ulaz->merge($izlaz)->sortBy('datum_izdavanja')->values();
 
         return response()->json($merged);
+    }
+
+    private function ensureUlaznaBelongsToProject(Project $project, SituacijaUlazna $situacija): void
+    {
+        if ((int) $situacija->project_id !== (int) $project->id) {
+            abort(404);
+        }
     }
 }
