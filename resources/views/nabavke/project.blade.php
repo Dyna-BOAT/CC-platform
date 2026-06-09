@@ -20,7 +20,7 @@
                   enctype="multipart/form-data"
                   class="d-flex flex-wrap gap-2 align-items-center border rounded px-2 py-1 bg-light js-generate-plan-nabavka-form">
                 @csrf
-                <span class="small text-muted">Generiši iz dinamike (rad + materijal ugovoreni/u toku):</span>
+                <span class="small text-muted">Generiši iz dinamike:</span>
                 <select name="dinamika_verzija" class="form-select form-select-sm" style="width: auto; min-width: 7rem;" title="Verzija dinamike">
                     <option value="">Dinamika (posl. potvrđena)</option>
                     @foreach(($dinamikaVersions ?? []) as $dv)

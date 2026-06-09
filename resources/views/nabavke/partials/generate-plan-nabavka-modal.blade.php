@@ -27,11 +27,11 @@
                 <p class="mb-2"><strong>Koje stavke dinamike ulaze?</strong></p>
                 <ul class="small mb-3">
                     <li>Stavka mora imati <strong>Početak IR</strong> i <strong>količinu</strong> (u dinamici ili predmeru).</li>
-                    <li>Na <strong>planu podugovaranja</strong> mora biti dodeljena i za <strong>rad</strong> i za <strong>materijal</strong>
-                        (ili jedan plan tipa „Rad i materijal”).</li>
-                    <li>Plan(ovi) moraju biti u statusu <strong>Ugovoreno</strong> ili <strong>U toku ugovaranja</strong>
-                        (ili imati priložen ugovor).</li>
-                    <li>Stavke bez ispunjenih uslova se <strong>preskaču</strong> — u poruci posle generisanja videćete koliko.</li>
+                    <li><strong>Nije obavezno</strong> da stavka već bude na planu podugovaranja — ulazi u plan nabavke i bez toga.</li>
+                    <li>Ako na planu podugovaranja nije dodeljena i za <strong>rad</strong> i za <strong>materijal</strong>
+                        sa statusom <strong>Ugovoreno</strong> / <strong>U toku ugovaranja</strong> (ili ugovorom),
+                        stavka plana nabavke dobija status <strong>Nije još ubacena na plan ugovaranja</strong>.</li>
+                    <li>Kada su rad i materijal na planu u navedenom statusu, status je <strong>Planirano</strong>.</li>
                 </ul>
 
                 <p class="mb-2"><strong>Datumi u planu nabavke</strong></p>

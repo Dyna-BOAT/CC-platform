@@ -17,13 +17,17 @@ class PlanNabavkaFromDinamikaPredmerGenerator
     public const DEFAULT_LEAD_ISPORUKA_DAYS = 14;
     public const DEFAULT_LEAD_UGOVARANJE_DAYS = 21;
 
+    public const STATUS_NA_PLANU_NIJE = 'Nije još ubacena na plan ugovaranja';
+
+    public const STATUS_PLANIRANO = 'Planirano';
+
     public function __construct(
         private readonly TenderPredmerExcelLoader $predmerLoader,
     ) {}
 
     /**
      * @param  list<\Illuminate\Http\UploadedFile>|null  $uploadedPredmerFiles
-     * @return array{verzija_br: int, created: int, skipped: int, skipped_ugovaranje: int, unmatched_predmer: int, meta: array}
+     * @return array{verzija_br: int, created: int, skipped: int, bez_plana_ugovaranja: int, unmatched_predmer: int, meta: array}
      */
     public function generate(
         Project $project,
@@ -56,7 +60,7 @@ class PlanNabavkaFromDinamikaPredmerGenerator
 
         $created = 0;
         $skipped = 0;
-        $skippedUgovaranje = 0;
+        $bezPlanaUgovaranja = 0;
         $unmatched = 0;
         $now = now();
         $importLabel = $this->importLabel($dinamikaVerzija, $predmerPayload);
@@ -78,17 +82,11 @@ class PlanNabavkaFromDinamikaPredmerGenerator
             $now,
             &$created,
             &$skipped,
-            &$skippedUgovaranje,
+            &$bezPlanaUgovaranja,
             &$unmatched,
         ) {
             if ($dinamikaRows->isNotEmpty()) {
                 foreach ($dinamikaRows as $din) {
-                    if (! $this->isEligibleForPlanNabavka($din, $ugovaranjeContext)) {
-                        $skippedUgovaranje++;
-
-                        continue;
-                    }
-
                     $pocetakIr = $din->pocetak_ir ? Carbon::parse($din->pocetak_ir) : null;
                     if (!$pocetakIr) {
                         $skipped++;
@@ -100,6 +98,11 @@ class PlanNabavkaFromDinamikaPredmerGenerator
                     if ($kolicina === null) {
                         $skipped++;
                         continue;
+                    }
+
+                    $status = $this->resolveStatusForPlanNabavka($din, $ugovaranjeContext);
+                    if ($status === self::STATUS_NA_PLANU_NIJE) {
+                        $bezPlanaUgovaranja++;
                     }
 
                     $this->createStavka(
@@ -116,6 +119,7 @@ class PlanNabavkaFromDinamikaPredmerGenerator
                         $pocetakIr,
                         $leadIsporukaDays,
                         $leadUgovaranjeDays,
+                        $status,
                     );
                     $created++;
                 }
@@ -138,12 +142,6 @@ class PlanNabavkaFromDinamikaPredmerGenerator
                         continue;
                     }
 
-                    if (! $this->isEligibleForPlanNabavka($din, $ugovaranjeContext)) {
-                        $skippedUgovaranje++;
-
-                        continue;
-                    }
-
                     $pocetakIr = $din->pocetak_ir ? Carbon::parse($din->pocetak_ir) : null;
                     if (!$pocetakIr) {
                         $skipped++;
@@ -154,6 +152,11 @@ class PlanNabavkaFromDinamikaPredmerGenerator
                     if ($kolicina === null) {
                         $skipped++;
                         continue;
+                    }
+
+                    $status = $this->resolveStatusForPlanNabavka($din, $ugovaranjeContext);
+                    if ($status === self::STATUS_NA_PLANU_NIJE) {
+                        $bezPlanaUgovaranja++;
                     }
 
                     $this->createStavka(
@@ -170,6 +173,7 @@ class PlanNabavkaFromDinamikaPredmerGenerator
                         $pocetakIr,
                         $leadIsporukaDays,
                         $leadUgovaranjeDays,
+                        $status,
                     );
                     $created++;
                 }
@@ -178,7 +182,7 @@ class PlanNabavkaFromDinamikaPredmerGenerator
 
         if ($created === 0) {
             throw new \RuntimeException(
-                'Nije kreirana nijedna stavka. Potrebna je dinamika sa Početak IR, količinom i ugovorenim ili u-toku ugovaranja radom i materijalom (plan podugovaranja), ili upload Excel predmera uz uparenu dinamiku.'
+                'Nije kreirana nijedna stavka. Potrebna je dinamika sa Početak IR i količinom (u dinamici ili Excel predmeru), ili upload Excel predmera uz uparenu dinamiku.'
             );
         }
 
@@ -186,7 +190,7 @@ class PlanNabavkaFromDinamikaPredmerGenerator
             'verzija_br' => $newVersion,
             'created' => $created,
             'skipped' => $skipped,
-            'skipped_ugovaranje' => $skippedUgovaranje,
+            'bez_plana_ugovaranja' => $bezPlanaUgovaranja,
             'unmatched_predmer' => $unmatched,
             'dinamika_verzija' => $dinamikaVerzija,
             'meta' => array_merge($predmerPayload['meta'] ?? ['source' => 'dinamika'], [
@@ -346,6 +350,7 @@ class PlanNabavkaFromDinamikaPredmerGenerator
         Carbon $pocetakIr,
         int $leadIsporukaDays,
         int $leadUgovaranjeDays,
+        string $status = self::STATUS_PLANIRANO,
     ): void {
         $datumIsporuke = $pocetakIr->copy()->subDays(max(0, $leadIsporukaDays));
         $datumUgovaranja = $pocetakIr->copy()->subDays(max(0, $leadUgovaranjeDays));
@@ -382,7 +387,7 @@ class PlanNabavkaFromDinamikaPredmerGenerator
             'kolicina' => $kolicina,
             'datum_isporuke' => $datumIsporuke->toDateString(),
             'datum_ugovaranja' => $datumUgovaranja->toDateString(),
-            'status' => 'Planirano',
+            'status' => $status,
             'aktuelno' => 1,
             'poruceno' => 0,
             'planirano' => 0,
@@ -499,7 +504,22 @@ class PlanNabavkaFromDinamikaPredmerGenerator
      *     plans_by_id: array<int, PlanUgovaranja>
      * }  $context
      */
-    private function isEligibleForPlanNabavka(DinamikaIzvodjenja $din, array $context): bool
+    private function resolveStatusForPlanNabavka(DinamikaIzvodjenja $din, array $context): string
+    {
+        if ($this->hasUgovorenoRadIMaterijal($din, $context)) {
+            return self::STATUS_PLANIRANO;
+        }
+
+        return self::STATUS_NA_PLANU_NIJE;
+    }
+
+    /**
+     * @param  array{
+     *     links_by_dinamika: array<int, array<string, int>>,
+     *     plans_by_id: array<int, PlanUgovaranja>
+     * }  $context
+     */
+    private function hasUgovorenoRadIMaterijal(DinamikaIzvodjenja $din, array $context): bool
     {
         $dinId = (int) $din->id;
         $tips = $context['links_by_dinamika'][$dinId] ?? [];

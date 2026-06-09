@@ -352,11 +352,11 @@ class PlanNabavkaController extends Controller
         }
 
         $msg = sprintf(
-            'Kreirana je verzija %d (DRAFT): %d stavki. Preskočeno (bez datuma/količine): %d. Preskočeno (nije ugovoren rad i materijal): %d. Predmer bez para u dinamici: %d.',
+            'Kreirana je verzija %d (DRAFT): %d stavki. Preskočeno (bez datuma/količine): %d. Sa statusom „Nije još ubacena na plan ugovaranja”: %d. Predmer bez para u dinamici: %d.',
             $result['verzija_br'],
             $result['created'],
             $result['skipped'],
-            $result['skipped_ugovaranje'] ?? 0,
+            $result['bez_plana_ugovaranja'] ?? 0,
             $result['unmatched_predmer']
         );
 

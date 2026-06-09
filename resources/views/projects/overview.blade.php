@@ -218,8 +218,9 @@
                 <div class="card-body d-flex flex-column">
                     <h5 class="card-title">⚡ Generiši plan nabavke</h5>
                     <p class="card-text text-muted small flex-grow-1">
-                        Kreira DRAFT iz dinamike — samo stavke sa ugovorenim ili u-toku ugovaranja
-                        <strong>radom i materijalom</strong>, Početkom IR i količinom.
+                        Kreira DRAFT iz dinamike (Početak IR, količina).
+                        Stavke bez plana podugovaranja dobijaju status
+                        <strong>Nije još ubacena na plan ugovaranja</strong>.
                         @if(!empty($hasTender))
                             Opciono: predmer sa Drive ponude.
                         @else
