@@ -403,15 +403,19 @@ class SituacijaUlaznaController extends Controller
         ];
 
         $filename = 'ulazna_faktura_' . $project->id . '_' . now()->format('Ymd_His') . '.json';
-        $path = 'invoices/' . $filename;
-        Storage::disk('local')->put($path, json_encode($invoice, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+        $json = json_encode($invoice, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
 
-        $fullPath = storage_path('app/' . $path);
-        if (file_exists($fullPath)) {
-            return response()->download($fullPath, $filename);
+        if ($json === false) {
+            return back()->with('error', 'Neuspešno generisanje fakture — podaci nisu validni.');
         }
 
-        return back()->with('error', 'Neuspešno generisanje fakture.');
+        return response()->streamDownload(
+            static function () use ($json): void {
+                echo $json;
+            },
+            $filename,
+            ['Content-Type' => 'application/json; charset=UTF-8'],
+        );
     }
     public function listPsitInvoices(Project $project, Request $request, PsitUlaznaFakturaLookupService $lookup)
     {

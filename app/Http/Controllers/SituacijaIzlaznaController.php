@@ -678,17 +678,19 @@ class SituacijaIzlaznaController extends Controller
     private function downloadInvoiceJson(Project $project, array $invoice, string $namePrefix)
     {
         $filename = $namePrefix . '_' . $project->id . '_' . now()->format('Ymd_His') . '.json';
-        $relative = 'invoices/' . $filename;
+        $json = json_encode($invoice, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
 
-        Storage::disk('local')->makeDirectory('invoices');
-        Storage::disk('local')->put($relative, json_encode($invoice, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
-
-        $fullPath = storage_path('app/' . $relative);
-        if (! file_exists($fullPath)) {
-            return back()->with('error', 'Neuspešno generisanje fakture — fajl nije kreiran.');
+        if ($json === false) {
+            return back()->with('error', 'Neuspešno generisanje fakture — podaci nisu validni.');
         }
 
-        return response()->download($fullPath, $filename);
+        return response()->streamDownload(
+            static function () use ($json): void {
+                echo $json;
+            },
+            $filename,
+            ['Content-Type' => 'application/json; charset=UTF-8'],
+        );
     }
 
     public function listPsitInvoices(Project $project, Request $request, PsitIzlaznaFakturaLookupService $lookup)
