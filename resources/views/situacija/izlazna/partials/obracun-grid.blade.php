@@ -10,7 +10,7 @@
 <div class="card mb-4">
     <div class="card-body">
         <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
-            <h5 class="mb-0">Obračun i praćenje situacija</h5>
+            <h5 class="mb-0">Obračun i praćenje računa</h5>
             <div class="small text-muted text-end">
                 Ugovoreno: <strong>{{ $fmt($saldo['ugovoreno'] ?? 0) }} {{ $valuta }}</strong>
                 @if(!empty($saldo['avans_procenat']))

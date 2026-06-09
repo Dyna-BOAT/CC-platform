@@ -5,7 +5,7 @@
 <div class="container">
     <div class="row">
         <h4 class="mb-4">
-        Lista i unos izlaznih situacija – projekat {{ $project->name }}
+        Lista i unos izlaznih računa – projekat {{ $project->name }}
     </h4>
 
     @if(session('success'))
@@ -18,7 +18,7 @@
     {{-- ================== FILTER ================== --}}
     <div class="card mb-4">
     <div class="card-body">
-        <h6 class="mb-3">Filter situacija</h6>
+        <h6 class="mb-3">Filter računa</h6>
         <form method="GET">
             <div class="row g-3">
                 <div class="col-md-3">
@@ -105,8 +105,8 @@
                 </div>
 
                 <div class="col-md-4">
-                    <label class="form-label mb-1"><small>Naziv situacije</small></label>
-                    <input type="text" name="naziv" id="izlaznaNaziv" class="form-control" placeholder="Naziv situacije" required>
+                    <label class="form-label mb-1"><small>Naziv računa</small></label>
+                    <input type="text" name="naziv" id="izlaznaNaziv" class="form-control" placeholder="Naziv računa" required>
                 </div>
 
                 <div class="col-md-2">
@@ -239,7 +239,7 @@
                 </div>
 
                 <div class="col-md-12 text-end">
-                    <button class="btn btn-success">Sačuvaj situaciju</button>
+                    <button class="btn btn-success">Sačuvaj račun</button>
                 </div>
             </div>
         </form>
@@ -247,7 +247,7 @@
     </div>
 
     {{-- ================== LISTA SITUACIJA ================== --}}
-    <h5 class="mb-3">Postojeće izlazne situacije</h5>
+    <h5 class="mb-3">Postojeći izlazni računi</h5>
     <table class="table table-sm table-bordered">
         <thead class="table-light">
             <tr>
@@ -433,7 +433,7 @@
                         </select>
                     </div>
                     <div class="col-md-9">
-                        <label class="form-label mb-1"><small>Naziv situacije</small></label>
+                        <label class="form-label mb-1"><small>Naziv računa</small></label>
                         <input type="text" name="naziv" id="edit_izlazna_naziv" class="form-control" required>
                     </div>
                     <div class="col-md-4">
@@ -533,7 +533,7 @@
                         </div>
 
                         <div class="col-md-6">
-                            <label class="form-label"><small>Naziv situacije</small></label>
+                            <label class="form-label"><small>Naziv računa</small></label>
                             <input type="text" id="invoice_naziv" name="naziv_situacije" class="form-control" readonly>
                         </div>
 
