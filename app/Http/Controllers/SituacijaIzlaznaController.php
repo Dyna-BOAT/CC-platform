@@ -11,6 +11,7 @@ use App\Models\Project;
 use App\Models\PoslovniPartner;
 use App\Services\Finance\IzlaznaSituacijaObracunService;
 use App\Services\Finance\PsitIzlaznaFakturaLookupService;
+use App\Services\Finance\SituacijaFakturaDocxExporter;
 use App\Models\UgovorInvestitor;
 use App\Models\AnexUgovorInvestitor;
 use Illuminate\Http\Request;
@@ -449,10 +450,14 @@ class SituacijaIzlaznaController extends Controller
     /**
      * Generate invoice JSON from situacija obračun or modal line items.
      */
-    public function generateInvoice(Project $project, Request $request, IzlaznaSituacijaObracunService $obracun)
-    {
+    public function generateInvoice(
+        Project $project,
+        Request $request,
+        IzlaznaSituacijaObracunService $obracun,
+        SituacijaFakturaDocxExporter $exporter,
+    ) {
         if ($request->filled('situacija_id')) {
-            return $this->generateInvoiceFromSituacija($project, $request, $obracun);
+            return $this->generateInvoiceFromSituacija($project, $request, $obracun, $exporter);
         }
 
         $validated = $request->validate([
@@ -570,7 +575,7 @@ class SituacijaIzlaznaController extends Controller
 
         $slug = preg_replace('/[^a-z0-9_-]+/i', '_', (string) ($situacija->bar ?: $situacija->id));
 
-        return $this->downloadInvoiceJson($project, $invoice, 'izlazna_' . $slug);
+        return $this->downloadInvoiceDocx($project, $invoice, 'izlazna_' . $slug, $exporter);
     }
 
     /**
@@ -675,22 +680,21 @@ class SituacijaIzlaznaController extends Controller
     /**
      * @param  array<string, mixed>  $invoice
      */
-    private function downloadInvoiceJson(Project $project, array $invoice, string $namePrefix)
-    {
-        $filename = $namePrefix . '_' . $project->id . '_' . now()->format('Ymd_His') . '.json';
-        $json = json_encode($invoice, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
-
-        if ($json === false) {
-            return back()->with('error', 'Neuspešno generisanje fakture — podaci nisu validni.');
+    private function downloadInvoiceDocx(
+        Project $project,
+        array $invoice,
+        string $namePrefix,
+        SituacijaFakturaDocxExporter $exporter,
+    ) {
+        try {
+            $path = $exporter->exportToTempFile($invoice);
+        } catch (\Throwable $e) {
+            return back()->with('error', 'Greška pri generisanju Word dokumenta: '.$e->getMessage());
         }
 
-        return response()->streamDownload(
-            static function () use ($json): void {
-                echo $json;
-            },
-            $filename,
-            ['Content-Type' => 'application/json; charset=UTF-8'],
-        );
+        $filename = $namePrefix.'_'.$project->id.'_'.now()->format('Ymd_His').'.docx';
+
+        return response()->download($path, $filename)->deleteFileAfterSend(true);
     }
 
     public function listPsitInvoices(Project $project, Request $request, PsitIzlaznaFakturaLookupService $lookup)

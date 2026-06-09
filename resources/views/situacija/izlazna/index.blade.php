@@ -360,7 +360,7 @@
                     <form method="POST" action="{{ route('situacija.izlazna.generateInvoice', $project) }}" class="d-inline">
                         @csrf
                         <input type="hidden" name="situacija_id" value="{{ $s->id }}">
-                        <button type="submit" class="btn btn-sm btn-primary mb-1" title="Generiši JSON nacrt iz sačuvanog obračuna">Generiši</button>
+                        <button type="submit" class="btn btn-sm btn-primary mb-1" title="Preuzmi Word dokument iz sačuvanog obračuna">Generiši Word</button>
                     </form>
                     @endif
                     <button type="button" class="btn btn-sm btn-outline-primary generate-invoice-btn mb-1"
@@ -589,7 +589,7 @@
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
-                    <button type="submit" class="btn btn-primary">Generiši nacrt (JSON)</button>
+                    <button type="submit" class="btn btn-primary">Preuzmi Word</button>
                 </div>
             </form>
         </div>

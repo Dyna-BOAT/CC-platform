@@ -225,7 +225,7 @@
                 </div>
 
                 <div class="col-md-12 d-flex flex-wrap gap-2 justify-content-end">
-                    <button type="button" id="btnGenerisiUlaznuFakturu" class="btn btn-outline-primary" disabled>Generiši nacrt fakture</button>
+                    <button type="button" id="btnGenerisiUlaznuFakturu" class="btn btn-outline-primary" disabled>Preuzmi Word</button>
                     <button type="submit" class="btn btn-success">Sačuvaj</button>
                 </div>
             </div>
@@ -320,16 +320,8 @@
                     @if($imaObracun && $s->ugovor_podizvodjac_id)
                     <form method="POST" action="{{ route('faktura-ulazna.generateInvoice', $project) }}" class="d-inline">
                         @csrf
-                        <input type="hidden" name="invoice_type" value="{{ $s->tip }}">
-                        <input type="hidden" name="ugovor_podizvodjac_id" value="{{ $s->ugovor_podizvodjac_id }}">
-                        <input type="hidden" name="naziv_situacije" value="{{ $s->naziv }}">
-                        <input type="hidden" name="bar" value="{{ $s->bar }}">
-                        <input type="hidden" name="datum_izdavanja" value="{{ $s->datum_izdavanja?->format('Y-m-d') }}">
-                        <input type="hidden" name="datum_naplate" value="{{ $s->datum_naplate?->format('Y-m-d') }}">
-                        <input type="hidden" name="procenat_izvedenih_radova" value="{{ $s->procenat_izvedenih_radova }}">
-                        <input type="hidden" name="obracun[bruto]" value="{{ $obrJson['bruto'] ?? '' }}">
-                        <input type="hidden" name="obracun[za_isplatu]" value="{{ $obrJson['za_isplatu'] ?? $s->vrednost }}">
-                        <button type="submit" class="btn btn-sm btn-outline-primary mb-1">Nacrt</button>
+                        <input type="hidden" name="situacija_id" value="{{ $s->id }}">
+                        <button type="submit" class="btn btn-sm btn-outline-primary mb-1" title="Preuzmi Word dokument">Word</button>
                     </form>
                     @endif
                     <form method="POST" action="{{ route('faktura-ulazna.destroy', [$project, $s]) }}" class="d-inline" onsubmit="return confirm('Obrisati ovu fakturu?');">

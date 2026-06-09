@@ -14,6 +14,7 @@ use App\Models\UgovorPodizvodjac;
 use App\Services\Finance\PsitUlaznaFakturaLookupService;
 use App\Services\Finance\UlaznaFakturaUgovorOpcijeBuilder;
 use App\Services\Finance\UlaznaFakturaUgovorPregledBuilder;
+use App\Services\Finance\SituacijaFakturaDocxExporter;
 use App\Services\Finance\UlaznaSituacijaObracunService;
 use App\Support\UlaznaFakturaUgovorRef;
 use App\Models\AnexUgovorPodizvodjac;
@@ -373,8 +374,16 @@ class SituacijaUlaznaController extends Controller
         return back()->with('success', 'Ulazna faktura je obrisana.');
     }
 
-    public function generateInvoice(Project $project, Request $request)
-    {
+    public function generateInvoice(
+        Project $project,
+        Request $request,
+        SituacijaFakturaDocxExporter $exporter,
+        UlaznaSituacijaObracunService $obracun,
+    ) {
+        if ($request->filled('situacija_id')) {
+            return $this->generateInvoiceFromSituacija($project, $request, $obracun, $exporter);
+        }
+
         $validated = $request->validate([
             'invoice_type' => 'required|string|in:avans,privremena,konacna',
             'ugovor_podizvodjac_id' => 'nullable|integer|min:1',
@@ -387,6 +396,9 @@ class SituacijaUlaznaController extends Controller
             'obracun' => 'nullable|array',
         ]);
 
+        $obr = is_array($validated['obracun'] ?? null) ? $validated['obracun'] : [];
+        $zaIsplatu = (float) ($obr['za_isplatu'] ?? $obr['za_naplatu'] ?? 0);
+
         $invoice = [
             'project_id' => $project->id,
             'direction' => 'ulazna',
@@ -398,24 +410,115 @@ class SituacijaUlaznaController extends Controller
             'bar' => $validated['bar'] ?? null,
             'kooperant_naziv' => $validated['kooperant_naziv'] ?? null,
             'procenat_izvedenih_radova' => $validated['procenat_izvedenih_radova'] ?? null,
-            'obracun' => $validated['obracun'] ?? [],
+            'project_name' => $project->name,
+            'valuta' => 'RSD',
+            'obracun' => $obr,
+            'totals' => [
+                'bezpdv' => round($zaIsplatu, 2),
+                'pdv' => 0.0,
+                'sa_pdv' => round($zaIsplatu, 2),
+            ],
             'created_at' => now()->toDateTimeString(),
         ];
 
-        $filename = 'ulazna_faktura_' . $project->id . '_' . now()->format('Ymd_His') . '.json';
-        $json = json_encode($invoice, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+        return $this->downloadInvoiceDocx($project, $invoice, 'ulazna_faktura', $exporter);
+    }
 
-        if ($json === false) {
-            return back()->with('error', 'Neuspešno generisanje fakture — podaci nisu validni.');
+    private function generateInvoiceFromSituacija(
+        Project $project,
+        Request $request,
+        UlaznaSituacijaObracunService $obracun,
+        SituacijaFakturaDocxExporter $exporter,
+    ) {
+        $validated = $request->validate([
+            'situacija_id' => 'required|integer|min:1',
+        ]);
+
+        $situacija = SituacijaUlazna::where('project_id', $project->id)
+            ->where('id', (int) $validated['situacija_id'])
+            ->with('kooperant')
+            ->first();
+
+        if (! $situacija) {
+            return back()->with('error', 'Ulazna faktura nije pronađena.');
         }
 
-        return response()->streamDownload(
-            static function () use ($json): void {
-                echo $json;
-            },
-            $filename,
-            ['Content-Type' => 'application/json; charset=UTF-8'],
-        );
+        $obr = is_array($situacija->obracun_json) ? $situacija->obracun_json : [];
+
+        if ($obr === [] && in_array((string) ($situacija->tip ?? ''), ['avans', 'privremena', 'konacna'], true)) {
+            $ugovor = $situacija->ugovor_podizvodjac_id
+                ? UgovorPodizvodjac::query()
+                    ->whereHas('planUgovaranja', fn ($q) => $q->where('project_id', $project->id))
+                    ->where('id', $situacija->ugovor_podizvodjac_id)
+                    ->first()
+                : null;
+
+            if ($ugovor) {
+                $postojece = SituacijaUlazna::where('project_id', $project->id)
+                    ->where('ugovor_podizvodjac_id', $ugovor->id)
+                    ->get();
+
+                $result = $obracun->preview(
+                    $ugovor,
+                    $postojece,
+                    (string) $situacija->tip,
+                    $situacija->procenat_izvedenih_radova !== null ? (float) $situacija->procenat_izvedenih_radova : null,
+                    (int) $situacija->id,
+                );
+                if ($result['ok'] ?? false) {
+                    $obr = $result['obracun'] ?? [];
+                }
+            }
+        }
+
+        if ($obr === []) {
+            return back()->with('error', 'Nema obračuna za ovu fakturu. Sačuvajte je ponovo da se izračuna obračun.');
+        }
+
+        $zaIsplatu = (float) ($obr['za_isplatu'] ?? $obr['za_naplatu'] ?? $situacija->vrednost ?? 0);
+
+        $invoice = [
+            'project_id' => $project->id,
+            'situacija_id' => $situacija->id,
+            'direction' => 'ulazna',
+            'invoice_type' => $situacija->tip,
+            'datum_izdavanja' => $situacija->datum_izdavanja?->format('Y-m-d') ?? $situacija->datum?->format('Y-m-d'),
+            'datum_naplate' => $situacija->datum_naplate?->format('Y-m-d'),
+            'naziv_situacije' => $situacija->naziv,
+            'bar' => $situacija->bar,
+            'kooperant_naziv' => $situacija->kooperant?->naziv,
+            'procenat_izvedenih_radova' => $situacija->procenat_izvedenih_radova,
+            'project_name' => $project->name,
+            'valuta' => $situacija->valuta ?: 'RSD',
+            'obracun' => $obr,
+            'totals' => [
+                'bezpdv' => round($zaIsplatu, 2),
+                'pdv' => 0.0,
+                'sa_pdv' => round($zaIsplatu, 2),
+            ],
+            'created_at' => now()->toDateTimeString(),
+        ];
+
+        $slug = preg_replace('/[^a-z0-9_-]+/i', '_', (string) ($situacija->bar ?: $situacija->id));
+
+        return $this->downloadInvoiceDocx($project, $invoice, 'ulazna_'.$slug, $exporter);
+    }
+
+    private function downloadInvoiceDocx(
+        Project $project,
+        array $invoice,
+        string $namePrefix,
+        SituacijaFakturaDocxExporter $exporter,
+    ) {
+        try {
+            $path = $exporter->exportToTempFile($invoice);
+        } catch (\Throwable $e) {
+            return back()->with('error', 'Greška pri generisanju Word dokumenta: '.$e->getMessage());
+        }
+
+        $filename = $namePrefix.'_'.$project->id.'_'.now()->format('Ymd_His').'.docx';
+
+        return response()->download($path, $filename)->deleteFileAfterSend(true);
     }
     public function listPsitInvoices(Project $project, Request $request, PsitUlaznaFakturaLookupService $lookup)
     {
