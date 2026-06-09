@@ -18,6 +18,7 @@ class PlanNabavka extends Model
         'status_verzije',
         'tip_verzije',
         'copied_from_id',
+        'dinamika_izvodjenja_id',
         'is_changed',
         'potvrdjena_verzija_at',
         'potvrdio_user_id',
@@ -59,6 +60,7 @@ class PlanNabavka extends Model
     protected $casts = [
         'is_changed' => 'boolean',
         'verzija_br' => 'integer',
+        'dinamika_izvodjenja_id' => 'integer',
         'import_date' => 'datetime',
         'potvrdjena_verzija_at' => 'datetime',
     ];
@@ -74,6 +76,16 @@ class PlanNabavka extends Model
 
     public function partner() {
         return $this->belongsTo(PoslovniPartner::class, 'poslovni_partner_id');
+    }
+
+    public function copiedFrom()
+    {
+        return $this->belongsTo(self::class, 'copied_from_id');
+    }
+
+    public function dinamikaIzvodjenja()
+    {
+        return $this->belongsTo(DinamikaIzvodjenja::class, 'dinamika_izvodjenja_id');
     }
 
     public function updatedBy()

@@ -18,10 +18,9 @@
             <form action="{{ route('plan-nabavka.generate-from-dinamika-predmer', $projectId) }}"
                   method="POST"
                   enctype="multipart/form-data"
-                  class="d-flex flex-wrap gap-2 align-items-center border rounded px-2 py-1 bg-light"
-                  onsubmit="return confirm('Kreira se nova DRAFT verzija plana nabavke iz dinamike (i opcionog predmera). Nastaviti?');">
+                  class="d-flex flex-wrap gap-2 align-items-center border rounded px-2 py-1 bg-light js-generate-plan-nabavka-form">
                 @csrf
-                <span class="small text-muted">Generiši iz dinamike:</span>
+                <span class="small text-muted">Generiši iz dinamike (rad + materijal ugovoreni/u toku):</span>
                 <select name="dinamika_verzija" class="form-select form-select-sm" style="width: auto; min-width: 7rem;" title="Verzija dinamike">
                     <option value="">Dinamika (posl. potvrđena)</option>
                     @foreach(($dinamikaVersions ?? []) as $dv)
@@ -262,6 +261,13 @@
                                                    value="{{ $materijalOpis }}"
                                                    class="form-control form-control-sm"
                                                    placeholder="Opis materijala">
+                                            @if($plan->dinamikaIzvodjenja)
+                                                <div class="small text-muted mt-1" title="Povezano sa stavkom dinamike (v{{ $plan->dinamikaIzvodjenja->verzija_br }})">
+                                                    <i class="bi bi-link-45deg"></i>
+                                                    Dinamika:
+                                                    {{ $plan->dinamikaIzvodjenja->sifra ?: $plan->dinamikaIzvodjenja->label ?: ('#' . $plan->dinamika_izvodjenja_id) }}
+                                                </div>
+                                            @endif
                                         </td>
                                         <td>
                                             <input type="text"
@@ -874,4 +880,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 });
 </script>
+
+@include('nabavke.partials.generate-plan-nabavka-modal', ['project' => $project])
+
 @endsection

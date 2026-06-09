@@ -4,10 +4,13 @@ namespace App\Services\PlanNabavka;
 
 use App\Models\DinamikaIzvodjenja;
 use App\Models\PlanNabavka;
+use App\Models\PlanUgovaranja;
 use App\Models\Project;
 use App\Support\PredmerPositionKey;
 use Carbon\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class PlanNabavkaFromDinamikaPredmerGenerator
 {
@@ -20,7 +23,7 @@ class PlanNabavkaFromDinamikaPredmerGenerator
 
     /**
      * @param  list<\Illuminate\Http\UploadedFile>|null  $uploadedPredmerFiles
-     * @return array{verzija_br: int, created: int, skipped: int, unmatched_predmer: int, meta: array}
+     * @return array{verzija_br: int, created: int, skipped: int, skipped_ugovaranje: int, unmatched_predmer: int, meta: array}
      */
     public function generate(
         Project $project,
@@ -45,6 +48,7 @@ class PlanNabavkaFromDinamikaPredmerGenerator
 
         $predmerPayload = $this->predmerLoader->loadOptionalForProject($project, $uploadedPredmerFiles);
         $predmerIndex = $this->buildPredmerIndex($predmerPayload['rows'] ?? []);
+        $ugovaranjeContext = $this->buildUgovaranjeContext($projectId, $dinamikaRows);
 
         $latest = (int) (PlanNabavka::where('project_id', $projectId)->max('verzija_br') ?? 0);
         $newVersion = $latest + 1;
@@ -52,6 +56,7 @@ class PlanNabavkaFromDinamikaPredmerGenerator
 
         $created = 0;
         $skipped = 0;
+        $skippedUgovaranje = 0;
         $unmatched = 0;
         $now = now();
         $importLabel = $this->importLabel($dinamikaVerzija, $predmerPayload);
@@ -60,6 +65,7 @@ class PlanNabavkaFromDinamikaPredmerGenerator
             $dinamikaRows,
             $predmerIndex,
             $predmerPayload,
+            $ugovaranjeContext,
             $leadIsporukaDays,
             $leadUgovaranjeDays,
             $project,
@@ -72,10 +78,17 @@ class PlanNabavkaFromDinamikaPredmerGenerator
             $now,
             &$created,
             &$skipped,
+            &$skippedUgovaranje,
             &$unmatched,
         ) {
             if ($dinamikaRows->isNotEmpty()) {
                 foreach ($dinamikaRows as $din) {
+                    if (! $this->isEligibleForPlanNabavka($din, $ugovaranjeContext)) {
+                        $skippedUgovaranje++;
+
+                        continue;
+                    }
+
                     $pocetakIr = $din->pocetak_ir ? Carbon::parse($din->pocetak_ir) : null;
                     if (!$pocetakIr) {
                         $skipped++;
@@ -121,6 +134,13 @@ class PlanNabavkaFromDinamikaPredmerGenerator
                     $din = $this->matchDinamika($predmer, $dinamikaIndex);
                     if ($din === null) {
                         $unmatched++;
+
+                        continue;
+                    }
+
+                    if (! $this->isEligibleForPlanNabavka($din, $ugovaranjeContext)) {
+                        $skippedUgovaranje++;
+
                         continue;
                     }
 
@@ -158,7 +178,7 @@ class PlanNabavkaFromDinamikaPredmerGenerator
 
         if ($created === 0) {
             throw new \RuntimeException(
-                'Nije kreirana nijedna stavka. Potrebna je dinamika sa Početak IR i količinom (u dinamici ili Excel predmeru), ili upload Excel predmera uz uparenu dinamiku.'
+                'Nije kreirana nijedna stavka. Potrebna je dinamika sa Početak IR, količinom i ugovorenim ili u-toku ugovaranja radom i materijalom (plan podugovaranja), ili upload Excel predmera uz uparenu dinamiku.'
             );
         }
 
@@ -166,6 +186,7 @@ class PlanNabavkaFromDinamikaPredmerGenerator
             'verzija_br' => $newVersion,
             'created' => $created,
             'skipped' => $skipped,
+            'skipped_ugovaranje' => $skippedUgovaranje,
             'unmatched_predmer' => $unmatched,
             'dinamika_verzija' => $dinamikaVerzija,
             'meta' => array_merge($predmerPayload['meta'] ?? ['source' => 'dinamika'], [
@@ -370,6 +391,7 @@ class PlanNabavkaFromDinamikaPredmerGenerator
             'placeno' => 0,
             'ostalo_za_uplatu' => 0,
             'copied_from_id' => null,
+            'dinamika_izvodjenja_id' => $din->id,
             'is_changed' => true,
         ];
 
@@ -400,5 +422,120 @@ class PlanNabavkaFromDinamikaPredmerGenerator
         ]);
 
         return implode(' | ', $parts);
+    }
+
+    /**
+     * @param  Collection<int, DinamikaIzvodjenja>  $dinamikaRows
+     * @return array{
+     *     links_by_dinamika: array<int, array<string, int>>,
+     *     plans_by_id: array<int, PlanUgovaranja>
+     * }
+     */
+    private function buildUgovaranjeContext(int $projectId, Collection $dinamikaRows): array
+    {
+        $linksByDinamika = [];
+        $dinamikaIds = $dinamikaRows->pluck('id')->filter()->map(fn ($v) => (int) $v)->all();
+
+        if ($dinamikaIds !== [] && Schema::hasTable('dinamika_plan_links')) {
+            $rows = DB::table('dinamika_plan_links')
+                ->where('project_id', $projectId)
+                ->whereIn('dinamika_id', $dinamikaIds)
+                ->get(['dinamika_id', 'plan_id', 'tip_angazovanja']);
+
+            foreach ($rows as $row) {
+                $dinId = (int) ($row->dinamika_id ?? 0);
+                $planId = (int) ($row->plan_id ?? 0);
+                if ($dinId <= 0 || $planId <= 0) {
+                    continue;
+                }
+
+                $tip = strtolower(trim((string) ($row->tip_angazovanja ?? '')));
+                if ($tip === '') {
+                    $tip = 'rad';
+                }
+
+                $linksByDinamika[$dinId][$tip] = $planId;
+            }
+        }
+
+        foreach ($dinamikaRows as $din) {
+            $dinId = (int) $din->id;
+            if ($dinId <= 0) {
+                continue;
+            }
+
+            if (! empty($din->plan_ugovaranja_id)) {
+                $linksByDinamika[$dinId]['rad'] ??= (int) $din->plan_ugovaranja_id;
+            }
+        }
+
+        $planIds = [];
+        foreach ($linksByDinamika as $tips) {
+            foreach ($tips as $planId) {
+                $planIds[(int) $planId] = (int) $planId;
+            }
+        }
+
+        $plansById = [];
+        if ($planIds !== []) {
+            $plansById = PlanUgovaranja::query()
+                ->where('project_id', $projectId)
+                ->whereIn('id', array_values($planIds))
+                ->with('poslednjiUgovorPodizvodjac')
+                ->get()
+                ->keyBy('id')
+                ->all();
+        }
+
+        return [
+            'links_by_dinamika' => $linksByDinamika,
+            'plans_by_id' => $plansById,
+        ];
+    }
+
+    /**
+     * @param  array{
+     *     links_by_dinamika: array<int, array<string, int>>,
+     *     plans_by_id: array<int, PlanUgovaranja>
+     * }  $context
+     */
+    private function isEligibleForPlanNabavka(DinamikaIzvodjenja $din, array $context): bool
+    {
+        $dinId = (int) $din->id;
+        $tips = $context['links_by_dinamika'][$dinId] ?? [];
+        $plansById = $context['plans_by_id'] ?? [];
+
+        if (isset($tips['radimaterijal'])) {
+            return $this->planUgovaranjeQualifies($plansById[(int) $tips['radimaterijal']] ?? null);
+        }
+
+        $radPlanId = (int) ($tips['rad'] ?? 0);
+        $materijalPlanId = (int) ($tips['materijal'] ?? 0);
+
+        if ($radPlanId <= 0 || $materijalPlanId <= 0) {
+            return false;
+        }
+
+        return $this->planUgovaranjeQualifies($plansById[$radPlanId] ?? null)
+            && $this->planUgovaranjeQualifies($plansById[$materijalPlanId] ?? null);
+    }
+
+    private function planUgovaranjeQualifies(?PlanUgovaranja $plan): bool
+    {
+        if (! $plan) {
+            return false;
+        }
+
+        $status = strtolower(trim((string) ($plan->status ?? '')));
+        if (in_array($status, ['ugovoreno', 'u toku ugovaranja'], true)) {
+            return true;
+        }
+
+        $ugovor = $plan->poslednjiUgovorPodizvodjac;
+        if ($ugovor && (! empty($ugovor->google_file_id) || (float) ($ugovor->vrednost ?? 0) > 0)) {
+            return true;
+        }
+
+        return false;
     }
 }

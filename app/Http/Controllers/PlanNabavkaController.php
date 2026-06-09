@@ -199,7 +199,7 @@ class PlanNabavkaController extends Controller
 
         $query = PlanNabavka::where('project_id', $projectId)
             ->where('verzija_br', $verzija)
-            ->with(['partner:id,naziv,pib', 'updatedBy:id,name', 'otpremnice'])
+            ->with(['partner:id,naziv,pib', 'updatedBy:id,name', 'otpremnice', 'dinamikaIzvodjenja:id,sifra,label,verzija_br,opis_radova'])
             ->select([
                 'id',
                 'grupa_radova',
@@ -218,6 +218,7 @@ class PlanNabavkaController extends Controller
                 'verzija_br',
                 'status_verzije',
                 'copied_from_id',
+                'dinamika_izvodjenja_id',
                 'is_changed',
                 'updated_by',
                 'updated_at',
@@ -351,10 +352,11 @@ class PlanNabavkaController extends Controller
         }
 
         $msg = sprintf(
-            'Kreirana je verzija %d (DRAFT): %d stavki. Preskočeno (bez datuma): %d. Predmer bez para u dinamici: %d.',
+            'Kreirana je verzija %d (DRAFT): %d stavki. Preskočeno (bez datuma/količine): %d. Preskočeno (nije ugovoren rad i materijal): %d. Predmer bez para u dinamici: %d.',
             $result['verzija_br'],
             $result['created'],
             $result['skipped'],
+            $result['skipped_ugovaranje'] ?? 0,
             $result['unmatched_predmer']
         );
 

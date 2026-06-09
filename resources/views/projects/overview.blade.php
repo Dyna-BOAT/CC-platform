@@ -218,7 +218,8 @@
                 <div class="card-body d-flex flex-column">
                     <h5 class="card-title">⚡ Generiši plan nabavke</h5>
                     <p class="card-text text-muted small flex-grow-1">
-                        Kreira DRAFT iz <strong>dinamike izvođenja</strong> (Početak IR, količine u dinamici).
+                        Kreira DRAFT iz dinamike — samo stavke sa ugovorenim ili u-toku ugovaranja
+                        <strong>radom i materijalom</strong>, Početkom IR i količinom.
                         @if(!empty($hasTender))
                             Opciono: predmer sa Drive ponude.
                         @else
@@ -227,8 +228,7 @@
                     </p>
                     <form method="POST" action="{{ route('plan-nabavka.generate-from-dinamika-predmer', $project) }}"
                           enctype="multipart/form-data"
-                          class="d-grid gap-2"
-                          onsubmit="return confirm('Kreira se nova DRAFT verzija plana nabavke. Nastaviti?');">
+                          class="d-grid gap-2 js-generate-plan-nabavka-form">
                         @csrf
                         <select name="dinamika_verzija" class="form-select form-select-sm" title="Verzija dinamike">
                             <option value="">Dinamika: posl. potvrđena</option>
@@ -426,4 +426,7 @@
     </div>
     @endif
 </div>
+
+@include('nabavke.partials.generate-plan-nabavka-modal', ['project' => $project])
+
 @endsection
