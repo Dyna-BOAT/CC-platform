@@ -501,11 +501,15 @@ class SituacijaIzlaznaController extends Controller
             'created_at' => now()->toDateTimeString(),
         ];
 
-        return $this->downloadInvoiceJson($project, $invoice, 'invoice');
+        return $this->downloadInvoiceDocx($project, $invoice, 'invoice', $exporter);
     }
 
-    private function generateInvoiceFromSituacija(Project $project, Request $request, IzlaznaSituacijaObracunService $obracun)
-    {
+    private function generateInvoiceFromSituacija(
+        Project $project,
+        Request $request,
+        IzlaznaSituacijaObracunService $obracun,
+        SituacijaFakturaDocxExporter $exporter,
+    ) {
         $validated = $request->validate([
             'situacija_id' => 'required|integer|min:1',
             'mesto' => 'nullable|string|max:120',
