@@ -32,7 +32,7 @@ services:
     volumes:
       - .:/var/www/html:ro
       - ./docker/nginx/conf.d:/etc/nginx/conf.d
-      - /home/marijana/letsencrypt:/etc/letsencrypt/live:ro
+      - ${LETSENCRYPT_DIR:-/home/marijana/letsencrypt}:/etc/letsencrypt:ro
     networks:
       - app-network
     user: "root"
@@ -85,6 +85,16 @@ services:
     depends_on:
       mysql:
         condition: service_healthy
+    networks:
+      - app-network
+
+  certbot:
+    image: certbot/certbot:latest
+    profiles:
+      - certbot
+    volumes:
+      - ${LETSENCRYPT_DIR:-/home/marijana/letsencrypt}:/etc/letsencrypt
+      - ./public:/var/www/html/public
     networks:
       - app-network
 
