@@ -18,31 +18,38 @@
                     Postojeće potvrđene verzije se ne menjaju.
                 </div>
 
-                <p class="mb-2"><strong>Iz kog izvora?</strong></p>
+                <p class="mb-2"><strong>Šta dolazi iz dinamike izvođenja?</strong></p>
                 <ul class="small mb-3">
-                    <li>Izabrana <strong>verzija dinamike izvođenja</strong> (podrazumevano poslednja potvrđena).</li>
-                    <li>Opciono: <strong>Excel predmer</strong> za količine koje nisu u dinamici (ili umesto predmera sa Drive-a).</li>
+                    <li><strong>Početak IR</strong> — osnova za datum isporuke i datum ugovaranja.</li>
+                    <li><strong>Šifra pozicije, opis radova, grupa radova</strong> — identifikacija stavke.</li>
+                    <li><strong>Količina</strong> — prvo iz dinamike; predmer (Excel ili Drive) samo ako u dinamici nema količine.</li>
+                    <li>Verzija dinamike: podrazumevano <strong>poslednja potvrđena</strong> (ako postoji).</li>
                 </ul>
 
-                <p class="mb-2"><strong>Koje stavke dinamike ulaze?</strong></p>
+                <p class="mb-2"><strong>Šta ne dolazi iz dinamike?</strong></p>
                 <ul class="small mb-3">
-                    <li>Stavka mora imati <strong>Početak IR</strong> i <strong>količinu</strong> (u dinamici ili predmeru).</li>
-                    <li><strong>Nije obavezno</strong> da stavka već bude na planu podugovaranja — ulazi u plan nabavke i bez toga.</li>
-                    <li>Ako na planu podugovaranja nije dodeljena i za <strong>rad</strong> i za <strong>materijal</strong>
-                        sa statusom <strong>Ugovoreno</strong> / <strong>U toku ugovaranja</strong> (ili ugovorom),
-                        stavka plana nabavke dobija status <strong>Nije još ubacena na plan ugovaranja</strong>.</li>
-                    <li>Kada su rad i materijal na planu u navedenom statusu, status je <strong>Planirano</strong>.</li>
+                    <li><strong>Status stavke</strong> u planu nabavke — iz plana podugovaranja (rad + materijal).</li>
+                    <li>Excel predmer — samo dopuna količina, ne menja datume iz dinamike.</li>
                 </ul>
 
-                <p class="mb-2"><strong>Datumi u planu nabavke</strong></p>
+                <p class="mb-2"><strong>Koje stavke ulaze?</strong></p>
                 <ul class="small mb-3">
-                    <li><strong>Datum isporuke</strong> = Početak IR minus broj dana za isporuku (podrazumevano 14).</li>
-                    <li><strong>Datum ugovaranja</strong> = Početak IR minus broj dana za ugovor (podrazumevano 21).</li>
+                    <li>Mora postojati <strong>Početak IR</strong> i <strong>količina</strong> (dinamika ili predmer).</li>
+                    <li>Stavka ulazi i bez plana podugovaranja; tada status je
+                        <strong>Nije još ubacena na plan ugovaranja</strong>.</li>
+                    <li>Status <strong>Planirano</strong> — kada su na planu podugovaranja i <strong>rad</strong> i
+                        <strong>materijal</strong> u statusu <strong>Ugovoreno</strong> / <strong>U toku ugovaranja</strong>
+                        (ili imaju ugovor).</li>
                 </ul>
 
-                <p class="mb-2"><strong>Veza sa dinamikom</strong></p>
+                <p class="mb-2"><strong>Datumi (računaju se od Početka IR u dinamici)</strong></p>
+                <ul class="small mb-3">
+                    <li><strong>Datum isporuke</strong> = Početak IR − broj dana za isporuku (podrazumevano 14).</li>
+                    <li><strong>Datum ugovaranja</strong> = Početak IR − broj dana za ugovor (podrazumevano 21).</li>
+                </ul>
+
                 <p class="small text-muted mb-0">
-                    Svaka kreirana stavka plana nabavke ostaje povezana sa odgovarajućom stavkom dinamike,
+                    Svaka stavka plana nabavke ostaje povezana sa odgovarajućom stavkom dinamike
                     radi praćenja i kasnijih izmena.
                 </p>
 

@@ -572,14 +572,9 @@ class ProjectController extends Controller
             'superadmin',
         ]);
 
-        $dinamikaVersions = $hasDinamika
-            ? \App\Models\DinamikaIzvodjenja::where('project_id', $project->id)
-                ->orderByDesc('verzija_br')
-                ->pluck('verzija_br')
-                ->unique()
-                ->values()
-                ->all()
-            : [];
+        $dinamikaGenerateContext = $hasDinamika
+            ? \App\Models\DinamikaIzvodjenja::planNabavkaGenerateContext((int) $project->id)
+            : ['versions' => [], 'poslednja_potvrdjena' => null];
 
         $canAccessLicnaKarta = $user?->hasAnyRole($this->licnaKartaAllowedRoleNames());
         $canManageProjectAdministration = UserRoleAccess::canManageProjectAdministration($user);
@@ -590,7 +585,7 @@ class ProjectController extends Controller
             'hasDinamika',
             'canGenerateDinamika',
             'canGeneratePlanNabavka',
-            'dinamikaVersions',
+            'dinamikaGenerateContext',
             'canAccessLicnaKarta',
             'canManageProjectAdministration',
         ));

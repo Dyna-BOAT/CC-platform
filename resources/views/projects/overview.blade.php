@@ -229,30 +229,14 @@
                     </p>
                     <form method="POST" action="{{ route('plan-nabavka.generate-from-dinamika-predmer', $project) }}"
                           enctype="multipart/form-data"
-                          class="d-grid gap-2 js-generate-plan-nabavka-form">
+                          class="js-generate-plan-nabavka-form">
                         @csrf
-                        <select name="dinamika_verzija" class="form-select form-select-sm" title="Verzija dinamike">
-                            <option value="">Dinamika: posl. potvrđena</option>
-                            @foreach(($dinamikaVersions ?? []) as $dv)
-                                <option value="{{ $dv }}">Dinamika verzija {{ $dv }}</option>
-                            @endforeach
-                        </select>
-                        <div>
-                            <label class="form-label small mb-0">Excel predmer (opciono{{ !empty($hasTender) ? ', umesto Drive' : '' }})</label>
-                            <input type="file" name="predmer_files[]" class="form-control form-control-sm" multiple
-                                   accept=".xlsx,.xls,.csv,.zip">
-                        </div>
-                        <div class="row g-1">
-                            <div class="col-6">
-                                <label class="form-label small mb-0">Dana pre IR (isporuka)</label>
-                                <input type="number" name="lead_isporuka_dana" class="form-control form-control-sm" value="14" min="0" max="365">
-                            </div>
-                            <div class="col-6">
-                                <label class="form-label small mb-0">Dana pre IR (ugovor)</label>
-                                <input type="number" name="lead_ugovaranje_dana" class="form-control form-control-sm" value="21" min="0" max="365">
-                            </div>
-                        </div>
-                        <button type="submit" class="btn btn-success btn-sm">
+                        @include('nabavke.partials.generate-plan-nabavka-form-fields', [
+                            'dinamikaGenerateContext' => $dinamikaGenerateContext ?? ['versions' => [], 'poslednja_potvrdjena' => null],
+                            'hasTender' => !empty($hasTender),
+                            'compact' => true,
+                        ])
+                        <button type="submit" class="btn btn-success btn-sm mt-2 js-generate-plan-trigger">
                             <i class="bi bi-lightning"></i> Generiši plan nabavke
                         </button>
                     </form>

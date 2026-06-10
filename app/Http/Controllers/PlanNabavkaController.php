@@ -303,17 +303,12 @@ class PlanNabavkaController extends Controller
             ->get(['id', 'naziv', 'pib', 'tip']);
 
         $canImportPlan = $this->canImport();
-        $dinamikaVersions = DinamikaIzvodjenja::where('project_id', $projectId)
-            ->orderByDesc('verzija_br')
-            ->pluck('verzija_br')
-            ->unique()
-            ->values()
-            ->all();
+        $dinamikaGenerateContext = DinamikaIzvodjenja::planNabavkaGenerateContext($projectId);
 
         return view('nabavke.project', compact(
             'plans', 'project', 'projectId', 'versions', 'latestVersion',
             'verzija', 'isDraft', 'versionInfo', 'statusOptions', 'partners',
-            'canImportPlan', 'dinamikaVersions'
+            'canImportPlan', 'dinamikaGenerateContext'
         ));
     }
 

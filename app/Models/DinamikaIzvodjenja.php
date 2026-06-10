@@ -166,7 +166,48 @@ class DinamikaIzvodjenja extends Model
     {
         return $this->status_verzije === 'confirmed';
     }
-    
+
+    /**
+     * Verzije dinamike za formu generisanja plana nabavke.
+     *
+     * @return array{
+     *     versions: list<array{verzija_br: int, status_verzije: string}>,
+     *     poslednja_potvrdjena: int|null
+     * }
+     */
+    public static function planNabavkaGenerateContext(int $projectId): array
+    {
+        $versionNumbers = static::query()
+            ->where('project_id', $projectId)
+            ->distinct()
+            ->orderByDesc('verzija_br')
+            ->pluck('verzija_br');
+
+        $versions = [];
+        foreach ($versionNumbers as $verzijaBr) {
+            $status = static::query()
+                ->where('project_id', $projectId)
+                ->where('verzija_br', $verzijaBr)
+                ->orderByDesc('id')
+                ->value('status_verzije');
+
+            $versions[] = [
+                'verzija_br' => (int) $verzijaBr,
+                'status_verzije' => (string) ($status ?? 'draft'),
+            ];
+        }
+
+        $poslednjaPotvrdjena = static::query()
+            ->where('project_id', $projectId)
+            ->where('status_verzije', 'confirmed')
+            ->max('verzija_br');
+
+        return [
+            'versions' => $versions,
+            'poslednja_potvrdjena' => $poslednjaPotvrdjena ? (int) $poslednjaPotvrdjena : null,
+        ];
+    }
+
     public function setPlaniranaVrednostRadovaAttribute($value)
     {
         $this->attributes['planirana_vrednost_radova'] = $this->parseLocalizedNumber($value);
