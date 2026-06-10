@@ -5,7 +5,7 @@
 set -u
 cd "$(dirname "$0")"
 
-LE="${LETSENCRYPT_DIR:-/home/marijana/letsencrypt}"
+LE="${LETSENCRYPT_DIR:-/etc/letsencrypt}"
 DOMAIN=structuraportal.com
 CERT_LIVE="$LE/live/$DOMAIN/fullchain.pem"
 CERT_OLD="$LE/$DOMAIN/fullchain.pem"
@@ -36,14 +36,23 @@ else
 fi
 echo
 
-echo "--- 3) Certbot renewal konfiguracija ---"
-if [ -d "$LE/renewal" ] && ls "$LE/renewal/"*.conf >/dev/null 2>&1; then
-    echo "OK: renewal fajlovi:"
-    ls -la "$LE/renewal/" 2>&1
-else
+echo "--- 3) Certbot renewal konfiguracija (host /etc/letsencrypt) ---"
+for RENEW_DIR in "$LE/renewal" /etc/letsencrypt/renewal; do
+    if [ -d "$RENEW_DIR" ] && ls "$RENEW_DIR/"*.conf >/dev/null 2>&1; then
+        echo "OK: $RENEW_DIR"
+        ls -la "$RENEW_DIR/" 2>&1
+        echo "webroot_path iz renewal fajla (mora biti {projekat}/public na hostu):"
+        grep -E 'webroot_path|^\[\[webroot_map\]\]|^[^#].*=' "$RENEW_DIR/$DOMAIN.conf" 2>/dev/null || true
+        break
+    fi
+done
+if [ ! -d "$LE/renewal" ] && [ ! -d /etc/letsencrypt/renewal ]; then
     echo "NEMA renewal/*.conf — certbot renew obično NEĆE raditi; treba ./ssl-renew.sh --issue"
 fi
 echo
+
+echo "--- 3b) Očekivani webroot na hostu ---"
+echo "$(pwd)/public"
 
 echo "--- 4) Docker ---"
 if command -v docker >/dev/null 2>&1; then

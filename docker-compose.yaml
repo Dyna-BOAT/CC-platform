@@ -32,7 +32,7 @@ services:
     volumes:
       - .:/var/www/html:ro
       - ./docker/nginx/conf.d:/etc/nginx/conf.d
-      - ${LETSENCRYPT_DIR:-/home/marijana/letsencrypt}:/etc/letsencrypt:ro
+      - ${LETSENCRYPT_DIR:-/etc/letsencrypt}:/etc/letsencrypt:ro
     networks:
       - app-network
     user: "root"
@@ -93,7 +93,7 @@ services:
     profiles:
       - certbot
     volumes:
-      - ${LETSENCRYPT_DIR:-/home/marijana/letsencrypt}:/etc/letsencrypt
+      - ${LETSENCRYPT_DIR:-/etc/letsencrypt}:/etc/letsencrypt
       - ./public:/var/www/html/public
     networks:
       - app-network

@@ -12,7 +12,9 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-export LETSENCRYPT_DIR="${LETSENCRYPT_DIR:-/home/marijana/letsencrypt}"
+export LETSENCRYPT_DIR="${LETSENCRYPT_DIR:-/etc/letsencrypt}"
+# unutar certbot kontejnera: ./public je mountovan na /var/www/html/public
+WEBROOT="/var/www/html/public"
 COMPOSE="docker compose"
 if ! $COMPOSE version > /dev/null 2>&1; then
     COMPOSE="docker-compose"
@@ -28,7 +30,7 @@ if [ "${1:-}" = "--issue" ]; then
     echo "[$(date)] Izdavanje novog certifikata za structuraportal.com..."
     "${CERTBOT_CMD[@]}" certonly \
         --webroot \
-        --webroot-path=/var/www/html/public \
+        --webroot-path="$WEBROOT" \
         --email admin@structuraportal.com \
         --agree-tos \
         --no-eff-email \
@@ -36,11 +38,11 @@ if [ "${1:-}" = "--issue" ]; then
         -d www.structuraportal.com
 else
     echo "[$(date)] Obnova certifikata (certbot renew)..."
-    if ! "${CERTBOT_CMD[@]}" renew --webroot --webroot-path=/var/www/html/public; then
+    if ! "${CERTBOT_CMD[@]}" renew --webroot --webroot-path="$WEBROOT"; then
         echo "[$(date)] Obnova nije uspela — pokušavam ponovno izdavanje..."
         "${CERTBOT_CMD[@]}" certonly \
             --webroot \
-            --webroot-path=/var/www/html/public \
+            --webroot-path="$WEBROOT" \
             --email admin@structuraportal.com \
             --agree-tos \
             --no-eff-email \
