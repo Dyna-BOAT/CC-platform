@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @include('layouts.navigation')
 @section('content')
-<div class="container">
+<div class="container-lg">
     <h3 class="mb-3">Pretraga naloga</h3>
 
     <form method="GET" action="{{ route('nabavke.nalozi') }}" class="row g-2 mb-3">
