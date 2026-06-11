@@ -599,19 +599,25 @@
             </div>
             <div class="modal-body">
                 <div class="row g-2 align-items-end">
-                    <div class="col-12 col-md-5">
+                    <div class="col-12 col-lg-3">
                         <label class="form-label small mb-1">Folder (prvi nivo)</label>
                         <select class="form-select form-select-sm" id="driveBase">
                             <option value="">Učitavam...</option>
                         </select>
                     </div>
-                    <div class="col-12 col-md-5">
+                    <div class="col-12 col-lg-3">
                         <label class="form-label small mb-1">Podfolder (drugi nivo)</label>
-                        <select class="form-select form-select-sm" id="driveSub">
+                        <select class="form-select form-select-sm" id="driveSub" disabled>
                             <option value="">Prvo izaberi folder</option>
                         </select>
                     </div>
-                    <div class="col-12 col-md-2">
+                    <div class="col-12 col-lg-3">
+                        <label class="form-label small mb-1">Podfolder (treći nivo)</label>
+                        <select class="form-select form-select-sm" id="driveSubSub" disabled>
+                            <option value="">Prvo izaberi podfolder</option>
+                        </select>
+                    </div>
+                    <div class="col-12 col-lg-3">
                         <button class="btn btn-outline-primary btn-sm w-100" type="button" id="btnDriveLoad">Osveži</button>
                     </div>
                 </div>
@@ -619,7 +625,7 @@
                 <hr>
                 <div class="small text-muted mb-2" id="driveCurrentPath">Dokumenta iz selektovanog foldera</div>
                 <div id="driveFiles" class="border rounded p-2" style="max-height: 300px; overflow:auto;">
-                    <div class="text-muted small">Izaberi folder/podfolder da vidiš fajlove.</div>
+                    <div class="text-muted small">Izaberi folder / podfolder da vidiš fajlove.</div>
                 </div>
                 <div class="small text-muted mt-2">Izabrani fajlovi će se dodati u poruku kao linkovi.</div>
             </div>
@@ -878,6 +884,7 @@ document.addEventListener('DOMContentLoaded', function(){
     const driveFiles = document.getElementById('driveFiles');
     const baseEl = document.getElementById('driveBase');
     const subEl = document.getElementById('driveSub');
+    const subSubEl = document.getElementById('driveSubSub');
     const driveCurrentPath = document.getElementById('driveCurrentPath');
     const driveSourceHint = document.getElementById('driveSourceHint');
     const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
@@ -918,10 +925,22 @@ document.addEventListener('DOMContentLoaded', function(){
         });
     }
 
-    async function loadDrivePath(base, sub = '') {
-        const cleanBase = (base || '').trim();
-        const cleanSub = (sub || '').trim().replace(/^\/+|\/+$/g, '');
-        const path = cleanSub ? `${cleanBase}/${cleanSub}` : cleanBase;
+    function buildDrivePath(base, sub = '', subSub = '') {
+        return [base, sub, subSub]
+            .map(part => (part || '').trim().replace(/^\/+|\/+$/g, ''))
+            .filter(Boolean)
+            .join('/');
+    }
+
+    function resetDriveSubSubSelect(message = 'Prvo izaberi podfolder') {
+        if (!subSubEl) return;
+        subSubEl.innerHTML = `<option value="">${message}</option>`;
+        subSubEl.disabled = true;
+        subSubEl.value = '';
+    }
+
+    async function loadDrivePath(base, sub = '', subSub = '') {
+        const path = buildDrivePath(base, sub, subSub);
 
         const url = `{{ url('/projects/' . $project->id . '/komunikacija/drive-list') }}?path=${encodeURIComponent(path)}`;
         const res = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrf }});
@@ -959,8 +978,10 @@ document.addEventListener('DOMContentLoaded', function(){
     async function loadSecondLevel() {
         const base = (baseEl?.value || '').trim();
         if (!base) return;
+        resetDriveSubSubSelect();
         if (subEl) {
             subEl.innerHTML = '<option value="">Učitavam...</option>';
+            subEl.disabled = true;
         }
         driveFiles.innerHTML = '<div class="text-muted small">Učitavam fajlove...</div>';
         try {
@@ -975,21 +996,54 @@ document.addEventListener('DOMContentLoaded', function(){
                         return `<option value="${safe}">${safe}</option>`;
                     })
                 ].join('');
+                subEl.disabled = false;
                 subEl.value = '';
             }
 
-            // default: show files from base root
-            renderDriveFiles(base, '', files);
+            renderDriveFiles(base, '', '', files);
         } catch (e) {
             if (subEl) {
                 subEl.innerHTML = `<option value="">${(e && e.message) ? e.message : 'Greška pri učitavanju'}</option>`;
+                subEl.disabled = true;
             }
+            resetDriveSubSubSelect('Greška pri učitavanju');
             driveFiles.innerHTML = `<div class="text-danger small">${(e && e.message) ? e.message : 'Greška pri učitavanju.'}</div>`;
         }
     }
 
-    function renderDriveFiles(base, sub, files) {
-        const currentPath = sub ? `${base}/${sub}` : base;
+    async function loadThirdLevel() {
+        const base = (baseEl?.value || '').trim();
+        if (!base) return;
+        const sub = (subEl?.value || '').trim();
+        resetDriveSubSubSelect('Učitavam...');
+        driveFiles.innerHTML = '<div class="text-muted small">Učitavam fajlove...</div>';
+        try {
+            const data = await loadDrivePath(base, sub, '');
+            const files = data.files || [];
+            const folderNames = (data.dirs || []).map(d => (d.name || '').trim()).filter(Boolean);
+            const subLabel = sub || base;
+
+            if (subSubEl) {
+                subSubEl.innerHTML = [
+                    `<option value="">(Root) ${subLabel}</option>`,
+                    ...folderNames.map(n => {
+                        const safe = n.replace(/</g,'&lt;').replace(/>/g,'&gt;');
+                        return `<option value="${safe}">${safe}</option>`;
+                    })
+                ].join('');
+                subSubEl.disabled = false;
+                subSubEl.value = '';
+            }
+
+            renderDriveFiles(base, sub, '', files);
+        } catch (e) {
+            resetDriveSubSubSelect((e && e.message) ? e.message : 'Greška pri učitavanju');
+            driveFiles.innerHTML = `<div class="text-danger small">${(e && e.message) ? e.message : 'Greška pri učitavanju fajlova.'}</div>`;
+        }
+    }
+
+    function renderDriveFiles(base, sub, subSub, files) {
+        const currentPath = buildDrivePath(base, sub, subSub);
         if (driveCurrentPath) {
             driveCurrentPath.textContent = `Dokumenta: ${currentPath}`;
         }
@@ -1016,16 +1070,32 @@ document.addEventListener('DOMContentLoaded', function(){
         });
     }
 
-    btnLoad?.addEventListener('click', loadSecondLevel);
+    btnLoad?.addEventListener('click', async function () {
+        const base = (baseEl?.value || '').trim();
+        if (!base) {
+            await loadBaseFoldersFromProjectRoot();
+            return;
+        }
+        if (subSubEl?.value || subEl?.value) {
+            await loadThirdLevel();
+            if (subSubEl?.value) {
+                subSubEl.dispatchEvent(new Event('change'));
+            }
+            return;
+        }
+        await loadSecondLevel();
+    });
     baseEl?.addEventListener('change', loadSecondLevel);
-    subEl?.addEventListener('change', async function() {
+    subEl?.addEventListener('change', loadThirdLevel);
+    subSubEl?.addEventListener('change', async function () {
         const base = (baseEl?.value || '').trim();
         if (!base) return;
-        const sub = (this.value || '').trim();
+        const sub = (subEl?.value || '').trim();
+        const subSub = (this.value || '').trim();
         driveFiles.innerHTML = '<div class="text-muted small">Učitavam fajlove...</div>';
         try {
-            const data = await loadDrivePath(base, sub);
-            renderDriveFiles(base, sub, data.files || []);
+            const data = await loadDrivePath(base, sub, subSub);
+            renderDriveFiles(base, sub, subSub, data.files || []);
         } catch (e) {
             driveFiles.innerHTML = `<div class="text-danger small">${(e && e.message) ? e.message : 'Greška pri učitavanju fajlova.'}</div>`;
         }
@@ -1033,10 +1103,13 @@ document.addEventListener('DOMContentLoaded', function(){
 
     btnOpenDrivePick?.addEventListener('click', function(){
         if (driveCurrentPath) driveCurrentPath.textContent = 'Dokumenta iz selektovanog foldera';
-        if (subEl) subEl.innerHTML = '<option value="">Učitavam...</option>';
-        driveFiles.innerHTML = '<div class="text-muted small">Izaberi folder/podfolder da vidiš fajlove.</div>';
+        if (subEl) {
+            subEl.innerHTML = '<option value="">Učitavam...</option>';
+            subEl.disabled = true;
+        }
+        resetDriveSubSubSelect();
+        driveFiles.innerHTML = '<div class="text-muted small">Izaberi folder / podfolder da vidiš fajlove.</div>';
         updateDriveContextUi();
-        // If base folders are loaded, auto-load second level for current selection.
         if (baseEl && baseEl.value) {
             loadSecondLevel();
         }
