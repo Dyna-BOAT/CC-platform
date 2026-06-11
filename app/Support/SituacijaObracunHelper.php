@@ -51,6 +51,51 @@ class SituacijaObracunHelper
         return (float) ($obr['retencija'] ?? 0);
     }
 
+    public static function pocetnaRetencijaNaAvansu(array $obr): float
+    {
+        return (float) ($obr['retencija_pocetna'] ?? $obr['retencija'] ?? 0);
+    }
+
+    /** Odbitak avansa u koloni Avans = ukupan avans × kumulativni % izvršenja. */
+    public static function odbitakAvansaPoIzvrsenju(float $avansIznos, float $kumulativniProcenat): float
+    {
+        $kum = min(100.0, max(0.0, $kumulativniProcenat));
+
+        return round($avansIznos * $kum / 100, 2);
+    }
+
+    /** Zadržavanje koje je još vezano za avans (smanjuje se sa % izvršenja). */
+    public static function zadrzavanjeOstaloNaAvansu(float $pocetnaRetencija, float $kumulativniProcenat): float
+    {
+        $kum = min(100.0, max(0.0, $kumulativniProcenat));
+
+        return round($pocetnaRetencija * (1 - $kum / 100), 2);
+    }
+
+    /**
+     * U koloni Avans upisuje odbitak avansa i preostalo zadržavanje prema kumulativnom % izvršenja.
+     *
+     * @param  list<array<string, mixed>>  $columns
+     */
+    public static function applyAvansColumnStanje(array &$columns, float $avansIznos, float $kumulativniProcenat): void
+    {
+        foreach ($columns as &$col) {
+            if ((string) ($col['tip'] ?? '') !== 'avans') {
+                continue;
+            }
+
+            $pocetna = self::pocetnaRetencijaNaAvansu($col);
+            $col['retencija_pocetna'] = round($pocetna, 2);
+            $col['odbitak_avans'] = self::odbitakAvansaPoIzvrsenju($avansIznos, $kumulativniProcenat);
+            $col['zadrzavanje_ostalo'] = self::zadrzavanjeOstaloNaAvansu($pocetna, $kumulativniProcenat);
+            $col['retencija'] = $col['zadrzavanje_ostalo'];
+            $col['opravdan_avans_iznos'] = null;
+
+            break;
+        }
+        unset($col);
+    }
+
     /**
      * Vrednost situacije = bruto (ne umanjuje se avansom).
      *
@@ -82,7 +127,6 @@ class SituacijaObracunHelper
     public static function invoiceLineItems(array $obr, string $tip, bool $isUlazna): array
     {
         $bruto = (float) ($obr['bruto'] ?? 0);
-        $opravdan = self::opravdanAvansIznos($obr);
         $retencija = (float) ($obr['retencija'] ?? 0);
         $oslobodjena = (float) ($obr['oslobodjena_retencija'] ?? 0);
         $zaPlacanje = self::zaPlacanje($obr);
@@ -98,13 +142,10 @@ class SituacijaObracunHelper
                     'vrednost_situacije' => true,
                 ];
             }
-            $odbitak = self::odbitakAvans($obr);
-            if (abs($odbitak) > 0.0001) {
-                $rows[] = ['opis' => 'Odbitak avansa', 'bezpdv' => -$odbitak, 'pdv' => 0];
-            }
-            if (abs($retencija) > 0.0001) {
-                $label = $isUlazna ? 'Zadržavanje (garancija dobro izvršenje)' : 'Retencija (garancija dobro izvršenje)';
-                $rows[] = ['opis' => $label, 'bezpdv' => -$retencija, 'pdv' => 0];
+            $zadrzavanjePriIsplati = self::pocetnaRetencijaNaAvansu($obr);
+            if (abs($zadrzavanjePriIsplati) > 0.0001) {
+                $label = $isUlazna ? 'Zadržavanje pri isplati avansa' : 'Retencija pri naplati avansa';
+                $rows[] = ['opis' => $label, 'bezpdv' => -$zadrzavanjePriIsplati, 'pdv' => 0];
             }
             $totalLabel = $isUlazna ? 'Ukupno za isplatu' : 'Ukupno za naplatu';
             $rows[] = ['opis' => $totalLabel, 'bezpdv' => $zaPlacanje, 'pdv' => 0, 'ukupno_za_placanje' => true];
@@ -118,15 +159,6 @@ class SituacijaObracunHelper
                 'bezpdv' => $bruto,
                 'pdv' => 0,
                 'vrednost_situacije' => true,
-            ];
-        }
-
-        if (in_array($tip, ['privremena', 'konacna'], true) && abs($opravdan) > 0.0001) {
-            $rows[] = [
-                'opis' => 'Opravđen avans iznos (po % izvršenja)',
-                'bezpdv' => $opravdan,
-                'pdv' => 0,
-                'opravdan_avans' => true,
             ];
         }
 

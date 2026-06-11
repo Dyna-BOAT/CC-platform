@@ -270,17 +270,9 @@ class SituacijaFakturaDocxExporter
             ['Vrednost situacije (bruto)', $bruto, false, true],
         ];
         if ($tip === 'avans') {
-            if (abs($odbitak) > 0.0001) {
-                $rows[] = ['Odbitak avansa', $odbitak, false, true];
-            }
-            $rows[] = [$isUlazna ? 'Zadržavanje' : 'Retencija', $retencija, false, true];
-        } elseif (in_array($tip, ['privremena', 'konacna'], true)) {
-            if (abs($opravdan) > 0.0001) {
-                $rows[] = ['Opravđen avans iznos (po % izvršenja)', $opravdan, false, true];
-            }
-            if ($tip === 'konacna' && abs($oslobodjena) > 0.0001) {
-                $rows[] = ['Oslobođena retencija', $oslobodjena, false, true];
-            }
+            $rows[] = [$isUlazna ? 'Zadržavanje pri isplati avansa' : 'Retencija pri naplati avansa', SituacijaObracunHelper::pocetnaRetencijaNaAvansu($obr), false, true];
+        } elseif ($tip === 'konacna' && abs($oslobodjena) > 0.0001) {
+            $rows[] = ['Oslobođena retencija (sa avansa)', $oslobodjena, false, true];
         }
         $rows[] = [$placanjeLabel, $zaPlacanje, true, true];
 

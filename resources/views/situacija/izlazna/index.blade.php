@@ -391,9 +391,13 @@
                         {{ $opisObracuna }}
                     @elseif(!empty($obrJson))
                         Bruto {{ number_format((float)($obrJson['bruto'] ?? $s->vrednost ?? 0), 2, ',', '.') }},
-                        opravđen avans {{ number_format((float)($obrJson['opravdan_avans_iznos'] ?? $obrJson['odbitak_avans'] ?? 0), 2, ',', '.') }},
-                        retencija {{ number_format((float)($obrJson['retencija'] ?? 0), 2, ',', '.') }},
+                        @if(($s->tip ?? '') === 'avans')
+                            zadržavanje pri isplati {{ number_format((float)($obrJson['retencija_pocetna'] ?? $obrJson['retencija'] ?? 0), 2, ',', '.') }},
+                        @endif
                         za naplatu {{ number_format((float)($obrJson['za_naplatu'] ?? 0), 2, ',', '.') }}.
+                        @if(($s->tip ?? '') === 'privremena')
+                            (odbitak avansa i zadržavanje ostalo — u koloni Avans)
+                        @endif
                     @else
                         <span class="text-muted">Nema sačuvanog detalja — izmenite i sačuvajte situaciju da se ponovo izračuna.</span>
                     @endif
@@ -732,13 +736,11 @@ document.addEventListener('DOMContentLoaded', function () {
         const fields = tip === 'avans'
             ? [
                 ['Bruto (avans)', obr.bruto],
-                ['Odbitak avansa', obr.odbitak_avans],
-                ['Retencija', obr.retencija],
+                ['Zadržavanje pri isplati', obr.retencija_pocetna ?? obr.retencija],
                 ['Za naplatu', obr.za_naplatu],
             ]
             : [
                 ['Bruto (vrednost situacije)', obr.bruto],
-                ['Opravđen avans iznos', obr.opravdan_avans_iznos ?? obr.odbitak_avans],
                 ['Oslobođena retencija', obr.oslobodjena_retencija],
                 ['Za naplatu', obr.za_naplatu],
             ];

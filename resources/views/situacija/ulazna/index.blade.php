@@ -1028,13 +1028,11 @@ document.addEventListener('DOMContentLoaded', function() {
         const fields = tip === 'avans'
             ? [
                 ['Bruto (avans)', obr.bruto],
-                ['Odbitak avansa', obr.odbitak_avans],
-                ['Zadržavanje', obr.retencija],
+                ['Zadržavanje pri isplati', obr.retencija_pocetna ?? obr.retencija],
                 ['Za isplatu', obr.za_isplatu ?? obr.za_naplatu],
             ]
             : [
                 ['Bruto (vrednost situacije)', obr.bruto],
-                ['Opravđen avans iznos', obr.opravdan_avans_iznos ?? obr.odbitak_avans],
                 ['Oslobođeno zadržavanje', obr.oslobodjena_retencija],
                 ['Za isplatu', obr.za_isplatu ?? obr.za_naplatu],
             ];
