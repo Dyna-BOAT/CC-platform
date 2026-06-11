@@ -233,7 +233,7 @@
                 </div>
 
                 <div class="col-md-4">
-                    <label class="form-label mb-1"><small>Vrednost (za naplatu)</small></label>
+                    <label class="form-label mb-1"><small>Vrednost situacije (bruto)</small></label>
                     <input type="text" inputmode="decimal" name="vrednost" id="izlaznaVrednost" class="form-control" placeholder="0,00">
                     <div class="form-text text-muted">Za avans/privremenu/konačnu automatski iz obračuna; inače iz PSIT-a.</div>
                 </div>
@@ -260,7 +260,7 @@
                 <th>% Radova</th>
                 <th>Datum naplate</th>
                 <th>Valuta</th>
-                <th>Vrednost</th>
+                <th>Vrednost (bruto)</th>
                 <th>Kategorija</th>
                 <th>Dokument</th>
                 <th>Akcije</th>
@@ -301,10 +301,14 @@
                 <td>{{ $s->datum_naplate?->format('d.m.Y') ?? 'N/A' }}</td>
                 <td>{{ $s->valuta ?: 'RSD' }}</td>
                 <td>
-                    @if($s->vrednost !== null)
-                        {{ number_format((float)$s->vrednost, 2, ',', '.') }}
-                        @if($imaObracun)
-                            <div class="small text-muted">za naplatu</div>
+                    @php
+                        $vrednostBruto = isset($obrJson['bruto']) ? (float) $obrJson['bruto'] : ($s->vrednost !== null ? (float) $s->vrednost : null);
+                        $zaNaplatuPrikaz = (float) ($obrJson['za_naplatu'] ?? 0);
+                    @endphp
+                    @if($vrednostBruto !== null)
+                        {{ number_format($vrednostBruto, 2, ',', '.') }}
+                        @if($imaObracun && abs($zaNaplatuPrikaz) > 0.0001 && abs($zaNaplatuPrikaz - $vrednostBruto) > 0.01)
+                            <div class="small text-muted">za naplatu: {{ number_format($zaNaplatuPrikaz, 2, ',', '.') }}</div>
                         @endif
                     @else
                         N/A
@@ -386,10 +390,10 @@
                     @if(!empty($opisObracuna))
                         {{ $opisObracuna }}
                     @elseif(!empty($obrJson))
-                        Bruto {{ number_format((float)($obrJson['bruto'] ?? 0), 2, ',', '.') }},
-                        odbitak avansa {{ number_format((float)($obrJson['odbitak_avans'] ?? 0), 2, ',', '.') }},
+                        Bruto {{ number_format((float)($obrJson['bruto'] ?? $s->vrednost ?? 0), 2, ',', '.') }},
+                        opravđen avans {{ number_format((float)($obrJson['opravdan_avans_iznos'] ?? $obrJson['odbitak_avans'] ?? 0), 2, ',', '.') }},
                         retencija {{ number_format((float)($obrJson['retencija'] ?? 0), 2, ',', '.') }},
-                        za naplatu {{ number_format((float)($obrJson['za_naplatu'] ?? $s->vrednost ?? 0), 2, ',', '.') }}.
+                        za naplatu {{ number_format((float)($obrJson['za_naplatu'] ?? 0), 2, ',', '.') }}.
                     @else
                         <span class="text-muted">Nema sačuvanog detalja — izmenite i sačuvajte situaciju da se ponovo izračuna.</span>
                     @endif
@@ -727,7 +731,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         const fields = [
             ['Bruto', obr.bruto],
-            ['Odbitak avansa', obr.odbitak_avans],
+            ['Opravđen avans iznos', obr.opravdan_avans_iznos ?? obr.odbitak_avans],
             ['Retencija', obr.retencija],
             ['Oslobođena retencija', obr.oslobodjena_retencija],
             ['Za naplatu', obr.za_naplatu],
@@ -737,8 +741,8 @@ document.addEventListener('DOMContentLoaded', function () {
             return '<div class="col-md-2 col-6"><span class="text-muted">' + pair[0] + ':</span> <strong>' + fmtMoney(pair[1]) + '</strong></div>';
         }).join('');
 
-        if (obr.za_naplatu != null && document.getElementById('izlaznaVrednost')) {
-            setVrednost(obr.za_naplatu);
+        if (obr.bruto != null && document.getElementById('izlaznaVrednost')) {
+            setVrednost(obr.bruto);
         }
 
         if (obracunPreviewOpis) {

@@ -79,7 +79,7 @@
                 <tbody>
                     @foreach([
                         ['label' => 'Bruto', 'key' => 'bruto'],
-                        ['label' => 'Odbitak avansa', 'key' => 'odbitak_avans'],
+                        ['label' => 'Opravđen avans iznos', 'key' => 'opravdan_avans_iznos'],
                         ['label' => 'Zadržavanje', 'key' => 'retencija'],
                         ['label' => 'Oslobođeno zadržavanje', 'key' => 'oslobodjena_retencija'],
                         ['label' => 'Za isplatu', 'key' => 'za_isplatu', 'bold' => true],

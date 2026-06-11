@@ -40,10 +40,11 @@
                             <ul class="mb-0 ps-3">
                                 <li>Unosi se <strong>kumulativni %</strong> izvedenih radova (ne inkrementalni)</li>
                                 <li>Bruto = ugovoreno × (tekući kum. % − prethodni kum. %) ÷ 100</li>
-                                <li>Odbitak avansa — proporcionalno, dok se ne zatvori primljeni avans</li>
-                                <li>Osnovica = bruto − odbitak avansa</li>
+                                <li><strong>Vrednost situacije (bruto)</strong> — puna vrednost izvedenih radova, bez umanjenja avansom</li>
+                                <li><strong>Opravđen avans iznos</strong> — proporcionalno, dok se ne zatvori primljeni avans (evidentira se posebno)</li>
+                                <li>Osnovica za retenciju = bruto − opravđen avans</li>
                                 <li>Retencija = osnovica × retencija % (ako je uključena garancija dobro izvršenje)</li>
-                                <li><strong>Za naplatu = osnovica − retencija</strong></li>
+                                <li><strong>Za naplatu = bruto − opravđen avans − retencija</strong></li>
                             </ul>
                         </div>
                     </div>
@@ -53,9 +54,9 @@
                             <ul class="mb-0 ps-3">
                                 <li>Moguća tek posle <strong>primopredaje</strong> objekta</li>
                                 <li>Bruto = preostali radovi (ugovoreno − fakturisano po privremenim)</li>
-                                <li>Odbitak = preostali nezatvoreni avans</li>
+                                <li>Opravđen avans iznos = preostali nezatvoreni avans</li>
                                 <li>Oslobađa se ukupna retencija zadržana na privremenim</li>
-                                <li><strong>Za naplatu = bruto − avans + oslobođena retencija</strong></li>
+                                <li><strong>Za naplatu = bruto − opravđen avans + oslobođena retencija</strong></li>
                             </ul>
                         </div>
                     </div>
@@ -103,7 +104,7 @@
                 </div>
 
                 <p class="text-muted mb-0 mt-2">
-                    Pri čuvanju situacije obračun se ponovo izvršava na serveru; vrednost „za naplatu” i detalji se čuvaju u polju <code>obracun_json</code>.
+                    Pri čuvanju situacije obračun se ponovo izvršava na serveru; <strong>vrednost situacije</strong> je bruto, a opravđen avans i iznos za naplatu su u <code>obracun_json</code>.
                     Pregled ispod tabele prikazuje tačan opis za svaku evidentiranu situaciju.
                 </p>
             </div>

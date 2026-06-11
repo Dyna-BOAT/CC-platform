@@ -214,9 +214,9 @@
                 </div>
 
                 <div class="col-md-4">
-                    <label class="form-label mb-1"><small>Iznos za isplatu</small></label>
+                    <label class="form-label mb-1"><small>Vrednost situacije (bruto)</small></label>
                     <input id="ukupnoPoFakturi" type="number" step="0.01" name="vrednost" class="form-control" placeholder="0.00" min="0">
-                    <div class="form-text text-muted">Za avans/privremenu/konačnu automatski iz obračuna.</div>
+                    <div class="form-text text-muted">Puna vrednost situacije; opravđen avans i iznos za isplatu su u pregledu obračuna.</div>
                 </div>
 
                 <div class="col-md-4">
@@ -255,7 +255,7 @@
                 <th>% Radova</th>
                 <th>Datum naplate</th>
                 <th>Valuta</th>
-                <th>Vrednost</th>
+                <th>Vrednost (bruto)</th>
                 <th>Kategorija</th>
                 <th>Dokument</th>
                 <th>Akcije</th>
@@ -300,8 +300,15 @@
                 <td>{{ $s->datum_naplate?->format('d.m.Y') ?? 'N/A' }}</td>
                 <td>{{ $s->valuta ?: 'RSD' }}</td>
                 <td>
-                    @if($s->vrednost !== null)
-                        {{ \App\Support\SrAmountFormat::format((float) $s->vrednost) }}
+                    @php
+                        $vrednostBruto = isset($obrJson['bruto']) ? (float) $obrJson['bruto'] : ($s->vrednost !== null ? (float) $s->vrednost : null);
+                        $zaIsplatuPrikaz = (float) ($obrJson['za_isplatu'] ?? $obrJson['za_naplatu'] ?? 0);
+                    @endphp
+                    @if($vrednostBruto !== null)
+                        {{ \App\Support\SrAmountFormat::format($vrednostBruto) }}
+                        @if($imaObracun && abs($zaIsplatuPrikaz) > 0.0001 && abs($zaIsplatuPrikaz - $vrednostBruto) > 0.01)
+                            <div class="small text-muted">za isplatu: {{ \App\Support\SrAmountFormat::format($zaIsplatuPrikaz) }}</div>
+                        @endif
                     @else
                         N/A
                     @endif
@@ -1020,7 +1027,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
         const fields = [
             ['Bruto', obr.bruto],
-            ['Odbitak avansa', obr.odbitak_avans],
+            ['Opravđen avans iznos', obr.opravdan_avans_iznos ?? obr.odbitak_avans],
             ['Zadržavanje', obr.retencija],
             ['Za isplatu', obr.za_isplatu ?? obr.za_naplatu],
         ];
@@ -1029,9 +1036,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 return '<div class="col-md-3 col-6"><span class="text-muted">' + p[0] + ':</span> <strong>' + formatSrAmount(p[1]) + '</strong></div>';
             }).join('');
         }
-        const zaIsplatu = obr.za_isplatu ?? obr.za_naplatu;
-        if (zaIsplatu != null && document.getElementById('ukupnoPoFakturi')) {
-            document.getElementById('ukupnoPoFakturi').value = Number(zaIsplatu).toFixed(2);
+        if (obr.bruto != null && document.getElementById('ukupnoPoFakturi')) {
+            document.getElementById('ukupnoPoFakturi').value = Number(obr.bruto).toFixed(2);
         }
         if (obracunOpis) {
             if (obr.opis) {

@@ -89,7 +89,7 @@
                     @php
                         $rows = [
                             ['label' => 'Bruto', 'key' => 'bruto'],
-                            ['label' => 'Odbitak avansa', 'key' => 'odbitak_avans'],
+                            ['label' => 'Opravđen avans iznos', 'key' => 'opravdan_avans_iznos'],
                             ['label' => 'Retencija', 'key' => 'retencija'],
                             ['label' => 'Oslobođena retencija', 'key' => 'oslobodjena_retencija'],
                             ['label' => 'Za naplatu', 'key' => 'za_naplatu', 'bold' => true],

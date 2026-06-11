@@ -275,7 +275,7 @@ class SituacijaUlaznaController extends Controller
             }
 
             $obr = $result['obracun'] ?? [];
-            $data['vrednost'] = $obr['za_isplatu'] ?? $obr['za_naplatu'] ?? $data['vrednost'] ?? null;
+            $data['vrednost'] = \App\Support\SituacijaObracunHelper::vrednostSituacije($obr, isset($data['vrednost']) ? (float) $data['vrednost'] : null);
             if (isset($obr['kumulativni_procenat'])) {
                 $data['procenat_izvedenih_radova'] = $obr['kumulativni_procenat'];
             }
@@ -342,7 +342,7 @@ class SituacijaUlaznaController extends Controller
             }
 
             $obr = $result['obracun'] ?? [];
-            $data['vrednost'] = $obr['za_isplatu'] ?? $obr['za_naplatu'] ?? $data['vrednost'] ?? null;
+            $data['vrednost'] = \App\Support\SituacijaObracunHelper::vrednostSituacije($obr, isset($data['vrednost']) ? (float) $data['vrednost'] : null);
             if (isset($obr['kumulativni_procenat'])) {
                 $data['procenat_izvedenih_radova'] = $obr['kumulativni_procenat'];
             }
@@ -475,7 +475,7 @@ class SituacijaUlaznaController extends Controller
             return back()->with('error', 'Nema obračuna za ovu fakturu. Sačuvajte je ponovo da se izračuna obračun.');
         }
 
-        $zaIsplatu = (float) ($obr['za_isplatu'] ?? $obr['za_naplatu'] ?? $situacija->vrednost ?? 0);
+        $zaIsplatu = \App\Support\SituacijaObracunHelper::zaPlacanje($obr);
 
         $invoice = [
             'project_id' => $project->id,

@@ -229,7 +229,7 @@ class SituacijaIzlaznaController extends Controller
             }
 
             $obr = $result['obracun'] ?? [];
-            $data['vrednost'] = $obr['za_naplatu'] ?? $data['vrednost'] ?? null;
+            $data['vrednost'] = \App\Support\SituacijaObracunHelper::vrednostSituacije($obr, isset($data['vrednost']) ? (float) $data['vrednost'] : null);
             if (isset($obr['kumulativni_procenat'])) {
                 $data['procenat_izvedenih_radova'] = $obr['kumulativni_procenat'];
             }
@@ -281,7 +281,7 @@ class SituacijaIzlaznaController extends Controller
             }
 
             $obr = $result['obracun'] ?? [];
-            $data['vrednost'] = $obr['za_naplatu'] ?? $data['vrednost'] ?? null;
+            $data['vrednost'] = \App\Support\SituacijaObracunHelper::vrednostSituacije($obr, isset($data['vrednost']) ? (float) $data['vrednost'] : null);
             if (isset($obr['kumulativni_procenat'])) {
                 $data['procenat_izvedenih_radova'] = $obr['kumulativni_procenat'];
             }
@@ -553,11 +553,12 @@ class SituacijaIzlaznaController extends Controller
         }
 
         $items = $this->itemsFromObracun($obr, (string) ($situacija->tip ?? ''));
-        $totals = $this->invoiceTotalsFromItems($items, [
-            'total_bezpdv' => (float) ($obr['za_naplatu'] ?? $situacija->vrednost ?? 0),
-            'total_pdv' => 0,
-            'total_sa_pdv' => (float) ($obr['za_naplatu'] ?? $situacija->vrednost ?? 0),
-        ]);
+        $zaNaplatu = \App\Support\SituacijaObracunHelper::zaPlacanje($obr, $situacija->vrednost !== null ? (float) $situacija->vrednost : null);
+        $totals = [
+            'bezpdv' => $zaNaplatu,
+            'pdv' => 0.0,
+            'sa_pdv' => $zaNaplatu,
+        ];
 
         $invoice = [
             'project_id' => $project->id,
@@ -621,33 +622,9 @@ class SituacijaIzlaznaController extends Controller
      */
     private function itemsFromObracun(array $obr, string $tip): array
     {
-        $rows = [];
-        $bruto = (float) ($obr['bruto'] ?? 0);
-        $odbitak = (float) ($obr['odbitak_avans'] ?? 0);
-        $retencija = (float) ($obr['retencija'] ?? 0);
-        $oslobodjena = (float) ($obr['oslobodjena_retencija'] ?? 0);
-        $zaNaplatu = (float) ($obr['za_naplatu'] ?? 0);
-
-        if ($tip === 'avans') {
-            $rows[] = ['opis' => 'Avans po ugovoru — za naplatu', 'bezpdv' => $zaNaplatu, 'pdv' => 0];
-        } else {
-            if (abs($bruto) > 0.0001) {
-                $rows[] = ['opis' => 'Bruto vrednost izvedenih radova (ova situacija)', 'bezpdv' => $bruto, 'pdv' => 0];
-            }
-            if (abs($odbitak) > 0.0001) {
-                $rows[] = ['opis' => 'Odbitak avansa', 'bezpdv' => -$odbitak, 'pdv' => 0];
-            }
-            if (abs($retencija) > 0.0001) {
-                $rows[] = ['opis' => 'Retencija (garancija dobro izvršenje)', 'bezpdv' => -$retencija, 'pdv' => 0];
-            }
-            if (abs($oslobodjena) > 0.0001) {
-                $rows[] = ['opis' => 'Oslobođena retencija', 'bezpdv' => $oslobodjena, 'pdv' => 0];
-            }
-        }
-
-        $rows[] = ['opis' => 'Ukupno za naplatu', 'bezpdv' => $zaNaplatu, 'pdv' => 0];
-
-        return $this->normalizeInvoiceItems($rows);
+        return $this->normalizeInvoiceItems(
+            \App\Support\SituacijaObracunHelper::invoiceLineItems($obr, $tip, false)
+        );
     }
 
     /**

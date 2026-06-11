@@ -2,6 +2,7 @@
 
 namespace App\Services\Finance;
 
+use App\Support\SituacijaObracunHelper;
 use PhpOffice\PhpWord\Element\Section;
 use PhpOffice\PhpWord\Element\Table;
 use PhpOffice\PhpWord\IOFactory;
@@ -75,6 +76,12 @@ class SituacijaFakturaDocxExporter
         $totals = is_array($invoice['totals'] ?? null)
             ? $invoice['totals']
             : $this->totalsFromItems($items, $invoice);
+
+        $obrForSummary = is_array($invoice['obracun'] ?? null) ? $invoice['obracun'] : [];
+        if ($obrForSummary !== [] && ($invoice['invoice_type'] ?? '') !== 'avans') {
+            $this->addObracunSummaryTable($section, $obrForSummary, $valuta, $isUlazna);
+            $section->addTextBreak(1);
+        }
 
         $section->addText('Stavke', ['bold' => true, 'size' => 10, 'underline' => 'single']);
         $section->addTextBreak(1);
@@ -232,6 +239,9 @@ class SituacijaFakturaDocxExporter
                 'pdv_procenat' => round($pdvPct, 2),
                 'pdv_iznos' => $pdvAmount,
                 'sa_pdv' => round($bezpdv + $pdvAmount, 2),
+                'ukupno_za_placanje' => ! empty($row['ukupno_za_placanje']),
+                'opravdan_avans' => ! empty($row['opravdan_avans']),
+                'vrednost_situacije' => ! empty($row['vrednost_situacije']),
             ];
             $i++;
         }
@@ -241,40 +251,48 @@ class SituacijaFakturaDocxExporter
 
     /**
      * @param  array<string, mixed>  $obr
+     */
+    private function addObracunSummaryTable(Section $section, array $obr, string $valuta, bool $isUlazna): void
+    {
+        $section->addText('Obračun situacije', ['bold' => true, 'size' => 10, 'underline' => 'single']);
+        $section->addTextBreak(1);
+
+        $bruto = (float) ($obr['bruto'] ?? 0);
+        $opravdan = SituacijaObracunHelper::opravdanAvansIznos($obr);
+        $retencija = (float) ($obr['retencija'] ?? 0);
+        $oslobodjena = (float) ($obr['oslobodjena_retencija'] ?? 0);
+        $zaPlacanje = SituacijaObracunHelper::zaPlacanje($obr);
+        $placanjeLabel = $isUlazna ? 'Za isplatu' : 'Za naplatu';
+
+        $table = $section->addTable($this->tableBorder);
+        foreach ([
+            ['Vrednost situacije (bruto)', $bruto, false],
+            ['Opravđen avans iznos', $opravdan, false],
+            [$isUlazna ? 'Zadržavanje' : 'Retencija', $retencija, false],
+            ['Oslobođena retencija', $oslobodjena, false],
+            [$placanjeLabel, $zaPlacanje, true],
+        ] as [$label, $amount, $bold]) {
+            if (abs((float) $amount) < 0.0001 && ! $bold) {
+                continue;
+            }
+            $row = $table->addRow();
+            $row->addCell(4500, ['bgColor' => $bold ? 'FFF3CD' : 'F2F2F2'])
+                ->addText($label, ['bold' => $bold, 'size' => 9]);
+            $row->addCell(4500)->addText(
+                $this->formatMoney((float) $amount, $valuta),
+                ['bold' => $bold, 'size' => 9],
+                ['alignment' => Jc::END],
+            );
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $obr
      * @return array<int, array<string, mixed>>
      */
     private function itemsFromObracun(array $obr, string $tip, bool $isUlazna): array
     {
-        $rows = [];
-        $bruto = (float) ($obr['bruto'] ?? 0);
-        $odbitak = (float) ($obr['odbitak_avans'] ?? 0);
-        $retencija = (float) ($obr['retencija'] ?? 0);
-        $oslobodjena = (float) ($obr['oslobodjena_retencija'] ?? 0);
-        $zaNaplatu = (float) ($obr['za_isplatu'] ?? $obr['za_naplatu'] ?? 0);
-
-        if ($tip === 'avans') {
-            $label = $isUlazna ? 'Avans po ugovoru — za isplatu' : 'Avans po ugovoru — za naplatu';
-            $rows[] = ['opis' => $label, 'bezpdv' => $zaNaplatu, 'pdv' => 0];
-        } else {
-            if (abs($bruto) > 0.0001) {
-                $rows[] = ['opis' => 'Bruto vrednost izvedenih radova (ova situacija)', 'bezpdv' => $bruto, 'pdv' => 0];
-            }
-            if (abs($odbitak) > 0.0001) {
-                $rows[] = ['opis' => 'Odbitak avansa', 'bezpdv' => -$odbitak, 'pdv' => 0];
-            }
-            if (abs($retencija) > 0.0001) {
-                $label = $isUlazna ? 'Zadržavanje (garancija dobro izvršenje)' : 'Retencija (garancija dobro izvršenje)';
-                $rows[] = ['opis' => $label, 'bezpdv' => -$retencija, 'pdv' => 0];
-            }
-            if (abs($oslobodjena) > 0.0001) {
-                $rows[] = ['opis' => 'Oslobođena retencija', 'bezpdv' => $oslobodjena, 'pdv' => 0];
-            }
-        }
-
-        $totalLabel = $isUlazna ? 'Ukupno za isplatu' : 'Ukupno za naplatu';
-        $rows[] = ['opis' => $totalLabel, 'bezpdv' => $zaNaplatu, 'pdv' => 0];
-
-        return $this->normalizeItems($rows);
+        return $this->normalizeItems(SituacijaObracunHelper::invoiceLineItems($obr, $tip, $isUlazna));
     }
 
     /**
@@ -293,14 +311,14 @@ class SituacijaFakturaDocxExporter
             $sa += (float) ($row['sa_pdv'] ?? 0);
         }
 
-        if ($items === []) {
-            $obr = is_array($invoice['obracun'] ?? null) ? $invoice['obracun'] : [];
-            $fallback = (float) ($obr['za_isplatu'] ?? $obr['za_naplatu'] ?? 0);
+        $obr = is_array($invoice['obracun'] ?? null) ? $invoice['obracun'] : [];
+        $zaPlacanje = SituacijaObracunHelper::zaPlacanje($obr);
 
+        if ($items === [] || collect($items)->contains(fn ($row) => ! empty($row['ukupno_za_placanje']))) {
             return [
-                'bezpdv' => round($fallback, 2),
+                'bezpdv' => $zaPlacanje,
                 'pdv' => 0.0,
-                'sa_pdv' => round($fallback, 2),
+                'sa_pdv' => $zaPlacanje,
             ];
         }
 
