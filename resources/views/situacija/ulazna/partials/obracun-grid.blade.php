@@ -78,16 +78,21 @@
                 </thead>
                 <tbody>
                     @foreach([
-                        ['label' => 'Bruto', 'key' => 'bruto'],
-                        ['label' => 'Opravđen avans iznos', 'key' => 'opravdan_avans_iznos'],
-                        ['label' => 'Zadržavanje', 'key' => 'retencija'],
-                        ['label' => 'Oslobođeno zadržavanje', 'key' => 'oslobodjena_retencija'],
+                        ['label' => 'Bruto (vrednost situacije)', 'key' => 'bruto'],
+                        ['label' => 'Opravđen avans iznos', 'key' => 'opravdan_avans_iznos', 'tips' => ['privremena', 'konacna']],
+                        ['label' => 'Odbitak avansa', 'key' => 'odbitak_avans', 'tips' => ['avans']],
+                        ['label' => 'Zadržavanje', 'key' => 'retencija', 'tips' => ['avans']],
+                        ['label' => 'Oslobođeno zadržavanje', 'key' => 'oslobodjena_retencija', 'tips' => ['konacna']],
                         ['label' => 'Za isplatu', 'key' => 'za_isplatu', 'bold' => true],
                     ] as $row)
                         <tr @if(!empty($row['bold'])) class="table-warning" @endif>
                             <td class="text-start fw-semibold">{{ $row['label'] }}</td>
                             @foreach($cols as $col)
-                                <td>{{ $fmt($col[$row['key']] ?? null) }}</td>
+                                @php
+                                    $tipKolone = (string) ($col['tip'] ?? '');
+                                    $prikazi = empty($row['tips']) || in_array($tipKolone, $row['tips'], true);
+                                @endphp
+                                <td>{{ $prikazi ? $fmt($col[$row['key']] ?? null) : '—' }}</td>
                             @endforeach
                             <td class="table-secondary fw-semibold">
                                 @if($row['key'] === 'oslobodjena_retencija')

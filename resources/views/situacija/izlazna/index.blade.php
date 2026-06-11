@@ -729,13 +729,19 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         }
 
-        const fields = [
-            ['Bruto', obr.bruto],
-            ['Opravđen avans iznos', obr.opravdan_avans_iznos ?? obr.odbitak_avans],
-            ['Retencija', obr.retencija],
-            ['Oslobođena retencija', obr.oslobodjena_retencija],
-            ['Za naplatu', obr.za_naplatu],
-        ];
+        const fields = tip === 'avans'
+            ? [
+                ['Bruto (avans)', obr.bruto],
+                ['Odbitak avansa', obr.odbitak_avans],
+                ['Retencija', obr.retencija],
+                ['Za naplatu', obr.za_naplatu],
+            ]
+            : [
+                ['Bruto (vrednost situacije)', obr.bruto],
+                ['Opravđen avans iznos', obr.opravdan_avans_iznos ?? obr.odbitak_avans],
+                ['Oslobođena retencija', obr.oslobodjena_retencija],
+                ['Za naplatu', obr.za_naplatu],
+            ];
 
         obracunPreviewRows.innerHTML = fields.map(function (pair) {
             return '<div class="col-md-2 col-6"><span class="text-muted">' + pair[0] + ':</span> <strong>' + fmtMoney(pair[1]) + '</strong></div>';

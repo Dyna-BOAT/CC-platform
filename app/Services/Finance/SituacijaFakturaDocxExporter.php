@@ -78,8 +78,9 @@ class SituacijaFakturaDocxExporter
             : $this->totalsFromItems($items, $invoice);
 
         $obrForSummary = is_array($invoice['obracun'] ?? null) ? $invoice['obracun'] : [];
-        if ($obrForSummary !== [] && ($invoice['invoice_type'] ?? '') !== 'avans') {
-            $this->addObracunSummaryTable($section, $obrForSummary, $valuta, $isUlazna);
+        $invoiceTip = (string) ($invoice['invoice_type'] ?? '');
+        if ($obrForSummary !== [] && in_array($invoiceTip, ['avans', 'privremena', 'konacna'], true)) {
+            $this->addObracunSummaryTable($section, $obrForSummary, $valuta, $isUlazna, $invoiceTip);
             $section->addTextBreak(1);
         }
 
@@ -252,27 +253,40 @@ class SituacijaFakturaDocxExporter
     /**
      * @param  array<string, mixed>  $obr
      */
-    private function addObracunSummaryTable(Section $section, array $obr, string $valuta, bool $isUlazna): void
+    private function addObracunSummaryTable(Section $section, array $obr, string $valuta, bool $isUlazna, string $tip): void
     {
         $section->addText('Obračun situacije', ['bold' => true, 'size' => 10, 'underline' => 'single']);
         $section->addTextBreak(1);
 
         $bruto = (float) ($obr['bruto'] ?? 0);
         $opravdan = SituacijaObracunHelper::opravdanAvansIznos($obr);
+        $odbitak = SituacijaObracunHelper::odbitakAvans($obr);
         $retencija = (float) ($obr['retencija'] ?? 0);
         $oslobodjena = (float) ($obr['oslobodjena_retencija'] ?? 0);
         $zaPlacanje = SituacijaObracunHelper::zaPlacanje($obr);
         $placanjeLabel = $isUlazna ? 'Za isplatu' : 'Za naplatu';
 
+        $rows = [
+            ['Vrednost situacije (bruto)', $bruto, false, true],
+        ];
+        if ($tip === 'avans') {
+            if (abs($odbitak) > 0.0001) {
+                $rows[] = ['Odbitak avansa', $odbitak, false, true];
+            }
+            $rows[] = [$isUlazna ? 'Zadržavanje' : 'Retencija', $retencija, false, true];
+        } elseif (in_array($tip, ['privremena', 'konacna'], true)) {
+            if (abs($opravdan) > 0.0001) {
+                $rows[] = ['Opravđen avans iznos (po % izvršenja)', $opravdan, false, true];
+            }
+            if ($tip === 'konacna' && abs($oslobodjena) > 0.0001) {
+                $rows[] = ['Oslobođena retencija', $oslobodjena, false, true];
+            }
+        }
+        $rows[] = [$placanjeLabel, $zaPlacanje, true, true];
+
         $table = $section->addTable($this->tableBorder);
-        foreach ([
-            ['Vrednost situacije (bruto)', $bruto, false],
-            ['Opravđen avans iznos', $opravdan, false],
-            [$isUlazna ? 'Zadržavanje' : 'Retencija', $retencija, false],
-            ['Oslobođena retencija', $oslobodjena, false],
-            [$placanjeLabel, $zaPlacanje, true],
-        ] as [$label, $amount, $bold]) {
-            if (abs((float) $amount) < 0.0001 && ! $bold) {
+        foreach ($rows as [$label, $amount, $bold, $always]) {
+            if (! $always && abs((float) $amount) < 0.0001) {
                 continue;
             }
             $row = $table->addRow();

@@ -28,8 +28,8 @@
                             <ul class="mb-0 ps-3">
                                 <li>Bruto = ugovoreno × (avans % ÷ 100)</li>
                                 <li>Avans % uzima se sa ugovora investitora ili se unosi ručno</li>
-                                <li>Nema odbitka avansa ni retencije</li>
-                                <li><strong>Za naplatu = bruto</strong></li>
+                                <li><strong>Retencija / zadržavanje</strong> se primenjuje samo ovde (na avans)</li>
+                                <li><strong>Za naplatu = bruto − retencija</strong></li>
                                 <li>Dozvoljena je jedna avansna situacija po ugovoru</li>
                             </ul>
                         </div>
@@ -40,11 +40,10 @@
                             <ul class="mb-0 ps-3">
                                 <li>Unosi se <strong>kumulativni %</strong> izvedenih radova (ne inkrementalni)</li>
                                 <li>Bruto = ugovoreno × (tekući kum. % − prethodni kum. %) ÷ 100</li>
-                                <li><strong>Vrednost situacije (bruto)</strong> — puna vrednost izvedenih radova, bez umanjenja avansom</li>
-                                <li><strong>Opravđen avans iznos</strong> — proporcionalno, dok se ne zatvori primljeni avans (evidentira se posebno)</li>
-                                <li>Osnovica za retenciju = bruto − opravđen avans</li>
-                                <li>Retencija = osnovica × retencija % (ako je uključena garancija dobro izvršenje)</li>
-                                <li><strong>Za naplatu = bruto − opravđen avans − retencija</strong></li>
+                                <li><strong>Vrednost situacije (bruto)</strong> — puna vrednost izvedenih radova</li>
+                                <li><strong>Opravđen avans iznos</strong> — po % izvršenja (samo evidencija, ne umanjuje bruto)</li>
+                                <li>Odbitak avansa i retencija <strong>ne idu</strong> u kolonu privremene situacije</li>
+                                <li><strong>Za naplatu = bruto</strong> (puna vrednost situacije)</li>
                             </ul>
                         </div>
                     </div>
@@ -54,9 +53,9 @@
                             <ul class="mb-0 ps-3">
                                 <li>Moguća tek posle <strong>primopredaje</strong> objekta</li>
                                 <li>Bruto = preostali radovi (ugovoreno − fakturisano po privremenim)</li>
-                                <li>Opravđen avans iznos = preostali nezatvoreni avans</li>
-                                <li>Oslobađa se ukupna retencija zadržana na privremenim</li>
-                                <li><strong>Za naplatu = bruto − opravđen avans + oslobođena retencija</strong></li>
+                                <li>Opravđen avans iznos = preostali nezatvoreni avans (evidencija zatvaranja)</li>
+                                <li>Oslobađa se retencija zadržana na <strong>avansnom računu</strong></li>
+                                <li><strong>Za naplatu = bruto + oslobođena retencija</strong></li>
                             </ul>
                         </div>
                     </div>
