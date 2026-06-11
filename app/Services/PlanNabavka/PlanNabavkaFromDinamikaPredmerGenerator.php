@@ -253,8 +253,14 @@ class PlanNabavkaFromDinamikaPredmerGenerator
     {
         $index = [];
         foreach ($dinamikaRows as $row) {
-            if ($key = PredmerPositionKey::sifraKey($row->sifra)) {
+            if ($key = PredmerPositionKey::sifraKey($row->pozicija_predmera ?? null)) {
                 $index[$key] = $row;
+            }
+            if ($key = PredmerPositionKey::rbKey($row->pozicija_predmera ?? null)) {
+                $index[$key] ??= $row;
+            }
+            if ($key = PredmerPositionKey::sifraKey($row->sifra)) {
+                $index[$key] ??= $row;
             }
             if ($key = PredmerPositionKey::sifraKey($row->sifra_ugovaranja)) {
                 $index[$key] ??= $row;
@@ -276,6 +282,8 @@ class PlanNabavkaFromDinamikaPredmerGenerator
     private function matchPredmerRow(DinamikaIzvodjenja $din, array $predmerIndex): ?array
     {
         foreach (array_filter([
+            PredmerPositionKey::sifraKey($din->pozicija_predmera ?? null),
+            PredmerPositionKey::rbKey($din->pozicija_predmera ?? null),
             PredmerPositionKey::sifraKey($din->sifra),
             PredmerPositionKey::sifraKey($din->sifra_ugovaranja),
             PredmerPositionKey::rbKey($din->sifra),

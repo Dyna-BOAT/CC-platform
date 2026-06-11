@@ -34,7 +34,7 @@
             @endforeach
         </select>
         <div id="dinamika_verzija_help" class="form-text">
-            <strong>Iz dinamike:</strong> Početak IR (datumi), šifra pozicije, opis radova.
+            <strong>Iz dinamike:</strong> Početak IR (datumi), šifra pozicije, <code>pozicija_predmera</code> (POZ. iz predmera), opis radova.
             Količina prvo iz dinamike; predmer samo ako u dinamici nema količine.
         </div>
     </div>
@@ -50,11 +50,11 @@
                accept=".xlsx,.xls,.csv,.zip"
                aria-describedby="predmer_files_help">
         <div id="predmer_files_help" class="form-text">
-            <strong>Nije iz dinamike</strong> — dopuna količina
+            <strong>Dopuna količina</strong> (ne uvozi poseban predmer u aplikaciju): čita sve sheet-ove
+            (Enterijer, Krov, Fasada…). Očekuje kolone <em>POZ.</em>, <em>OPIS RADOVA</em>, <em>Jed. mere</em>, <em>Količina</em>.
+            Uparivanje sa dinamikom po poziciji (<code>1</code>, <code>1.1</code>, <code>7,1</code>…).
             @if($hasTenderRef)
-                ako nema na Drive ponude ili umesto Drive fajla.
-            @else
-                ako tender nije povezan.
+                Ako ne izaberete fajl, koristi se predmer sa Drive ponude.
             @endif
         </div>
     </div>

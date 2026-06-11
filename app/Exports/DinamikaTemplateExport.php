@@ -19,6 +19,7 @@ class DinamikaTemplateExport implements FromArray, WithHeadings, WithStyles, Wit
             [
                 '1.1.0.',                      // sifra_ugovaranja
                 '1.1.0.',                      // sifra
+                '1',                           // pozicija_predmera (POZ. iz predmera)
                 'Geodetski radovi',            // opis_aktivnosti
                 '',                             // kolicina
                 '',                             // jedinica_mere
@@ -37,6 +38,7 @@ class DinamikaTemplateExport implements FromArray, WithHeadings, WithStyles, Wit
             [
                 '',
                 '1.1.1.',
+                '1.1',
                 'Snimanje građevinskih osa',
                 '',                             // kolicina
                 '',                             // jedinica_mere
@@ -55,6 +57,7 @@ class DinamikaTemplateExport implements FromArray, WithHeadings, WithStyles, Wit
             [
                 '',
                 '1.1.2.',
+                '1.2',
                 'Elaborat',
                 '',                             // kolicina
                 '',                             // jedinica_mere
@@ -78,6 +81,7 @@ class DinamikaTemplateExport implements FromArray, WithHeadings, WithStyles, Wit
         return [
             'sifra_ugovaranja',
             'sifra',
+            'pozicija_predmera',
             'opis_aktivnosti',
             'kolicina',
             'jedinica_mere',
@@ -122,20 +126,21 @@ class DinamikaTemplateExport implements FromArray, WithHeadings, WithStyles, Wit
         return [
             'A' => 20,  // sifra_ugovaranja
             'B' => 15,  // sifra
-            'C' => 35,  // opis_aktivnosti
-            'D' => 15,  // kolicina
-            'E' => 10,  // jedinica_mere
-            'F' => 15,  // planirani_pocetak
-            'G' => 12,  // planirani_kraj
-            'H' => 15,  // datum_ugovaranja
-            'I' => 15,  // realni_pocetak
-            'J' => 15,  // realni_kraj
-            'K' => 15,  // cena
-            'L' => 35,  // napomene
-            'M' => 35,  // lokacija_na_objektu_opis
-            'N' => 40,  // lokacija_na_objektu_slika
-            'O' => 14,  // lokacija_pin_x
-            'P' => 14,  // lokacija_pin_y
+            'C' => 14,  // pozicija_predmera
+            'D' => 35,  // opis_aktivnosti
+            'E' => 15,  // kolicina
+            'F' => 10,  // jedinica_mere
+            'G' => 15,  // planirani_pocetak
+            'H' => 12,  // planirani_kraj
+            'I' => 15,  // datum_ugovaranja
+            'J' => 15,  // realni_pocetak
+            'K' => 15,  // realni_kraj
+            'L' => 15,  // cena
+            'M' => 35,  // napomene
+            'N' => 35,  // lokacija_na_objektu_opis
+            'O' => 40,  // lokacija_na_objektu_slika
+            'P' => 14,  // lokacija_pin_x
+            'Q' => 14,  // lokacija_pin_y
         ];
     }
 }

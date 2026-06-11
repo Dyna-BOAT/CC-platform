@@ -13,7 +13,9 @@ class PredmerPositionKey
         if ($s === '' || preg_match('/^\s*[-–—]\s*$/u', $s)) {
             return null;
         }
-        $s = str_replace(',', '.', $s);
+        if (preg_match('/^\d+,\d+([.,]\d+)?$/u', $s)) {
+            $s = str_replace(',', '.', $s);
+        }
 
         return $s;
     }

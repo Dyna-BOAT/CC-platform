@@ -12,6 +12,10 @@ final class PredmerSifra
         $c = str_replace(["\xc2\xa0", "\u{00A0}"], ' ', (string) $code);
         $c = trim(preg_replace('/\s+/', ' ', $c));
         $c = rtrim($c, ". \t\n\r");
+        if ($c !== '' && preg_match('/^\d+,\d+([.,]\d+)?$/u', $c)) {
+            $c = str_replace(',', '.', $c);
+        }
+
         return $c === '' ? null : $c;
     }
 

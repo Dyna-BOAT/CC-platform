@@ -17,6 +17,7 @@ class DinamikaIzvodjenja extends Model
         'updated_by',
         'sifra',
         'sifra_ugovaranja',
+        'pozicija_predmera',
         'plan_ugovaranja_id',
         'nadlezni_dinamika_id',
         'copied_from_id',

@@ -454,6 +454,14 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow, WithCustomCsv
             // If anything fails, keep defaults (treat as "new/changed")
         }
 
+        $rawPozicijaPredmera = $getCell($row, [
+            'pozicija_predmera', 'pozicija predmera', 'br_predmera', 'br predmera', 'poz', 'poz.',
+        ]);
+        $pozicijaPredmera = null;
+        if ($rawPozicijaPredmera !== null && trim((string) $rawPozicijaPredmera) !== '') {
+            $pozicijaPredmera = \App\Support\PredmerSifra::normalize(trim((string) $rawPozicijaPredmera));
+        }
+
         $rawKolicina = $getCell($row, ['kolicina', 'količina', 'kol', 'quantity']);
         $kolicina = $rawKolicina !== null ? $rawKolicina : null;
 
@@ -489,6 +497,9 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow, WithCustomCsv
             'plan_ugovaranja_id' => $planUgovaranjaId,
             'sifra' => $sifraNormalized ?? ($row['sifra'] ?? null),
             'sifra_ugovaranja' => $sifra_ugovaranja,
+            ...(Schema::hasColumn('dinamika_izvodjenjas', 'pozicija_predmera')
+                ? ['pozicija_predmera' => $pozicijaPredmera]
+                : []),
             'grupa_radova_id' => $grupa_id,
             'vrsta_radova_id' => $vrsta_id,
             'pozicija_radova_id' => $pozicija_id,

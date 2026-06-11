@@ -56,13 +56,63 @@ class PredmerExcelReader
 
     private function headerIndex(array $rows): ?int
     {
-        foreach (array_slice($rows, 0, 15) as $i => $row) {
-            $line = mb_strtolower(implode(' ', array_map('strval', $row)));
-            if (preg_match('/(predmer|sifra|rb|redni|red_br|r_br|br_predmera|opis|kolicin)/u', $line)) {
-                return $i;
+        $best = null;
+        $bestScore = 0;
+        foreach (array_slice($rows, 0, 30) as $i => $row) {
+            $score = $this->scoreHeaderRow($row);
+            if ($score > $bestScore) {
+                $bestScore = $score;
+                $best = $i;
             }
         }
+
+        if ($best !== null && $bestScore >= 3) {
+            return $best;
+        }
+
         return isset($rows[0]) ? 0 : null;
+    }
+
+    /** @param list<mixed> $row */
+    private function scoreHeaderRow(array $row): int
+    {
+        $hasPoz = false;
+        $hasOpis = false;
+        $hasKolicina = false;
+        $hasJm = false;
+
+        foreach ($row as $cell) {
+            $raw = trim((string) $cell);
+            if ($raw === '') {
+                continue;
+            }
+            $slug = Str::slug($raw, '_');
+            $lower = mb_strtolower($raw);
+
+            if (in_array($slug, ['poz', 'poz_'], true) || preg_match('/^poz\.?$/u', $lower)) {
+                $hasPoz = true;
+            }
+            if (str_contains($slug, 'opis') || str_contains($lower, 'opis radova')) {
+                $hasOpis = true;
+            }
+            if (str_contains($slug, 'kolicina') || str_contains($lower, 'količina')) {
+                $hasKolicina = true;
+            }
+            if (preg_match('/^(jed|jm|jedinica)/u', $slug) || (str_contains($lower, 'jed') && str_contains($lower, 'mere'))) {
+                $hasJm = true;
+            }
+        }
+
+        $score = ($hasPoz ? 1 : 0) + ($hasOpis ? 2 : 0) + ($hasKolicina ? 2 : 0) + ($hasJm ? 1 : 0);
+        $line = implode(' ', array_map('strval', $row));
+        if (mb_strlen(trim((string) ($row[0] ?? ''))) > 100) {
+            $score -= 4;
+        }
+        if (preg_match('/predmer.*predračun|predmer.*predracun/ui', $line)) {
+            $score -= 3;
+        }
+
+        return $score;
     }
 
     private function headers(array $row): array

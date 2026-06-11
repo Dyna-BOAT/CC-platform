@@ -43,6 +43,7 @@ class DinamikaIzvodjenjaExport implements FromCollection, WithHeadings, WithMapp
         return [
             'sifra_ugovaranja',
             'sifra',
+            'pozicija_predmera',
             'opis_aktivnosti',
             'kolicina',
             'jedinica_mere',
@@ -67,6 +68,8 @@ class DinamikaIzvodjenjaExport implements FromCollection, WithHeadings, WithMapp
             $dinamika->sifra_ugovaranja,
             // sifra
             $dinamika->sifra ?? '',
+            // pozicija_predmera (POZ. iz predmera)
+            $dinamika->pozicija_predmera ?? '',
             // opis_aktivnosti
             $dinamika->opis_radova,
             // planirani_pocetak (YYYY-MM-DD)

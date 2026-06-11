@@ -12,17 +12,30 @@ class PredmerRowNormalizer
     {
         $redniBrojPozicije = $this->normalizeRedniBroj($this->cell($raw, [
             'redni_broj', 'redni_broj_pozicije', 'redni_br', 'red_br', 'r_br', 'rb', 'r_b',
-            'br_predmera', 'broj_predmera', 'br_pozicije', 'br_poz', 'pozicija_predmera',
+            'br_predmera', 'broj_predmera', 'br_pozicije', 'br_poz', 'pozicija_predmera', 'poz',
         ]));
         $sifra = PredmerSifra::normalize($this->cell($raw, [
-            'sifra', 'sifra_pozicije', 'oznaka', 'sifra_ugovaranja', 'pozicija', 'šifra',
+            'sifra', 'sifra_pozicije', 'oznaka', 'sifra_ugovaranja', 'pozicija', 'šifra', 'poz',
         ]));
+        if ($sifra === null && $redniBrojPozicije !== null) {
+            $sifra = PredmerSifra::normalize($redniBrojPozicije);
+        }
         $opis = trim((string) ($this->cell($raw, ['opis_aktivnosti', 'opis', 'opis_radova', 'naziv', 'naziv_materijala']) ?? ''));
         if ($redniBrojPozicije === null && $sifra === null && $opis === '') {
             return null;
         }
         $kolicina = $this->num($this->cell($raw, ['kolicina', 'kolicina_materijala', 'kol']));
-        $jm = trim((string) ($this->cell($raw, ['jedinica_mere', 'jm', 'j_m']) ?? ''));
+        $jm = trim((string) ($this->cell($raw, ['jedinica_mere', 'jm', 'j_m', 'jed_mere']) ?? ''));
+        $pozLabel = $redniBrojPozicije ?? $sifra;
+        if ($pozLabel !== null && preg_match('/^(I|II|III|IV|V|VI|VII|VIII|IX|X)$/u', trim((string) $pozLabel))) {
+            return null;
+        }
+        if ($pozLabel !== null && preg_match('/^\d{2}-\d{2}$/u', trim((string) $pozLabel)) && $kolicina === null) {
+            return null;
+        }
+        if (preg_match('/\b(REKAPITULACIJA|NAPOMENA)\b/ui', $opis) && $kolicina === null && $jm === '') {
+            return null;
+        }
         $type = preg_match('/\b(UKUPNO|SUMA)\b/ui', $opis) ? 'sumarno' : (($kolicina === null && $jm === '' && ($sifra || $redniBrojPozicije)) ? 'grupa' : 'stavka');
         if ($type === 'sumarno') {
             return null;
@@ -54,6 +67,9 @@ class PredmerRowNormalizer
         $s = trim(preg_replace('/\s+/', ' ', str_replace("\xc2\xa0", ' ', (string) $value)));
         if ($s === '' || preg_match('/^\s*[-–—]\s*$/u', $s)) {
             return null;
+        }
+        if (preg_match('/^\d+,\d+([.,]\d+)?$/u', $s)) {
+            $s = str_replace(',', '.', $s);
         }
 
         return $s;
