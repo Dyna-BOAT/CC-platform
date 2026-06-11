@@ -26,24 +26,19 @@ class SituacijaObracunHelper
     }
 
     /**
-     * Odbitak avansa — samo na avansnom računu (ne na privremenim situacijama).
+     * Opravđen avans u koloni Avans (čita i staro polje odbitak_avans).
      *
      * @param  array<string, mixed>  $obr
      */
-    public static function odbitakAvans(array $obr): float
+    public static function opravdanAvansUKoloni(array $obr): float
     {
-        return (float) ($obr['odbitak_avans'] ?? 0);
+        return (float) ($obr['opravdan_avans'] ?? $obr['odbitak_avans'] ?? 0);
     }
 
-    /**
-     * @param  array<string, mixed>  $obr
-     * @return array<string, mixed>
-     */
-    public static function withOdbitakAvans(array $obr, float $iznos): array
+    /** @deprecated Koristiti opravdanAvansUKoloni() */
+    public static function odbitakAvans(array $obr): float
     {
-        $obr['odbitak_avans'] = round($iznos, 2);
-
-        return $obr;
+        return self::opravdanAvansUKoloni($obr);
     }
 
     public static function retencija(array $obr): float
@@ -56,8 +51,8 @@ class SituacijaObracunHelper
         return (float) ($obr['retencija_pocetna'] ?? $obr['retencija'] ?? 0);
     }
 
-    /** Odbitak avansa u koloni Avans = ukupan avans × kumulativni % izvršenja. */
-    public static function odbitakAvansaPoIzvrsenju(float $avansIznos, float $kumulativniProcenat): float
+    /** Opravđen avans u koloni Avans = ukupan avans × kumulativni % izvršenja. */
+    public static function opravdanAvansPoIzvrsenju(float $avansIznos, float $kumulativniProcenat): float
     {
         $kum = min(100.0, max(0.0, $kumulativniProcenat));
 
@@ -73,7 +68,7 @@ class SituacijaObracunHelper
     }
 
     /**
-     * U koloni Avans upisuje odbitak avansa i preostalo zadržavanje prema kumulativnom % izvršenja.
+     * U koloni Avans upisuje opravđen avans i preostalo zadržavanje prema kumulativnom % izvršenja.
      *
      * @param  list<array<string, mixed>>  $columns
      */
@@ -86,7 +81,8 @@ class SituacijaObracunHelper
 
             $pocetna = self::pocetnaRetencijaNaAvansu($col);
             $col['retencija_pocetna'] = round($pocetna, 2);
-            $col['odbitak_avans'] = self::odbitakAvansaPoIzvrsenju($avansIznos, $kumulativniProcenat);
+            $col['opravdan_avans'] = self::opravdanAvansPoIzvrsenju($avansIznos, $kumulativniProcenat);
+            $col['odbitak_avans'] = null;
             $col['zadrzavanje_ostalo'] = self::zadrzavanjeOstaloNaAvansu($pocetna, $kumulativniProcenat);
             $col['retencija'] = $col['zadrzavanje_ostalo'];
             $col['opravdan_avans_iznos'] = null;

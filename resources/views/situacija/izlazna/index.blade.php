@@ -396,7 +396,7 @@
                         @endif
                         za naplatu {{ number_format((float)($obrJson['za_naplatu'] ?? 0), 2, ',', '.') }}.
                         @if(($s->tip ?? '') === 'privremena')
-                            (odbitak avansa i zadržavanje ostalo — u koloni Avans)
+                            (opravđen avans i zadržavanje ostalo — u koloni Avans)
                         @endif
                     @else
                         <span class="text-muted">Nema sačuvanog detalja — izmenite i sačuvajte situaciju da se ponovo izračuna.</span>

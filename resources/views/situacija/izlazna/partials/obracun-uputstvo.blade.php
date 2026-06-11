@@ -29,7 +29,7 @@
                                 <li>Bruto = ugovoreno × (avans % ÷ 100)</li>
                                 <li>Avans % uzima se sa ugovora investitora ili se unosi ručno</li>
                                 <li><strong>Zadržavanje</strong> pri isplati avansa; u koloni se kasnije prati i <strong>zadržavanje ostalo</strong></li>
-                                <li><strong>Odbitak avansa</strong> u koloni = ukupan avans × kumulativni % izvršenja</li>
+                                <li><strong>Opravđen avans</strong> u koloni = ukupan avans × kumulativni % izvršenja</li>
                                 <li><strong>Za naplatu pri isplati</strong> = bruto − zadržavanje</li>
                                 <li>Dozvoljena je jedna avansna situacija po ugovoru</li>
                             </ul>
@@ -42,7 +42,7 @@
                                 <li>Unosi se <strong>kumulativni %</strong> izvedenih radova (ne inkrementalni)</li>
                                 <li>Bruto = ugovoreno × (tekući kum. % − prethodni kum. %) ÷ 100</li>
                                 <li><strong>Vrednost situacije (bruto)</strong> — puna vrednost; avans se <strong>ne odbija</strong></li>
-                                <li>Odbitak avansa i zadržavanje ostalo — samo u <strong>koloni Avans</strong> (ažurira se po kumulativnom % izvršenja)</li>
+                                <li>Opravđen avans i zadržavanje ostalo — samo u <strong>koloni Avans</strong> (ažurira se po kumulativnom % izvršenja)</li>
                                 <li><strong>Za naplatu = bruto</strong></li>
                             </ul>
                         </div>

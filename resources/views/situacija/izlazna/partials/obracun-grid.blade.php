@@ -45,7 +45,7 @@
                 <strong>{{ ($saldo['primopredaja'] ?? false) ? 'Da' : 'Ne' }}</strong>
             </div>
             <div class="col-md-3">
-                <span class="text-muted">Zatvoren avans:</span>
+                <span class="text-muted">Opravđen avans:</span>
                 <strong>{{ $fmt($saldo['zatvoren_avans'] ?? 0) }}</strong>
             </div>
             <div class="col-md-3">
@@ -89,7 +89,7 @@
                     @php
                         $rows = [
                             ['label' => 'Bruto (vrednost situacije)', 'key' => 'bruto'],
-                            ['label' => 'Odbitak avansa (po % izvršenja)', 'key' => 'odbitak_avans', 'tips' => ['avans']],
+                            ['label' => 'Opravđen avans (po % izvršenja)', 'key' => 'opravdan_avans', 'tips' => ['avans']],
                             ['label' => 'Zadržavanje ostalo na avansu', 'key' => 'retencija', 'tips' => ['avans']],
                             ['label' => 'Oslobođena retencija', 'key' => 'oslobodjena_retencija', 'tips' => ['konacna']],
                             ['label' => 'Za naplatu', 'key' => 'za_naplatu', 'bold' => true],

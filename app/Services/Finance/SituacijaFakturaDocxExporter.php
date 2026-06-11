@@ -259,8 +259,6 @@ class SituacijaFakturaDocxExporter
         $section->addTextBreak(1);
 
         $bruto = (float) ($obr['bruto'] ?? 0);
-        $opravdan = SituacijaObracunHelper::opravdanAvansIznos($obr);
-        $odbitak = SituacijaObracunHelper::odbitakAvans($obr);
         $retencija = (float) ($obr['retencija'] ?? 0);
         $oslobodjena = (float) ($obr['oslobodjena_retencija'] ?? 0);
         $zaPlacanje = SituacijaObracunHelper::zaPlacanje($obr);

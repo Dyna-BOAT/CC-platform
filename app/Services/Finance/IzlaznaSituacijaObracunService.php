@@ -66,7 +66,7 @@ class IzlaznaSituacijaObracunService
 
         $columns = [];
         $sumBruto = 0.0;
-        $sumOdbitakAvans = 0.0;
+        $sumOpravdanAvans = 0.0;
         $sumZadrzavanjeOstalo = 0.0;
         $sumZaNaplatu = 0.0;
         $prethodniKumProc = 0.0;
@@ -121,14 +121,14 @@ class IzlaznaSituacijaObracunService
 
         foreach ($columns as $col) {
             if ((string) ($col['tip'] ?? '') === 'avans') {
-                $sumOdbitakAvans = (float) ($col['odbitak_avans'] ?? 0);
+                $sumOpravdanAvans = SituacijaObracunHelper::opravdanAvansUKoloni($col);
                 $sumZadrzavanjeOstalo = (float) ($col['zadrzavanje_ostalo'] ?? $col['retencija'] ?? 0);
                 $ukupnoRetencija = SituacijaObracunHelper::pocetnaRetencijaNaAvansu($col);
                 break;
             }
         }
 
-        $zatvorenAvans = $sumOdbitakAvans;
+        $zatvorenAvans = $sumOpravdanAvans;
         $iskoriscenoDoPrimopredaje = $sumZaNaplatu + $sumZadrzavanjeOstalo;
         $limit90 = round($ugovoreno * self::LIMIT_PRE_PRIMOPREDAJA, 2);
 
@@ -152,7 +152,7 @@ class IzlaznaSituacijaObracunService
             'sums' => [
                 'bruto' => round($sumBruto, 2),
                 'bruto_radova' => round($sumBrutoRadova, 2),
-                'odbitak_avans' => round($sumOdbitakAvans, 2),
+                'opravdan_avans' => round($sumOpravdanAvans, 2),
                 'retencija' => round($sumZadrzavanjeOstalo, 2),
                 'za_naplatu' => round($sumZaNaplatu, 2),
             ],
@@ -253,7 +253,6 @@ class IzlaznaSituacijaObracunService
             'oslobodjena_retencija' => 0.0,
         ], 0.0);
         $obr['retencija_pocetna'] = round($retencija, 2);
-        $obr = SituacijaObracunHelper::withOdbitakAvans($obr, 0.0);
         $obr['opis'] = $this->opisObracuna(
             'avans',
             $obr,
@@ -294,7 +293,6 @@ class IzlaznaSituacijaObracunService
             'za_naplatu' => $zaNaplatu,
             'oslobodjena_retencija' => 0.0,
         ], 0.0);
-        $obr = SituacijaObracunHelper::withOdbitakAvans($obr, 0.0);
         $obr['opis'] = $this->opisObracuna(
             'privremena',
             $obr,
@@ -334,7 +332,6 @@ class IzlaznaSituacijaObracunService
             'za_naplatu' => $zaNaplatu,
             'oslobodjena_retencija' => round($oslobodjenaRetencija, 2),
         ], 0.0);
-        $obr = SituacijaObracunHelper::withOdbitakAvans($obr, 0.0);
         $obr['opis'] = $this->opisObracuna(
             'konacna',
             $obr,
@@ -406,7 +403,7 @@ class IzlaznaSituacijaObracunService
         } else {
             $parts[] = 'Retencija se ne primenjuje na avans (nije uključena garancija dobro izvršenje na ugovoru).';
         }
-        $parts[] = 'U koloni Avans se prati odbitak avansa (po kumulativnom % izvršenja) i zadržavanje ostalo na avansu.';
+        $parts[] = 'U koloni Avans se prati opravđen avans (po kumulativnom % izvršenja) i zadržavanje ostalo na avansu.';
         $parts[] = sprintf('Za naplatu pri isplati avansa = bruto − retencija = %s.', $f($zaNaplatu));
 
         return implode(' ', $parts);
@@ -439,7 +436,7 @@ class IzlaznaSituacijaObracunService
             ),
             sprintf('Vrednost situacije (bruto) = %s%% × %s = %s.', $f($deltaProc), $f($ugovoreno), $f($bruto)),
             sprintf(
-                'Odbitak avansa i zadržavanje ostalo na avansu evidentiraju se u koloni Avans (po kumulativnom %% %s).',
+                'Opravđen avans i zadržavanje ostalo na avansu evidentiraju se u koloni Avans (po kumulativnom %% %s).',
                 $f($tekuciKum),
             ),
             sprintf('Za naplatu = vrednost situacije (bruto) = %s — avans se ne odbija.', $f($zaNaplatu)),
@@ -472,7 +469,7 @@ class IzlaznaSituacijaObracunService
             'retencija_pocetna' => (string) ($s->tip ?? '') === 'avans'
                 ? SituacijaObracunHelper::pocetnaRetencijaNaAvansu($obr)
                 : null,
-            'odbitak_avans' => null,
+            'opravdan_avans' => null,
             'retencija' => null,
             'za_naplatu' => $obr['za_naplatu'] ?? $s->vrednost,
             'oslobodjena_retencija' => $obr['oslobodjena_retencija'] ?? 0,
