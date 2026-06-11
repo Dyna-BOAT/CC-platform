@@ -1191,6 +1191,7 @@ class FinanceController extends Controller
 
         $viewMode = (string) ($data['view'] ?? 'detaljno');
         $compareYears = (bool) ($data['compare_years'] ?? false);
+        $paginate = !($fromBilans && $viewMode === 'detaljno');
         $perPage = (int) ($data['per_page'] ?? 50);
         $page = (int) ($data['page'] ?? 1);
         $offset = ($page - 1) * $perPage;
@@ -1341,8 +1342,10 @@ class FinanceController extends Controller
                 {$whereSql}
                 GROUP BY {$groupExpr}
                 ORDER BY {$groupExpr} ASC
-                OFFSET ? ROWS FETCH NEXT ? ROWS ONLY
             ";
+            if ($paginate) {
+                $selectSql .= "\n                OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
+            }
         } else {
             $countSql = "SELECT COUNT(1) AS c {$fromSql} {$whereSql}";
             $selectSql = "
@@ -1379,8 +1382,10 @@ class FinanceController extends Controller
                 {$fromSql}
                 {$whereSql}
                 ORDER BY n.datum DESC, s.rb
-                OFFSET ? ROWS FETCH NEXT ? ROWS ONLY
             ";
+            if ($paginate) {
+                $selectSql .= "\n                OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
+            }
         }
 
         $rows = collect();
@@ -1390,25 +1395,29 @@ class FinanceController extends Controller
             $row = DB::connection($conn)->selectOne($countSql, $params);
             $total = (int) ($row->c ?? 0);
 
-            $selectParams = array_merge($params, [$offset, $perPage]);
+            $selectParams = $paginate
+                ? array_merge($params, [$offset, $perPage])
+                : $params;
             $rows = collect(DB::connection($conn)->select($selectSql, $selectParams));
         } catch (\Throwable $e) {
             $error = $e->getMessage();
         }
 
-        $paginator = new LengthAwarePaginator(
-            $rows,
-            $total,
-            $perPage,
-            $page,
-            [
-                'path' => $request->url(),
-                'query' => $request->query(),
-            ]
-        );
+        $rowsForView = $paginate
+            ? new LengthAwarePaginator(
+                $rows,
+                $total,
+                $perPage,
+                $page,
+                [
+                    'path' => $request->url(),
+                    'query' => $request->query(),
+                ]
+            )
+            : $rows;
 
         return view('finances.konto-stavke', [
-            'rows' => $paginator,
+            'rows' => $rowsForView,
             'filters' => $data,
             'error' => $error,
             'viewMode' => $viewMode,

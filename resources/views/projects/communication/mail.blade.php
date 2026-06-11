@@ -285,12 +285,7 @@
                                                     </label>
                                                 </div>
                                                 <div class="flex-grow-1 min-w-0">
-                                                    <div class="fw-semibold">
-                                                        {{ $p->name ?? '—' }}
-                                                        @if($p->inactive)
-                                                            <span class="badge text-bg-secondary ms-1">nije više na projektu</span>
-                                                        @endif
-                                                    </div>
+                                                    <div class="fw-semibold">{{ $p->name ?? '—' }}</div>
                                                     <div class="small text-muted">{{ $p->position ?? '—' }} • {{ $p->email ?? 'bez email-a' }}</div>
                                                     <div class="small text-muted">{{ $p->company_name ?? '' }} • {{ $p->contributor_role ?? '' }}</div>
                                                 </div>

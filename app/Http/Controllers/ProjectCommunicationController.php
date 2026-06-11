@@ -318,6 +318,15 @@ class ProjectCommunicationController extends Controller
             ->exists();
     }
 
+    /** Članovi matrice koji su i dalje aktivni na projektu (za izbor primaoca maila). */
+    private function activeCommunicationPlanOnProject(Project $project)
+    {
+        return CommunicationPlan::query()
+            ->where('project_id', $project->id)
+            ->whereNull('deleted_at')
+            ->where('inactive', false);
+    }
+
     /**
      * Dinamika ID-jevi iz query stringa: niz (uklj. ugnežđen), ili jedan string "1,2,3".
      * Izbegava gubitak vrednosti kada klijent šalje više dinamika_ids[] (nekad se parsira samo poslednji).
@@ -367,10 +376,7 @@ class ProjectCommunicationController extends Controller
             abort(403, 'Nemate pristup komunikaciji za ovaj projekat.');
         }
 
-        $matrixPeople = CommunicationPlan::query()
-            ->where('project_id', $project->id)
-            ->whereNull('deleted_at')
-            ->orderBy('inactive')
+        $matrixPeople = $this->activeCommunicationPlanOnProject($project)
             ->orderBy('company_name')
             ->orderBy('name')
             ->get();
@@ -896,11 +902,15 @@ class ProjectCommunicationController extends Controller
             abort(403, 'Nemate pristup komunikaciji za ovaj projekat.');
         }
 
+        $activePlanRule = Rule::exists('communication_plans', 'id')->where(function ($q) use ($project) {
+            $q->where('project_id', $project->id)->where('inactive', false)->whereNull('deleted_at');
+        });
+
         $data = $request->validate([
             'to_recipients' => 'required|array|min:1',
-            'to_recipients.*' => 'integer|exists:communication_plans,id',
+            'to_recipients.*' => ['integer', $activePlanRule],
             'cc_recipients' => 'nullable|array',
-            'cc_recipients.*' => 'integer|exists:communication_plans,id',
+            'cc_recipients.*' => ['integer', $activePlanRule],
             'subject' => 'required|string|max:255',
             'body' => 'required|string|max:50000',
             'status' => 'nullable|string|in:poslato,u_toku,potvrdjeno',
@@ -960,8 +970,7 @@ class ProjectCommunicationController extends Controller
             return back()->with('error', 'Korisnik nema povezan Gmail nalog. Molimo povežite Gmail nalog u profilu.');
         }
 
-        $toRecipients = CommunicationPlan::query()
-            ->where('project_id', $project->id)
+        $toRecipients = $this->activeCommunicationPlanOnProject($project)
             ->whereIn('id', $data['to_recipients'])
             ->get(['id', 'name', 'email', 'position', 'company_name', 'inactive']);
 
@@ -972,8 +981,7 @@ class ProjectCommunicationController extends Controller
 
         $ccRecipients = collect();
         if (!empty($data['cc_recipients'] ?? [])) {
-            $ccRecipients = CommunicationPlan::query()
-                ->where('project_id', $project->id)
+            $ccRecipients = $this->activeCommunicationPlanOnProject($project)
                 ->whereIn('id', $data['cc_recipients'])
                 ->get(['id', 'name', 'email'])
                 ->filter(fn ($p) => !empty($p->email));
