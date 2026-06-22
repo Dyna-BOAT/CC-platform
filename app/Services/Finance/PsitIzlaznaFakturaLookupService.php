@@ -33,7 +33,10 @@ class PsitIzlaznaFakturaLookupService
                     $label .= ' | ' . date('d.m.Y', strtotime((string) $row->datum));
                 }
                 if (isset($row->iznos)) {
-                    $label .= ' | ' . number_format((float) $row->iznos, 2, ',', '.') . ' ' . ($row->valuta ?? 'RSD');
+                    $label .= ' | ' . \App\Support\SituacijaObracunHelper::formatIznosValuta(
+                        (float) $row->iznos,
+                        (string) ($row->valuta ?? 'RSD')
+                    );
                 }
                 $label .= ' | PSIT';
                 $items[] = ['bar' => $bar, 'label' => $label, 'source' => 'psit'];

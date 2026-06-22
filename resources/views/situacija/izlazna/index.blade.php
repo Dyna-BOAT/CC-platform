@@ -1267,9 +1267,9 @@ document.addEventListener('DOMContentLoaded', function () {
             totalPdv += pdvAmount;
             totalSa += sa;
         });
-        document.getElementById('invoice_summary_bez').textContent = totalBez.toFixed(2);
-        document.getElementById('invoice_summary_pdv').textContent = totalPdv.toFixed(2);
-        document.getElementById('invoice_summary_sa').textContent = totalSa.toFixed(2);
+        document.getElementById('invoice_summary_bez').textContent = formatSrAmount(totalBez);
+        document.getElementById('invoice_summary_pdv').textContent = formatSrAmount(totalPdv);
+        document.getElementById('invoice_summary_sa').textContent = formatSrAmount(totalSa);
         document.getElementById('invoice_total_bezpdv').value = totalBez.toFixed(2);
         document.getElementById('invoice_total_pdv').value = totalPdv.toFixed(2);
         document.getElementById('invoice_total_sa').value = totalSa.toFixed(2);

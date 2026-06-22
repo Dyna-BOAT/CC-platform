@@ -727,6 +727,11 @@ class SituacijaIzlaznaController extends Controller
             'sa_pdv' => $zaNaplatu,
         ];
 
+        $invoiceValuta = $this->resolveValutaIzUgovora($project, [
+            'ugovor_investitor_id' => $situacija->ugovor_investitor_id,
+            'valuta' => $situacija->valuta,
+        ]);
+
         $invoice = [
             'project_id' => $project->id,
             'situacija_id' => $situacija->id,
@@ -737,7 +742,7 @@ class SituacijaIzlaznaController extends Controller
             'naziv_situacije' => $situacija->naziv,
             'bar' => $situacija->bar,
             'project_name' => $project->name,
-            'valuta' => $situacija->valuta ?: 'RSD',
+            'valuta' => $invoiceValuta,
             'mesto' => $validated['mesto'] ?? 'Beograd',
             'obracun' => $obr,
             'items' => $items,

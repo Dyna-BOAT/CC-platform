@@ -200,8 +200,8 @@ class IzlaznaSituacijaObracunService
             if ($novaIskoriscenost > $saldo['limit_90'] + 0.01) {
                 $errors[] = sprintf(
                     'Prekoračen limit od 90%% ugovorene vrednosti pre primopredaje (limit: %s, posle ove situacije: %s).',
-                    number_format($saldo['limit_90'], 2, ',', '.'),
-                    number_format($novaIskoriscenost, 2, ',', '.')
+                    SituacijaObracunHelper::formatIznosValuta((float) $saldo['limit_90'], $saldo['valuta'] ?? 'RSD'),
+                    SituacijaObracunHelper::formatIznosValuta($novaIskoriscenost, $saldo['valuta'] ?? 'RSD')
                 );
             }
         }
@@ -290,7 +290,7 @@ class IzlaznaSituacijaObracunService
             if ($procenat !== null && $procenat > 0) {
                 $tekuciKum = min(100.0, (float) $procenat);
                 if ($tekuciKum <= $prethodniKum + 0.0001) {
-                    throw new \InvalidArgumentException('Kumulativni procenat mora biti veći od prethodnog (' . number_format($prethodniKum, 2, ',', '.') . '%).');
+                    throw new \InvalidArgumentException('Kumulativni procenat mora biti veći od prethodnog (' . SituacijaObracunHelper::formatProcenat($prethodniKum) . '%).');
                 }
             }
         } else {
@@ -300,7 +300,7 @@ class IzlaznaSituacijaObracunService
 
             $tekuciKum = min(100.0, (float) $procenat);
             if ($tekuciKum <= $prethodniKum + 0.0001) {
-                throw new \InvalidArgumentException('Kumulativni procenat mora biti veći od prethodnog (' . number_format($prethodniKum, 2, ',', '.') . '%).');
+                throw new \InvalidArgumentException('Kumulativni procenat mora biti veći od prethodnog (' . SituacijaObracunHelper::formatProcenat($prethodniKum) . '%).');
             }
 
             $bruto = round($ugovoreno * ($tekuciKum - $prethodniKum) / 100, 2);

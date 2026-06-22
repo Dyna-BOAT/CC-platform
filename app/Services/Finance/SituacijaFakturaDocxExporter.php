@@ -363,11 +363,11 @@ class SituacijaFakturaDocxExporter
 
     private function formatMoney(float $amount, string $valuta): string
     {
-        return number_format($amount, 2, ',', '.').' '.$valuta;
+        return \App\Support\SituacijaObracunHelper::formatIznosValuta($amount, $valuta);
     }
 
     private function formatPercent(float $value): string
     {
-        return rtrim(rtrim(number_format($value, 2, ',', '.'), '0'), ',').' %';
+        return \App\Support\SituacijaObracunHelper::formatProcenat($value) . ' %';
     }
 }
