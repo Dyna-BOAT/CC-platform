@@ -125,6 +125,12 @@ class SituacijaObracunHelper
         return rtrim(rtrim($formatted, '0'), ',');
     }
 
+    /** Format procenata: 30 ili 30,5 (bez nepotrebnih ,00). */
+    public static function formatProcenat(float $value, int $maxDecimals = 2): string
+    {
+        return self::formatIznos($value, $maxDecimals);
+    }
+
     /** Format iznosa sa valutom: 1.234.567,89 EUR */
     public static function formatIznosValuta(float $amount, string $valuta): string
     {

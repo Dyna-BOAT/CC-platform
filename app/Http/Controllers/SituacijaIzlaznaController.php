@@ -491,9 +491,6 @@ class SituacijaIzlaznaController extends Controller
         $data = $validated;
         unset($data['file']);
 
-        $valuta = strtoupper(trim((string) ($data['valuta'] ?? '')));
-        $data['valuta'] = in_array($valuta, ['RSD', 'EUR', 'USD'], true) ? $valuta : 'RSD';
-
         if (array_key_exists('broj_projekta', $data)) {
             unset($data['broj_projekta']);
         }
@@ -579,7 +576,34 @@ class SituacijaIzlaznaController extends Controller
             }
         }
 
+        $data['valuta'] = $this->resolveValutaIzUgovora($project, $data);
+
         return $data;
+    }
+
+    private function resolveValutaIzUgovora(Project $project, array $data): string
+    {
+        if (! empty($data['ugovor_investitor_id'])) {
+            $ugovor = UgovorInvestitor::query()
+                ->whereKey((int) $data['ugovor_investitor_id'])
+                ->where('project_id', $project->id)
+                ->first();
+            if ($ugovor) {
+                return $ugovor->valutaKod();
+            }
+        }
+
+        $primary = $project->ugovorInvestitora()
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->first();
+        if ($primary) {
+            return $primary->valutaKod();
+        }
+
+        $valuta = strtoupper(trim((string) ($data['valuta'] ?? '')));
+
+        return in_array($valuta, ['RSD', 'EUR', 'USD'], true) ? $valuta : 'RSD';
     }
 
     private function ensureSituacijaBelongsToProject(Project $project, SituacijaIzlazna $situacija): void
@@ -861,7 +885,10 @@ class SituacijaIzlaznaController extends Controller
                 $label .= ' | ' . $row->datum_izdavanja->format('d.m.Y');
             }
             if ($row->vrednost !== null) {
-                $label .= ' | ' . number_format((float) $row->vrednost, 2, ',', '.') . ' ' . ($row->valuta ?: 'RSD');
+                $label .= ' | ' . \App\Support\SituacijaObracunHelper::formatIznosValuta(
+                    (float) $row->vrednost,
+                    (string) ($row->valuta ?: 'RSD')
+                );
             }
             $label .= ' | portal';
             $items[] = ['bar' => $bar, 'label' => $label, 'source' => 'portal'];

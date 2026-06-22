@@ -1,7 +1,11 @@
 @php
+    use App\Support\SituacijaObracunHelper;
+
     $saldo = $obracunSaldo ?? null;
     $ug = $ugovor ?? null;
-    $fmt = fn ($n) => number_format((float) $n, 2, ',', '.');
+    $valutaUputstvo = $saldo['valuta'] ?? ($ug?->valutaKod() ?? 'RSD');
+    $fmt = fn ($n) => SituacijaObracunHelper::formatIznos((float) $n);
+    $fmtValuta = fn ($n) => SituacijaObracunHelper::formatIznosValuta((float) $n, $valutaUputstvo);
 @endphp
 
 <div class="accordion mb-3" id="obracunUputstvoAccordion">
@@ -22,7 +26,7 @@
                     Obračun važi za tipove <strong>Avans</strong>, <strong>Privremena</strong> i <strong>Konačna</strong> situacija
                     prema investitoru. Osnova je <strong>ugovorena vrednost</strong> (osnovni ugovor + aneksi), bez PDV-a.
                     @if($saldo)
-                        Za ovaj projekat: <strong>{{ $fmt($saldo['ugovoreno'] ?? 0) }} {{ $saldo['valuta'] ?? 'RSD' }}</strong>.
+                        Za ovaj projekat: <strong>{{ $fmtValuta($saldo['ugovoreno'] ?? 0) }}</strong>.
                     @endif
                 </p>
 
@@ -72,13 +76,13 @@
                         <li>
                             <strong>Limit 90%</strong> — pre primopredaje zbir (za naplatu + retencija) ne sme preći 90% ugovorene vrednosti.
                             @if($saldo)
-                                Limit: {{ $fmt($saldo['limit_90'] ?? 0) }} {{ $saldo['valuta'] ?? 'RSD' }}.
+                                Limit: {{ $fmtValuta($saldo['limit_90'] ?? 0) }}.
                             @endif
                         </li>
                         <li>
                             <strong>Retencija</strong> —
                             @if($ug && $ug->garancija_dobro_izvrsenje_posla)
-                                uključena, {{ $fmt($saldo['retencija_procenat'] ?? ($ug->retencija_dobro_izvrsenje_procenat ?? 10)) }}%
+                                uključena, {{ SituacijaObracunHelper::formatProcenat((float) ($saldo['retencija_procenat'] ?? ($ug->retencija_dobro_izvrsenje_procenat ?? 10))) }}%
                                 (podrazumevano 10% ako nije drugačije uneto na ugovoru).
                             @else
                                 nije uključena (garancija dobro izvršenje nije označena na ugovoru).
@@ -99,7 +103,7 @@
                         <li>
                             <strong>Avans na ugovoru</strong> —
                             @if($saldo && ($saldo['avans_procenat'] ?? 0) > 0)
-                                {{ $fmt($saldo['avans_procenat']) }}% ({{ $fmt($saldo['avans_iznos'] ?? 0) }} {{ $saldo['valuta'] ?? 'RSD' }}).
+                                {{ SituacijaObracunHelper::formatProcenat((float) $saldo['avans_procenat']) }}% ({{ $fmtValuta($saldo['avans_iznos'] ?? 0) }}).
                             @else
                                 nije definisan — pri avansnoj situaciji unesite procenat ručno.
                             @endif

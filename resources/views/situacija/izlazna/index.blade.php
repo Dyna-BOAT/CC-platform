@@ -187,13 +187,10 @@
                 </div>
 
                 <div class="col-md-2">
-                    <label class="form-label mb-1"><small>Valuta plaćanja</small></label>
-                    <select name="valuta" id="izlaznaValuta" class="form-control">
-                        @php $defValuta = $ugovor?->valutaKod() ?? 'RSD'; @endphp
-                        <option value="RSD" @selected($defValuta === 'RSD')>RSD</option>
-                        <option value="EUR" @selected($defValuta === 'EUR')>EUR</option>
-                        <option value="USD" @selected($defValuta === 'USD')>USD</option>
-                    </select>
+                    <label class="form-label mb-1"><small>Valuta (sa ugovora)</small></label>
+                    @php $defValuta = $ugovor?->valutaKod() ?? 'RSD'; @endphp
+                    <input type="hidden" name="valuta" id="izlaznaValuta" value="{{ $defValuta }}">
+                    <input type="text" id="izlaznaValutaPrikaz" class="form-control" value="{{ $defValuta }}" readonly style="background-color: #e9ecef;">
                 </div>
 
                 <div class="col-md-2">
@@ -265,14 +262,14 @@
 
                 <div class="col-md-4">
                     <label class="form-label mb-1" for="izlaznaVrednost" id="izlaznaVrednostLabel"><small>Vrednost situacije (bruto)</small></label>
-                    <input type="text" inputmode="decimal" name="vrednost" id="izlaznaVrednost" class="form-control" placeholder="0,00">
+                    <input type="text" inputmode="decimal" name="vrednost" id="izlaznaVrednost" class="form-control" placeholder="0">
                     <div class="form-text text-muted" id="izlaznaVrednostHint">Unesite iznos za naplatu (bruto). Procenat je opciono — služi kao predlog ili informativni kumulativ.</div>
                 </div>
 
                 <div class="col-md-4" id="izlaznaKursBox" style="display:none;">
                     <label class="form-label mb-1"><small>Kurs NBS (EUR→RSD)</small></label>
                     <input type="text" inputmode="decimal" name="kurs_eur_rsd" id="izlaznaKursEurRsd" class="form-control"
-                           placeholder="{{ number_format((float) config('situacija-obracun.default_kurs_eur_rsd', 117.0), 4, ',', '.') }}">
+                           placeholder="{{ \App\Support\SituacijaObracunHelper::formatIznos((float) config('situacija-obracun.default_kurs_eur_rsd', 117.0), 4) }}">
                     <div class="form-text text-muted">
                         Obavezno za avansnu profakturu na EUR ugovoru — kurs na datum profakture (NBS).
                         <span id="izlaznaKursRsdPreview" class="d-block mt-1"></span>
@@ -310,6 +307,9 @@
         <tbody>
             @forelse($situacije as $s)
             @php
+                $valutaSituacije = $s->ugovor_investitor_id
+                    ? ($ugovoriInvestitor->firstWhere('id', $s->ugovor_investitor_id)?->valutaKod() ?? ($s->valuta ?: 'RSD'))
+                    : ($s->valuta ?: ($ugovor?->valutaKod() ?? 'RSD'));
                 $obrJson = is_array($s->obracun_json) ? $s->obracun_json : [];
                 $imaObracun = in_array($s->tip ?? '', ['avans', 'privremena', 'konacna'], true);
                 $opisObracuna = $obrJson['opis'] ?? null;
@@ -340,16 +340,16 @@
                 <td>{{ $s->investitor?->naziv ?? 'N/A' }}</td>
                 <td>{{ $s->procenat_izvedenih_radova ? $s->procenat_izvedenih_radova . '%' : 'N/A' }}</td>
                 <td>{{ $s->datum_naplate?->format('d.m.Y') ?? 'N/A' }}</td>
-                <td>{{ $s->valuta ?: 'RSD' }}</td>
+                <td>{{ $valutaSituacije }}</td>
                 <td>
                     @php
                         $vrednostBruto = isset($obrJson['bruto']) ? (float) $obrJson['bruto'] : ($s->vrednost !== null ? (float) $s->vrednost : null);
                         $zaNaplatuPrikaz = (float) ($obrJson['za_naplatu'] ?? 0);
                     @endphp
                     @if($vrednostBruto !== null)
-                        {{ number_format($vrednostBruto, 2, ',', '.') }}
+                        {{ \App\Support\SituacijaObracunHelper::formatIznosValuta($vrednostBruto, $valutaSituacije) }}
                         @if($imaObracun && abs($zaNaplatuPrikaz) > 0.0001 && abs($zaNaplatuPrikaz - $vrednostBruto) > 0.01)
-                            <div class="small text-muted">za naplatu: {{ number_format($zaNaplatuPrikaz, 2, ',', '.') }}</div>
+                            <div class="small text-muted">za naplatu: {{ \App\Support\SituacijaObracunHelper::formatIznosValuta($zaNaplatuPrikaz, $valutaSituacije) }}</div>
                         @endif
                     @else
                         N/A
@@ -382,7 +382,7 @@
                         data-datum="{{ $s->datum?->format('Y-m-d') ?? '' }}"
                         data-datum-izdavanja="{{ $s->datum_izdavanja?->format('Y-m-d') ?? '' }}"
                         data-datum-naplate="{{ $s->datum_naplate?->format('Y-m-d') ?? '' }}"
-                        data-valuta="{{ $s->valuta ?: 'RSD' }}"
+                        data-valuta="{{ $valutaSituacije }}"
                         data-procenat="{{ $s->procenat_izvedenih_radova ?? '' }}"
                         data-vrednost="{{ $s->vrednost !== null ? (float) $s->vrednost : '' }}"
                         data-kurs-eur-rsd="{{ $obrJson['kurs_eur_rsd'] ?? '' }}"
@@ -432,8 +432,8 @@
                     @if(!empty($opisObracuna))
                         {{ $opisObracuna }}
                     @elseif(!empty($obrJson))
-                        Bruto {{ number_format((float)($obrJson['bruto'] ?? $s->vrednost ?? 0), 2, ',', '.') }},
-                        za naplatu {{ number_format((float)($obrJson['za_naplatu'] ?? $obrJson['bruto'] ?? $s->vrednost ?? 0), 2, ',', '.') }}.
+                        Bruto {{ \App\Support\SituacijaObracunHelper::formatIznosValuta((float)($obrJson['bruto'] ?? $s->vrednost ?? 0), $valutaSituacije) }},
+                        za naplatu {{ \App\Support\SituacijaObracunHelper::formatIznosValuta((float)($obrJson['za_naplatu'] ?? $obrJson['bruto'] ?? $s->vrednost ?? 0), $valutaSituacije) }}.
                         @if(($s->tip ?? '') === 'privremena')
                             (opravđen avans i zadržavanje ostalo — u koloni Avans)
                         @endif
@@ -500,12 +500,9 @@
                         <input type="date" name="datum_naplate" id="edit_izlazna_datum_naplate" class="form-control">
                     </div>
                     <div class="col-md-4">
-                        <label class="form-label mb-1"><small>Valuta plaćanja</small></label>
-                        <select name="valuta" id="edit_izlazna_valuta" class="form-control">
-                            <option value="RSD">RSD</option>
-                            <option value="EUR">EUR</option>
-                            <option value="USD">USD</option>
-                        </select>
+                        <label class="form-label mb-1"><small>Valuta (sa ugovora)</small></label>
+                        <input type="hidden" name="valuta" id="edit_izlazna_valuta" value="{{ $ugovor?->valutaKod() ?? 'RSD' }}">
+                        <input type="text" id="edit_izlazna_valuta_prikaz" class="form-control" value="{{ $ugovor?->valutaKod() ?? 'RSD' }}" readonly style="background-color: #e9ecef;">
                     </div>
                     <div class="col-md-4">
                         <label class="form-label mb-1"><small>% izvedenih radova</small></label>
@@ -513,7 +510,7 @@
                     </div>
                     <div class="col-md-4">
                         <label class="form-label mb-1" for="edit_izlazna_vrednost" id="edit_izlazna_vrednost_label"><small>Vrednost situacije (bruto)</small></label>
-                        <input type="text" inputmode="decimal" name="vrednost" id="edit_izlazna_vrednost" class="form-control" placeholder="0,00">
+                        <input type="text" inputmode="decimal" name="vrednost" id="edit_izlazna_vrednost" class="form-control" placeholder="0">
                     </div>
                     <div class="col-md-4" id="editIzlaznaKursBox" style="display:none;">
                         <label class="form-label mb-1"><small>Kurs NBS (EUR→RSD)</small></label>
@@ -703,7 +700,11 @@ document.addEventListener('DOMContentLoaded', function () {
             setEditField('edit_izlazna_datum', btn.getAttribute('data-datum'));
             setEditField('edit_izlazna_datum_izdavanja', btn.getAttribute('data-datum-izdavanja'));
             setEditField('edit_izlazna_datum_naplate', btn.getAttribute('data-datum-naplate'));
-            setEditField('edit_izlazna_valuta', btn.getAttribute('data-valuta') || 'RSD');
+            setEditField('edit_izlazna_valuta', btn.getAttribute('data-valuta') || '{{ $ugovor?->valutaKod() ?? 'RSD' }}');
+            const editValutaPrikaz = document.getElementById('edit_izlazna_valuta_prikaz');
+            if (editValutaPrikaz) {
+                editValutaPrikaz.value = btn.getAttribute('data-valuta') || '{{ $ugovor?->valutaKod() ?? 'RSD' }}';
+            }
             setEditField('edit_izlazna_procenat', btn.getAttribute('data-procenat'));
 
             const kursAttr = btn.getAttribute('data-kurs-eur-rsd');
@@ -815,7 +816,14 @@ document.addEventListener('DOMContentLoaded', function () {
         const x = parseFloat(amount);
         const code = String(valuta || 'RSD').toUpperCase();
         if (!Number.isFinite(x)) return '—';
-        return x.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.') + '\u00a0' + code;
+        return formatSrAmount(x) + '\u00a0' + code;
+    }
+
+    function fmtMoneyValuta(n) {
+        const code = izlaznaValutaEl?.value || 'RSD';
+        const x = parseFloat(n);
+        if (!Number.isFinite(x)) return '—';
+        return formatSrAmount(x) + '\u00a0' + code;
     }
 
     function updateKpiFromUgovor() {
@@ -847,6 +855,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (izlaznaValutaEl && kpi.valuta) {
             izlaznaValutaEl.value = kpi.valuta;
+            const prikaz = document.getElementById('izlaznaValutaPrikaz');
+            if (prikaz) prikaz.value = kpi.valuta;
         }
         syncKursBoxVisibility();
     }
@@ -909,7 +919,7 @@ document.addEventListener('DOMContentLoaded', function () {
         lastObracunPreview = obr;
 
         obracunPreviewRows.innerHTML = fields.map(function (pair) {
-            return '<div class="col-md-2 col-6"><span class="text-muted">' + pair[0] + ':</span> <strong>' + fmtMoney(pair[1]) + '</strong></div>';
+            return '<div class="col-md-2 col-6"><span class="text-muted">' + pair[0] + ':</span> <strong>' + fmtMoneyValuta(pair[1]) + '</strong></div>';
         }).join('');
 
         if (obr.bruto != null && izlaznaVrednostEl && !vrednostRucnoEdit) {
@@ -990,7 +1000,6 @@ document.addEventListener('DOMContentLoaded', function () {
     updateKpiFromUgovor();
     syncKursBoxVisibility();
     document.getElementById('edit_izlazna_tip')?.addEventListener('change', syncEditKursBoxVisibility);
-    document.getElementById('edit_izlazna_valuta')?.addEventListener('change', syncEditKursBoxVisibility);
     const brojInput = document.getElementById('izlaznaBroj');
     const btnPsit = document.getElementById('btnPsitLookupIzlazna');
     const psitSelect = document.getElementById('psitInvoiceSelectIzlazna');
@@ -1180,7 +1189,7 @@ document.addEventListener('DOMContentLoaded', function () {
             fillField('input[name="datum_izdavanja"]', d.datum_izdavanja);
             fillField('input[name="datum"]', d.datum);
             fillField('input[name="datum_naplate"]', d.datum_naplate);
-            fillField('select[name="valuta"]', d.valuta);
+            updateKpiFromUgovor();
             const iznos = d.vrednost ?? d.duguje ?? d.potrazuje ?? d.vrednost_ukupno;
             setVrednost(iznos);
             fillField('textarea[name="opis"]', d.opis);
