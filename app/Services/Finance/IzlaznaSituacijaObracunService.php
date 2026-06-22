@@ -134,7 +134,7 @@ class IzlaznaSituacijaObracunService
 
         return [
             'ugovoreno' => $ugovoreno,
-            'valuta' => $ugovor->valuta_placanja ?? $ugovor->valuta ?? 'RSD',
+            'valuta' => $ugovor->valutaKod(),
             'avans_procenat' => $avansProc,
             'avans_iznos' => $avansIznos,
             'retencija_procenat' => $this->retencijaProcenat($ugovor),

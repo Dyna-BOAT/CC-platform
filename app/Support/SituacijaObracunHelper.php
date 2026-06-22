@@ -114,6 +114,17 @@ class SituacijaObracunHelper
         return round((float) ($obr['za_isplatu'] ?? $obr['za_naplatu'] ?? $fallback ?? 0), 2);
     }
 
+    /** Format iznosa sa valutom: 1.234.567,89 EUR */
+    public static function formatIznosValuta(float $amount, string $valuta): string
+    {
+        $code = strtoupper(trim($valuta));
+        if (! in_array($code, ['RSD', 'EUR', 'USD'], true)) {
+            $code = 'RSD';
+        }
+
+        return number_format($amount, 2, ',', '.') . "\u{00a0}" . $code;
+    }
+
     /** Parsira unos vrednosti iz forme (npr. 1.234,56). */
     public static function parseVrednostInput(mixed $value): ?float
     {

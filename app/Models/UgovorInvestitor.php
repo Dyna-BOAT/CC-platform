@@ -99,6 +99,19 @@ class UgovorInvestitor extends Model
         return $this->hasMany(AnexUgovorInvestitor::class, 'ugovor_investitor_id');
     }
 
+    /** ISO kod valute ugovora (RSD/EUR/USD) — polje valuta, ne uslovi plaćanja. */
+    public function valutaKod(): string
+    {
+        foreach ([$this->valuta, $this->valuta_placanja] as $candidate) {
+            $code = strtoupper(trim((string) $candidate));
+            if (in_array($code, ['RSD', 'EUR', 'USD'], true)) {
+                return $code;
+            }
+        }
+
+        return 'RSD';
+    }
+
     // Kasnije garantni rok kao posebnu tabelu
     // public function garantniRokovi()
     // {

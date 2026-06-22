@@ -24,7 +24,7 @@
         @foreach(($ugovoriInvestitor ?? []) as $u)
             <option value="{{ $u->id }}" @selected((string) $ugovorId === (string) $u->id)>
                 Ugovor #{{ $u->id }} — {{ optional($u->poslovniPartner)->naziv ?? 'partner' }}
-                ({{ $u->valuta_placanja ?? $u->valuta ?? '—' }})
+                ({{ $u->valutaKod() }})
             </option>
         @endforeach
     </select>

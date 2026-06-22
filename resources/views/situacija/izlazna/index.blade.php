@@ -61,31 +61,39 @@
             <div class="alert alert-danger">{{ $errors->first('obracun') }}</div>
         @endif
 
+        @php
+            $kpiValuta = $ugovorenaValuta ?? ($ugovor?->valutaKod() ?? 'RSD');
+            $fmtKpi = fn (float $n) => \App\Support\SituacijaObracunHelper::formatIznosValuta($n, $kpiValuta);
+        @endphp
         <div class="alert alert-light border mb-3">
             <div class="row g-2 align-items-center">
                 <div class="col-12 col-md-4">
-                    <div class="small text-muted">Ugovoreno (RSD)</div>
-                    <div class="fw-semibold">{{ number_format((float)($ugovorenoRsd ?? 0), 2, ',', '.') }} RSD</div>
+                    <div class="small text-muted">Ugovoreno</div>
+                    <div class="fw-semibold">{{ $fmtKpi((float) ($ugovoreno ?? 0)) }}</div>
+                    @if($ugovor ?? null)
+                        <div class="small text-muted">Osnovni ugovor + aneksi · valuta sa ugovora investitora</div>
+                    @endif
                 </div>
                 <div class="col-12 col-md-4">
-                    <div class="small text-muted">Fakturisano (RSD)</div>
-                    <div class="fw-semibold">{{ number_format((float)($fakturisanoRsd ?? 0), 2, ',', '.') }} RSD</div>
+                    <div class="small text-muted">Fakturisano</div>
+                    <div class="fw-semibold">{{ $fmtKpi((float) ($fakturisano ?? 0)) }}</div>
                     @if(!empty($fakturisanoOther))
                         <div class="small text-muted">
                             Ostale valute:
                             @foreach(($fakturisanoOther ?? []) as $cur => $sum)
-                                <span class="ms-1">{{ number_format((float)$sum, 2, ',', '.') }} {{ $cur }}</span>
+                                <span class="ms-1">{{ \App\Support\SituacijaObracunHelper::formatIznosValuta((float) $sum, $cur) }}</span>
                             @endforeach
                         </div>
                     @endif
                 </div>
                 <div class="col-12 col-md-4">
-                    <div class="small text-muted">Ostalo za naplatu (RSD)</div>
-                    <div class="fw-bold">{{ number_format((float)($ostaloZaNaplatuRsd ?? 0), 2, ',', '.') }} RSD</div>
+                    <div class="small text-muted">Ostalo za naplatu</div>
+                    <div class="fw-bold">{{ $fmtKpi((float) ($ostaloZaNaplatu ?? 0)) }}</div>
                 </div>
             </div>
             <div class="small text-muted mt-2">
-                Računa se kao <strong>ugovoreno (osnovni ugovor + anexi)</strong> minus <strong>ukupno fakturisano</strong> iz izlaznih situacija (RSD).
+                Iznos i valuta sa <strong>ugovora sa investitorom</strong> (polje <em>Valuta</em> na ugovoru, vrednost + aneksi).
+                Ostalo za naplatu = ugovoreno minus fakturisano u istoj valuti.
             </div>
         </div>
 
@@ -162,9 +170,10 @@
                 <div class="col-md-2">
                     <label class="form-label mb-1"><small>Valuta plaćanja</small></label>
                     <select name="valuta" class="form-control">
-                        <option value="RSD">RSD</option>
-                        <option value="EUR">EUR</option>
-                        <option value="USD">USD</option>
+                        @php $defValuta = $ugovor?->valutaKod() ?? 'RSD'; @endphp
+                        <option value="RSD" @selected($defValuta === 'RSD')>RSD</option>
+                        <option value="EUR" @selected($defValuta === 'EUR')>EUR</option>
+                        <option value="USD" @selected($defValuta === 'USD')>USD</option>
                     </select>
                 </div>
 

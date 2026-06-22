@@ -32,32 +32,30 @@ class SituacijaIzlaznaController extends Controller
             ->get();
         $anexiInvestitor = $ugovoriInvestitor->flatMap(fn ($u) => $u->anexi)->values();
 
-        // KPI: ostalo za naplatu (ugovoreno - fakturisano)
-        $ugovorenoRsd = 0.0;
-        $ugovorenaValuta = $ugovor?->valuta_placanja ?? $ugovor?->valuta ?? null;
-        try {
-            $ugovorenoRsd += (float) ($ugovor?->vrednost_ugovora ?? 0);
-        } catch (\Throwable $e) {}
-        try {
-            $ugovorenoRsd += (float) ($anexiInvestitor->sum('vrednost_ugovora') ?? 0);
-        } catch (\Throwable $e) {}
+        // KPI: ostalo za naplatu (ugovoreno - fakturisano), valuta sa ugovora investitora
+        $obracunService = app(IzlaznaSituacijaObracunService::class);
+        $ugovoreno = $ugovor ? $obracunService->ugovorenaVrednost($ugovor) : 0.0;
+        $ugovorenaValuta = $ugovor ? $ugovor->valutaKod() : 'RSD';
 
-        $fakturisanoRsd = 0.0;
+        $fakturisano = 0.0;
         $fakturisanoOther = [];
         try {
             $rows = SituacijaIzlazna::where('project_id', $project->id)->get(['vrednost', 'valuta']);
             foreach ($rows as $r) {
                 $val = (float) ($r->vrednost ?? 0);
-                $cur = (string) ($r->valuta ?? 'RSD');
-                if ($cur === 'RSD' || $cur === '') {
-                    $fakturisanoRsd += $val;
+                $cur = strtoupper(trim((string) ($r->valuta ?? '')));
+                if ($cur === '') {
+                    $cur = $ugovorenaValuta;
+                }
+                if ($cur === $ugovorenaValuta) {
+                    $fakturisano += $val;
                 } else {
                     $fakturisanoOther[$cur] = ($fakturisanoOther[$cur] ?? 0) + $val;
                 }
             }
         } catch (\Throwable $e) {}
 
-        $ostaloZaNaplatuRsd = max(0.0, $ugovorenoRsd - $fakturisanoRsd);
+        $ostaloZaNaplatu = max(0.0, $ugovoreno - $fakturisano);
 
         $query = SituacijaIzlazna::where('project_id', $project->id);
 
@@ -160,11 +158,11 @@ class SituacijaIzlaznaController extends Controller
             'dopunskaPonudaStavke',
             'ugovoriInvestitor',
             'anexiInvestitor',
-            'ugovorenoRsd',
+            'ugovoreno',
             'ugovorenaValuta',
-            'fakturisanoRsd',
+            'fakturisano',
             'fakturisanoOther',
-            'ostaloZaNaplatuRsd',
+            'ostaloZaNaplatu',
             'ugovor',
             'obracunSaldo',
         ));
