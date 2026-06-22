@@ -75,12 +75,17 @@ class UgovorInvestitorController extends Controller
             $ugovor->project_id = $projectId;
         }
         
+        $avansRaw = $request->input('ugovor.avans');
+        $avans = $avansRaw === null || $avansRaw === ''
+            ? null
+            : (int) round(max(0, min(100, (float) str_replace(',', '.', (string) $avansRaw))));
+
         $ugovor->fill([
             'poslovni_partner_id' => $request->input('ugovor.poslovni_partner_id'),
             'vrednost_ugovora'    => $request->input('ugovor.vrednost_ugovora'),
             'predmet_ugovora'     => $request->input('ugovor.predmet_ugovora'),
             'uslovi_placanja'     => $request->input('ugovor.uslovi_placanja'),
-            'avans'               => $request->input('ugovor.avans'),
+            'avans'               => $avans,
             'valuta'              => $request->input('ugovor.valuta'),
             'pocetak'             => $request->input('ugovor.pocetak'),
             'kraj'                => $request->input('ugovor.kraj'),

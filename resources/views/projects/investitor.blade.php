@@ -80,15 +80,26 @@
 
                     <div class="mb-2">
                         <label>Avans (%)</label>
-                        <select name="ugovor[avans]" class="form-select">
-                            <option value="">-- Izaberi --</option>
-                            @foreach([5, 10, 15, 20, 30, 45, 75] as $proc)
-                                <option value="{{ $proc }}"
-                                    {{ (string)($ugovor->avans ?? '') === (string)$proc ? 'selected' : '' }}>
-                                    {{ $proc }}%
-                                </option>
+                        @php
+                            $avansPredlozi = [5, 10, 15, 20, 25, 30, 45, 75];
+                            $avansVrednost = old('ugovor.avans', $ugovor->avans ?? '');
+                        @endphp
+                        <input type="number"
+                               name="ugovor[avans]"
+                               id="ugovor_avans"
+                               class="form-control"
+                               list="avans-predlozi"
+                               min="0"
+                               max="100"
+                               step="1"
+                               placeholder="npr. 25"
+                               value="{{ $avansVrednost !== null && $avansVrednost !== '' ? $avansVrednost : '' }}">
+                        <datalist id="avans-predlozi">
+                            @foreach($avansPredlozi as $proc)
+                                <option value="{{ $proc }}">{{ $proc }}%</option>
                             @endforeach
-                        </select>
+                        </datalist>
+                        <div class="form-text">Izaberite predlog iz liste ili unesite procenat ručno (0–100).</div>
                     </div>
                     <div class="mb-2">
                         <label>Početak</label>
