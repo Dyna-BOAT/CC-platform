@@ -264,9 +264,9 @@
                 </div>
 
                 <div class="col-md-4">
-                    <label class="form-label mb-1"><small>Vrednost situacije (bruto)</small></label>
+                    <label class="form-label mb-1" for="izlaznaVrednost" id="izlaznaVrednostLabel"><small>Vrednost situacije (bruto)</small></label>
                     <input type="text" inputmode="decimal" name="vrednost" id="izlaznaVrednost" class="form-control" placeholder="0,00">
-                    <div class="form-text text-muted">Unesite iznos za naplatu (bruto). Procenat je opciono — služi kao predlog ili informativni kumulativ.</div>
+                    <div class="form-text text-muted" id="izlaznaVrednostHint">Unesite iznos za naplatu (bruto). Procenat je opciono — služi kao predlog ili informativni kumulativ.</div>
                 </div>
 
                 <div class="col-md-4" id="izlaznaKursBox" style="display:none;">
@@ -515,7 +515,7 @@
                         <input type="number" step="0.01" min="0" max="100" name="procenat_izvedenih_radova" id="edit_izlazna_procenat" class="form-control">
                     </div>
                     <div class="col-md-4">
-                        <label class="form-label mb-1"><small>Vrednost</small></label>
+                        <label class="form-label mb-1" for="edit_izlazna_vrednost" id="edit_izlazna_vrednost_label"><small>Vrednost situacije (bruto)</small></label>
                         <input type="text" inputmode="decimal" name="vrednost" id="edit_izlazna_vrednost" class="form-control" placeholder="0,00">
                     </div>
                     <div class="col-md-4" id="editIzlaznaKursBox" style="display:none;">
@@ -726,7 +726,7 @@ document.addEventListener('DOMContentLoaded', function () {
             if (vEl) {
                 if (vrednost !== null && vrednost !== '') {
                     const n = parseFloat(vrednost);
-                    vEl.value = Number.isFinite(n) ? n.toFixed(2).replace('.', ',') : vrednost;
+                    vEl.value = Number.isFinite(n) ? formatSrAmount(n) : vrednost;
                 } else {
                     vEl.value = '';
                 }
@@ -768,6 +768,8 @@ document.addEventListener('DOMContentLoaded', function () {
     const izlaznaKursBox = document.getElementById('izlaznaKursBox');
     const izlaznaKursEl = document.getElementById('izlaznaKursEurRsd');
     const izlaznaKursPreview = document.getElementById('izlaznaKursRsdPreview');
+    const izlaznaVrednostLabel = document.getElementById('izlaznaVrednostLabel');
+    const izlaznaVrednostHint = document.getElementById('izlaznaVrednostHint');
     const editIzlaznaKursBox = document.getElementById('editIzlaznaKursBox');
     let obracunPreviewTimer = null;
     let vrednostRucnoEdit = false;
@@ -783,11 +785,24 @@ document.addEventListener('DOMContentLoaded', function () {
         return parseVrednostNumber(raw);
     }
 
+    function syncVrednostLabel(tip, labelEl, hintEl) {
+        const isAvans = tip === 'avans';
+        if (labelEl) {
+            labelEl.innerHTML = '<small>' + (isAvans ? 'Vrednost avansa' : 'Vrednost situacije (bruto)') + '</small>';
+        }
+        if (hintEl) {
+            hintEl.textContent = isAvans
+                ? 'Iznos avansa koji naplaćujete. Procenat se predlaže sa ugovora.'
+                : 'Unesite iznos za naplatu (bruto). Procenat je opciono — služi kao predlog ili informativni kumulativ.';
+        }
+    }
+
     function syncKursBoxVisibility() {
         const tip = (izlaznaTipEl?.value || '').trim();
         const valuta = izlaznaValutaEl?.value || 'RSD';
         const show = tip === 'avans' && isStranaValuta(valuta);
         if (izlaznaKursBox) izlaznaKursBox.style.display = show ? '' : 'none';
+        syncVrednostLabel(tip, izlaznaVrednostLabel, izlaznaVrednostHint);
         if (show) updateKursRsdPreview();
     }
 
@@ -796,6 +811,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const valuta = document.getElementById('edit_izlazna_valuta')?.value || 'RSD';
         const show = tip === 'avans' && isStranaValuta(valuta);
         if (editIzlaznaKursBox) editIzlaznaKursBox.style.display = show ? '' : 'none';
+        syncVrednostLabel(tip, document.getElementById('edit_izlazna_vrednost_label'), null);
     }
 
     function fmtKpiAmount(amount, valuta) {
@@ -841,7 +857,7 @@ document.addEventListener('DOMContentLoaded', function () {
     function fmtMoney(n) {
         const x = parseFloat(n);
         if (!Number.isFinite(x)) return '—';
-        return x.toFixed(2).replace('.', ',');
+        return formatSrAmount(x);
     }
 
     function updateKursRsdPreview() {
@@ -884,7 +900,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         const fields = tip === 'avans'
             ? [
-                ['Bruto (avans)', obr.bruto],
+                ['Vrednost avansa', obr.bruto],
                 ['Zadržavanje pri isplati', obr.retencija_pocetna ?? obr.retencija],
                 ['Za naplatu', obr.za_naplatu],
             ]
@@ -967,6 +983,12 @@ document.addEventListener('DOMContentLoaded', function () {
         updateKursRsdPreview();
         scheduleObracunPreview();
     });
+    izlaznaVrednostEl?.addEventListener('blur', function () {
+        formatVrednostFieldOnBlur(izlaznaVrednostEl);
+    });
+    document.getElementById('edit_izlazna_vrednost')?.addEventListener('blur', function () {
+        formatVrednostFieldOnBlur(this);
+    });
     updateKpiFromUgovor();
     syncKursBoxVisibility();
     document.getElementById('edit_izlazna_tip')?.addEventListener('change', syncEditKursBoxVisibility);
@@ -1007,10 +1029,27 @@ document.addEventListener('DOMContentLoaded', function () {
         el.dispatchEvent(new Event('change', { bubbles: true }));
     }
 
-    function formatVrednostInput(value) {
-        const n = parseFloat(String(value).replace(/\s/g, '').replace(',', '.'));
+    function formatSrAmount(value, maxDecimals = 2) {
+        let n;
+        if (typeof value === 'number') {
+            n = value;
+        } else {
+            const raw = String(value ?? '').trim().replace(/\s/g, '');
+            if (raw === '') return '';
+            n = parseFloat(raw.replace(/\./g, '').replace(',', '.'));
+        }
         if (!Number.isFinite(n)) return '';
-        return n.toFixed(2).replace('.', ',');
+
+        const fixed = n.toFixed(maxDecimals);
+        const parts = fixed.split('.');
+        const intPart = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+        const decPart = (parts[1] || '').replace(/0+$/, '');
+
+        return decPart ? intPart + ',' + decPart : intPart;
+    }
+
+    function formatVrednostInput(value) {
+        return formatSrAmount(value);
     }
 
     function parseVrednostNumber(value) {
@@ -1018,6 +1057,13 @@ document.addEventListener('DOMContentLoaded', function () {
         if (raw === '') return '';
         const n = parseFloat(raw.replace(/\s/g, '').replace(/\./g, '').replace(',', '.'));
         return Number.isFinite(n) ? String(n) : '';
+    }
+
+    function formatVrednostFieldOnBlur(el) {
+        if (!el || vrednostProgramski) return;
+        const parsed = parseVrednostNumber(el.value);
+        if (parsed === '') return;
+        el.value = formatSrAmount(parseFloat(parsed));
     }
 
     function setVrednost(value) {
