@@ -141,6 +141,7 @@
                         <li class="mb-2">U formi <strong>Nova izlazna situacija</strong> izaberite <strong>Tip računa</strong>: Avans, Privremena ili Konačna.</li>
                         <li class="mb-2">Unesite <strong>Naziv</strong> (npr. <em>VII privremena situacija</em>) i <strong>Broj računa</strong>.</li>
                         <li class="mb-2">Unesite <strong>Vrednost situacije (bruto)</strong> — iznos koji želite da naplatite.</li>
+                        <li class="mb-2">Za <strong>avans na EUR ugovoru</strong>: unesite <strong>kurs NBS</strong> (srednji kurs na datum profakture) — sistem računa RSD iznos za Excel obračun.</li>
                         <li class="mb-2">Po želji unesite <strong>kumulativni % izvedenih radova</strong> (informativno).</li>
                         <li class="mb-2">Proverite <strong>pregled obračuna</strong> ispod forme (bruto, za naplatu, eventualne greške).</li>
                         <li class="mb-2">Priložite PDF/sliku računa i kliknite <strong>Sačuvaj račun</strong>.</li>
@@ -176,6 +177,11 @@
                                     <td>% izvedenih radova</td>
                                     <td><span class="badge bg-secondary">Ne</span></td>
                                     <td>Predlog iz ugovorene vrednosti; može ostati prazno</td>
+                                </tr>
+                                <tr>
+                                    <td>Kurs NBS (EUR→RSD)</td>
+                                    <td><span class="badge bg-warning text-dark">Da</span> za avans na EUR ugovoru</td>
+                                    <td>Kurs na datum profakture; čuva se uz situaciju i prenosi u Excel (uplaćen avans u RSD)</td>
                                 </tr>
                                 <tr>
                                     <td>Datumi, valuta, prilog</td>

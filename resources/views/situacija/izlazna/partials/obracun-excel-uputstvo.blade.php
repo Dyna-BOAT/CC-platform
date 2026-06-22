@@ -43,7 +43,7 @@
                 <ul class="mb-2">
                     <li>Bruto po situaciji — polje <code>vrednost</code> / <code>obracun_json.bruto</code>.</li>
                     <li>Avans % i retencija % — ugovor investitora.</li>
-                    <li>Kurs EUR→RSD — unos pri exportu (NBS na datum situacije).</li>
+                    <li><strong>Kurs EUR→RSD</strong> — pri avansu: unos u formi situacije (NBS na datum profakture); pri privremenoj: unos pri Excel exportu.</li>
                     <li>Redosled situacija — datum izdavanja, zatim ID.</li>
                 </ul>
 

@@ -99,17 +99,86 @@ class UgovorInvestitor extends Model
         return $this->hasMany(AnexUgovorInvestitor::class, 'ugovor_investitor_id');
     }
 
-    /** ISO kod valute ugovora (RSD/EUR/USD) — polje valuta, ne uslovi plaćanja. */
+    /** ISO kod valute ugovora (RSD/EUR/USD). */
     public function valutaKod(): string
     {
-        foreach ([$this->valuta, $this->valuta_placanja] as $candidate) {
-            $code = strtoupper(trim((string) $candidate));
-            if (in_array($code, ['RSD', 'EUR', 'USD'], true)) {
-                return $code;
+        return $this->valutaKodDetalji()['code'];
+    }
+
+    /**
+     * @return array{code: string, izvor: string}
+     */
+    public function valutaKodDetalji(): array
+    {
+        if ($code = self::normalizeValutaKod($this->valuta)) {
+            return ['code' => $code, 'izvor' => 'ugovor'];
+        }
+
+        if ($code = self::normalizeValutaKod($this->valuta_placanja)) {
+            return ['code' => $code, 'izvor' => 'valuta_placanja'];
+        }
+
+        $tenderId = $this->tender_id;
+        if (! $tenderId && $this->project_id) {
+            $tenderId = $this->relationLoaded('project')
+                ? $this->project?->tender_id
+                : Project::query()->whereKey($this->project_id)->value('tender_id');
+        }
+
+        if ($tenderId) {
+            $ponudaValuta = TenderPonuda::query()
+                ->where('tender_id', $tenderId)
+                ->where('prihvacena', 'da')
+                ->orderByDesc('id')
+                ->value('valuta');
+            if ($code = self::normalizeValutaKod($ponudaValuta)) {
+                return ['code' => $code, 'izvor' => 'tender_ponuda'];
             }
         }
 
-        return 'RSD';
+        if ($this->project_id) {
+            $listaValuta = ListaPonuda::query()
+                ->where('project_id', $this->project_id)
+                ->where('finalna', 'yes')
+                ->orderByDesc('id')
+                ->value('valuta_placanja');
+            if ($code = self::normalizeValutaKod($listaValuta)) {
+                return ['code' => $code, 'izvor' => 'lista_ponuda'];
+            }
+        }
+
+        return ['code' => 'RSD', 'izvor' => 'podrazumevano'];
+    }
+
+    public static function normalizeValutaKod(mixed $raw): ?string
+    {
+        $value = trim((string) $raw);
+        if ($value === '') {
+            return null;
+        }
+
+        $upper = strtoupper($value);
+        $aliases = [
+            '€' => 'EUR',
+            'EURO' => 'EUR',
+            'EVRO' => 'EUR',
+            'EUR' => 'EUR',
+            '$' => 'USD',
+            'USD' => 'USD',
+            'DIN' => 'RSD',
+            'DINAR' => 'RSD',
+            'RSD' => 'RSD',
+        ];
+
+        if (isset($aliases[$upper])) {
+            return $aliases[$upper];
+        }
+
+        if (preg_match('/\b(EUR|USD|RSD)\b/i', $value, $match)) {
+            return strtoupper($match[1]);
+        }
+
+        return in_array($upper, ['RSD', 'EUR', 'USD'], true) ? $upper : null;
     }
 
     // Kasnije garantni rok kao posebnu tabelu

@@ -28,23 +28,31 @@ class StructuraSituacijaObracunService
         $retencijaProc = $this->izlaznaObracun->retencijaProcenat($ugovor);
         $imaRetenciju = (bool) $ugovor->garancija_dobro_izvrsenje_posla;
         $ugovoreno = $this->izlaznaObracun->ugovorenaVrednost($ugovor);
-        $valuta = strtoupper((string) ($ugovor->valuta_placanja ?? $ugovor->valuta ?? 'RSD'));
+        $valuta = $ugovor->valutaKod();
 
         $sorted = $this->sortSituacije($situacije);
         $avansSituacija = $sorted->first(fn (SituacijaIzlazna $s) => (string) $s->tip === 'avans');
         $privremene = $sorted->filter(fn (SituacijaIzlazna $s) => (string) $s->tip === 'privremena')->values();
         $konacna = $sorted->first(fn (SituacijaIzlazna $s) => (string) $s->tip === 'konacna');
 
+        $avansObr = $avansSituacija && is_array($avansSituacija->obracun_json)
+            ? $avansSituacija->obracun_json
+            : [];
+
         $avansUplacenRsd = $options['avans_uplacen_rsd'] ?? null;
+        if ($avansUplacenRsd === null && isset($avansObr['uplaceno_rsd'])) {
+            $avansUplacenRsd = (float) $avansObr['uplaceno_rsd'];
+        }
         if ($avansUplacenRsd === null && $avansSituacija) {
             $avansUplacenRsd = (float) ($avansSituacija->vrednost ?? 0);
-            if ($valuta === 'EUR') {
-                $avansUplacenRsd *= $kurs;
+            if (in_array($valuta, ['EUR', 'USD'], true)) {
+                $avansKursStored = (float) ($avansObr['kurs_eur_rsd'] ?? 0);
+                $avansUplacenRsd *= $avansKursStored > 0 ? $avansKursStored : $kurs;
             }
         }
         $avansUplacenRsd = round((float) ($avansUplacenRsd ?? 0), 2);
 
-        $avansKurs = max(0.0001, (float) ($options['avans_kurs'] ?? $kurs));
+        $avansKurs = max(0.0001, (float) ($options['avans_kurs'] ?? $avansObr['kurs_eur_rsd'] ?? $kurs));
         $avansUplacenEur = round($avansUplacenRsd / $avansKurs, 4);
 
         $privremeneRows = [];
@@ -139,6 +147,8 @@ class StructuraSituacijaObracunService
                 'naziv' => $avansSituacija->naziv,
                 'bar' => $avansSituacija->bar,
                 'bruto' => round($this->brutoIznos($avansSituacija), 2),
+                'kurs_eur_rsd' => $avansObr['kurs_eur_rsd'] ?? null,
+                'uplaceno_rsd' => $avansObr['uplaceno_rsd'] ?? null,
             ] : null,
             'broj_privremenih' => count($privremeneRows),
         ];

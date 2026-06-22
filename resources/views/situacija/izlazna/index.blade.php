@@ -61,47 +61,66 @@
             <div class="alert alert-danger">{{ $errors->first('obracun') }}</div>
         @endif
 
-        @php
-            $kpiValuta = $ugovorenaValuta ?? ($ugovor?->valutaKod() ?? 'RSD');
-            $fmtKpi = fn (float $n) => \App\Support\SituacijaObracunHelper::formatIznosValuta($n, $kpiValuta);
-        @endphp
-        <div class="alert alert-light border mb-3">
-            <div class="row g-2 align-items-center">
-                <div class="col-12 col-md-4">
-                    <div class="small text-muted">Ugovoreno</div>
-                    <div class="fw-semibold">{{ $fmtKpi((float) ($ugovoreno ?? 0)) }}</div>
-                    @if($ugovor ?? null)
-                        <div class="small text-muted">Osnovni ugovor + aneksi · valuta sa ugovora investitora</div>
-                    @endif
-                </div>
-                <div class="col-12 col-md-4">
-                    <div class="small text-muted">Fakturisano</div>
-                    <div class="fw-semibold">{{ $fmtKpi((float) ($fakturisano ?? 0)) }}</div>
-                    @if(!empty($fakturisanoOther))
-                        <div class="small text-muted">
-                            Ostale valute:
-                            @foreach(($fakturisanoOther ?? []) as $cur => $sum)
-                                <span class="ms-1">{{ \App\Support\SituacijaObracunHelper::formatIznosValuta((float) $sum, $cur) }}</span>
-                            @endforeach
-                        </div>
-                    @endif
-                </div>
-                <div class="col-12 col-md-4">
-                    <div class="small text-muted">Ostalo za naplatu</div>
-                    <div class="fw-bold">{{ $fmtKpi((float) ($ostaloZaNaplatu ?? 0)) }}</div>
-                </div>
-            </div>
-            <div class="small text-muted mt-2">
-                Iznos i valuta sa <strong>ugovora sa investitorom</strong> (polje <em>Valuta</em> na ugovoru, vrednost + aneksi).
-                Ostalo za naplatu = ugovoreno minus fakturisano u istoj valuti.
-            </div>
-        </div>
-
         <form method="POST" action="{{ route('situacija-izlazna.store', $project) }}" enctype="multipart/form-data" id="novaIzlaznaForm">
             @csrf
-            @if($ugovor ?? null)
-                <input type="hidden" name="ugovor_investitor_id" value="{{ $ugovor->id }}">
+            @php
+                $kpiValuta = $ugovorenaValuta ?? ($ugovor?->valutaKod() ?? 'RSD');
+                $fmtKpi = fn (float $n) => \App\Support\SituacijaObracunHelper::formatIznosValuta($n, $kpiValuta);
+            @endphp
+            @if(($ugovoriInvestitor ?? collect())->isNotEmpty())
+                <div class="mb-2">
+                    <label class="form-label mb-1 small text-muted" for="izlaznaUgovorInvestitorId">Ugovor investitora (za obračun)</label>
+                    <select name="ugovor_investitor_id" id="izlaznaUgovorInvestitorId" class="form-select form-select-sm" style="max-width: 32rem;">
+                        @foreach($ugovoriInvestitor as $u)
+                            <option value="{{ $u->id }}" @selected(($ugovor?->id ?? null) === $u->id)>
+                                Ugovor #{{ $u->id }} — {{ optional($u->poslovniPartner)->naziv ?? 'investitor' }}
+                                · {{ \App\Support\SituacijaObracunHelper::formatIznosValuta((float) ($u->vrednost_ugovora ?? 0), $u->valutaKod()) }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
             @endif
+            <div class="alert alert-light border mb-3" id="izlaznaKpiBox">
+                <div class="row g-2 align-items-center">
+                    <div class="col-12 col-md-4">
+                        <div class="small text-muted">Ugovoreno</div>
+                        <div class="fw-semibold" id="kpiUgovoreno">{{ $fmtKpi((float) ($ugovoreno ?? 0)) }}</div>
+                        @if($ugovor ?? null)
+                            <div class="small text-muted">Osnovni ugovor + aneksi · valuta sa ugovora investitora</div>
+                        @endif
+                    </div>
+                    <div class="col-12 col-md-4">
+                        <div class="small text-muted">Fakturisano</div>
+                        <div class="fw-semibold" id="kpiFakturisano">{{ $fmtKpi((float) ($fakturisano ?? 0)) }}</div>
+                        <div id="kpiFakturisanoOther" class="small text-muted" @if(empty($fakturisanoOther)) style="display:none;" @endif>
+                            @if(!empty($fakturisanoOther))
+                                Ostale valute:
+                                @foreach($fakturisanoOther as $cur => $sum)
+                                    <span class="ms-1">{{ \App\Support\SituacijaObracunHelper::formatIznosValuta((float) $sum, $cur) }}</span>
+                                @endforeach
+                            @endif
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-4">
+                        <div class="small text-muted">Ostalo za naplatu</div>
+                        <div class="fw-bold" id="kpiOstalo">{{ $fmtKpi((float) ($ostaloZaNaplatu ?? 0)) }}</div>
+                    </div>
+                </div>
+                <div class="small text-muted mt-2">
+                    Iznos i valuta sa <strong>ugovora sa investitorom</strong> (polje <em>Valuta</em> na ugovoru, vrednost + aneksi).
+                    Ostalo za naplatu = ugovoreno minus fakturisano u istoj valuti.
+                    @if(($ugovorValutaIzvor ?? '') !== 'ugovor' && ($ugovor ?? null))
+                        <br><span class="text-warning">Valuta {{ $kpiValuta }} učitana iz
+                            @switch($ugovorValutaIzvor)
+                                @case('tender_ponuda') prihvaćene ponude na tenderu.@break
+                                @case('lista_ponuda') odobrene liste ponuda.@break
+                                @case('valuta_placanja') polja na ugovoru.@break
+                                @default podrazumevane vrednosti (RSD).@break
+                            @endswitch
+                            Popunite polje <em>Valuta</em> na ugovoru investitora (EUR) i sačuvajte.</span>
+                    @endif
+                </div>
+            </div>
             <div class="row g-3">
 
                 <div class="col-md-2">
@@ -169,7 +188,7 @@
 
                 <div class="col-md-2">
                     <label class="form-label mb-1"><small>Valuta plaćanja</small></label>
-                    <select name="valuta" class="form-control">
+                    <select name="valuta" id="izlaznaValuta" class="form-control">
                         @php $defValuta = $ugovor?->valutaKod() ?? 'RSD'; @endphp
                         <option value="RSD" @selected($defValuta === 'RSD')>RSD</option>
                         <option value="EUR" @selected($defValuta === 'EUR')>EUR</option>
@@ -248,6 +267,16 @@
                     <label class="form-label mb-1"><small>Vrednost situacije (bruto)</small></label>
                     <input type="text" inputmode="decimal" name="vrednost" id="izlaznaVrednost" class="form-control" placeholder="0,00">
                     <div class="form-text text-muted">Unesite iznos za naplatu (bruto). Procenat je opciono — služi kao predlog ili informativni kumulativ.</div>
+                </div>
+
+                <div class="col-md-4" id="izlaznaKursBox" style="display:none;">
+                    <label class="form-label mb-1"><small>Kurs NBS (EUR→RSD)</small></label>
+                    <input type="text" inputmode="decimal" name="kurs_eur_rsd" id="izlaznaKursEurRsd" class="form-control"
+                           placeholder="{{ number_format((float) config('situacija-obracun.default_kurs_eur_rsd', 117.0), 4, ',', '.') }}">
+                    <div class="form-text text-muted">
+                        Obavezno za avansnu profakturu na EUR ugovoru — kurs na datum profakture (NBS).
+                        <span id="izlaznaKursRsdPreview" class="d-block mt-1"></span>
+                    </div>
                 </div>
 
                 <div class="col-md-12 text-end">
@@ -356,6 +385,7 @@
                         data-valuta="{{ $s->valuta ?: 'RSD' }}"
                         data-procenat="{{ $s->procenat_izvedenih_radova ?? '' }}"
                         data-vrednost="{{ $s->vrednost !== null ? (float) $s->vrednost : '' }}"
+                        data-kurs-eur-rsd="{{ $obrJson['kurs_eur_rsd'] ?? '' }}"
                         data-opis="{{ e($s->opis ?? '') }}"
                         data-ugovor-investitor-id="{{ $s->ugovor_investitor_id ?? '' }}"
                         data-anex-ugovor-investitor-id="{{ $s->anex_ugovor_investitor_id ?? '' }}"
@@ -487,6 +517,10 @@
                     <div class="col-md-4">
                         <label class="form-label mb-1"><small>Vrednost</small></label>
                         <input type="text" inputmode="decimal" name="vrednost" id="edit_izlazna_vrednost" class="form-control" placeholder="0,00">
+                    </div>
+                    <div class="col-md-4" id="editIzlaznaKursBox" style="display:none;">
+                        <label class="form-label mb-1"><small>Kurs NBS (EUR→RSD)</small></label>
+                        <input type="text" inputmode="decimal" name="kurs_eur_rsd" id="edit_izlazna_kurs" class="form-control" placeholder="117,0000">
                     </div>
                     @include('situacija.izlazna.partials.tip-racuna-fields', [
                         'prefix' => 'edit',
@@ -675,6 +709,18 @@ document.addEventListener('DOMContentLoaded', function () {
             setEditField('edit_izlazna_valuta', btn.getAttribute('data-valuta') || 'RSD');
             setEditField('edit_izlazna_procenat', btn.getAttribute('data-procenat'));
 
+            const kursAttr = btn.getAttribute('data-kurs-eur-rsd');
+            const kursEl = document.getElementById('edit_izlazna_kurs');
+            if (kursEl) {
+                if (kursAttr !== null && kursAttr !== '') {
+                    const kn = parseFloat(kursAttr);
+                    kursEl.value = Number.isFinite(kn) ? kn.toFixed(4).replace('.', ',') : kursAttr;
+                } else {
+                    kursEl.value = '';
+                }
+            }
+            syncEditKursBoxVisibility();
+
             const vrednost = btn.getAttribute('data-vrednost');
             const vEl = document.getElementById('edit_izlazna_vrednost');
             if (vEl) {
@@ -706,24 +752,112 @@ document.addEventListener('DOMContentLoaded', function () {
     const psitListUrl = @json(route('situacija-izlazna.psit-list', $project));
     const obracunPreviewUrl = @json(route('situacija-izlazna.obracun-preview', $project));
     const defaultUgovorId = @json($ugovor?->id);
+    const ugovoriKpi = @json($ugovoriKpi ?? []);
     const hasInvestitor = @json((bool) $investitor);
     const obracunTipovi = ['avans', 'privremena', 'konacna'];
 
     const izlaznaTipEl = document.getElementById('izlaznaTip');
     const izlaznaProcenatEl = document.getElementById('izlaznaProcenat');
     const izlaznaVrednostEl = document.getElementById('izlaznaVrednost');
+    const izlaznaValutaEl = document.getElementById('izlaznaValuta');
+    const izlaznaUgovorEl = document.getElementById('izlaznaUgovorInvestitorId');
     const obracunPreviewBox = document.getElementById('obracunPreviewBox');
     const obracunPreviewRows = document.getElementById('obracunPreviewRows');
     const obracunPreviewErrors = document.getElementById('obracunPreviewErrors');
     const obracunPreviewOpis = document.getElementById('obracunPreviewOpis');
+    const izlaznaKursBox = document.getElementById('izlaznaKursBox');
+    const izlaznaKursEl = document.getElementById('izlaznaKursEurRsd');
+    const izlaznaKursPreview = document.getElementById('izlaznaKursRsdPreview');
+    const editIzlaznaKursBox = document.getElementById('editIzlaznaKursBox');
     let obracunPreviewTimer = null;
     let vrednostRucnoEdit = false;
     let vrednostProgramski = false;
+    let lastObracunPreview = null;
+
+    function isStranaValuta(valuta) {
+        const v = String(valuta || 'RSD').toUpperCase();
+        return v === 'EUR' || v === 'USD';
+    }
+
+    function parseKursNumber(raw) {
+        return parseVrednostNumber(raw);
+    }
+
+    function syncKursBoxVisibility() {
+        const tip = (izlaznaTipEl?.value || '').trim();
+        const valuta = izlaznaValutaEl?.value || 'RSD';
+        const show = tip === 'avans' && isStranaValuta(valuta);
+        if (izlaznaKursBox) izlaznaKursBox.style.display = show ? '' : 'none';
+        if (show) updateKursRsdPreview();
+    }
+
+    function syncEditKursBoxVisibility() {
+        const tip = document.getElementById('edit_izlazna_tip')?.value || '';
+        const valuta = document.getElementById('edit_izlazna_valuta')?.value || 'RSD';
+        const show = tip === 'avans' && isStranaValuta(valuta);
+        if (editIzlaznaKursBox) editIzlaznaKursBox.style.display = show ? '' : 'none';
+    }
+
+    function fmtKpiAmount(amount, valuta) {
+        const x = parseFloat(amount);
+        const code = String(valuta || 'RSD').toUpperCase();
+        if (!Number.isFinite(x)) return '—';
+        return x.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.') + '\u00a0' + code;
+    }
+
+    function updateKpiFromUgovor() {
+        const id = String(izlaznaUgovorEl?.value || defaultUgovorId || '');
+        const kpi = ugovoriKpi[id];
+        if (!kpi) return;
+
+        const elU = document.getElementById('kpiUgovoreno');
+        const elF = document.getElementById('kpiFakturisano');
+        const elO = document.getElementById('kpiOstalo');
+        const elOther = document.getElementById('kpiFakturisanoOther');
+        if (elU) elU.textContent = fmtKpiAmount(kpi.ugovoreno, kpi.valuta);
+        if (elF) elF.textContent = fmtKpiAmount(kpi.fakturisano, kpi.valuta);
+        if (elO) elO.textContent = fmtKpiAmount(kpi.ostalo, kpi.valuta);
+
+        if (elOther) {
+            const other = kpi.fakturisano_other || {};
+            const keys = Object.keys(other);
+            if (!keys.length) {
+                elOther.style.display = 'none';
+                elOther.textContent = '';
+            } else {
+                elOther.style.display = '';
+                elOther.textContent = 'Ostale valute: ' + keys.map(function (cur) {
+                    return fmtKpiAmount(other[cur], cur);
+                }).join(' ');
+            }
+        }
+
+        if (izlaznaValutaEl && kpi.valuta) {
+            izlaznaValutaEl.value = kpi.valuta;
+        }
+        syncKursBoxVisibility();
+    }
 
     function fmtMoney(n) {
         const x = parseFloat(n);
         if (!Number.isFinite(x)) return '—';
         return x.toFixed(2).replace('.', ',');
+    }
+
+    function updateKursRsdPreview() {
+        if (!izlaznaKursPreview) return;
+        const bruto = parseVrednostNumber(izlaznaVrednostEl?.value || '');
+        const kurs = parseKursNumber(izlaznaKursEl?.value || '');
+        const zaNaplatu = lastObracunPreview?.za_naplatu ?? bruto;
+        if (!bruto || !kurs) {
+            izlaznaKursPreview.innerHTML = '';
+            return;
+        }
+        let html = 'Bruto u RSD: <strong>' + fmtMoney(bruto * kurs) + '</strong>';
+        if (Math.abs(zaNaplatu - bruto) > 0.01) {
+            html += ' · za naplatu: <strong>' + fmtMoney(zaNaplatu * kurs) + '</strong>';
+        }
+        izlaznaKursPreview.innerHTML = html;
     }
 
     function renderObracunPreview(data) {
@@ -760,6 +894,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 ['Za naplatu', obr.za_naplatu],
             ];
 
+        lastObracunPreview = obr;
+
         obracunPreviewRows.innerHTML = fields.map(function (pair) {
             return '<div class="col-md-2 col-6"><span class="text-muted">' + pair[0] + ':</span> <strong>' + fmtMoney(pair[1]) + '</strong></div>';
         }).join('');
@@ -767,6 +903,8 @@ document.addEventListener('DOMContentLoaded', function () {
         if (obr.bruto != null && izlaznaVrednostEl && !vrednostRucnoEdit) {
             setVrednost(obr.bruto);
         }
+
+        updateKursRsdPreview();
 
         if (obracunPreviewOpis) {
             if (obr.opis) {
@@ -787,7 +925,8 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         const qs = new URLSearchParams({ tip: tip });
-        if (defaultUgovorId) qs.set('ugovor_investitor_id', String(defaultUgovorId));
+        const ugovorId = izlaznaUgovorEl?.value || defaultUgovorId;
+        if (ugovorId) qs.set('ugovor_investitor_id', String(ugovorId));
         const proc = (izlaznaProcenatEl?.value || '').trim();
         if (proc !== '') qs.set('procenat_izvedenih_radova', proc);
         const vred = parseVrednostNumber(izlaznaVrednostEl?.value || '');
@@ -809,17 +948,29 @@ document.addEventListener('DOMContentLoaded', function () {
         obracunPreviewTimer = setTimeout(fetchObracunPreview, 350);
     }
 
-    izlaznaTipEl?.addEventListener('change', function () {
-        vrednostRucnoEdit = false;
+    izlaznaUgovorEl?.addEventListener('change', function () {
+        updateKpiFromUgovor();
         scheduleObracunPreview();
     });
+    izlaznaTipEl?.addEventListener('change', function () {
+        vrednostRucnoEdit = false;
+        syncKursBoxVisibility();
+        scheduleObracunPreview();
+    });
+    izlaznaValutaEl?.addEventListener('change', syncKursBoxVisibility);
+    izlaznaKursEl?.addEventListener('input', updateKursRsdPreview);
     izlaznaProcenatEl?.addEventListener('input', scheduleObracunPreview);
     izlaznaVrednostEl?.addEventListener('input', function () {
         if (!vrednostProgramski) {
             vrednostRucnoEdit = (izlaznaVrednostEl.value || '').trim() !== '';
         }
+        updateKursRsdPreview();
         scheduleObracunPreview();
     });
+    updateKpiFromUgovor();
+    syncKursBoxVisibility();
+    document.getElementById('edit_izlazna_tip')?.addEventListener('change', syncEditKursBoxVisibility);
+    document.getElementById('edit_izlazna_valuta')?.addEventListener('change', syncEditKursBoxVisibility);
     const brojInput = document.getElementById('izlaznaBroj');
     const btnPsit = document.getElementById('btnPsitLookupIzlazna');
     const psitSelect = document.getElementById('psitInvoiceSelectIzlazna');

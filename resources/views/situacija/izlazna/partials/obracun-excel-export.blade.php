@@ -1,5 +1,7 @@
 @php
-    $defaultKurs = config('situacija-obracun.default_kurs_eur_rsd', 117.0);
+    $defaultKurs = (float) ($avansExcelDefaults['kurs_eur_rsd'] ?? config('situacija-obracun.default_kurs_eur_rsd', 117.0));
+    $defaultAvansRsd = $avansExcelDefaults['avans_uplacen_rsd'] ?? null;
+    $defaultAvansKurs = $avansExcelDefaults['avans_kurs'] ?? $defaultKurs;
     $drivePath = $project->situacija_obracun_drive_path ?? null;
 @endphp
 
@@ -27,12 +29,14 @@
             <div class="col-md-3">
                 <label class="form-label small mb-0">Uplaćen avans (RSD)</label>
                 <input type="number" step="0.01" name="avans_uplacen_rsd" class="form-control form-control-sm"
+                       value="{{ old('avans_uplacen_rsd', $defaultAvansRsd) }}"
                        placeholder="Automatski sa avansne situacije">
-                <div class="form-text">Opciono — ako prazno, uzima se bruto avansne situacije.</div>
+                <div class="form-text">Iz avansne situacije (bruto × kurs NBS). Ručno samo ako treba ispravka.</div>
             </div>
             <div class="col-md-2">
                 <label class="form-label small mb-0">Kurs pri avansu</label>
                 <input type="number" step="0.0001" name="avans_kurs" class="form-control form-control-sm"
+                       value="{{ old('avans_kurs', $defaultAvansKurs) }}"
                        placeholder="Kao EUR→RSD">
             </div>
             <div class="col-md-5 d-flex flex-wrap gap-2">

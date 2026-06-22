@@ -288,9 +288,22 @@ class SituacijaObracunExcelExporter
     private function fillAvansSheet($sheet, Project $project, UgovorInvestitor $ugovor, ?PoslovniPartner $investitor, array $data): void
     {
         $av = $data['avans_situacija'];
+        $kurs = (float) ($av['kurs_eur_rsd'] ?? $data['avans']['kurs'] ?? $data['kurs_eur_rsd'] ?? 0);
+        $brutoRsd = isset($av['uplaceno_rsd'])
+            ? (float) $av['uplaceno_rsd']
+            : ($kurs > 0 ? round((float) ($av['bruto'] ?? 0) * $kurs, 2) : null);
+
         $this->fillHeader($sheet, $av['naziv'] ?? 'Avans', $project, $ugovor, $investitor);
-        $sheet->setCellValue('B19', 'Avans po ugovoru (bruto)');
+        $sheet->setCellValue('B19', 'Avans po ugovoru (bruto EUR)');
         $sheet->setCellValue('D19', $av['bruto'] ?? 0);
+        if ($kurs > 0) {
+            $sheet->setCellValue('B20', 'Kurs NBS 1€=');
+            $sheet->setCellValue('D20', $kurs);
+        }
+        if ($brutoRsd !== null) {
+            $sheet->setCellValue('B21', 'Avans po ugovoru (bruto RSD)');
+            $sheet->setCellValue('D21', $brutoRsd);
+        }
         $sheet->setCellValue('B25', 'Ukupno za uplatu po avansu');
         $sheet->setCellValue('D25', $av['bruto'] ?? 0);
     }

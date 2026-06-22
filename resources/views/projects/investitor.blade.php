@@ -59,8 +59,8 @@
                     </div>
                     <div class="mb-2">
                         <label>Valuta</label>
-                        <select name="ugovor[valuta]" class="form-control">
-                            <option value="">-- Izaberi --</option>
+                        <select name="ugovor[valuta]" class="form-control" required>
+                            <option value="" disabled {{ ($ugovor?->valuta ?? '') === '' ? 'selected' : '' }}>-- Izaberi --</option>
                             <option value="RSD" {{ ($ugovor?->valuta ?? '') == 'RSD' ? 'selected' : '' }}>RSD</option>
                             <option value="EUR" {{ ($ugovor?->valuta ?? '') == 'EUR' ? 'selected' : '' }}>EUR</option>
                             <option value="USD" {{ ($ugovor?->valuta ?? '') == 'USD' ? 'selected' : '' }}>USD</option>

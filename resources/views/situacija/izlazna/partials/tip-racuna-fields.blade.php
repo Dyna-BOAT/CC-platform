@@ -18,6 +18,7 @@
 </div>
 
 <div class="col-md-5 tip-racuna-panel tip-racuna-ugovor" data-prefix="{{ $prefix }}" style="display:none;">
+    @if($prefix !== '')
     <label class="form-label mb-1" for="{{ $idPrefix }}ugovor_investitor_id"><small>Ugovor investitora</small></label>
     <select name="ugovor_investitor_id" id="{{ $idPrefix }}ugovor_investitor_id" class="form-control">
         <option value="">— Izaberite ugovor —</option>
@@ -28,6 +29,9 @@
             </option>
         @endforeach
     </select>
+    @else
+        <div class="form-text text-muted">Ugovor za obračun birate iznad (KPI polje).</div>
+    @endif
 </div>
 
 <div class="col-md-5 tip-racuna-panel tip-racuna-anex" data-prefix="{{ $prefix }}" style="display:none;">

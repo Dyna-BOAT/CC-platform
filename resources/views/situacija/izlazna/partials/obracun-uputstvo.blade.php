@@ -31,7 +31,8 @@
                         <div class="border rounded p-2 h-100 bg-white">
                             <div class="fw-semibold mb-1">1. Avans</div>
                             <ul class="mb-0 ps-3">
-                                <li>Bruto = ugovoreno × (avans % ÷ 100)</li>
+                                <li>Bruto = ugovoreno × (avans % ÷ 100) — u valuti ugovora (npr. EUR)</li>
+                                <li>Na <strong>EUR ugovoru</strong> pri avansnoj profakturi unesite <strong>kurs NBS</strong> — bruto se čuva u EUR, a u RSD za Excel (bruto × kurs)</li>
                                 <li>Avans % uzima se sa ugovora investitora ili se unosi ručno</li>
                                 <li><strong>Zadržavanje</strong> pri isplati avansa; u koloni se kasnije prati i <strong>zadržavanje ostalo</strong></li>
                                 <li><strong>Opravđen avans</strong> u koloni = ukupan avans × kumulativni % izvršenja</li>

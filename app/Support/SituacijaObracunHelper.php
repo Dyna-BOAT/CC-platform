@@ -125,6 +125,90 @@ class SituacijaObracunHelper
         return number_format($amount, 2, ',', '.') . "\u{00a0}" . $code;
     }
 
+    /**
+     * Kurs i RSD iznos za avans (Excel rekapitulacija).
+     *
+     * @param  array<string, mixed>  $obr
+     * @return array{kurs_eur_rsd: ?float, uplaceno_rsd: ?float, za_naplatu_rsd: ?float}
+     */
+    public static function kursPodaciIzObracuna(array $obr): array
+    {
+        $kurs = isset($obr['kurs_eur_rsd']) ? (float) $obr['kurs_eur_rsd'] : null;
+        $uplaceno = isset($obr['uplaceno_rsd']) ? (float) $obr['uplaceno_rsd'] : null;
+        $zaNaplatu = isset($obr['za_naplatu_rsd']) ? (float) $obr['za_naplatu_rsd'] : null;
+
+        return [
+            'kurs_eur_rsd' => $kurs > 0 ? round($kurs, 4) : null,
+            'uplaceno_rsd' => $uplaceno !== null ? round($uplaceno, 2) : null,
+            'za_naplatu_rsd' => $zaNaplatu !== null ? round($zaNaplatu, 2) : null,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $obr
+     * @return array<string, mixed>
+     */
+    public static function withKursKonverzija(array $obr, float $kurs, string $valuta): array
+    {
+        $kurs = max(0.0001, round($kurs, 4));
+        $obr['kurs_eur_rsd'] = $kurs;
+
+        if (! in_array(strtoupper($valuta), ['EUR', 'USD'], true)) {
+            return $obr;
+        }
+
+        $bruto = (float) ($obr['bruto'] ?? 0);
+        $zaNaplatu = (float) ($obr['za_naplatu'] ?? $bruto);
+        $obr['uplaceno_rsd'] = round($bruto * $kurs, 2);
+        $obr['za_naplatu_rsd'] = round($zaNaplatu * $kurs, 2);
+
+        return $obr;
+    }
+
+    /**
+     * Podrazumevane vrednosti za Excel export (iz sačuvane avansne situacije).
+     *
+     * @return array{kurs_eur_rsd: float, avans_uplacen_rsd: ?float, avans_kurs: ?float}
+     */
+    public static function avansExcelExportDefaults(?\App\Models\SituacijaIzlazna $avans, string $ugovorValuta): array
+    {
+        $defaultKurs = (float) config('situacija-obracun.default_kurs_eur_rsd', 117.0);
+
+        if (! $avans) {
+            return [
+                'kurs_eur_rsd' => $defaultKurs,
+                'avans_uplacen_rsd' => null,
+                'avans_kurs' => null,
+            ];
+        }
+
+        $obr = is_array($avans->obracun_json) ? $avans->obracun_json : [];
+        $kursData = self::kursPodaciIzObracuna($obr);
+        $kurs = $kursData['kurs_eur_rsd'] ?? $defaultKurs;
+        $uplaceno = $kursData['uplaceno_rsd'];
+
+        if ($uplaceno === null && in_array(strtoupper($ugovorValuta), ['EUR', 'USD'], true)) {
+            $bruto = (float) ($obr['bruto'] ?? $avans->vrednost ?? 0);
+            if ($bruto > 0) {
+                $uplaceno = round($bruto * $kurs, 2);
+            }
+        }
+
+        return [
+            'kurs_eur_rsd' => $kurs,
+            'avans_uplacen_rsd' => $uplaceno,
+            'avans_kurs' => $kursData['kurs_eur_rsd'],
+        ];
+    }
+
+    /** Parsira kurs iz forme (npr. 117,2543). */
+    public static function parseKursInput(mixed $value): ?float
+    {
+        $parsed = self::parseVrednostInput($value);
+
+        return $parsed !== null && $parsed > 0 ? round($parsed, 4) : null;
+    }
+
     /** Parsira unos vrednosti iz forme (npr. 1.234,56). */
     public static function parseVrednostInput(mixed $value): ?float
     {

@@ -87,6 +87,11 @@ class UgovorInvestitorController extends Controller
             'valuta_placanja'     => $request->input('ugovor.valuta_placanja'),
         ]);
 
+        if (! UgovorInvestitor::normalizeValutaKod($ugovor->valuta)) {
+            $ugovor->loadMissing('project');
+            $ugovor->valuta = $ugovor->valutaKod();
+        }
+
         // BZnR, otpad i garancije
         $ugovor->bznr = (bool) $request->input('ugovor.bznr', false);
         $ugovor->otpad = (bool) $request->input('ugovor.otpad', false);

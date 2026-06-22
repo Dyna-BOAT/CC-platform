@@ -23,39 +23,41 @@ class SituacijaIzlaznaController extends Controller
 {
     public function index(Project $project, Request $request)
     {
-        // Get investitor from project's ugovor investitora
-        $ugovor = $project->ugovorInvestitora()->with('anexi')->first();
-        $investitor = $ugovor ? $ugovor->poslovniPartner : null;
+        $obracunService = app(IzlaznaSituacijaObracunService::class);
+
         $ugovoriInvestitor = $project->ugovorInvestitora()
-            ->with('anexi')
-            ->orderBy('created_at', 'desc')
+            ->with(['anexi', 'poslovniPartner', 'project'])
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
             ->get();
+
+        $ugovor = $this->primaryUgovorInvestitor($ugovoriInvestitor);
+        $investitor = $ugovor ? $ugovor->poslovniPartner : null;
         $anexiInvestitor = $ugovoriInvestitor->flatMap(fn ($u) => $u->anexi)->values();
 
-        // KPI: ostalo za naplatu (ugovoreno - fakturisano), valuta sa ugovora investitora
-        $obracunService = app(IzlaznaSituacijaObracunService::class);
-        $ugovoreno = $ugovor ? $obracunService->ugovorenaVrednost($ugovor) : 0.0;
-        $ugovorenaValuta = $ugovor ? $ugovor->valutaKod() : 'RSD';
+        $ugovoriKpi = [];
+        foreach ($ugovoriInvestitor as $u) {
+            $detalji = $u->valutaKodDetalji();
+            $kpi = $this->kpiZaUgovorInvestitor($u, $project, $obracunService);
+            $kpi['valuta'] = $detalji['code'];
+            $kpi['valuta_izvor'] = $detalji['izvor'];
+            $ugovoriKpi[$u->id] = $kpi;
+        }
 
-        $fakturisano = 0.0;
-        $fakturisanoOther = [];
-        try {
-            $rows = SituacijaIzlazna::where('project_id', $project->id)->get(['vrednost', 'valuta']);
-            foreach ($rows as $r) {
-                $val = (float) ($r->vrednost ?? 0);
-                $cur = strtoupper(trim((string) ($r->valuta ?? '')));
-                if ($cur === '') {
-                    $cur = $ugovorenaValuta;
-                }
-                if ($cur === $ugovorenaValuta) {
-                    $fakturisano += $val;
-                } else {
-                    $fakturisanoOther[$cur] = ($fakturisanoOther[$cur] ?? 0) + $val;
-                }
-            }
-        } catch (\Throwable $e) {}
+        $kpi = $ugovor ? ($ugovoriKpi[$ugovor->id] ?? $this->kpiZaUgovorInvestitor($ugovor, $project, $obracunService)) : [
+            'ugovoreno' => 0.0,
+            'valuta' => 'RSD',
+            'fakturisano' => 0.0,
+            'fakturisano_other' => [],
+            'ostalo' => 0.0,
+        ];
 
-        $ostaloZaNaplatu = max(0.0, $ugovoreno - $fakturisano);
+        $ugovoreno = (float) $kpi['ugovoreno'];
+        $ugovorenaValuta = (string) $kpi['valuta'];
+        $ugovorValutaIzvor = $ugovor ? ($ugovor->valutaKodDetalji()['izvor'] ?? 'ugovor') : 'podrazumevano';
+        $fakturisano = (float) $kpi['fakturisano'];
+        $fakturisanoOther = $kpi['fakturisano_other'];
+        $ostaloZaNaplatu = (float) $kpi['ostalo'];
 
         $query = SituacijaIzlazna::where('project_id', $project->id);
 
@@ -138,12 +140,19 @@ class SituacijaIzlaznaController extends Controller
             ->get();
 
         $obracunSaldo = null;
+        $avansExcelDefaults = \App\Support\SituacijaObracunHelper::avansExcelExportDefaults(
+            null,
+            $ugovor?->valutaKod() ?? 'RSD',
+        );
         if ($ugovor) {
-            $obracunSaldo = app(IzlaznaSituacijaObracunService::class)->buildSaldo(
-                $ugovor,
-                SituacijaIzlazna::where('project_id', $project->id)
-                    ->where('ugovor_investitor_id', $ugovor->id)
-                    ->get()
+            $situacijeZaUgovor = SituacijaIzlazna::where('project_id', $project->id)
+                ->where('ugovor_investitor_id', $ugovor->id)
+                ->get();
+            $obracunSaldo = app(IzlaznaSituacijaObracunService::class)->buildSaldo($ugovor, $situacijeZaUgovor);
+            $avansSituacija = $situacijeZaUgovor->first(fn (SituacijaIzlazna $s) => (string) $s->tip === 'avans');
+            $avansExcelDefaults = \App\Support\SituacijaObracunHelper::avansExcelExportDefaults(
+                $avansSituacija,
+                $ugovor->valutaKod(),
             );
         }
 
@@ -165,7 +174,63 @@ class SituacijaIzlaznaController extends Controller
             'ostaloZaNaplatu',
             'ugovor',
             'obracunSaldo',
+            'ugovoriKpi',
+            'ugovorValutaIzvor',
+            'avansExcelDefaults',
         ));
+    }
+
+    /**
+     * @param  \Illuminate\Support\Collection<int, UgovorInvestitor>  $ugovori
+     */
+    private function primaryUgovorInvestitor($ugovori): ?UgovorInvestitor
+    {
+        if ($ugovori->isEmpty()) {
+            return null;
+        }
+
+        return $ugovori->first();
+    }
+
+    /**
+     * @return array{ugovoreno: float, valuta: string, fakturisano: float, fakturisano_other: array<string, float>, ostalo: float}
+     */
+    private function kpiZaUgovorInvestitor(UgovorInvestitor $ugovor, Project $project, IzlaznaSituacijaObracunService $obracun): array
+    {
+        $valuta = $ugovor->valutaKod();
+        $ugovoreno = $obracun->ugovorenaVrednost($ugovor);
+        $fakturisano = 0.0;
+        $fakturisanoOther = [];
+
+        $rows = SituacijaIzlazna::query()
+            ->where('project_id', $project->id)
+            ->where(function ($q) use ($ugovor) {
+                $q->where('ugovor_investitor_id', $ugovor->id)
+                    ->orWhereNull('ugovor_investitor_id');
+            })
+            ->get(['vrednost', 'valuta', 'ugovor_investitor_id']);
+
+        foreach ($rows as $r) {
+            if ($r->ugovor_investitor_id !== null && (int) $r->ugovor_investitor_id !== (int) $ugovor->id) {
+                continue;
+            }
+
+            $val = (float) ($r->vrednost ?? 0);
+            $cur = UgovorInvestitor::normalizeValutaKod($r->valuta) ?? $valuta;
+            if ($cur === $valuta) {
+                $fakturisano += $val;
+            } else {
+                $fakturisanoOther[$cur] = ($fakturisanoOther[$cur] ?? 0) + $val;
+            }
+        }
+
+        return [
+            'ugovoreno' => round($ugovoreno, 2),
+            'valuta' => $valuta,
+            'fakturisano' => round($fakturisano, 2),
+            'fakturisano_other' => $fakturisanoOther,
+            'ostalo' => round(max(0.0, $ugovoreno - $fakturisano), 2),
+        ];
     }
 
     public function obracunPreview(Project $project, Request $request, IzlaznaSituacijaObracunService $obracun)
@@ -280,6 +345,7 @@ class SituacijaIzlaznaController extends Controller
             }
 
             $obr = $result['obracun'] ?? [];
+            $obr = $this->mergeKursUObraun($obr, $request, $ugovor, $tip, $data);
             $data['vrednost'] = \App\Support\SituacijaObracunHelper::vrednostSituacije($obr, $brutoRucno);
             if (isset($obr['kumulativni_procenat'])) {
                 $data['procenat_izvedenih_radova'] = $obr['kumulativni_procenat'];
@@ -335,6 +401,7 @@ class SituacijaIzlaznaController extends Controller
             }
 
             $obr = $result['obracun'] ?? [];
+            $obr = $this->mergeKursUObraun($obr, $request, $ugovor, $tip, $data);
             $data['vrednost'] = \App\Support\SituacijaObracunHelper::vrednostSituacije($obr, $brutoRucno);
             if (isset($obr['kumulativni_procenat'])) {
                 $data['procenat_izvedenih_radova'] = $obr['kumulativni_procenat'];
@@ -368,6 +435,26 @@ class SituacijaIzlaznaController extends Controller
     }
 
     /**
+     * @param  array<string, mixed>  $obr
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function mergeKursUObraun(array $obr, Request $request, UgovorInvestitor $ugovor, string $tip, array $data): array
+    {
+        $valuta = strtoupper((string) ($data['valuta'] ?? $ugovor->valutaKod()));
+        if ($tip !== 'avans' || ! in_array($valuta, ['EUR', 'USD'], true)) {
+            return $obr;
+        }
+
+        $kurs = \App\Support\SituacijaObracunHelper::parseKursInput($request->input('kurs_eur_rsd'));
+        if ($kurs === null) {
+            return $obr;
+        }
+
+        return \App\Support\SituacijaObracunHelper::withKursKonverzija($obr, $kurs, $valuta);
+    }
+
+    /**
      * @return array<string, string>
      */
     private function situacijaValidationRules(): array
@@ -384,6 +471,7 @@ class SituacijaIzlaznaController extends Controller
             'procenat_izvedenih_radova' => 'nullable|numeric',
             'opis' => 'nullable|string',
             'vrednost' => 'nullable',
+            'kurs_eur_rsd' => 'nullable|numeric|min:0.0001',
             'ugovor_investitor_id' => 'nullable|integer',
             'anex_ugovor_investitor_id' => 'nullable|integer',
             'dinamika_izvodjenja_id' => 'nullable|integer',
@@ -847,7 +935,11 @@ class SituacijaIzlaznaController extends Controller
 
     private function resolveInvestitorPartner(Project $project): ?PoslovniPartner
     {
-        $ugovor = $project->ugovorInvestitora()->with('anexi')->first();
+        $ugovor = $project->ugovorInvestitora()
+            ->with('anexi')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->first();
 
         return $ugovor?->poslovniPartner;
     }
@@ -859,6 +951,10 @@ class SituacijaIzlaznaController extends Controller
             return UgovorInvestitor::where('id', $id)->where('project_id', $project->id)->first();
         }
 
-        return $project->ugovorInvestitora()->with('anexi')->first();
+        return $project->ugovorInvestitora()
+            ->with('anexi')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->first();
     }
 }

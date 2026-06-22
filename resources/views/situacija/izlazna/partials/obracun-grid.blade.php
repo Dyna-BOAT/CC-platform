@@ -7,7 +7,11 @@
 @endphp
 
 @if($saldo)
-@include('situacija.izlazna.partials.obracun-excel-export', ['project' => $project ?? null, 'ugovor' => $ugovor ?? null])
+@include('situacija.izlazna.partials.obracun-excel-export', [
+    'project' => $project ?? null,
+    'ugovor' => $ugovor ?? null,
+    'avansExcelDefaults' => $avansExcelDefaults ?? null,
+])
 <div class="card mb-4">
     <div class="card-body">
         <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
@@ -20,6 +24,9 @@
                 @endif
                 @if(($saldo['retencija_procenat'] ?? 0) > 0)
                     · Retencija: {{ number_format((float) $saldo['retencija_procenat'], 2, ',', '.') }}%
+                @endif
+                @if(($saldo['valuta'] ?? 'RSD') !== 'RSD')
+                    <br><span class="text-muted">Ugovor u {{ $saldo['valuta'] }} — za Excel unesite kurs NBS pri avansnoj profakturi i pri exportu privremene situacije.</span>
                 @endif
             </div>
         </div>
@@ -147,7 +154,11 @@
     </div>
 </div>
 @elseif($ugovor ?? null)
-@include('situacija.izlazna.partials.obracun-excel-export', ['project' => $project ?? null, 'ugovor' => $ugovor ?? null])
+@include('situacija.izlazna.partials.obracun-excel-export', [
+    'project' => $project ?? null,
+    'ugovor' => $ugovor ?? null,
+    'avansExcelDefaults' => $avansExcelDefaults ?? null,
+])
 <div class="card mb-4 border-secondary">
     <div class="card-body">
         <h5 class="mb-2">Obračun izlaznih situacija</h5>
