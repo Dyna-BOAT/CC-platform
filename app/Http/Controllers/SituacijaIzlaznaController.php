@@ -12,6 +12,7 @@ use App\Models\PoslovniPartner;
 use App\Services\Finance\IzlaznaSituacijaObracunService;
 use App\Services\Finance\PsitIzlaznaFakturaLookupService;
 use App\Services\Finance\SituacijaFakturaDocxExporter;
+use App\Services\Finance\SituacijaObracunDriveService;
 use App\Models\UgovorInvestitor;
 use App\Models\AnexUgovorInvestitor;
 use Illuminate\Http\Request;
@@ -179,6 +180,7 @@ class SituacijaIzlaznaController extends Controller
         $validated = $request->validate([
             'tip' => 'required|string|in:avans,privremena,konacna',
             'procenat_izvedenih_radova' => 'nullable|numeric|min:0|max:100',
+            'vrednost' => 'nullable',
             'exclude_id' => 'nullable|integer|min:1',
             'ugovor_investitor_id' => 'nullable|integer|min:1',
         ]);
@@ -187,15 +189,62 @@ class SituacijaIzlaznaController extends Controller
             ->where('ugovor_investitor_id', $ugovor->id)
             ->get();
 
+        $brutoRucno = \App\Support\SituacijaObracunHelper::parseVrednostInput($validated['vrednost'] ?? null);
+
         $result = $obracun->preview(
             $ugovor,
             $postojece,
             (string) $validated['tip'],
             isset($validated['procenat_izvedenih_radova']) ? (float) $validated['procenat_izvedenih_radova'] : null,
             isset($validated['exclude_id']) ? (int) $validated['exclude_id'] : null,
+            $brutoRucno,
         );
 
         return response()->json($result, ($result['ok'] ?? false) ? 200 : 422);
+    }
+
+    public function exportObracunExcel(
+        Project $project,
+        Request $request,
+        SituacijaObracunDriveService $driveService,
+    ) {
+        $ugovor = $this->resolveUgovorInvestitor($project, $request);
+        if (! $ugovor) {
+            return back()->with('error', 'Nema ugovora investitora za obračun.');
+        }
+
+        $ugovor->load('grupeRadova', 'poslovniPartner', 'anexi');
+        $options = $this->validatedObracunExportOptions($request);
+        $situacije = $driveService->situacijeZaUgovor($project, $ugovor);
+
+        if ($request->boolean('sync_drive')) {
+            $result = $driveService->syncToDrive($project, $ugovor, $situacije, $options);
+            if (! ($result['ok'] ?? false)) {
+                return back()->with('error', 'Excel obračun nije sačuvan na Drive: ' . ($result['error'] ?? 'nepoznata greška'));
+            }
+
+            return back()->with('success', 'Excel obračun ažuriran na Drive-u: ' . ($result['path'] ?? ''));
+        }
+
+        return $driveService->download($project, $ugovor, $situacije, $options);
+    }
+
+    /**
+     * @return array{kurs_eur_rsd: float, avans_uplacen_rsd: ?float, avans_kurs: ?float}
+     */
+    private function validatedObracunExportOptions(Request $request): array
+    {
+        $validated = $request->validate([
+            'kurs_eur_rsd' => 'nullable|numeric|min:0.0001',
+            'avans_uplacen_rsd' => 'nullable|numeric|min:0',
+            'avans_kurs' => 'nullable|numeric|min:0.0001',
+        ]);
+
+        return [
+            'kurs_eur_rsd' => (float) ($validated['kurs_eur_rsd'] ?? config('situacija-obracun.default_kurs_eur_rsd', 117.0)),
+            'avans_uplacen_rsd' => isset($validated['avans_uplacen_rsd']) ? (float) $validated['avans_uplacen_rsd'] : null,
+            'avans_kurs' => isset($validated['avans_kurs']) ? (float) $validated['avans_kurs'] : null,
+        ];
     }
 
     public function store(Project $project, Request $request, IzlaznaSituacijaObracunService $obracun)
@@ -215,11 +264,15 @@ class SituacijaIzlaznaController extends Controller
                 ->where('ugovor_investitor_id', $ugovor->id)
                 ->get();
 
+            $brutoRucno = \App\Support\SituacijaObracunHelper::parseVrednostInput($data['vrednost'] ?? null);
+
             $result = $obracun->preview(
                 $ugovor,
                 $postojece,
                 $tip,
                 isset($data['procenat_izvedenih_radova']) ? (float) $data['procenat_izvedenih_radova'] : null,
+                null,
+                $brutoRucno,
             );
 
             if (! ($result['ok'] ?? false)) {
@@ -229,7 +282,7 @@ class SituacijaIzlaznaController extends Controller
             }
 
             $obr = $result['obracun'] ?? [];
-            $data['vrednost'] = \App\Support\SituacijaObracunHelper::vrednostSituacije($obr, isset($data['vrednost']) ? (float) $data['vrednost'] : null);
+            $data['vrednost'] = \App\Support\SituacijaObracunHelper::vrednostSituacije($obr, $brutoRucno);
             if (isset($obr['kumulativni_procenat'])) {
                 $data['procenat_izvedenih_radova'] = $obr['kumulativni_procenat'];
             }
@@ -266,12 +319,15 @@ class SituacijaIzlaznaController extends Controller
                 ->where('ugovor_investitor_id', $ugovor->id)
                 ->get();
 
+            $brutoRucno = \App\Support\SituacijaObracunHelper::parseVrednostInput($data['vrednost'] ?? null);
+
             $result = $obracun->preview(
                 $ugovor,
                 $postojece,
                 $tip,
                 isset($data['procenat_izvedenih_radova']) ? (float) $data['procenat_izvedenih_radova'] : null,
                 (int) $situacija->id,
+                $brutoRucno,
             );
 
             if (! ($result['ok'] ?? false)) {
@@ -281,7 +337,7 @@ class SituacijaIzlaznaController extends Controller
             }
 
             $obr = $result['obracun'] ?? [];
-            $data['vrednost'] = \App\Support\SituacijaObracunHelper::vrednostSituacije($obr, isset($data['vrednost']) ? (float) $data['vrednost'] : null);
+            $data['vrednost'] = \App\Support\SituacijaObracunHelper::vrednostSituacije($obr, $brutoRucno);
             if (isset($obr['kumulativni_procenat'])) {
                 $data['procenat_izvedenih_radova'] = $obr['kumulativni_procenat'];
             }
@@ -541,6 +597,7 @@ class SituacijaIzlaznaController extends Controller
                     (string) $situacija->tip,
                     $situacija->procenat_izvedenih_radova !== null ? (float) $situacija->procenat_izvedenih_radova : null,
                     (int) $situacija->id,
+                    $situacija->vrednost !== null ? (float) $situacija->vrednost : null,
                 );
                 if ($result['ok'] ?? false) {
                     $obr = $result['obracun'] ?? [];

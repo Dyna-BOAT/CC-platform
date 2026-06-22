@@ -6,6 +6,9 @@
     <div class="row">
         <h4 class="mb-4">
         Lista i unos izlaznih računa – projekat {{ $project->name }}
+        <a href="{{ route('uputstvo.pravljenje-fakture') }}" class="btn btn-sm btn-outline-info ms-2" target="_blank" title="Uputstvo za pravljenje fakture">
+            <i class="bi bi-journal-text"></i> Uputstvo
+        </a>
     </h4>
 
     @if(session('success'))
@@ -235,7 +238,7 @@
                 <div class="col-md-4">
                     <label class="form-label mb-1"><small>Vrednost situacije (bruto)</small></label>
                     <input type="text" inputmode="decimal" name="vrednost" id="izlaznaVrednost" class="form-control" placeholder="0,00">
-                    <div class="form-text text-muted">Za avans/privremenu/konačnu automatski iz obračuna; inače iz PSIT-a.</div>
+                    <div class="form-text text-muted">Unesite iznos za naplatu (bruto). Procenat je opciono — služi kao predlog ili informativni kumulativ.</div>
                 </div>
 
                 <div class="col-md-12 text-end">
@@ -699,11 +702,14 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const izlaznaTipEl = document.getElementById('izlaznaTip');
     const izlaznaProcenatEl = document.getElementById('izlaznaProcenat');
+    const izlaznaVrednostEl = document.getElementById('izlaznaVrednost');
     const obracunPreviewBox = document.getElementById('obracunPreviewBox');
     const obracunPreviewRows = document.getElementById('obracunPreviewRows');
     const obracunPreviewErrors = document.getElementById('obracunPreviewErrors');
     const obracunPreviewOpis = document.getElementById('obracunPreviewOpis');
     let obracunPreviewTimer = null;
+    let vrednostRucnoEdit = false;
+    let vrednostProgramski = false;
 
     function fmtMoney(n) {
         const x = parseFloat(n);
@@ -749,7 +755,7 @@ document.addEventListener('DOMContentLoaded', function () {
             return '<div class="col-md-2 col-6"><span class="text-muted">' + pair[0] + ':</span> <strong>' + fmtMoney(pair[1]) + '</strong></div>';
         }).join('');
 
-        if (obr.bruto != null && document.getElementById('izlaznaVrednost')) {
+        if (obr.bruto != null && izlaznaVrednostEl && !vrednostRucnoEdit) {
             setVrednost(obr.bruto);
         }
 
@@ -775,6 +781,8 @@ document.addEventListener('DOMContentLoaded', function () {
         if (defaultUgovorId) qs.set('ugovor_investitor_id', String(defaultUgovorId));
         const proc = (izlaznaProcenatEl?.value || '').trim();
         if (proc !== '') qs.set('procenat_izvedenih_radova', proc);
+        const vred = parseVrednostNumber(izlaznaVrednostEl?.value || '');
+        if (vred !== '') qs.set('vrednost', vred);
 
         try {
             const res = await fetch(obracunPreviewUrl + '?' + qs.toString(), {
@@ -792,8 +800,17 @@ document.addEventListener('DOMContentLoaded', function () {
         obracunPreviewTimer = setTimeout(fetchObracunPreview, 350);
     }
 
-    izlaznaTipEl?.addEventListener('change', scheduleObracunPreview);
+    izlaznaTipEl?.addEventListener('change', function () {
+        vrednostRucnoEdit = false;
+        scheduleObracunPreview();
+    });
     izlaznaProcenatEl?.addEventListener('input', scheduleObracunPreview);
+    izlaznaVrednostEl?.addEventListener('input', function () {
+        if (!vrednostProgramski) {
+            vrednostRucnoEdit = (izlaznaVrednostEl.value || '').trim() !== '';
+        }
+        scheduleObracunPreview();
+    });
     const brojInput = document.getElementById('izlaznaBroj');
     const btnPsit = document.getElementById('btnPsitLookupIzlazna');
     const psitSelect = document.getElementById('psitInvoiceSelectIzlazna');
@@ -836,13 +853,22 @@ document.addEventListener('DOMContentLoaded', function () {
         return n.toFixed(2).replace('.', ',');
     }
 
+    function parseVrednostNumber(value) {
+        const raw = String(value || '').trim();
+        if (raw === '') return '';
+        const n = parseFloat(raw.replace(/\s/g, '').replace(/\./g, '').replace(',', '.'));
+        return Number.isFinite(n) ? String(n) : '';
+    }
+
     function setVrednost(value) {
-        const el = document.getElementById('izlaznaVrednost');
+        const el = izlaznaVrednostEl;
         if (!el) return;
         const formatted = formatVrednostInput(value);
         if (formatted === '') return;
+        vrednostProgramski = true;
         el.value = formatted;
         el.dispatchEvent(new Event('input', { bubbles: true }));
+        vrednostProgramski = false;
     }
 
     function renderPsitPreview(psitFields) {

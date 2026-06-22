@@ -1,0 +1,342 @@
+<?php
+
+namespace App\Services\Finance;
+
+use App\Models\PoslovniPartner;
+use App\Models\Project;
+use App\Models\UgovorInvestitor;
+use App\Support\RomanNumeral;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+
+class SituacijaObracunExcelExporter
+{
+    /** @var array<string, int> map sheet title => row of F31 on rekapitulacija for formula refs */
+    private array $rekapRowByPrivremena = [];
+
+    public function __construct(
+        private readonly StructuraSituacijaObracunService $structuraObracun,
+    ) {}
+
+    /**
+     * @param  array{kurs_eur_rsd?: float, avans_uplacen_rsd?: float|null, avans_kurs?: float|null}  $options
+     */
+    public function buildFile(
+        Project $project,
+        UgovorInvestitor $ugovor,
+        $situacije,
+        array $options = [],
+    ): string {
+        $data = $this->structuraObracun->build($ugovor, $situacije, $options);
+        $spreadsheet = new Spreadsheet;
+        $spreadsheet->getProperties()
+            ->setTitle('Obračun situacija — ' . ($project->zavodni_broj ?? $project->name))
+            ->setCreator('Collision');
+
+        $this->buildRekapitulacija($spreadsheet, $project, $ugovor, $data);
+        $this->buildSituacijaSheets($spreadsheet, $project, $ugovor, $data);
+
+        $spreadsheet->setActiveSheetIndex(0);
+
+        $tmp = tempnam(sys_get_temp_dir(), 'obracun_situacija_') . '.xlsx';
+        (new Xlsx($spreadsheet))->save($tmp);
+        $spreadsheet->disconnectWorksheets();
+
+        return $tmp;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function buildRekapitulacija(Spreadsheet $ss, Project $project, UgovorInvestitor $ugovor, array $data): void
+    {
+        $sheet = $ss->getActiveSheet();
+        $sheet->setTitle('rekapitulacija');
+
+        $investitor = $ugovor->poslovniPartner;
+        $last = $data['poslednja_privremena'] ?? null;
+        $n = (int) ($data['broj_privremenih'] ?? 0);
+        $kurs = (float) $data['kurs_eur_rsd'];
+        $avans = $data['avans'] ?? [];
+
+        $sheet->setCellValue('B6', 'Datum:' . now()->format('d.m.Y'));
+        $sheet->setCellValue('B7', 'Mesto: Beograd');
+        $sheet->setCellValue('A8', 'OBRAČUN IZVEDENIH RADOVA' . ($n > 0 ? ' UZ ' . RomanNumeral::fromInt($n) . ' PRIVREMENU SITUACIJU' : ''));
+        $sheet->setCellValue('A9', 'Projekat: ' . ($project->name ?? ''));
+
+        $disciplineStart = 10;
+        $row = $disciplineStart;
+        $disciplineEnd = $row - 1;
+        foreach ($data['discipline'] ?? [] as $disc) {
+            $sheet->setCellValue('A' . $row, $disc['rimski']);
+            $sheet->setCellValue('B' . $row, $disc['naziv']);
+            $sheet->setCellValue('F' . $row, $disc['iznos_eur']);
+            $disciplineEnd = $row;
+            $row++;
+        }
+
+        $ukupnoRow = $row;
+        $sheet->setCellValue('B' . $ukupnoRow, 'UKUPNO RADOVI');
+        $sheet->setCellValue('F' . $ukupnoRow, '=SUM(F' . $disciplineStart . ':F' . $disciplineEnd . ')');
+
+        $calcStart = $ukupnoRow + 2;
+        $r23 = $calcStart;
+        $r27 = $r23 + 4;
+        $r31 = $r27 + 4;
+        $r35 = $r31 + 4;
+        $r39 = $r35 + 4;
+        $r43 = $r39 + 4;
+        $r45 = $r43 + 2;
+        $r49 = $r45 + 4;
+        $r51 = $r49 + 2;
+
+        $kumulativEur = $last['kumulativ_eur'] ?? 0;
+        $prethodnaEur = $last['prethodna_eur'] ?? 0;
+
+        $sheet->setCellValue('B' . $r23, 'UKUPNO IZVEDENI RADOVI  BEZ PDV-a:');
+        $sheet->setCellValue('F' . $r23, $kumulativEur);
+        $sheet->setCellValue('B' . ($r23 + 1), 'PDV:');
+        $sheet->setCellValue('F' . ($r23 + 1), 0);
+        $sheet->setCellValue('B' . ($r23 + 2), 'UKUPNO IZVEDENI RADOVI  SA PDV-om:');
+        $sheet->setCellValue('F' . ($r23 + 2), '=F' . $r23 . '+F' . ($r23 + 1));
+
+        $prethLabel = $n > 1
+            ? 'ODBIJA SE ' . RomanNumeral::fromInt($n - 1) . ' PRIVREMENA SITUACIJA  BEZ PDV-a:'
+            : 'ODBIJA SE PRETHODNA SITUACIJA BEZ PDV-a:';
+        $sheet->setCellValue('B' . $r27, $prethLabel);
+        $sheet->setCellValue('F' . $r27, $prethodnaEur);
+        $sheet->setCellValue('B' . ($r27 + 1), 'PDV:');
+        $sheet->setCellValue('F' . ($r27 + 1), 0);
+        $sheet->setCellValue('B' . ($r27 + 2), 'ODBIJA SE PRETHODNA SITUACIJA SA  PDV-om:');
+        $sheet->setCellValue('F' . ($r27 + 2), '=F' . $r27 . '+F' . ($r27 + 1));
+
+        $sheet->setCellValue('B' . $r31, 'UKUPNO IZVEDENI  RADOVI PO ' . ($n > 0 ? RomanNumeral::fromInt($n) : '') . ' PRIVREMENOJ SITUACIJI BEZ PDV-a:');
+        $sheet->setCellValue('F' . $r31, '=F' . $r23 . '-F' . $r27);
+        $sheet->setCellValue('B' . ($r31 + 1), 'PDV:');
+        $sheet->setCellValue('F' . ($r31 + 1), 0);
+        $sheet->setCellValue('B' . ($r31 + 2), 'UKUPNO IZVEDENI  RADOVI PO SITUACIJI SA  PDV-om:');
+        $sheet->setCellValue('F' . ($r31 + 2), '=F' . $r31 . '+F' . ($r31 + 1));
+
+        $avansProc = (float) ($data['avans_procenat'] ?? 0);
+        $sheet->setCellValue('B' . $r35, 'ODBIJA SE UPLAĆEN AVANS BEZ PDV-A:');
+        $sheet->setCellValue('F' . $r35, '=F' . $r31 . '*' . ($avansProc / 100));
+        $sheet->setCellValue('B' . ($r35 + 1), 'PDV:');
+        $sheet->setCellValue('F' . ($r35 + 1), 0);
+        $sheet->setCellValue('B' . ($r35 + 2), 'ODBIJA SE UPLAĆEN AVANS SA PDV-OM:');
+        $sheet->setCellValue('F' . ($r35 + 2), '=F' . $r35 . '+F' . ($r35 + 1));
+
+        $sheet->setCellValue('B' . $r39, 'UKUPNO ZA UPLATU PO SITUACIJI BEZ PDV-a:');
+        $sheet->setCellValue('F' . $r39, '=F' . $r31 . '-F' . $r35);
+        $sheet->setCellValue('B' . ($r39 + 1), 'PDV:');
+        $sheet->setCellValue('F' . ($r39 + 1), 0);
+        $sheet->setCellValue('B' . ($r39 + 2), 'UKUPNO ZA UPLATU PO SITUACIJI SA PDV-om:');
+        $sheet->setCellValue('F' . ($r39 + 2), '=F' . $r39);
+
+        $retProc = (float) ($data['retencija_procenat'] ?? 0);
+        $sheet->setCellValue('B' . $r43, 'ZADRŽAVA SE DEPOZIT ' . $retProc . '% ( GARANCIJA ZA DOBRO IZVRŠENJE POSLA) :');
+        $sheet->setCellValue('F' . $r43, '=F' . $r31 . '*' . ($retProc / 100));
+        $sheet->setCellValue('B' . $r45, 'UKUPNO ZA UPLATU BEZ PDV-a (EUR):');
+        $sheet->setCellValue('F' . $r45, '=F' . $r39 . '-F' . $r43);
+
+        $sheet->setCellValue('B' . $r49, 'Obračun po srednjem kursu evra NBS 1€=');
+        $sheet->setCellValue('D' . $r49, $kurs);
+
+        $sheet->setCellValue('B' . $r51, 'UKUPNO ZA UPLATU PO SITUACIJI BEZ PDV-a (RSD):');
+        $sheet->setCellValue('F' . $r51, '=F' . $r45 . '*D' . $r49);
+        $sheet->setCellValue('B' . ($r51 + 1), 'PDV:');
+        $sheet->setCellValue('F' . ($r51 + 1), 0);
+        $sheet->setCellValue('B' . ($r51 + 2), 'UKUPNO ZA UPLATU PO SITUACIJI SA PDV-om (RSD):');
+        $sheet->setCellValue('F' . ($r51 + 2), '=F' . $r51 . '+F' . ($r51 + 1));
+
+        $this->rekapRowByPrivremena['_f31'] = $r31;
+        $this->rekapRowByPrivremena['_f35'] = $r35;
+        $this->rekapRowByPrivremena['_f43'] = $r43;
+        $this->rekapRowByPrivremena['_f51'] = $r51;
+        $this->rekapRowByPrivremena['_kurs'] = $r49;
+
+        // Avans blok
+        $avansHeaderRow = $disciplineStart + 2;
+        $sheet->setCellValue('I' . $avansHeaderRow, 'Obračun avansa');
+        $sheet->setCellValue('K' . $avansHeaderRow, 'Uplaćen avans');
+        $sheet->setCellValue('L' . $avansHeaderRow, (float) ($avans['uplacen_eur'] ?? 0));
+        $sheet->setCellValue('M' . $avansHeaderRow, (float) ($avans['uplacen_rsd'] ?? 0));
+        $sheet->setCellValue('N' . $avansHeaderRow, (float) ($avans['kurs'] ?? $kurs));
+
+        $sheet->setCellValue('K' . ($avansHeaderRow + 1), 'Ostatak Avansa');
+        $firstSitRow = $avansHeaderRow + 3;
+        $lastSitRow = $firstSitRow + max(0, count($data['privremene'] ?? []) - 1);
+        if (count($data['privremene'] ?? []) > 0) {
+            $sheet->setCellValue('L' . ($avansHeaderRow + 1), '=L' . $avansHeaderRow . '-SUM(L' . $firstSitRow . ':L' . $lastSitRow . ')');
+            $sheet->setCellValue('M' . ($avansHeaderRow + 1), '=M' . $avansHeaderRow . '-SUM(M' . $firstSitRow . ':M' . $lastSitRow . ')');
+        } else {
+            $sheet->setCellValue('L' . ($avansHeaderRow + 1), (float) ($avans['ostatak_eur'] ?? 0));
+            $sheet->setCellValue('M' . ($avansHeaderRow + 1), (float) ($avans['ostatak_rsd'] ?? 0));
+        }
+
+        $sitRow = $firstSitRow;
+        foreach ($data['privremene'] ?? [] as $priv) {
+            $label = $priv['redni_broj'] === 1 ? 'I Priv Sit' : (string) $priv['rimski'];
+            $sheet->setCellValue('I' . $sitRow, $label);
+            $sheet->setCellValue('L' . $sitRow, (float) $priv['odbitak_avans_eur']);
+            $sheet->setCellValue('M' . $sitRow, '=L' . $sitRow . '*$N$' . $avansHeaderRow);
+            $this->rekapRowByPrivremena['priv_' . $priv['redni_broj']] = $sitRow;
+            $sitRow++;
+        }
+
+        $sheet->getColumnDimension('B')->setWidth(55);
+        $sheet->getColumnDimension('F')->setWidth(18);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function buildSituacijaSheets(Spreadsheet $ss, Project $project, UgovorInvestitor $ugovor, array $data): void
+    {
+        $investitor = $ugovor->poslovniPartner;
+        $usedTitles = ['rekapitulacija'];
+
+        if (! empty($data['avans_situacija'])) {
+            $title = $this->uniqueSheetTitle($data['avans_situacija']['naziv'] ?? 'Avans', $usedTitles);
+            $usedTitles[] = $title;
+            $sheet = $ss->createSheet();
+            $sheet->setTitle($title);
+            $this->fillAvansSheet($sheet, $project, $ugovor, $investitor, $data);
+        }
+
+        foreach ($data['privremene'] ?? [] as $priv) {
+            $title = $this->uniqueSheetTitle($priv['naziv'] ?? ('Privremena ' . $priv['rimski']), $usedTitles);
+            $usedTitles[] = $title;
+            $sheet = $ss->createSheet();
+            $sheet->setTitle($title);
+            $this->fillPrivremenaSheet($sheet, $project, $ugovor, $investitor, $priv, $data);
+        }
+
+        if (! empty($data['konacna'])) {
+            $k = $data['konacna'];
+            $title = $this->uniqueSheetTitle($k['naziv'] ?? 'Konačna situacija', $usedTitles);
+            $sheet = $ss->createSheet();
+            $sheet->setTitle($title);
+            $this->fillKonacnaSheet($sheet, $project, $ugovor, $investitor, $k, $data);
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function fillPrivremenaSheet($sheet, Project $project, UgovorInvestitor $ugovor, ?PoslovniPartner $investitor, array $priv, array $data): void
+    {
+        $kurs = (float) $data['kurs_eur_rsd'];
+        $n = (int) $priv['redni_broj'];
+        $prethN = max(1, $n - 1);
+
+        $this->fillHeader($sheet, $priv['naziv'] ?? 'Privremena situacija', $project, $ugovor, $investitor);
+
+        $sheet->setCellValue('A18', 'Br.');
+        $sheet->setCellValue('B18', 'Opis');
+        $sheet->setCellValue('D18', 'Ukupno bez PDVa: ');
+        $sheet->setCellValue('F18', 'PDV:');
+        $sheet->setCellValue('G18', 'Ukupno sa PDVom: ');
+
+        $sheet->setCellValue('A19', '1');
+        $sheet->setCellValue('B19', 'Ukupna vrednost izvedenih radova');
+        $sheet->setCellValue('D19', $priv['kumulativ_rsd']);
+        $sheet->setCellValue('F19', 0);
+        $sheet->setCellValue('G19', '=D19+F19');
+
+        $sheet->setCellValue('A20', '2');
+        $sheet->setCellValue('B20', 'Odbija se vrednost izvedenih radova po ' . RomanNumeral::fromInt($prethN) . ' privremenoj situaciji');
+        $sheet->setCellValue('D20', $priv['prethodna_rsd']);
+        $sheet->setCellValue('F20', 0);
+        $sheet->setCellValue('G20', '=D20+F20');
+
+        $sheet->setCellValue('A21', '3');
+        $sheet->setCellValue('B21', 'Ukupno po ' . RomanNumeral::fromInt($n) . ' privremenoj situaciji');
+        $sheet->setCellValue('D21', '=D19-D20');
+        $sheet->setCellValue('F21', 0);
+        $sheet->setCellValue('G21', '=D21+F21');
+
+        $sheet->setCellValue('A22', '4');
+        $sheet->setCellValue('B22', 'Odbija se uplaćen avans (' . ($data['avans_procenat'] ?? 0) . '%)');
+        $sheet->setCellValue('D22', $priv['odbitak_avans_rsd']);
+        $sheet->setCellValue('F22', 0);
+        $sheet->setCellValue('G22', '=D22+F22');
+
+        $sheet->setCellValue('A23', '5');
+        $sheet->setCellValue('B23', 'Preostalo za uplatu (posle avansa)');
+        $sheet->setCellValue('D23', '=D21-D22');
+        $sheet->setCellValue('F23', 0);
+        $sheet->setCellValue('G23', '=D23+F23');
+
+        $sheet->setCellValue('A24', '6');
+        $sheet->setCellValue('B24', 'Zadržava se ' . ($data['retencija_procenat'] ?? 0) . '% na ime garancije za dobro izvršenje posla');
+        $sheet->setCellValue('D24', $priv['retencija_rsd']);
+        $sheet->setCellValue('F24', 0);
+        $sheet->setCellValue('G24', '=D24+F24');
+
+        $sheet->setCellValue('A25', '7');
+        $sheet->setCellValue('B25', 'Ukupno za uplatu po situaciji');
+        $sheet->setCellValue('D25', $priv['za_uplatu_rsd']);
+        $sheet->setCellValue('F25', 0);
+        $sheet->setCellValue('G25', '=D25+F25');
+
+        $sheet->setCellValue('B30', 'Porez na dodatu vrednost nije obračunat na osnovu čl.10 stav 2 tačka 3 Zakona o PDV-u.');
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function fillAvansSheet($sheet, Project $project, UgovorInvestitor $ugovor, ?PoslovniPartner $investitor, array $data): void
+    {
+        $av = $data['avans_situacija'];
+        $this->fillHeader($sheet, $av['naziv'] ?? 'Avans', $project, $ugovor, $investitor);
+        $sheet->setCellValue('B19', 'Avans po ugovoru (bruto)');
+        $sheet->setCellValue('D19', $av['bruto'] ?? 0);
+        $sheet->setCellValue('B25', 'Ukupno za uplatu po avansu');
+        $sheet->setCellValue('D25', $av['bruto'] ?? 0);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function fillKonacnaSheet($sheet, Project $project, UgovorInvestitor $ugovor, ?PoslovniPartner $investitor, array $konacna, array $data): void
+    {
+        $this->fillHeader($sheet, $konacna['naziv'] ?? 'Konačna situacija', $project, $ugovor, $investitor);
+        $sheet->setCellValue('B19', 'Konačna situacija (bruto)');
+        $sheet->setCellValue('D19', $konacna['za_uplatu_rsd'] ?? 0);
+        $sheet->setCellValue('B25', 'Ukupno za uplatu');
+        $sheet->setCellValue('D25', $konacna['za_uplatu_rsd'] ?? 0);
+    }
+
+    private function fillHeader($sheet, string $naslov, Project $project, UgovorInvestitor $ugovor, ?PoslovniPartner $investitor): void
+    {
+        $sheet->setCellValue('B8', $naslov);
+        $sheet->setCellValue('C8', $project->zavodni_broj ?? '');
+        $sheet->setCellValue('E9', $investitor?->naziv ?? '');
+        $sheet->setCellValue('B10', 'Datum :');
+        $sheet->setCellValue('C10', now()->format('d.m.Y'));
+        $sheet->setCellValue('B11', 'Mesto:');
+        $sheet->setCellValue('C11', $project->grad ?? 'Beograd');
+        $sheet->setCellValue('B14', 'Valuta plaćanja:');
+        $sheet->setCellValue('C14', $ugovor->valuta_placanja ?? $ugovor->valuta ?? 'RSD');
+        $sheet->setCellValue('B15', 'Oznaka projekta:');
+        $sheet->setCellValue('C15', $project->zavodni_broj ?? '');
+    }
+
+    private function uniqueSheetTitle(string $name, array $used): string
+    {
+        $title = preg_replace('/[\\\\\\/?*\\[\\]:]/', ' ', $name) ?? 'Situacija';
+        $title = trim(mb_substr($title, 0, 31));
+        if ($title === '') {
+            $title = 'Situacija';
+        }
+        $base = $title;
+        $i = 2;
+        while (in_array($title, $used, true)) {
+            $suffix = ' (' . $i . ')';
+            $title = mb_substr($base, 0, 31 - strlen($suffix)) . $suffix;
+            $i++;
+        }
+
+        return $title;
+    }
+}

@@ -114,6 +114,25 @@ class SituacijaObracunHelper
         return round((float) ($obr['za_isplatu'] ?? $obr['za_naplatu'] ?? $fallback ?? 0), 2);
     }
 
+    /** Parsira unos vrednosti iz forme (npr. 1.234,56). */
+    public static function parseVrednostInput(mixed $value): ?float
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+        if (! is_string($value) && is_numeric($value)) {
+            return round((float) $value, 2);
+        }
+
+        $v = trim((string) $value);
+        $v = str_replace("\xc2\xa0", ' ', $v);
+        $v = str_replace(['.', ' '], '', $v);
+        $v = str_replace(',', '.', $v);
+        $v = preg_replace('/[^0-9.\-]/', '', $v);
+
+        return $v === '' ? null : round((float) $v, 2);
+    }
+
     /**
      * Stavke za generisanje fakture / DOCX.
      *

@@ -169,6 +169,7 @@ class IzlaznaSituacijaObracunService
         string $tip,
         ?float $procenat = null,
         ?int $excludeId = null,
+        ?float $brutoRucno = null,
     ): array {
         $errors = [];
         $ugovoreno = $this->ugovorenaVrednost($ugovor);
@@ -181,9 +182,9 @@ class IzlaznaSituacijaObracunService
 
         try {
             $obracun = match ($tip) {
-                'avans' => $this->obracunAvans($ugovor, $ugovoreno, $procenat, $filtered),
-                'privremena' => $this->obracunPrivremena($ugovor, $ugovoreno, $procenat, $saldo),
-                'konacna' => $this->obracunKonacna($ugovor, $ugovoreno, $saldo),
+                'avans' => $this->obracunAvans($ugovor, $ugovoreno, $procenat, $filtered, $brutoRucno),
+                'privremena' => $this->obracunPrivremena($ugovor, $ugovoreno, $procenat, $saldo, $brutoRucno),
+                'konacna' => $this->obracunKonacna($ugovor, $ugovoreno, $saldo, $brutoRucno),
                 default => throw new \InvalidArgumentException('Nepoznat tip situacije za obračun.'),
             };
         } catch (\InvalidArgumentException $e) {
@@ -224,7 +225,7 @@ class IzlaznaSituacijaObracunService
      * @param  Collection<int, SituacijaIzlazna>  $postojece
      * @return array<string, mixed>
      */
-    private function obracunAvans(UgovorInvestitor $ugovor, float $ugovoreno, ?float $procenat, Collection $postojece): array
+    private function obracunAvans(UgovorInvestitor $ugovor, float $ugovoreno, ?float $procenat, Collection $postojece, ?float $brutoRucno = null): array
     {
         if ($postojece->contains(fn (SituacijaIzlazna $s) => (string) $s->tip === 'avans')) {
             throw new \InvalidArgumentException('Avansna situacija za ovaj ugovor već postoji.');
@@ -234,11 +235,17 @@ class IzlaznaSituacijaObracunService
             ? min(100.0, (float) $procenat)
             : $this->avansProcenat($ugovor);
 
-        if ($avansProc <= 0) {
-            throw new \InvalidArgumentException('Unesite procenat avansa ili definisite avans na ugovoru investitora.');
+        if ($brutoRucno !== null && $brutoRucno > 0) {
+            $bruto = round($brutoRucno, 2);
+            if ($avansProc <= 0 && $ugovoreno > 0) {
+                $avansProc = min(100.0, round($bruto / $ugovoreno * 100, 2));
+            }
+        } else {
+            if ($avansProc <= 0) {
+                throw new \InvalidArgumentException('Unesite vrednost situacije (bruto) ili procenat avansa na ugovoru.');
+            }
+            $bruto = round($ugovoreno * $avansProc / 100, 2);
         }
-
-        $bruto = round($ugovoreno * $avansProc / 100, 2);
         $retencijaProc = $this->retencijaProcenat($ugovor);
         $imaRetenciju = (bool) $ugovor->garancija_dobro_izvrsenje_posla;
         $retencija = $imaRetenciju && $retencijaProc > 0 ? round($bruto * $retencijaProc / 100, 2) : 0.0;
@@ -248,6 +255,7 @@ class IzlaznaSituacijaObracunService
             'tip' => 'avans',
             'kumulativni_procenat' => $avansProc,
             'bruto' => $bruto,
+            'bruto_izvor' => ($brutoRucno !== null && $brutoRucno > 0) ? 'rucno' : 'procenat',
             'retencija' => $retencija,
             'za_naplatu' => $zaNaplatu,
             'oslobodjena_retencija' => 0.0,
@@ -271,28 +279,46 @@ class IzlaznaSituacijaObracunService
      * @param  array<string, mixed>  $saldo
      * @return array<string, mixed>
      */
-    private function obracunPrivremena(UgovorInvestitor $ugovor, float $ugovoreno, ?float $procenat, array $saldo): array
+    private function obracunPrivremena(UgovorInvestitor $ugovor, float $ugovoreno, ?float $procenat, array $saldo, ?float $brutoRucno = null): array
     {
-        if ($procenat === null || $procenat <= 0) {
-            throw new \InvalidArgumentException('Unesite kumulativni procenat izvedenih radova.');
-        }
-
-        $tekuciKum = min(100.0, (float) $procenat);
         $prethodniKum = (float) $saldo['kumulativni_procenat'];
-        if ($tekuciKum <= $prethodniKum + 0.0001) {
-            throw new \InvalidArgumentException('Kumulativni procenat mora biti veći od prethodnog (' . number_format($prethodniKum, 2, ',', '.') . '%).');
+        $tekuciKum = null;
+        $brutoIzvor = 'procenat';
+
+        if ($brutoRucno !== null && $brutoRucno > 0) {
+            $bruto = round($brutoRucno, 2);
+            $brutoIzvor = 'rucno';
+            if ($procenat !== null && $procenat > 0) {
+                $tekuciKum = min(100.0, (float) $procenat);
+                if ($tekuciKum <= $prethodniKum + 0.0001) {
+                    throw new \InvalidArgumentException('Kumulativni procenat mora biti veći od prethodnog (' . number_format($prethodniKum, 2, ',', '.') . '%).');
+                }
+            }
+        } else {
+            if ($procenat === null || $procenat <= 0) {
+                throw new \InvalidArgumentException('Unesite vrednost situacije (bruto) ili kumulativni procenat izvedenih radova.');
+            }
+
+            $tekuciKum = min(100.0, (float) $procenat);
+            if ($tekuciKum <= $prethodniKum + 0.0001) {
+                throw new \InvalidArgumentException('Kumulativni procenat mora biti veći od prethodnog (' . number_format($prethodniKum, 2, ',', '.') . '%).');
+            }
+
+            $bruto = round($ugovoreno * ($tekuciKum - $prethodniKum) / 100, 2);
         }
 
-        $bruto = round($ugovoreno * ($tekuciKum - $prethodniKum) / 100, 2);
         $zaNaplatu = $bruto;
         $obr = SituacijaObracunHelper::withOpravdanAvans([
             'tip' => 'privremena',
-            'kumulativni_procenat' => $tekuciKum,
             'bruto' => $bruto,
+            'bruto_izvor' => $brutoIzvor,
             'retencija' => 0.0,
             'za_naplatu' => $zaNaplatu,
             'oslobodjena_retencija' => 0.0,
         ], 0.0);
+        if ($tekuciKum !== null) {
+            $obr['kumulativni_procenat'] = $tekuciKum;
+        }
         $obr['opis'] = $this->opisObracuna(
             'privremena',
             $obr,
@@ -311,7 +337,7 @@ class IzlaznaSituacijaObracunService
      * @param  array<string, mixed>  $saldo
      * @return array<string, mixed>
      */
-    private function obracunKonacna(UgovorInvestitor $ugovor, float $ugovoreno, array $saldo): array
+    private function obracunKonacna(UgovorInvestitor $ugovor, float $ugovoreno, array $saldo, ?float $brutoRucno = null): array
     {
         if (! $this->imaPrimopredaju($ugovor)) {
             throw new \InvalidArgumentException('Konačna situacija zahteva unet datum primopredaje na ugovoru investitora.');
@@ -321,13 +347,20 @@ class IzlaznaSituacijaObracunService
             throw new \InvalidArgumentException('Konačna situacija već postoji.');
         }
 
-        $brutoRadova = round(max(0, $ugovoreno - (float) $saldo['sums']['bruto_radova']), 2);
+        if ($brutoRucno !== null && $brutoRucno > 0) {
+            $brutoRadova = round($brutoRucno, 2);
+            $brutoIzvor = 'rucno';
+        } else {
+            $brutoRadova = round(max(0, $ugovoreno - (float) $saldo['sums']['bruto_radova']), 2);
+            $brutoIzvor = 'automatski';
+        }
         $oslobodjenaRetencija = (float) $saldo['ukupno_retencija'];
         $zaNaplatu = round(max(0, $brutoRadova + $oslobodjenaRetencija), 2);
         $obr = SituacijaObracunHelper::withOpravdanAvans([
             'tip' => 'konacna',
             'kumulativni_procenat' => 100.0,
             'bruto' => $brutoRadova,
+            'bruto_izvor' => $brutoIzvor,
             'retencija' => 0.0,
             'za_naplatu' => $zaNaplatu,
             'oslobodjena_retencija' => round($oslobodjenaRetencija, 2),
@@ -422,22 +455,34 @@ class IzlaznaSituacijaObracunService
         bool $imaRetenciju,
         callable $f,
     ): string {
-        $tekuciKum = (float) ($obr['kumulativni_procenat'] ?? 0);
-        $deltaProc = $tekuciKum - $prethodniKumProc;
+        $tekuciKum = isset($obr['kumulativni_procenat']) ? (float) $obr['kumulativni_procenat'] : null;
         $bruto = (float) ($obr['bruto'] ?? 0);
         $zaNaplatu = (float) ($obr['za_naplatu'] ?? 0);
+
+        if (($obr['bruto_izvor'] ?? '') === 'rucno') {
+            $parts = [sprintf('Vrednost situacije (bruto) uneta ručno = %s.', $f($bruto))];
+            if ($tekuciKum !== null && $tekuciKum > 0) {
+                $parts[] = sprintf('Informativni kumulativni %% izvedenih radova: %s%%.', $f($tekuciKum));
+            }
+            $parts[] = 'Opravđen avans i zadržavanje ostalo na avansu evidentiraju se u koloni Avans.';
+            $parts[] = sprintf('Za naplatu = vrednost situacije (bruto) = %s — avans se ne odbija.', $f($zaNaplatu));
+
+            return implode(' ', $parts);
+        }
+
+        $deltaProc = ($tekuciKum ?? 0) - $prethodniKumProc;
 
         $parts = [
             sprintf(
                 'Kumulativni %% izvedenih radova %s%% − prethodni %s%% = %s%%.',
-                $f($tekuciKum),
+                $f($tekuciKum ?? 0),
                 $f($prethodniKumProc),
                 $f($deltaProc),
             ),
             sprintf('Vrednost situacije (bruto) = %s%% × %s = %s.', $f($deltaProc), $f($ugovoreno), $f($bruto)),
             sprintf(
                 'Opravđen avans i zadržavanje ostalo na avansu evidentiraju se u koloni Avans (po kumulativnom %% %s).',
-                $f($tekuciKum),
+                $f($tekuciKum ?? 0),
             ),
             sprintf('Za naplatu = vrednost situacije (bruto) = %s — avans se ne odbija.', $f($zaNaplatu)),
         ];

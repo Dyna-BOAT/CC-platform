@@ -1,0 +1,243 @@
+<?php
+
+namespace App\Services\Finance;
+
+use App\Models\SituacijaIzlazna;
+use App\Models\UgovorInvestitor;
+use App\Support\RomanNumeral;
+use Illuminate\Support\Collection;
+
+/**
+ * Obračun izlaznih situacija prema Structura Excel modelu (formule iz rekapitulacije).
+ */
+class StructuraSituacijaObracunService
+{
+    public function __construct(
+        private readonly IzlaznaSituacijaObracunService $izlaznaObracun,
+    ) {}
+
+    /**
+     * @param  Collection<int, SituacijaIzlazna>  $situacije
+     * @param  array{kurs_eur_rsd?: float, avans_uplacen_rsd?: float|null, avans_kurs?: float|null}  $options
+     * @return array<string, mixed>
+     */
+    public function build(UgovorInvestitor $ugovor, Collection $situacije, array $options = []): array
+    {
+        $kurs = max(0.0001, (float) ($options['kurs_eur_rsd'] ?? config('situacija-obracun.default_kurs_eur_rsd', 117.0)));
+        $avansProc = max(0.0, min(100.0, (float) ($ugovor->avans ?? 0)));
+        $retencijaProc = $this->izlaznaObracun->retencijaProcenat($ugovor);
+        $imaRetenciju = (bool) $ugovor->garancija_dobro_izvrsenje_posla;
+        $ugovoreno = $this->izlaznaObracun->ugovorenaVrednost($ugovor);
+        $valuta = strtoupper((string) ($ugovor->valuta_placanja ?? $ugovor->valuta ?? 'RSD'));
+
+        $sorted = $this->sortSituacije($situacije);
+        $avansSituacija = $sorted->first(fn (SituacijaIzlazna $s) => (string) $s->tip === 'avans');
+        $privremene = $sorted->filter(fn (SituacijaIzlazna $s) => (string) $s->tip === 'privremena')->values();
+        $konacna = $sorted->first(fn (SituacijaIzlazna $s) => (string) $s->tip === 'konacna');
+
+        $avansUplacenRsd = $options['avans_uplacen_rsd'] ?? null;
+        if ($avansUplacenRsd === null && $avansSituacija) {
+            $avansUplacenRsd = (float) ($avansSituacija->vrednost ?? 0);
+            if ($valuta === 'EUR') {
+                $avansUplacenRsd *= $kurs;
+            }
+        }
+        $avansUplacenRsd = round((float) ($avansUplacenRsd ?? 0), 2);
+
+        $avansKurs = max(0.0001, (float) ($options['avans_kurs'] ?? $kurs));
+        $avansUplacenEur = round($avansUplacenRsd / $avansKurs, 4);
+
+        $privremeneRows = [];
+        $kumulativEur = 0.0;
+        $n = 0;
+
+        foreach ($privremene as $situacija) {
+            $n++;
+            $brutoValuta = $this->brutoIznos($situacija);
+            $brutoEur = $this->toEur($brutoValuta, $valuta, $kurs);
+            $prethodnaEur = $kumulativEur;
+            $kumulativEur = round($kumulativEur + $brutoEur, 4);
+
+            $chain = $this->chainForBruto($brutoEur, $avansProc, $imaRetenciju ? $retencijaProc : 0.0, $kurs);
+
+            $privremeneRows[] = [
+                'redni_broj' => $n,
+                'rimski' => RomanNumeral::fromInt($n),
+                'situacija_id' => $situacija->id,
+                'naziv' => $situacija->naziv,
+                'bar' => $situacija->bar,
+                'datum' => optional($situacija->datum_izdavanja ?? $situacija->datum)->format('d.m.Y'),
+                'kumulativni_procenat' => (float) ($situacija->procenat_izvedenih_radova ?? 0),
+                'bruto_valuta' => round($brutoValuta, 2),
+                'bruto_eur' => $brutoEur,
+                'kumulativ_eur' => $kumulativEur,
+                'prethodna_eur' => round($prethodnaEur, 4),
+                'prethodna_rsd' => round($prethodnaEur * $kurs, 2),
+                'kumulativ_rsd' => round($kumulativEur * $kurs, 2),
+                ...$chain,
+            ];
+        }
+
+        $lastPrivremena = $privremeneRows !== [] ? $privremeneRows[count($privremeneRows) - 1] : null;
+
+        $opravdanPoSituaciji = array_map(
+            fn (array $row) => [
+                'redni_broj' => $row['redni_broj'],
+                'rimski' => $row['rimski'],
+                'naziv' => $row['naziv'],
+                'opravdan_avans_eur' => $row['odbitak_avans_eur'],
+                'opravdan_avans_rsd' => $row['odbitak_avans_rsd'],
+            ],
+            $privremeneRows
+        );
+
+        $ukupnoOpravdanEur = round(array_sum(array_column($privremeneRows, 'odbitak_avans_eur')), 4);
+        $ukupnoOpravdanRsd = round(array_sum(array_column($privremeneRows, 'odbitak_avans_rsd')), 2);
+
+        $grupe = $ugovor->relationLoaded('grupeRadova')
+            ? $ugovor->grupeRadova
+            : $ugovor->grupeRadova()->orderBy('grupa_radova.sifra')->get();
+
+        $discipline = $this->distributeDiscipline($grupe, $lastPrivremena['bruto_eur'] ?? 0.0);
+
+        $konacnaRow = null;
+        if ($konacna) {
+            $brutoValuta = $this->brutoIznos($konacna);
+            $brutoEur = $this->toEur($brutoValuta, $valuta, $kurs);
+            $konacnaRow = [
+                'situacija_id' => $konacna->id,
+                'naziv' => $konacna->naziv,
+                'bruto_valuta' => round($brutoValuta, 2),
+                'bruto_eur' => $brutoEur,
+                'za_uplatu_rsd' => round($brutoEur * $kurs, 2),
+            ];
+        }
+
+        return [
+            'ugovoreno' => $ugovoreno,
+            'valuta' => $valuta,
+            'kurs_eur_rsd' => $kurs,
+            'avans_procenat' => $avansProc,
+            'retencija_procenat' => $retencijaProc,
+            'ima_retenciju' => $imaRetenciju,
+            'avans' => [
+                'uplacen_rsd' => $avansUplacenRsd,
+                'uplacen_eur' => $avansUplacenEur,
+                'kurs' => $avansKurs,
+                'opravdan_eur' => $ukupnoOpravdanEur,
+                'opravdan_rsd' => $ukupnoOpravdanRsd,
+                'ostatak_eur' => round(max(0, $avansUplacenEur - $ukupnoOpravdanEur), 4),
+                'ostatak_rsd' => round(max(0, $avansUplacenRsd - $ukupnoOpravdanRsd), 2),
+                'po_situaciji' => $opravdanPoSituaciji,
+            ],
+            'privremene' => $privremeneRows,
+            'poslednja_privremena' => $lastPrivremena,
+            'discipline' => $discipline,
+            'konacna' => $konacnaRow,
+            'avans_situacija' => $avansSituacija ? [
+                'id' => $avansSituacija->id,
+                'naziv' => $avansSituacija->naziv,
+                'bar' => $avansSituacija->bar,
+                'bruto' => round($this->brutoIznos($avansSituacija), 2),
+            ] : null,
+            'broj_privremenih' => count($privremeneRows),
+        ];
+    }
+
+    /**
+     * Lanac F31 → F51 iz Excel rekapitulacije.
+     *
+     * @return array<string, float>
+     */
+    public function chainForBruto(float $brutoEur, float $avansProc, float $retencijaProc, float $kurs): array
+    {
+        $f31 = round($brutoEur, 4);
+        $f35 = round($f31 * $avansProc / 100, 4);
+        $f39 = round($f31 - $f35, 4);
+        $f43 = round($f31 * $retencijaProc / 100, 4);
+        $f45 = round($f39 - $f43, 4);
+        $f51 = round($f45 * $kurs, 2);
+
+        return [
+            'f31_bruto_eur' => $f31,
+            'odbitak_avans_eur' => $f35,
+            'posle_avansa_eur' => $f39,
+            'retencija_eur' => $f43,
+            'za_uplatu_eur' => $f45,
+            'za_uplatu_rsd' => $f51,
+            'odbitak_avans_rsd' => round($f35 * $kurs, 2),
+            'retencija_rsd' => round($f43 * $kurs, 2),
+        ];
+    }
+
+    private function brutoIznos(SituacijaIzlazna $situacija): float
+    {
+        $obr = is_array($situacija->obracun_json) ? $situacija->obracun_json : [];
+
+        return (float) ($obr['bruto'] ?? $situacija->vrednost ?? 0);
+    }
+
+    private function toEur(float $amount, string $valuta, float $kurs): float
+    {
+        if ($valuta === 'EUR') {
+            return round($amount, 4);
+        }
+
+        return round($amount / $kurs, 4);
+    }
+
+    /**
+     * @param  Collection<int, SituacijaIzlazna>  $situacije
+     * @return Collection<int, SituacijaIzlazna>
+     */
+    private function sortSituacije(Collection $situacije): Collection
+    {
+        return $situacije
+            ->filter(fn (SituacijaIzlazna $s) => in_array((string) ($s->tip ?? ''), ['avans', 'privremena', 'konacna'], true))
+            ->sortBy(fn (SituacijaIzlazna $s) => $this->sortKey($s))
+            ->values();
+    }
+
+    private function sortKey(SituacijaIzlazna $s): string
+    {
+        $tipOrder = match ((string) ($s->tip ?? '')) {
+            'avans' => '1',
+            'privremena' => '2',
+            'konacna' => '9',
+            default => '5',
+        };
+        $d = $s->datum_izdavanja ?? $s->datum ?? $s->created_at;
+
+        return $tipOrder . '-' . ($d ? $d->format('Y-m-d') : '0000-00-00') . '-' . str_pad((string) $s->id, 8, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * @param  \Illuminate\Support\Collection<int, \App\Models\Kategorije\GrupaRadova>  $grupe
+     * @return list<array{rimski: string, naziv: string, iznos_eur: float}>
+     */
+    private function distributeDiscipline($grupe, float $ukupnoEur): array
+    {
+        if ($grupe->isEmpty() || $ukupnoEur <= 0) {
+            return [['rimski' => 'I', 'naziv' => 'UKUPNO RADOVI', 'iznos_eur' => round($ukupnoEur, 4)]];
+        }
+
+        $count = $grupe->count();
+        $poGrupi = round($ukupnoEur / $count, 4);
+        $rows = [];
+        $i = 0;
+        $sum = 0.0;
+
+        foreach ($grupe as $grupa) {
+            $i++;
+            $iznos = $i === $count ? round($ukupnoEur - $sum, 4) : $poGrupi;
+            $sum += $iznos;
+            $rows[] = [
+                'rimski' => RomanNumeral::fromInt($i),
+                'naziv' => (string) ($grupa->naziv ?? $grupa->sifra ?? 'Grupa'),
+                'iznos_eur' => $iznos,
+            ];
+        }
+
+        return $rows;
+    }
+}

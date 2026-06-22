@@ -8,11 +8,16 @@
     <div class="accordion-item">
         <h2 class="accordion-header">
             <button class="accordion-button collapsed py-2" type="button" data-bs-toggle="collapse" data-bs-target="#obracunUputstvoBody" aria-expanded="false">
-                Kako se obračunava (pravila i formule)
+                Kratko: pravila obračuna
             </button>
         </h2>
         <div id="obracunUputstvoBody" class="accordion-collapse collapse" data-bs-parent="#obracunUputstvoAccordion">
             <div class="accordion-body small">
+                <p class="mb-2">
+                    <a href="{{ route('uputstvo.pravljenje-fakture') }}" class="btn btn-sm btn-outline-primary" target="_blank">
+                        <i class="bi bi-journal-text"></i> Puno uputstvo — pravljenje fakture
+                    </a>
+                </p>
                 <p class="mb-2">
                     Obračun važi za tipove <strong>Avans</strong>, <strong>Privremena</strong> i <strong>Konačna</strong> situacija
                     prema investitoru. Osnova je <strong>ugovorena vrednost</strong> (osnovni ugovor + aneksi), bez PDV-a.
@@ -39,8 +44,8 @@
                         <div class="border rounded p-2 h-100 bg-white">
                             <div class="fw-semibold mb-1">2. Privremena situacija</div>
                             <ul class="mb-0 ps-3">
-                                <li>Unosi se <strong>kumulativni %</strong> izvedenih radova (ne inkrementalni)</li>
-                                <li>Bruto = ugovoreno × (tekući kum. % − prethodni kum. %) ÷ 100</li>
+                                <li><strong>Unesite bruto</strong> — iznos situacije (izvor istine)</li>
+                                <li>Kumulativni % je <strong>opcion</strong> (predlog: ugovoreno × delta %)</li>
                                 <li><strong>Vrednost situacije (bruto)</strong> — puna vrednost; avans se <strong>ne odbija</strong></li>
                                 <li>Opravđen avans i zadržavanje ostalo — samo u <strong>koloni Avans</strong> (ažurira se po kumulativnom % izvršenja)</li>
                                 <li><strong>Za naplatu = bruto</strong></li>

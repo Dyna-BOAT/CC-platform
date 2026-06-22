@@ -237,6 +237,10 @@ Route::get('/uputstvo/komunikacija-mail', function () {
     return view('uputstvo.komunikacija-mail');
 })->middleware(['auth'])->name('uputstvo.komunikacija-mail');
 
+Route::get('/uputstvo/pravljenje-fakture', function () {
+    return view('uputstvo.pravljenje-fakture');
+})->middleware(['auth'])->name('uputstvo.pravljenje-fakture');
+
 Route::get('/', function () {
     return view('welcome');
 });
@@ -792,6 +796,7 @@ Route::get('/situacija-izlazna/{project}', [SituacijaIzlaznaController::class, '
 Route::post('/situacija-izlazna/{project}', [SituacijaIzlaznaController::class, 'store'])->name('situacija-izlazna.store');
 Route::put('/situacija-izlazna/{project}/{situacija}', [SituacijaIzlaznaController::class, 'update'])->name('situacija-izlazna.update');
 Route::delete('/situacija-izlazna/{project}/{situacija}', [SituacijaIzlaznaController::class, 'destroy'])->name('situacija-izlazna.destroy');
+Route::post('/situacija-izlazna/{project}/export-obracun-excel', [SituacijaIzlaznaController::class, 'exportObracunExcel'])->name('situacija-izlazna.export-obracun-excel');
 Route::get('/situacija-izlazna/{project}/obracun-preview', [SituacijaIzlaznaController::class, 'obracunPreview'])->name('situacija-izlazna.obracun-preview');
 Route::get('/situacija-izlazna/{project}/psit-lookup', [SituacijaIzlaznaController::class, 'lookupPsit'])->name('situacija-izlazna.psit-lookup');
 Route::get('/situacija-izlazna/{project}/psit-list', [SituacijaIzlaznaController::class, 'listPsitInvoices'])->name('situacija-izlazna.psit-list');

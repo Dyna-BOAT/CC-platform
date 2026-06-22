@@ -6,6 +6,9 @@
 
     <h3 class="mb-4">
         Lista i unos ulaznih faktura – projekat {{ $project->name }}
+        <a href="{{ route('uputstvo.pravljenje-fakture') }}" class="btn btn-sm btn-outline-info ms-2" target="_blank" title="Uputstvo za pravljenje fakture">
+            <i class="bi bi-journal-text"></i> Uputstvo
+        </a>
     </h3>
 
     {{-- FLASH poruke --}}
@@ -216,7 +219,7 @@
                 <div class="col-md-4">
                     <label class="form-label mb-1"><small>Vrednost situacije (bruto)</small></label>
                     <input id="ukupnoPoFakturi" type="number" step="0.01" name="vrednost" class="form-control" placeholder="0.00" min="0">
-                    <div class="form-text text-muted">Puna vrednost situacije; opravđen avans i iznos za isplatu su u pregledu obračuna.</div>
+                    <div class="form-text text-muted">Unesite iznos za isplatu (bruto). Procenat je opciono — služi kao predlog ili informativni kumulativ.</div>
                 </div>
 
                 <div class="col-md-4">
@@ -721,8 +724,11 @@ document.addEventListener('DOMContentLoaded', function() {
         if (!el) return;
         const formatted = formatVrednostInput(value);
         if (formatted === '') return;
+        vrednostProgramski = true;
         el.value = formatted.replace(',', '.');
+        vrednostRucnoEdit = true;
         el.dispatchEvent(new Event('input', { bubbles: true }));
+        vrednostProgramski = false;
     }
 
     function renderPsitPreview(psitFields) {
@@ -998,12 +1004,15 @@ document.addEventListener('DOMContentLoaded', function() {
 
     const ulaznaTipEl = document.getElementById('ulaznaTip');
     const procenatEl = document.getElementById('procenatIzvedenih');
+    const ukupnoPoFakturiEl = document.getElementById('ukupnoPoFakturi');
     const obracunBox = document.getElementById('ulaznaObracunPreviewBox');
     const obracunRows = document.getElementById('ulaznaObracunPreviewRows');
     const obracunErrors = document.getElementById('ulaznaObracunPreviewErrors');
     const obracunOpis = document.getElementById('ulaznaObracunPreviewOpis');
     const btnGenerisi = document.getElementById('btnGenerisiUlaznuFakturu');
     let obracunTimer = null;
+    let vrednostRucnoEdit = false;
+    let vrednostProgramski = false;
 
     function renderUlaznaObracunPreview(payload) {
         const obr = payload.obracun || {};
@@ -1041,8 +1050,11 @@ document.addEventListener('DOMContentLoaded', function() {
                 return '<div class="col-md-3 col-6"><span class="text-muted">' + p[0] + ':</span> <strong>' + formatSrAmount(p[1]) + '</strong></div>';
             }).join('');
         }
-        if (obr.bruto != null && document.getElementById('ukupnoPoFakturi')) {
-            document.getElementById('ukupnoPoFakturi').value = Number(obr.bruto).toFixed(2);
+        if (obr.bruto != null && ukupnoPoFakturiEl && !vrednostRucnoEdit) {
+            vrednostProgramski = true;
+            ukupnoPoFakturiEl.value = Number(obr.bruto).toFixed(2);
+            ukupnoPoFakturiEl.dispatchEvent(new Event('input', { bubbles: true }));
+            vrednostProgramski = false;
         }
         if (obracunOpis) {
             if (obr.opis) {
@@ -1067,6 +1079,8 @@ document.addEventListener('DOMContentLoaded', function() {
         const qs = new URLSearchParams({ tip: tip, ugovor_podizvodjac_id: ugovorId });
         const proc = (procenatEl?.value || '').trim();
         if (proc !== '') qs.set('procenat_izvedenih_radova', proc);
+        const vred = (ukupnoPoFakturiEl?.value || '').trim();
+        if (vred !== '') qs.set('vrednost', vred);
         try {
             const res = await fetch(obracunPreviewUrl + '?' + qs.toString(), {
                 headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
@@ -1083,8 +1097,17 @@ document.addEventListener('DOMContentLoaded', function() {
         obracunTimer = setTimeout(fetchUlaznaObracunPreview, 350);
     }
 
-    ulaznaTipEl?.addEventListener('change', scheduleUlaznaObracunPreview);
+    ulaznaTipEl?.addEventListener('change', function () {
+        vrednostRucnoEdit = false;
+        scheduleUlaznaObracunPreview();
+    });
     procenatEl?.addEventListener('input', scheduleUlaznaObracunPreview);
+    ukupnoPoFakturiEl?.addEventListener('input', function () {
+        if (!vrednostProgramski) {
+            vrednostRucnoEdit = (ukupnoPoFakturiEl.value || '').trim() !== '';
+        }
+        scheduleUlaznaObracunPreview();
+    });
     formUgovorRefSelect?.addEventListener('change', syncFormUgovorPodizvodjacId);
 
     btnGenerisi?.addEventListener('click', function () {

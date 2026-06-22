@@ -154,6 +154,7 @@ class SituacijaUlaznaController extends Controller
             'ugovor_podizvodjac_id' => 'required|integer|min:1',
             'tip' => 'required|string|in:avans,privremena,konacna',
             'procenat_izvedenih_radova' => 'nullable|numeric|min:0|max:100',
+            'vrednost' => 'nullable',
             'exclude_id' => 'nullable|integer|min:1',
         ]);
 
@@ -170,12 +171,15 @@ class SituacijaUlaznaController extends Controller
             ->where('ugovor_podizvodjac_id', $ugovor->id)
             ->get();
 
+        $brutoRucno = \App\Support\SituacijaObracunHelper::parseVrednostInput($validated['vrednost'] ?? null);
+
         $result = $obracun->preview(
             $ugovor,
             $postojece,
             (string) $validated['tip'],
             isset($validated['procenat_izvedenih_radova']) ? (float) $validated['procenat_izvedenih_radova'] : null,
             isset($validated['exclude_id']) ? (int) $validated['exclude_id'] : null,
+            $brutoRucno,
         );
 
         return response()->json($result, ($result['ok'] ?? false) ? 200 : 422);
@@ -261,11 +265,15 @@ class SituacijaUlaznaController extends Controller
                 ->where('ugovor_podizvodjac_id', $ugovor->id)
                 ->get();
 
+            $brutoRucno = \App\Support\SituacijaObracunHelper::parseVrednostInput($data['vrednost'] ?? null);
+
             $result = $obracun->preview(
                 $ugovor,
                 $postojece,
                 $tip,
                 isset($data['procenat_izvedenih_radova']) ? (float) $data['procenat_izvedenih_radova'] : null,
+                null,
+                $brutoRucno,
             );
 
             if (! ($result['ok'] ?? false)) {
@@ -275,7 +283,7 @@ class SituacijaUlaznaController extends Controller
             }
 
             $obr = $result['obracun'] ?? [];
-            $data['vrednost'] = \App\Support\SituacijaObracunHelper::vrednostSituacije($obr, isset($data['vrednost']) ? (float) $data['vrednost'] : null);
+            $data['vrednost'] = \App\Support\SituacijaObracunHelper::vrednostSituacije($obr, $brutoRucno);
             if (isset($obr['kumulativni_procenat'])) {
                 $data['procenat_izvedenih_radova'] = $obr['kumulativni_procenat'];
             }
@@ -327,12 +335,15 @@ class SituacijaUlaznaController extends Controller
                 ->where('ugovor_podizvodjac_id', $ugovor->id)
                 ->get();
 
+            $brutoRucno = \App\Support\SituacijaObracunHelper::parseVrednostInput($data['vrednost'] ?? null);
+
             $result = $obracun->preview(
                 $ugovor,
                 $postojece,
                 $tip,
                 isset($data['procenat_izvedenih_radova']) ? (float) $data['procenat_izvedenih_radova'] : null,
                 (int) $situacija->id,
+                $brutoRucno,
             );
 
             if (! ($result['ok'] ?? false)) {
@@ -342,7 +353,7 @@ class SituacijaUlaznaController extends Controller
             }
 
             $obr = $result['obracun'] ?? [];
-            $data['vrednost'] = \App\Support\SituacijaObracunHelper::vrednostSituacije($obr, isset($data['vrednost']) ? (float) $data['vrednost'] : null);
+            $data['vrednost'] = \App\Support\SituacijaObracunHelper::vrednostSituacije($obr, $brutoRucno);
             if (isset($obr['kumulativni_procenat'])) {
                 $data['procenat_izvedenih_radova'] = $obr['kumulativni_procenat'];
             }
@@ -464,6 +475,7 @@ class SituacijaUlaznaController extends Controller
                     (string) $situacija->tip,
                     $situacija->procenat_izvedenih_radova !== null ? (float) $situacija->procenat_izvedenih_radova : null,
                     (int) $situacija->id,
+                    $situacija->vrednost !== null ? (float) $situacija->vrednost : null,
                 );
                 if ($result['ok'] ?? false) {
                     $obr = $result['obracun'] ?? [];

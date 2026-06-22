@@ -33,6 +33,7 @@ class Project extends Model
         'google_client_secret',
         'google_refresh_token',
         'google_folder_id',
+        'situacija_obracun_drive_path',
     ];
 
     public function folders()

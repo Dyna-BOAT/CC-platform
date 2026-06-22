@@ -7,6 +7,7 @@
 @endphp
 
 @if($saldo)
+@include('situacija.izlazna.partials.obracun-excel-export', ['project' => $project ?? null, 'ugovor' => $ugovor ?? null])
 <div class="card mb-4">
     <div class="card-body">
         <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
@@ -146,6 +147,7 @@
     </div>
 </div>
 @elseif($ugovor ?? null)
+@include('situacija.izlazna.partials.obracun-excel-export', ['project' => $project ?? null, 'ugovor' => $ugovor ?? null])
 <div class="card mb-4 border-secondary">
     <div class="card-body">
         <h5 class="mb-2">Obračun izlaznih situacija</h5>
