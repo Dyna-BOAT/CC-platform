@@ -114,6 +114,17 @@ class SituacijaObracunHelper
         return round((float) ($obr['za_isplatu'] ?? $obr['za_naplatu'] ?? $fallback ?? 0), 2);
     }
 
+    /** Format iznosa: 1.234.567,89 ili 1.234.567 (bez nepotrebnih ,00). */
+    public static function formatIznos(float $amount, int $maxDecimals = 2): string
+    {
+        $formatted = number_format($amount, $maxDecimals, ',', '.');
+        if (! str_contains($formatted, ',')) {
+            return $formatted;
+        }
+
+        return rtrim(rtrim($formatted, '0'), ',');
+    }
+
     /** Format iznosa sa valutom: 1.234.567,89 EUR */
     public static function formatIznosValuta(float $amount, string $valuta): string
     {
@@ -122,7 +133,7 @@ class SituacijaObracunHelper
             $code = 'RSD';
         }
 
-        return number_format($amount, 2, ',', '.') . "\u{00a0}" . $code;
+        return self::formatIznos($amount) . "\u{00a0}" . $code;
     }
 
     /**
@@ -209,7 +220,7 @@ class SituacijaObracunHelper
         return $parsed !== null && $parsed > 0 ? round($parsed, 4) : null;
     }
 
-    /** Parsira unos vrednosti iz forme (npr. 1.234,56). */
+    /** Parsira unos vrednosti iz forme (npr. 1.234,56 ili 1234.56 iz JS). */
     public static function parseVrednostInput(mixed $value): ?float
     {
         if ($value === null || $value === '') {
@@ -220,12 +231,31 @@ class SituacijaObracunHelper
         }
 
         $v = trim((string) $value);
-        $v = str_replace("\xc2\xa0", ' ', $v);
-        $v = str_replace(['.', ' '], '', $v);
-        $v = str_replace(',', '.', $v);
+        $v = str_replace(["\xc2\xa0", ' '], '', $v);
+
+        if ($v === '') {
+            return null;
+        }
+
+        $hasComma = str_contains($v, ',');
+        $hasDot = str_contains($v, '.');
+
+        if ($hasComma && $hasDot) {
+            // sr: 1.998.478,65 — tačke su hiljade, zarez decimala
+            $v = str_replace('.', '', $v);
+            $v = str_replace(',', '.', $v);
+        } elseif ($hasComma) {
+            $v = str_replace(',', '.', $v);
+        } elseif ($hasDot) {
+            // JS/API: 1998478.65 (decimalna tačka) ili 1.998.478 (hiljade)
+            if (preg_match('/^\d{1,3}(\.\d{3})+$/', $v)) {
+                $v = str_replace('.', '', $v);
+            }
+        }
+
         $v = preg_replace('/[^0-9.\-]/', '', $v);
 
-        return $v === '' ? null : round((float) $v, 2);
+        return $v === '' || ! is_numeric($v) ? null : round((float) $v, 2);
     }
 
     /**

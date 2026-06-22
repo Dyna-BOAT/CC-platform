@@ -98,7 +98,6 @@
                         $rows = [
                             ['label' => 'Bruto (vrednost situacije)', 'key' => 'bruto'],
                             ['label' => 'Opravđen avans (po % izvršenja)', 'key' => 'opravdan_avans', 'tips' => ['avans']],
-                            ['label' => 'Zadržavanje ostalo na avansu', 'key' => 'retencija', 'tips' => ['avans']],
                             ['label' => 'Oslobođena retencija', 'key' => 'oslobodjena_retencija', 'tips' => ['konacna']],
                             ['label' => 'Za naplatu', 'key' => 'za_naplatu', 'bold' => true],
                         ];

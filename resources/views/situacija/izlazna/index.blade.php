@@ -433,10 +433,7 @@
                         {{ $opisObracuna }}
                     @elseif(!empty($obrJson))
                         Bruto {{ number_format((float)($obrJson['bruto'] ?? $s->vrednost ?? 0), 2, ',', '.') }},
-                        @if(($s->tip ?? '') === 'avans')
-                            zadržavanje pri isplati {{ number_format((float)($obrJson['retencija_pocetna'] ?? $obrJson['retencija'] ?? 0), 2, ',', '.') }},
-                        @endif
-                        za naplatu {{ number_format((float)($obrJson['za_naplatu'] ?? 0), 2, ',', '.') }}.
+                        za naplatu {{ number_format((float)($obrJson['za_naplatu'] ?? $obrJson['bruto'] ?? $s->vrednost ?? 0), 2, ',', '.') }}.
                         @if(($s->tip ?? '') === 'privremena')
                             (opravđen avans i zadržavanje ostalo — u koloni Avans)
                         @endif
@@ -901,7 +898,6 @@ document.addEventListener('DOMContentLoaded', function () {
         const fields = tip === 'avans'
             ? [
                 ['Vrednost avansa', obr.bruto],
-                ['Zadržavanje pri isplati', obr.retencija_pocetna ?? obr.retencija],
                 ['Za naplatu', obr.za_naplatu],
             ]
             : [
@@ -946,7 +942,9 @@ document.addEventListener('DOMContentLoaded', function () {
         const proc = (izlaznaProcenatEl?.value || '').trim();
         if (proc !== '') qs.set('procenat_izvedenih_radova', proc);
         const vred = parseVrednostNumber(izlaznaVrednostEl?.value || '');
-        if (vred !== '') qs.set('vrednost', vred);
+        if (vred !== '') {
+            qs.set('vrednost', formatSrAmount(parseFloat(vred)));
+        }
 
         try {
             const res = await fetch(obracunPreviewUrl + '?' + qs.toString(), {
@@ -979,9 +977,9 @@ document.addEventListener('DOMContentLoaded', function () {
     izlaznaVrednostEl?.addEventListener('input', function () {
         if (!vrednostProgramski) {
             vrednostRucnoEdit = (izlaznaVrednostEl.value || '').trim() !== '';
+            updateKursRsdPreview();
+            scheduleObracunPreview();
         }
-        updateKursRsdPreview();
-        scheduleObracunPreview();
     });
     izlaznaVrednostEl?.addEventListener('blur', function () {
         formatVrednostFieldOnBlur(izlaznaVrednostEl);
@@ -1073,7 +1071,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (formatted === '') return;
         vrednostProgramski = true;
         el.value = formatted;
-        el.dispatchEvent(new Event('input', { bubbles: true }));
+        updateKursRsdPreview();
         vrednostProgramski = false;
     }
 

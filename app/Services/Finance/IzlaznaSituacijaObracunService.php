@@ -102,7 +102,9 @@ class IzlaznaSituacijaObracunService
             if ($tip !== 'avans') {
                 $sumBrutoRadova += $bruto;
             }
-            $sumZaNaplatu += (float) ($obr['za_naplatu'] ?? (float) ($s->vrednost ?? 0));
+            $sumZaNaplatu += $tip === 'avans'
+                ? $bruto
+                : (float) ($obr['za_naplatu'] ?? (float) ($s->vrednost ?? 0));
             if (in_array($tip, ['privremena', 'konacna'], true)) {
                 $prethodniKumProc = max(
                     $prethodniKumProc,
@@ -246,21 +248,18 @@ class IzlaznaSituacijaObracunService
             }
             $bruto = round($ugovoreno * $avansProc / 100, 2);
         }
-        $retencijaProc = $this->retencijaProcenat($ugovor);
-        $imaRetenciju = (bool) $ugovor->garancija_dobro_izvrsenje_posla;
-        $retencija = $imaRetenciju && $retencijaProc > 0 ? round($bruto * $retencijaProc / 100, 2) : 0.0;
-        $zaNaplatu = round($bruto - $retencija, 2);
+        $zaNaplatu = round($bruto, 2);
 
         $obr = SituacijaObracunHelper::withOpravdanAvans([
             'tip' => 'avans',
             'kumulativni_procenat' => $avansProc,
             'bruto' => $bruto,
             'bruto_izvor' => ($brutoRucno !== null && $brutoRucno > 0) ? 'rucno' : 'procenat',
-            'retencija' => $retencija,
+            'retencija' => 0.0,
             'za_naplatu' => $zaNaplatu,
             'oslobodjena_retencija' => 0.0,
         ], 0.0);
-        $obr['retencija_pocetna'] = round($retencija, 2);
+        $obr['retencija_pocetna'] = 0.0;
         $obr['opis'] = $this->opisObracuna(
             'avans',
             $obr,
@@ -268,8 +267,8 @@ class IzlaznaSituacijaObracunService
             0.0,
             $avansProc,
             $bruto,
-            $retencijaProc,
-            $imaRetenciju,
+            0.0,
+            false,
         );
 
         return $obr;
@@ -392,14 +391,13 @@ class IzlaznaSituacijaObracunService
         float $retencijaProc,
         bool $imaRetenciju,
     ): string {
-        $f = fn (float $n) => number_format($n, 2, ',', '.');
+        $f = fn (float $n) => SituacijaObracunHelper::formatIznos($n);
 
         return match ($tip) {
             'avans' => $this->opisAvans($obr, $ugovoreno, $avansProc, $retencijaProc, $imaRetenciju, $f),
             'privremena' => $this->opisPrivremena($obr, $ugovoreno, $prethodniKumProc, $avansIznos, $retencijaProc, $imaRetenciju, $f),
             'konacna' => sprintf(
-                'Konačna situacija posle primopredaje. Vrednost situacije (bruto) = ugovoreno %s − već fakturisano po privremenim = %s. Oslobođena retencija (sa avansnog računa) = %s. Za naplatu = bruto + oslobođena retencija = %s. Stanje avansa vidi u koloni Avans.',
-                $f($ugovoreno),
+                'Konačna situacija posle primopredaje. Preostali radovi (bruto) = %s. Oslobođena retencija = %s. Za naplatu = %s. Stanje avansa vidi u koloni Avans.',
                 $f((float) ($obr['bruto'] ?? 0)),
                 $f((float) ($obr['oslobodjena_retencija'] ?? 0)),
                 $f((float) ($obr['za_naplatu'] ?? 0)),
@@ -421,25 +419,15 @@ class IzlaznaSituacijaObracunService
         callable $f,
     ): string {
         $bruto = (float) ($obr['bruto'] ?? 0);
-        $retencija = (float) ($obr['retencija'] ?? 0);
-        $zaNaplatu = (float) ($obr['za_naplatu'] ?? 0);
-        $parts = [
-            sprintf(
-                'Avansna situacija: %s%% od ugovorene vrednosti %s = bruto %s.',
-                $f($avansProc),
-                $f($ugovoreno),
-                $f($bruto),
-            ),
-        ];
-        if ($imaRetenciju && $retencijaProc > 0) {
-            $parts[] = sprintf('Retencija pri isplati %s%% od avansa = %s.', $f($retencijaProc), $f(SituacijaObracunHelper::pocetnaRetencijaNaAvansu($obr)));
-        } else {
-            $parts[] = 'Retencija se ne primenjuje na avans (nije uključena garancija dobro izvršenje na ugovoru).';
-        }
-        $parts[] = 'U koloni Avans se prati opravđen avans (po kumulativnom % izvršenja) i zadržavanje ostalo na avansu.';
-        $parts[] = sprintf('Za naplatu pri isplati avansa = bruto − retencija = %s.', $f($zaNaplatu));
+        $zaNaplatu = (float) ($obr['za_naplatu'] ?? $bruto);
 
-        return implode(' ', $parts);
+        return sprintf(
+            'Avansna situacija: %s%% od ugovorene vrednosti %s = bruto %s. Na avansnom računu nema zadržavanja (retencije). Za naplatu = bruto = %s. U koloni Avans se prati opravđen avans po kumulativnom %% izvršenja.',
+            $f($avansProc),
+            $f($ugovoreno),
+            $f($bruto),
+            $f($zaNaplatu),
+        );
     }
 
     /**
@@ -464,7 +452,7 @@ class IzlaznaSituacijaObracunService
             if ($tekuciKum !== null && $tekuciKum > 0) {
                 $parts[] = sprintf('Informativni kumulativni %% izvedenih radova: %s%%.', $f($tekuciKum));
             }
-            $parts[] = 'Opravđen avans i zadržavanje ostalo na avansu evidentiraju se u koloni Avans.';
+            $parts[] = 'Opravđen avans evidentira se u koloni Avans.';
             $parts[] = sprintf('Za naplatu = vrednost situacije (bruto) = %s — avans se ne odbija.', $f($zaNaplatu));
 
             return implode(' ', $parts);
@@ -481,7 +469,7 @@ class IzlaznaSituacijaObracunService
             ),
             sprintf('Vrednost situacije (bruto) = %s%% × %s = %s.', $f($deltaProc), $f($ugovoreno), $f($bruto)),
             sprintf(
-                'Opravđen avans i zadržavanje ostalo na avansu evidentiraju se u koloni Avans (po kumulativnom %% %s).',
+                'Opravđen avans evidentira se u koloni Avans (po kumulativnom %% %s).',
                 $f($tekuciKum ?? 0),
             ),
             sprintf('Za naplatu = vrednost situacije (bruto) = %s — avans se ne odbija.', $f($zaNaplatu)),
@@ -503,6 +491,12 @@ class IzlaznaSituacijaObracunService
      */
     private function columnFromObracun(SituacijaIzlazna $s, array $obr): array
     {
+        $tip = (string) ($s->tip ?? '');
+        $bruto = (float) ($obr['bruto'] ?? $s->vrednost ?? 0);
+        $zaNaplatu = $tip === 'avans'
+            ? $bruto
+            : (float) ($obr['za_naplatu'] ?? $s->vrednost ?? 0);
+
         return [
             'id' => $s->id,
             'tip' => $s->tip,
@@ -511,12 +505,10 @@ class IzlaznaSituacijaObracunService
             'datum' => optional($s->datum_izdavanja ?? $s->datum)->format('d.m.Y'),
             'kumulativni_procenat' => $obr['kumulativni_procenat'] ?? $s->procenat_izvedenih_radova,
             'bruto' => $obr['bruto'] ?? null,
-            'retencija_pocetna' => (string) ($s->tip ?? '') === 'avans'
-                ? SituacijaObracunHelper::pocetnaRetencijaNaAvansu($obr)
-                : null,
+            'retencija_pocetna' => $tip === 'avans' ? 0.0 : null,
             'opravdan_avans' => null,
             'retencija' => null,
-            'za_naplatu' => $obr['za_naplatu'] ?? $s->vrednost,
+            'za_naplatu' => $zaNaplatu,
             'oslobodjena_retencija' => $obr['oslobodjena_retencija'] ?? 0,
         ];
     }

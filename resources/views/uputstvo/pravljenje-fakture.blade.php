@@ -97,8 +97,8 @@
                                 <h5 class="h6 text-primary">Avans</h5>
                                 <ul class="small mb-0 ps-3">
                                     <li>Jedna avansna situacija po ugovoru</li>
-                                    <li>Bruto = iznos avansa koji naplaćujete / plaćate</li>
-                                    <li>Na avansu se zadržava retencija (ako je ugovorena)</li>
+                                    <li>Bruto = iznos avansa koji naplaćujete</li>
+                                    <li>Na avansnom računu <strong>nema zadržavanja</strong> — za naplatu = bruto</li>
                                     <li>Opravđavanje avansa prati se u koloni <strong>Avans</strong></li>
                                 </ul>
                             </div>
