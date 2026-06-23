@@ -113,8 +113,13 @@ class SituacijaFakturaDocxExporter
         $rows[] = ['Datum izdavanja', $this->formatDate($invoice['datum_izdavanja'] ?? null)];
         $rows[] = ['Datum naplate', $this->formatDate($invoice['datum_naplate'] ?? null)];
 
-        if (! $isUlazna && ! empty($invoice['datum_valuta_placanja'])) {
-            $rows[] = ['Valuta plaćanja', $this->formatDate($invoice['datum_valuta_placanja'])];
+        if (! $isUlazna) {
+            if (! empty($invoice['datum_prometa'])) {
+                $rows[] = ['Datum prometa', $this->formatDate($invoice['datum_prometa'])];
+            }
+            if (! empty($invoice['datum_valuta_placanja'])) {
+                $rows[] = ['Valuta plaćanja', $this->formatDate($invoice['datum_valuta_placanja'])];
+            }
         }
 
         if (! empty($invoice['procenat_izvedenih_radova'])) {

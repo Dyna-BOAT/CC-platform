@@ -41,6 +41,7 @@ class SituacijaIzlaznaController extends Controller
             $kpi = $this->kpiZaUgovorInvestitor($u, $project, $obracunService);
             $kpi['valuta'] = $detalji['code'];
             $kpi['valuta_izvor'] = $detalji['izvor'];
+            $kpi['dana_od_datuma_prometa'] = $u->dana_od_datuma_prometa;
             $ugovoriKpi[$u->id] = $kpi;
         }
 
@@ -466,6 +467,7 @@ class SituacijaIzlaznaController extends Controller
             'bar' => 'nullable|string|max:255',
             'datum' => 'nullable|date',
             'datum_izdavanja' => 'nullable|date',
+            'datum_prometa' => 'nullable|date',
             'datum_naplate' => 'nullable|date',
             'valuta' => 'nullable|string|max:10',
             'procenat_izvedenih_radova' => 'nullable|numeric',
@@ -577,6 +579,46 @@ class SituacijaIzlaznaController extends Controller
         }
 
         $data['valuta'] = $this->resolveValutaIzUgovora($project, $data);
+        $data = $this->applyDatumPrometaIzUgovora($project, $data);
+
+        return $data;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function applyDatumPrometaIzUgovora(Project $project, array $data): array
+    {
+        if (! empty($data['datum_prometa'])) {
+            return $data;
+        }
+
+        $ugovor = null;
+        if (! empty($data['ugovor_investitor_id'])) {
+            $ugovor = UgovorInvestitor::query()
+                ->whereKey((int) $data['ugovor_investitor_id'])
+                ->where('project_id', $project->id)
+                ->first();
+        }
+        if (! $ugovor) {
+            $ugovor = $project->ugovorInvestitora()
+                ->orderByDesc('created_at')
+                ->orderByDesc('id')
+                ->first();
+        }
+
+        if (! $ugovor) {
+            return $data;
+        }
+
+        $prometa = $ugovor->podrazumevaniDatumPrometa(
+            $data['datum_izdavanja'] ?? null,
+            $data['datum'] ?? null,
+        );
+        if ($prometa) {
+            $data['datum_prometa'] = $prometa;
+        }
 
         return $data;
     }
@@ -629,8 +671,8 @@ class SituacijaIzlaznaController extends Controller
         $validated = $request->validate([
             'invoice_type' => 'required|string|in:avans,privremena,konacna,racun',
             'datum_izdavanja' => 'nullable|date',
+            'datum_prometa' => 'nullable|date',
             'datum_naplate' => 'nullable|date',
-            'datum_valuta_placanja' => 'nullable|date',
             'naziv_situacije' => 'required|string',
             'bar' => 'nullable|string',
             'project_name' => 'nullable|string',
@@ -651,13 +693,23 @@ class SituacijaIzlaznaController extends Controller
 
         $totals = $this->invoiceTotalsFromItems($items, $validated);
 
+        $ugovor = $project->ugovorInvestitora()->orderByDesc('created_at')->orderByDesc('id')->first();
+        $dateFields = $this->invoiceDateFieldsFromUgovor(
+            $ugovor,
+            $validated['datum_izdavanja'] ?? null,
+            null,
+            $validated['datum_prometa'] ?? null,
+            $validated['datum_naplate'] ?? null,
+        );
+
         $invoice = [
             'project_id' => $project->id,
             'direction' => 'izlazna',
             'invoice_type' => $validated['invoice_type'],
             'datum_izdavanja' => $validated['datum_izdavanja'] ?? null,
-            'datum_naplate' => $validated['datum_naplate'] ?? null,
-            'datum_valuta_placanja' => $validated['datum_valuta_placanja'] ?? null,
+            'datum_naplate' => $dateFields['datum_naplate'],
+            'datum_prometa' => $dateFields['datum_prometa'],
+            'datum_valuta_placanja' => $dateFields['datum_valuta_placanja'],
             'naziv_situacije' => $validated['naziv_situacije'],
             'bar' => $validated['bar'] ?? null,
             'project_name' => $validated['project_name'] ?? $project->name,
@@ -732,13 +784,28 @@ class SituacijaIzlaznaController extends Controller
             'valuta' => $situacija->valuta,
         ]);
 
+        $ugovor = $situacija->ugovor_investitor_id
+            ? UgovorInvestitor::where('id', $situacija->ugovor_investitor_id)->where('project_id', $project->id)->first()
+            : $project->ugovorInvestitora()->orderByDesc('created_at')->orderByDesc('id')->first();
+
+        $datumIzd = $situacija->datum_izdavanja?->format('Y-m-d') ?? $situacija->datum?->format('Y-m-d');
+        $dateFields = $this->invoiceDateFieldsFromUgovor(
+            $ugovor,
+            $datumIzd,
+            $situacija->datum?->format('Y-m-d'),
+            $situacija->datum_prometa?->format('Y-m-d'),
+            $situacija->datum_naplate?->format('Y-m-d'),
+        );
+
         $invoice = [
             'project_id' => $project->id,
             'situacija_id' => $situacija->id,
             'direction' => 'izlazna',
             'invoice_type' => $situacija->tip,
-            'datum_izdavanja' => $situacija->datum_izdavanja?->format('Y-m-d') ?? $situacija->datum?->format('Y-m-d'),
-            'datum_naplate' => $situacija->datum_naplate?->format('Y-m-d'),
+            'datum_izdavanja' => $datumIzd,
+            'datum_naplate' => $dateFields['datum_naplate'],
+            'datum_prometa' => $dateFields['datum_prometa'],
+            'datum_valuta_placanja' => $dateFields['datum_valuta_placanja'],
             'naziv_situacije' => $situacija->naziv,
             'bar' => $situacija->bar,
             'project_name' => $project->name,
@@ -797,6 +864,26 @@ class SituacijaIzlaznaController extends Controller
         return $this->normalizeInvoiceItems(
             \App\Support\SituacijaObracunHelper::invoiceLineItems($obr, $tip, false)
         );
+    }
+
+    /**
+     * @return array{datum_prometa: ?string, datum_valuta_placanja: ?string, datum_naplate: ?string}
+     */
+    private function invoiceDateFieldsFromUgovor(
+        ?UgovorInvestitor $ugovor,
+        ?string $datumIzdavanja,
+        ?string $datumSituacije,
+        ?string $datumPrometaInput,
+        ?string $datumNaplate,
+    ): array {
+        $datumPrometa = $datumPrometaInput
+            ?: $ugovor?->podrazumevaniDatumPrometa($datumIzdavanja, $datumSituacije);
+
+        return [
+            'datum_prometa' => $datumPrometa,
+            'datum_valuta_placanja' => $ugovor?->datumValuteOdPrometa($datumPrometa),
+            'datum_naplate' => $datumNaplate,
+        ];
     }
 
     /**

@@ -59,6 +59,27 @@ class TenderController extends Controller
         'Koordinator projekta',
     ];
 
+    /** Tenderska dokumentacija i izlazne ponude (matrica komunikacije + pregled tendera). */
+    private const TENDER_DOCS_AND_OFFER_ROLES = [
+        'admin',
+        'superadmin',
+        'Direktor',
+        'Izvrsni direktor',
+        'Tehnicki direktor',
+        'Operativni',
+        'Rukovodilac službe tehnicke pripreme',
+        'Rukovodilac sluzbe tehnicke pripreme',
+        'Referent tehnicke pripreme',
+        'Rukovodilac službe nabavke',
+        'Rukovodilac sluzbe nabavke',
+        'Koordinator projekta',
+        'Rukovodilac nabavke',
+        'Menadžer službe nabavke',
+        'Pravnik',
+        'Rukovodilac pravne službe',
+        'Rukovodilac pravne sluzbe',
+    ];
+
     /** @return list<string> */
     private function rolesIncludingTechnicalDirector(array $roles): array
     {
@@ -160,10 +181,33 @@ class TenderController extends Controller
     private function canManageTender(Tender $tender): bool
     {
         $u = auth()->user();
-        if (!$u) return false;
-        if ($u->hasAnyRole(['admin', 'superadmin'])) return true;
+        if (! $u) {
+            return false;
+        }
+        if ($u->hasAnyRole(['admin', 'superadmin'])) {
+            return true;
+        }
 
-        return (int) ($tender->created_by ?? 0) === (int) $u->id;
+        if ((int) ($tender->created_by ?? 0) === (int) $u->id) {
+            return true;
+        }
+
+        if ($u->hasAnyRole(['Pravnik', 'Rukovodilac pravne službe', 'Rukovodilac pravne sluzbe'])
+            && $this->canViewTender($tender)) {
+            return true;
+        }
+
+        return false;
+    }
+
+    private function canManageTenderDocsAndOffers(?User $u, Tender $tender): bool
+    {
+        if (! $u) {
+            return false;
+        }
+
+        return $u->hasAnyRole($this->rolesIncludingTechnicalDirector(self::TENDER_DOCS_AND_OFFER_ROLES))
+            && $this->canViewTender($tender);
     }
 
     private function canEditTender(Tender $tender): bool
@@ -281,7 +325,10 @@ class TenderController extends Controller
 
     public function uploadTenderskaPonuda($tenderId)
     {
-        $tender = Tender::with('ponuda')->find($tenderId);
+        $tender = Tender::with('ponuda')->findOrFail($tenderId);
+        if (! $this->canManageTenderDocsAndOffers(auth()->user(), $tender)) {
+            abort(403, 'Nemate dozvolu za izlazne ponude na ovom tenderu.');
+        }
 
         return view('tenders.formaPonuda', compact('tender'));
     }
@@ -305,6 +352,9 @@ class TenderController extends Controller
         ]);
 
         $tender = Tender::findOrFail($request->tender_id);
+        if (! $this->canManageTenderDocsAndOffers(auth()->user(), $tender)) {
+            abort(403, 'Nemate dozvolu za upload izlazne ponude na ovom tenderu.');
+        }
 
         // Verzija ponude
         $lastVersion = TenderPonuda::where('tender_id', $tender->id)->max('verzija_br') ?? 0;
@@ -723,7 +773,9 @@ class TenderController extends Controller
                 'last_modified' => isset($file->lastModified) ? \Carbon\Carbon::createFromTimestamp($file->lastModified) : null,
             ])->values()->toArray() ?? [];
 
-        return view('tenders.folder', compact('tender', 'currentPath', 'folders', 'documents'));
+        $canManageDocs = $this->canManageTenderDocsAndOffers(auth()->user(), $tender);
+
+        return view('tenders.folder', compact('tender', 'currentPath', 'folders', 'documents', 'canManageDocs'));
     }
 
 

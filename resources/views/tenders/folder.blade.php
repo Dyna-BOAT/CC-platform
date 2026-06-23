@@ -9,12 +9,14 @@
         <!-- <h5 class="fw-bold">Tender: {{ $tender->name }}</h5> -->
 
         <div class="col-md-12 row">
+            @if($canManageDocs ?? true)
             <button class="col-md-6 btn btn-sm bg-warning btn-outline-dark" data-bs-toggle="modal" data-bs-target="#createFolderModal">
                 <small>Novi folder <span style="box-shadow: 0 0 2px rgba(0,0,0,0.8);">📁</span></small>
             </button>
             <button class="col-md-6 btn btn-sm bg-warning btn-outline-dark" data-bs-toggle="modal" data-bs-target="#uploadFileModal">
                 <small>Otpremi dokument <span style="box-shadow: 0 0 2px rgba(0,0,0,0.8);">📄</span></small>
             </button>
+            @endif
         </div>
     </div>
 

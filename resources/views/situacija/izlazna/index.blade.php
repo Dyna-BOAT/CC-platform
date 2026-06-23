@@ -182,8 +182,9 @@
                 </div>
 
                 <div class="col-md-2">
-                    <label class="form-label mb-1"><small>Datum naplate</small></label>
-                    <input type="date" name="datum_naplate" class="form-control">
+                    <label class="form-label mb-1"><small>Datum prometa</small></label>
+                    <input type="date" name="datum_prometa" id="izlaznaDatumPrometa" class="form-control">
+                    <div class="form-text text-muted" id="izlaznaValutaPlacanjaHint"></div>
                 </div>
 
                 <div class="col-md-2">
@@ -296,7 +297,7 @@
                 <th>Broj projekta</th>
                 <th>Investitor</th>
                 <th>% Radova</th>
-                <th>Datum naplate</th>
+                <th>Datum prometa</th>
                 <th>Valuta</th>
                 <th>Vrednost (bruto)</th>
                 <th>Kategorija</th>
@@ -339,7 +340,7 @@
                 <td>{{ $s->broj_projekta ?? ($project->zavodni_broj ?? '-') }}</td>
                 <td>{{ $s->investitor?->naziv ?? 'N/A' }}</td>
                 <td>{{ $s->procenat_izvedenih_radova ? $s->procenat_izvedenih_radova . '%' : 'N/A' }}</td>
-                <td>{{ $s->datum_naplate?->format('d.m.Y') ?? 'N/A' }}</td>
+                <td>{{ $s->datum_prometa?->format('d.m.Y') ?? 'N/A' }}</td>
                 <td>{{ $valutaSituacije }}</td>
                 <td>
                     @php
@@ -381,7 +382,7 @@
                         data-bar="{{ e($s->bar ?? '') }}"
                         data-datum="{{ $s->datum?->format('Y-m-d') ?? '' }}"
                         data-datum-izdavanja="{{ $s->datum_izdavanja?->format('Y-m-d') ?? '' }}"
-                        data-datum-naplate="{{ $s->datum_naplate?->format('Y-m-d') ?? '' }}"
+                        data-datum-prometa="{{ $s->datum_prometa?->format('Y-m-d') ?? '' }}"
                         data-valuta="{{ $valutaSituacije }}"
                         data-procenat="{{ $s->procenat_izvedenih_radova ?? '' }}"
                         data-vrednost="{{ $s->vrednost !== null ? (float) $s->vrednost : '' }}"
@@ -419,6 +420,9 @@
                         data-bar="{{ $s->bar ?? '' }}"
                         data-broj="{{ $s->broj_projekta ?? $project->zavodni_broj ?? '' }}"
                         data-projectname="{{ htmlspecialchars($project->name, ENT_QUOTES) }}"
+                        data-datum-izdavanja="{{ $s->datum_izdavanja?->format('Y-m-d') ?? '' }}"
+                        data-datum-prometa="{{ $s->datum_prometa?->format('Y-m-d') ?? '' }}"
+                        data-ugovor-investitor-id="{{ $s->ugovor_investitor_id ?? '' }}"
                         data-vrednost="{{ $s->vrednost ?? 0 }}"
                     >
                         Modal
@@ -496,8 +500,9 @@
                         <input type="date" name="datum_izdavanja" id="edit_izlazna_datum_izdavanja" class="form-control">
                     </div>
                     <div class="col-md-4">
-                        <label class="form-label mb-1"><small>Datum naplate</small></label>
-                        <input type="date" name="datum_naplate" id="edit_izlazna_datum_naplate" class="form-control">
+                        <label class="form-label mb-1"><small>Datum prometa</small></label>
+                        <input type="date" name="datum_prometa" id="edit_izlazna_datum_prometa" class="form-control">
+                        <div class="form-text text-muted" id="editIzlaznaValutaPlacanjaHint"></div>
                     </div>
                     <div class="col-md-4">
                         <label class="form-label mb-1"><small>Valuta (sa ugovora)</small></label>
@@ -571,13 +576,9 @@
                         </div>
 
                         <div class="col-md-3">
-                            <label class="form-label"><small>Datum naplate</small></label>
-                            <input type="date" id="invoice_datum_naplate" name="datum_naplate" class="form-control">
-                        </div>
-
-                        <div class="col-md-3">
-                            <label class="form-label"><small>Datum valuta plaćanja</small></label>
-                            <input type="date" id="invoice_datum_valuta" name="datum_valuta_placanja" class="form-control">
+                            <label class="form-label"><small>Datum prometa</small></label>
+                            <input type="date" id="invoice_datum_prometa" name="datum_prometa" class="form-control">
+                            <div class="form-text text-muted" id="invoiceValutaPlacanjaHint"></div>
                         </div>
 
                         <div class="col-md-6">
@@ -699,7 +700,20 @@ document.addEventListener('DOMContentLoaded', function () {
             setEditField('edit_izlazna_bar', btn.getAttribute('data-bar'));
             setEditField('edit_izlazna_datum', btn.getAttribute('data-datum'));
             setEditField('edit_izlazna_datum_izdavanja', btn.getAttribute('data-datum-izdavanja'));
-            setEditField('edit_izlazna_datum_naplate', btn.getAttribute('data-datum-naplate'));
+            const prometaSaved = btn.getAttribute('data-datum-prometa');
+            const prometaEl = document.getElementById('edit_izlazna_datum_prometa');
+            if (prometaEl) {
+                delete prometaEl.dataset.userEdited;
+                prometaEl.value = prometaSaved || podrazumevaniPrometa(
+                    btn.getAttribute('data-datum-izdavanja') || '',
+                    btn.getAttribute('data-datum') || ''
+                );
+            }
+            updateValutaPlacanjaHint(
+                document.getElementById('editIzlaznaValutaPlacanjaHint'),
+                prometaEl?.value || '',
+                btn.getAttribute('data-ugovor-investitor-id')
+            );
             setEditField('edit_izlazna_valuta', btn.getAttribute('data-valuta') || '{{ $ugovor?->valutaKod() ?? 'RSD' }}');
             const editValutaPrikaz = document.getElementById('edit_izlazna_valuta_prikaz');
             if (editValutaPrikaz) {
@@ -773,6 +787,103 @@ document.addEventListener('DOMContentLoaded', function () {
     let vrednostRucnoEdit = false;
     let vrednostProgramski = false;
     let lastObracunPreview = null;
+
+    function danaOdPrometaZaUgovor(ugovorId) {
+        const id = String(ugovorId || defaultUgovorId || '');
+        const kpi = ugovoriKpi[id];
+        const d = kpi?.dana_od_datuma_prometa;
+        if (d === null || d === undefined || d === '') return null;
+        const n = parseInt(d, 10);
+        return Number.isFinite(n) ? n : null;
+    }
+
+    function addDaysToIso(isoDate, days) {
+        if (!isoDate || days == null || !Number.isFinite(days)) return isoDate || '';
+        const d = new Date(isoDate + 'T12:00:00');
+        d.setDate(d.getDate() + days);
+        return d.toISOString().slice(0, 10);
+    }
+
+    function podrazumevaniPrometa(isoIzd, isoSituacije) {
+        return isoSituacije || isoIzd || '';
+    }
+
+    function formatDatumHint(iso) {
+        if (!iso) return '';
+        const p = iso.split('-');
+        if (p.length !== 3) return iso;
+        return p[2] + '.' + p[1] + '.' + p[0];
+    }
+
+    function updateValutaPlacanjaHint(hintEl, prometaIso, ugovorId) {
+        if (!hintEl) return;
+        const dana = danaOdPrometaZaUgovor(ugovorId);
+        if (!prometaIso) {
+            hintEl.textContent = dana != null ? ('Rok plaćanja: ' + dana + ' dana od datuma prometa') : '';
+            return;
+        }
+        if (dana == null) {
+            hintEl.textContent = '';
+            return;
+        }
+        const valuta = addDaysToIso(prometaIso, dana);
+        hintEl.textContent = 'Valuta plaćanja (prema ugovoru): ' + formatDatumHint(valuta) + ' (' + dana + ' dana od prometa)';
+    }
+
+    function syncCreateDatumPrometa() {
+        const prometaEl = document.getElementById('izlaznaDatumPrometa');
+        if (!prometaEl || prometaEl.dataset.userEdited === '1') return;
+        const izd = document.querySelector('input[name="datum_izdavanja"]')?.value || '';
+        const sit = document.querySelector('input[name="datum"]')?.value || '';
+        prometaEl.value = podrazumevaniPrometa(izd, sit);
+        updateValutaPlacanjaHint(
+            document.getElementById('izlaznaValutaPlacanjaHint'),
+            prometaEl.value,
+            izlaznaUgovorEl?.value
+        );
+    }
+
+    function syncEditDatumPrometa() {
+        const prometaEl = document.getElementById('edit_izlazna_datum_prometa');
+        if (!prometaEl || prometaEl.dataset.userEdited === '1') return;
+        const izd = document.getElementById('edit_izlazna_datum_izdavanja')?.value || '';
+        const sit = document.getElementById('edit_izlazna_datum')?.value || '';
+        prometaEl.value = podrazumevaniPrometa(izd, sit);
+        updateValutaPlacanjaHint(
+            document.getElementById('editIzlaznaValutaPlacanjaHint'),
+            prometaEl.value,
+            document.getElementById('edit_ugovor_investitor_id')?.value
+        );
+    }
+
+    function syncInvoiceDatumPrometa(ugovorId, forcePrometa) {
+        const prometaEl = document.getElementById('invoice_datum_prometa');
+        if (!prometaEl) return;
+        if (forcePrometa) {
+            prometaEl.value = forcePrometa;
+        } else if (prometaEl.dataset.userEdited !== '1') {
+            const izd = document.getElementById('invoice_datum_izdavanja')?.value || '';
+            prometaEl.value = izd;
+        }
+        updateValutaPlacanjaHint(
+            document.getElementById('invoiceValutaPlacanjaHint'),
+            prometaEl.value,
+            ugovorId
+        );
+    }
+
+    ['izlaznaDatumPrometa', 'edit_izlazna_datum_prometa', 'invoice_datum_prometa'].forEach(function (id) {
+        const el = document.getElementById(id);
+        el?.addEventListener('input', function () { this.dataset.userEdited = '1'; });
+    });
+
+    document.querySelector('input[name="datum"]')?.addEventListener('change', syncCreateDatumPrometa);
+    document.querySelector('input[name="datum_izdavanja"]')?.addEventListener('change', syncCreateDatumPrometa);
+    document.getElementById('edit_izlazna_datum')?.addEventListener('change', syncEditDatumPrometa);
+    document.getElementById('edit_izlazna_datum_izdavanja')?.addEventListener('change', syncEditDatumPrometa);
+    document.getElementById('invoice_datum_izdavanja')?.addEventListener('change', function () {
+        syncInvoiceDatumPrometa(document.querySelector('.generate-invoice-btn.active-ugovor')?.getAttribute('data-ugovor-investitor-id'));
+    });
 
     function isStranaValuta(valuta) {
         const v = String(valuta || 'RSD').toUpperCase();
@@ -974,6 +1085,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     izlaznaUgovorEl?.addEventListener('change', function () {
         updateKpiFromUgovor();
+        syncCreateDatumPrometa();
         scheduleObracunPreview();
     });
     izlaznaTipEl?.addEventListener('change', function () {
@@ -1188,7 +1300,10 @@ document.addEventListener('DOMContentLoaded', function () {
             fillField('select[name="tip"]', d.tip);
             fillField('input[name="datum_izdavanja"]', d.datum_izdavanja);
             fillField('input[name="datum"]', d.datum);
-            fillField('input[name="datum_naplate"]', d.datum_naplate);
+            fillField('input[name="datum_prometa"]', d.datum_prometa || d.datum_naplate);
+            const prometaEl = document.getElementById('izlaznaDatumPrometa');
+            if (prometaEl) delete prometaEl.dataset.userEdited;
+            syncCreateDatumPrometa();
             updateKpiFromUgovor();
             const iznos = d.vrednost ?? d.duguje ?? d.potrazuje ?? d.vrednost_ukupno;
             setVrednost(iznos);
@@ -1346,6 +1461,20 @@ document.addEventListener('DOMContentLoaded', function () {
             }
 
             const type = typeSelect?.value || 'privremena';
+
+            const izdEl = document.getElementById('invoice_datum_izdavanja');
+            if (izdEl) {
+                izdEl.value = this.dataset.datumIzdavanja || this.dataset.datum || izdEl.value;
+            }
+            document.querySelectorAll('.generate-invoice-btn').forEach(function (b) { b.classList.remove('active-ugovor'); });
+            this.classList.add('active-ugovor');
+            const prometaEl = document.getElementById('invoice_datum_prometa');
+            if (prometaEl) delete prometaEl.dataset.userEdited;
+            syncInvoiceDatumPrometa(
+                this.dataset.ugovorInvestitorId || defaultUgovorId,
+                this.dataset.datumPrometa || null
+            );
+
             if (type === 'privremena') {
                 // Build full sequence: contract value, deductions for previous privremena, optional advances,
                 // preostalo, 10% holdback, final payable
@@ -1440,6 +1569,8 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         updateTotals();
     });
+
+    syncCreateDatumPrometa();
 
 });
 </script>

@@ -183,6 +183,37 @@ class UgovorInvestitor extends Model
         return in_array($upper, ['RSD', 'EUR', 'USD'], true) ? $upper : null;
     }
 
+    /** Podrazumevani datum prometa (obično = datum izdavanja). */
+    public function podrazumevaniDatumPrometa(?string $datumIzdavanja, ?string $datumSituacije = null): ?string
+    {
+        $base = $datumSituacije ?: $datumIzdavanja;
+        if (! $base) {
+            return null;
+        }
+
+        try {
+            return \Carbon\Carbon::parse($base)->toDateString();
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /** Datum valute plaćanja = datum prometa + rok iz ugovora (dana od datuma prometa). */
+    public function datumValuteOdPrometa(?string $datumPrometa): ?string
+    {
+        if ($datumPrometa === null || $datumPrometa === '' || $this->dana_od_datuma_prometa === null) {
+            return null;
+        }
+
+        try {
+            return \Carbon\Carbon::parse($datumPrometa)
+                ->addDays((int) $this->dana_od_datuma_prometa)
+                ->toDateString();
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
     // Kasnije garantni rok kao posebnu tabelu
     // public function garantniRokovi()
     // {

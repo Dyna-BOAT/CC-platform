@@ -19,6 +19,7 @@ class SituacijaIzlazna extends Model
         'bar',
         'datum',
         'datum_izdavanja',
+        'datum_prometa',
         'datum_naplate',
         'valuta',
         'procenat_izvedenih_radova',
@@ -38,6 +39,7 @@ class SituacijaIzlazna extends Model
     protected $casts = [
         'datum' => 'date',
         'datum_izdavanja' => 'date',
+        'datum_prometa' => 'date',
         'datum_naplate' => 'date',
         'procenat_izvedenih_radova' => 'decimal:2',
         'vrednost' => 'decimal:2',
