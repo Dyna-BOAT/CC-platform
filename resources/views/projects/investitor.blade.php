@@ -59,11 +59,12 @@
                     </div>
                     <div class="mb-2">
                         <label>Valuta</label>
+                        @php $valutaVrednost = old('ugovor.valuta', $ugovor?->valuta ?? ''); @endphp
                         <select name="ugovor[valuta]" class="form-control" required>
-                            <option value="" disabled {{ ($ugovor?->valuta ?? '') === '' ? 'selected' : '' }}>-- Izaberi --</option>
-                            <option value="RSD" {{ ($ugovor?->valuta ?? '') == 'RSD' ? 'selected' : '' }}>RSD</option>
-                            <option value="EUR" {{ ($ugovor?->valuta ?? '') == 'EUR' ? 'selected' : '' }}>EUR</option>
-                            <option value="USD" {{ ($ugovor?->valuta ?? '') == 'USD' ? 'selected' : '' }}>USD</option>
+                            <option value="" disabled {{ $valutaVrednost === '' ? 'selected' : '' }}>-- Izaberi --</option>
+                            <option value="RSD" {{ $valutaVrednost === 'RSD' ? 'selected' : '' }}>RSD</option>
+                            <option value="EUR" {{ $valutaVrednost === 'EUR' ? 'selected' : '' }}>EUR</option>
+                            <option value="USD" {{ $valutaVrednost === 'USD' ? 'selected' : '' }}>USD</option>
                         </select>
                     </div>
                     <div class="mb-2">
@@ -82,7 +83,7 @@
                         <label>Avans (%)</label>
                         @php
                             $avansPredlozi = [5, 10, 15, 20, 25, 30, 45, 75];
-                            $avansVrednost = old('ugovor.avans', $ugovor->avans ?? '');
+                            $avansVrednost = old('ugovor.avans', $ugovor?->avans ?? '');
                         @endphp
                         <input type="number"
                                name="ugovor[avans]"
@@ -100,6 +101,52 @@
                             @endforeach
                         </datalist>
                         <div class="form-text">Izaberite predlog iz liste ili unesite procenat ručno (0–100).</div>
+                    </div>
+                    <div class="mb-2">
+                        <label>Depozit (%)</label>
+                        @php
+                            $depozitPredlozi = [5, 10, 15, 20, 25, 30];
+                            $depozitVrednost = old('ugovor.depozit', $ugovor?->depozit ?? '');
+                        @endphp
+                        <input type="number"
+                               name="ugovor[depozit]"
+                               id="ugovor_depozit"
+                               class="form-control"
+                               list="depozit-predlozi"
+                               min="0"
+                               max="100"
+                               step="1"
+                               placeholder="npr. 10"
+                               value="{{ $depozitVrednost !== null && $depozitVrednost !== '' ? $depozitVrednost : '' }}">
+                        <datalist id="depozit-predlozi">
+                            @foreach($depozitPredlozi as $proc)
+                                <option value="{{ $proc }}">{{ $proc }}%</option>
+                            @endforeach
+                        </datalist>
+                        <div class="form-text">Procenat depozita — predlog ili ručni unos (0–100).</div>
+                    </div>
+                    <div class="mb-2">
+                        <label>Rok plaćanja (dana od datuma prometa)</label>
+                        @php
+                            $danaPredlozi = [7, 15, 30, 45, 60, 90];
+                            $danaVrednost = old('ugovor.dana_od_datuma_prometa', $ugovor?->dana_od_datuma_prometa ?? '');
+                        @endphp
+                        <input type="number"
+                               name="ugovor[dana_od_datuma_prometa]"
+                               id="ugovor_dana_od_datuma_prometa"
+                               class="form-control"
+                               list="dana-prometa-predlozi"
+                               min="0"
+                               max="999"
+                               step="1"
+                               placeholder="npr. 30"
+                               value="{{ $danaVrednost !== null && $danaVrednost !== '' ? $danaVrednost : '' }}">
+                        <datalist id="dana-prometa-predlozi">
+                            @foreach($danaPredlozi as $dana)
+                                <option value="{{ $dana }}">{{ $dana }} dana</option>
+                            @endforeach
+                        </datalist>
+                        <div class="form-text">Broj dana od datuma prometa do roka plaćanja — predlog ili ručni unos.</div>
                     </div>
                     <div class="mb-2">
                         <label>Početak</label>

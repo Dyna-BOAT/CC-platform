@@ -76,9 +76,15 @@ class UgovorInvestitorController extends Controller
         }
         
         $avansRaw = $request->input('ugovor.avans');
-        $avans = $avansRaw === null || $avansRaw === ''
+        $avans = self::parseProcenatInput($avansRaw);
+
+        $depozitRaw = $request->input('ugovor.depozit');
+        $depozit = self::parseProcenatInput($depozitRaw);
+
+        $danaPrometaRaw = $request->input('ugovor.dana_od_datuma_prometa');
+        $danaOdDatumaPrometa = $danaPrometaRaw === null || $danaPrometaRaw === ''
             ? null
-            : (int) round(max(0, min(100, (float) str_replace(',', '.', (string) $avansRaw))));
+            : (int) max(0, min(999, round((float) str_replace(',', '.', (string) $danaPrometaRaw))));
 
         $ugovor->fill([
             'poslovni_partner_id' => $request->input('ugovor.poslovni_partner_id'),
@@ -86,6 +92,8 @@ class UgovorInvestitorController extends Controller
             'predmet_ugovora'     => $request->input('ugovor.predmet_ugovora'),
             'uslovi_placanja'     => $request->input('ugovor.uslovi_placanja'),
             'avans'               => $avans,
+            'depozit'             => $depozit,
+            'dana_od_datuma_prometa' => $danaOdDatumaPrometa,
             'valuta'              => $request->input('ugovor.valuta'),
             'pocetak'             => $request->input('ugovor.pocetak'),
             'kraj'                => $request->input('ugovor.kraj'),
@@ -209,5 +217,14 @@ class UgovorInvestitorController extends Controller
         }
 
         return redirect()->back()->with('success', 'Anex ugovor uspešno sačuvan.');
+    }
+
+    private static function parseProcenatInput(mixed $raw): ?int
+    {
+        if ($raw === null || $raw === '') {
+            return null;
+        }
+
+        return (int) round(max(0, min(100, (float) str_replace(',', '.', (string) $raw))));
     }
 }

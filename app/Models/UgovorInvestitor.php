@@ -36,6 +36,8 @@ class UgovorInvestitor extends Model
         'valuta',
         'valuta_placanja',
         'avans',
+        'depozit',
+        'dana_od_datuma_prometa',
         'ugovor_dokument_google_file_id',
         'bznr',
         'otpad',

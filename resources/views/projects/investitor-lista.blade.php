@@ -58,6 +58,15 @@
                         <div class="row">
                             <div class="col-md-6">
                                 <p class="mb-1"><strong>Vrednost ugovora:</strong> {{ number_format($ugovor->vrednost_ugovora ?? 0, 2, ',', '.') }} {{ $ugovor->valuta }}</p>
+                                @if($ugovor->avans !== null)
+                                    <p class="mb-1"><strong>Avans:</strong> {{ $ugovor->avans }}%</p>
+                                @endif
+                                @if($ugovor->depozit !== null)
+                                    <p class="mb-1"><strong>Depozit:</strong> {{ $ugovor->depozit }}%</p>
+                                @endif
+                                @if($ugovor->dana_od_datuma_prometa !== null)
+                                    <p class="mb-1"><strong>Rok plaćanja:</strong> {{ $ugovor->dana_od_datuma_prometa }} dana od datuma prometa</p>
+                                @endif
                                 <p class="mb-1"><strong>Period:</strong> 
                                     {{ $ugovor->pocetak?->format('d.m.Y') ?? 'N/A' }} - 
                                     {{ $ugovor->kraj?->format('d.m.Y') ?? 'N/A' }}
