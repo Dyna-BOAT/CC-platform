@@ -2,14 +2,11 @@
     use App\Support\SituacijaObracunHelper;
 
     $rekapitulacijaRedovi = old('rows')
-        ? collect(old('rows'))->map(fn ($r) => (object) [
-            'naziv' => $r['naziv'] ?? '',
-            'procenat' => $r['procenat'] ?? null,
-        ])
+        ? collect(old('rows'))->map(fn ($r) => (object) ['naziv' => $r['naziv'] ?? ''])
         : ($project->rekapitulacijaRedovi ?? collect());
 
     if ($rekapitulacijaRedovi->isEmpty()) {
-        $rekapitulacijaRedovi = collect([['naziv' => '', 'procenat' => '']]);
+        $rekapitulacijaRedovi = collect([['naziv' => '']]);
     }
 
     $brutoPreview = 0.0;
@@ -27,7 +24,7 @@
                 <h6 class="mb-0">Redovi rekapitulacije (discipline) — po projektu</h6>
                 <div class="small text-muted">
                     Ovi redovi se upisuju u Excel sheet <code>rekapitulacija</code> (kolone A, B, F).
-                    Iznos u koloni F = bruto tekuće privremene situacije × procenat reda.
+                    Iznos u koloni F se ravnomerno deli na sve redove (zbir = bruto tekuće privremene situacije).
                 </div>
             </div>
             @if($brutoPreview > 0)
@@ -53,7 +50,6 @@
                         <tr>
                             <th style="width: 3rem;">#</th>
                             <th>Naziv discipline / stavke</th>
-                            <th style="width: 8rem;">Procenat (%)</th>
                             <th style="width: 9rem;" class="text-end">Iznos (pregled)</th>
                             <th style="width: 3rem;"></th>
                         </tr>
@@ -62,7 +58,6 @@
                         @foreach($rekapitulacijaRedovi as $index => $red)
                         @php
                             $naziv = is_object($red) ? ($red->naziv ?? '') : ($red['naziv'] ?? '');
-                            $proc = is_object($red) ? ($red->procenat ?? '') : ($red['procenat'] ?? '');
                         @endphp
                         <tr class="rekapitulacija-red-row">
                             <td class="text-muted rekapitulacija-rimski">{{ $index + 1 }}</td>
@@ -73,16 +68,6 @@
                                        value="{{ $naziv }}"
                                        placeholder="npr. ARHITEKTONSKI RADOVI">
                             </td>
-                            <td>
-                                <input type="number"
-                                       name="rows[{{ $index }}][procenat]"
-                                       class="form-control form-control-sm text-end rekapitulacija-procenat"
-                                       min="0"
-                                       max="100"
-                                       step="0.01"
-                                       value="{{ $proc !== null && $proc !== '' ? $proc : '' }}"
-                                       placeholder="npr. 25">
-                            </td>
                             <td class="text-end small text-muted rekapitulacija-iznos-preview">—</td>
                             <td class="text-center">
                                 <button type="button" class="btn btn-outline-danger btn-sm py-0 px-1 rekapitulacija-remove" title="Ukloni red">&times;</button>
@@ -92,8 +77,7 @@
                     </tbody>
                     <tfoot>
                         <tr class="table-light">
-                            <td colspan="2" class="text-end fw-semibold">Ukupno procenata:</td>
-                            <td class="text-end fw-semibold" id="rekapitulacija-procenat-sum">0</td>
+                            <td colspan="2" class="text-end fw-semibold">Ukupno (pregled):</td>
                             <td class="text-end fw-semibold" id="rekapitulacija-iznos-sum">—</td>
                             <td></td>
                         </tr>
@@ -117,9 +101,8 @@
                 @endif
             </div>
             <div class="form-text mt-2">
-                Ako unesete procenat za sve redove, zbir mora biti 100%.
-                Ako procenat ostavite prazan, preostali procenat se ravnomerno deli na te redove.
-                Bez sačuvanih redova Excel koristi grupe radova sa ugovora (ravnomerna podela).
+                Unesite samo nazive redova. Iznos po redu u Excel-u = bruto privremene ÷ broj redova (poslednji red dobija korekciju za zaokruživanje).
+                Bez sačuvanih redova Excel koristi grupe radova sa ugovora.
             </div>
         </form>
     </div>
@@ -148,10 +131,8 @@
         list.querySelectorAll('.rekapitulacija-red-row').forEach(function (row, i) {
             const rimCell = row.querySelector('.rekapitulacija-rimski');
             if (rimCell) rimCell.textContent = rimski[i] || String(i + 1);
-            row.querySelectorAll('input').forEach(function (input) {
-                if (input.name.includes('[naziv]')) input.name = 'rows[' + i + '][naziv]';
-                if (input.name.includes('[procenat]')) input.name = 'rows[' + i + '][procenat]';
-            });
+            const nazivInput = row.querySelector('.rekapitulacija-naziv');
+            if (nazivInput) nazivInput.name = 'rows[' + i + '][naziv]';
         });
         rowIndex = list.querySelectorAll('.rekapitulacija-red-row').length;
         updateSums();
@@ -159,67 +140,39 @@
 
     function updateSums() {
         const rows = list.querySelectorAll('.rekapitulacija-red-row');
-        let sumProc = 0;
-        let hasEmpty = false;
+        const count = rows.length;
+        if (count === 0 || brutoPreview <= 0) {
+            rows.forEach(function (row) {
+                const previewCell = row.querySelector('.rekapitulacija-iznos-preview');
+                if (previewCell) previewCell.textContent = '—';
+            });
+            const iznosSumEl = document.getElementById('rekapitulacija-iznos-sum');
+            if (iznosSumEl) iznosSumEl.textContent = '—';
+            return;
+        }
+
+        const poRedu = brutoPreview / count;
         let sumIznos = 0;
 
-        rows.forEach(function (row) {
-            const procInput = row.querySelector('.rekapitulacija-procenat');
-            const previewCell = row.querySelector('.rekapitulacija-iznos-preview');
-            const raw = (procInput?.value || '').trim();
-            let proc = raw === '' ? null : parseFloat(raw.replace(',', '.'));
-            if (proc !== null && isFinite(proc)) {
-                sumProc += proc;
-            } else {
-                hasEmpty = true;
-            }
-        });
-
-        const remaining = Math.max(0, 100 - sumProc);
-        const emptyCount = Array.from(rows).filter(function (row) {
-            const raw = (row.querySelector('.rekapitulacija-procenat')?.value || '').trim();
-            return raw === '';
-        }).length;
-        const defaultProc = emptyCount > 0 ? remaining / emptyCount : 0;
-
         rows.forEach(function (row, idx) {
-            const procInput = row.querySelector('.rekapitulacija-procenat');
             const previewCell = row.querySelector('.rekapitulacija-iznos-preview');
-            const raw = (procInput?.value || '').trim();
-            let proc = raw === '' ? defaultProc : parseFloat(raw.replace(',', '.'));
-            if (!isFinite(proc)) proc = 0;
-            const iznos = brutoPreview > 0 ? (idx === rows.length - 1
-                ? brutoPreview - sumIznos
-                : brutoPreview * proc / 100) : null;
-            if (iznos !== null && idx < rows.length - 1) sumIznos += iznos;
-            if (previewCell) {
-                previewCell.textContent = iznos !== null ? formatIznos(iznos) : '—';
-            }
+            const iznos = idx === count - 1 ? brutoPreview - sumIznos : poRedu;
+            if (idx < count - 1) sumIznos += iznos;
+            if (previewCell) previewCell.textContent = formatIznos(iznos);
         });
 
-        const sumEl = document.getElementById('rekapitulacija-procenat-sum');
         const iznosSumEl = document.getElementById('rekapitulacija-iznos-sum');
-        if (sumEl) {
-            sumEl.textContent = hasEmpty && emptyCount > 0
-                ? sumProc.toFixed(2).replace('.', ',') + ' + ravnomerno'
-                : sumProc.toFixed(2).replace('.', ',');
-            sumEl.classList.toggle('text-danger', !hasEmpty && Math.abs(sumProc - 100) > 0.05);
-        }
-        if (iznosSumEl) {
-            iznosSumEl.textContent = brutoPreview > 0 ? formatIznos(brutoPreview) : '—';
-        }
+        if (iznosSumEl) iznosSumEl.textContent = formatIznos(brutoPreview);
     }
 
     function bindRow(row) {
-        row.querySelectorAll('input').forEach(function (input) {
-            input.addEventListener('input', updateSums);
-        });
         const removeBtn = row.querySelector('.rekapitulacija-remove');
         if (removeBtn) {
             removeBtn.addEventListener('click', function () {
                 const rows = list.querySelectorAll('.rekapitulacija-red-row');
                 if (rows.length <= 1) {
-                    row.querySelectorAll('input').forEach(function (el) { el.value = ''; });
+                    const nazivInput = row.querySelector('.rekapitulacija-naziv');
+                    if (nazivInput) nazivInput.value = '';
                     updateSums();
                     return;
                 }
@@ -236,11 +189,11 @@
             const template = list.querySelector('.rekapitulacija-red-row');
             if (!template) return;
             const clone = template.cloneNode(true);
-            clone.querySelectorAll('input').forEach(function (el) {
-                el.value = '';
-                if (el.name.includes('[naziv]')) el.name = 'rows[' + rowIndex + '][naziv]';
-                if (el.name.includes('[procenat]')) el.name = 'rows[' + rowIndex + '][procenat]';
-            });
+            const nazivInput = clone.querySelector('.rekapitulacija-naziv');
+            if (nazivInput) {
+                nazivInput.value = '';
+                nazivInput.name = 'rows[' + rowIndex + '][naziv]';
+            }
             const preview = clone.querySelector('.rekapitulacija-iznos-preview');
             if (preview) preview.textContent = '—';
             list.appendChild(clone);

@@ -400,13 +400,13 @@
 
                     <ul class="mb-0 ps-3">
 
-                        <li>Svaki red: <strong>naziv discipline</strong> + <strong>procenat</strong> učešća u brutu tekuće privremene situacije.</li>
+                        <li>Svaki red: samo <strong>naziv discipline</strong> — iznos se automatski ravnomerno deli.</li>
 
-                        <li>Iznos reda u Excel-u = bruto tekuće privremene × procenat ÷ 100 (zbir redova = bruto privremene).</li>
+                        <li>Zbir iznosa redova u Excel-u = bruto tekuće privremene (F31).</li>
 
-                        <li><strong>Sačuvaj redove</strong> — obavezno pre exporta ako želite prilagođenu podelu (ne automatsku iz ugovora).</li>
+                        <li><strong>Sačuvaj redove</strong> — obavezno pre exporta ako želite prilagođene nazive (ne automatske iz ugovora).</li>
 
-                        <li><strong>Uvezi iz ugovora</strong> — brzi start iz grupa radova na ugovoru investitora (ravnomerna podela %).</li>
+                        <li><strong>Uvezi iz ugovora</strong> — brzi start: nazivi grupa radova sa ugovora investitora.</li>
 
                         <li>Ako nema sačuvanih redova, Excel koristi grupe radova sa ugovora kao rezervu.</li>
 

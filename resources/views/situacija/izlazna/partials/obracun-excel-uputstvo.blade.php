@@ -20,21 +20,16 @@
                 <p class="mb-1 text-muted">Forma se nalazi iznad dugmeta <em>Preuzmi Excel</em>, u istoj kartici. Podešava se <strong>jednom po projektu</strong> i važi za svaki naredni Excel export.</p>
                 <ul class="mb-2">
                     <li><strong>Naziv discipline</strong> — tekst u koloni B na sheet-u <code>rekapitulacija</code> (npr. ARHITEKTONSKI RADOVI, ELEKTROINSTALATERSKI RADOVI).</li>
-                    <li><strong>Procenat (%)</strong> — udeo reda u brutu tekuće privremene situacije. Iznos u koloni F = F31 × procenat ÷ 100.</li>
                     <li><strong># (rimski broj)</strong> — automatski I, II, III… — upisuje se u kolonu A pri exportu.</li>
+                    <li><strong>Iznos (kolona F)</strong> — bruto tekuće privremene ravnomerno podeljen na broj redova; poslednji red dobija korekciju za zaokruživanje.</li>
                     <li><strong>Sačuvaj redove</strong> — čuva konfiguraciju u bazi za taj projekat. Bez čuvanja Excel koristi grupe radova sa ugovora.</li>
-                    <li><strong>Uvezi iz ugovora</strong> — popunjava redove nazivima grupa radova sa ugovora investitora i ravnomernim procentom (zbir 100%).</li>
+                    <li><strong>Uvezi iz ugovora</strong> — popunjava redove nazivima grupa radova sa ugovora investitora.</li>
                     <li><strong>Dodaj / ukloni red</strong> — proizvoljan broj stavki; redosled u tabeli = redosled u Excel-u.</li>
-                    <li><strong>Pregled iznosa</strong> — kolona desno pokazuje procenjeni iznos po redu na osnovu bruta poslednje privremene situacije (informativno).</li>
+                    <li><strong>Pregled iznosa</strong> — kolona desno pokazuje informativni iznos po redu na osnovu bruta poslednje privremene situacije.</li>
                 </ul>
-                <p class="mb-2 text-muted">
-                    <strong>Pravila za procenat:</strong> ako su svi procenti popunjeni, zbir mora biti 100%.
-                    Ako neki redovi nemaju procenat, preostali deo (do 100%) se ravnomerno deli na te redove.
-                    Poslednji red u Excel-u dobija korekciju za zaokruživanje da zbir kolone F bude tačno F31.
-                </p>
 
                 <ul class="mb-2">
-                    <li><strong>Discipline (redovi A–F)</strong> — sačuvani redovi projekta; iznos F = bruto tekuće privremene × procenat reda.</li>
+                    <li><strong>Discipline (redovi A–F)</strong> — sačuvani redovi projekta; zbir kolone F = bruto tekuće privremene (F31).</li>
                     <li><strong>F23</strong> — kumulativ izvedenih radova do poslednje privremene (ukupno fakturisano bruto).</li>
                     <li><strong>F27</strong> — odbitak prethodne privremene (kumulativ N−1).</li>
                     <li><strong>F31</strong> = F23 − F27 — <strong>bruto tekuće privremene situacije</strong>.</li>

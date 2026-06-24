@@ -196,7 +196,6 @@ class SituacijaIzlaznaController extends Controller
         $validated = $request->validate([
             'rows' => 'nullable|array',
             'rows.*.naziv' => 'nullable|string|max:500',
-            'rows.*.procenat' => 'nullable|numeric|min:0|max:100',
         ]);
 
         $rows = array_values(array_filter(
@@ -204,30 +203,14 @@ class SituacijaIzlaznaController extends Controller
             fn (array $row): bool => trim((string) ($row['naziv'] ?? '')) !== '',
         ));
 
-        $withProcenat = array_filter(
-            $rows,
-            fn (array $row): bool => isset($row['procenat']) && $row['procenat'] !== '' && $row['procenat'] !== null,
-        );
-        if ($withProcenat !== []) {
-            $sum = array_sum(array_map(fn (array $row) => (float) $row['procenat'], $withProcenat));
-            if (abs($sum - 100) > 0.05) {
-                return back()
-                    ->withInput()
-                    ->withErrors(['rekapitulacija' => 'Zbir procenata mora biti 100% (trenutno: ' . number_format($sum, 2, ',', '.') . '%).']);
-            }
-        }
-
         DB::transaction(function () use ($project, $rows): void {
             $project->rekapitulacijaRedovi()->delete();
             foreach ($rows as $index => $row) {
-                $procenat = isset($row['procenat']) && $row['procenat'] !== '' && $row['procenat'] !== null
-                    ? round((float) $row['procenat'], 2)
-                    : null;
                 \App\Models\ProjectRekapitulacijaRed::create([
                     'project_id' => $project->id,
                     'sort_order' => $index,
                     'naziv' => trim((string) $row['naziv']),
-                    'procenat' => $procenat,
+                    'procenat' => null,
                 ]);
             }
         });
@@ -247,12 +230,10 @@ class SituacijaIzlaznaController extends Controller
             return back()->with('error', 'Ugovor nema unete grupe radova.');
         }
 
-        $proc = $grupe->count() > 0 ? round(100 / $grupe->count(), 2) : 0;
         $rows = [];
         foreach ($grupe->values() as $g) {
             $rows[] = [
                 'naziv' => (string) ($g->naziv ?? $g->sifra ?? 'Grupa'),
-                'procenat' => $proc,
             ];
         }
 
@@ -263,7 +244,7 @@ class SituacijaIzlaznaController extends Controller
                     'project_id' => $project->id,
                     'sort_order' => $index,
                     'naziv' => $row['naziv'],
-                    'procenat' => $row['procenat'],
+                    'procenat' => null,
                 ]);
             }
         });

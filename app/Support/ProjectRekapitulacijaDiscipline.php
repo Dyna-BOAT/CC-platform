@@ -10,7 +10,7 @@ class ProjectRekapitulacijaDiscipline
 {
     /**
      * @param  Collection<int, \App\Models\Kategorije\GrupaRadova>|null  $grupeFallback
-     * @return list<array{rimski: string, naziv: string, iznos_eur: float, procenat: ?float}>
+     * @return list<array{rimski: string, naziv: string, iznos_eur: float}>
      */
     public static function resolve(Project $project, float $ukupnoEur, ?Collection $grupeFallback = null): array
     {
@@ -32,46 +32,31 @@ class ProjectRekapitulacijaDiscipline
 
     /**
      * @param  Collection<int, ProjectRekapitulacijaRed>  $reds
-     * @return list<array{rimski: string, naziv: string, iznos_eur: float, procenat: ?float}>
+     * @return list<array{rimski: string, naziv: string, iznos_eur: float}>
      */
     private static function fromSavedRows(Collection $reds, float $ukupnoEur): array
     {
         $rows = $reds->values();
         $count = $rows->count();
-        $explicitSum = 0.0;
-        $withoutProc = 0;
-
-        foreach ($rows as $red) {
-            $p = $red->procenat !== null ? (float) $red->procenat : null;
-            if ($p !== null && $p > 0) {
-                $explicitSum += $p;
-            } else {
-                $withoutProc++;
-            }
+        if ($count === 0) {
+            return [];
         }
 
-        $remaining = max(0.0, 100.0 - $explicitSum);
-        $defaultProc = $withoutProc > 0 ? round($remaining / $withoutProc, 4) : 0.0;
-
+        $poRedu = round($ukupnoEur / $count, 4);
         $result = [];
         $sumIznos = 0.0;
 
         foreach ($rows as $index => $red) {
-            $proc = $red->procenat !== null && (float) $red->procenat > 0
-                ? (float) $red->procenat
-                : $defaultProc;
-
             $isLast = $index === $count - 1;
             $iznos = $isLast
                 ? round($ukupnoEur - $sumIznos, 4)
-                : round($ukupnoEur * $proc / 100, 4);
+                : $poRedu;
             $sumIznos += $iznos;
 
             $result[] = [
                 'rimski' => RomanNumeral::fromInt($index + 1),
                 'naziv' => trim((string) $red->naziv),
                 'iznos_eur' => $iznos,
-                'procenat' => round($proc, 2),
             ];
         }
 
@@ -80,7 +65,7 @@ class ProjectRekapitulacijaDiscipline
 
     /**
      * @param  Collection<int, \App\Models\Kategorije\GrupaRadova>|null  $grupe
-     * @return list<array{rimski: string, naziv: string, iznos_eur: float, procenat: ?float}>
+     * @return list<array{rimski: string, naziv: string, iznos_eur: float}>
      */
     private static function fromGrupeRadova(?Collection $grupe, float $ukupnoEur): array
     {
@@ -89,13 +74,11 @@ class ProjectRekapitulacijaDiscipline
                 'rimski' => 'I',
                 'naziv' => 'UKUPNO RADOVI',
                 'iznos_eur' => round($ukupnoEur, 4),
-                'procenat' => 100.0,
             ]];
         }
 
         $count = $grupe->count();
         $poGrupi = round($ukupnoEur / $count, 4);
-        $procPoGrupi = round(100 / $count, 2);
         $rows = [];
         $sum = 0.0;
         $i = 0;
@@ -108,7 +91,6 @@ class ProjectRekapitulacijaDiscipline
                 'rimski' => RomanNumeral::fromInt($i),
                 'naziv' => (string) ($grupa->naziv ?? $grupa->sifra ?? 'Grupa'),
                 'iznos_eur' => $iznos,
-                'procenat' => $procPoGrupi,
             ];
         }
 
