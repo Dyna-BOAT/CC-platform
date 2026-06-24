@@ -2,8 +2,10 @@
 
 namespace App\Services\Finance;
 
+use App\Models\Project;
 use App\Models\SituacijaIzlazna;
 use App\Models\UgovorInvestitor;
+use App\Support\ProjectRekapitulacijaDiscipline;
 use App\Support\RomanNumeral;
 use Illuminate\Support\Collection;
 
@@ -21,12 +23,12 @@ class StructuraSituacijaObracunService
      * @param  array{kurs_eur_rsd?: float, avans_uplacen_rsd?: float|null, avans_kurs?: float|null}  $options
      * @return array<string, mixed>
      */
-    public function build(UgovorInvestitor $ugovor, Collection $situacije, array $options = []): array
+    public function build(Project $project, UgovorInvestitor $ugovor, Collection $situacije, array $options = []): array
     {
         $kurs = max(0.0001, (float) ($options['kurs_eur_rsd'] ?? config('situacija-obracun.default_kurs_eur_rsd', 117.0)));
         $avansProc = max(0.0, min(100.0, (float) ($ugovor->avans ?? 0)));
-        $retencijaProc = $this->izlaznaObracun->retencijaProcenat($ugovor);
-        $imaRetenciju = (bool) $ugovor->garancija_dobro_izvrsenje_posla;
+        $depozitProc = $this->izlaznaObracun->depozitProcenat($ugovor);
+        $imaDepozit = $this->izlaznaObracun->imaZadrzavanjeDepozita($ugovor);
         $ugovoreno = $this->izlaznaObracun->ugovorenaVrednost($ugovor);
         $valuta = $ugovor->valutaKod();
 
@@ -66,7 +68,7 @@ class StructuraSituacijaObracunService
             $prethodnaEur = $kumulativEur;
             $kumulativEur = round($kumulativEur + $brutoEur, 4);
 
-            $chain = $this->chainForBruto($brutoEur, $avansProc, $imaRetenciju ? $retencijaProc : 0.0, $kurs);
+            $chain = $this->chainForBruto($brutoEur, $avansProc, $imaDepozit ? $depozitProc : 0.0, $kurs);
 
             $privremeneRows[] = [
                 'redni_broj' => $n,
@@ -106,7 +108,11 @@ class StructuraSituacijaObracunService
             ? $ugovor->grupeRadova
             : $ugovor->grupeRadova()->orderBy('grupa_radova.sifra')->get();
 
-        $discipline = $this->distributeDiscipline($grupe, $lastPrivremena['bruto_eur'] ?? 0.0);
+        $discipline = ProjectRekapitulacijaDiscipline::resolve(
+            $project,
+            $lastPrivremena['bruto_eur'] ?? 0.0,
+            $grupe,
+        );
 
         $konacnaRow = null;
         if ($konacna) {
@@ -126,8 +132,10 @@ class StructuraSituacijaObracunService
             'valuta' => $valuta,
             'kurs_eur_rsd' => $kurs,
             'avans_procenat' => $avansProc,
-            'retencija_procenat' => $retencijaProc,
-            'ima_retenciju' => $imaRetenciju,
+            'depozit_procenat' => $depozitProc,
+            'retencija_procenat' => $depozitProc,
+            'ima_depozit' => $imaDepozit,
+            'ima_retenciju' => $imaDepozit,
             'avans' => [
                 'uplacen_rsd' => $avansUplacenRsd,
                 'uplacen_eur' => $avansUplacenEur,
@@ -219,35 +227,5 @@ class StructuraSituacijaObracunService
         $d = $s->datum_izdavanja ?? $s->datum ?? $s->created_at;
 
         return $tipOrder . '-' . ($d ? $d->format('Y-m-d') : '0000-00-00') . '-' . str_pad((string) $s->id, 8, '0', STR_PAD_LEFT);
-    }
-
-    /**
-     * @param  \Illuminate\Support\Collection<int, \App\Models\Kategorije\GrupaRadova>  $grupe
-     * @return list<array{rimski: string, naziv: string, iznos_eur: float}>
-     */
-    private function distributeDiscipline($grupe, float $ukupnoEur): array
-    {
-        if ($grupe->isEmpty() || $ukupnoEur <= 0) {
-            return [['rimski' => 'I', 'naziv' => 'UKUPNO RADOVI', 'iznos_eur' => round($ukupnoEur, 4)]];
-        }
-
-        $count = $grupe->count();
-        $poGrupi = round($ukupnoEur / $count, 4);
-        $rows = [];
-        $i = 0;
-        $sum = 0.0;
-
-        foreach ($grupe as $grupa) {
-            $i++;
-            $iznos = $i === $count ? round($ukupnoEur - $sum, 4) : $poGrupi;
-            $sum += $iznos;
-            $rows[] = [
-                'rimski' => RomanNumeral::fromInt($i),
-                'naziv' => (string) ($grupa->naziv ?? $grupa->sifra ?? 'Grupa'),
-                'iznos_eur' => $iznos,
-            ];
-        }
-
-        return $rows;
     }
 }

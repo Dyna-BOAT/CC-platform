@@ -274,8 +274,17 @@ class SituacijaFakturaDocxExporter
         ];
         if ($tip === 'avans') {
             $rows[] = [$isUlazna ? 'Zadržavanje pri isplati avansa' : 'Retencija pri naplati avansa', SituacijaObracunHelper::pocetnaRetencijaNaAvansu($obr), false, true];
+        } elseif ($tip === 'privremena') {
+            $odbitakAvans = (float) ($obr['odbitak_avans_iznos'] ?? 0);
+            if (abs($odbitakAvans) > 0.0001) {
+                $rows[] = ['Odbija se uplaćen avans', -$odbitakAvans, false, true];
+            }
+            $depozit = (float) ($obr['depozit_iznos'] ?? $retencija);
+            if (abs($depozit) > 0.0001) {
+                $rows[] = ['Zadržava se depozit', -$depozit, false, true];
+            }
         } elseif ($tip === 'konacna' && abs($oslobodjena) > 0.0001) {
-            $rows[] = ['Oslobođena retencija (sa avansa)', $oslobodjena, false, true];
+            $rows[] = ['Oslobođen depozit (sa privremenih situacija)', $oslobodjena, false, true];
         }
         $rows[] = [$placanjeLabel, $zaPlacanje, true, true];
 

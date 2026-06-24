@@ -157,6 +157,11 @@ class SituacijaIzlaznaController extends Controller
             );
         }
 
+        $project->load('rekapitulacijaRedovi');
+        $ugovorGrupeRadova = $ugovor
+            ? $ugovor->grupeRadova()->orderBy('grupa_radova.sifra')->get(['grupa_radova.id', 'grupa_radova.sifra', 'grupa_radova.naziv'])
+            : collect();
+
         return view('situacija.izlazna.index', compact(
             'project',
             'situacije',
@@ -178,7 +183,92 @@ class SituacijaIzlaznaController extends Controller
             'ugovoriKpi',
             'ugovorValutaIzvor',
             'avansExcelDefaults',
+            'ugovorGrupeRadova',
         ));
+    }
+
+    public function saveRekapitulacijaRedovi(Project $project, Request $request)
+    {
+        if ($request->boolean('from_ugovor')) {
+            return $this->prefillRekapitulacijaFromUgovor($project, $request);
+        }
+
+        $validated = $request->validate([
+            'rows' => 'nullable|array',
+            'rows.*.naziv' => 'nullable|string|max:500',
+            'rows.*.procenat' => 'nullable|numeric|min:0|max:100',
+        ]);
+
+        $rows = array_values(array_filter(
+            $validated['rows'] ?? [],
+            fn (array $row): bool => trim((string) ($row['naziv'] ?? '')) !== '',
+        ));
+
+        $withProcenat = array_filter(
+            $rows,
+            fn (array $row): bool => isset($row['procenat']) && $row['procenat'] !== '' && $row['procenat'] !== null,
+        );
+        if ($withProcenat !== []) {
+            $sum = array_sum(array_map(fn (array $row) => (float) $row['procenat'], $withProcenat));
+            if (abs($sum - 100) > 0.05) {
+                return back()
+                    ->withInput()
+                    ->withErrors(['rekapitulacija' => 'Zbir procenata mora biti 100% (trenutno: ' . number_format($sum, 2, ',', '.') . '%).']);
+            }
+        }
+
+        DB::transaction(function () use ($project, $rows): void {
+            $project->rekapitulacijaRedovi()->delete();
+            foreach ($rows as $index => $row) {
+                $procenat = isset($row['procenat']) && $row['procenat'] !== '' && $row['procenat'] !== null
+                    ? round((float) $row['procenat'], 2)
+                    : null;
+                \App\Models\ProjectRekapitulacijaRed::create([
+                    'project_id' => $project->id,
+                    'sort_order' => $index,
+                    'naziv' => trim((string) $row['naziv']),
+                    'procenat' => $procenat,
+                ]);
+            }
+        });
+
+        return back()->with('success', 'Redovi rekapitulacije za projekat su sačuvani.');
+    }
+
+    private function prefillRekapitulacijaFromUgovor(Project $project, Request $request)
+    {
+        $ugovor = $this->resolveUgovorInvestitor($project, $request);
+        if (! $ugovor) {
+            return back()->with('error', 'Nema ugovora investitora — nije moguće uvesti grupe radova.');
+        }
+
+        $grupe = $ugovor->grupeRadova()->orderBy('grupa_radova.sifra')->get();
+        if ($grupe->isEmpty()) {
+            return back()->with('error', 'Ugovor nema unete grupe radova.');
+        }
+
+        $proc = $grupe->count() > 0 ? round(100 / $grupe->count(), 2) : 0;
+        $rows = [];
+        foreach ($grupe->values() as $g) {
+            $rows[] = [
+                'naziv' => (string) ($g->naziv ?? $g->sifra ?? 'Grupa'),
+                'procenat' => $proc,
+            ];
+        }
+
+        DB::transaction(function () use ($project, $rows): void {
+            $project->rekapitulacijaRedovi()->delete();
+            foreach ($rows as $index => $row) {
+                \App\Models\ProjectRekapitulacijaRed::create([
+                    'project_id' => $project->id,
+                    'sort_order' => $index,
+                    'naziv' => $row['naziv'],
+                    'procenat' => $row['procenat'],
+                ]);
+            }
+        });
+
+        return back()->with('success', 'Redovi rekapitulacije su uvezeni iz grupa radova na ugovoru.');
     }
 
     /**

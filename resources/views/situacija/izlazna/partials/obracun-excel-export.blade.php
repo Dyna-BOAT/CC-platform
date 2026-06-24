@@ -16,6 +16,13 @@
 
         @include('situacija.izlazna.partials.obracun-excel-uputstvo')
 
+        @include('situacija.izlazna.partials.rekapitulacija-redovi-form', [
+            'project' => $project,
+            'ugovor' => $ugovor ?? null,
+            'obracunSaldo' => $obracunSaldo ?? null,
+            'ugovorGrupeRadova' => $ugovorGrupeRadova ?? collect(),
+        ])
+
         <form action="{{ route('situacija-izlazna.export-obracun-excel', $project) }}" method="POST" class="row g-2 align-items-end mt-2">
             @csrf
             @if($ugovor ?? null)

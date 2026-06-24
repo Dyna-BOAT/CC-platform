@@ -8,51 +8,126 @@
         <div id="obracunExcelUputstvoBody" class="accordion-collapse collapse" data-bs-parent="#obracunExcelUputstvoAccordion">
             <div class="accordion-body small">
                 <p class="mb-2">
-                    Za svaki projekat generiše se <strong>jedan workbook</strong> sa sheet-om
+                    Za svaki projekat generiše se <strong>jedan workbook</strong> (.xlsx) sa sheet-om
                     <code>rekapitulacija</code> i <strong>po jednim sheet-om po situaciji</strong>
-                    (naziv sheet-a = naziv situacije iz Collision-a).
+                    (naziv sheet-a = naziv situacije iz Collision-a). Logika je ista kao u tabeli obračuna na ovoj stranici.
                 </p>
 
                 <h6 class="fw-semibold mt-3">1. Sheet <code>rekapitulacija</code></h6>
-                <ul class="mb-2">
-                    <li><strong>Discipline</strong> — grupe radova sa ugovora investitora; iznos tekuće situacije ravnomerno po grupama (F kolona, EUR).</li>
-                    <li><strong>F23</strong> — kumulativ izvedenih radova do poslednje privremene situacije.</li>
-                    <li><strong>F27</strong> — odbitak prethodne privremene (kumulativ N−1).</li>
-                    <li><strong>F31</strong> = F23 − F27 — bruto tekuće privremene situacije.</li>
-                    <li><strong>F35</strong> = F31 × avans% — odbitak uplaćenog avansa.</li>
-                    <li><strong>F39</strong> = F31 − F35 — posle avansa.</li>
-                    <li><strong>F43</strong> = F31 × retencija% — zadržavanje (garancija dobro izvršenje).</li>
-                    <li><strong>F45</strong> = F39 − F43 — za uplatu u EUR.</li>
-                    <li><strong>F51</strong> = F45 × kurs — za uplatu u RSD.</li>
-                </ul>
+                <p class="mb-1 text-muted">Redovi discipline (A = rimski broj, B = naziv, F = iznos) definišu se u formi <strong>Redovi rekapitulacije</strong> na ovoj stranici — po projektu. Ako nisu sačuvani, koriste se grupe radova sa ugovora (ravnomerno).</p>
 
-                <h6 class="fw-semibold">2. Praćenje avansa (kolone I–N)</h6>
+                <h6 class="fw-semibold mt-2 mb-1">Forma „Redovi rekapitulacije”</h6>
+                <p class="mb-1 text-muted">Forma se nalazi iznad dugmeta <em>Preuzmi Excel</em>, u istoj kartici. Podešava se <strong>jednom po projektu</strong> i važi za svaki naredni Excel export.</p>
                 <ul class="mb-2">
-                    <li><strong>Uplaćen avans</strong> — RSD i EUR (kurs pri uplati avansa).</li>
-                    <li><strong>Kolone po situacijama</strong> — I, II, III … za svaku privremenu: opravđen avans (= F35 te situacije).</li>
-                    <li><strong>Ostatak avansa</strong> = uplaćeno − suma opravđenog po situacijama.</li>
+                    <li><strong>Naziv discipline</strong> — tekst u koloni B na sheet-u <code>rekapitulacija</code> (npr. ARHITEKTONSKI RADOVI, ELEKTROINSTALATERSKI RADOVI).</li>
+                    <li><strong>Procenat (%)</strong> — udeo reda u brutu tekuće privremene situacije. Iznos u koloni F = F31 × procenat ÷ 100.</li>
+                    <li><strong># (rimski broj)</strong> — automatski I, II, III… — upisuje se u kolonu A pri exportu.</li>
+                    <li><strong>Sačuvaj redove</strong> — čuva konfiguraciju u bazi za taj projekat. Bez čuvanja Excel koristi grupe radova sa ugovora.</li>
+                    <li><strong>Uvezi iz ugovora</strong> — popunjava redove nazivima grupa radova sa ugovora investitora i ravnomernim procentom (zbir 100%).</li>
+                    <li><strong>Dodaj / ukloni red</strong> — proizvoljan broj stavki; redosled u tabeli = redosled u Excel-u.</li>
+                    <li><strong>Pregled iznosa</strong> — kolona desno pokazuje procenjeni iznos po redu na osnovu bruta poslednje privremene situacije (informativno).</li>
                 </ul>
-
-                <h6 class="fw-semibold">3. Sheet po situaciji</h6>
-                <p class="mb-2">
-                    Za svaku evidentiranu situaciju (avans, privremene, konačna) kreira se poseban sheet.
-                    Privremena situacija ima redove 1–7 kao na fakturi investitoru (kumulativ, odbitak prethodne, avans, retencija, za uplatu u RSD).
+                <p class="mb-2 text-muted">
+                    <strong>Pravila za procenat:</strong> ako su svi procenti popunjeni, zbir mora biti 100%.
+                    Ako neki redovi nemaju procenat, preostali deo (do 100%) se ravnomerno deli na te redove.
+                    Poslednji red u Excel-u dobija korekciju za zaokruživanje da zbir kolone F bude tačno F31.
                 </p>
+
+                <ul class="mb-2">
+                    <li><strong>Discipline (redovi A–F)</strong> — sačuvani redovi projekta; iznos F = bruto tekuće privremene × procenat reda.</li>
+                    <li><strong>F23</strong> — kumulativ izvedenih radova do poslednje privremene (ukupno fakturisano bruto).</li>
+                    <li><strong>F27</strong> — odbitak prethodne privremene (kumulativ N−1).</li>
+                    <li><strong>F31</strong> = F23 − F27 — <strong>bruto tekuće privremene situacije</strong>.</li>
+                    <li><strong>F35</strong> = F31 × avans% — odbitak uplaćenog avansa (avans % sa ugovora).</li>
+                    <li><strong>F39</strong> = F31 − F35 — iznos posle odbitka avansa.</li>
+                    <li><strong>F43</strong> = F31 × depozit% — zadržava se depozit (polje <em>Depozit %</em> na ugovoru; rezervno retencija dobro izvršenje).</li>
+                    <li><strong>F45</strong> = F39 − F43 — <strong>za uplatu u EUR</strong> (valuta ugovora).</li>
+                    <li><strong>F49 / D49</strong> — kurs NBS (unos pri exportu ili sa avansne situacije).</li>
+                    <li><strong>F51</strong> = F45 × kurs — <strong>za uplatu u RSD</strong>.</li>
+                </ul>
+
+                <h6 class="fw-semibold">2. Praćenje avansa (kolone I–N na rekapitulaciji)</h6>
+                <ul class="mb-2">
+                    <li><strong>Uplaćen avans</strong> — RSD i EUR; kurs pri uplati avansa (iz avansne situacije ili ručni unos pri exportu).</li>
+                    <li><strong>Kolone I, II, III …</strong> — po svakoj privremenoj situaciji: opravđen avans (= F35 te situacije, u RSD preko kursa).</li>
+                    <li><strong>Ostatak avansa</strong> = uplaćeno − suma opravđenog po situacijama.</li>
+                    <li>Polje <em>Uplaćen avans (RSD)</em> u formi iznad automatski se puni iz avansne situacije (bruto × kurs NBS); ručno samo za ispravku.</li>
+                </ul>
+
+                <h6 class="fw-semibold">3. Sheet po privremenoj situaciji (redovi 1–7)</h6>
+                <p class="mb-1">Svaki sheet odgovara jednoj situaciji iz Collision-a. Privremena situacija:</p>
+                <ol class="mb-2 ps-3">
+                    <li>Ukupna vrednost izvedenih radova (kumulativ u RSD)</li>
+                    <li>Odbija se vrednost prethodne privremene situacije</li>
+                    <li>Ukupno po tekućoj privremenoj (= red 1 − red 2)</li>
+                    <li>Odbija se uplaćen avans (avans % sa ugovora)</li>
+                    <li>Preostalo posle avansa</li>
+                    <li>Zadržava se depozit % (garancija dobro izvršenje)</li>
+                    <li><strong>Ukupno za uplatu po situaciji</strong> (u RSD)</li>
+                </ol>
+                <p class="mb-2 text-muted">Sheet <em>Avans</em>: bruto u valuti ugovora, kurs NBS, bruto u RSD. Sheet <em>Konačna</em>: preostali bruto + oslobođen depozit.</p>
 
                 <h6 class="fw-semibold">4. Izvor podataka u Collision-u</h6>
+                <div class="table-responsive mb-2">
+                    <table class="table table-sm table-bordered mb-0 bg-white">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Podatak</th>
+                                <th>Izvor</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>Bruto po situaciji</td>
+                                <td><code>situacija_izlazna.vrednost</code> / <code>obracun_json.bruto</code></td>
+                            </tr>
+                            <tr>
+                                <td>Avans %</td>
+                                <td>Ugovor investitora → <em>Avans (%)</em></td>
+                            </tr>
+                            <tr>
+                                <td>Depozit %</td>
+                                <td>Ugovor investitora → <em>Depozit (%)</em>; aktivno ako je označena garancija dobro izvršenje ili depozit</td>
+                            </tr>
+                            <tr>
+                                <td>Kurs EUR→RSD</td>
+                                <td>Avansna situacija (unos pri čuvanju) ili polje pri Excel exportu</td>
+                            </tr>
+                            <tr>
+                                <td>Redovi discipline (rekapitulacija)</td>
+                                <td>Forma <em>Redovi rekapitulacije</em> na stranici izlaznih situacija (po projektu)</td>
+                            </tr>
+                            <tr>
+                                <td>Grupe radova (rezervno)</td>
+                                <td>Ugovor investitora — ako nema sačuvanih redova</td>
+                            </tr>
+                            <tr>
+                                <td>Redosled situacija</td>
+                                <td>Tip (avans → privremena → konačna), zatim datum izdavanja, zatim ID</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <h6 class="fw-semibold">5. Preuzimanje i Google Drive</h6>
                 <ul class="mb-2">
-                    <li>Bruto po situaciji — polje <code>vrednost</code> / <code>obracun_json.bruto</code>.</li>
-                    <li>Avans % i retencija % — ugovor investitora.</li>
-                    <li><strong>Kurs EUR→RSD</strong> — pri avansu: unos u formi situacije (NBS na datum profakture); pri privremenoj: unos pri Excel exportu.</li>
-                    <li>Redosled situacija — datum izdavanja, zatim ID.</li>
+                    <li><strong>Preuzmi Excel</strong> — generiše fajl u pregledaču (bez upisa na Drive).</li>
+                    <li><strong>Ažuriraj na Drive-u</strong> — prepisuje workbook na putanji iz <code>config/situacija-obracun.php</code>
+                        (podrazumevano <code>4.0 Finansije/Obračun situacija.xlsx</code> u folderu projekta).</li>
+                    <li>Pri svakoj sinhronizaciji workbook se gradi <strong>iznova iz baze</strong> — nije ručna izmena ćelija u Excel-u izvor istine.</li>
+                    <li>Projekat mora imati Google Drive autorizaciju za sinhronizaciju.</li>
                 </ul>
 
-                <h6 class="fw-semibold">5. Drive</h6>
-                <p class="mb-0">
-                    Dugme <strong>Ažuriraj na Drive-u</strong> prepisuje fajl na putanji iz konfiguracije
-                    (<code>config/situacija-obracun.php</code>). Pri svakoj sinhronizaciji workbook se gradi iznova iz baze —
-                    stari sheet-ovi situacija ostaju u fajlu samo ako se ponovo generišu s istim nazivom.
+                <h6 class="fw-semibold">6. Usklađenost sa fakturom</h6>
+                <p class="mb-2">
+                    Isti procenati (avans, depozit) i bruto iz situacije koriste se i pri generisanju izlazne fakture (DOCX).
+                    Ako se iznosi ne poklapaju, proverite ugovor investitora i <strong>ponovo sačuvajte</strong> situaciju da se osveži <code>obracun_json</code>.
                 </p>
+
+                <div class="p-2 border border-info rounded bg-info-subtle mb-0">
+                    <strong>Savet:</strong> pre prvog exporta podesite <strong>redove rekapitulacije</strong> (ili uvezite iz ugovora), unesite avansnu situaciju sa kursom NBS, zatim privremene sa ispravnim brutom.
+                    Pri svakoj novoj privremenoj proverite kurs u formi za Excel i uporedite F51 (RSD) sa očekivanim iznosom fakture.
+                </div>
             </div>
         </div>
     </div>

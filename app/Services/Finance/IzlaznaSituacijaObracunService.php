@@ -25,15 +25,40 @@ class IzlaznaSituacijaObracunService
         return round($base + $anexi, 2);
     }
 
-    public function retencijaProcenat(UgovorInvestitor $ugovor): float
+    /** Da li se na privremenim situacijama zadržava depozit (garancija dobro izvršenje). */
+    public function imaZadrzavanjeDepozita(UgovorInvestitor $ugovor): bool
     {
-        if (! (bool) $ugovor->garancija_dobro_izvrsenje_posla) {
+        if ((bool) $ugovor->garancija_dobro_izvrsenje_posla) {
+            return true;
+        }
+
+        return (bool) $ugovor->garancija_depozit
+            && $ugovor->depozit !== null
+            && (float) $ugovor->depozit > 0;
+    }
+
+    /**
+     * Procenat depozita za zadržavanje — primarno polje depozit (%) sa ugovora investitora.
+     */
+    public function depozitProcenat(UgovorInvestitor $ugovor): float
+    {
+        if (! $this->imaZadrzavanjeDepozita($ugovor)) {
             return 0.0;
+        }
+
+        if ($ugovor->depozit !== null && (float) $ugovor->depozit > 0) {
+            return round(min(100.0, max(0.0, (float) $ugovor->depozit)), 2);
         }
 
         $p = $ugovor->retencija_dobro_izvrsenje_procenat ?? null;
 
         return round($p !== null && (float) $p > 0 ? (float) $p : 10.0, 2);
+    }
+
+    /** @deprecated Koristiti depozitProcenat() — zadržano radi kompatibilnosti. */
+    public function retencijaProcenat(UgovorInvestitor $ugovor): float
+    {
+        return $this->depozitProcenat($ugovor);
     }
 
     public function avansProcenat(UgovorInvestitor $ugovor): float
@@ -74,7 +99,8 @@ class IzlaznaSituacijaObracunService
         $zatvorenAvans = 0.0;
         $ukupnoRetencija = 0.0;
         $sumBrutoRadova = 0.0;
-        $retencijaProc = $this->retencijaProcenat($ugovor);
+        $ukupnoZadrzaniDepozit = 0.0;
+        $depozitProc = $this->depozitProcenat($ugovor);
 
         foreach ($sorted as $s) {
             $obr = is_array($s->obracun_json) ? $s->obracun_json : [];
@@ -93,8 +119,8 @@ class IzlaznaSituacijaObracunService
                 $prethodniKumZaOpis,
                 $avansProc,
                 $avansIznos,
-                $retencijaProc,
-                (bool) $ugovor->garancija_dobro_izvrsenje_posla,
+                $depozitProc,
+                $this->imaZadrzavanjeDepozita($ugovor),
             );
             $columns[] = $col;
 
@@ -116,6 +142,7 @@ class IzlaznaSituacijaObracunService
                     $prethodniKumZaOpis,
                     (float) ($obr['kumulativni_procenat'] ?? $s->procenat_izvedenih_radova ?? 0)
                 );
+                $ukupnoZadrzaniDepozit += (float) ($obr['depozit_iznos'] ?? $obr['retencija'] ?? 0);
             }
         }
 
@@ -130,8 +157,12 @@ class IzlaznaSituacijaObracunService
             }
         }
 
+        if ($ukupnoZadrzaniDepozit > 0) {
+            $ukupnoRetencija = round($ukupnoZadrzaniDepozit, 2);
+        }
+
         $zatvorenAvans = $sumOpravdanAvans;
-        $iskoriscenoDoPrimopredaje = $sumZaNaplatu + $sumZadrzavanjeOstalo;
+        $iskoriscenoDoPrimopredaje = $sumZaNaplatu + $sumZadrzavanjeOstalo + $ukupnoZadrzaniDepozit;
         $limit90 = round($ugovoreno * self::LIMIT_PRE_PRIMOPREDAJA, 2);
 
         return [
@@ -139,7 +170,8 @@ class IzlaznaSituacijaObracunService
             'valuta' => $ugovor->valutaKod(),
             'avans_procenat' => $avansProc,
             'avans_iznos' => $avansIznos,
-            'retencija_procenat' => $this->retencijaProcenat($ugovor),
+            'depozit_procenat' => $depozitProc,
+            'retencija_procenat' => $depozitProc,
             'primopredaja' => $this->imaPrimopredaju($ugovor),
             'limit_90' => $limit90,
             'iskorisceno_do_primopredaje' => round($iskoriscenoDoPrimopredaje, 2),
@@ -147,6 +179,7 @@ class IzlaznaSituacijaObracunService
             'zatvoren_avans' => round($zatvorenAvans, 2),
             'preostali_avans' => round(max(0, $avansIznos - $zatvorenAvans), 2),
             'ukupno_retencija' => round($ukupnoRetencija, 2),
+            'ukupno_depozit' => round($ukupnoZadrzaniDepozit, 2),
             'ukupno_za_naplatu' => round($sumZaNaplatu, 2),
             'preostalo_za_fakturisanje' => round(max(0, $ugovoreno - $sumBrutoRadova), 2),
             'kumulativni_procenat' => $prethodniKumProc,
@@ -196,7 +229,8 @@ class IzlaznaSituacijaObracunService
         if ($tip === 'privremena' && ! $this->imaPrimopredaju($ugovor)) {
             $novaIskoriscenost = $saldo['iskorisceno_do_primopredaje']
                 + (float) $obracun['za_naplatu']
-                + (float) $obracun['retencija'];
+                + (float) ($obracun['retencija'] ?? 0)
+                + (float) ($obracun['odbitak_avans_iznos'] ?? 0);
             if ($novaIskoriscenost > $saldo['limit_90'] + 0.01) {
                 $errors[] = sprintf(
                     'Prekoračen limit od 90%% ugovorene vrednosti pre primopredaje (limit: %s, posle ove situacije: %s).',
@@ -307,11 +341,22 @@ class IzlaznaSituacijaObracunService
         }
 
         $zaNaplatu = $bruto;
+        $avansProc = (float) $saldo['avans_procenat'];
+        $depozitProc = $this->imaZadrzavanjeDepozita($ugovor) ? $this->depozitProcenat($ugovor) : 0.0;
+        $odbitakAvansIznos = round($bruto * $avansProc / 100, 2);
+        $depozitIznos = round($bruto * $depozitProc / 100, 2);
+        if ($odbitakAvansIznos > 0 || $depozitIznos > 0) {
+            $zaNaplatu = round(max(0, $bruto - $odbitakAvansIznos - $depozitIznos), 2);
+        }
+
         $obr = SituacijaObracunHelper::withOpravdanAvans([
             'tip' => 'privremena',
             'bruto' => $bruto,
             'bruto_izvor' => $brutoIzvor,
-            'retencija' => 0.0,
+            'odbitak_avans_iznos' => $odbitakAvansIznos,
+            'depozit_procenat' => $depozitProc,
+            'depozit_iznos' => $depozitIznos,
+            'retencija' => $depozitIznos,
             'za_naplatu' => $zaNaplatu,
             'oslobodjena_retencija' => 0.0,
         ], 0.0);
@@ -325,8 +370,8 @@ class IzlaznaSituacijaObracunService
             $prethodniKum,
             (float) $saldo['avans_procenat'],
             (float) $saldo['avans_iznos'],
-            $this->retencijaProcenat($ugovor),
-            (bool) $ugovor->garancija_dobro_izvrsenje_posla,
+            $this->depozitProcenat($ugovor),
+            $this->imaZadrzavanjeDepozita($ugovor),
         );
 
         return $obr;
@@ -446,6 +491,9 @@ class IzlaznaSituacijaObracunService
         $tekuciKum = isset($obr['kumulativni_procenat']) ? (float) $obr['kumulativni_procenat'] : null;
         $bruto = (float) ($obr['bruto'] ?? 0);
         $zaNaplatu = (float) ($obr['za_naplatu'] ?? 0);
+        $odbitakAvans = (float) ($obr['odbitak_avans_iznos'] ?? 0);
+        $depozitIznos = (float) ($obr['depozit_iznos'] ?? $obr['retencija'] ?? 0);
+        $depozitProc = (float) ($obr['depozit_procenat'] ?? $retencijaProc);
 
         if (($obr['bruto_izvor'] ?? '') === 'rucno') {
             $parts = [sprintf('Vrednost situacije (bruto) uneta ručno = %s.', $f($bruto))];
@@ -453,7 +501,13 @@ class IzlaznaSituacijaObracunService
                 $parts[] = sprintf('Informativni kumulativni %% izvedenih radova: %s%%.', $f($tekuciKum));
             }
             $parts[] = 'Opravđen avans evidentira se u koloni Avans.';
-            $parts[] = sprintf('Za naplatu = vrednost situacije (bruto) = %s — avans se ne odbija.', $f($zaNaplatu));
+            if ($odbitakAvans > 0) {
+                $parts[] = sprintf('Odbija se uplaćen avans = %s.', $f($odbitakAvans));
+            }
+            if ($depozitIznos > 0) {
+                $parts[] = sprintf('Zadržava se depozit %s%% = %s.', $f($depozitProc), $f($depozitIznos));
+            }
+            $parts[] = sprintf('Za naplatu = %s.', $f($zaNaplatu));
 
             return implode(' ', $parts);
         }
@@ -472,8 +526,14 @@ class IzlaznaSituacijaObracunService
                 'Opravđen avans evidentira se u koloni Avans (po kumulativnom %% %s).',
                 $f($tekuciKum ?? 0),
             ),
-            sprintf('Za naplatu = vrednost situacije (bruto) = %s — avans se ne odbija.', $f($zaNaplatu)),
         ];
+        if ($odbitakAvans > 0) {
+            $parts[] = sprintf('Odbija se uplaćen avans = %s.', $f($odbitakAvans));
+        }
+        if ($depozitIznos > 0) {
+            $parts[] = sprintf('Zadržava se depozit %s%% = %s.', $f($depozitProc), $f($depozitIznos));
+        }
+        $parts[] = sprintf('Za naplatu = %s.', $f($zaNaplatu));
 
         return implode(' ', $parts);
     }

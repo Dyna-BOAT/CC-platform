@@ -54,6 +54,11 @@ class Project extends Model
         return $this->hasMany(UgovorInvestitor::class);
     }
 
+    public function rekapitulacijaRedovi()
+    {
+        return $this->hasMany(ProjectRekapitulacijaRed::class)->orderBy('sort_order')->orderBy('id');
+    }
+
     public function dinamikaIzvodjenja()
     {
         return $this->hasMany(DinamikaIzvodjenja::class);

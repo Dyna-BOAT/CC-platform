@@ -27,7 +27,7 @@ class SituacijaObracunExcelExporter
         $situacije,
         array $options = [],
     ): string {
-        $data = $this->structuraObracun->build($ugovor, $situacije, $options);
+        $data = $this->structuraObracun->build($project, $ugovor, $situacije, $options);
         $spreadsheet = new Spreadsheet;
         $spreadsheet->getProperties()
             ->setTitle('Obračun situacija — ' . ($project->zavodni_broj ?? $project->name))
@@ -132,7 +132,7 @@ class SituacijaObracunExcelExporter
         $sheet->setCellValue('B' . ($r39 + 2), 'UKUPNO ZA UPLATU PO SITUACIJI SA PDV-om:');
         $sheet->setCellValue('F' . ($r39 + 2), '=F' . $r39);
 
-        $retProc = (float) ($data['retencija_procenat'] ?? 0);
+        $retProc = (float) ($data['depozit_procenat'] ?? $data['retencija_procenat'] ?? 0);
         $sheet->setCellValue('B' . $r43, 'ZADRŽAVA SE DEPOZIT ' . $retProc . '% ( GARANCIJA ZA DOBRO IZVRŠENJE POSLA) :');
         $sheet->setCellValue('F' . $r43, '=F' . $r31 . '*' . ($retProc / 100));
         $sheet->setCellValue('B' . $r45, 'UKUPNO ZA UPLATU BEZ PDV-a (EUR):');
@@ -268,7 +268,8 @@ class SituacijaObracunExcelExporter
         $sheet->setCellValue('G23', '=D23+F23');
 
         $sheet->setCellValue('A24', '6');
-        $sheet->setCellValue('B24', 'Zadržava se ' . ($data['retencija_procenat'] ?? 0) . '% na ime garancije za dobro izvršenje posla');
+        $depozitProc = (float) ($data['depozit_procenat'] ?? $data['retencija_procenat'] ?? 0);
+        $sheet->setCellValue('B24', 'Zadržava se depozit ' . $depozitProc . '% na ime garancije za dobro izvršenje posla');
         $sheet->setCellValue('D24', $priv['retencija_rsd']);
         $sheet->setCellValue('F24', 0);
         $sheet->setCellValue('G24', '=D24+F24');

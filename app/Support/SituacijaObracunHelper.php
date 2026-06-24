@@ -308,6 +308,26 @@ class SituacijaObracunHelper
             ];
         }
 
+        if ($tip === 'privremena') {
+            $odbitakAvans = (float) ($obr['odbitak_avans_iznos'] ?? 0);
+            if (abs($odbitakAvans) > 0.0001) {
+                $rows[] = [
+                    'opis' => 'Odbija se uplaćen avans',
+                    'bezpdv' => -$odbitakAvans,
+                    'pdv' => 0,
+                ];
+            }
+            $depozit = (float) ($obr['depozit_iznos'] ?? $retencija);
+            if (abs($depozit) > 0.0001) {
+                $depozitProc = $obr['depozit_procenat'] ?? null;
+                $label = 'Zadržava se depozit';
+                if ($depozitProc !== null && $depozitProc !== '') {
+                    $label .= ' (' . self::formatProcenat((float) $depozitProc) . '%)';
+                }
+                $rows[] = ['opis' => $label, 'bezpdv' => -$depozit, 'pdv' => 0];
+            }
+        }
+
         if (abs($oslobodjena) > 0.0001) {
             $rows[] = ['opis' => 'Oslobođena retencija', 'bezpdv' => $oslobodjena, 'pdv' => 0];
         }

@@ -797,6 +797,7 @@ Route::post('/situacija-izlazna/{project}', [SituacijaIzlaznaController::class, 
 Route::put('/situacija-izlazna/{project}/{situacija}', [SituacijaIzlaznaController::class, 'update'])->name('situacija-izlazna.update');
 Route::delete('/situacija-izlazna/{project}/{situacija}', [SituacijaIzlaznaController::class, 'destroy'])->name('situacija-izlazna.destroy');
 Route::post('/situacija-izlazna/{project}/export-obracun-excel', [SituacijaIzlaznaController::class, 'exportObracunExcel'])->name('situacija-izlazna.export-obracun-excel');
+Route::post('/situacija-izlazna/{project}/rekapitulacija-redovi', [SituacijaIzlaznaController::class, 'saveRekapitulacijaRedovi'])->name('situacija-izlazna.rekapitulacija-redovi');
 Route::get('/situacija-izlazna/{project}/obracun-preview', [SituacijaIzlaznaController::class, 'obracunPreview'])->name('situacija-izlazna.obracun-preview');
 Route::get('/situacija-izlazna/{project}/psit-lookup', [SituacijaIzlaznaController::class, 'lookupPsit'])->name('situacija-izlazna.psit-lookup');
 Route::get('/situacija-izlazna/{project}/psit-list', [SituacijaIzlaznaController::class, 'listPsitInvoices'])->name('situacija-izlazna.psit-list');
