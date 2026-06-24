@@ -159,7 +159,7 @@ class SituacijaIzlaznaController extends Controller
 
         $project->load('rekapitulacijaRedovi');
         $ugovorGrupeRadova = $ugovor
-            ? $ugovor->grupeRadova()->orderBy('grupa_radova.sifra')->get(['grupa_radova.id', 'grupa_radova.sifra', 'grupa_radova.naziv'])
+            ? $ugovor->grupeRadova()->orderBy('grupa_radovas.sifra')->get()
             : collect();
 
         return view('situacija.izlazna.index', compact(
@@ -242,7 +242,7 @@ class SituacijaIzlaznaController extends Controller
             return back()->with('error', 'Nema ugovora investitora — nije moguće uvesti grupe radova.');
         }
 
-        $grupe = $ugovor->grupeRadova()->orderBy('grupa_radova.sifra')->get();
+        $grupe = $ugovor->grupeRadova()->orderBy('grupa_radovas.sifra')->get();
         if ($grupe->isEmpty()) {
             return back()->with('error', 'Ugovor nema unete grupe radova.');
         }

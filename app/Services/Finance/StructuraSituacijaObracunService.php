@@ -106,7 +106,7 @@ class StructuraSituacijaObracunService
 
         $grupe = $ugovor->relationLoaded('grupeRadova')
             ? $ugovor->grupeRadova
-            : $ugovor->grupeRadova()->orderBy('grupa_radova.sifra')->get();
+            : $ugovor->grupeRadova()->orderBy('grupa_radovas.sifra')->get();
 
         $discipline = ProjectRekapitulacijaDiscipline::resolve(
             $project,
