@@ -636,11 +636,11 @@ class ProjectController extends Controller
         }
 
         $rules = [
-            'op_naziv_projekta' => 'nullable|string|max:500',
-            'op_lokacija' => 'nullable|string|max:2000',
-            'op_investitor_narucilac' => 'nullable|string|max:500',
-            'op_izvodjac_radova' => 'nullable|string|max:500',
-            'op_projektant' => 'nullable|string|max:500',
+            'op_naziv_projekta' => 'nullable|string|max:20000',
+            'op_lokacija' => 'nullable|string|max:20000',
+            'op_investitor_narucilac' => 'nullable|string|max:20000',
+            'op_izvodjac_radova' => 'nullable|string|max:20000',
+            'op_projektant' => 'nullable|string|max:20000',
             'ud_ugovor_broj' => 'nullable|string|max:500',
             'ud_datum_potpisivanja' => 'nullable|date',
             'ud_predmet_ugovora' => 'nullable|string|max:20000',
