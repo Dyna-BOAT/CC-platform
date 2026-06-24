@@ -29,6 +29,7 @@ use App\Support\CommunicationMatrixAccess;
 use App\Support\TechnicalDirectorRoles;
 use App\Support\TenderSektori;
 use App\Support\TenderTep0Access;
+use App\Support\ProjectLicnaKartaUgovornaDokumentacija;
 use App\Support\UserRoleAccess;
 use App\Models\PlanUgovaranja;
 use App\Models\DinamikaIzvodjenja;
@@ -606,7 +607,23 @@ class ProjectController extends Controller
         $tep0FromTender = (bool) ($project->tender_id && $project->tender);
         $canViewTep0 = TenderTep0Access::canView(auth()->user());
 
-        return view('projects.licna-karta', compact('project', 'ugovor', 'licnaKarta', 'tep0FromTender', 'canViewTep0'));
+        $lokacijaDefault = $licnaKarta?->op_lokacija
+            ?? collect([$project->adresa, $project->grad, $project->drzava])->filter()->implode(', ');
+
+        $investitorDefault = $project->investitor ?: ($ugovor?->poslovniPartner?->naziv ?? '');
+
+        $ugovornaDokumentacija = ProjectLicnaKartaUgovornaDokumentacija::resolve($project, $ugovor, $licnaKarta);
+
+        return view('projects.licna-karta', compact(
+            'project',
+            'ugovor',
+            'licnaKarta',
+            'tep0FromTender',
+            'canViewTep0',
+            'lokacijaDefault',
+            'investitorDefault',
+            'ugovornaDokumentacija',
+        ));
     }
 
     public function saveLicnaKarta(Request $request, Project $project)
@@ -619,6 +636,28 @@ class ProjectController extends Controller
         }
 
         $rules = [
+            'op_naziv_projekta' => 'nullable|string|max:500',
+            'op_lokacija' => 'nullable|string|max:2000',
+            'op_investitor_narucilac' => 'nullable|string|max:500',
+            'op_izvodjac_radova' => 'nullable|string|max:500',
+            'op_projektant' => 'nullable|string|max:500',
+            'ud_ugovor_broj' => 'nullable|string|max:500',
+            'ud_datum_potpisivanja' => 'nullable|date',
+            'ud_predmet_ugovora' => 'nullable|string|max:20000',
+            'ud_tip_ugovora' => 'nullable|string|max:500',
+            'ud_ukupna_vrednost' => 'nullable|string|max:2000',
+            'ud_avans' => 'nullable|string|max:500',
+            'ud_rok' => 'nullable|string|max:2000',
+            'ud_garantni_period' => 'nullable|string|max:2000',
+            'ud_ugovorne_kazne' => 'nullable|string|max:20000',
+            'ud_garancija_za_avans' => 'nullable|string|max:2000',
+            'ud_garancije' => 'nullable|array',
+            'ud_garancije.*.tip' => 'nullable|string|max:200',
+            'ud_garancije.*.instrument' => 'nullable|string|max:200',
+            'ud_garancije.*.vrednost' => 'nullable|string|max:200',
+            'ud_garancije.*.datum_od' => 'nullable|date',
+            'ud_garancije.*.datum_do' => 'nullable|date',
+            'ud_garancije.*.napomena' => 'nullable|string|max:2000',
             'pd_stadijum_i_datumi' => 'nullable|string|max:20000',
             'pd_status_pzi' => 'nullable|string|max:20000',
             'pd_razrada_projekta' => 'nullable|string|max:20000',
@@ -641,9 +680,27 @@ class ProjectController extends Controller
         }
         $validated = $request->validate($rules);
 
+        $validated['ud_garancije'] = ProjectLicnaKartaUgovornaDokumentacija::filterGarancijeForSave(
+            $validated['ud_garancije'] ?? []
+        );
+
+        $project->update([
+            'name' => $validated['op_naziv_projekta'] ?? '',
+            'investitor' => $validated['op_investitor_narucilac'] ?? '',
+            'izvodjac_radova' => $validated['op_izvodjac_radova'] ?? '',
+            'projektant' => $validated['op_projektant'] ?? '',
+        ]);
+
+        $licnaKartaData = collect($validated)->except([
+            'op_naziv_projekta',
+            'op_investitor_narucilac',
+            'op_izvodjac_radova',
+            'op_projektant',
+        ])->all();
+
         ProjectLicnaKarta::updateOrCreate(
             ['project_id' => $project->id],
-            array_merge($validated, ['updated_by' => auth()->id()])
+            array_merge($licnaKartaData, ['updated_by' => auth()->id()])
         );
 
         return redirect()

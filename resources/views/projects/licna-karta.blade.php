@@ -28,41 +28,6 @@
     </div>
     @endif
 
-    <div class="card mb-3">
-        <div class="card-header bg-light">
-            <strong>Osnovni podaci (iz ugovora sa investitorom)</strong>
-        </div>
-        <div class="card-body">
-            <div class="row g-3">
-                <div class="col-md-4">
-                    <div class="text-muted small">Investitor</div>
-                    <div class="fw-semibold">{{ $ugovor?->poslovniPartner?->naziv ?? ($project->investitor ?? '—') }}</div>
-                </div>
-                <div class="col-md-4">
-                    <div class="text-muted small">Vrednost ugovora</div>
-                    <div class="fw-semibold">
-                        @if($ugovor && $ugovor->vrednost_ugovora !== null)
-                            {{ number_format((float)$ugovor->vrednost_ugovora, 2, ',', '.') }} {{ $ugovor->valuta ?? 'RSD' }}
-                        @else
-                            <span class="text-muted">—</span>
-                        @endif
-                    </div>
-                </div>
-                <div class="col-md-4">
-                    <div class="text-muted small">Period</div>
-                    <div class="fw-semibold">
-                        {{ $ugovor?->pocetak?->format('d.m.Y') ?? '—' }} – {{ $ugovor?->kraj?->format('d.m.Y') ?? '—' }}
-                    </div>
-                </div>
-            </div>
-            @if(!$ugovor)
-                <div class="alert alert-warning mt-3 mb-0">
-                    Projekat nema unet ugovor sa investitorom. Sekcije ispod su i dalje dostupne kao šablon.
-                </div>
-            @endif
-        </div>
-    </div>
-
     @if(session('success'))
         <div class="alert alert-success">{{ session('success') }}</div>
     @endif
@@ -73,11 +38,47 @@
 
     <div class="card">
         <div class="card-header bg-light">
-            <strong>Sekcije (za dopunu)</strong>
+            <strong>Lična karta projekta</strong>
         </div>
         <div class="card-body p-0">
             <table class="table table-bordered mb-0 align-middle">
                 <tbody>
+                    <tr class="table-info">
+                        <td colspan="2" class="fw-bold">Osnovni podaci</td>
+                    </tr>
+                    <tr>
+                        <td style="width: 35%;" class="fw-semibold text-muted">Naziv projekta</td>
+                        <td>
+                            <textarea name="op_naziv_projekta" class="form-control form-control-sm" rows="3">{{ old('op_naziv_projekta', $project->name ?? '') }}</textarea>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="fw-semibold text-muted">Lokacija</td>
+                        <td>
+                            <textarea name="op_lokacija" class="form-control form-control-sm" rows="2">{{ old('op_lokacija', $lokacijaDefault ?? '') }}</textarea>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="fw-semibold text-muted">Investitor / Naručilac</td>
+                        <td>
+                            <textarea name="op_investitor_narucilac" class="form-control form-control-sm" rows="3">{{ old('op_investitor_narucilac', $investitorDefault ?? '') }}</textarea>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="fw-semibold text-muted">Izvođač radova</td>
+                        <td>
+                            <textarea name="op_izvodjac_radova" class="form-control form-control-sm" rows="2">{{ old('op_izvodjac_radova', $project->izvodjac_radova ?? '') }}</textarea>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="fw-semibold text-muted">Projektant</td>
+                        <td>
+                            <textarea name="op_projektant" class="form-control form-control-sm" rows="2">{{ old('op_projektant', $project->projektant ?? '') }}</textarea>
+                        </td>
+                    </tr>
+
+                    @include('projects.partials.licna-karta-ugovorna-dokumentacija')
+
                     <tr class="table-info">
                         <td colspan="2" class="fw-bold">Projektna dokumentacija – Ugovorna</td>
                     </tr>

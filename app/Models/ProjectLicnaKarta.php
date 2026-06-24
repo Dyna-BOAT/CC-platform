@@ -8,6 +8,18 @@ class ProjectLicnaKarta extends Model
 {
     protected $fillable = [
         'project_id',
+        'op_lokacija',
+        'ud_ugovor_broj',
+        'ud_datum_potpisivanja',
+        'ud_predmet_ugovora',
+        'ud_tip_ugovora',
+        'ud_ukupna_vrednost',
+        'ud_avans',
+        'ud_rok',
+        'ud_garantni_period',
+        'ud_ugovorne_kazne',
+        'ud_garancija_za_avans',
+        'ud_garancije',
         'pd_stadijum_i_datumi',
         'pd_status_pzi',
         'pd_razrada_projekta',
@@ -28,6 +40,11 @@ class ProjectLicnaKarta extends Model
         'stanje_kontrola_kvaliteta',
         'stanje_dinamika_planirano_izvrseno',
         'updated_by',
+    ];
+
+    protected $casts = [
+        'ud_datum_potpisivanja' => 'date',
+        'ud_garancije' => 'array',
     ];
 
     public function project()
