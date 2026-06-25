@@ -47,7 +47,7 @@ class PsitKontoStavkaArtikalSql
                         ON fis.fd_ir_id = ir.fd_ir_id
                     WHERE ir.pp_poslovni_partner_id = s.pp_poslovni_partner_id
                       AND COALESCE(s.broj_dokumenta, '') <> ''
-                      AND CAST(COALESCE(ir.broj_dokumenta, ir.broj, '') AS NVARCHAR(255))
+                      AND CAST(COALESCE(ir.broj_dokumenta, '') AS NVARCHAR(255))
                           = CAST(s.broj_dokumenta AS NVARCHAR(255))
                       AND ({$matchSql})
 
@@ -68,7 +68,7 @@ class PsitKontoStavkaArtikalSql
                         ON fus.fd_ur_id = ur.fd_ur_id
                     WHERE ur.pp_poslovni_partner_id = s.pp_poslovni_partner_id
                       AND COALESCE(s.broj_dokumenta, '') <> ''
-                      AND CAST(COALESCE(ur.broj_dokumenta, ur.broj, '') AS NVARCHAR(255))
+                      AND CAST(COALESCE(ur.broj_dokumenta, '') AS NVARCHAR(255))
                           = CAST(s.broj_dokumenta AS NVARCHAR(255))
                       AND (" . self::stavkaMatchSql('s', 'fus') . ")
                 ) x
