@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AccountMapping;
 use App\Models\Konto;
 use App\Models\Project;
+use App\Support\PsitKontoStavkaArtikalSql;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -1173,6 +1174,10 @@ class FinanceController extends Controller
             'broj_naloga' => 'nullable|string|max:60',
             'oj' => 'nullable|string|max:120',
             'opis' => 'nullable|string|max:200',
+            'sifra_artikla' => 'nullable|string|max:100',
+            'naziv_artikla' => 'nullable|string|max:200',
+            'jedinica_mere' => 'nullable|string|max:20',
+            'kolicina' => 'nullable|numeric',
             'view' => 'nullable|string|in:detaljno,grupisano_konto,grupisano_grupa,grupisano_nalog',
             'compare_years' => 'nullable|boolean',
             'per_page' => 'nullable|integer|min:10|max:200',
@@ -1265,19 +1270,11 @@ class FinanceController extends Controller
             $params[] = '%' . $data['opis'] . '%';
         }
 
+        $where = array_merge($where, PsitKontoStavkaArtikalSql::artikalWhereClauses($data, $params));
+
         $whereSql = $where ? ('WHERE ' . implode(' AND ', $where)) : '';
 
-        $fromSql = "
-            FROM {$schema}fk_nk_stavka_naloga_za_knjizenje s
-            LEFT JOIN {$schema}fk_nk_nalog_za_knjizenje n
-                ON n.fk_nk_nalog_za_knjizenje_id = s.fk_nk_nalog_za_knjizenje_id
-            LEFT JOIN {$schema}fk_kp_konto k
-                ON k.fk_kp_konto_id = s.fk_kp_konto_id
-            LEFT JOIN {$schema}pp_poslovni_partner p
-                ON p.pp_poslovni_partner_id = s.pp_poslovni_partner_id
-            LEFT JOIN {$schema}pp_organizaciona_jedinica o
-                ON o.pp_organizaciona_jedinica_id = s.pp_organizaciona_jedinica_id
-        ";
+        $fromSql = PsitKontoStavkaArtikalSql::fromSql($schema);
 
         if ($viewMode === 'grupisano_konto' || $viewMode === 'grupisano_grupa' || $viewMode === 'grupisano_nalog') {
             $years = [];
@@ -1370,6 +1367,8 @@ class FinanceController extends Controller
                     s.valuta,
                     s.kurs,
                     s.subanalitika,
+
+                    " . PsitKontoStavkaArtikalSql::selectColumns() . ",
 
                     k.broj AS konto_broj,
                     k.naziv AS konto_naziv,

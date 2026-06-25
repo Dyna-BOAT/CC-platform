@@ -88,9 +88,25 @@
                 <label class="form-label small text-muted mb-1">Broj naloga</label>
                 <input name="broj_naloga" value="{{ $filters['broj_naloga'] ?? '' }}" class="form-control form-control-sm" placeholder="npr. 2026/">
             </div>
-            <div class="col-md-4">
-                <label class="form-label small text-muted mb-1">Opis</label>
-                <input name="opis" value="{{ $filters['opis'] ?? '' }}" class="form-control form-control-sm" placeholder="pretraga po opisu">
+            <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">Šifra artikla</label>
+                <input name="sifra_artikla" value="{{ $filters['sifra_artikla'] ?? '' }}" class="form-control form-control-sm" placeholder="npr. MAT089">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small text-muted mb-1">Naziv artikla</label>
+                <input name="naziv_artikla" value="{{ $filters['naziv_artikla'] ?? '' }}" class="form-control form-control-sm" placeholder="npr. PREVOZ MIKSEROM">
+            </div>
+            <div class="col-md-1">
+                <label class="form-label small text-muted mb-1">JM</label>
+                <input name="jedinica_mere" value="{{ $filters['jedinica_mere'] ?? '' }}" class="form-control form-control-sm" placeholder="m3">
+            </div>
+            <div class="col-md-1">
+                <label class="form-label small text-muted mb-1">Kol.</label>
+                <input type="number" step="0.01" name="kolicina" value="{{ $filters['kolicina'] ?? '' }}" class="form-control form-control-sm" placeholder="12">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small text-muted mb-1">Opis (opšte)</label>
+                <input name="opis" value="{{ $filters['opis'] ?? '' }}" class="form-control form-control-sm" placeholder="bilo koji deo opisa">
             </div>
 
             <div class="col-md-4">
@@ -119,7 +135,8 @@
             </div>
         </div>
         <div class="small text-muted mt-2">
-            Napomena: „Poslato zahteva“ nije ovde; ovo je direktan pregled stavki knjiženja iz FIN baze po kontu i ostalim filterima.
+            Artikal, JM i količina se povlače iz <code>fd_ir_stavka</code> / <code>fd_ur_stavka</code> preko
+            <code>broj_dokumenta</code> + partnera. Rezervno: <code>subanalitika</code> i <code>opis</code> sa stavke knjiženja.
         </div>
     </form>
     @endunless
@@ -298,14 +315,35 @@
                                                     <th>RB</th>
                                                     <th>Konto</th>
                                                     <th>Opis računa</th>
+                                                    <th>Šifra art.</th>
+                                                    <th>Naziv artikla</th>
+                                                    <th>JM</th>
+                                                    <th class="text-end">Kol.</th>
+                                                    <th>Br. dok.</th>
                                                     <th>Poslovni partner</th>
                                                     <th class="text-end">Duguje</th>
                                                     <th class="text-end">Potražuje</th>
-                                                    <th>Opis</th>
                                                 </tr>
                                             </thead>
                                             <tbody>
                                                 @foreach($group as $r)
+                                                    @php
+                                                        $opisRaw = trim((string) ($r->opis ?? ''));
+                                                        $jmParsed = null;
+                                                        if ($opisRaw !== '' && preg_match('/\/([^\/]+)\//u', $opisRaw, $jmMatch)) {
+                                                            $jmParsed = strtoupper(trim($jmMatch[1]));
+                                                        }
+                                                        $nazivFallback = $opisRaw !== ''
+                                                            ? trim((string) preg_replace('/\s*\/[^\/]+\/\s*$/u', '', $opisRaw))
+                                                            : '';
+                                                        $sifraArt = trim((string) ($r->subanalitika ?? ''));
+                                                        if ($sifraArt === '' && !empty($r->artikal_id)) {
+                                                            $sifraArt = (string) $r->artikal_id;
+                                                        }
+                                                        $nazivArt = trim((string) ($r->naziv_artikla_psit ?? '')) ?: $nazivFallback;
+                                                        $jm = trim((string) ($r->jedinica_mere_psit ?? '')) ?: $jmParsed;
+                                                        $kolicina = $r->kolicina_psit ?? null;
+                                                    @endphp
                                                     <tr>
                                                         <td class="text-nowrap">{{ $r->datum ? \Carbon\Carbon::parse($r->datum)->format('d.m.Y') : '' }}</td>
                                                         <td class="text-nowrap">{{ $r->broj_naloga }}</td>
@@ -316,6 +354,11 @@
                                                             <div class="fw-semibold">{{ $r->konto_broj }}</div>
                                                         </td>
                                                         <td style="max-width:250px; white-space:normal;">{{ $r->konto_naziv }}</td>
+                                                        <td class="text-nowrap">{{ $sifraArt !== '' ? $sifraArt : '—' }}</td>
+                                                        <td style="min-width:180px; white-space:normal;">{{ $nazivArt !== '' ? $nazivArt : '—' }}</td>
+                                                        <td class="text-nowrap">{{ $jm ?: '—' }}</td>
+                                                        <td class="text-end font-monospace">{{ $kolicina !== null && $kolicina !== '' ? number_format((float) $kolicina, 2, ',', '.') : '—' }}</td>
+                                                        <td class="text-nowrap">{{ $r->broj_dokumenta ?? '—' }}</td>
                                                         <td class="text-nowrap">
                                                             <div class="fw-semibold">{{ $r->partner_naziv ?? '—' }}</div>
                                                             @if(!empty($r->pib) || !empty($r->mesto))
@@ -324,7 +367,6 @@
                                                         </td>
                                                         <td class="text-end font-monospace">{{ number_format((float)$r->duguje, 2, ',', '.') }}</td>
                                                         <td class="text-end font-monospace">{{ number_format((float)$r->potrazuje, 2, ',', '.') }}</td>
-                                                        <td style="min-width:260px;">{{ $r->opis }}</td>
                                                     </tr>
                                                 @endforeach
                                             </tbody>
