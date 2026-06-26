@@ -43,7 +43,7 @@
                         <div class="mb-2">
                             <label class="form-label">IFC fajl <span class="text-danger">*</span></label>
                             <input type="file" class="form-control" name="file" accept=".ifc,.ifczip,.zip" required>
-                            <div class="form-text">Preporuka: `.ifc`. Ako je zip, mora da sadrži IFC (ručno ćemo uvesti kasnije).</div>
+                            <div class="form-text">Preporuka: `.ifc`. Maks. veličina ~640 MB. Ako je zip, mora da sadrži IFC.</div>
                         </div>
                         <button class="btn btn-primary">Upload</button>
                     </form>
