@@ -259,6 +259,7 @@
                 <div class="col-md-4">
                     <label class="form-label mb-1"><small>Datoteka</small></label>
                     <input type="file" name="file" class="form-control">
+                    <div class="form-text text-muted">Maks. 100 MB (PDF, Excel, Word, slike…)</div>
                 </div>
 
                 @php
@@ -606,6 +607,7 @@
                         <label class="form-label mb-1"><small>Nova datoteka (opciono)</small></label>
                         <input type="file" name="file" class="form-control">
                         <div class="form-text" id="edit_izlazna_file_hint">—</div>
+                        <div class="form-text text-muted">Maks. 100 MB</div>
                     </div>
                 </div>
             </div>

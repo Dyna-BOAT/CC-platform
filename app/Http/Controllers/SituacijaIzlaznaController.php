@@ -420,7 +420,7 @@ class SituacijaIzlaznaController extends Controller
         $ugovor = $this->resolveUgovorInvestitor($project, $request);
         $investitorId = $ugovor ? $ugovor->poslovni_partner_id : null;
 
-        $validated = $request->validate($this->situacijaValidationRules());
+        $validated = $request->validate($this->situacijaValidationRules(), $this->situacijaValidationMessages());
 
         $data = $this->prepareSituacijaPayload($project, $validated, $request);
         $data['project_id'] = $project->id;
@@ -497,7 +497,7 @@ class SituacijaIzlaznaController extends Controller
     ) {
         $this->ensureSituacijaBelongsToProject($project, $situacija);
 
-        $validated = $request->validate($this->situacijaValidationRules());
+        $validated = $request->validate($this->situacijaValidationRules(), $this->situacijaValidationMessages());
         $data = $this->prepareSituacijaPayload($project, $validated, $request);
 
         $parsedRekap = SituacijaRekapitulacijaStavkeSync::parseRequest($request);
@@ -661,7 +661,18 @@ class SituacijaIzlaznaController extends Controller
             'grupa_radova_id' => 'nullable|integer',
             'vrsta_radova_id' => 'nullable|integer',
             'pozicija_radova_id' => 'nullable|integer',
-            'file' => 'nullable|file|max:10240',
+            'file' => 'nullable|file|max:102400',
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function situacijaValidationMessages(): array
+    {
+        return [
+            'file.max' => 'Prilog ne sme biti veći od 100 MB.',
+            'file.file' => 'Prilog mora biti validna datoteka.',
         ];
     }
 
