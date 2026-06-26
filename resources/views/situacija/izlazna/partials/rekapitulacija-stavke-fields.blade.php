@@ -73,12 +73,28 @@
                                 </td>
                             </tr>
                         @endforelse
+                        @if(!empty($initialRows))
+                            @php $newRowIndex = count($initialRows); @endphp
+                            <tr data-rekapitulacija-row>
+                                <td>
+                                    <input type="text" class="form-control form-control-sm"
+                                           name="rekapitulacija_stavke[{{ $newRowIndex }}][naziv]" placeholder="Naziv nove discipline">
+                                </td>
+                                <td>
+                                    <input type="text" inputmode="decimal" class="form-control form-control-sm rekapitulacija-iznos-input"
+                                           name="rekapitulacija_stavke[{{ $newRowIndex }}][iznos]" placeholder="—">
+                                </td>
+                                <td class="text-center">
+                                    <button type="button" class="btn btn-sm btn-outline-danger" data-rekapitulacija-remove>&times;</button>
+                                </td>
+                            </tr>
+                        @endif
                     </tbody>
                 </table>
             </div>
 
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-                <button type="button" class="btn btn-sm btn-outline-primary" data-rekapitulacija-add data-prefix="{{ $prefix }}">+ Dodaj stavku</button>
+                <button type="button" class="btn btn-sm btn-outline-primary" data-rekapitulacija-add data-prefix="{{ $prefix }}">+ Dodaj stavku za rekapitulaciju</button>
                 <div class="small text-muted">
                     Zbir unetih iznosa: <strong id="{{ $sumId }}" data-rekapitulacija-sum data-prefix="{{ $prefix }}">0</strong>
                 </div>

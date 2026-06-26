@@ -111,7 +111,7 @@
 @once
 @push('scripts')
 <script>
-(function () {
+document.addEventListener('DOMContentLoaded', function () {
     const list = document.getElementById('rekapitulacija-redovi-list');
     const form = document.getElementById('rekapitulacija-redovi-form');
     const addBtn = document.getElementById('rekapitulacija-add-row');
@@ -204,7 +204,7 @@
     }
 
     reindexRows();
-})();
+});
 </script>
 @endpush
 @endonce

@@ -161,6 +161,28 @@ class ProjectRekapitulacijaStavkeSync
         return $rows;
     }
 
+    /**
+     * Samo novi nazivi iz forme (bez zaključanih postojećih redova projekta).
+     *
+     * @param  array<int, array{naziv?: string, locked?: mixed}>  $input
+     * @return list<array{naziv: string}>
+     */
+    public static function newNaziviFromFormInput(array $input): array
+    {
+        $rows = [];
+        foreach (array_values($input) as $row) {
+            if (! empty($row['locked'])) {
+                continue;
+            }
+            $naziv = trim((string) ($row['naziv'] ?? ''));
+            if ($naziv !== '') {
+                $rows[] = ['naziv' => $naziv];
+            }
+        }
+
+        return $rows;
+    }
+
     public static function nazivKey(?string $naziv): string
     {
         return mb_strtolower(trim((string) $naziv));

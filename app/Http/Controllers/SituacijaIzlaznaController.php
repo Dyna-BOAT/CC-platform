@@ -427,7 +427,10 @@ class SituacijaIzlaznaController extends Controller
         $data['investitor_id'] = $investitorId;
 
         $parsedRekap = SituacijaRekapitulacijaStavkeSync::parseRequest($request);
-        ProjectRekapitulacijaStavkeSync::mergeAppend($project, $parsedRekap['rows']);
+        ProjectRekapitulacijaStavkeSync::mergeAppend(
+            $project,
+            ProjectRekapitulacijaStavkeSync::newNaziviFromFormInput((array) $request->input('rekapitulacija_stavke', [])),
+        );
         $tip = (string) ($data['tip'] ?? '');
         $deferObracun = false;
         if ($ugovor && in_array($tip, ['avans', 'privremena', 'konacna'], true)) {
@@ -501,7 +504,10 @@ class SituacijaIzlaznaController extends Controller
         $data = $this->prepareSituacijaPayload($project, $validated, $request);
 
         $parsedRekap = SituacijaRekapitulacijaStavkeSync::parseRequest($request);
-        ProjectRekapitulacijaStavkeSync::mergeAppend($project, $parsedRekap['rows']);
+        ProjectRekapitulacijaStavkeSync::mergeAppend(
+            $project,
+            ProjectRekapitulacijaStavkeSync::newNaziviFromFormInput((array) $request->input('rekapitulacija_stavke', [])),
+        );
 
         $ugovor = $situacija->ugovor_investitor_id
             ? UgovorInvestitor::where('id', $situacija->ugovor_investitor_id)->where('project_id', $project->id)->first()

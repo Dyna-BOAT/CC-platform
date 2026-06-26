@@ -16,6 +16,13 @@
 
         @include('situacija.izlazna.partials.obracun-excel-uputstvo')
 
+        @include('situacija.izlazna.partials.rekapitulacija-redovi-form', [
+            'project' => $project,
+            'ugovor' => $ugovor ?? null,
+            'ugovorGrupeRadova' => $ugovorGrupeRadova ?? collect(),
+            'obracunSaldo' => $obracunSaldo ?? null,
+        ])
+
         <p class="small text-muted mb-2">
             Stavke rekapitulacije (naziv + iznos) unose se uz svaku <strong>privremenu</strong> ili <strong>konačnu</strong> situaciju pri dodavanju/izmeni računa.
             Excel obračun po situaciji automatski se snima na Drive; link je u koloni „Excel obračun“ na listi.
