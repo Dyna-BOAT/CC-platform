@@ -30,6 +30,7 @@ use App\Http\Controllers\Document\StructureController;
 use App\Http\Controllers\FolderController;
 use App\Http\Controllers\KategorijeRadovaController;
 use App\Http\Controllers\NabavkeController;
+use App\Http\Controllers\PlaceniMaterijaliController;
 use App\Http\Controllers\Notification\NotificationController;
 use App\Http\Controllers\PanelDocumentController;
 use App\Http\Controllers\PlanNabavkaController;
@@ -427,6 +428,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/lista-tendera', [TenderController::class, 'index'])->name('tenders.index');
     Route::put('/tenders/{tender}/tep0', [TenderController::class, 'updateTep0'])->name('tenders.tep0.update');
     Route::get('/nabavke', [NabavkeController::class, 'index'])->name('nabavke.index');
+    Route::get('/nabavke/placeni-materijali', [PlaceniMaterijaliController::class, 'index'])
+        ->name('nabavke.placeni-materijali');
 
     Route::get('/projects/{project}/plan-komunikacije', [ProjectController::class, 'communicationPlan'])->name('projects.communication-plan');
     Route::get('/projects/{project}/komunikacija', [ProjectCommunicationController::class, 'index'])->name('projects.communication.mail');

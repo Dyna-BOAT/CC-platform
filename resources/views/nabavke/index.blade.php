@@ -10,6 +10,9 @@
     <div class="d-flex gap-2 flex-wrap">
         <a href="{{ route('nabavke.nalog.form') }}" class="btn btn-warning btn-outline-dark">Nov nalog</a>
         <a href="{{ route('nabavke.nalozi') }}" class="btn btn-outline-dark">Lista naloga</a>
+        <a href="{{ route('nabavke.placeni-materijali') }}" class="btn btn-outline-primary">
+            <i class="bi bi-table"></i> Lista plaćenih materijala
+        </a>
         @if(\App\Support\UpitPonudaAccess::canSendGlobal(auth()->user()))
             <a href="{{ route('upit-ponuda.global') }}" class="btn btn-outline-primary">
                 <i class="bi bi-envelope-plus"></i> Slanje upita za ponudu
