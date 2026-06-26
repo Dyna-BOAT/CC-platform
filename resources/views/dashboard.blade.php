@@ -105,7 +105,7 @@
             @endif
 
             @if(\App\Support\UpitPonudaAccess::canSendGlobal(Auth::user()))
-                <a href="{{ route('upit-ponuda.global') }}" class="btn btn-outline-primary mb-2 col-md-6">
+                <a href="{{ route('upit-ponuda.global') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     <i class="bi bi-envelope-plus"></i> Slanje upita za ponudu
                 </a><br />
             @endif
