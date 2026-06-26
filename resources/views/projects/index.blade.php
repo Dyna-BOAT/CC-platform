@@ -131,7 +131,7 @@
                     @endphp
                     @if($isAdmin || $isKoordinator || $isGradilisteAG || $onMatrix)
                         <a href="{{ route('model.ifc-models.index', $project->id) }}" class="btn btn-outline-dark btn-sm">
-                            <small>🏗️ IFC model</small>
+                            <small>🏗️ 3D model</small>
                         </a>
                     @endif
                     @if($project->tender_id)
