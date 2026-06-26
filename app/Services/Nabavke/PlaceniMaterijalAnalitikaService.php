@@ -73,6 +73,51 @@ class PlaceniMaterijalAnalitikaService
 
     /**
      * @param  array<string, mixed>  $filters
+     * @return array<int, array<string, mixed>>
+     */
+    public function groupedArticles(array $filters): array
+    {
+        $rows = $this->filterQuery($filters)
+            ->select('sifra_artikla', 'jedinica_mere')
+            ->selectRaw('MAX(naziv_artikla) as naziv_artikla')
+            ->selectRaw('COALESCE(SUM(kolicina), 0) as kolicina')
+            ->selectRaw('COALESCE(SUM(iznos_bez_pdv), 0) as iznos_bez_pdv')
+            ->selectRaw('COALESCE(SUM(iznos_sa_pdv), 0) as iznos_sa_pdv')
+            ->selectRaw('COUNT(*) as broj_stavki')
+            ->groupBy('sifra_artikla', 'jedinica_mere')
+            ->orderBy('naziv_artikla')
+            ->orderBy('sifra_artikla')
+            ->get();
+
+        return $rows->map(function ($row) {
+            $kolicina = (float) $row->kolicina;
+            $bezPdv = (float) $row->iznos_bez_pdv;
+            $saPdv = (float) $row->iznos_sa_pdv;
+
+            return [
+                'sifra_artikla' => $row->sifra_artikla,
+                'naziv_artikla' => $row->naziv_artikla,
+                'jedinica_mere' => $row->jedinica_mere,
+                'kolicina' => $kolicina,
+                'iznos_bez_pdv' => $bezPdv,
+                'iznos_sa_pdv' => $saPdv,
+                'broj_stavki' => (int) $row->broj_stavki,
+                'cena_jedinica_bez_pdv' => $kolicina > 0 ? $bezPdv / $kolicina : null,
+                'cena_jedinica_sa_pdv' => $kolicina > 0 ? $saPdv / $kolicina : null,
+            ];
+        })->values()->all();
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     */
+    public function filterQuery(array $filters): Builder
+    {
+        return $this->baseQuery($filters);
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
      */
     private function baseQuery(array $filters): Builder
     {
@@ -232,6 +277,13 @@ class PlaceniMaterijalAnalitikaService
                     'stavki' => $group->count(),
                     'kolicina' => $kolicina,
                     'bez_pdv' => (float) $group->sum('iznos_bez_pdv'),
+                    'sa_pdv' => (float) $group->sum('iznos_sa_pdv'),
+                    'cena_jedinica_bez_pdv' => $kolicina > 0
+                        ? (float) $group->sum('iznos_bez_pdv') / $kolicina
+                        : null,
+                    'cena_jedinica_sa_pdv' => $kolicina > 0
+                        ? (float) $group->sum('iznos_sa_pdv') / $kolicina
+                        : null,
                 ];
             })
             ->sortByDesc('bez_pdv')

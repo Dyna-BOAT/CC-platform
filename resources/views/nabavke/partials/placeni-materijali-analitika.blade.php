@@ -39,8 +39,14 @@
         </div>
         <div class="col-md-3 col-6">
           <div class="border rounded p-2 h-100 bg-light">
-            <div class="small text-muted">Prosečna jed. cena (bez PDV)</div>
+            <div class="small text-muted">Cena za 1 {{ $summary['jedinica_mere'] ?: 'j.m.' }} (bez PDV)</div>
             <div class="fw-semibold">{{ $fmtNum($summary['prosecna_jed_cena_bez_pdv']) }} RSD</div>
+          </div>
+        </div>
+        <div class="col-md-3 col-6">
+          <div class="border rounded p-2 h-100 bg-light">
+            <div class="small text-muted">Cena za 1 {{ $summary['jedinica_mere'] ?: 'j.m.' }} (sa PDV)</div>
+            <div class="fw-semibold">{{ $fmtNum($summary['prosecna_jed_cena_sa_pdv']) }} RSD</div>
           </div>
         </div>
         <div class="col-md-3 col-6">
@@ -104,8 +110,8 @@
                 <tr>
                   <th>Partner</th>
                   <th class="text-end">Količina</th>
+                  <th class="text-end">Cena / 1 j.m. (bez PDV)</th>
                   <th class="text-end">Bez PDV</th>
-                  <th class="text-end">Prosečna jed. cena</th>
                 </tr>
               </thead>
               <tbody>
@@ -116,8 +122,8 @@
                       <span class="small text-muted">{{ $p['naziv_partnera'] ?: '—' }}</span>
                     </td>
                     <td class="text-end">{{ $fmtNum($p['kolicina'], 2) }}</td>
+                    <td class="text-end fw-semibold">{{ $fmtNum($p['prosecna_jed_cena_bez_pdv']) }}</td>
                     <td class="text-end">{{ $fmtNum($p['bez_pdv']) }}</td>
-                    <td class="text-end">{{ $fmtNum($p['prosecna_jed_cena_bez_pdv']) }}</td>
                   </tr>
                 @empty
                   <tr><td colspan="4" class="text-muted text-center">—</td></tr>
@@ -134,8 +140,8 @@
                 <tr>
                   <th>Mesec</th>
                   <th class="text-end">Količina</th>
+                  <th class="text-end">Cena / 1 j.m. (bez PDV)</th>
                   <th class="text-end">Bez PDV</th>
-                  <th class="text-end">Prosečna jed. cena</th>
                 </tr>
               </thead>
               <tbody>
@@ -143,8 +149,8 @@
                   <tr>
                     <td>{{ $m['mesec_label'] }}</td>
                     <td class="text-end">{{ $fmtNum($m['kolicina'], 2) }}</td>
+                    <td class="text-end fw-semibold">{{ $fmtNum($m['prosecna_jed_cena_bez_pdv']) }}</td>
                     <td class="text-end">{{ $fmtNum($m['bez_pdv']) }}</td>
-                    <td class="text-end">{{ $fmtNum($m['prosecna_jed_cena_bez_pdv']) }}</td>
                   </tr>
                 @empty
                   <tr><td colspan="4" class="text-muted text-center">—</td></tr>

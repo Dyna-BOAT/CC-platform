@@ -39,6 +39,7 @@ class PlaceniMaterijaliController extends Controller
             'broj_dokumenta' => 'nullable|string|max:60',
             'sifra_artikla' => 'nullable|string|max:100',
             'naziv_artikla' => 'nullable|string|max:200',
+            'prikaz' => 'nullable|in:grupisano,stavke',
             'per_page' => 'nullable|integer|min:10|max:200',
             'page' => 'nullable|integer|min:1',
         ]);
@@ -95,7 +96,12 @@ class PlaceniMaterijaliController extends Controller
             ->latest('id')
             ->first();
 
-        $analitika = app(PlaceniMaterijalAnalitikaService::class)->build($data);
+        $analitikaService = app(PlaceniMaterijalAnalitikaService::class);
+        $prikaz = ($data['prikaz'] ?? 'grupisano') === 'stavke' ? 'stavke' : 'grupisano';
+        $data['prikaz'] = $prikaz;
+
+        $groupedArticles = $analitikaService->groupedArticles($data);
+        $analitika = $analitikaService->build($data);
 
         return view('nabavke.placeni-materijali', [
             'rows' => $rows,
@@ -106,6 +112,8 @@ class PlaceniMaterijaliController extends Controller
             'projects' => $projects,
             'lastImport' => $lastImport,
             'analitika' => $analitika,
+            'groupedArticles' => $groupedArticles,
+            'prikaz' => $prikaz,
         ]);
     }
 

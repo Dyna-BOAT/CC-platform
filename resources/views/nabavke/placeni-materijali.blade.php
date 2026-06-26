@@ -119,6 +119,13 @@
         <input name="broj_dokumenta" value="{{ $filters['broj_dokumenta'] ?? '' }}" class="form-control form-control-sm" placeholder="npr. 424">
       </div>
       <div class="col-md-2">
+        <label class="form-label small text-muted mb-1">Prikaz</label>
+        <select name="prikaz" class="form-select form-select-sm">
+          <option value="grupisano" @selected(($filters['prikaz'] ?? 'grupisano') === 'grupisano')>Grupisano po artiklu</option>
+          <option value="stavke" @selected(($filters['prikaz'] ?? 'grupisano') === 'stavke')>Pojedinačne stavke</option>
+        </select>
+      </div>
+      <div class="col-md-2">
         <label class="form-label small text-muted mb-1">Po strani</label>
         <select name="per_page" class="form-select form-select-sm">
           @foreach([25, 50, 100, 200] as $pp)
@@ -135,9 +142,18 @@
 
   @include('nabavke.partials.placeni-materijali-analitika', ['analitika' => $analitika ?? null])
 
+  @if(($prikaz ?? 'grupisano') === 'grupisano')
+    @include('nabavke.partials.placeni-materijali-grupisano', [
+      'groupedArticles' => $groupedArticles ?? [],
+      'prikaz' => $prikaz ?? 'grupisano',
+    ])
+  @else
   <div class="d-flex justify-content-between align-items-center mb-2 small text-muted">
     <span>Stavki: <strong>{{ number_format($total, 0, ',', '.') }}</strong></span>
-    <span>Strana {{ $rows->currentPage() }} / {{ max(1, $rows->lastPage()) }}</span>
+    <div class="btn-group btn-group-sm">
+      <a href="{{ route('nabavke.placeni-materijali', array_merge(collect(request()->query())->except('prikaz')->all(), ['prikaz' => 'grupisano'])) }}" class="btn btn-outline-primary">Grupisano po artiklu</a>
+      <a href="{{ route('nabavke.placeni-materijali', array_merge(collect(request()->query())->except('prikaz')->all(), ['prikaz' => 'stavke'])) }}" class="btn btn-primary">Pojedinačne stavke</a>
+    </div>
   </div>
 
   <div class="table-responsive border rounded bg-white">
@@ -203,6 +219,7 @@
   <div class="mt-3">
     {{ $rows->withQueryString()->links() }}
   </div>
+  @endif
 </div>
 
 @push('scripts')
