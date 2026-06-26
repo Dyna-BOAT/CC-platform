@@ -44,29 +44,15 @@
                 </div>
                 <div class="card-body">
                     <p class="text-muted small mb-4">
-                        Kratki video snimci ekrana telefona pokazuju korake u aplikaciji Voice Recorder.
-                        Tekstualno uputstvo je u nastavku stranice.
+                        Video snimak ekrana telefona pokazuje snimanje, trimovanje i slanje audio zapisa na transkripciju
+                        u aplikaciji Voice Recorder. Tekstualno uputstvo je u nastavku stranice.
                     </p>
 
                     @include('uputstvo.partials.video-instrukcija', [
-                        'title' => '1. Snimanje audio zapisa',
-                        'filename' => '01-snimanje-audia.mp4',
-                        'anchor' => 'snimanje',
-                        'caption' => 'Pokretanje snimanja, postavljanje telefona i čuvanje snimka sa nazivom sastanka.',
-                    ])
-
-                    @include('uputstvo.partials.video-instrukcija', [
-                        'title' => '2. Trimovanje (skraćivanje) snimka',
-                        'filename' => '02-trimovanje-audia.mp4',
-                        'anchor' => 'trimovanje',
-                        'caption' => 'Deljenje dužeg sastanka na delove do 30 minuta pomoću opcije Edit / Trim.',
-                    ])
-
-                    @include('uputstvo.partials.video-instrukcija', [
-                        'title' => '3. Slanje na transkripciju',
-                        'filename' => '03-slanje-na-transkript.mp4',
-                        'anchor' => 'transkript',
-                        'caption' => 'Deljenje audio fajla i upload na TurboScribe radi automatske transkripcije.',
+                        'title' => 'Snimanje, obrada i slanje audio zapisa',
+                        'filename' => 'SnimanjeObradaAudioZapisa.mp4',
+                        'anchor' => 'uputstvo',
+                        'caption' => 'Kompletan postupak: snimanje sastanka, skraćivanje (trim) i deljenje fajla za transkripciju.',
                     ])
                 </div>
             </div>
@@ -88,7 +74,7 @@
 
                     <h5 class="h6 text-secondary fw-semibold mt-4">
                         1. Snimanje novog sastanka
-                        <a href="#video-snimanje" class="small text-decoration-none fw-normal">(video)</a>
+                        <a href="#video-uputstvo" class="small text-decoration-none fw-normal">(video)</a>
                     </h5>
                     <ol>
                         <li>Otvoriti aplikaciju <strong>Voice Recorder</strong>.</li>
@@ -111,7 +97,7 @@
 
                     <h5 class="h6 text-secondary fw-semibold mt-4">
                         3. Skraćivanje (Trim) audio snimka
-                        <a href="#video-trimovanje" class="small text-decoration-none fw-normal">(video)</a>
+                        <a href="#video-uputstvo" class="small text-decoration-none fw-normal">(video)</a>
                     </h5>
                     <p>Ukoliko je snimak veći od 30 minuta, potrebno ga je podeliti na kraće delove:</p>
                     <ol>
@@ -138,7 +124,7 @@
 
                     <h5 class="h6 text-secondary fw-semibold mt-4">
                         5. Slanje na transkripciju
-                        <a href="#video-transkript" class="small text-decoration-none fw-normal">(video)</a>
+                        <a href="#video-uputstvo" class="small text-decoration-none fw-normal">(video)</a>
                     </h5>
                     <p>Nakon skraćivanja:</p>
                     <ol>
