@@ -126,7 +126,7 @@
                         <div class="form-text">Procenat depozita — predlog ili ručni unos (0–100).</div>
                     </div>
                     <div class="mb-2">
-                        <label>Rok plaćanja (dana od datuma prometa)</label>
+                        <label>Rok plaćanja (za datum prometa)</label>
                         @php
                             $danaPredlozi = [7, 15, 30, 45, 60, 90];
                             $danaVrednost = old('ugovor.dana_od_datuma_prometa', $ugovor?->dana_od_datuma_prometa ?? '');
@@ -146,7 +146,7 @@
                                 <option value="{{ $dana }}">{{ $dana }} dana</option>
                             @endforeach
                         </datalist>
-                        <div class="form-text">Broj dana od datuma prometa do roka plaćanja — predlog ili ručni unos.</div>
+                        <div class="form-text">Broj dana za datum prometa do valute plaćanja — predlog ili ručni unos.</div>
                     </div>
                     <div class="mb-2">
                         <label>Početak</label>

@@ -198,7 +198,7 @@ class UgovorInvestitor extends Model
         }
     }
 
-    /** Datum valute plaćanja = datum prometa + rok iz ugovora (dana od datuma prometa). */
+    /** Datum valute plaćanja = datum prometa + rok iz ugovora (za datum prometa). */
     public function datumValuteOdPrometa(?string $datumPrometa): ?string
     {
         if ($datumPrometa === null || $datumPrometa === '' || $this->dana_od_datuma_prometa === null) {

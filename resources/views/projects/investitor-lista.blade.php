@@ -65,7 +65,7 @@
                                     <p class="mb-1"><strong>Depozit:</strong> {{ $ugovor->depozit }}%</p>
                                 @endif
                                 @if($ugovor->dana_od_datuma_prometa !== null)
-                                    <p class="mb-1"><strong>Rok plaćanja:</strong> {{ $ugovor->dana_od_datuma_prometa }} dana od datuma prometa</p>
+                                    <p class="mb-1"><strong>Rok plaćanja (za datum prometa):</strong> {{ $ugovor->dana_od_datuma_prometa }} dana</p>
                                 @endif
                                 <p class="mb-1"><strong>Period:</strong> 
                                     {{ $ugovor->pocetak?->format('d.m.Y') ?? 'N/A' }} - 

@@ -1154,12 +1154,12 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
         if (!prometaIso) {
-            hintEl.textContent = 'Rok plaćanja (ugovor investitora): ' + dana + ' dana od datuma prometa';
+            hintEl.textContent = 'Rok plaćanja (ugovor investitora, za datum prometa): ' + dana + ' dana';
             return;
         }
         const valuta = addDaysToIso(prometaIso, dana);
         hintEl.textContent = 'Valuta plaćanja (ugovor investitora): ' + formatDatumHint(valuta)
-            + ' — ' + dana + ' dana od datuma prometa (' + formatDatumHint(prometaIso) + ')';
+            + ' — ' + dana + ' dana za datum prometa (' + formatDatumHint(prometaIso) + ')';
     }
 
     function syncCreateDatumPrometa() {
