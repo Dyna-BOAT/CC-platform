@@ -1,5 +1,5 @@
 @php
-    $videoPath = 'uputstvo/zapisnik-sastanka/' . $filename;
+    $videoPath = 'media/zapisnik-sastanka/' . $filename;
     $videoExists = file_exists(public_path($videoPath));
 @endphp
 
