@@ -2,12 +2,47 @@
 @include('layouts.navigation')
 
 @section('content')
+@php
+    $showUpitForm = empty($globalUpit) || !empty($project);
+@endphp
 
 <div class="p-5 container upit-mail-container" style="padding-top:5px !important;">
-    <h3>Upit za ponudu - tender: {{ $tender->name }}</h3>
+    <h3>
+        @if(!empty($globalUpit))
+            Upit za ponudu
+            @if(!empty($project))
+                — {{ $project->name }}
+            @endif
+        @else
+            Upit za ponudu - tender: {{ $tender->name }}
+        @endif
+    </h3>
+
+    @if(!empty($globalUpit))
+        <div class="card mb-4 border-primary shadow-sm">
+            <div class="card-body py-3">
+                <label for="globalProjectSelect" class="form-label fw-semibold mb-2">Aktivan projekat</label>
+                <select id="globalProjectSelect" class="form-select">
+                    <option value="">— Izaberite projekat —</option>
+                    @foreach($projects as $p)
+                        <option value="{{ $p->id }}" @selected(!empty($project) && $project->id === $p->id)>{{ $p->name }}</option>
+                    @endforeach
+                </select>
+                <div class="form-text">Prikazani su samo aktivni projekti sa povezanim tenderom.</div>
+                @if($projects->isEmpty())
+                    <div class="alert alert-warning mt-3 mb-0 small">
+                        Trenutno nema aktivnih projekata sa povezanim tenderom za slanje upita.
+                    </div>
+                @endif
+            </div>
+        </div>
+    @endif
+
+    @if(!empty($tender))
     <a href="{{ route('lista-upita-ponuda', $tender->id) }}" class="btn btn-light btn-outline-dark btn-sm">
         <small>Lista upita i ponuda</small>
     </a>
+    @endif
     {{-- Flash messages / errors --}}
     <div class="mt-3">
         @if(session('success'))
@@ -32,6 +67,12 @@
             </div>
         @endif
     </div>
+
+    @if(!$showUpitForm)
+        <div class="alert alert-info mb-0">
+            Izaberite projekat iz liste da biste otvorili formu za slanje upita za ponudu.
+        </div>
+    @else
     <form method="POST" action="{{ route('upit.sendMail', $tender) }}" enctype="multipart/form-data">
         @csrf
         <input type="hidden" name="user_id" value="{{ auth()->user()->id }}">
@@ -179,8 +220,10 @@
             <button type="submit" class="btn btn-warning btn-outline-dark col-12">Pošalji upite</button>
         </div>
     </form>
+    @endif
 </div>
 
+@if($showUpitForm)
 @push('scripts')
 @include('includes.scripts.radovi-autocomplete')
 <script src="https://cdn.ckeditor.com/ckeditor5/39.0.1/classic/ckeditor.js"></script>
@@ -534,5 +577,17 @@ document.addEventListener('DOMContentLoaded', function () {
 }
 </style>
 @endpush
+@endif
+
+@if(!empty($globalUpit))
+@push('scripts')
+<script>
+document.getElementById('globalProjectSelect')?.addEventListener('change', function () {
+    const base = @json(route('upit-ponuda.global'));
+    window.location = this.value ? `${base}?project=${encodeURIComponent(this.value)}` : base;
+});
+</script>
+@endpush
+@endif
 
 @endsection

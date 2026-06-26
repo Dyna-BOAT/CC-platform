@@ -680,6 +680,11 @@ Route::post('/posalji-upit/{tender}', [ListaPonudaController::class, 'sendUpite'
 Route::get('/send-upit-projekat/{project}', [ListaPonudaController::class, 'sendUpitForProject'])
     ->name('projects.sendUpitPonuda');
 
+// Globalna forma — izbor aktivnog projekta (direktori, admin, referenti TP i nabavke)
+Route::get('/posalji-upit-ponudu', [ListaPonudaController::class, 'sendUpitGlobalPage'])
+    ->middleware('auth')
+    ->name('upit-ponuda.global');
+
 Route::get('/vrste-radova/search', [NabavkeController::class, 'getOsnovnaVrstaRadova'])->name('vrste-radova.search');
 
 Route::get('/odobrena-ponuda/{tender}', [PlanUgovaranjaController::class, 'linkPonuda'])->name('odobrena.ponuda');

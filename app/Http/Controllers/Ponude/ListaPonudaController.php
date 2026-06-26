@@ -14,7 +14,7 @@ use App\Models\Tender;
 use App\Models\Project;
 use App\Models\TenderDocument;
 use App\Services\MailService;
-use App\Services\Ponude\UlaznePonudeListaSyncService;
+use App\Support\UpitPonudaAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -316,15 +316,66 @@ class ListaPonudaController extends Controller
 
     public function sendUpitPage(Request $request, $tenderId)
     {
+        return view('ponuda.sendUpit', $this->sendUpitViewData((int) $tenderId));
+    }
+
+    /**
+     * Globalna forma za slanje upita — izbor aktivnog projekta iz padajuće liste.
+     * Dostupno direktorima, adminima i referentima tehničke pripreme / nabavke.
+     */
+    public function sendUpitGlobalPage(Request $request)
+    {
+        UpitPonudaAccess::authorizeGlobal($request->user());
+
+        $projects = $this->activeProjectsForUpit();
+        $project = null;
+
+        if ($request->filled('project')) {
+            $project = $projects->firstWhere('id', (int) $request->query('project'));
+            if (! $project) {
+                return redirect()
+                    ->route('upit-ponuda.global')
+                    ->with('error', 'Izabrani projekat nije aktivan ili nema povezan tender za slanje upita.');
+            }
+        }
+
+        $viewData = [
+            'globalUpit' => true,
+            'projects' => $projects,
+            'project' => $project,
+        ];
+
+        if ($project) {
+            $viewData = array_merge($this->sendUpitViewData((int) $project->tender_id), $viewData);
+        } else {
+            $viewData['tender'] = null;
+        }
+
+        return view('ponuda.sendUpit', $viewData);
+    }
+
+    /**
+     * @return \Illuminate\Support\Collection<int, Project>
+     */
+    private function activeProjectsForUpit()
+    {
+        return Project::query()
+            ->where('status', 'aktivan')
+            ->whereNotNull('tender_id')
+            ->orderBy('name')
+            ->get(['id', 'name', 'tender_id']);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function sendUpitViewData(int $tenderId): array
+    {
         $osnovne_vrste_radova = OsnovneVrsteRadova::all();
-        // $tender = Tender::find($tenderId);
         $tender = Tender::with('documents')->findOrFail($tenderId);
         $poslovniPartneri = PoslovniPartner::all();
         $existingDocs = TenderDocument::where('tender_id', $tenderId)->get();
 
-        // Tehnicka priprema treba da vidi SVE foldere iz tenderske dokumentacije.
-        // Grupisemo po punoj putanji, a za labelu skidamo "Tenderi/{tender}" prefiks
-        // pa ostaje citljiva relativna putanja foldera.
         $tenderPrefix = 'Tenderi/' . ($tender->name ?? '');
         $documentsByFolder = $tender->documents
             ->sortBy(fn ($doc) => (string) ($doc->path ?? ''))
@@ -335,18 +386,20 @@ class ListaPonudaController extends Controller
                 }
                 if (strpos($path, $tenderPrefix) === 0) {
                     $rel = ltrim(substr($path, strlen($tenderPrefix)), '/');
+
                     return $rel === '' ? 'root' : $rel;
                 }
+
                 return $path;
             });
 
-        return view('ponuda.sendUpit', compact(
+        return compact(
             'tender',
             'poslovniPartneri',
             'existingDocs',
             'osnovne_vrste_radova',
             'documentsByFolder'
-        ));
+        );
     }
 
     /**
@@ -356,11 +409,14 @@ class ListaPonudaController extends Controller
     public function sendUpitForProject(Request $request, $projectId)
     {
         $project = Project::findOrFail($projectId);
-        if (!$project->tender_id) {
+        if (! $project->tender_id) {
             abort(404, 'Ovaj projekat nema povezan tender za slanje upita.');
         }
 
-        return $this->sendUpitPage($request, $project->tender_id);
+        return view('ponuda.sendUpit', array_merge(
+            $this->sendUpitViewData((int) $project->tender_id),
+            ['project' => $project]
+        ));
     }
     public function sendUpite(Request $request, $tenderId)
     {
