@@ -685,6 +685,10 @@ Route::get('/posalji-upit-ponudu', [ListaPonudaController::class, 'sendUpitGloba
     ->middleware('auth')
     ->name('upit-ponuda.global');
 
+Route::get('/ajax/search-materijal', [ListaPonudaController::class, 'searchMaterijal'])
+    ->middleware('auth')
+    ->name('ajax.search-materijal');
+
 Route::get('/posalji-upit-ponudu/forma/{project}', [ListaPonudaController::class, 'sendUpitGlobalFormFragment'])
     ->middleware('auth')
     ->name('upit-ponuda.global.form');

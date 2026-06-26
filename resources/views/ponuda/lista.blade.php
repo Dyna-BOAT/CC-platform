@@ -152,6 +152,11 @@
                 <!-- <td>{{ $ponuda->razlog_odbijanja ?? '-' }}</td> -->
                 <td>
                     <div class="d-flex flex-wrap gap-1">
+                        @if($ponuda->materijali?->count())
+                            @foreach($ponuda->materijali as $mat)
+                                <span class="badge bg-info text-dark small">{{ $mat->naziv }}</span>
+                            @endforeach
+                        @endif
 
                         {{-- Grupa radova --}}
                         @if($ponuda->grupeRadova?->count())

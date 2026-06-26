@@ -1,0 +1,130 @@
+<script>
+window.syncUpitTipKategorijeBlocks = function () {
+    const form = document.getElementById('globalUpitSendForm') || document.querySelector('form[action*="posalji-upit"]');
+    if (!form) return;
+
+    const materijal = form.querySelector('.upit-tip-materijal');
+    const radimaterijal = form.querySelector('.upit-tip-radimaterijal');
+    const rad = form.querySelector('.upit-tip-rad');
+    const radoviBlock = document.getElementById('upitRadoviBlock');
+    const materijaliBlock = document.getElementById('upitMaterijaliBlock');
+
+    const showMaterijali = !!(materijal?.checked || radimaterijal?.checked);
+    const showRadovi = !materijal?.checked || !!radimaterijal?.checked;
+
+    if (radoviBlock) {
+        radoviBlock.classList.toggle('d-none', !showRadovi);
+    }
+    if (materijaliBlock) {
+        materijaliBlock.classList.toggle('d-none', !showMaterijali);
+    }
+};
+
+window.initUpitMaterijalAutocomplete = function () {
+    const input = document.getElementById('materijalSearch');
+    const results = document.getElementById('materijalResults');
+    const selected = document.getElementById('selectedMaterijali');
+    const hidden = document.getElementById('materijaliHiddenWrapper');
+    const block = document.getElementById('upitMaterijaliBlock');
+
+    if (!input || !results || !selected || !hidden || !block) return;
+
+    let selectedItems = [];
+    let timer = null;
+
+    function renderHidden() {
+        hidden.innerHTML = '';
+        selectedItems.forEach(item => {
+            const n = document.createElement('input');
+            n.type = 'hidden';
+            n.name = 'materijali_nazivi[]';
+            n.value = item.naziv;
+            hidden.appendChild(n);
+
+            const p = document.createElement('input');
+            p.type = 'hidden';
+            p.name = 'materijali_plan_nabavka_id[]';
+            p.value = item.plan_nabavka_id || '';
+            hidden.appendChild(p);
+        });
+    }
+
+    function addMaterijal(item) {
+        const naziv = (item.naziv || '').trim();
+        if (!naziv) return;
+        if (selectedItems.some(s => s.naziv.toLowerCase() === naziv.toLowerCase())) return;
+
+        selectedItems.push({
+            naziv,
+            plan_nabavka_id: item.plan_nabavka_id || null,
+        });
+
+        const tag = document.createElement('span');
+        tag.className = 'badge bg-info text-dark d-inline-flex align-items-center gap-1';
+        tag.innerHTML = naziv + ' <button type="button" class="btn-close btn-close-white btn-sm" aria-label="Ukloni"></button>';
+        tag.querySelector('button').addEventListener('click', () => {
+            selectedItems = selectedItems.filter(s => s.naziv !== naziv);
+            tag.remove();
+            renderHidden();
+        });
+        selected.appendChild(tag);
+        renderHidden();
+        input.value = '';
+        results.innerHTML = '';
+    }
+
+    input.addEventListener('input', function () {
+        const q = this.value.trim();
+        clearTimeout(timer);
+        results.innerHTML = '';
+        if (q.length < 1) return;
+
+        const projectId = block.dataset.projectId || '';
+        timer = setTimeout(() => {
+            const url = @json(route('ajax.search-materijal')) + '?q=' + encodeURIComponent(q)
+                + (projectId ? '&project_id=' + encodeURIComponent(projectId) : '');
+            fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } })
+                .then(r => r.json())
+                .then(data => {
+                    results.innerHTML = '';
+                    (data || []).forEach(item => {
+                        const li = document.createElement('li');
+                        li.className = 'list-group-item list-group-item-action';
+                        li.textContent = item.label || item.naziv;
+                        li.addEventListener('click', () => addMaterijal(item));
+                        results.appendChild(li);
+                    });
+                    if (!data?.length) {
+                        results.innerHTML = '<li class="list-group-item text-muted small">Nema rezultata — Enter za slobodan unos</li>';
+                    }
+                });
+        }, 250);
+    });
+
+    input.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            const q = this.value.trim();
+            if (q) addMaterijal({ naziv: q, plan_nabavka_id: null });
+        }
+    });
+
+    document.addEventListener('click', function (e) {
+        if (!e.target.closest('#materijalSearch') && !e.target.closest('#materijalResults')) {
+            results.innerHTML = '';
+        }
+    });
+};
+
+window.initUpitTipKategorijeToggle = function () {
+    const form = document.getElementById('globalUpitSendForm') || document.querySelector('form[action*="posalji-upit"]');
+    if (!form) return;
+
+    form.querySelectorAll('.upit-tip-materijal, .upit-tip-radimaterijal, .upit-tip-rad').forEach(cb => {
+        cb.addEventListener('change', window.syncUpitTipKategorijeBlocks);
+    });
+
+    window.syncUpitTipKategorijeBlocks();
+    window.initUpitMaterijalAutocomplete();
+};
+</script>

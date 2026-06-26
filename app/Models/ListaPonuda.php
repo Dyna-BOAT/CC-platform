@@ -128,6 +128,12 @@ class ListaPonuda extends Model
             'lista_ponuda_id', 
             'pozicija_radova_id'); 
     }
+
+    public function materijali()
+    {
+        return $this->hasMany(ListaPonudaMaterijal::class, 'lista_ponuda_id');
+    }
+
     public function analizaFiles()
     {
         return $this->belongsToMany(AnalizaFile::class, 'analiza_file_ponuda', 'lista_ponuda_id', 'analiza_file_id');

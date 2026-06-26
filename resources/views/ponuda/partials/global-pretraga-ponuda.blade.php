@@ -109,7 +109,11 @@
                                     @endif
                                 </td>
                                 <td class="small">
-                                    @if($ponuda->grupeRadova?->count())
+                                    @if($ponuda->materijali?->count())
+                                        @foreach($ponuda->materijali->take(3) as $mat)
+                                            <span class="badge bg-info text-dark">{{ $mat->naziv }}</span>
+                                        @endforeach
+                                    @elseif($ponuda->grupeRadova?->count())
                                         @foreach($ponuda->grupeRadova->take(2) as $grupa)
                                             <span class="badge bg-secondary">{{ $grupa->sifra }} {{ $grupa->naziv }}</span>
                                         @endforeach

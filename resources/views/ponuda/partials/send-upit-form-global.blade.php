@@ -11,41 +11,23 @@
     @csrf
     <input type="hidden" name="user_id" value="{{ auth()->user()->id }}">
     <input type="hidden" name="project_id" value="{{ $project->id }}">
-    <div class="row mb-3">
+    <div class="row mb-3 upit-tip-checkboxes">
         <div class="col-3" style="background-color: lightgrey; padding: 3px; border-radius: 5px; margin: 3px; text-align:center;">
             <label>Materijal</label>
-            <input type="checkbox" name="materijal" class="btn btn-sm btn-success" />
+            <input type="checkbox" name="materijal" class="upit-tip-materijal" value="1" />
         </div>
         <div class="col-3" style="background-color: lightgrey; padding: 3px; border-radius: 5px; margin: 3px; text-align:center;">
             <label>Rad i Materijal</label>
-            <input type="checkbox" name="radimaterijal" class="btn btn-sm btn-success" />
+            <input type="checkbox" name="radimaterijal" class="upit-tip-radimaterijal" value="1" />
         </div>
         <div class="col-3" style="background-color: lightgrey; padding: 3px; border-radius: 5px; margin: 3px; text-align:center;">
             <label>Rad/Usluge</label>
-            <input type="checkbox" name="rad" class="btn btn-sm btn-success" />
+            <input type="checkbox" name="rad" class="upit-tip-rad" value="1" />
         </div>
     </div>
     <div class="row g-3">
-        <div class="col-md-12 position-relative">
-            <label>Grupa radova</label>
-            <input type="text" id="grupaRadovaSearch" class="form-control" autocomplete="off">
-            <ul id="grupaRadovaResults" class="list-group position-absolute mt-1 w-50"></ul>
-            <div id="selectedGrupe" class="mt-2"></div>
-        </div>
-        <div class="col-md-12 position-relative">
-            <label>Vrsta radova</label>
-            <input type="text" id="vrstaRadovaSearch" class="form-control" autocomplete="off" disabled>
-            <ul id="vrstaRadovaResults" class="list-group position-absolute mt-1 w-50"></ul>
-            <div id="selectedVrste" class="mt-2"></div>
-            <div id="vrstaHiddenWrapper"></div>
-        </div>
-        <div class="col-md-12 position-relative">
-            <label>Pozicija radova</label>
-            <input type="text" id="pozicijaRadovaSearch" class="form-control" autocomplete="off" disabled>
-            <ul id="pozicijaRadovaResults" class="list-group position-absolute mt-1 w-50"></ul>
-            <div id="selectedPozicije" class="mt-2"></div>
-            <div id="pozicijaHiddenWrapper"></div>
-        </div>
+        @include('ponuda.partials.upit-kategorije-fields', ['project' => $project])
+
         <div class="col-md-12 position-relative">
             <label for="poslovniPartnerSearch">Pretrazi poslovnog partnera</label>
             <input type="text" name="poslovni_partner_search" id="poslovniPartnerSearch" class="form-control" autocomplete="off">

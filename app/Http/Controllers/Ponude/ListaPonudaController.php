@@ -6,8 +6,10 @@ use App\Http\Adapter\TenderStorage;
 use App\Http\Controllers\Controller;
 use App\Models\Kategorije\GrupaRadova;
 use App\Models\ListaPonuda;
+use App\Models\ListaPonudaMaterijal;
 use App\Models\OsnovneVrsteRadova;
 use App\Models\PartnerKategorijeRadova;
+use App\Models\PlanNabavka;
 use App\Models\PonudaDokument;
 use App\Models\PoslovniPartner;
 use App\Models\Project;
@@ -379,6 +381,117 @@ class ListaPonudaController extends Controller
         ));
     }
 
+    /**
+     * Pretraga materijala za formu upita (plan nabavke projekta + raniji unosi).
+     */
+    public function searchMaterijal(Request $request)
+    {
+        $q = trim((string) $request->query('q', ''));
+        if (mb_strlen($q) < 1) {
+            return response()->json([]);
+        }
+
+        $projectId = (int) $request->query('project_id');
+        $like = '%' . $q . '%';
+        $seen = [];
+        $results = [];
+
+        if ($projectId > 0) {
+            $verzija = PlanNabavka::query()
+                ->where('project_id', $projectId)
+                ->max('verzija_br') ?? 1;
+
+            $planRows = PlanNabavka::query()
+                ->where('project_id', $projectId)
+                ->where('verzija_br', $verzija)
+                ->where(function ($qq) use ($like) {
+                    $qq->where('naziv_materijala', 'like', $like)
+                        ->orWhere('opis_materijala', 'like', $like)
+                        ->orWhere('pozicija', 'like', $like);
+                })
+                ->orderBy('naziv_materijala')
+                ->limit(25)
+                ->get(['id', 'naziv_materijala', 'opis_materijala', 'pozicija', 'jedinica_mere']);
+
+            foreach ($planRows as $row) {
+                $naziv = trim((string) ($row->naziv_materijala ?: $row->opis_materijala ?: $row->pozicija));
+                if ($naziv === '') {
+                    continue;
+                }
+                $key = mb_strtolower($naziv);
+                if (isset($seen[$key])) {
+                    continue;
+                }
+                $seen[$key] = true;
+                $label = $naziv;
+                if ($row->jedinica_mere) {
+                    $label .= ' (' . $row->jedinica_mere . ')';
+                }
+                $results[] = [
+                    'naziv' => $naziv,
+                    'label' => $label,
+                    'plan_nabavka_id' => $row->id,
+                    'source' => 'plan',
+                ];
+            }
+        }
+
+        $existing = ListaPonudaMaterijal::query()
+            ->where('naziv', 'like', $like)
+            ->when($projectId > 0, function ($qq) use ($projectId) {
+                $qq->whereHas('listaPonuda', fn ($lq) => $lq->where('project_id', $projectId));
+            })
+            ->distinct()
+            ->orderBy('naziv')
+            ->limit(15)
+            ->pluck('naziv');
+
+        foreach ($existing as $naziv) {
+            $naziv = trim((string) $naziv);
+            if ($naziv === '') {
+                continue;
+            }
+            $key = mb_strtolower($naziv);
+            if (isset($seen[$key])) {
+                continue;
+            }
+            $seen[$key] = true;
+            $results[] = [
+                'naziv' => $naziv,
+                'label' => $naziv,
+                'plan_nabavka_id' => null,
+                'source' => 'history',
+            ];
+        }
+
+        return response()->json(array_slice($results, 0, 30));
+    }
+
+    private function syncListaMaterijali(ListaPonuda $lista, Request $request): void
+    {
+        if (! $request->has('materijal') && ! $request->has('radimaterijal')) {
+            return;
+        }
+
+        $nazivi = (array) $request->input('materijali_nazivi', []);
+        $planIds = (array) $request->input('materijali_plan_nabavka_id', []);
+
+        $lista->materijali()->delete();
+
+        foreach ($nazivi as $i => $naziv) {
+            $naziv = trim((string) $naziv);
+            if ($naziv === '') {
+                continue;
+            }
+            $planId = ! empty($planIds[$i]) ? (int) $planIds[$i] : null;
+
+            $lista->materijali()->create([
+                'naziv' => $naziv,
+                'plan_nabavka_id' => $planId ?: null,
+            ]);
+        }
+    }
+
     private function globalPonudePretraga(Request $request, $projects): ?\Illuminate\Contracts\Pagination\LengthAwarePaginator
     {
         if (! $request->filled('pretraga')) {
@@ -396,6 +509,7 @@ class ListaPonudaController extends Controller
                 'vrstaRadova',
                 'pozicijaRadova',
                 'documents',
+                'materijali',
             ]);
 
         if ($request->filled('project')) {
@@ -547,13 +661,22 @@ class ListaPonudaController extends Controller
         $firstPartnerId = $partnerIds[0] ?? null;
         $partner = $firstPartnerId ? PoslovniPartner::find($firstPartnerId) : null;
 
+        $materijalNazivi = array_values(array_filter(array_map(
+            fn ($n) => trim((string) $n),
+            (array) $request->input('materijali_nazivi', [])
+        )));
+        $isMaterijalTip = $request->has('materijal') || $request->has('radimaterijal');
+
         try {
             $lista = ListaPonuda::create([
                 'tender_id' => $tenderId,
+                'project_id' => $request->input('project_id') ?: null,
                 'poslovni_partner_id' => $partner->id ?? null,
                 'naziv_ponudjaca' => $partner->naziv ?? null,
                 'user_id' => $request->user_id,
-                'grupa_radova' => isset($grupaIds[0]) ? GrupaRadova::find($grupaIds[0])->naziv : null,
+                'grupa_radova' => ($isMaterijalTip && empty($grupaId) && ! empty($materijalNazivi))
+                    ? $materijalNazivi[0]
+                    : (isset($grupaIds[0]) ? GrupaRadova::find($grupaIds[0])?->naziv : null),
                 'grupa_radova_id' => $grupaIds[0] ?? null,
                 'materijal' => $request->has('materijal'),
                 'radimaterijal' => $request->has('radimaterijal'),
@@ -562,6 +685,8 @@ class ListaPonudaController extends Controller
         } catch (\Exception $e) {
             return back()->with('error', 'Greška pri kreiranju ponude: ' . $e->getMessage());
         }
+
+        $this->syncListaMaterijali($lista, $request);
 
         // Sinhronizacija relacija u ListaPonuda
         if (!empty($vrstaIds)) {
