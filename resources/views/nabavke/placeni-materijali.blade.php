@@ -24,7 +24,7 @@
     </div>
     <div class="d-flex gap-2">
       <a href="#import-excel" class="btn btn-sm btn-primary">
-        <i class="bi bi-upload"></i> Import Excel
+        <i class="bi bi-upload"></i> Uvezi u bazu materijala
       </a>
       <a href="{{ route('nabavke.index') }}" class="btn btn-sm btn-outline-secondary">← Nabavke</a>
       @if($project)
@@ -64,7 +64,7 @@
       </div>
       <div class="col-md-5">
         <button class="btn btn-sm btn-primary" type="submit">
-          <i class="bi bi-upload"></i> Uvezi Excel
+          <i class="bi bi-upload"></i> Uvezi u bazu materijala
         </button>
         <span class="small text-muted ms-2">Novi uvoz zamenjuje prethodne stavke za izabrani projekat.</span>
       </div>
@@ -72,7 +72,11 @@
     </form>
   </div>
 
-  <form method="GET" action="{{ route('nabavke.placeni-materijali') }}" class="card card-body mb-3">
+  <form method="GET" action="{{ route('nabavke.placeni-materijali') }}" class="card card-body mb-3" id="placeni-materijali-filter-form">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+      <strong class="small text-uppercase text-muted">Pretraga i filteri</strong>
+      <span class="small text-muted">Unesite šifru ili naziv artikla za analitiku</span>
+    </div>
     <div class="row g-2">
       <div class="col-md-3">
         <label class="form-label small text-muted mb-1">Projekat</label>
@@ -95,12 +99,13 @@
       </div>
       <div class="col-md-2">
         <label class="form-label small text-muted mb-1">Šifra artikla</label>
-        <input name="sifra_artikla" value="{{ $filters['sifra_artikla'] ?? '' }}" class="form-control form-control-sm" placeholder="npr. MAT089">
+        <input name="sifra_artikla" id="sifra_artikla" value="{{ $filters['sifra_artikla'] ?? '' }}" class="form-control form-control-sm" placeholder="npr. MAT089" list="materijal-suggest-list" autocomplete="off">
       </div>
       <div class="col-md-3">
         <label class="form-label small text-muted mb-1">Naziv artikla</label>
-        <input name="naziv_artikla" value="{{ $filters['naziv_artikla'] ?? '' }}" class="form-control form-control-sm">
+        <input name="naziv_artikla" id="naziv_artikla" value="{{ $filters['naziv_artikla'] ?? '' }}" class="form-control form-control-sm" list="materijal-suggest-list" autocomplete="off">
       </div>
+      <datalist id="materijal-suggest-list"></datalist>
       <div class="col-md-2">
         <label class="form-label small text-muted mb-1">Šifra partnera</label>
         <input name="sifra_partnera" value="{{ $filters['sifra_partnera'] ?? '' }}" class="form-control form-control-sm" placeholder="npr. K0005">
@@ -122,11 +127,13 @@
         </select>
       </div>
       <div class="col-md-3 d-flex align-items-end gap-2">
-        <button class="btn btn-sm btn-primary" type="submit">Primeni filter</button>
+        <button class="btn btn-sm btn-primary" type="submit">Pretraži / analitika</button>
         <a class="btn btn-sm btn-outline-secondary" href="{{ route('nabavke.placeni-materijali') }}">Poništi</a>
       </div>
     </div>
   </form>
+
+  @include('nabavke.partials.placeni-materijali-analitika', ['analitika' => $analitika ?? null])
 
   <div class="d-flex justify-content-between align-items-center mb-2 small text-muted">
     <span>Stavki: <strong>{{ number_format($total, 0, ',', '.') }}</strong></span>
@@ -197,4 +204,63 @@
     {{ $rows->withQueryString()->links() }}
   </div>
 </div>
+
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const suggestUrl = @json(route('nabavke.placeni-materijali.suggest'));
+  const datalist = document.getElementById('materijal-suggest-list');
+  const sifraInput = document.getElementById('sifra_artikla');
+  const nazivInput = document.getElementById('naziv_artikla');
+  const projectSelect = document.querySelector('#placeni-materijali-filter-form select[name="project_id"]');
+  let timer = null;
+
+  function fillSuggest(q) {
+    if (!datalist || !q || q.length < 2) {
+      if (datalist) datalist.innerHTML = '';
+      return;
+    }
+
+    const params = new URLSearchParams({ q });
+    if (projectSelect && projectSelect.value) {
+      params.set('project_id', projectSelect.value);
+    }
+
+    fetch(suggestUrl + '?' + params.toString(), {
+      headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+    })
+      .then(r => r.json())
+      .then(items => {
+        datalist.innerHTML = '';
+        items.forEach(item => {
+          const opt = document.createElement('option');
+          opt.value = item.label;
+          opt.dataset.sifra = item.sifra || '';
+          opt.dataset.naziv = item.naziv || '';
+          datalist.appendChild(opt);
+        });
+      })
+      .catch(() => {});
+  }
+
+  function onMaterialInput(el) {
+    clearTimeout(timer);
+    timer = setTimeout(() => fillSuggest(el.value.trim()), 250);
+  }
+
+  [sifraInput, nazivInput].forEach(el => {
+    if (!el) return;
+    el.addEventListener('input', () => onMaterialInput(el));
+    el.addEventListener('change', function () {
+      const val = this.value;
+      const match = Array.from(datalist?.options || []).find(o => o.value === val);
+      if (match) {
+        if (sifraInput && match.dataset.sifra) sifraInput.value = match.dataset.sifra;
+        if (nazivInput && match.dataset.naziv) nazivInput.value = match.dataset.naziv;
+      }
+    });
+  });
+});
+</script>
+@endpush
 @endsection

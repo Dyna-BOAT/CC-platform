@@ -19,7 +19,7 @@
             </a>
             @include('nabavke.partials.placeni-materijali-import-form', [
                 'projectId' => $projectId,
-                'buttonLabel' => 'Uvezi plaćene materijale',
+                'buttonLabel' => 'Uvezi u bazu materijala',
             ])
             <a href="{{ route('plan-nabavka.template.download', $projectId) }}" class="btn btn-sm btn-outline-secondary">
                 <i class="bi bi-file-earmark-excel"></i> Preuzmi šablon (Excel)

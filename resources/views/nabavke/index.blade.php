@@ -14,7 +14,7 @@
             <i class="bi bi-table"></i> Lista plaćenih materijala
         </a>
         @include('nabavke.partials.placeni-materijali-import-form', [
-            'buttonLabel' => 'Uvezi Excel',
+            'buttonLabel' => 'Uvezi u bazu materijala',
             'inputWidth' => 'width: 220px;',
         ])
         @if(\App\Support\UpitPonudaAccess::canSendGlobal(auth()->user()))

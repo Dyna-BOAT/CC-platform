@@ -160,7 +160,12 @@ Route::middleware(['auth'])->prefix('admin/email-signature-templates')->group(fu
 });
 
 Route::get('/dashboard', function () {
-    return view('dashboard');
+    $projects = \App\Models\Project::query()
+        ->where('status', 'aktivan')
+        ->orderBy('name')
+        ->get(['id', 'name', 'zavodni_broj']);
+
+    return view('dashboard', compact('projects'));
 })->middleware(['auth', 'verified'])->name('dashboard');
 
 Route::get('/uputstvo/organizacija-dokumentacije', function () {
@@ -430,6 +435,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/nabavke', [NabavkeController::class, 'index'])->name('nabavke.index');
     Route::get('/nabavke/placeni-materijali', [PlaceniMaterijaliController::class, 'index'])
         ->name('nabavke.placeni-materijali');
+    Route::get('/nabavke/placeni-materijali/suggest', [PlaceniMaterijaliController::class, 'suggest'])
+        ->name('nabavke.placeni-materijali.suggest');
     Route::post('/nabavke/placeni-materijali/import', [PlaceniMaterijaliController::class, 'import'])
         ->name('nabavke.placeni-materijali.import');
 

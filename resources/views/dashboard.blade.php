@@ -1,5 +1,39 @@
 @include('layouts.navigation')
 
+@php
+    $roles_admins = ['superadmin','admin'];
+    $roles_top = [
+        'Direktor','direktor','Direktor razvoja',
+        'Izvršni direktor','Izvrsni direktor','izvrsni',
+        'Tehnički direktor','Tehnicki direktor','tehnicki',
+        'Zamenik direktora','Operativni',
+    ];
+    $roles_tp = [
+        'Rukovodilac službe tehnicke pripreme','Rukovodilac sluzbe tehnicke pripreme',
+        'Rukovodilac službe tehničke pripreme','Rukovodilac sluzbe tehničke pripreme',
+        'Referent tehnicke pripreme','Referent tehničke pripreme',
+    ];
+    $roles_nabavka = [
+        'Rukovodilac službe nabavke','Rukovodilac sluzbe nabavke',
+        'Menadžer službe nabavke','Menadžer sluzbe nabavke','Menadzer sluzbe nabavke',
+        'Referent službe nabavke','Referent sluzbe nabavke',
+        'Rukovodilac nabavke',
+    ];
+    $roles_pravna = ['Rukovodilac pravne službe','Rukovodilac pravne sluzbe','Pravnik'];
+    $roles_proj_biro = ['Rukovodilac projektnog biroa','Rukovodilac sektora projektovanja'];
+    $roles_mep = ['Rukovodilac sektora za MEP','Rukovodilac sektora MEP'];
+    $roles_gradiliste = [
+        'Rukovodilac radova na gradilištu AG','Rukovodilac radova na gradilistu AG',
+        'Koordinator radova na gradilištu opremanje','Koordinator radova na gradilistu opremanje',
+        'Rukovodilac sektora opremanja',
+        'Koordinator radova za HVAC','Koordinator radova za ViK',
+        'Menadžer gradilišne dokumentacije','Menadzer gradilisne dokumentacije',
+    ];
+    $roles_koord = ['Koordinator projekta','Project Manager','PM'];
+    $roles_pa = ['Plan i analiza','Plan i anlaiza'];
+    $roles_iir = ['Istraživanje i razvoj','Istrazivanje i razvoj'];
+@endphp
+
 <x-app-layout>
     <x-slot name="header">
         @if(Auth::check())
@@ -45,42 +79,6 @@
                     Uvezi poslovne partnere
                 </a><br />
             @endif
-
-            @php
-                // Lista uloga koje obuhvataju i varijante sa i bez dijakritike,
-                // jer se isti naziv u sistemu javlja u obe forme (npr. „službe" i „sluzbe").
-                $roles_admins = ['superadmin','admin'];
-                $roles_top = [
-                    'Direktor','direktor','Direktor razvoja',
-                    'Izvršni direktor','Izvrsni direktor','izvrsni',
-                    'Tehnički direktor','Tehnicki direktor','tehnicki',
-                    'Zamenik direktora','Operativni',
-                ];
-                $roles_tp = [
-                    'Rukovodilac službe tehnicke pripreme','Rukovodilac sluzbe tehnicke pripreme',
-                    'Rukovodilac službe tehničke pripreme','Rukovodilac sluzbe tehničke pripreme',
-                    'Referent tehnicke pripreme','Referent tehničke pripreme',
-                ];
-                $roles_nabavka = [
-                    'Rukovodilac službe nabavke','Rukovodilac sluzbe nabavke',
-                    'Menadžer službe nabavke','Menadžer sluzbe nabavke','Menadzer sluzbe nabavke',
-                    'Referent službe nabavke','Referent sluzbe nabavke',
-                    'Rukovodilac nabavke',
-                ];
-                $roles_pravna = ['Rukovodilac pravne službe','Rukovodilac pravne sluzbe','Pravnik'];
-                $roles_proj_biro = ['Rukovodilac projektnog biroa','Rukovodilac sektora projektovanja'];
-                $roles_mep = ['Rukovodilac sektora za MEP','Rukovodilac sektora MEP'];
-                $roles_gradiliste = [
-                    'Rukovodilac radova na gradilištu AG','Rukovodilac radova na gradilistu AG',
-                    'Koordinator radova na gradilištu opremanje','Koordinator radova na gradilistu opremanje',
-                    'Rukovodilac sektora opremanja',
-                    'Koordinator radova za HVAC','Koordinator radova za ViK',
-                    'Menadžer gradilišne dokumentacije','Menadzer gradilisne dokumentacije',
-                ];
-                $roles_koord = ['Koordinator projekta','Project Manager','PM'];
-                $roles_pa = ['Plan i analiza','Plan i anlaiza'];
-                $roles_iir = ['Istraživanje i razvoj','Istrazivanje i razvoj'];
-            @endphp
 
             {{-- Lista tendera --}}
             @if(Auth::user()->hasAnyRole(array_merge(
@@ -158,6 +156,18 @@
                 <a href="{{ route('nabavke.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     Nabavke
                 </a><br />
+                <a href="{{ route('nabavke.placeni-materijali') }}" class="btn btn-outline-dark mb-2 col-md-6">
+                    <i class="bi bi-table"></i> Lista plaćenih materijala
+                </a><br />
+                <a href="{{ route('nabavke.placeni-materijali') }}#placeni-materijali-filter-form" class="btn btn-outline-dark mb-2 col-md-6">
+                    <i class="bi bi-search"></i> Pretraga i analitika materijala
+                </a><br />
+                <button type="button"
+                        class="btn btn-outline-primary mb-2 col-md-6"
+                        data-bs-toggle="modal"
+                        data-bs-target="#placeniMaterijaliImportModal">
+                    <i class="bi bi-upload"></i> Uvezi u bazu materijala
+                </button><br />
             @endif
 
             {{-- Poslovni partneri --}}
@@ -218,4 +228,11 @@
 
         @endif {{-- Zatvaramo Auth::check() --}}
     </x-slot>
+
+    @if(Auth::check() && Auth::user()->hasAnyRole(array_merge(
+        $roles_admins, $roles_top, $roles_tp, $roles_nabavka,
+        $roles_proj_biro, $roles_koord, $roles_iir, $roles_gradiliste
+    )))
+        @include('nabavke.partials.placeni-materijali-import-modal', ['showProjectSelect' => true])
+    @endif
 </x-app-layout>

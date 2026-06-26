@@ -6,6 +6,7 @@ use App\Imports\PlaceniMaterijaliImport;
 use App\Models\PlaceniMaterijalImport as PlaceniMaterijalImportModel;
 use App\Models\PlaceniMaterijalStavka;
 use App\Models\Project;
+use App\Services\Nabavke\PlaceniMaterijalAnalitikaService;
 use Illuminate\Http\Request;
 use Maatwebsite\Excel\Facades\Excel;
 
@@ -94,6 +95,8 @@ class PlaceniMaterijaliController extends Controller
             ->latest('id')
             ->first();
 
+        $analitika = app(PlaceniMaterijalAnalitikaService::class)->build($data);
+
         return view('nabavke.placeni-materijali', [
             'rows' => $rows,
             'total' => $rows->total(),
@@ -102,7 +105,26 @@ class PlaceniMaterijaliController extends Controller
             'project' => $project,
             'projects' => $projects,
             'lastImport' => $lastImport,
+            'analitika' => $analitika,
         ]);
+    }
+
+    public function suggest(Request $request, PlaceniMaterijalAnalitikaService $analitikaService)
+    {
+        $this->authorizeAccess();
+
+        $data = $request->validate([
+            'q' => 'required|string|min:2|max:120',
+            'project_id' => 'nullable|integer|exists:projects,id',
+        ]);
+
+        $items = $analitikaService->suggestMaterials($data);
+
+        return response()->json($items->map(fn ($row) => [
+            'sifra' => $row->sifra_artikla,
+            'naziv' => $row->naziv_artikla,
+            'label' => trim(($row->sifra_artikla ? $row->sifra_artikla . ' — ' : '') . ($row->naziv_artikla ?? '')),
+        ]));
     }
 
     public function import(Request $request)
