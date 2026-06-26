@@ -246,7 +246,7 @@
 
                                 <tr>
 
-                                    <td><em>Rok plaćanja (dana od datuma prometa)</em></td>
+                                    <td><em>Rok plaćanja (za datum prometa)</em></td>
 
                                     <td>Datum valute na izlaznoj fakturi = datum prometa + N dana</td>
 
@@ -450,7 +450,7 @@
 
                         <li><strong>Datum prometa</strong> — na situaciji ili podrazumevano datum izdavanja.</li>
 
-                        <li><strong>Datum valute plaćanja</strong> — datum prometa + broj dana sa ugovora (<em>Rok plaćanja</em>).</li>
+                        <li><strong>Datum valute plaćanja</strong> — datum prometa + broj dana sa ugovora investitora (<em>Rok plaćanja za datum prometa</em>).</li>
 
                         <li>PDV na izlaznim situacijama investitora: obračun bez PDV-a (čl. 10 st. 2 tač. 3 ZPDV) — kao u Excel sheet-u po situaciji.</li>
 

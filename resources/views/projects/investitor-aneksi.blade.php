@@ -40,6 +40,12 @@
                     <small class="text-muted">Uslovi plaćanja</small>
                     <p class="mb-0">{{ $ugovor->valuta_placanja ?? 'N/A' }}</p>
                 </div>
+                @if($ugovor->dana_od_datuma_prometa !== null)
+                <div class="col-md-3">
+                    <small class="text-muted">Rok plaćanja (za datum prometa)</small>
+                    <p class="mb-0"><strong>{{ $ugovor->dana_od_datuma_prometa }} dana</strong></p>
+                </div>
+                @endif
                 <div class="col-md-3">
                     <small class="text-muted">Dokument</small>
                     <p class="mb-0">
