@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Imports\PlaceniMaterijaliImport;
+use App\Models\PlaceniMaterijalImport as PlaceniMaterijalImportModel;
+use App\Models\PlaceniMaterijalStavka;
 use App\Models\Project;
-use App\Services\Finance\PsitPlaceniMaterijaliReportService;
 use Illuminate\Http\Request;
+use Maatwebsite\Excel\Facades\Excel;
 
 class PlaceniMaterijaliController extends Controller
 {
@@ -22,7 +25,7 @@ class PlaceniMaterijaliController extends Controller
         'Menadzer gradilisne dokumentacije',
     ];
 
-    public function index(Request $request, PsitPlaceniMaterijaliReportService $service)
+    public function index(Request $request)
     {
         $this->authorizeAccess();
 
@@ -48,20 +51,85 @@ class PlaceniMaterijaliController extends Controller
             ->orderBy('name')
             ->get(['id', 'name', 'zavodni_broj']);
 
-        $result = $service->report(array_merge($data, [
-            'path' => $request->url(),
-            'query' => $request->query(),
-        ]));
+        $query = PlaceniMaterijalStavka::query()->orderByDesc('datum_izdavanja')->orderBy('broj_dokumenta');
+
+        if (! empty($data['project_id'])) {
+            $query->where('project_id', (int) $data['project_id']);
+        }
+        if (! empty($data['datum_od'])) {
+            $query->whereDate('datum_izdavanja', '>=', $data['datum_od']);
+        }
+        if (! empty($data['datum_do'])) {
+            $query->whereDate('datum_izdavanja', '<=', $data['datum_do']);
+        }
+        if (! empty($data['partner'])) {
+            $query->where('naziv_partnera', 'like', '%' . $data['partner'] . '%');
+        }
+        if (! empty($data['sifra_partnera'])) {
+            $query->where('sifra_partnera', 'like', '%' . $data['sifra_partnera'] . '%');
+        }
+        if (! empty($data['broj_dokumenta'])) {
+            $query->where('broj_dokumenta', 'like', '%' . $data['broj_dokumenta'] . '%');
+        }
+        if (! empty($data['sifra_artikla'])) {
+            $query->where('sifra_artikla', 'like', '%' . $data['sifra_artikla'] . '%');
+        }
+        if (! empty($data['naziv_artikla'])) {
+            $query->where('naziv_artikla', 'like', '%' . $data['naziv_artikla'] . '%');
+        }
+
+        $totalsQuery = (clone $query);
+        $totals = [
+            'kolicina' => (float) ($totalsQuery->sum('kolicina') ?? 0),
+            'bez_pdv' => (float) ($totalsQuery->sum('iznos_bez_pdv') ?? 0),
+            'sa_pdv' => (float) ($totalsQuery->sum('iznos_sa_pdv') ?? 0),
+        ];
+
+        $perPage = max(10, min(200, (int) ($data['per_page'] ?? 50)));
+        $rows = $query->paginate($perPage)->withQueryString();
+
+        $lastImport = PlaceniMaterijalImportModel::query()
+            ->when(! empty($data['project_id']), fn ($q) => $q->where('project_id', (int) $data['project_id']))
+            ->when(empty($data['project_id']), fn ($q) => $q->whereNull('project_id'))
+            ->latest('id')
+            ->first();
 
         return view('nabavke.placeni-materijali', [
-            'rows' => $result['rows'],
-            'total' => $result['total'],
-            'error' => $result['error'],
-            'connected' => $result['connected'],
+            'rows' => $rows,
+            'total' => $rows->total(),
+            'totals' => $totals,
             'filters' => $data,
             'project' => $project,
             'projects' => $projects,
+            'lastImport' => $lastImport,
         ]);
+    }
+
+    public function import(Request $request)
+    {
+        $this->authorizeAccess();
+
+        $data = $request->validate([
+            'project_id' => 'nullable|integer|exists:projects,id',
+            'file' => 'required|file|mimes:xlsx,xls,csv|max:20480',
+        ]);
+
+        $projectId = ! empty($data['project_id']) ? (int) $data['project_id'] : null;
+        $file = $request->file('file');
+        $filename = $file?->getClientOriginalName();
+
+        try {
+            $importer = new PlaceniMaterijaliImport($projectId, auth()->id(), $filename);
+            Excel::import($importer, $file);
+        } catch (\Throwable $e) {
+            return redirect()
+                ->route('nabavke.placeni-materijali', array_filter(['project_id' => $projectId]))
+                ->with('error', 'Uvoz nije uspeo: ' . $e->getMessage());
+        }
+
+        return redirect()
+            ->route('nabavke.placeni-materijali', array_filter(['project_id' => $projectId]))
+            ->with('success', 'Uvezeno je ' . number_format($importer->importedCount(), 0, ',', '.') . ' stavki iz Excel fajla.');
     }
 
     private function authorizeAccess(): void

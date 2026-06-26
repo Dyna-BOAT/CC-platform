@@ -430,6 +430,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/nabavke', [NabavkeController::class, 'index'])->name('nabavke.index');
     Route::get('/nabavke/placeni-materijali', [PlaceniMaterijaliController::class, 'index'])
         ->name('nabavke.placeni-materijali');
+    Route::post('/nabavke/placeni-materijali/import', [PlaceniMaterijaliController::class, 'import'])
+        ->name('nabavke.placeni-materijali.import');
 
     Route::get('/projects/{project}/plan-komunikacije', [ProjectController::class, 'communicationPlan'])->name('projects.communication-plan');
     Route::get('/projects/{project}/komunikacija', [ProjectCommunicationController::class, 'index'])->name('projects.communication.mail');

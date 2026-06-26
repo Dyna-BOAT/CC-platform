@@ -15,8 +15,12 @@
         </div>
         <div class="d-flex gap-2 flex-wrap align-items-center">
             <a href="{{ route('nabavke.placeni-materijali', ['project_id' => $projectId]) }}" class="btn btn-sm btn-outline-primary">
-                <i class="bi bi-table"></i> Plaćeni materijali (PSIT)
+                <i class="bi bi-table"></i> Plaćeni materijali
             </a>
+            @include('nabavke.partials.placeni-materijali-import-form', [
+                'projectId' => $projectId,
+                'buttonLabel' => 'Uvezi plaćene materijale',
+            ])
             <a href="{{ route('plan-nabavka.template.download', $projectId) }}" class="btn btn-sm btn-outline-secondary">
                 <i class="bi bi-file-earmark-excel"></i> Preuzmi šablon (Excel)
             </a>
