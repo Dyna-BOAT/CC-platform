@@ -775,7 +775,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 rekapStavke = JSON.parse(btn.getAttribute('data-rekapitulacija-stavke') || '[]');
             } catch (e) { rekapStavke = []; }
             setRekapitulacijaRows('edit', rekapStavke, btn.getAttribute('data-vrednost-izvor') || 'rucno');
-            syncRekapitulacijaPanel('edit', btn.getAttribute('data-tip') || '');
+            syncRekapitulacijaPanel('edit');
 
             setEditField('edit_izlazna_opis', btn.getAttribute('data-opis'));
             setEditField('edit_tip_racuna', btn.getAttribute('data-tip-racuna'));
@@ -800,7 +800,6 @@ document.addEventListener('DOMContentLoaded', function () {
     const ugovoriKpi = @json($ugovoriKpi ?? []);
     const hasInvestitor = @json((bool) $investitor);
     const obracunTipovi = ['avans', 'privremena', 'konacna'];
-    const rekapitulacijaTipovi = ['privremena', 'konacna'];
 
     function rekapitulacijaPanelEl(prefix) {
         const id = (prefix ? prefix + '_' : '') + 'rekapitulacijaPanel';
@@ -932,12 +931,8 @@ document.addEventListener('DOMContentLoaded', function () {
         updateRekapitulacijaSum(prefix);
     }
 
-    function syncRekapitulacijaPanel(prefix, tip) {
-        const panel = rekapitulacijaPanelEl(prefix);
-        if (!panel) return;
-        const show = rekapitulacijaTipovi.includes(tip || '');
-        panel.style.display = show ? '' : 'none';
-        if (show) syncRekapitulacijaVrednostMode(prefix);
+    function syncRekapitulacijaPanel(prefix) {
+        syncRekapitulacijaVrednostMode(prefix);
     }
 
     function setRekapitulacijaRows(prefix, rows, izvor) {
@@ -1312,7 +1307,7 @@ document.addEventListener('DOMContentLoaded', function () {
     izlaznaTipEl?.addEventListener('change', function () {
         vrednostRucnoEdit = false;
         syncKursBoxVisibility();
-        syncRekapitulacijaPanel('', izlaznaTipEl.value || '');
+        syncRekapitulacijaPanel('');
         scheduleObracunPreview();
     });
     izlaznaValutaEl?.addEventListener('change', syncKursBoxVisibility);
@@ -1333,10 +1328,10 @@ document.addEventListener('DOMContentLoaded', function () {
     });
     updateKpiFromUgovor();
     syncKursBoxVisibility();
-    syncRekapitulacijaPanel('', izlaznaTipEl?.value || '');
+    syncRekapitulacijaPanel('');
     document.getElementById('edit_izlazna_tip')?.addEventListener('change', function () {
         syncEditKursBoxVisibility();
-        syncRekapitulacijaPanel('edit', this.value || '');
+        syncRekapitulacijaPanel('edit');
     });
     const brojInput = document.getElementById('izlaznaBroj');
     const btnPsit = document.getElementById('btnPsitLookupIzlazna');

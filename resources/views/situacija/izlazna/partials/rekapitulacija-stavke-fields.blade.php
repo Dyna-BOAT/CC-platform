@@ -13,7 +13,7 @@
     $ugovorGrupe = $ugovorGrupeRadova ?? collect();
 @endphp
 
-<div class="col-12 {{ $prefix === '' ? '' : '' }}" id="{{ $panelId }}" style="display:none;" data-rekapitulacija-panel data-prefix="{{ $prefix }}">
+<div class="col-12" id="{{ $panelId }}" data-rekapitulacija-panel data-prefix="{{ $prefix }}">
     <div class="card border-secondary bg-light">
         <div class="card-body py-2 px-3">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
@@ -92,7 +92,7 @@
             </div>
 
             <p class="small text-muted mb-0 mt-2">
-                Stavke se čuvaju uz ovu situaciju. Excel obračun se automatski snima na Drive projekta pri čuvanju (ako je Drive povezan).
+                Stavke se čuvaju uz privremenu ili konačnu situaciju. Excel obračun se automatski snima na Drive projekta pri čuvanju (ako je Drive povezan).
             </p>
         </div>
     </div>
