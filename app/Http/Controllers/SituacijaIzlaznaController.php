@@ -15,6 +15,7 @@ use App\Services\Finance\SituacijaFakturaDocxExporter;
 use App\Services\Finance\SituacijaObracunDriveService;
 use App\Models\UgovorInvestitor;
 use App\Models\AnexUgovorInvestitor;
+use App\Support\SituacijaRekapitulacijaStavkeSync;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\DB;
@@ -125,6 +126,7 @@ class SituacijaIzlaznaController extends Controller
             'grupaRadova',
             'vrstaRadova',
             'pozicijaRadova',
+            'rekapitulacijaStavke',
             'dinamikaIzvodjenja.grupaRadova',
             'dinamikaIzvodjenja.vrstaRadova',
             'dinamikaIzvodjenja.pozicijaRadova',
@@ -316,6 +318,10 @@ class SituacijaIzlaznaController extends Controller
             'tip' => 'required|string|in:avans,privremena,konacna',
             'procenat_izvedenih_radova' => 'nullable|numeric|min:0|max:100',
             'vrednost' => 'nullable',
+            'vrednost_izvor' => 'nullable|string|in:rekapitulacija,rucno',
+            'rekapitulacija_stavke' => 'nullable|array',
+            'rekapitulacija_stavke.*.naziv' => 'nullable|string|max:500',
+            'rekapitulacija_stavke.*.iznos' => 'nullable',
             'exclude_id' => 'nullable|integer|min:1',
             'ugovor_investitor_id' => 'nullable|integer|min:1',
         ]);
@@ -324,7 +330,9 @@ class SituacijaIzlaznaController extends Controller
             ->where('ugovor_investitor_id', $ugovor->id)
             ->get();
 
-        $brutoRucno = \App\Support\SituacijaObracunHelper::parseVrednostInput($validated['vrednost'] ?? null);
+        $parsedRekap = SituacijaRekapitulacijaStavkeSync::parseRequest($request);
+        $brutoRucno = SituacijaRekapitulacijaStavkeSync::brutoFromRekapitulacija($parsedRekap)
+            ?? \App\Support\SituacijaObracunHelper::parseVrednostInput($validated['vrednost'] ?? null);
 
         $result = $obracun->preview(
             $ugovor,
@@ -364,6 +372,36 @@ class SituacijaIzlaznaController extends Controller
         return $driveService->download($project, $ugovor, $situacije, $options);
     }
 
+    public function downloadSituacijaObracunExcel(
+        Project $project,
+        SituacijaIzlazna $situacija,
+        Request $request,
+        SituacijaObracunDriveService $driveService,
+    ) {
+        $this->ensureSituacijaBelongsToProject($project, $situacija);
+
+        if ($situacija->obracun_excel_drive_path && $project->google_refresh_token) {
+            $stream = $driveService->streamFromDrive($project, $situacija);
+            if ($stream) {
+                return $stream;
+            }
+        }
+
+        $ugovor = $situacija->ugovor_investitor_id
+            ? UgovorInvestitor::where('id', $situacija->ugovor_investitor_id)->where('project_id', $project->id)->first()
+            : $this->resolveUgovorInvestitor($project, $request);
+
+        if (! $ugovor) {
+            return back()->with('error', 'Nema ugovora investitora za obračun.');
+        }
+
+        $ugovor->load('grupeRadova', 'poslovniPartner', 'anexi');
+        $options = $this->validatedObracunExportOptions($request);
+        $situacije = $driveService->situacijeZaUgovor($project, $ugovor);
+
+        return $driveService->downloadSituacija($project, $ugovor, $situacija, $situacije, $options);
+    }
+
     /**
      * @return array{kurs_eur_rsd: float, avans_uplacen_rsd: ?float, avans_kurs: ?float}
      */
@@ -382,8 +420,12 @@ class SituacijaIzlaznaController extends Controller
         ];
     }
 
-    public function store(Project $project, Request $request, IzlaznaSituacijaObracunService $obracun)
-    {
+    public function store(
+        Project $project,
+        Request $request,
+        IzlaznaSituacijaObracunService $obracun,
+        SituacijaObracunDriveService $driveService,
+    ) {
         $ugovor = $this->resolveUgovorInvestitor($project, $request);
         $investitorId = $ugovor ? $ugovor->poslovni_partner_id : null;
 
@@ -393,13 +435,15 @@ class SituacijaIzlaznaController extends Controller
         $data['project_id'] = $project->id;
         $data['investitor_id'] = $investitorId;
 
+        $parsedRekap = SituacijaRekapitulacijaStavkeSync::parseRequest($request);
         $tip = (string) ($data['tip'] ?? '');
         if ($ugovor && in_array($tip, ['avans', 'privremena', 'konacna'], true)) {
             $postojece = SituacijaIzlazna::where('project_id', $project->id)
                 ->where('ugovor_investitor_id', $ugovor->id)
                 ->get();
 
-            $brutoRucno = \App\Support\SituacijaObracunHelper::parseVrednostInput($data['vrednost'] ?? null);
+            $brutoRucno = SituacijaRekapitulacijaStavkeSync::brutoFromRekapitulacija($parsedRekap)
+                ?? \App\Support\SituacijaObracunHelper::parseVrednostInput($data['vrednost'] ?? null);
 
             $result = $obracun->preview(
                 $ugovor,
@@ -423,6 +467,9 @@ class SituacijaIzlaznaController extends Controller
                 $data['procenat_izvedenih_radova'] = $obr['kumulativni_procenat'];
             }
             $data['obracun_json'] = $obr;
+            if (SituacijaRekapitulacijaStavkeSync::supportsRekapitulacija($tip)) {
+                $data['vrednost_izvor'] = $parsedRekap['izvor'];
+            }
             if (empty($data['ugovor_investitor_id'])) {
                 $data['ugovor_investitor_id'] = $ugovor->id;
             }
@@ -433,17 +480,29 @@ class SituacijaIzlaznaController extends Controller
                 ->store('situacije', 'public');
         }
 
-        SituacijaIzlazna::create($data);
+        $situacija = SituacijaIzlazna::create($data);
+
+        if (SituacijaRekapitulacijaStavkeSync::supportsRekapitulacija($situacija->tip)) {
+            SituacijaRekapitulacijaStavkeSync::persist($situacija, $parsedRekap['rows'], $parsedRekap['izvor']);
+            $this->syncSituacijaObracunExcel($project, $situacija, $driveService, $request);
+        }
 
         return back()->with('success', 'Izlazna situacija uspešno dodata.');
     }
 
-    public function update(Project $project, SituacijaIzlazna $situacija, Request $request, IzlaznaSituacijaObracunService $obracun)
-    {
+    public function update(
+        Project $project,
+        SituacijaIzlazna $situacija,
+        Request $request,
+        IzlaznaSituacijaObracunService $obracun,
+        SituacijaObracunDriveService $driveService,
+    ) {
         $this->ensureSituacijaBelongsToProject($project, $situacija);
 
         $validated = $request->validate($this->situacijaValidationRules());
         $data = $this->prepareSituacijaPayload($project, $validated, $request);
+
+        $parsedRekap = SituacijaRekapitulacijaStavkeSync::parseRequest($request);
 
         $ugovor = $situacija->ugovor_investitor_id
             ? UgovorInvestitor::where('id', $situacija->ugovor_investitor_id)->where('project_id', $project->id)->first()
@@ -455,7 +514,8 @@ class SituacijaIzlaznaController extends Controller
                 ->where('ugovor_investitor_id', $ugovor->id)
                 ->get();
 
-            $brutoRucno = \App\Support\SituacijaObracunHelper::parseVrednostInput($data['vrednost'] ?? null);
+            $brutoRucno = SituacijaRekapitulacijaStavkeSync::brutoFromRekapitulacija($parsedRekap)
+                ?? \App\Support\SituacijaObracunHelper::parseVrednostInput($data['vrednost'] ?? null);
 
             $result = $obracun->preview(
                 $ugovor,
@@ -479,6 +539,9 @@ class SituacijaIzlaznaController extends Controller
                 $data['procenat_izvedenih_radova'] = $obr['kumulativni_procenat'];
             }
             $data['obracun_json'] = $obr;
+            if (SituacijaRekapitulacijaStavkeSync::supportsRekapitulacija($tip)) {
+                $data['vrednost_izvor'] = $parsedRekap['izvor'];
+            }
         }
 
         if ($request->hasFile('file')) {
@@ -489,6 +552,11 @@ class SituacijaIzlaznaController extends Controller
         }
 
         $situacija->update($data);
+
+        if (SituacijaRekapitulacijaStavkeSync::supportsRekapitulacija($situacija->tip)) {
+            SituacijaRekapitulacijaStavkeSync::persist($situacija, $parsedRekap['rows'], $parsedRekap['izvor']);
+            $this->syncSituacijaObracunExcel($project, $situacija->fresh(), $driveService, $request);
+        }
 
         return back()->with('success', 'Izlazna situacija je ažurirana.');
     }
@@ -504,6 +572,35 @@ class SituacijaIzlaznaController extends Controller
         $situacija->delete();
 
         return back()->with('success', 'Izlazna situacija je obrisana.');
+    }
+
+    private function syncSituacijaObracunExcel(
+        Project $project,
+        SituacijaIzlazna $situacija,
+        SituacijaObracunDriveService $driveService,
+        Request $request,
+    ): void {
+        if (! $project->google_refresh_token) {
+            return;
+        }
+
+        if (! in_array((string) $situacija->tip, ['privremena', 'konacna'], true)) {
+            return;
+        }
+
+        $ugovor = $situacija->ugovor_investitor_id
+            ? UgovorInvestitor::where('id', $situacija->ugovor_investitor_id)->where('project_id', $project->id)->first()
+            : null;
+
+        if (! $ugovor) {
+            return;
+        }
+
+        $ugovor->load('grupeRadova', 'poslovniPartner', 'anexi');
+        $options = $this->validatedObracunExportOptions($request);
+        $situacije = $driveService->situacijeZaUgovor($project, $ugovor);
+
+        $driveService->syncSituacijaToDrive($project, $ugovor, $situacija, $situacije, $options);
     }
 
     /**
@@ -544,6 +641,10 @@ class SituacijaIzlaznaController extends Controller
             'procenat_izvedenih_radova' => 'nullable|numeric',
             'opis' => 'nullable|string',
             'vrednost' => 'nullable',
+            'vrednost_izvor' => 'nullable|string|in:rekapitulacija,rucno',
+            'rekapitulacija_stavke' => 'nullable|array',
+            'rekapitulacija_stavke.*.naziv' => 'nullable|string|max:500',
+            'rekapitulacija_stavke.*.iznos' => 'nullable',
             'kurs_eur_rsd' => 'nullable|numeric|min:0.0001',
             'ugovor_investitor_id' => 'nullable|integer',
             'anex_ugovor_investitor_id' => 'nullable|integer',

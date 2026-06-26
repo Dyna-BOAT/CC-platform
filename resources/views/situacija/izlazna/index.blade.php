@@ -261,6 +261,11 @@
                     <input type="file" name="file" class="form-control">
                 </div>
 
+                @include('situacija.izlazna.partials.rekapitulacija-stavke-fields', [
+                    'prefix' => '',
+                    'ugovorGrupeRadova' => $ugovorGrupeRadova ?? collect(),
+                ])
+
                 <div class="col-md-4">
                     <label class="form-label mb-1" for="izlaznaVrednost" id="izlaznaVrednostLabel"><small>Vrednost situacije (bruto)</small></label>
                     <input type="text" inputmode="decimal" name="vrednost" id="izlaznaVrednost" class="form-control" placeholder="0">
@@ -302,6 +307,7 @@
                 <th>Vrednost (bruto)</th>
                 <th>Kategorija</th>
                 <th>Dokument</th>
+                <th>Excel obračun</th>
                 <th>Akcije</th>
             </tr>
         </thead>
@@ -370,6 +376,20 @@
                     <span class="text-muted">-</span>
                     @endif
                 </td>
+                <td>
+                    @if(in_array($s->tip ?? '', ['privremena', 'konacna'], true))
+                        <a href="{{ route('situacija-izlazna.obracun-excel-download', [$project, $s]) }}"
+                           class="btn btn-sm btn-outline-success"
+                           title="{{ $s->obracun_excel_drive_path ? 'Drive: ' . $s->obracun_excel_drive_path : 'Generiši i preuzmi Excel' }}">
+                            Excel
+                        </a>
+                        @if($s->obracun_excel_drive_path)
+                            <div class="small text-muted text-truncate" style="max-width:8rem;" title="{{ $s->obracun_excel_drive_path }}">Drive</div>
+                        @endif
+                    @else
+                        <span class="text-muted">—</span>
+                    @endif
+                </td>
                 <td class="text-nowrap">
                     <button type="button"
                         class="btn btn-sm btn-outline-warning edit-izlazna-btn mb-1"
@@ -386,6 +406,8 @@
                         data-valuta="{{ $valutaSituacije }}"
                         data-procenat="{{ $s->procenat_izvedenih_radova ?? '' }}"
                         data-vrednost="{{ $s->vrednost !== null ? (float) $s->vrednost : '' }}"
+                        data-vrednost-izvor="{{ $s->vrednost_izvor ?? 'rucno' }}"
+                        data-rekapitulacija-stavke="{{ e(json_encode($s->rekapitulacijaStavke->map(fn ($st) => ['naziv' => $st->naziv, 'iznos' => (float) $st->iznos])->values()->all())) }}"
                         data-kurs-eur-rsd="{{ $obrJson['kurs_eur_rsd'] ?? '' }}"
                         data-opis="{{ e($s->opis ?? '') }}"
                         data-ugovor-investitor-id="{{ $s->ugovor_investitor_id ?? '' }}"
@@ -449,7 +471,7 @@
             @endif
             @empty
             <tr>
-                <td colspan="13" class="text-center text-muted">Nema situacija</td>
+                <td colspan="14" class="text-center text-muted">Nema situacija</td>
             </tr>
             @endforelse
         </tbody>
@@ -517,6 +539,10 @@
                         <label class="form-label mb-1" for="edit_izlazna_vrednost" id="edit_izlazna_vrednost_label"><small>Vrednost situacije (bruto)</small></label>
                         <input type="text" inputmode="decimal" name="vrednost" id="edit_izlazna_vrednost" class="form-control" placeholder="0">
                     </div>
+                    @include('situacija.izlazna.partials.rekapitulacija-stavke-fields', [
+                        'prefix' => 'edit',
+                        'ugovorGrupeRadova' => $ugovorGrupeRadova ?? collect(),
+                    ])
                     <div class="col-md-4" id="editIzlaznaKursBox" style="display:none;">
                         <label class="form-label mb-1"><small>Kurs NBS (EUR→RSD)</small></label>
                         <input type="text" inputmode="decimal" name="kurs_eur_rsd" id="edit_izlazna_kurs" class="form-control" placeholder="117,0000">
@@ -744,6 +770,13 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
             }
 
+            let rekapStavke = [];
+            try {
+                rekapStavke = JSON.parse(btn.getAttribute('data-rekapitulacija-stavke') || '[]');
+            } catch (e) { rekapStavke = []; }
+            setRekapitulacijaRows('edit', rekapStavke, btn.getAttribute('data-vrednost-izvor') || 'rucno');
+            syncRekapitulacijaPanel('edit', btn.getAttribute('data-tip') || '');
+
             setEditField('edit_izlazna_opis', btn.getAttribute('data-opis'));
             setEditField('edit_tip_racuna', btn.getAttribute('data-tip-racuna'));
             setEditField('edit_ugovor_investitor_id', btn.getAttribute('data-ugovor-investitor-id'));
@@ -767,6 +800,194 @@ document.addEventListener('DOMContentLoaded', function () {
     const ugovoriKpi = @json($ugovoriKpi ?? []);
     const hasInvestitor = @json((bool) $investitor);
     const obracunTipovi = ['avans', 'privremena', 'konacna'];
+    const rekapitulacijaTipovi = ['privremena', 'konacna'];
+
+    function rekapitulacijaPanelEl(prefix) {
+        const id = (prefix ? prefix + '_' : '') + 'rekapitulacijaPanel';
+        return document.getElementById(id);
+    }
+
+    function rekapitulacijaRowsEl(prefix) {
+        const id = (prefix ? prefix + '_' : '') + 'rekapitulacijaRows';
+        return document.getElementById(id);
+    }
+
+    function rekapitulacijaVrednostEl(prefix) {
+        return prefix === 'edit'
+            ? document.getElementById('edit_izlazna_vrednost')
+            : document.getElementById('izlaznaVrednost');
+    }
+
+    function getRekapitulacijaIzvor(prefix) {
+        const panel = rekapitulacijaPanelEl(prefix);
+        if (!panel) return 'rucno';
+        const checked = panel.querySelector('input[name="vrednost_izvor"]:checked');
+        return checked ? checked.value : 'rucno';
+    }
+
+    function parseRekapitulacijaIznos(raw) {
+        const n = parseVrednostNumber(raw || '');
+        if (n === '') return 0;
+        const x = parseFloat(n);
+        return Number.isFinite(x) ? x : 0;
+    }
+
+    function sumRekapitulacijaRows(prefix) {
+        const tbody = rekapitulacijaRowsEl(prefix);
+        if (!tbody) return 0;
+        let sum = 0;
+        tbody.querySelectorAll('[data-rekapitulacija-row]').forEach(function (row) {
+            const inp = row.querySelector('.rekapitulacija-iznos-input');
+            sum += parseRekapitulacijaIznos(inp?.value || '');
+        });
+        return sum;
+    }
+
+    function updateRekapitulacijaSum(prefix) {
+        const sumEl = document.getElementById((prefix ? prefix + '_' : '') + 'rekapitulacijaSum');
+        const sum = sumRekapitulacijaRows(prefix);
+        if (sumEl) sumEl.textContent = formatSrAmount(sum);
+        if (getRekapitulacijaIzvor(prefix) === 'rekapitulacija') {
+            applyRekapitulacijaVrednost(prefix, sum);
+        }
+        if (prefix === '') scheduleObracunPreview();
+    }
+
+    function applyRekapitulacijaVrednost(prefix, sum) {
+        const vEl = rekapitulacijaVrednostEl(prefix);
+        if (!vEl) return;
+        vrednostProgramski = true;
+        vEl.value = sum > 0 ? formatSrAmount(sum) : '';
+        vEl.readOnly = true;
+        vrednostProgramski = false;
+        if (prefix === '') vrednostRucnoEdit = false;
+    }
+
+    function syncRekapitulacijaVrednostMode(prefix) {
+        const vEl = rekapitulacijaVrednostEl(prefix);
+        const izvor = getRekapitulacijaIzvor(prefix);
+        if (!vEl) return;
+        if (izvor === 'rekapitulacija') {
+            applyRekapitulacijaVrednost(prefix, sumRekapitulacijaRows(prefix));
+        } else {
+            vEl.readOnly = false;
+        }
+        updateRekapitulacijaSum(prefix);
+    }
+
+    function reindexRekapitulacijaRows(prefix) {
+        const tbody = rekapitulacijaRowsEl(prefix);
+        if (!tbody) return;
+        tbody.querySelectorAll('[data-rekapitulacija-row]').forEach(function (row, index) {
+            const naziv = row.querySelector('input[name*="[naziv]"]');
+            const iznos = row.querySelector('input[name*="[iznos]"]');
+            if (naziv) naziv.name = 'rekapitulacija_stavke[' + index + '][naziv]';
+            if (iznos) iznos.name = 'rekapitulacija_stavke[' + index + '][iznos]';
+        });
+    }
+
+    function addRekapitulacijaRow(prefix, naziv, iznos) {
+        const tbody = rekapitulacijaRowsEl(prefix);
+        if (!tbody) return;
+        const index = tbody.querySelectorAll('[data-rekapitulacija-row]').length;
+        const tr = document.createElement('tr');
+        tr.setAttribute('data-rekapitulacija-row', '');
+        tr.innerHTML =
+            '<td><input type="text" class="form-control form-control-sm" name="rekapitulacija_stavke[' + index + '][naziv]" placeholder="Naziv stavke"></td>' +
+            '<td><input type="text" inputmode="decimal" class="form-control form-control-sm rekapitulacija-iznos-input" name="rekapitulacija_stavke[' + index + '][iznos]" placeholder="0"></td>' +
+            '<td class="text-center"><button type="button" class="btn btn-sm btn-outline-danger" data-rekapitulacija-remove>&times;</button></td>';
+        const nazivInp = tr.querySelector('input[name*="[naziv]"]');
+        const iznosInp = tr.querySelector('.rekapitulacija-iznos-input');
+        if (nazivInp && naziv) nazivInp.value = naziv;
+        if (iznosInp && iznos != null && iznos !== '') {
+            const n = parseFloat(iznos);
+            iznosInp.value = Number.isFinite(n) ? formatSrAmount(n) : String(iznos);
+        }
+        tbody.appendChild(tr);
+        bindRekapitulacijaRow(tr, prefix);
+        updateRekapitulacijaSum(prefix);
+    }
+
+    function bindRekapitulacijaRow(row, prefix) {
+        row.querySelector('[data-rekapitulacija-remove]')?.addEventListener('click', function () {
+            const tbody = rekapitulacijaRowsEl(prefix);
+            row.remove();
+            if (tbody && !tbody.querySelector('[data-rekapitulacija-row]')) {
+                addRekapitulacijaRow(prefix, '', '');
+            }
+            reindexRekapitulacijaRows(prefix);
+            updateRekapitulacijaSum(prefix);
+        });
+        row.querySelector('.rekapitulacija-iznos-input')?.addEventListener('input', function () {
+            updateRekapitulacijaSum(prefix);
+        });
+    }
+
+    function initRekapitulacijaRows(prefix) {
+        const tbody = rekapitulacijaRowsEl(prefix);
+        if (!tbody) return;
+        tbody.querySelectorAll('[data-rekapitulacija-row]').forEach(function (row) {
+            bindRekapitulacijaRow(row, prefix);
+        });
+        updateRekapitulacijaSum(prefix);
+    }
+
+    function syncRekapitulacijaPanel(prefix, tip) {
+        const panel = rekapitulacijaPanelEl(prefix);
+        if (!panel) return;
+        const show = rekapitulacijaTipovi.includes(tip || '');
+        panel.style.display = show ? '' : 'none';
+        if (show) syncRekapitulacijaVrednostMode(prefix);
+    }
+
+    function setRekapitulacijaRows(prefix, rows, izvor) {
+        const tbody = rekapitulacijaRowsEl(prefix);
+        if (!tbody) return;
+        tbody.innerHTML = '';
+        const list = Array.isArray(rows) && rows.length ? rows : [{ naziv: '', iznos: '' }];
+        list.forEach(function (row) {
+            addRekapitulacijaRow(prefix, row.naziv || '', row.iznos ?? '');
+        });
+        const panel = rekapitulacijaPanelEl(prefix);
+        const izvorVal = izvor === 'rekapitulacija' ? 'rekapitulacija' : 'rucno';
+        panel?.querySelectorAll('input[name="vrednost_izvor"]').forEach(function (radio) {
+            radio.checked = radio.value === izvorVal;
+        });
+        syncRekapitulacijaVrednostMode(prefix);
+    }
+
+    document.querySelectorAll('[data-rekapitulacija-add]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            addRekapitulacijaRow(btn.dataset.prefix || '', '', '');
+            reindexRekapitulacijaRows(btn.dataset.prefix || '');
+        });
+    });
+
+    document.querySelectorAll('[data-rekapitulacija-izvor]').forEach(function (radio) {
+        radio.addEventListener('change', function () {
+            syncRekapitulacijaVrednostMode(radio.dataset.prefix || '');
+        });
+    });
+
+    document.querySelectorAll('[data-rekapitulacija-prefill-grupe]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            const prefix = btn.dataset.prefix || '';
+            const jsonEl = document.getElementById((prefix ? prefix + '_' : '') + 'rekapitulacijaGrupeJson');
+            if (!jsonEl) return;
+            let grupe = [];
+            try { grupe = JSON.parse(jsonEl.textContent || '[]'); } catch (e) { grupe = []; }
+            const tbody = rekapitulacijaRowsEl(prefix);
+            if (tbody) tbody.innerHTML = '';
+            grupe.forEach(function (g) { addRekapitulacijaRow(prefix, g.naziv || '', ''); });
+            reindexRekapitulacijaRows(prefix);
+            const rekapRadio = document.getElementById((prefix ? prefix + '_' : '') + 'vrednost_izvor_rekapitulacija');
+            if (rekapRadio) rekapRadio.checked = true;
+            syncRekapitulacijaVrednostMode(prefix);
+        });
+    });
+
+    initRekapitulacijaRows('');
+    initRekapitulacijaRows('edit');
 
     const izlaznaTipEl = document.getElementById('izlaznaTip');
     const izlaznaProcenatEl = document.getElementById('izlaznaProcenat');
@@ -1091,6 +1312,7 @@ document.addEventListener('DOMContentLoaded', function () {
     izlaznaTipEl?.addEventListener('change', function () {
         vrednostRucnoEdit = false;
         syncKursBoxVisibility();
+        syncRekapitulacijaPanel('', izlaznaTipEl.value || '');
         scheduleObracunPreview();
     });
     izlaznaValutaEl?.addEventListener('change', syncKursBoxVisibility);
@@ -1111,7 +1333,11 @@ document.addEventListener('DOMContentLoaded', function () {
     });
     updateKpiFromUgovor();
     syncKursBoxVisibility();
-    document.getElementById('edit_izlazna_tip')?.addEventListener('change', syncEditKursBoxVisibility);
+    syncRekapitulacijaPanel('', izlaznaTipEl?.value || '');
+    document.getElementById('edit_izlazna_tip')?.addEventListener('change', function () {
+        syncEditKursBoxVisibility();
+        syncRekapitulacijaPanel('edit', this.value || '');
+    });
     const brojInput = document.getElementById('izlaznaBroj');
     const btnPsit = document.getElementById('btnPsitLookupIzlazna');
     const psitSelect = document.getElementById('psitInvoiceSelectIzlazna');

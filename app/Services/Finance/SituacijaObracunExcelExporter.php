@@ -4,6 +4,7 @@ namespace App\Services\Finance;
 
 use App\Models\PoslovniPartner;
 use App\Models\Project;
+use App\Models\SituacijaIzlazna;
 use App\Models\UgovorInvestitor;
 use App\Support\RomanNumeral;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -35,6 +36,57 @@ class SituacijaObracunExcelExporter
 
         $this->buildRekapitulacija($spreadsheet, $project, $ugovor, $data);
         $this->buildSituacijaSheets($spreadsheet, $project, $ugovor, $data);
+
+        $spreadsheet->setActiveSheetIndex(0);
+
+        $tmp = tempnam(sys_get_temp_dir(), 'obracun_situacija_') . '.xlsx';
+        (new Xlsx($spreadsheet))->save($tmp);
+        $spreadsheet->disconnectWorksheets();
+
+        return $tmp;
+    }
+
+    /**
+     * Excel obračun za jednu privremenu / konačnu situaciju (rekapitulacija stavke + obračun).
+     *
+     * @param  array{kurs_eur_rsd?: float, avans_uplacen_rsd?: float|null, avans_kurs?: float|null}  $options
+     */
+    public function buildFileForSituacija(
+        Project $project,
+        UgovorInvestitor $ugovor,
+        SituacijaIzlazna $situacija,
+        $situacije,
+        array $options = [],
+    ): string {
+        $data = $this->structuraObracun->buildDataForSituacija(
+            $project,
+            $ugovor,
+            $situacije,
+            $situacija,
+            $options,
+        );
+
+        $spreadsheet = new Spreadsheet;
+        $spreadsheet->getProperties()
+            ->setTitle('Obračun — ' . ($situacija->naziv ?? 'situacija'))
+            ->setCreator('Collision');
+
+        $this->buildRekapitulacija($spreadsheet, $project, $ugovor, $data);
+
+        $tip = (string) ($situacija->tip ?? '');
+        if ($tip === 'privremena') {
+            $priv = collect($data['privremene'] ?? [])
+                ->first(fn (array $row) => (int) ($row['situacija_id'] ?? 0) === (int) $situacija->id);
+            if ($priv) {
+                $sheet = $spreadsheet->createSheet();
+                $sheet->setTitle($this->uniqueSheetTitle($priv['naziv'] ?? 'Privremena', ['rekapitulacija']));
+                $this->fillPrivremenaSheet($sheet, $project, $ugovor, $ugovor->poslovniPartner, $priv, $data);
+            }
+        } elseif ($tip === 'konacna' && ! empty($data['konacna'])) {
+            $sheet = $spreadsheet->createSheet();
+            $sheet->setTitle($this->uniqueSheetTitle($data['konacna']['naziv'] ?? 'Konačna', ['rekapitulacija']));
+            $this->fillKonacnaSheet($sheet, $project, $ugovor, $ugovor->poslovniPartner, $data['konacna'], $data);
+        }
 
         $spreadsheet->setActiveSheetIndex(0);
 

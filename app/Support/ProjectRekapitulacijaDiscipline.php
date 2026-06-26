@@ -3,97 +3,50 @@
 namespace App\Support;
 
 use App\Models\Project;
-use App\Models\ProjectRekapitulacijaRed;
 use Illuminate\Support\Collection;
 
 class ProjectRekapitulacijaDiscipline
 {
     /**
+     * Ravnomerna podela bruta po grupama radova (fallback kad nema stavki rekapitulacije).
+     *
      * @param  Collection<int, \App\Models\Kategorije\GrupaRadova>|null  $grupeFallback
      * @return list<array{rimski: string, naziv: string, iznos_eur: float}>
      */
-    public static function resolve(Project $project, float $ukupnoEur, ?Collection $grupeFallback = null): array
+    public static function resolve(Project $project, float $brutoEur, ?Collection $grupeFallback = null): array
     {
-        $ukupnoEur = round(max(0, $ukupnoEur), 4);
-        if ($ukupnoEur <= 0) {
+        $brutoEur = round(max(0, $brutoEur), 4);
+        if ($brutoEur <= 0) {
             return [];
         }
 
-        $reds = $project->relationLoaded('rekapitulacijaRedovi')
-            ? $project->rekapitulacijaRedovi
-            : $project->rekapitulacijaRedovi()->orderBy('sort_order')->orderBy('id')->get();
-
-        if ($reds->isEmpty()) {
-            return self::fromGrupeRadova($grupeFallback, $ukupnoEur);
+        $grupe = $grupeFallback ?? collect();
+        if ($grupe->isEmpty()) {
+            return [[
+                'rimski' => RomanNumeral::fromInt(1),
+                'naziv' => 'Izvedeni radovi',
+                'iznos_eur' => $brutoEur,
+            ]];
         }
 
-        return self::fromSavedRows($reds, $ukupnoEur);
-    }
-
-    /**
-     * @param  Collection<int, ProjectRekapitulacijaRed>  $reds
-     * @return list<array{rimski: string, naziv: string, iznos_eur: float}>
-     */
-    private static function fromSavedRows(Collection $reds, float $ukupnoEur): array
-    {
-        $rows = $reds->values();
-        $count = $rows->count();
-        if ($count === 0) {
-            return [];
-        }
-
-        $poRedu = round($ukupnoEur / $count, 4);
+        $n = $grupe->count();
+        $each = round($brutoEur / $n, 4);
         $result = [];
-        $sumIznos = 0.0;
+        $assigned = 0.0;
 
-        foreach ($rows as $index => $red) {
-            $isLast = $index === $count - 1;
-            $iznos = $isLast
-                ? round($ukupnoEur - $sumIznos, 4)
-                : $poRedu;
-            $sumIznos += $iznos;
+        foreach ($grupe->values() as $index => $grupa) {
+            $iznos = $index === $n - 1
+                ? round($brutoEur - $assigned, 4)
+                : $each;
+            $assigned += $iznos;
 
             $result[] = [
-                'rimski' => RomanNumeral::fromInt($index + 1),
-                'naziv' => trim((string) $red->naziv),
+                'rimski' => RomanNumeral::fromInt(count($result) + 1),
+                'naziv' => (string) ($grupa->naziv ?? $grupa->sifra ?? 'Grupa radova'),
                 'iznos_eur' => $iznos,
             ];
         }
 
         return $result;
-    }
-
-    /**
-     * @param  Collection<int, \App\Models\Kategorije\GrupaRadova>|null  $grupe
-     * @return list<array{rimski: string, naziv: string, iznos_eur: float}>
-     */
-    private static function fromGrupeRadova(?Collection $grupe, float $ukupnoEur): array
-    {
-        if (! $grupe || $grupe->isEmpty()) {
-            return [[
-                'rimski' => 'I',
-                'naziv' => 'UKUPNO RADOVI',
-                'iznos_eur' => round($ukupnoEur, 4),
-            ]];
-        }
-
-        $count = $grupe->count();
-        $poGrupi = round($ukupnoEur / $count, 4);
-        $rows = [];
-        $sum = 0.0;
-        $i = 0;
-
-        foreach ($grupe as $grupa) {
-            $i++;
-            $iznos = $i === $count ? round($ukupnoEur - $sum, 4) : $poGrupi;
-            $sum += $iznos;
-            $rows[] = [
-                'rimski' => RomanNumeral::fromInt($i),
-                'naziv' => (string) ($grupa->naziv ?? $grupa->sifra ?? 'Grupa'),
-                'iznos_eur' => $iznos,
-            ];
-        }
-
-        return $rows;
     }
 }

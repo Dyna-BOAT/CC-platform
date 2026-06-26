@@ -33,6 +33,8 @@ class SituacijaIzlazna extends Model
         'pozicija_radova_id',
         'file_path',
         'vrednost',
+        'vrednost_izvor',
+        'obracun_excel_drive_path',
         'obracun_json',
     ];
 
@@ -113,6 +115,13 @@ class SituacijaIzlazna extends Model
     public function dinamikaIzvodjenja()
     {
         return $this->belongsTo(DinamikaIzvodjenja::class, 'dinamika_izvodjenja_id');
+    }
+
+    public function rekapitulacijaStavke()
+    {
+        return $this->hasMany(SituacijaIzlaznaRekapitulacijaStavka::class, 'situacija_izlazna_id')
+            ->orderBy('sort_order')
+            ->orderBy('id');
     }
 
     public function resolvedTipRacuna(): ?string

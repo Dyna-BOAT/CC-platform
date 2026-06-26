@@ -1178,6 +1178,8 @@ class FinanceController extends Controller
             'naziv_artikla' => 'nullable|string|max:200',
             'jedinica_mere' => 'nullable|string|max:20',
             'kolicina' => 'nullable|numeric',
+            'vrsta_analitike' => 'nullable|string|max:120',
+            'subanalitika' => 'nullable|string|max:120',
             'view' => 'nullable|string|in:detaljno,grupisano_konto,grupisano_grupa,grupisano_nalog',
             'compare_years' => 'nullable|boolean',
             'per_page' => 'nullable|integer|min:10|max:200',
@@ -1261,20 +1263,32 @@ class FinanceController extends Controller
             $where[] = "n.broj LIKE ?";
             $params[] = '%' . $data['broj_naloga'] . '%';
         }
+
+        $queryParts = PsitKontoStavkaArtikalSql::queryParts($schema, $conn);
+        $fromSql = $queryParts['from'];
+        $artikalSelect = $queryParts['select'];
+        $hasAnalitika = (bool) ($queryParts['has_vrsta_analitike'] ?? false);
+
         if (!empty($data['oj'])) {
-            $where[] = "o.naziv LIKE ?";
-            $params[] = '%' . $data['oj'] . '%';
+            $where = array_merge(
+                $where,
+                PsitKontoStavkaArtikalSql::projekatWhereClauses($data, $params, $hasAnalitika)
+            );
         }
         if (!empty($data['opis'])) {
             $where[] = "s.opis LIKE ?";
             $params[] = '%' . $data['opis'] . '%';
         }
 
-        $where = array_merge($where, PsitKontoStavkaArtikalSql::artikalWhereClauses($data, $params));
+        $where = array_merge($where, PsitKontoStavkaArtikalSql::artikalWhereClauses(
+            $data,
+            $params,
+            $hasAnalitika,
+            $schema,
+            (array) ($queryParts['analitika'] ?? [])
+        ));
 
         $whereSql = $where ? ('WHERE ' . implode(' AND ', $where)) : '';
-
-        $fromSql = PsitKontoStavkaArtikalSql::fromSql($schema);
 
         if ($viewMode === 'grupisano_konto' || $viewMode === 'grupisano_grupa' || $viewMode === 'grupisano_nalog') {
             $years = [];
@@ -1368,16 +1382,14 @@ class FinanceController extends Controller
                     s.kurs,
                     s.subanalitika,
 
-                    " . PsitKontoStavkaArtikalSql::selectColumns() . ",
+                    {$artikalSelect}
 
                     k.broj AS konto_broj,
                     k.naziv AS konto_naziv,
 
                     p.naziv AS partner_naziv,
                     p.pib,
-                    p.mesto,
-
-                    o.naziv AS organizaciona_jedinica
+                    p.mesto
                 {$fromSql}
                 {$whereSql}
                 ORDER BY n.datum DESC, s.rb

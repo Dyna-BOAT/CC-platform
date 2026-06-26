@@ -5,7 +5,7 @@ namespace App\Services\Finance;
 use App\Models\Project;
 use App\Models\SituacijaIzlazna;
 use App\Models\UgovorInvestitor;
-use App\Support\ProjectRekapitulacijaDiscipline;
+use App\Support\SituacijaRekapitulacijaDiscipline;
 use App\Support\RomanNumeral;
 use Illuminate\Support\Collection;
 
@@ -104,13 +104,14 @@ class StructuraSituacijaObracunService
         $ukupnoOpravdanEur = round(array_sum(array_column($privremeneRows, 'odbitak_avans_eur')), 4);
         $ukupnoOpravdanRsd = round(array_sum(array_column($privremeneRows, 'odbitak_avans_rsd')), 2);
 
+        $lastPrivremenaSituacija = $privremene->last();
         $grupe = $ugovor->relationLoaded('grupeRadova')
             ? $ugovor->grupeRadova
             : $ugovor->grupeRadova()->orderBy('grupa_radovas.sifra')->get();
 
-        $discipline = ProjectRekapitulacijaDiscipline::resolve(
-            $project,
-            $lastPrivremena['bruto_eur'] ?? 0.0,
+        $discipline = SituacijaRekapitulacijaDiscipline::resolveForSituacija(
+            $lastPrivremenaSituacija,
+            (float) ($lastPrivremena['bruto_eur'] ?? 0.0),
             $grupe,
         );
 
@@ -227,5 +228,56 @@ class StructuraSituacijaObracunService
         $d = $s->datum_izdavanja ?? $s->datum ?? $s->created_at;
 
         return $tipOrder . '-' . ($d ? $d->format('Y-m-d') : '0000-00-00') . '-' . str_pad((string) $s->id, 8, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Podaci za Excel jedne situacije (rekapitulacija + obračun tog računa).
+     *
+     * @param  Collection<int, SituacijaIzlazna>  $situacije
+     * @param  array{kurs_eur_rsd?: float, avans_uplacen_rsd?: float|null, avans_kurs?: float|null}  $options
+     * @return array<string, mixed>
+     */
+    public function buildDataForSituacija(
+        Project $project,
+        UgovorInvestitor $ugovor,
+        Collection $situacije,
+        SituacijaIzlazna $target,
+        array $options = [],
+    ): array {
+        $data = $this->build($project, $ugovor, $situacije, $options);
+        $grupe = $ugovor->relationLoaded('grupeRadova')
+            ? $ugovor->grupeRadova
+            : $ugovor->grupeRadova()->orderBy('grupa_radovas.sifra')->get();
+
+        $target->loadMissing('rekapitulacijaStavke');
+
+        if ((string) $target->tip === 'privremena') {
+            $privRow = collect($data['privremene'] ?? [])
+                ->first(fn (array $row) => (int) ($row['situacija_id'] ?? 0) === (int) $target->id);
+
+            if ($privRow) {
+                $data['poslednja_privremena'] = $privRow;
+                $data['broj_privremenih'] = (int) ($privRow['redni_broj'] ?? 1);
+                $data['discipline'] = SituacijaRekapitulacijaDiscipline::resolveForSituacija(
+                    $target,
+                    (float) ($privRow['bruto_eur'] ?? 0.0),
+                    $grupe,
+                );
+            }
+        } elseif ((string) $target->tip === 'konacna' && ! empty($data['konacna'])) {
+            $data['discipline'] = SituacijaRekapitulacijaDiscipline::resolveForSituacija(
+                $target,
+                (float) ($data['konacna']['bruto_eur'] ?? 0.0),
+                $grupe,
+            );
+        }
+
+        $data['export_situacija'] = [
+            'id' => $target->id,
+            'naziv' => $target->naziv,
+            'tip' => $target->tip,
+        ];
+
+        return $data;
     }
 }

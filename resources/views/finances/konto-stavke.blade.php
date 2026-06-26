@@ -89,6 +89,14 @@
                 <input name="broj_naloga" value="{{ $filters['broj_naloga'] ?? '' }}" class="form-control form-control-sm" placeholder="npr. 2026/">
             </div>
             <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">Vrsta analitike</label>
+                <input name="vrsta_analitike" value="{{ $filters['vrsta_analitike'] ?? '' }}" class="form-control form-control-sm" placeholder="npr. projekat">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small text-muted mb-1">Subanalitika</label>
+                <input name="subanalitika" value="{{ $filters['subanalitika'] ?? '' }}" class="form-control form-control-sm" placeholder="šifra vrednosti">
+            </div>
+            <div class="col-md-2">
                 <label class="form-label small text-muted mb-1">Šifra artikla</label>
                 <input name="sifra_artikla" value="{{ $filters['sifra_artikla'] ?? '' }}" class="form-control form-control-sm" placeholder="npr. MAT089">
             </div>
@@ -114,8 +122,8 @@
                 <input name="partner" value="{{ $filters['partner'] ?? '' }}" class="form-control form-control-sm" placeholder="naziv partnera">
             </div>
             <div class="col-md-2">
-                <label class="form-label small text-muted mb-1">OJ</label>
-                <input name="oj" value="{{ $filters['oj'] ?? '' }}" class="form-control form-control-sm" placeholder="organizaciona jedinica">
+                <label class="form-label small text-muted mb-1">Projekat (OJ)</label>
+                <input name="oj" value="{{ $filters['oj'] ?? '' }}" class="form-control form-control-sm" placeholder="npr. 114-23-316">
             </div>
             <div class="col-md-2">
                 <label class="form-label small text-muted mb-1">PIB</label>
@@ -315,12 +323,16 @@
                                                     <th>RB</th>
                                                     <th>Konto</th>
                                                     <th>Opis računa</th>
+                                                    <th>Vrsta anal.</th>
+                                                    <th>Vrednost</th>
+                                                    <th>Naziv anal.</th>
                                                     <th>Šifra art.</th>
                                                     <th>Naziv artikla</th>
                                                     <th>JM</th>
                                                     <th class="text-end">Kol.</th>
                                                     <th>Br. dok.</th>
-                                                    <th>Poslovni partner</th>
+                                                    <th>Partner</th>
+                                                    <th>Projekat (OJ)</th>
                                                     <th class="text-end">Duguje</th>
                                                     <th class="text-end">Potražuje</th>
                                                 </tr>
@@ -354,6 +366,14 @@
                                                             <div class="fw-semibold">{{ $r->konto_broj }}</div>
                                                         </td>
                                                         <td style="max-width:250px; white-space:normal;">{{ $r->konto_naziv }}</td>
+                                                        <td class="text-nowrap">{{ $r->vrsta_analitike ?? '—' }}</td>
+                                                        <td class="text-nowrap">{{ $r->vrednost_analitike ?? ($r->subanalitika ?? '—') }}</td>
+                                                        <td style="min-width:140px; white-space:normal;">
+                                                            {{ $r->opis_analitike ?? '—' }}
+                                                            @if(!empty($r->sve_analitike) && ($r->sve_analitike !== ($r->opis_analitike ?? '')))
+                                                                <div class="small text-muted">{{ $r->sve_analitike }}</div>
+                                                            @endif
+                                                        </td>
                                                         <td class="text-nowrap">{{ $sifraArt !== '' ? $sifraArt : '—' }}</td>
                                                         <td style="min-width:180px; white-space:normal;">{{ $nazivArt !== '' ? $nazivArt : '—' }}</td>
                                                         <td class="text-nowrap">{{ $jm ?: '—' }}</td>
@@ -365,6 +385,7 @@
                                                                 <div class="small text-muted">{{ $r->pib ?? '' }}{{ (!empty($r->pib) && !empty($r->mesto)) ? ' · ' : '' }}{{ $r->mesto ?? '' }}</div>
                                                             @endif
                                                         </td>
+                                                        <td style="min-width:160px; white-space:normal;">{{ $r->projekat ?? ($r->organizaciona_jedinica ?? '—') }}</td>
                                                         <td class="text-end font-monospace">{{ number_format((float)$r->duguje, 2, ',', '.') }}</td>
                                                         <td class="text-end font-monospace">{{ number_format((float)$r->potrazuje, 2, ',', '.') }}</td>
                                                     </tr>
