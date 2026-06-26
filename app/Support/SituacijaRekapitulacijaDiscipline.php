@@ -22,6 +22,47 @@ class SituacijaRekapitulacijaDiscipline
             return [];
         }
 
+        $project = $situacija?->project;
+        if ($project) {
+            $project->loadMissing('rekapitulacijaRedovi');
+            if ($project->rekapitulacijaRedovi->isNotEmpty()) {
+                $situacija?->loadMissing('rekapitulacijaStavke');
+                $iznosByNaziv = [];
+                foreach ($situacija?->rekapitulacijaStavke ?? [] as $stavka) {
+                    $key = ProjectRekapitulacijaStavkeSync::nazivKey($stavka->naziv);
+                    if ($key !== '') {
+                        $iznosByNaziv[$key] = (float) $stavka->iznos;
+                    }
+                }
+
+                $result = [];
+                $sumIznos = round(array_sum($iznosByNaziv), 4);
+
+                foreach ($project->rekapitulacijaRedovi as $red) {
+                    $naziv = trim((string) $red->naziv);
+                    if ($naziv === '') {
+                        continue;
+                    }
+
+                    $key = ProjectRekapitulacijaStavkeSync::nazivKey($naziv);
+                    $iznos = $iznosByNaziv[$key] ?? 0.0;
+                    if ($iznos <= 0 && $sumIznos <= 0) {
+                        $iznos = round($brutoEur / max(1, $project->rekapitulacijaRedovi->count()), 4);
+                    }
+
+                    $result[] = [
+                        'rimski' => RomanNumeral::fromInt(count($result) + 1),
+                        'naziv' => $naziv,
+                        'iznos_eur' => round($iznos, 4),
+                    ];
+                }
+
+                if ($result !== []) {
+                    return $result;
+                }
+            }
+        }
+
         if ($situacija) {
             $stavke = $situacija->relationLoaded('rekapitulacijaStavke')
                 ? $situacija->rekapitulacijaStavke
@@ -33,7 +74,7 @@ class SituacijaRekapitulacijaDiscipline
         }
 
         return ProjectRekapitulacijaDiscipline::resolve(
-            $situacija?->project ?? new \App\Models\Project,
+            $project ?? new \App\Models\Project,
             $brutoEur,
             $grupeFallback,
         );

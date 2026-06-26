@@ -12,7 +12,7 @@
     <div class="card border-secondary bg-light">
         <div class="card-body py-2 px-3">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-                <div class="small fw-semibold">Rekapitulacija radova (stavke)</div>
+                <div class="small fw-semibold">Rekapitulacija radova (zajednička za projekat)</div>
                 @if($ugovorGrupe->isNotEmpty())
                     <button type="button" class="btn btn-sm btn-outline-secondary" data-rekapitulacija-prefill-grupe data-prefix="{{ $prefix }}">
                         Uvezi nazive iz grupa radova
@@ -21,7 +21,8 @@
             </div>
 
             <p class="small text-muted mb-2">
-                Dovoljno je uneti <strong>naziv</strong> stavke i sačuvati. Iznosi i bruto vrednost situacije računaju se pri generisanju Word/Excel dokumenta.
+                Nazivi disciplina su <strong>isti za ceo projekat</strong> — postojeći redovi se ne brišu, možete samo <strong>dodati nove</strong>.
+                Iznosi po situaciji (opciono) i bruto vrednost računaju se pri generisanju Word/Excel dokumenta.
             </p>
 
             <div class="table-responsive">
@@ -35,11 +36,16 @@
                     </thead>
                     <tbody id="{{ $rowsId }}" data-rekapitulacija-rows data-prefix="{{ $prefix }}">
                         @forelse($initialRows as $index => $row)
-                            <tr data-rekapitulacija-row>
+                            @php $locked = !empty($row['locked']); @endphp
+                            <tr data-rekapitulacija-row @if($locked) data-rekapitulacija-locked="1" @endif>
                                 <td>
-                                    <input type="text" class="form-control form-control-sm"
+                                    <input type="text" class="form-control form-control-sm {{ $locked ? 'bg-light' : '' }}"
                                            name="rekapitulacija_stavke[{{ $index }}][naziv]"
-                                           value="{{ $row['naziv'] ?? '' }}" placeholder="Naziv stavke">
+                                           value="{{ $row['naziv'] ?? '' }}" placeholder="Naziv stavke"
+                                           @if($locked) readonly @endif>
+                                    @if($locked)
+                                        <input type="hidden" name="rekapitulacija_stavke[{{ $index }}][locked]" value="1">
+                                    @endif
                                 </td>
                                 <td>
                                     <input type="text" inputmode="decimal" class="form-control form-control-sm rekapitulacija-iznos-input"
@@ -47,7 +53,9 @@
                                            value="{{ isset($row['iznos']) && $row['iznos'] !== '' && $row['iznos'] !== null ? $row['iznos'] : '' }}" placeholder="—">
                                 </td>
                                 <td class="text-center">
-                                    <button type="button" class="btn btn-sm btn-outline-danger" data-rekapitulacija-remove>&times;</button>
+                                    @unless($locked)
+                                        <button type="button" class="btn btn-sm btn-outline-danger" data-rekapitulacija-remove>&times;</button>
+                                    @endunless
                                 </td>
                             </tr>
                         @empty
@@ -73,7 +81,6 @@
                 <button type="button" class="btn btn-sm btn-outline-primary" data-rekapitulacija-add data-prefix="{{ $prefix }}">+ Dodaj stavku</button>
                 <div class="small text-muted">
                     Zbir unetih iznosa: <strong id="{{ $sumId }}" data-rekapitulacija-sum data-prefix="{{ $prefix }}">0</strong>
-                    <span class="ms-1">(informativno do generisanja dokumenta)</span>
                 </div>
             </div>
         </div>

@@ -16,6 +16,7 @@ use App\Services\Finance\SituacijaObracunDriveService;
 use App\Models\UgovorInvestitor;
 use App\Models\AnexUgovorInvestitor;
 use App\Support\SituacijaRekapitulacijaStavkeSync;
+use App\Support\ProjectRekapitulacijaStavkeSync;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\DB;
@@ -164,6 +165,8 @@ class SituacijaIzlaznaController extends Controller
             ? $ugovor->grupeRadova()->orderBy('grupa_radovas.sifra')->get()
             : collect();
 
+        $projectRekapitulacijaFormRows = ProjectRekapitulacijaStavkeSync::rowsForForm($project);
+
         return view('situacija.izlazna.index', compact(
             'project',
             'situacije',
@@ -186,6 +189,7 @@ class SituacijaIzlaznaController extends Controller
             'ugovorValutaIzvor',
             'avansExcelDefaults',
             'ugovorGrupeRadova',
+            'projectRekapitulacijaFormRows',
         ));
     }
 
@@ -205,19 +209,12 @@ class SituacijaIzlaznaController extends Controller
             fn (array $row): bool => trim((string) ($row['naziv'] ?? '')) !== '',
         ));
 
-        DB::transaction(function () use ($project, $rows): void {
-            $project->rekapitulacijaRedovi()->delete();
-            foreach ($rows as $index => $row) {
-                \App\Models\ProjectRekapitulacijaRed::create([
-                    'project_id' => $project->id,
-                    'sort_order' => $index,
-                    'naziv' => trim((string) $row['naziv']),
-                    'procenat' => null,
-                ]);
-            }
-        });
+        ProjectRekapitulacijaStavkeSync::mergeAppend($project, array_map(
+            fn (array $row): array => ['naziv' => trim((string) $row['naziv'])],
+            $rows,
+        ));
 
-        return back()->with('success', 'Redovi rekapitulacije za projekat su sačuvani.');
+        return back()->with('success', 'Novi redovi rekapitulacije su dodati na projekat.');
     }
 
     private function prefillRekapitulacijaFromUgovor(Project $project, Request $request)
@@ -239,19 +236,12 @@ class SituacijaIzlaznaController extends Controller
             ];
         }
 
-        DB::transaction(function () use ($project, $rows): void {
-            $project->rekapitulacijaRedovi()->delete();
-            foreach ($rows as $index => $row) {
-                \App\Models\ProjectRekapitulacijaRed::create([
-                    'project_id' => $project->id,
-                    'sort_order' => $index,
-                    'naziv' => $row['naziv'],
-                    'procenat' => null,
-                ]);
-            }
-        });
+        ProjectRekapitulacijaStavkeSync::mergeAppend($project, array_map(
+            fn (array $row): array => ['naziv' => $row['naziv']],
+            $rows,
+        ));
 
-        return back()->with('success', 'Redovi rekapitulacije su uvezeni iz grupa radova na ugovoru.');
+        return back()->with('success', 'Novi redovi rekapitulacije su uvezeni iz grupa radova na ugovoru.');
     }
 
     /**
@@ -331,8 +321,9 @@ class SituacijaIzlaznaController extends Controller
             ->get();
 
         $parsedRekap = SituacijaRekapitulacijaStavkeSync::parseRequest($request);
-        $brutoRucno = SituacijaRekapitulacijaStavkeSync::brutoFromRekapitulacija($parsedRekap)
-            ?? \App\Support\SituacijaObracunHelper::parseVrednostInput($validated['vrednost'] ?? null);
+        $brutoRucno = ($parsedRekap['sum'] ?? 0) > 0
+            ? (float) $parsedRekap['sum']
+            : \App\Support\SituacijaObracunHelper::parseVrednostInput($validated['vrednost'] ?? null);
 
         $result = $obracun->preview(
             $ugovor,
@@ -436,6 +427,7 @@ class SituacijaIzlaznaController extends Controller
         $data['investitor_id'] = $investitorId;
 
         $parsedRekap = SituacijaRekapitulacijaStavkeSync::parseRequest($request);
+        ProjectRekapitulacijaStavkeSync::mergeAppend($project, $parsedRekap['rows']);
         $tip = (string) ($data['tip'] ?? '');
         $deferObracun = false;
         if ($ugovor && in_array($tip, ['avans', 'privremena', 'konacna'], true)) {
@@ -487,9 +479,9 @@ class SituacijaIzlaznaController extends Controller
         $situacija = SituacijaIzlazna::create($data);
 
         if (SituacijaRekapitulacijaStavkeSync::supportsRekapitulacija($situacija->tip)) {
-            SituacijaRekapitulacijaStavkeSync::persist($situacija, $parsedRekap['rows']);
+            ProjectRekapitulacijaStavkeSync::persistSituacijaIznosi($situacija, $parsedRekap['rows']);
             if (! $deferObracun) {
-                $this->syncSituacijaObracunExcel($project, $situacija, $driveService, $request);
+                $this->syncSituacijaObracunExcel($project, $situacija->fresh(), $driveService, $request);
             }
         }
 
@@ -509,6 +501,7 @@ class SituacijaIzlaznaController extends Controller
         $data = $this->prepareSituacijaPayload($project, $validated, $request);
 
         $parsedRekap = SituacijaRekapitulacijaStavkeSync::parseRequest($request);
+        ProjectRekapitulacijaStavkeSync::mergeAppend($project, $parsedRekap['rows']);
 
         $ugovor = $situacija->ugovor_investitor_id
             ? UgovorInvestitor::where('id', $situacija->ugovor_investitor_id)->where('project_id', $project->id)->first()
@@ -563,7 +556,7 @@ class SituacijaIzlaznaController extends Controller
         $situacija->update($data);
 
         if (SituacijaRekapitulacijaStavkeSync::supportsRekapitulacija($situacija->tip)) {
-            SituacijaRekapitulacijaStavkeSync::persist($situacija, $parsedRekap['rows']);
+            ProjectRekapitulacijaStavkeSync::persistSituacijaIznosi($situacija, $parsedRekap['rows']);
             if (! $deferObracun) {
                 $this->syncSituacijaObracunExcel($project, $situacija->fresh(), $driveService, $request);
             }
@@ -587,7 +580,7 @@ class SituacijaIzlaznaController extends Controller
         $situacija->rekapitulacijaStavke()->delete();
         $situacija->delete();
 
-        return back()->with('success', 'Izlazna situacija je obrisana (uključujući stavke rekapitulacije).');
+        return back()->with('success', 'Izlazna situacija je obrisana.');
     }
 
     private function syncSituacijaObracunExcel(

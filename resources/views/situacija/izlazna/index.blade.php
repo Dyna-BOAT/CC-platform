@@ -261,10 +261,15 @@
                     <input type="file" name="file" class="form-control">
                 </div>
 
+                @php
+                    $rekapitulacijaFormRows = old('rekapitulacija_stavke')
+                        ? \App\Support\ProjectRekapitulacijaStavkeSync::normalizeFormInput(old('rekapitulacija_stavke'))
+                        : ($projectRekapitulacijaFormRows ?? []);
+                @endphp
                 @include('situacija.izlazna.partials.rekapitulacija-stavke-fields', [
                     'prefix' => '',
                     'ugovorGrupeRadova' => $ugovorGrupeRadova ?? collect(),
-                    'initialRows' => old('rekapitulacija_stavke', []),
+                    'initialRows' => $rekapitulacijaFormRows,
                 ])
 
                 <div class="col-md-4" id="izlaznaVrednostBox">
@@ -293,17 +298,19 @@
 
     {{-- ================== LISTA SITUACIJA ================== --}}
     @php
-        $rekapitulacijaPoSituaciji = $situacije->mapWithKeys(function ($s) {
-            return [(string) $s->id => [
-                'vrednost_izvor' => $s->vrednost_izvor ?? 'rucno',
-                'stavke' => $s->rekapitulacijaStavke->map(fn ($st) => [
-                    'naziv' => $st->naziv,
-                    'iznos' => (float) $st->iznos,
-                ])->values()->all(),
-            ]];
+        $projectRekapitulacijaJson = collect($projectRekapitulacijaFormRows ?? [])->map(fn ($r) => [
+            'naziv' => $r['naziv'] ?? '',
+            'locked' => true,
+        ])->values();
+        $rekapitulacijaIznosiPoSituaciji = $situacije->mapWithKeys(function ($s) {
+            return [(string) $s->id => $s->rekapitulacijaStavke->map(fn ($st) => [
+                'naziv' => $st->naziv,
+                'iznos' => (float) $st->iznos,
+            ])->values()->all()];
         });
     @endphp
-    <script type="application/json" id="situacijeRekapitulacijaJson">@json($rekapitulacijaPoSituaciji)</script>
+    <script type="application/json" id="projectRekapitulacijaJson">@json($projectRekapitulacijaJson)</script>
+    <script type="application/json" id="situacijeRekapitulacijaIznosiJson">@json($rekapitulacijaIznosiPoSituaciji)</script>
 
     <h5 class="mb-3">Postojeći izlazni računi</h5>
     <table class="table table-sm table-bordered">
@@ -378,13 +385,18 @@
                     @endif
                 </td>
                 <td class="small">
-                    @if($s->rekapitulacijaStavke->isNotEmpty())
+                    @if(($project->rekapitulacijaRedovi ?? collect())->isNotEmpty())
                         <ul class="list-unstyled mb-0">
-                            @foreach($s->rekapitulacijaStavke as $st)
+                            @foreach($project->rekapitulacijaRedovi as $red)
+                                @php
+                                    $stIznos = $s->rekapitulacijaStavke->first(
+                                        fn ($st) => mb_strtolower(trim($st->naziv)) === mb_strtolower(trim($red->naziv))
+                                    );
+                                @endphp
                                 <li>
-                                    {{ $st->naziv }}
-                                    @if((float) $st->iznos > 0)
-                                        : {{ \App\Support\SituacijaObracunHelper::formatIznosValuta((float) $st->iznos, $valutaSituacije) }}
+                                    {{ $red->naziv }}
+                                    @if($stIznos && (float) $stIznos->iznos > 0)
+                                        : {{ \App\Support\SituacijaObracunHelper::formatIznosValuta((float) $stIznos->iznos, $valutaSituacije) }}
                                     @endif
                                 </li>
                             @endforeach
@@ -450,7 +462,7 @@
                     <form method="POST"
                         action="{{ route('situacija-izlazna.destroy', [$project, $s]) }}"
                         class="d-inline"
-                        onsubmit="return confirm('Obrisati ovu situaciju zajedno sa stavkama rekapitulacije i Excel obračunom (ako postoji)?');">
+                        onsubmit="return confirm('Obrisati ovu situaciju? (stavke rekapitulacije projekta ostaju)');">
                         @csrf
                         @method('DELETE')
                         <button type="submit" class="btn btn-sm btn-outline-danger mb-1">Izbriši</button>
@@ -573,6 +585,7 @@
                     @include('situacija.izlazna.partials.rekapitulacija-stavke-fields', [
                         'prefix' => 'edit',
                         'ugovorGrupeRadova' => $ugovorGrupeRadova ?? collect(),
+                        'initialRows' => $projectRekapitulacijaFormRows ?? [],
                     ])
                     <div class="col-md-4" id="editIzlaznaKursBox" style="display:none;">
                         <label class="form-label mb-1"><small>Kurs NBS (EUR→RSD)</small></label>
@@ -803,11 +816,23 @@ document.addEventListener('DOMContentLoaded', function () {
 
             let rekapStavke = [];
             try {
-                const rekapMap = JSON.parse(document.getElementById('situacijeRekapitulacijaJson')?.textContent || '{}');
-                const entry = rekapMap[String(id)] || rekapMap[id];
-                if (entry) {
-                    rekapStavke = Array.isArray(entry.stavke) ? entry.stavke : [];
-                }
+                const projectRows = JSON.parse(document.getElementById('projectRekapitulacijaJson')?.textContent || '[]');
+                const iznosiMap = JSON.parse(document.getElementById('situacijeRekapitulacijaIznosiJson')?.textContent || '{}');
+                const situacijaIznosi = iznosiMap[String(id)] || iznosiMap[id] || [];
+                const iznosByNaziv = {};
+                situacijaIznosi.forEach(function (st) {
+                    const key = (st.naziv || '').toLowerCase().trim();
+                    if (key) iznosByNaziv[key] = st.iznos;
+                });
+                rekapStavke = projectRows.map(function (r) {
+                    const key = (r.naziv || '').toLowerCase().trim();
+                    const iz = iznosByNaziv[key];
+                    return {
+                        naziv: r.naziv || '',
+                        iznos: iz != null && iz > 0 ? iz : '',
+                        locked: true,
+                    };
+                });
             } catch (e) { rekapStavke = []; }
             setRekapitulacijaRows('edit', rekapStavke);
             syncRekapitulacijaPanel('edit');
@@ -893,25 +918,34 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!tbody) return;
         const rows = tbody.querySelectorAll('[data-rekapitulacija-row]');
         if (!rows.length) {
-            addRekapitulacijaRow(prefix, '', '');
+            addRekapitulacijaRow(prefix, '', '', false);
             return;
         }
         const last = rows[rows.length - 1];
         if (rowHasRekapitulacijaContent(last)) {
-            addRekapitulacijaRow(prefix, '', '');
+            addRekapitulacijaRow(prefix, '', '', false);
         }
     }
 
-    function addRekapitulacijaRow(prefix, naziv, iznos) {
+    function addRekapitulacijaRow(prefix, naziv, iznos, locked) {
         const tbody = rekapitulacijaRowsEl(prefix);
         if (!tbody) return;
         const index = tbody.querySelectorAll('[data-rekapitulacija-row]').length;
+        const isLocked = !!locked;
         const tr = document.createElement('tr');
         tr.setAttribute('data-rekapitulacija-row', '');
+        if (isLocked) tr.setAttribute('data-rekapitulacija-locked', '1');
+        const removeCell = isLocked
+            ? '<td class="text-center"></td>'
+            : '<td class="text-center"><button type="button" class="btn btn-sm btn-outline-danger" data-rekapitulacija-remove>&times;</button></td>';
+        const readonlyAttr = isLocked ? ' readonly class="form-control form-control-sm bg-light"' : ' class="form-control form-control-sm"';
+        const hiddenLocked = isLocked
+            ? '<input type="hidden" name="rekapitulacija_stavke[' + index + '][locked]" value="1">'
+            : '';
         tr.innerHTML =
-            '<td><input type="text" class="form-control form-control-sm" name="rekapitulacija_stavke[' + index + '][naziv]" placeholder="Naziv stavke"></td>' +
-            '<td><input type="text" inputmode="decimal" class="form-control form-control-sm rekapitulacija-iznos-input" name="rekapitulacija_stavke[' + index + '][iznos]" placeholder="0"></td>' +
-            '<td class="text-center"><button type="button" class="btn btn-sm btn-outline-danger" data-rekapitulacija-remove>&times;</button></td>';
+            '<td><input type="text"' + readonlyAttr + ' name="rekapitulacija_stavke[' + index + '][naziv]" placeholder="Naziv stavke">' + hiddenLocked + '</td>' +
+            '<td><input type="text" inputmode="decimal" class="form-control form-control-sm rekapitulacija-iznos-input" name="rekapitulacija_stavke[' + index + '][iznos]" placeholder="—"></td>' +
+            removeCell;
         const nazivInp = tr.querySelector('input[name*="[naziv]"]');
         const iznosInp = tr.querySelector('.rekapitulacija-iznos-input');
         if (nazivInp && naziv) nazivInp.value = naziv;
@@ -925,6 +959,12 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function bindRekapitulacijaRow(row, prefix) {
+        if (row.getAttribute('data-rekapitulacija-locked') === '1') {
+            row.querySelector('.rekapitulacija-iznos-input')?.addEventListener('input', function () {
+                updateRekapitulacijaSum(prefix);
+            });
+            return;
+        }
         row.querySelector('[data-rekapitulacija-remove]')?.addEventListener('click', function () {
             const tbody = rekapitulacijaRowsEl(prefix);
             const rows = tbody?.querySelectorAll('[data-rekapitulacija-row]') || [];
@@ -967,10 +1007,10 @@ document.addEventListener('DOMContentLoaded', function () {
         tbody.innerHTML = '';
         const list = Array.isArray(rows) ? rows : [];
         if (!list.length) {
-            addRekapitulacijaRow(prefix, '', '');
+            addRekapitulacijaRow(prefix, '', '', false);
         } else {
             list.forEach(function (row) {
-                addRekapitulacijaRow(prefix, row.naziv || '', row.iznos ?? '');
+                addRekapitulacijaRow(prefix, row.naziv || '', row.iznos ?? '', !!row.locked);
             });
         }
         ensureTrailingEmptyRow(prefix);
@@ -979,7 +1019,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     document.querySelectorAll('[data-rekapitulacija-add]').forEach(function (btn) {
         btn.addEventListener('click', function () {
-            addRekapitulacijaRow(btn.dataset.prefix || '', '', '');
+            addRekapitulacijaRow(btn.dataset.prefix || '', '', '', false);
             reindexRekapitulacijaRows(btn.dataset.prefix || '');
         });
     });
@@ -993,7 +1033,13 @@ document.addEventListener('DOMContentLoaded', function () {
             try { grupe = JSON.parse(jsonEl.textContent || '[]'); } catch (e) { grupe = []; }
             const tbody = rekapitulacijaRowsEl(prefix);
             if (tbody) tbody.innerHTML = '';
-            grupe.forEach(function (g) { addRekapitulacijaRow(prefix, g.naziv || '', ''); });
+            grupe.forEach(function (g) {
+                const key = (g.naziv || '').toLowerCase().trim();
+                const exists = Array.from(tbody?.querySelectorAll('[data-rekapitulacija-row]') || []).some(function (row) {
+                    return (row.querySelector('input[name*="[naziv]"]')?.value || '').toLowerCase().trim() === key;
+                });
+                if (!exists) addRekapitulacijaRow(prefix, g.naziv || '', '', false);
+            });
             reindexRekapitulacijaRows(prefix);
             ensureTrailingEmptyRow(prefix);
             syncRekapitulacijaPanel(prefix);
