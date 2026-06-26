@@ -43,7 +43,7 @@
                 <input type="number" step="0.01" name="avans_uplacen_rsd" class="form-control form-control-sm"
                        value="{{ old('avans_uplacen_rsd', $defaultAvansRsd) }}"
                        placeholder="Automatski sa avansne situacije">
-                <div class="form-text">Iz avansne situacije (bruto × kurs NBS). Ručno samo ako treba ispravka.</div>
+                <div class="form-text">Iz avansne situacije (vrednost × kurs NBS). Ručno samo ako treba ispravka.</div>
             </div>
             <div class="col-md-2">
                 <label class="form-label small mb-0">Kurs pri avansu</label>

@@ -173,12 +173,12 @@
 
                 <div class="col-md-2">
                     <label class="form-label mb-1"><small>Datum situacije</small></label>
-                    <input type="date" name="datum" class="form-control">
+                    <input type="date" name="datum" id="izlaznaDatum" class="form-control">
                 </div>
 
                 <div class="col-md-2">
                     <label class="form-label mb-1"><small>Datum izdavanja</small></label>
-                    <input type="date" name="datum_izdavanja" class="form-control">
+                    <input type="date" name="datum_izdavanja" id="izlaznaDatumIzdavanja" class="form-control">
                 </div>
 
                 <div class="col-md-2">
@@ -274,9 +274,9 @@
                 ])
 
                 <div class="col-md-4" id="izlaznaVrednostBox">
-                    <label class="form-label mb-1" for="izlaznaVrednost" id="izlaznaVrednostLabel"><small>Vrednost situacije (bruto)</small></label>
+                    <label class="form-label mb-1" for="izlaznaVrednost" id="izlaznaVrednostLabel"><small>Vrednost situacije</small></label>
                     <input type="text" inputmode="decimal" name="vrednost" id="izlaznaVrednost" class="form-control" placeholder="0">
-                    <div class="form-text text-muted" id="izlaznaVrednostHint">Unesite iznos za naplatu (bruto). Procenat je opciono — služi kao predlog ili informativni kumulativ.</div>
+                    <div class="form-text text-muted" id="izlaznaVrednostHint">Unesite vrednost situacije. Procenat je opciono — služi kao predlog ili informativni kumulativ.</div>
                 </div>
 
                 <div class="col-md-4" id="izlaznaKursBox" style="display:none;">
@@ -326,7 +326,7 @@
                 <th>% Radova</th>
                 <th>Datum prometa</th>
                 <th>Valuta</th>
-                <th>Vrednost (bruto)</th>
+                <th>Vrednost situacije</th>
                 <th>Rekapitulacija</th>
                 <th>Kategorija</th>
                 <th>Dokument</th>
@@ -501,7 +501,7 @@
                     @if(!empty($opisObracuna))
                         {{ $opisObracuna }}
                     @elseif(!empty($obrJson))
-                        Bruto {{ \App\Support\SituacijaObracunHelper::formatIznosValuta((float)($obrJson['bruto'] ?? $s->vrednost ?? 0), $valutaSituacije) }},
+                        Vrednost {{ \App\Support\SituacijaObracunHelper::formatIznosValuta((float)($obrJson['bruto'] ?? $s->vrednost ?? 0), $valutaSituacije) }},
                         za naplatu {{ \App\Support\SituacijaObracunHelper::formatIznosValuta((float)($obrJson['za_naplatu'] ?? $obrJson['bruto'] ?? $s->vrednost ?? 0), $valutaSituacije) }}.
                         @if(($s->tip ?? '') === 'privremena')
                             (opravđen avans i zadržavanje ostalo — u koloni Avans)
@@ -579,7 +579,7 @@
                         <input type="number" step="0.01" min="0" max="100" name="procenat_izvedenih_radova" id="edit_izlazna_procenat" class="form-control">
                     </div>
                     <div class="col-md-4" id="editIzlaznaVrednostBox">
-                        <label class="form-label mb-1" for="edit_izlazna_vrednost" id="edit_izlazna_vrednost_label"><small>Vrednost situacije (bruto)</small></label>
+                        <label class="form-label mb-1" for="edit_izlazna_vrednost" id="edit_izlazna_vrednost_label"><small>Vrednost situacije</small></label>
                         <input type="text" inputmode="decimal" name="vrednost" id="edit_izlazna_vrednost" class="form-control" placeholder="0">
                         <div class="form-text text-muted" id="edit_izlazna_vrednost_hint"></div>
                     </div>
@@ -1149,24 +1149,40 @@ document.addEventListener('DOMContentLoaded', function () {
     function updateValutaPlacanjaHint(hintEl, prometaIso, ugovorId) {
         if (!hintEl) return;
         const dana = danaOdPrometaZaUgovor(ugovorId);
-        if (!prometaIso) {
-            hintEl.textContent = dana != null ? ('Rok plaćanja: ' + dana + ' dana od datuma prometa') : '';
-            return;
-        }
         if (dana == null) {
             hintEl.textContent = '';
             return;
         }
+        if (!prometaIso) {
+            hintEl.textContent = 'Rok plaćanja (ugovor investitora): ' + dana + ' dana od datuma prometa';
+            return;
+        }
         const valuta = addDaysToIso(prometaIso, dana);
-        hintEl.textContent = 'Valuta plaćanja (prema ugovoru): ' + formatDatumHint(valuta) + ' (' + dana + ' dana od prometa)';
+        hintEl.textContent = 'Valuta plaćanja (ugovor investitora): ' + formatDatumHint(valuta)
+            + ' — ' + dana + ' dana od datuma prometa (' + formatDatumHint(prometaIso) + ')';
     }
 
     function syncCreateDatumPrometa() {
+        const sitEl = document.getElementById('izlaznaDatum');
+        const izdEl = document.getElementById('izlaznaDatumIzdavanja');
         const prometaEl = document.getElementById('izlaznaDatumPrometa');
-        if (!prometaEl || prometaEl.dataset.userEdited === '1') return;
-        const izd = document.querySelector('input[name="datum_izdavanja"]')?.value || '';
-        const sit = document.querySelector('input[name="datum"]')?.value || '';
-        prometaEl.value = podrazumevaniPrometa(izd, sit);
+        const sit = sitEl?.value || '';
+        const izd = izdEl?.value || '';
+
+        if (sit && izdEl && izdEl.dataset.userEdited !== '1' && !izd) {
+            izdEl.value = sit;
+        }
+
+        if (!prometaEl || prometaEl.dataset.userEdited === '1') {
+            updateValutaPlacanjaHint(
+                document.getElementById('izlaznaValutaPlacanjaHint'),
+                prometaEl?.value || '',
+                izlaznaUgovorEl?.value
+            );
+            return;
+        }
+
+        prometaEl.value = podrazumevaniPrometa(izdEl?.value || izd, sit);
         updateValutaPlacanjaHint(
             document.getElementById('izlaznaValutaPlacanjaHint'),
             prometaEl.value,
@@ -1175,11 +1191,26 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function syncEditDatumPrometa() {
+        const sitEl = document.getElementById('edit_izlazna_datum');
+        const izdEl = document.getElementById('edit_izlazna_datum_izdavanja');
         const prometaEl = document.getElementById('edit_izlazna_datum_prometa');
-        if (!prometaEl || prometaEl.dataset.userEdited === '1') return;
-        const izd = document.getElementById('edit_izlazna_datum_izdavanja')?.value || '';
-        const sit = document.getElementById('edit_izlazna_datum')?.value || '';
-        prometaEl.value = podrazumevaniPrometa(izd, sit);
+        const sit = sitEl?.value || '';
+        const izd = izdEl?.value || '';
+
+        if (sit && izdEl && izdEl.dataset.userEdited !== '1' && !izd) {
+            izdEl.value = sit;
+        }
+
+        if (!prometaEl || prometaEl.dataset.userEdited === '1') {
+            updateValutaPlacanjaHint(
+                document.getElementById('editIzlaznaValutaPlacanjaHint'),
+                prometaEl?.value || '',
+                document.getElementById('edit_ugovor_investitor_id')?.value
+            );
+            return;
+        }
+
+        prometaEl.value = podrazumevaniPrometa(izdEl?.value || izd, sit);
         updateValutaPlacanjaHint(
             document.getElementById('editIzlaznaValutaPlacanjaHint'),
             prometaEl.value,
@@ -1207,11 +1238,36 @@ document.addEventListener('DOMContentLoaded', function () {
         const el = document.getElementById(id);
         el?.addEventListener('input', function () { this.dataset.userEdited = '1'; });
     });
+    ['izlaznaDatumIzdavanja', 'edit_izlazna_datum_izdavanja'].forEach(function (id) {
+        const el = document.getElementById(id);
+        el?.addEventListener('input', function () { this.dataset.userEdited = '1'; });
+    });
 
-    document.querySelector('input[name="datum"]')?.addEventListener('change', syncCreateDatumPrometa);
-    document.querySelector('input[name="datum_izdavanja"]')?.addEventListener('change', syncCreateDatumPrometa);
-    document.getElementById('edit_izlazna_datum')?.addEventListener('change', syncEditDatumPrometa);
-    document.getElementById('edit_izlazna_datum_izdavanja')?.addEventListener('change', syncEditDatumPrometa);
+    function bindDatumSituacijeSync(el, syncFn) {
+        if (!el) return;
+        el.addEventListener('change', syncFn);
+        el.addEventListener('input', syncFn);
+    }
+
+    bindDatumSituacijeSync(document.getElementById('izlaznaDatum'), syncCreateDatumPrometa);
+    bindDatumSituacijeSync(document.getElementById('izlaznaDatumIzdavanja'), syncCreateDatumPrometa);
+    bindDatumSituacijeSync(document.getElementById('edit_izlazna_datum'), syncEditDatumPrometa);
+    bindDatumSituacijeSync(document.getElementById('edit_izlazna_datum_izdavanja'), syncEditDatumPrometa);
+
+    document.getElementById('izlaznaDatumPrometa')?.addEventListener('input', function () {
+        updateValutaPlacanjaHint(
+            document.getElementById('izlaznaValutaPlacanjaHint'),
+            this.value,
+            izlaznaUgovorEl?.value
+        );
+    });
+    document.getElementById('edit_izlazna_datum_prometa')?.addEventListener('input', function () {
+        updateValutaPlacanjaHint(
+            document.getElementById('editIzlaznaValutaPlacanjaHint'),
+            this.value,
+            document.getElementById('edit_ugovor_investitor_id')?.value
+        );
+    });
     document.getElementById('invoice_datum_izdavanja')?.addEventListener('change', function () {
         syncInvoiceDatumPrometa(document.querySelector('.generate-invoice-btn.active-ugovor')?.getAttribute('data-ugovor-investitor-id'));
     });
@@ -1229,15 +1285,15 @@ document.addEventListener('DOMContentLoaded', function () {
         const isAvans = tip === 'avans';
         const isRekapTip = tip === 'privremena' || tip === 'konacna';
         if (labelEl) {
-            labelEl.innerHTML = '<small>' + (isAvans ? 'Vrednost avansa' : 'Vrednost situacije (bruto)') + '</small>';
+            labelEl.innerHTML = '<small>' + (isAvans ? 'Vrednost avansa' : 'Vrednost situacije') + '</small>';
         }
         if (hintEl) {
             if (isRekapTip) {
-                hintEl.textContent = 'Opciono — bruto se računa pri generisanju Word/Excel dokumenta (iz stavki rekapitulacije ili ručno ovde).';
+                hintEl.textContent = 'Opciono — vrednost se računa pri generisanju Word/Excel dokumenta (iz stavki rekapitulacije ili ručno ovde).';
             } else if (isAvans) {
                 hintEl.textContent = 'Iznos avansa koji naplaćujete. Procenat se predlaže sa ugovora.';
             } else {
-                hintEl.textContent = 'Unesite iznos za naplatu (bruto). Procenat je opciono — služi kao predlog ili informativni kumulativ.';
+                hintEl.textContent = 'Unesite vrednost situacije. Procenat je opciono — služi kao predlog ili informativni kumulativ.';
             }
         }
     }
@@ -1259,7 +1315,7 @@ document.addEventListener('DOMContentLoaded', function () {
             box.style.display = isRekapTip ? 'none' : '';
         }
         if (hint && isRekapTip) {
-            hint.textContent = 'Bruto se računa pri generisanju dokumenta.';
+            hint.textContent = 'Vrednost se računa pri generisanju dokumenta.';
         } else if (hint) {
             hint.textContent = '';
         }
@@ -1331,6 +1387,11 @@ document.addEventListener('DOMContentLoaded', function () {
             if (prikaz) prikaz.value = kpi.valuta;
         }
         syncKursBoxVisibility();
+        updateValutaPlacanjaHint(
+            document.getElementById('izlaznaValutaPlacanjaHint'),
+            document.getElementById('izlaznaDatumPrometa')?.value || '',
+            izlaznaUgovorEl?.value
+        );
     }
 
     function fmtMoney(n) {
@@ -1348,7 +1409,7 @@ document.addEventListener('DOMContentLoaded', function () {
             izlaznaKursPreview.innerHTML = '';
             return;
         }
-        let html = 'Bruto u RSD: <strong>' + fmtMoney(bruto * kurs) + '</strong>';
+        let html = 'Vrednost u RSD: <strong>' + fmtMoney(bruto * kurs) + '</strong>';
         if (Math.abs(zaNaplatu - bruto) > 0.01) {
             html += ' · za naplatu: <strong>' + fmtMoney(zaNaplatu * kurs) + '</strong>';
         }
@@ -1383,7 +1444,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 ['Za naplatu', obr.za_naplatu],
             ]
             : [
-                ['Bruto (vrednost situacije)', obr.bruto],
+                ['Vrednost situacije', obr.bruto],
                 ['Oslobođena retencija', obr.oslobodjena_retencija],
                 ['Za naplatu', obr.za_naplatu],
             ];
