@@ -8,8 +8,9 @@ return new class extends Migration
 {
     public function up(): void
     {
+        // Tabela je mogla ostati bez FK ako je prethodni pokušaj pao (predugačko ime constraint-a).
         if (Schema::hasTable('situacija_izlazna_rekapitulacija_stavkas')) {
-            return;
+            Schema::dropIfExists('situacija_izlazna_rekapitulacija_stavkas');
         }
 
         Schema::create('situacija_izlazna_rekapitulacija_stavkas', function (Blueprint $table) {
@@ -20,12 +21,12 @@ return new class extends Migration
             $table->decimal('iznos', 18, 4)->default(0);
             $table->timestamps();
 
-            $table->foreign('situacija_izlazna_id')
+            $table->foreign('situacija_izlazna_id', 'si_rek_stavke_situacija_fk')
                 ->references('id')
                 ->on('situacija_izlazna')
                 ->cascadeOnDelete();
 
-            $table->index(['situacija_izlazna_id', 'sort_order']);
+            $table->index(['situacija_izlazna_id', 'sort_order'], 'si_rek_stavke_sort_idx');
         });
     }
 
