@@ -78,6 +78,11 @@ class ListaPonuda extends Model
         return $this->belongsTo(Project::class, 'project_id');
     }
 
+    public function tender()
+    {
+        return $this->belongsTo(Tender::class, 'tender_id');
+    }
+
     public function evoluacije()
     {
         return $this->hasMany(EvoluacijePonuda::class, 'lista_ponuda_id');

@@ -1,5 +1,6 @@
 <script>
-$(document).ready(function(){
+window.initRadoviAutocomplete = function () {
+    if (!$('#grupaRadovaSearch').length) return;
 
     let selectedGrupa = null;
     let selectedVrste = [];
@@ -220,7 +221,9 @@ selectedGrupeContainer.on('click', '.btn-close', function(){
         selectedPozicije = selectedPozicije.filter(p=>p.id!=input);
     });
 
+};
+
+$(document).ready(function () {
+    window.initRadoviAutocomplete();
 });
-
-
 </script>

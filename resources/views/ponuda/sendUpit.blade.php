@@ -7,12 +7,9 @@
 @endphp
 
 <div class="p-5 container upit-mail-container" style="padding-top:5px !important;">
-    <h3>
+    <h3 @if(!empty($globalUpit)) id="globalUpitTitle" @endif>
         @if(!empty($globalUpit))
-            Upit za ponudu
-            @if(!empty($project))
-                — {{ $project->name }}
-            @endif
+            Upit za ponudu@if(!empty($project)) — {{ $project->name }}@endif
         @else
             Upit za ponudu - tender: {{ $tender->name }}
         @endif
@@ -28,7 +25,7 @@
                         <option value="{{ $p->id }}" @selected(!empty($project) && $project->id === $p->id)>{{ $p->name }}</option>
                     @endforeach
                 </select>
-                <div class="form-text">Prikazani su samo aktivni projekti sa povezanim tenderom.</div>
+                <div class="form-text">Izbor projekta učitava formu, tendersku dokumentaciju i podatke tendera za taj projekat.</div>
                 @if($projects->isEmpty())
                     <div class="alert alert-warning mt-3 mb-0 small">
                         Trenutno nema aktivnih projekata sa povezanim tenderom za slanje upita.
@@ -36,9 +33,27 @@
                 @endif
             </div>
         </div>
+
+        <div id="globalUpitFormSection" class="mb-4">
+            @if(!empty($project) && !empty($tender))
+                @include('ponuda.partials.send-upit-form-global', compact('tender', 'project', 'documentsByFolder'))
+            @else
+                <div class="alert alert-info mb-0" id="globalUpitPlaceholder">
+                    Izaberite projekat iz liste da biste otvorili formu za slanje upita za ponudu.
+                </div>
+            @endif
+        </div>
     @endif
 
-    @if(!empty($tender))
+    @if(!empty($globalUpit))
+        @include('ponuda.partials.global-pretraga-ponuda', [
+            'idPrefix' => 'Global',
+            'ponudePretraga' => $ponudePretraga ?? null,
+            'posiljaociPretraga' => $posiljaociPretraga ?? collect(),
+        ])
+    @endif
+
+    @if(empty($globalUpit) && !empty($tender))
     <a href="{{ route('lista-upita-ponuda', $tender->id) }}" class="btn btn-light btn-outline-dark btn-sm">
         <small>Lista upita i ponuda</small>
     </a>
@@ -68,11 +83,11 @@
         @endif
     </div>
 
-    @if(!$showUpitForm)
+    @if(!$showUpitForm && empty($globalUpit))
         <div class="alert alert-info mb-0">
             Izaberite projekat iz liste da biste otvorili formu za slanje upita za ponudu.
         </div>
-    @else
+    @elseif(empty($globalUpit))
     <form method="POST" action="{{ route('upit.sendMail', $tender) }}" enctype="multipart/form-data">
         @csrf
         <input type="hidden" name="user_id" value="{{ auth()->user()->id }}">
@@ -223,13 +238,24 @@
     @endif
 </div>
 
-@if($showUpitForm)
+@if($showUpitForm || !empty($globalUpit))
 @push('scripts')
+@if($showUpitForm && empty($globalUpit))
 @include('includes.scripts.radovi-autocomplete')
+@endif
+@if($showUpitForm || !empty($globalUpit))
 <script src="https://cdn.ckeditor.com/ckeditor5/39.0.1/classic/ckeditor.js"></script>
+@endif
 
 <script>
-document.addEventListener('DOMContentLoaded', function () {
+window.initSendUpitForm = function () {
+    const emailBody = document.querySelector('#email_body');
+    if (!emailBody) return;
+
+    if (window.emailEditor) {
+        window.emailEditor.destroy().catch(() => {});
+        window.emailEditor = null;
+    }
 
     // ===== Inicijalizacija CKEditora =====
     ClassicEditor
@@ -287,6 +313,10 @@ document.addEventListener('DOMContentLoaded', function () {
     const partnerResults = document.getElementById('partnerResults');
     const partnerSelectedContainer = document.getElementById('selectedPartners');
     const partnerHiddenWrapper = document.getElementById('partnersHiddenWrapper');
+    if (!partnerInput || !partnerResults || !partnerSelectedContainer || !partnerHiddenWrapper) {
+        return;
+    }
+
     let selectedPartners = [];
     let partnerTimeout = null;
 
@@ -512,26 +542,33 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    // ===== Dodavanje fajlova (attachments) =====
-    document.querySelectorAll('.add-doc-btn').forEach(btn => {
-        btn.addEventListener('click', function(){
-            const wrapper = document.getElementById('newDocsWrapper');
-            const div = document.createElement('div');
-            div.className = 'input-group mb-2';
-            div.innerHTML = `
+    const newDocsWrapper = document.getElementById('newDocsWrapper');
+    if (newDocsWrapper) {
+        document.querySelectorAll('.add-doc-btn').forEach(btn => {
+            btn.addEventListener('click', function(){
+                const wrapper = document.getElementById('newDocsWrapper');
+                const div = document.createElement('div');
+                div.className = 'input-group mb-2';
+                div.innerHTML = `
                 <input type="file" name="dokumenti_upit[]" class="form-control form-control-sm">
                 <button type="button" class="btn btn-danger btn-sm removeDocBtn">-</button>
             `;
-            wrapper.appendChild(div);
+                wrapper.appendChild(div);
+            });
         });
-    });
 
-    document.getElementById('newDocsWrapper').addEventListener('click', function(e){
-        if(e.target.classList.contains('removeDocBtn')){
-            e.target.closest('.input-group').remove();
-        }
-    });
+        newDocsWrapper.addEventListener('click', function(e){
+            if(e.target.classList.contains('removeDocBtn')){
+                e.target.closest('.input-group').remove();
+            }
+        });
+    }
+};
 
+document.addEventListener('DOMContentLoaded', function () {
+    if (document.querySelector('#email_body')) {
+        window.initSendUpitForm();
+    }
 });
 </script>
 
@@ -581,11 +618,81 @@ document.addEventListener('DOMContentLoaded', function () {
 
 @if(!empty($globalUpit))
 @push('scripts')
+@include('includes.scripts.radovi-autocomplete')
 <script>
-document.getElementById('globalProjectSelect')?.addEventListener('change', function () {
-    const base = @json(route('upit-ponuda.global'));
-    window.location = this.value ? `${base}?project=${encodeURIComponent(this.value)}` : base;
-});
+(function () {
+    const formUrlBase = @json(url('/posalji-upit-ponudu/forma'));
+    const placeholderHtml = @json('<div class="alert alert-info mb-0">Izaberite projekat iz liste da biste otvorili formu za slanje upita za ponudu.</div>');
+
+    function updateGlobalTitle(projectId) {
+        const title = document.getElementById('globalUpitTitle');
+        if (!title) return;
+        if (!projectId) {
+            title.textContent = 'Upit za ponudu';
+            return;
+        }
+        const opt = document.querySelector('#globalProjectSelect option[value="' + projectId + '"]');
+        title.textContent = 'Upit za ponudu — ' + (opt ? opt.textContent.trim() : '');
+    }
+
+    function syncUrlProject(projectId) {
+        const url = new URL(window.location.href);
+        if (projectId) {
+            url.searchParams.set('project', projectId);
+        } else {
+            url.searchParams.delete('project');
+        }
+        window.history.replaceState({}, '', url.toString());
+    }
+
+    async function loadGlobalUpitForm(projectId) {
+        const section = document.getElementById('globalUpitFormSection');
+        if (!section) return;
+
+        updateGlobalTitle(projectId);
+        syncUrlProject(projectId);
+
+        if (!projectId) {
+            section.innerHTML = placeholderHtml;
+            if (window.emailEditor) {
+                try { await window.emailEditor.destroy(); } catch (e) {}
+                window.emailEditor = null;
+            }
+            return;
+        }
+
+        section.innerHTML = '<div class="text-center py-4 text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Učitavam tender i dokumentaciju...</div>';
+
+        if (window.emailEditor) {
+            try { await window.emailEditor.destroy(); } catch (e) {}
+            window.emailEditor = null;
+        }
+
+        try {
+            const res = await fetch(formUrlBase + '/' + encodeURIComponent(projectId), {
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Accept': 'text/html',
+                },
+                credentials: 'same-origin',
+            });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            section.innerHTML = await res.text();
+            if (typeof window.initSendUpitForm === 'function') {
+                window.initSendUpitForm();
+            }
+            if (typeof window.initRadoviAutocomplete === 'function') {
+                window.initRadoviAutocomplete();
+            }
+        } catch (e) {
+            section.innerHTML = '<div class="alert alert-danger mb-0">Greška pri učitavanju podataka za izabrani projekat.</div>';
+        }
+    }
+
+    document.getElementById('globalProjectSelect')?.addEventListener('change', function () {
+        loadGlobalUpitForm(this.value);
+    });
+})();
 </script>
 @endpush
 @endif

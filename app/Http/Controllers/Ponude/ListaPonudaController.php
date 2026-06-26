@@ -10,10 +10,11 @@ use App\Models\OsnovneVrsteRadova;
 use App\Models\PartnerKategorijeRadova;
 use App\Models\PonudaDokument;
 use App\Models\PoslovniPartner;
-use App\Models\Tender;
 use App\Models\Project;
+use App\Models\Tender;
 use App\Models\TenderDocument;
 use App\Services\MailService;
+use App\Services\Ponude\ListaPonudaSearchService;
 use App\Support\UpitPonudaAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -351,7 +352,69 @@ class ListaPonudaController extends Controller
             $viewData['tender'] = null;
         }
 
+        $viewData['ponudePretraga'] = $this->globalPonudePretraga($request, $projects);
+        $viewData['posiljaociPretraga'] = \App\Models\User::query()
+            ->whereIn('id', ListaPonuda::query()->whereNotNull('user_id')->distinct()->select('user_id'))
+            ->orderBy('name')
+            ->get(['id', 'name', 'email']);
+
         return view('ponuda.sendUpit', $viewData);
+    }
+
+    /**
+     * HTML fragment forme za slanje upita (globalna stranica, promena projekta).
+     */
+    public function sendUpitGlobalFormFragment(Request $request, Project $project)
+    {
+        UpitPonudaAccess::authorizeGlobal($request->user());
+
+        $activeIds = $this->activeProjectsForUpit()->pluck('id');
+        if (! $activeIds->contains($project->id) || ! $project->tender_id) {
+            abort(404, 'Projekat nije dostupan za slanje upita.');
+        }
+
+        return view('ponuda.partials.send-upit-form-global', array_merge(
+            $this->sendUpitViewData((int) $project->tender_id),
+            ['project' => $project]
+        ));
+    }
+
+    private function globalPonudePretraga(Request $request, $projects): ?\Illuminate\Contracts\Pagination\LengthAwarePaginator
+    {
+        if (! $request->filled('pretraga')) {
+            return null;
+        }
+
+        $query = ListaPonuda::query()
+            ->with([
+                'project:id,name,tender_id',
+                'tender:id,name',
+                'poslovniPartner',
+                'user:id,name,email',
+                'grupaRadova',
+                'grupeRadova',
+                'vrstaRadova',
+                'pozicijaRadova',
+                'documents',
+            ]);
+
+        if ($request->filled('project')) {
+            $filterProject = $projects->firstWhere('id', (int) $request->input('project'));
+            if ($filterProject) {
+                $query->where('tender_id', $filterProject->tender_id);
+            }
+        } elseif ($request->filled('filter_project_id')) {
+            $filterProject = $projects->firstWhere('id', (int) $request->input('filter_project_id'));
+            if ($filterProject) {
+                $query->where('tender_id', $filterProject->tender_id);
+            }
+        }
+
+        app(ListaPonudaSearchService::class)->apply($query, $request);
+
+        return $query->orderByDesc('created_at')
+            ->paginate(15)
+            ->appends($request->except('page'));
     }
 
     /**
