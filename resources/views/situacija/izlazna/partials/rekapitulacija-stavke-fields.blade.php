@@ -1,15 +1,10 @@
 @php
     $prefix = $prefix ?? '';
     $idPrefix = $prefix !== '' ? $prefix . '_' : '';
-    $namePrefix = $prefix !== '' ? $prefix . '_' : '';
     $panelId = $idPrefix . 'rekapitulacijaPanel';
     $rowsId = $idPrefix . 'rekapitulacijaRows';
     $sumId = $idPrefix . 'rekapitulacijaSum';
-    $izvorRekapId = $idPrefix . 'vrednost_izvor_rekapitulacija';
-    $izvorRucnoId = $idPrefix . 'vrednost_izvor_rucno';
-    $stavkeName = $prefix === '' ? 'rekapitulacija_stavke' : 'rekapitulacija_stavke';
     $initialRows = $initialRows ?? [];
-    $initialIzvor = $initialIzvor ?? 'rucno';
     $ugovorGrupe = $ugovorGrupeRadova ?? collect();
 @endphp
 
@@ -25,26 +20,16 @@
                 @endif
             </div>
 
-            <div class="mb-2 small">
-                <span class="me-3">Vrednost situacije:</span>
-                <label class="me-2">
-                    <input type="radio" name="vrednost_izvor" id="{{ $izvorRekapId }}" value="rekapitulacija"
-                           @checked($initialIzvor === 'rekapitulacija') data-rekapitulacija-izvor data-prefix="{{ $prefix }}">
-                    Zbir stavki rekapitulacije
-                </label>
-                <label>
-                    <input type="radio" name="vrednost_izvor" id="{{ $izvorRucnoId }}" value="rucno"
-                           @checked($initialIzvor !== 'rekapitulacija') data-rekapitulacija-izvor data-prefix="{{ $prefix }}">
-                    Ručni unos bruta
-                </label>
-            </div>
+            <p class="small text-muted mb-2">
+                Dovoljno je uneti <strong>naziv</strong> stavke i sačuvati. Iznosi i bruto vrednost situacije računaju se pri generisanju Word/Excel dokumenta.
+            </p>
 
             <div class="table-responsive">
                 <table class="table table-sm table-bordered mb-2 bg-white">
                     <thead class="table-light">
                         <tr>
                             <th style="width:55%">Naziv (disciplina / grupa)</th>
-                            <th style="width:30%">Iznos</th>
+                            <th style="width:30%">Iznos <span class="text-muted fw-normal">(opciono)</span></th>
                             <th style="width:15%"></th>
                         </tr>
                     </thead>
@@ -59,7 +44,7 @@
                                 <td>
                                     <input type="text" inputmode="decimal" class="form-control form-control-sm rekapitulacija-iznos-input"
                                            name="rekapitulacija_stavke[{{ $index }}][iznos]"
-                                           value="{{ isset($row['iznos']) ? $row['iznos'] : '' }}" placeholder="0">
+                                           value="{{ isset($row['iznos']) && $row['iznos'] !== '' && $row['iznos'] !== null ? $row['iznos'] : '' }}" placeholder="—">
                                 </td>
                                 <td class="text-center">
                                     <button type="button" class="btn btn-sm btn-outline-danger" data-rekapitulacija-remove>&times;</button>
@@ -73,7 +58,7 @@
                                 </td>
                                 <td>
                                     <input type="text" inputmode="decimal" class="form-control form-control-sm rekapitulacija-iznos-input"
-                                           name="rekapitulacija_stavke[0][iznos]" placeholder="0">
+                                           name="rekapitulacija_stavke[0][iznos]" placeholder="—">
                                 </td>
                                 <td class="text-center">
                                     <button type="button" class="btn btn-sm btn-outline-danger" data-rekapitulacija-remove>&times;</button>
@@ -86,14 +71,11 @@
 
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
                 <button type="button" class="btn btn-sm btn-outline-primary" data-rekapitulacija-add data-prefix="{{ $prefix }}">+ Dodaj stavku</button>
-                <div class="small">
-                    Zbir stavki: <strong id="{{ $sumId }}" data-rekapitulacija-sum data-prefix="{{ $prefix }}">0</strong>
+                <div class="small text-muted">
+                    Zbir unetih iznosa: <strong id="{{ $sumId }}" data-rekapitulacija-sum data-prefix="{{ $prefix }}">0</strong>
+                    <span class="ms-1">(informativno do generisanja dokumenta)</span>
                 </div>
             </div>
-
-            <p class="small text-muted mb-0 mt-2">
-                Stavke se čuvaju uz privremenu ili konačnu situaciju. Excel obračun se automatski snima na Drive projekta pri čuvanju (ako je Drive povezan).
-            </p>
         </div>
     </div>
 </div>

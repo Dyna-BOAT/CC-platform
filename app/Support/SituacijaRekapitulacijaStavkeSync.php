@@ -35,9 +35,56 @@ class SituacijaRekapitulacijaStavkeSync
     }
 
     /**
+     * Čuvanje samo stavki rekapitulacije — bruto/obračun kasnije pri generisanju dokumenta.
+     */
+    public static function shouldDeferObracun(
+        ?string $tip,
+        array $parsed,
+        ?float $brutoRucno,
+        ?float $procenat,
+    ): bool {
+        if (! self::supportsRekapitulacija($tip)) {
+            return false;
+        }
+
+        if ($brutoRucno !== null && $brutoRucno > 0) {
+            return false;
+        }
+
+        if ($procenat !== null && $procenat > 0) {
+            return false;
+        }
+
+        return count($parsed['rows'] ?? []) > 0;
+    }
+
+    /**
+     * Bruto za obračun: ručni unos → sačuvana vrednost → zbir stavki rekapitulacije.
+     */
+    public static function brutoZaObracun(SituacijaIzlazna $situacija, ?float $rucno = null): ?float
+    {
+        if ($rucno !== null && $rucno > 0) {
+            return $rucno;
+        }
+
+        if ($situacija->vrednost !== null && (float) $situacija->vrednost > 0) {
+            return (float) $situacija->vrednost;
+        }
+
+        $situacija->loadMissing('rekapitulacijaStavke');
+        $sum = self::sumIznos(
+            $situacija->rekapitulacijaStavke
+                ->map(fn ($st) => ['naziv' => $st->naziv, 'iznos' => (float) $st->iznos])
+                ->all()
+        );
+
+        return $sum > 0 ? $sum : null;
+    }
+
+    /**
      * @param  list<array{naziv: string, iznos: float}>  $rows
      */
-    public static function persist(SituacijaIzlazna $situacija, array $rows, string $izvor): void
+    public static function persist(SituacijaIzlazna $situacija, array $rows, ?string $izvor = null): void
     {
         if (! self::supportsRekapitulacija($situacija->tip)) {
             $situacija->rekapitulacijaStavke()->delete();
@@ -58,13 +105,16 @@ class SituacijaRekapitulacijaStavkeSync
                 ]);
             }
 
-            $situacija->vrednost_izvor = $izvor;
+            if ($izvor !== null) {
+                $situacija->vrednost_izvor = $izvor;
+            }
+
             $situacija->save();
         });
     }
 
     /**
-     * Ako je izvor rekapitulacija i ima stavke, vraća zbir; inače null (koristi ručni unos).
+     * @deprecated Koristiti brutoZaObracun pri generisanju dokumenta.
      */
     public static function brutoFromRekapitulacija(array $parsed): ?float
     {

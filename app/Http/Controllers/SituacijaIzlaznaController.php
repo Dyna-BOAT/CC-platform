@@ -437,39 +437,43 @@ class SituacijaIzlaznaController extends Controller
 
         $parsedRekap = SituacijaRekapitulacijaStavkeSync::parseRequest($request);
         $tip = (string) ($data['tip'] ?? '');
+        $deferObracun = false;
         if ($ugovor && in_array($tip, ['avans', 'privremena', 'konacna'], true)) {
             $postojece = SituacijaIzlazna::where('project_id', $project->id)
                 ->where('ugovor_investitor_id', $ugovor->id)
                 ->get();
 
-            $brutoRucno = SituacijaRekapitulacijaStavkeSync::brutoFromRekapitulacija($parsedRekap)
-                ?? \App\Support\SituacijaObracunHelper::parseVrednostInput($data['vrednost'] ?? null);
+            $procenat = isset($data['procenat_izvedenih_radova']) ? (float) $data['procenat_izvedenih_radova'] : null;
+            $brutoRucno = \App\Support\SituacijaObracunHelper::parseVrednostInput($data['vrednost'] ?? null);
+            $deferObracun = SituacijaRekapitulacijaStavkeSync::shouldDeferObracun($tip, $parsedRekap, $brutoRucno, $procenat);
 
-            $result = $obracun->preview(
-                $ugovor,
-                $postojece,
-                $tip,
-                isset($data['procenat_izvedenih_radova']) ? (float) $data['procenat_izvedenih_radova'] : null,
-                null,
-                $brutoRucno,
-            );
+            if (! $deferObracun) {
+                $result = $obracun->preview(
+                    $ugovor,
+                    $postojece,
+                    $tip,
+                    $procenat,
+                    null,
+                    $brutoRucno,
+                );
 
-            if (! ($result['ok'] ?? false)) {
-                return back()
-                    ->withInput()
-                    ->withErrors(['obracun' => implode(' ', $result['errors'] ?? ['Obračun nije validan.'])]);
+                if (! ($result['ok'] ?? false)) {
+                    return back()
+                        ->withInput()
+                        ->withErrors(['obracun' => implode(' ', $result['errors'] ?? ['Obračun nije validan.'])]);
+                }
+
+                $obr = $result['obracun'] ?? [];
+                $obr = $this->mergeKursUObraun($obr, $request, $ugovor, $tip, $data);
+                $data['vrednost'] = \App\Support\SituacijaObracunHelper::vrednostSituacije($obr, $brutoRucno);
+                if (isset($obr['kumulativni_procenat'])) {
+                    $data['procenat_izvedenih_radova'] = $obr['kumulativni_procenat'];
+                }
+                $data['obracun_json'] = $obr;
+            } else {
+                unset($data['vrednost'], $data['obracun_json']);
             }
 
-            $obr = $result['obracun'] ?? [];
-            $obr = $this->mergeKursUObraun($obr, $request, $ugovor, $tip, $data);
-            $data['vrednost'] = \App\Support\SituacijaObracunHelper::vrednostSituacije($obr, $brutoRucno);
-            if (isset($obr['kumulativni_procenat'])) {
-                $data['procenat_izvedenih_radova'] = $obr['kumulativni_procenat'];
-            }
-            $data['obracun_json'] = $obr;
-            if (SituacijaRekapitulacijaStavkeSync::supportsRekapitulacija($tip)) {
-                $data['vrednost_izvor'] = $parsedRekap['izvor'];
-            }
             if (empty($data['ugovor_investitor_id'])) {
                 $data['ugovor_investitor_id'] = $ugovor->id;
             }
@@ -483,8 +487,10 @@ class SituacijaIzlaznaController extends Controller
         $situacija = SituacijaIzlazna::create($data);
 
         if (SituacijaRekapitulacijaStavkeSync::supportsRekapitulacija($situacija->tip)) {
-            SituacijaRekapitulacijaStavkeSync::persist($situacija, $parsedRekap['rows'], $parsedRekap['izvor']);
-            $this->syncSituacijaObracunExcel($project, $situacija, $driveService, $request);
+            SituacijaRekapitulacijaStavkeSync::persist($situacija, $parsedRekap['rows']);
+            if (! $deferObracun) {
+                $this->syncSituacijaObracunExcel($project, $situacija, $driveService, $request);
+            }
         }
 
         return back()->with('success', 'Izlazna situacija uspešno dodata.');
@@ -509,38 +515,41 @@ class SituacijaIzlaznaController extends Controller
             : $project->ugovorInvestitora()->first();
 
         $tip = (string) ($data['tip'] ?? $situacija->tip ?? '');
+        $deferObracun = false;
         if ($ugovor && in_array($tip, ['avans', 'privremena', 'konacna'], true)) {
             $postojece = SituacijaIzlazna::where('project_id', $project->id)
                 ->where('ugovor_investitor_id', $ugovor->id)
                 ->get();
 
-            $brutoRucno = SituacijaRekapitulacijaStavkeSync::brutoFromRekapitulacija($parsedRekap)
-                ?? \App\Support\SituacijaObracunHelper::parseVrednostInput($data['vrednost'] ?? null);
+            $procenat = isset($data['procenat_izvedenih_radova']) ? (float) $data['procenat_izvedenih_radova'] : null;
+            $brutoRucno = \App\Support\SituacijaObracunHelper::parseVrednostInput($data['vrednost'] ?? null);
+            $deferObracun = SituacijaRekapitulacijaStavkeSync::shouldDeferObracun($tip, $parsedRekap, $brutoRucno, $procenat);
 
-            $result = $obracun->preview(
-                $ugovor,
-                $postojece,
-                $tip,
-                isset($data['procenat_izvedenih_radova']) ? (float) $data['procenat_izvedenih_radova'] : null,
-                (int) $situacija->id,
-                $brutoRucno,
-            );
+            if (! $deferObracun) {
+                $result = $obracun->preview(
+                    $ugovor,
+                    $postojece,
+                    $tip,
+                    $procenat,
+                    (int) $situacija->id,
+                    $brutoRucno,
+                );
 
-            if (! ($result['ok'] ?? false)) {
-                return back()
-                    ->withInput()
-                    ->withErrors(['obracun' => implode(' ', $result['errors'] ?? ['Obračun nije validan.'])]);
-            }
+                if (! ($result['ok'] ?? false)) {
+                    return back()
+                        ->withInput()
+                        ->withErrors(['obracun' => implode(' ', $result['errors'] ?? ['Obračun nije validan.'])]);
+                }
 
-            $obr = $result['obracun'] ?? [];
-            $obr = $this->mergeKursUObraun($obr, $request, $ugovor, $tip, $data);
-            $data['vrednost'] = \App\Support\SituacijaObracunHelper::vrednostSituacije($obr, $brutoRucno);
-            if (isset($obr['kumulativni_procenat'])) {
-                $data['procenat_izvedenih_radova'] = $obr['kumulativni_procenat'];
-            }
-            $data['obracun_json'] = $obr;
-            if (SituacijaRekapitulacijaStavkeSync::supportsRekapitulacija($tip)) {
-                $data['vrednost_izvor'] = $parsedRekap['izvor'];
+                $obr = $result['obracun'] ?? [];
+                $obr = $this->mergeKursUObraun($obr, $request, $ugovor, $tip, $data);
+                $data['vrednost'] = \App\Support\SituacijaObracunHelper::vrednostSituacije($obr, $brutoRucno);
+                if (isset($obr['kumulativni_procenat'])) {
+                    $data['procenat_izvedenih_radova'] = $obr['kumulativni_procenat'];
+                }
+                $data['obracun_json'] = $obr;
+            } else {
+                unset($data['vrednost'], $data['obracun_json']);
             }
         }
 
@@ -554,24 +563,31 @@ class SituacijaIzlaznaController extends Controller
         $situacija->update($data);
 
         if (SituacijaRekapitulacijaStavkeSync::supportsRekapitulacija($situacija->tip)) {
-            SituacijaRekapitulacijaStavkeSync::persist($situacija, $parsedRekap['rows'], $parsedRekap['izvor']);
-            $this->syncSituacijaObracunExcel($project, $situacija->fresh(), $driveService, $request);
+            SituacijaRekapitulacijaStavkeSync::persist($situacija, $parsedRekap['rows']);
+            if (! $deferObracun) {
+                $this->syncSituacijaObracunExcel($project, $situacija->fresh(), $driveService, $request);
+            }
         }
 
         return back()->with('success', 'Izlazna situacija je ažurirana.');
     }
 
-    public function destroy(Project $project, SituacijaIzlazna $situacija)
-    {
+    public function destroy(
+        Project $project,
+        SituacijaIzlazna $situacija,
+        SituacijaObracunDriveService $driveService,
+    ) {
         $this->ensureSituacijaBelongsToProject($project, $situacija);
 
         if ($situacija->file_path) {
             Storage::disk('public')->delete($situacija->file_path);
         }
 
+        $driveService->deleteSituacijaFromDrive($project, $situacija);
+        $situacija->rekapitulacijaStavke()->delete();
         $situacija->delete();
 
-        return back()->with('success', 'Izlazna situacija je obrisana.');
+        return back()->with('success', 'Izlazna situacija je obrisana (uključujući stavke rekapitulacije).');
     }
 
     private function syncSituacijaObracunExcel(
@@ -907,6 +923,7 @@ class SituacijaIzlaznaController extends Controller
 
         $situacija = SituacijaIzlazna::where('project_id', $project->id)
             ->where('id', (int) $validated['situacija_id'])
+            ->with('rekapitulacijaStavke')
             ->first();
 
         if (! $situacija) {
@@ -925,22 +942,38 @@ class SituacijaIzlaznaController extends Controller
                     ->where('ugovor_investitor_id', $ugovor->id)
                     ->get();
 
+                $brutoRucno = SituacijaRekapitulacijaStavkeSync::brutoZaObracun($situacija);
+
                 $result = $obracun->preview(
                     $ugovor,
                     $postojece,
                     (string) $situacija->tip,
                     $situacija->procenat_izvedenih_radova !== null ? (float) $situacija->procenat_izvedenih_radova : null,
                     (int) $situacija->id,
-                    $situacija->vrednost !== null ? (float) $situacija->vrednost : null,
+                    $brutoRucno,
                 );
                 if ($result['ok'] ?? false) {
                     $obr = $result['obracun'] ?? [];
+                    $situacija->vrednost = \App\Support\SituacijaObracunHelper::vrednostSituacije($obr, $brutoRucno);
+                    if (isset($obr['kumulativni_procenat'])) {
+                        $situacija->procenat_izvedenih_radova = $obr['kumulativni_procenat'];
+                    }
+                    $situacija->obracun_json = $obr;
+                    $situacija->save();
+
+                    app(SituacijaObracunDriveService::class)->syncSituacijaToDrive(
+                        $project,
+                        $ugovor,
+                        $situacija->fresh(),
+                        app(SituacijaObracunDriveService::class)->situacijeZaUgovor($project, $ugovor),
+                        ['kurs_eur_rsd' => (float) config('situacija-obracun.default_kurs_eur_rsd', 117.0)],
+                    );
                 }
             }
         }
 
         if ($obr === []) {
-            return back()->with('error', 'Nema obračuna za ovu situaciju. Sačuvajte je ponovo kao avans/privremenu/konačnu da se izračuna obračun.');
+            return back()->with('error', 'Nema obračuna za ovu situaciju. Unesite iznose na stavkama rekapitulacije ili vrednost/bruto, pa generišite dokument ponovo.');
         }
 
         $items = $this->itemsFromObracun($obr, (string) ($situacija->tip ?? ''));

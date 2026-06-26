@@ -189,4 +189,21 @@ class SituacijaObracunDriveService
 
         return ($slug !== '' ? $slug : 'situacija_' . $situacija->id) . '_obracun.xlsx';
     }
+
+    public function deleteSituacijaFromDrive(Project $project, SituacijaIzlazna $situacija): void
+    {
+        $path = $situacija->obracun_excel_drive_path;
+        if (! $path || ! $project->google_refresh_token) {
+            return;
+        }
+
+        try {
+            $disk = $this->projectStorage->getDiskForProject($project);
+            if ($disk->exists($path)) {
+                $disk->delete($path);
+            }
+        } catch (\Throwable) {
+            // Ne blokiraj brisanje situacije ako Drive nije dostupan.
+        }
+    }
 }
