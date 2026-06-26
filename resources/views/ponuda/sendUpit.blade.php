@@ -9,7 +9,10 @@
 <div class="p-5 container upit-mail-container" style="padding-top:5px !important;">
     <h3 @if(!empty($globalUpit)) id="globalUpitTitle" @endif>
         @if(!empty($globalUpit))
-            Upit za ponudu@if(!empty($project)) — {{ $project->name }}@endif
+            Upit za ponudu
+            @if(!empty($project))
+                — {{ $project->name }}
+            @endif
         @else
             Upit za ponudu - tender: {{ $tender->name }}
         @endif
