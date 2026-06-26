@@ -16,7 +16,7 @@
             </div>
 
             <div class="card mb-4 shadow-sm border-info">
-                <div class="card-header bg-info text-white">
+                <div class="card-header bg-warning text-dark">
                     <h4 class="mb-0">Pregled postupka</h4>
                 </div>
                 <div class="card-body">
@@ -36,7 +36,7 @@
 
             {{-- VIDEO DEMONSTRACIJE --}}
             <div class="card mb-4 shadow-sm border-success">
-                <div class="card-header bg-success text-white">
+                <div class="card-header  bg-warning text-dark">
                     <h4 class="mb-0"><i class="bi bi-camera-video"></i> Video demonstracije</h4>
                     <div class="small fw-normal mt-1 opacity-75">
                         Snimanje, trimovanje i slanje audio zapisa na transkripciju
@@ -59,7 +59,7 @@
 
             {{-- VOICE RECORDER --}}
             <div class="card mb-4 shadow-sm">
-                <div class="card-header bg-dark text-white">
+                <div class="card-header  bg-warning text-dark">
                     <h4 class="mb-0">Snimanje audio zapisa sastanka</h4>
                     <div class="small fw-normal mt-1 opacity-75">
                         Uputstvo za snimanje i isecanje audio snimaka u aplikaciji Voice Recorder (Samsung)
@@ -156,7 +156,7 @@
 
             {{-- TURBOSCRIBE --}}
             <div class="card mb-4 shadow-sm border-primary">
-                <div class="card-header bg-primary text-white">
+                <div class="card-header bg-warning text-dark">
                     <h4 class="mb-0">Transkript — TurboScribe AI</h4>
                     <div class="small fw-normal mt-1 opacity-75">
                         Uputstvo za korišćenje TurboScribe za transkripciju sastanaka
