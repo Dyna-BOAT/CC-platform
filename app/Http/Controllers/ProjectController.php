@@ -568,10 +568,19 @@ class ProjectController extends Controller
             'superadmin',
         ]);
 
-        $canGeneratePlanNabavka = $hasDinamika && $user?->hasAnyRole([
+        $canGeneratePlanNabavka = $hasDinamika && $user?->hasAnyRole(array_merge([
             'admin',
             'superadmin',
-        ]);
+            'Koordinator projekta',
+            'Rukovodilac radova na gradilištu AG',
+            'Rukovodilac radova na gradilistu AG',
+            'Menadžer gradilišne dokumentacije',
+            'Menadzer gradilisne dokumentacije',
+            'Rukovodilac službe nabavke',
+            'Rukovodilac sluzbe nabavke',
+            'Referent službe nabavke',
+            'Referent sluzbe nabavke',
+        ]));
 
         $dinamikaGenerateContext = $hasDinamika
             ? \App\Models\DinamikaIzvodjenja::planNabavkaGenerateContext((int) $project->id)
