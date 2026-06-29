@@ -39,7 +39,7 @@
                 <div class="card-header  bg-warning text-dark">
                     <h4 class="mb-0"><i class="bi bi-camera-video"></i> Video demonstracije</h4>
                     <div class="small fw-normal mt-1 opacity-75">
-                        Snimanje, trimovanje i slanje audio zapisa na transkripciju
+                        Snimanje, trimovanje i TurboScribe transkripcija
                     </div>
                 </div>
                 <div class="card-body">
@@ -53,6 +53,13 @@
                         'filename' => 'SnimanjeObradaAudioZapisa.mp4',
                         'anchor' => 'uputstvo',
                         'caption' => 'Kompletan postupak: snimanje sastanka, skraćivanje (trim) i deljenje fajla za transkripciju.',
+                    ])
+
+                    @include('uputstvo.partials.video-instrukcija', [
+                        'title' => 'TurboScribe AI — transkripcija audio zapisa',
+                        'filename' => 'TurboScribeAI.mp4',
+                        'anchor' => 'turboscribe',
+                        'caption' => 'Upload audio fajla, podešavanje jezika i preuzimanje transkripta na TurboScribe platformi.',
                     ])
                 </div>
             </div>
@@ -166,6 +173,7 @@
                     <p class="mb-4">
                         <strong>Svrha:</strong> Ovo uputstvo opisuje postupak korišćenja platforme TurboScribe za automatsku
                         transkripciju audio snimaka sastanaka i pripremu teksta za izradu zapisnika.
+                        <a href="#video-turboscribe" class="small text-decoration-none">(video uputstvo)</a>
                     </p>
 
                     <h5 class="h6 text-secondary fw-semibold">1. Pristup platformi</h5>
@@ -217,23 +225,120 @@
                     </p>
 
                     <h5 class="h6 text-secondary fw-semibold mt-4">6. Dalja obrada u ChatGPT</h5>
-                    <ol>
+                    <ol class="mb-3">
                         <li>Kopirati kompletan transkript ili učitati preuzeti dokument u ChatGPT.</li>
-                        <li>Zatražiti izradu zapisnika u zavisnosti od tipa sastanka, na primer:
-                            <ul class="mt-2">
-                                <li>Izradi profesionalan zapisnik sa sastanka.</li>
-                                <li>Grupiši informacije po projektima.</li>
-                                <li>Izdvoji zaključke.</li>
-                                <li>Izdvoji dogovorene aktivnosti.</li>
-                                <li>Navedi odgovorna lica.</li>
-                                <li>Navedi rokove.</li>
-                                <li>Prikaži otvorena pitanja.</li>
-                                <li>Ukloni vremenske oznake.</li>
-                                <li>Jezik pisma: srpski latinica.</li>
-                                <li>Pripremi zapisnik u Word formatu.</li>
-                            </ul>
-                        </li>
+                        <li>Zatražiti izradu zapisnika u zavisnosti od tipa sastanka uz prosleđivanje transkripta.</li>
                     </ol>
+
+                    @php
+                        $chatgptPromptTemplates = [
+                            'koordinacioni' => [
+                                'label' => 'Koordinacioni sastanak na gradilištu',
+                                'lines' => [
+                                    'Izradi profesionalan zapisnik sa sastanka.',
+                                    'Grupiši informacije po projektima.',
+                                    'Izdvoji zaključke.',
+                                    'Izdvoj potencijalne probleme.',
+                                    'Izdvoji dogovorene aktivnosti.',
+                                    'Navedi odgovorna lica.',
+                                    'Navedi rokove.',
+                                    'Istakni otvorena pitanja.',
+                                    'Istakni šta je nerešeno od prošlog sastanka.',
+                                    'Ukloni vremenske oznake.',
+                                    'Jezik pisma: srpski latinica.',
+                                    'Pripremi zapisnik u Word formatu.',
+                                ],
+                            ],
+                            'kooperanti' => [
+                                'label' => 'Sastanak sa kooperantima na gradilištu',
+                                'lines' => [
+                                    'Izradi profesionalan zapisnik sa sastanka.',
+                                    'Grupiši informacije po kooperantima.',
+                                    'Izdvoji zaključke.',
+                                    'Izdvoj potencijalne probleme.',
+                                    'Izdvoji dogovorene aktivnosti.',
+                                    'Navedi odgovorna lica.',
+                                    'Navedi rokove.',
+                                    'Istakni otvorena pitanja.',
+                                    'Istakni šta je nerešeno od prošlog sastanka.',
+                                    'Ukloni vremenske oznake.',
+                                    'Jezik pisma: srpski latinica.',
+                                    'Pripremi zapisnik u Word formatu.',
+                                ],
+                            ],
+                            'interni' => [
+                                'label' => 'Interni sastanak',
+                                'lines' => [
+                                    'Izradi profesionalan zapisnik sa sastanka.',
+                                    'Izdvoji zaključke.',
+                                    'Izdvoj potencijalne probleme.',
+                                    'Izdvoji dogovorene aktivnosti.',
+                                    'Navedi odgovorna lica.',
+                                    'Navedi rokove.',
+                                    'Istakni otvorena pitanja.',
+                                    'Istakni šta je nerešeno od prošlog sastanka.',
+                                    'Ukloni vremenske oznake.',
+                                    'Jezik pisma: srpski latinica.',
+                                    'Pripremi zapisnik u Word formatu.',
+                                ],
+                            ],
+                            'investitori' => [
+                                'label' => 'Sastanak sa investitorima',
+                                'lines' => [
+                                    'Izradi profesionalan zapisnik sa sastanka.',
+                                    'Izdvoji zaključke.',
+                                    'Izdvoj potencijalne probleme.',
+                                    'Izdvoji dogovorene aktivnosti.',
+                                    'Navedi odgovorna lica.',
+                                    'Navedi rokove.',
+                                    'Istakni otvorena pitanja.',
+                                    'Istakni šta je nerešeno od prošlog sastanka.',
+                                    'Ukloni vremenske oznake.',
+                                    'Jezik pisma: srpski latinica.',
+                                    'Pripremi zapisnik u Word formatu.',
+                                ],
+                            ],
+                        ];
+                        $defaultPromptKey = 'koordinacioni';
+                        $defaultPromptText = implode("\n", $chatgptPromptTemplates[$defaultPromptKey]['lines']);
+                    @endphp
+
+                    <div class="card border-primary-subtle bg-light mb-0">
+                        <div class="card-body">
+                            <div class="row g-3">
+                                <div class="col-md-5">
+                                    <label for="chatgpt-tip-sastanka" class="form-label small fw-semibold mb-1">Tip sastanka</label>
+                                    <select id="chatgpt-tip-sastanka" class="form-select form-select-sm">
+                                        @foreach($chatgptPromptTemplates as $key => $tpl)
+                                            <option value="{{ $key }}" @selected($key === $defaultPromptKey)>{{ $tpl['label'] }}</option>
+                                        @endforeach
+                                    </select>
+                                    <p class="text-muted small mt-2 mb-0">
+                                        Izaberite tip sastanka — u polju desno se učitava spreman upit za ChatGPT.
+                                        Možete ga izmeniti pre kopiranja.
+                                    </p>
+                                </div>
+                                <div class="col-md-7">
+                                    <label for="chatgpt-prompt" class="form-label small fw-semibold mb-1">Upit za ChatGPT</label>
+                                    <textarea
+                                        id="chatgpt-prompt"
+                                        class="form-control form-control-sm font-monospace"
+                                        rows="14"
+                                        spellcheck="false"
+                                    >{{ $defaultPromptText }}</textarea>
+                                    <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+                                        <button type="button" class="btn btn-sm btn-primary" id="chatgpt-copy-prompt">
+                                            <i class="bi bi-clipboard"></i> Kopiraj upit
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" id="chatgpt-reset-prompt">
+                                            Vrati šablon
+                                        </button>
+                                        <span class="small text-success d-none" id="chatgpt-copy-feedback">Kopirano!</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
 
                     <h5 class="h6 text-secondary fw-semibold mt-4">7. Preporuke</h5>
                     <ul>
@@ -259,3 +364,51 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const templates = @json(collect($chatgptPromptTemplates ?? [])->map(fn ($t) => implode("\n", $t['lines']))->all());
+    const select = document.getElementById('chatgpt-tip-sastanka');
+    const textarea = document.getElementById('chatgpt-prompt');
+    const copyBtn = document.getElementById('chatgpt-copy-prompt');
+    const resetBtn = document.getElementById('chatgpt-reset-prompt');
+    const feedback = document.getElementById('chatgpt-copy-feedback');
+
+    if (!select || !textarea) {
+        return;
+    }
+
+    function currentTemplateText() {
+        return templates[select.value] || '';
+    }
+
+    select.addEventListener('change', function () {
+        textarea.value = currentTemplateText();
+    });
+
+    resetBtn?.addEventListener('click', function () {
+        textarea.value = currentTemplateText();
+    });
+
+    copyBtn?.addEventListener('click', async function () {
+        const text = textarea.value.trim();
+        if (!text) {
+            return;
+        }
+
+        try {
+            await navigator.clipboard.writeText(text);
+        } catch (e) {
+            textarea.select();
+            document.execCommand('copy');
+        }
+
+        if (feedback) {
+            feedback.classList.remove('d-none');
+            setTimeout(() => feedback.classList.add('d-none'), 2000);
+        }
+    });
+});
+</script>
+@endpush
