@@ -84,7 +84,7 @@
             @if(Auth::user()->hasAnyRole(array_merge(
                 $roles_admins, $roles_top, $roles_tp, $roles_nabavka,
                 $roles_pravna, $roles_proj_biro, $roles_mep, $roles_koord,
-                $roles_pa, $roles_iir
+                $roles_pa, $roles_iir, $roles_gradiliste
             )))
                 <a href="{{ route('tenders.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     Lista tendera

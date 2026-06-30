@@ -28,6 +28,7 @@ use App\Support\ProjectFolderCache;
 use App\Support\CommunicationMatrixAccess;
 use App\Support\TechnicalDirectorRoles;
 use App\Support\TenderSektori;
+use App\Support\TenderTeamAccess;
 use App\Support\TenderTep0Access;
 use App\Support\ProjectLicnaKartaUgovornaDokumentacija;
 use App\Support\UserRoleAccess;
@@ -356,7 +357,13 @@ class ProjectController extends Controller
             'Rukovodilac sektora projektovanja',
             'Rukovodilac službe tehnicke pripreme',
         ];
-        if (!$u || !$u->hasAnyRole($canCreateProjectRoles)) {
+        $canCreateViaTenderTeam = false;
+        if ($request->filled('tender_id')) {
+            $tender = Tender::find((int) $request->input('tender_id'));
+            $canCreateViaTenderTeam = $tender && TenderTeamAccess::hasTeamFullAccess($u, $tender);
+        }
+
+        if (! $u || (! $u->hasAnyRole($canCreateProjectRoles) && ! $canCreateViaTenderTeam)) {
             abort(403, 'Nemate dozvolu da dodate novi projekat.');
         }
 

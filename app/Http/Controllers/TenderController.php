@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\ProjectLicnaKartaTep0Sync;
 use App\Support\TechnicalDirectorRoles;
 use App\Support\TenderSektori;
+use App\Support\TenderTeamAccess;
 use App\Support\TenderTep0Access;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -110,11 +111,12 @@ class TenderController extends Controller
 
     private function userInTenderCommunicationMatrix(Tender $tender, User $u): bool
     {
-        return $tender->teamMembers()
-            ->where(function ($q) use ($u) {
-                $this->applyCommunicationMatrixConstraints($q, $u);
-            })
-            ->exists();
+        return TenderTeamAccess::userInTenderTeam($u, $tender);
+    }
+
+    private function userHasTeamFullAccessOnTender(User $u, Tender $tender): bool
+    {
+        return TenderTeamAccess::hasTeamFullAccess($u, $tender);
     }
 
     /**
@@ -197,6 +199,10 @@ class TenderController extends Controller
             return true;
         }
 
+        if ($this->userHasTeamFullAccessOnTender($u, $tender)) {
+            return true;
+        }
+
         return false;
     }
 
@@ -206,8 +212,9 @@ class TenderController extends Controller
             return false;
         }
 
-        return $u->hasAnyRole($this->rolesIncludingTechnicalDirector(self::TENDER_DOCS_AND_OFFER_ROLES))
-            && $this->canViewTender($tender);
+        return ($u->hasAnyRole($this->rolesIncludingTechnicalDirector(self::TENDER_DOCS_AND_OFFER_ROLES))
+                && $this->canViewTender($tender))
+            || $this->userHasTeamFullAccessOnTender($u, $tender);
     }
 
     private function canEditTender(Tender $tender): bool
@@ -217,6 +224,7 @@ class TenderController extends Controller
         if ($u->hasAnyRole($this->rolesIncludingTechnicalDirector(self::TENDER_EDIT_ROLES))) {
             return true;
         }
+
         return $this->canManageTender($tender);
     }
 
