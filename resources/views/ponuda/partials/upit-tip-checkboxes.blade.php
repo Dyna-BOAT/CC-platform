@@ -1,14 +1,25 @@
-<div class="row mb-3 upit-tip-checkboxes">
-    <div class="col-3" style="background-color: lightgrey; padding: 3px; border-radius: 5px; margin: 3px; text-align:center;">
-        <label>Materijal</label>
-        <input type="checkbox" name="materijal" class="upit-tip-materijal" value="1" />
+<div class="mb-3 upit-tip-checkboxes">
+    <label class="form-label fw-semibold mb-2">Tip upita <span class="text-danger">*</span></label>
+    <div class="row g-2">
+        <div class="col-md-4">
+            <label class="d-flex align-items-center justify-content-center gap-2 border rounded p-2 h-100 upit-tip-option" style="background-color: #f0f0f0; cursor: pointer;">
+                <input type="checkbox" name="materijal" class="upit-tip-materijal form-check-input m-0" value="1" />
+                <span>Materijal</span>
+            </label>
+        </div>
+        <div class="col-md-4">
+            <label class="d-flex align-items-center justify-content-center gap-2 border rounded p-2 h-100 upit-tip-option" style="background-color: #f0f0f0; cursor: pointer;">
+                <input type="checkbox" name="radimaterijal" class="upit-tip-radimaterijal form-check-input m-0" value="1" />
+                <span>Rad i materijal</span>
+            </label>
+        </div>
+        <div class="col-md-4">
+            <label class="d-flex align-items-center justify-content-center gap-2 border rounded p-2 h-100 upit-tip-option" style="background-color: #f0f0f0; cursor: pointer;">
+                <input type="checkbox" name="rad" class="upit-tip-rad form-check-input m-0" value="1" />
+                <span>Samo rad</span>
+            </label>
+        </div>
     </div>
-    <div class="col-3" style="background-color: lightgrey; padding: 3px; border-radius: 5px; margin: 3px; text-align:center;">
-        <label>Rad i Materijal</label>
-        <input type="checkbox" name="radimaterijal" class="upit-tip-radimaterijal" value="1" />
-    </div>
-    <div class="col-3" style="background-color: lightgrey; padding: 3px; border-radius: 5px; margin: 3px; text-align:center;">
-        <label>Rad/Usluge</label>
-        <input type="checkbox" name="rad" class="upit-tip-rad" value="1" />
-    </div>
+    <div class="form-text">Izaberite jednu opciju — prikazaće se polja za materijal i/ili radove.</div>
+    <div id="upitTipError" class="text-danger small mt-1 d-none">Izaberite tip upita pre slanja.</div>
 </div>

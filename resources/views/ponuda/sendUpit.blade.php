@@ -547,13 +547,18 @@ document.addEventListener('DOMContentLoaded', window.initUpitFormPage);
                 },
                 credentials: 'same-origin',
             });
-            if (!res.ok) throw new Error('HTTP ' + res.status);
+            if (!res.ok) {
+                const errText = await res.text();
+                console.error('Upit forma fragment:', res.status, errText.slice(0, 500));
+                throw new Error('HTTP ' + res.status);
+            }
             section.innerHTML = await res.text();
             if (typeof window.initUpitFormPage === 'function') {
                 window.initUpitFormPage();
             }
         } catch (e) {
-            section.innerHTML = '<div class="alert alert-danger mb-0">Greška pri učitavanju podataka za izabrani projekat.</div>';
+            console.error('loadGlobalUpitForm failed:', e);
+            section.innerHTML = '<div class="alert alert-danger mb-0">Greška pri učitavanju podataka za izabrani projekat. Osvežite stranicu; ako se ponavlja, obavestite administratora.</div>';
         }
     }
 

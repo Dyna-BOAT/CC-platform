@@ -1,8 +1,9 @@
 @php
     $formId = $formId ?? null;
+    $formIdAttribute = !empty($formId) ? 'id="' . e($formId) . '"' : '';
 @endphp
 
-<form method="POST" action="{{ route('upit.sendMail', $tender) }}" enctype="multipart/form-data"@if($formId) id="{{ $formId }}"@endif>
+<form method="POST" action="{{ route('upit.sendMail', $tender) }}" enctype="multipart/form-data" {!! $formIdAttribute !!}>
     @csrf
     <input type="hidden" name="user_id" value="{{ auth()->user()->id }}">
     @if(!empty($project))
@@ -44,7 +45,12 @@
                 <div class="modal-dialog modal-lg">
                     <div class="modal-content">
                         <div class="modal-header">
-                            <h5 class="modal-title">Tenderska dokumentacija@if(!empty($tender->name)) — {{ $tender->name }}@endif</h5>
+                            <h5 class="modal-title">
+                                Tenderska dokumentacija
+                                @if(!empty($tender->name))
+                                    — {{ $tender->name }}
+                                @endif
+                            </h5>
                             <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                         </div>
                         <div class="modal-body">

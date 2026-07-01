@@ -370,8 +370,8 @@ class ListaPonudaController extends Controller
     {
         UpitPonudaAccess::authorizeGlobal($request->user());
 
-        $activeIds = $this->activeProjectsForUpit()->pluck('id');
-        if (! $activeIds->contains($project->id) || ! $project->tender_id) {
+        $activeIds = $this->activeProjectsForUpit()->pluck('id')->map(fn ($id) => (int) $id);
+        if (! $activeIds->contains((int) $project->id) || ! $project->tender_id) {
             abort(404, 'Projekat nije dostupan za slanje upita.');
         }
 
@@ -665,6 +665,16 @@ class ListaPonudaController extends Controller
             fn ($n) => trim((string) $n),
             (array) $request->input('materijali_nazivi', [])
         )));
+
+        $tipCount = ($request->has('materijal') ? 1 : 0)
+            + ($request->has('radimaterijal') ? 1 : 0)
+            + ($request->has('rad') ? 1 : 0);
+        if ($tipCount !== 1) {
+            return back()
+                ->with('error', 'Izaberite tačno jedan tip upita: Materijal, Rad i materijal ili Samo rad.')
+                ->withInput();
+        }
+
         $isMaterijalTip = $request->has('materijal') || $request->has('radimaterijal');
 
         try {

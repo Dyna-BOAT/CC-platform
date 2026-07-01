@@ -8,9 +8,11 @@ window.syncUpitTipKategorijeBlocks = function () {
     const rad = form.querySelector('.upit-tip-rad');
     const radoviBlock = document.getElementById('upitRadoviBlock');
     const materijaliBlock = document.getElementById('upitMaterijaliBlock');
+    const tipError = document.getElementById('upitTipError');
 
     const showMaterijali = !!(materijal?.checked || radimaterijal?.checked);
-    const showRadovi = !materijal?.checked || !!radimaterijal?.checked;
+    const showRadovi = !!(rad?.checked || radimaterijal?.checked);
+    const anyChecked = !!(materijal?.checked || radimaterijal?.checked || rad?.checked);
 
     if (radoviBlock) {
         radoviBlock.classList.toggle('d-none', !showRadovi);
@@ -18,6 +20,15 @@ window.syncUpitTipKategorijeBlocks = function () {
     if (materijaliBlock) {
         materijaliBlock.classList.toggle('d-none', !showMaterijali);
     }
+    if (tipError) {
+        tipError.classList.toggle('d-none', anyChecked);
+    }
+
+    form.querySelectorAll('.upit-tip-option').forEach(label => {
+        const input = label.querySelector('input[type="checkbox"]');
+        label.classList.toggle('border-primary', !!input?.checked);
+        label.classList.toggle('bg-white', !!input?.checked);
+    });
 };
 
 window.initUpitMaterijalAutocomplete = function () {
@@ -28,6 +39,8 @@ window.initUpitMaterijalAutocomplete = function () {
     const block = document.getElementById('upitMaterijaliBlock');
 
     if (!input || !results || !selected || !hidden || !block) return;
+    if (input.dataset.autocompleteBound === '1') return;
+    input.dataset.autocompleteBound = '1';
 
     let selectedItems = [];
     let timer = null;
@@ -118,10 +131,30 @@ window.initUpitMaterijalAutocomplete = function () {
 
 window.initUpitTipKategorijeToggle = function () {
     const form = document.getElementById('globalUpitSendForm') || document.querySelector('form[action*="posalji-upit"]');
-    if (!form) return;
+    if (!form || form.dataset.upitTipBound === '1') return;
+    form.dataset.upitTipBound = '1';
 
-    form.querySelectorAll('.upit-tip-materijal, .upit-tip-radimaterijal, .upit-tip-rad').forEach(cb => {
-        cb.addEventListener('change', window.syncUpitTipKategorijeBlocks);
+    const tipInputs = form.querySelectorAll('.upit-tip-materijal, .upit-tip-radimaterijal, .upit-tip-rad');
+
+    tipInputs.forEach(cb => {
+        cb.addEventListener('change', function () {
+            if (this.checked) {
+                tipInputs.forEach(other => {
+                    if (other !== this) other.checked = false;
+                });
+            }
+            window.syncUpitTipKategorijeBlocks();
+        });
+    });
+
+    form.addEventListener('submit', function (e) {
+        const anyChecked = Array.from(tipInputs).some(cb => cb.checked);
+        const tipError = document.getElementById('upitTipError');
+        if (!anyChecked) {
+            e.preventDefault();
+            if (tipError) tipError.classList.remove('d-none');
+            form.querySelector('.upit-tip-checkboxes')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
     });
 
     window.syncUpitTipKategorijeBlocks();

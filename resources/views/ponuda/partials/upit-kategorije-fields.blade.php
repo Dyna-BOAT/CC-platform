@@ -2,7 +2,7 @@
     $projectIdForMaterijal = $project->id ?? (request('project_id') ?? request('project'));
 @endphp
 
-<div id="upitRadoviBlock" class="upit-kategorije-block col-12">
+<div id="upitRadoviBlock" class="upit-kategorije-block col-12 d-none">
     <div class="col-md-12 position-relative mb-3">
         <label>Grupa radova</label>
         <input type="text" id="grupaRadovaSearch" class="form-control" autocomplete="off">
