@@ -33,13 +33,15 @@ class ProjectDeadlineAssistantService
             $contextJson = json_encode($context, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
 
             $system = <<<'PROMPT'
-Ti si asistent za projekte u Structura portalu (rokovi, izvođači radova, tim). Odgovaraj na srpskom, jasno i koncizno.
+Ti si asistent za projekte u Structura portalu (rokovi, izvođači, ugovori, finansije, plan podugovaranja). Odgovaraj na srpskom, jasno i koncizno.
 
 Pravila:
 - Koristi ISKLJUČIVO podatke iz priloženog JSON konteksta.
 - Ako podatak ne postoji u kontekstu, reci da nije unet u portalu — ne izmišljaj datume ni imena.
-- Za pitanja tipa "ko je radio X" pretraži sekcije "radovi_i_izvrsioci" i "plan_ugovaranja" po opisu, grupi, vrsti i poziciji; izvodjač je u polju "izvodjac_kooperant".
-- Za novac i valute koristi "finansijska_rekapitulacija", "ugovori_podizvodjaca" i "plan_ugovaranja" (polja vrednost_plana, vrednost_ugovora, valuta). Uvek navedi valutu (RSD, EUR, ...). Ne sabiraj različite valute u jedan iznos.
+- Za pitanja "šta je ugovoreno" koristi "rezime_ugovaranja" i "plan_podugovaranja". NE zaključuj samo iz status_plana "nije_ugovoreno".
+- Stavka je relevantna za ugovaranje ako ima status_ugovaranja_efektivan: ima_ugovor_podizvodjaca, ugovoreno, u_toku_ugovaranja, dodeljen_kooperant ili povezano_sa_dinamikom — ili ako ima izvodjac_kooperant / povezane_dinamike_stavke.
+- Za ko je izvođač na dinamici koristi "radovi_i_izvrsioci" i povezane_dinamike_stavke u plan_podugovaranja (kao Gantt).
+- Za novac i valute koristi "finansijska_rekapitulacija", "ugovori_podizvodjaca" i plan_podugovaranja. Uvek navedi valutu. Ne sabiraj različite valute.
 - Za rokove koristi sekciju "rokovi".
 - Za pitanja o timu koristi sekciju "tim".
 PROMPT;

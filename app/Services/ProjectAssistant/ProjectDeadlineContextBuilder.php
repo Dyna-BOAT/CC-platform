@@ -4,6 +4,7 @@ namespace App\Services\ProjectAssistant;
 
 use App\Models\CommunicationPlan;
 use App\Models\DinamikaIzvodjenja;
+use App\Models\DinamikaPlanLink;
 use App\Models\PlanUgovaranja;
 use App\Models\Project;
 use App\Models\ProjectLicnaKarta;
@@ -12,6 +13,8 @@ use App\Models\UgovorInvestitor;
 use App\Models\UgovorPodizvodjac;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class ProjectDeadlineContextBuilder
 {
@@ -57,26 +60,73 @@ class ProjectDeadlineContextBuilder
 
         $verzija = $this->resolveDinamikaVersion($project);
         $radoviIzvrsioci = [];
+        $dinamikaStavke = collect();
+        $tipsByDinamika = $this->loadTipsByDinamika((int) $project->id);
+        $planIdsByDinamika = $this->loadPlanIdsByDinamika((int) $project->id);
+
+        $planovi = PlanUgovaranja::query()
+            ->where('project_id', $project->id)
+            ->with([
+                'grupaRadova',
+                'vrstaRadova',
+                'pozicijaRadova',
+                'poslovniPartner',
+                'poslednjiUgovorPodizvodjac.partner',
+                'odobrenaListaPonuda.poslovniPartner',
+            ])
+            ->get();
+
+        $planById = $planovi->keyBy('id');
+        $dinamikaByPlanId = [];
 
         if ($verzija > 0) {
             $dinamikaStavke = DinamikaIzvodjenja::query()
                 ->where('project_id', $project->id)
                 ->where('verzija_br', $verzija)
                 ->where('opis_radova', 'not like', '(privremena stavka%')
-                ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'planUgovaranja.poslovniPartner'])
+                ->with([
+                    'grupaRadova',
+                    'vrstaRadova',
+                    'pozicijaRadova',
+                    'planUgovaranja.poslovniPartner',
+                    'planUgovaranja.poslednjiUgovorPodizvodjac.partner',
+                    'planUgovaranja.odobrenaListaPonuda.poslovniPartner',
+                ])
                 ->get();
+
+            $dinamikaByPlanId = $this->groupDinamikaByPlan($dinamikaStavke, (int) $project->id, $verzija);
 
             foreach ($dinamikaStavke as $s) {
                 $label = $this->dinamikaLabel($s);
-                $kooperant = $s->planUgovaranja?->poslovniPartner?->naziv
-                    ?? $s->planUgovaranja?->kooperant;
+                $plan = $s->planUgovaranja;
+                if (! $plan) {
+                    foreach ($planIdsByDinamika[(int) $s->id] ?? [] as $linkedPlanId) {
+                        $plan = $planById->get($linkedPlanId);
+                        if ($plan) {
+                            break;
+                        }
+                    }
+                }
+                $kooperant = $plan ? $this->resolveKooperantZaPlan($plan) : null;
+                $linkedPlanIds = array_values(array_unique(array_filter(array_merge(
+                    $s->plan_ugovaranja_id ? [(int) $s->plan_ugovaranja_id] : [],
+                    $planIdsByDinamika[(int) $s->id] ?? []
+                ))));
 
                 $radoviIzvrsioci[] = [
+                    'sifra' => $s->sifra ?? $s->sifra_ugovaranja,
                     'opis' => $label,
                     'grupa' => $s->grupaRadova?->naziv,
                     'vrsta' => $s->vrstaRadova?->naziv,
                     'pozicija' => $s->pozicijaRadova?->naziv,
                     'izvodjac_kooperant' => $kooperant,
+                    'plan_ugovaranja_id' => $plan?->id ?? $s->plan_ugovaranja_id,
+                    'povezani_planovi_ids' => $linkedPlanIds,
+                    'sifra_plana' => $plan?->sifra_ugovaranja,
+                    'status_plana' => $plan?->status,
+                    'status_ugovaranja_efektivan' => $plan ? $this->resolvePlanUgovaranjeEfektivno($plan, $dinamikaByPlanId) : null,
+                    'tip_angazovanja' => $tipsByDinamika[(int) $s->id] ?? [],
+                    'povezano_na_plan' => ! empty($linkedPlanIds),
                     'status_aktivnosti' => $s->status_aktivnosti,
                     'planirana_vrednost' => $this->formatMoney($s->planirana_vrednost_radova, null),
                     'planirani_pocetak' => $s->pocetak_ir?->format('d.m.Y'),
@@ -104,39 +154,44 @@ class ProjectDeadlineContextBuilder
         }
 
         $planUgovaranjaStavke = [];
-        $planovi = PlanUgovaranja::query()
-            ->where('project_id', $project->id)
-            ->with(['grupaRadova', 'poslovniPartner', 'poslednjiUgovorPodizvodjac.partner'])
-            ->get();
-
         foreach ($planovi as $plan) {
             $label = $this->planLabel($plan);
-            $kooperant = $plan->poslovniPartner?->naziv ?? $plan->kooperant;
+            $kooperant = $this->resolveKooperantZaPlan($plan);
             $ugovorPod = $plan->poslednjiUgovorPodizvodjac;
             $valuta = $this->normalizeValuta(
                 $ugovorPod?->valuta ?? $plan->valuta
             );
+            $statusEfektivan = $this->resolvePlanUgovaranjeEfektivno($plan, $dinamikaByPlanId);
+            $povezaneDinamike = $dinamikaByPlanId[$plan->id] ?? [];
 
             $planUgovaranjaStavke[] = [
+                'sifra_ugovaranja' => $plan->sifra_ugovaranja,
                 'opis' => $label,
                 'grupa' => $plan->grupaRadova?->naziv,
+                'vrsta' => $plan->vrstaRadova?->naziv,
+                'pozicija' => $plan->pozicijaRadova?->naziv,
                 'izvodjac_kooperant' => $kooperant,
-                'status' => $plan->status,
+                'status_plana' => $plan->status,
+                'status_ugovaranja_efektivan' => $statusEfektivan,
                 'vrednost_plana' => $this->formatMoney($plan->vrednost_radova, $plan->valuta),
                 'vrednost_ugovora' => $ugovorPod
                     ? $this->formatMoney($ugovorPod->vrednost, $ugovorPod->valuta)
                     : null,
                 'valuta' => $valuta,
                 'ima_ugovor_podizvodjac' => $ugovorPod !== null,
+                'ima_odobrenu_ponudu' => ! empty($plan->odobrena_lista_ponuda_id) || ! empty($plan->odobrena_document_id),
+                'broj_povezanih_dinamika_stavki' => count($povezaneDinamike),
+                'povezane_dinamike_stavke' => $povezaneDinamike,
                 'pocetak_ir' => $this->formatDate($plan->pocetak_ir),
                 'kraj_ir' => $this->formatDate($plan->kraj_ir),
-                'izvor' => 'plan_ugovaranja',
+                'izvor' => 'plan_podugovaranja',
             ];
 
             $meta = [
                 'grupa' => $plan->grupaRadova?->naziv,
                 'kooperant' => $kooperant,
                 'status_plana' => $plan->status,
+                'status_ugovaranja_efektivan' => $statusEfektivan,
             ];
 
             $this->addRok($rokovi, $plan->pocetak_ir, $label.' — početak IR (plan ugovaranja)', 'plan_ugovaranja', $today, $meta);
@@ -153,6 +208,7 @@ class ProjectDeadlineContextBuilder
             $ugovoriPodizvodjaca,
             $ugovor
         );
+        $rezimeUgovaranja = $this->buildRezimeUgovaranja($planUgovaranjaStavke, $radoviIzvrsioci);
 
         $tim = CommunicationPlan::query()
             ->where('project_id', $project->id)
@@ -199,8 +255,10 @@ class ProjectDeadlineContextBuilder
                 'dinamika_status' => $mesecno->d_dinamika_status_kriticne,
             ] : null,
             'tim' => $tim,
+            'rezime_ugovaranja' => $rezimeUgovaranja,
             'radovi_i_izvrsioci' => $radoviIzvrsioci,
             'plan_ugovaranja' => $planUgovaranjaStavke,
+            'plan_podugovaranja' => $planUgovaranjaStavke,
             'ugovori_podizvodjaca' => $ugovoriPodizvodjaca,
             'finansijska_rekapitulacija' => $finansijskaRekapitulacija,
             'rokovi' => $rokovi,
@@ -305,6 +363,216 @@ class ProjectDeadlineContextBuilder
         $label = implode(' / ', $parts);
 
         return $label !== '' ? $label : ('Plan ugovaranja #'.$plan->id);
+    }
+
+    /**
+     * @return array<int, list<string>>
+     */
+    private function loadTipsByDinamika(int $projectId): array
+    {
+        if (! Schema::hasTable('dinamika_plan_links')) {
+            return [];
+        }
+
+        $tipsByDinamika = [];
+        $links = DB::table('dinamika_plan_links')
+            ->where('project_id', $projectId)
+            ->get(['dinamika_id', 'tip_angazovanja']);
+
+        foreach ($links as $lnk) {
+            $did = (int) ($lnk->dinamika_id ?? 0);
+            $tip = trim((string) ($lnk->tip_angazovanja ?? ''));
+            if ($did <= 0 || $tip === '') {
+                continue;
+            }
+            $tipsByDinamika[$did] ??= [];
+            if (! in_array($tip, $tipsByDinamika[$did], true)) {
+                $tipsByDinamika[$did][] = $tip;
+            }
+        }
+
+        return $tipsByDinamika;
+    }
+
+    /**
+     * @return array<int, list<int>>
+     */
+    private function loadPlanIdsByDinamika(int $projectId): array
+    {
+        if (! Schema::hasTable('dinamika_plan_links')) {
+            return [];
+        }
+
+        $map = [];
+        $links = DB::table('dinamika_plan_links')
+            ->where('project_id', $projectId)
+            ->get(['dinamika_id', 'plan_id']);
+
+        foreach ($links as $lnk) {
+            $did = (int) ($lnk->dinamika_id ?? 0);
+            $pid = (int) ($lnk->plan_id ?? 0);
+            if ($did <= 0 || $pid <= 0) {
+                continue;
+            }
+            $map[$did] ??= [];
+            if (! in_array($pid, $map[$did], true)) {
+                $map[$did][] = $pid;
+            }
+        }
+
+        return $map;
+    }
+
+    /**
+     * @param  \Illuminate\Support\Collection<int, DinamikaIzvodjenja>  $dinamikaStavke
+     * @return array<int, list<array<string, mixed>>>
+     */
+    private function groupDinamikaByPlan($dinamikaStavke, int $projectId, int $verzija): array
+    {
+        $byPlan = [];
+
+        foreach ($dinamikaStavke as $s) {
+            if (! empty($s->plan_ugovaranja_id)) {
+                $pid = (int) $s->plan_ugovaranja_id;
+                $byPlan[$pid] ??= [];
+                $byPlan[$pid][] = $this->dinamikaStavkaSnapshot($s);
+            }
+        }
+
+        if (Schema::hasTable('dinamika_plan_links') && $verzija > 0) {
+            $links = DinamikaPlanLink::query()
+                ->where('project_id', $projectId)
+                ->get(['dinamika_id', 'plan_id', 'tip_angazovanja']);
+
+            $dinamikaIds = $links->pluck('dinamika_id')->unique()->filter()->map(fn ($v) => (int) $v)->all();
+            $extra = DinamikaIzvodjenja::query()
+                ->where('project_id', $projectId)
+                ->where('verzija_br', $verzija)
+                ->whereIn('id', $dinamikaIds)
+                ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova'])
+                ->get()
+                ->keyBy('id');
+
+            foreach ($links as $lnk) {
+                $pid = (int) $lnk->plan_id;
+                $did = (int) $lnk->dinamika_id;
+                $stavka = $extra->get($did);
+                if (! $stavka) {
+                    continue;
+                }
+                $byPlan[$pid] ??= [];
+                $snap = $this->dinamikaStavkaSnapshot($stavka, (string) ($lnk->tip_angazovanja ?? ''));
+                $exists = collect($byPlan[$pid])->contains(fn ($row) => ($row['dinamika_id'] ?? null) === $did);
+                if (! $exists) {
+                    $byPlan[$pid][] = $snap;
+                }
+            }
+        }
+
+        return $byPlan;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function dinamikaStavkaSnapshot(DinamikaIzvodjenja $s, ?string $tipAngazovanja = null): array
+    {
+        return [
+            'dinamika_id' => $s->id,
+            'sifra' => $s->sifra ?? $s->sifra_ugovaranja,
+            'opis' => $this->dinamikaLabel($s),
+            'grupa' => $s->grupaRadova?->naziv,
+            'vrsta' => $s->vrstaRadova?->naziv,
+            'pozicija' => $s->pozicijaRadova?->naziv,
+            'status_aktivnosti' => $s->status_aktivnosti,
+            'planirani_pocetak' => $s->pocetak_ir?->format('d.m.Y'),
+            'planirani_kraj' => $s->kraj_ir?->format('d.m.Y'),
+            'tip_angazovanja' => $tipAngazovanja,
+        ];
+    }
+
+    private function resolveKooperantZaPlan(PlanUgovaranja $plan): ?string
+    {
+        $naziv = trim((string) (
+            $plan->poslednjiUgovorPodizvodjac?->partner?->naziv
+            ?? $plan->poslovniPartner?->naziv
+            ?? $plan->kooperant
+            ?? $plan->odobrenaListaPonuda?->poslovniPartner?->naziv
+            ?? ''
+        ));
+
+        return $naziv !== '' ? $naziv : null;
+    }
+
+    /**
+     * @param  array<int, list<array<string, mixed>>>  $dinamikaByPlanId
+     */
+    private function resolvePlanUgovaranjeEfektivno(PlanUgovaranja $plan, array $dinamikaByPlanId = []): string
+    {
+        if ($plan->poslednjiUgovorPodizvodjac) {
+            return 'ima_ugovor_podizvodjaca';
+        }
+
+        if ((string) ($plan->status ?? '') === 'ugovoreno') {
+            return 'ugovoreno';
+        }
+
+        if ((string) ($plan->status ?? '') === 'u toku ugovaranja') {
+            return 'u_toku_ugovaranja';
+        }
+
+        if (! empty($plan->odobrena_lista_ponuda_id) || ! empty($plan->odobrena_document_id)) {
+            return 'u_toku_ugovaranja';
+        }
+
+        if ($this->resolveKooperantZaPlan($plan)) {
+            return 'dodeljen_kooperant';
+        }
+
+        if (! empty($dinamikaByPlanId[$plan->id] ?? [])) {
+            return 'povezano_sa_dinamikom';
+        }
+
+        return 'nije_ugovoreno';
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $planStavke
+     * @param  list<array<string, mixed>>  $radovi
+     * @return array<string, mixed>
+     */
+    private function buildRezimeUgovaranja(array $planStavke, array $radovi): array
+    {
+        $countByStatus = [];
+        foreach ($planStavke as $stavka) {
+            $st = (string) ($stavka['status_ugovaranja_efektivan'] ?? 'nepoznato');
+            $countByStatus[$st] = ($countByStatus[$st] ?? 0) + 1;
+        }
+
+        $ugovorenoStavke = array_values(array_filter(
+            $planStavke,
+            fn ($s) => in_array($s['status_ugovaranja_efektivan'] ?? '', [
+                'ima_ugovor_podizvodjaca',
+                'ugovoreno',
+                'u_toku_ugovaranja',
+                'dodeljen_kooperant',
+            ], true)
+        ));
+
+        return [
+            'broj_stavki_plana' => count($planStavke),
+            'broj_stavki_dinamike' => count($radovi),
+            'po_statusu_efektivnom' => $countByStatus,
+            'stavke_sa_kooperantom_ili_ugovorom' => array_map(fn ($s) => [
+                'sifra' => $s['sifra_ugovaranja'] ?? null,
+                'opis' => $s['opis'] ?? null,
+                'kooperant' => $s['izvodjac_kooperant'] ?? null,
+                'status_efektivan' => $s['status_ugovaranja_efektivan'] ?? null,
+                'status_plana_u_bazi' => $s['status_plana'] ?? null,
+                'broj_dinamika_stavki' => $s['broj_povezanih_dinamika_stavki'] ?? 0,
+            ], $ugovorenoStavke),
+            'napomena' => 'Polje status_plana "nije_ugovoreno" ne znači da nema izvođača — proveri status_ugovaranja_efektivan, izvodjac_kooperant, povezane_dinamike_stavke i ugovor_podizvodjaca (isto kao na Gantt dijagramu i planu podugovaranja).',
+        ];
     }
 
     /**
