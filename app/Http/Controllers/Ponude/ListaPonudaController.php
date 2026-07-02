@@ -41,7 +41,8 @@ class ListaPonudaController extends Controller
             // ->with('project', 'poslovniPartner', 'user', 'planUgovaranja', 'evoluacije', 'dinamikaIzvodjenja')
             ->orderBy('created_at', 'desc') // sortiranje od najnovijih
             ->paginate(10);
-        $tender = Tender::find($tenderId);
+        $tender = Tender::with('projects')->find($tenderId);
+        $project = $tender?->projects?->first();
         // $korisnici koji su slali upite za ovaj tender (za filter "Poslao")
         $posiljaoci = \App\Models\User::whereIn('id', function ($q) use ($tenderId) {
                 $q->select('user_id')
@@ -60,7 +61,7 @@ class ListaPonudaController extends Controller
             \Log::warning('Ulazne ponude preview failed', ['tender_id' => $tenderId, 'error' => $e->getMessage()]);
         }
 
-        return view('ponuda.lista', compact('ponude', 'tender', 'poslovniPartneri', 'grupeRadova', 'posiljaoci', 'importPreview'));
+        return view('ponuda.lista', compact('ponude', 'tender', 'project', 'poslovniPartneri', 'grupeRadova', 'posiljaoci', 'importPreview'));
     }
 
     /**

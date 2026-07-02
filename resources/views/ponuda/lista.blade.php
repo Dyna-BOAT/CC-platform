@@ -4,7 +4,12 @@
 @section('content')
 
 <div class="container" style="overflow:hidden;">
-    <h3 class="mt-3" style="float:left">Lista poslatih upita za ponudu - tender {{ $tender->name }}</h3>
+    <h3 class="mt-3" style="float:left">
+        Lista poslatih upita za ponudu - tender {{ $tender->name }}
+        @if(!empty($project))
+            - projekat {{ $project->name }}
+        @endif
+    </h3>
     <div class="m-3" style="float: right;">
         <a href="{{ route('tenders.index', $tender->id) }}" class="btn btn-sm btn-outline-secondary" style="margin-left: 10px;">
             <small>Nazad na tendere</small>
