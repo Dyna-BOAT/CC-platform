@@ -39,6 +39,7 @@ Pravila:
 - Koristi ISKLJUČIVO podatke iz priloženog JSON konteksta.
 - Ako podatak ne postoji u kontekstu, reci da nije unet u portalu — ne izmišljaj datume ni imena.
 - Za pitanja tipa "ko je radio X" pretraži sekcije "radovi_i_izvrsioci" i "plan_ugovaranja" po opisu, grupi, vrsti i poziciji; izvodjač je u polju "izvodjac_kooperant".
+- Za novac i valute koristi "finansijska_rekapitulacija", "ugovori_podizvodjaca" i "plan_ugovaranja" (polja vrednost_plana, vrednost_ugovora, valuta). Uvek navedi valutu (RSD, EUR, ...). Ne sabiraj različite valute u jedan iznos.
 - Za rokove koristi sekciju "rokovi".
 - Za pitanja o timu koristi sekciju "tim".
 PROMPT;

@@ -5,9 +5,9 @@
 <div class="container mt-4">
     <div class="d-flex justify-content-between align-items-start mb-3 flex-wrap gap-2">
         <div>
-            <h3 class="mb-1">Asistent rokova — {{ $project->name }}</h3>
+            <h3 class="mb-1">Asistent projekta — {{ $project->name }}</h3>
             <p class="text-muted small mb-0">
-                Pregled rokova iz dinamike, plana ugovaranja i ugovora.
+                Rokovi, izvođači, ugovori i finansije (dinamika, plan ugovaranja, ugovor sa investitorom i podizvođačima).
                 @if($assistantProvider)
                     Model: <strong>{{ $assistantModel }}</strong> ({{ $assistantProvider }}).
                 @endif
@@ -76,12 +76,12 @@
         <div class="col-lg-7">
             <div class="card h-100">
                 <div class="card-header bg-light">
-                    <strong>Chat asistent</strong>
+                    <strong>Chat — asistent projekta</strong>
                 </div>
                 <div class="card-body d-flex flex-column" style="min-height: 520px;">
                     <div id="assistant-messages" class="flex-grow-1 border rounded p-3 mb-3 bg-white overflow-auto" style="min-height: 320px;">
                         <div class="text-muted small">
-                            Postavite pitanje o rokovima, timu ili statusu projekta. Odgovori se generišu na osnovu podataka iz portala.
+                            Postavite pitanje o rokovima, kooperantima, ugovorima ili finansijama projekta. Odgovori se generišu na osnovu podataka iz portala.
                         </div>
                     </div>
 
@@ -89,7 +89,7 @@
                         @foreach([
                             'Koji rokovi ističu ove nedelje?',
                             'Ko je radio bušenje sipova?',
-                            'Da li imamo kašnjenja na projektu?',
+                            'Koliko je ugovoreno sa kooperantima u EUR i RSD?',
                             'Ko je u timu na projektu?',
                         ] as $suggestion)
                             <button type="button" class="btn btn-sm btn-outline-secondary assistant-suggestion">{{ $suggestion }}</button>
@@ -161,7 +161,8 @@
             });
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
-                throw new Error(data.error || data.message || 'Greška pri slanju upita.');
+                const detail = data.detail ? (' (' + data.detail + ')') : '';
+                throw new Error((data.error || data.message || 'Greška pri slanju upita.') + detail);
             }
             appendMessage('assistant', data.answer || '—');
         } catch (e) {

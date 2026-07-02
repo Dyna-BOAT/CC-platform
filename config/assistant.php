@@ -4,7 +4,8 @@ return [
     'provider' => env('ASSISTANT_PROVIDER', 'ollama'),
 
     'ollama' => [
-        'base_url' => rtrim(env('OLLAMA_BASE_URL', 'http://127.0.0.1:11434/v1'), '/'),
+        // U Dockeru koristite host.docker.internal (ne 127.0.0.1). Ollama na hostu: OLLAMA_HOST=0.0.0.0
+        'base_url' => rtrim(env('OLLAMA_BASE_URL', 'http://host.docker.internal:11434/v1'), '/'),
         'model' => env('OLLAMA_MODEL', 'llama3.1:8b'),
         'timeout' => (int) env('OLLAMA_TIMEOUT', 120),
     ],

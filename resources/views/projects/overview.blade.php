@@ -35,10 +35,10 @@
         <div class="col-md-6 col-lg-4">
             <div class="card h-100 border-primary">
                 <div class="card-body">
-                    <h5 class="card-title">Asistent rokova</h5>
-                    <p class="card-text text-muted">Pregled rokova i chat pomoćnik po projektu (dinamika, plan, ugovor)</p>
+                    <h5 class="card-title">Asistent projekta</h5>
+                    <p class="card-text text-muted">Rokovi, kooperanti, ugovori i finansije — chat pomoćnik po projektu</p>
                     <a href="{{ route('projects.assistant', $project) }}" class="btn btn-outline-primary btn-sm w-100">
-                        Otvori asistenta
+                        Otvori asistenta projekta
                     </a>
                 </div>
             </div>

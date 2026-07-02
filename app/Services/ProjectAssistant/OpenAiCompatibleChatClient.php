@@ -25,7 +25,7 @@ class OpenAiCompatibleChatClient implements LlmChatClient
             $request = $request->withToken($this->apiKey);
         }
 
-        $response = $request->post($this->baseUrl.'/chat/completions', [
+        $response = $request->connectTimeout(10)->post($this->baseUrl.'/chat/completions', [
             'model' => $this->model,
             'messages' => $messages,
             'temperature' => 0.2,

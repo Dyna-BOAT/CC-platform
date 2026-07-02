@@ -9,6 +9,7 @@ use App\Models\Project;
 use App\Models\ProjectLicnaKarta;
 use App\Models\ProjectMesecnoPracenje;
 use App\Models\UgovorInvestitor;
+use App\Models\UgovorPodizvodjac;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
 
@@ -77,6 +78,7 @@ class ProjectDeadlineContextBuilder
                     'pozicija' => $s->pozicijaRadova?->naziv,
                     'izvodjac_kooperant' => $kooperant,
                     'status_aktivnosti' => $s->status_aktivnosti,
+                    'planirana_vrednost' => $this->formatMoney($s->planirana_vrednost_radova, null),
                     'planirani_pocetak' => $s->pocetak_ir?->format('d.m.Y'),
                     'planirani_kraj' => $s->kraj_ir?->format('d.m.Y'),
                     'realni_pocetak' => $s->realni_pocetak?->format('d.m.Y'),
@@ -104,18 +106,28 @@ class ProjectDeadlineContextBuilder
         $planUgovaranjaStavke = [];
         $planovi = PlanUgovaranja::query()
             ->where('project_id', $project->id)
-            ->with(['grupaRadova', 'poslovniPartner'])
+            ->with(['grupaRadova', 'poslovniPartner', 'poslednjiUgovorPodizvodjac.partner'])
             ->get();
 
         foreach ($planovi as $plan) {
             $label = $this->planLabel($plan);
             $kooperant = $plan->poslovniPartner?->naziv ?? $plan->kooperant;
+            $ugovorPod = $plan->poslednjiUgovorPodizvodjac;
+            $valuta = $this->normalizeValuta(
+                $ugovorPod?->valuta ?? $plan->valuta
+            );
 
             $planUgovaranjaStavke[] = [
                 'opis' => $label,
                 'grupa' => $plan->grupaRadova?->naziv,
                 'izvodjac_kooperant' => $kooperant,
                 'status' => $plan->status,
+                'vrednost_plana' => $this->formatMoney($plan->vrednost_radova, $plan->valuta),
+                'vrednost_ugovora' => $ugovorPod
+                    ? $this->formatMoney($ugovorPod->vrednost, $ugovorPod->valuta)
+                    : null,
+                'valuta' => $valuta,
+                'ima_ugovor_podizvodjac' => $ugovorPod !== null,
                 'pocetak_ir' => $this->formatDate($plan->pocetak_ir),
                 'kraj_ir' => $this->formatDate($plan->kraj_ir),
                 'izvor' => 'plan_ugovaranja',
@@ -134,6 +146,13 @@ class ProjectDeadlineContextBuilder
         }
 
         usort($rokovi, fn (array $a, array $b) => ($a['dana_do'] ?? PHP_INT_MAX) <=> ($b['dana_do'] ?? PHP_INT_MAX));
+
+        $ugovoriPodizvodjaca = $this->buildUgovoriPodizvodjaca($project);
+        $finansijskaRekapitulacija = $this->buildFinansijskaRekapitulacija(
+            $planUgovaranjaStavke,
+            $ugovoriPodizvodjaca,
+            $ugovor
+        );
 
         $tim = CommunicationPlan::query()
             ->where('project_id', $project->id)
@@ -165,6 +184,7 @@ class ProjectDeadlineContextBuilder
                 'period' => ($ugovor->pocetak?->format('d.m.Y') ?? '—').' – '.($ugovor->kraj?->format('d.m.Y') ?? '—'),
                 'partner' => $ugovor->poslovniPartner?->naziv,
                 'garantni_rok' => $ugovor->garantni_rok,
+                'vrednost_ugovora' => $this->formatMoney($ugovor->vrednost_ugovora, $ugovor->valutaKod()),
             ] : null,
             'licna_karta_tekst' => [
                 'ud_rok' => $licnaKarta?->ud_rok,
@@ -181,6 +201,8 @@ class ProjectDeadlineContextBuilder
             'tim' => $tim,
             'radovi_i_izvrsioci' => $radoviIzvrsioci,
             'plan_ugovaranja' => $planUgovaranjaStavke,
+            'ugovori_podizvodjaca' => $ugovoriPodizvodjaca,
+            'finansijska_rekapitulacija' => $finansijskaRekapitulacija,
             'rokovi' => $rokovi,
             'grupe' => [
                 'isteklo' => array_values(array_filter($rokovi, fn ($r) => ($r['status'] ?? '') === 'isteklo')),
@@ -283,5 +305,193 @@ class ProjectDeadlineContextBuilder
         $label = implode(' / ', $parts);
 
         return $label !== '' ? $label : ('Plan ugovaranja #'.$plan->id);
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function buildUgovoriPodizvodjaca(Project $project): array
+    {
+        return UgovorPodizvodjac::query()
+            ->whereHas('planUgovaranja', fn ($q) => $q->where('project_id', $project->id))
+            ->with(['partner', 'planUgovaranja.grupaRadova'])
+            ->orderByDesc('created_at')
+            ->get()
+            ->map(function (UgovorPodizvodjac $u) {
+                $plan = $u->planUgovaranja;
+                $valuta = $this->normalizeValuta($u->valuta ?? $plan?->valuta);
+
+                return [
+                    'kooperant' => $u->partner?->naziv ?? $plan?->kooperant,
+                    'grupa' => $plan?->grupaRadova?->naziv,
+                    'opis_plana' => $plan ? $this->planLabel($plan) : null,
+                    'status_plana' => $plan?->status,
+                    'vrednost' => $this->formatMoney($u->vrednost, $valuta),
+                    'valuta' => $valuta,
+                    'period' => ($u->pocetak?->format('d.m.Y') ?? '—').' – '.($u->kraj?->format('d.m.Y') ?? '—'),
+                    'uslovi_placanja' => $u->uslovi_placanja,
+                    'izvor' => 'ugovor_podizvodjac',
+                ];
+            })
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $planStavke
+     * @param  list<array<string, mixed>>  $ugovoriPodizvodjaca
+     * @return array<string, mixed>
+     */
+    private function buildFinansijskaRekapitulacija(
+        array $planStavke,
+        array $ugovoriPodizvodjaca,
+        ?UgovorInvestitor $ugovorInvestitor
+    ): array {
+        $ukupnoPlanPoValuti = [];
+        $ukupnoUgovorPoValuti = [];
+        $poKooperantu = [];
+
+        foreach ($planStavke as $stavka) {
+            $this->addToValutaSum(
+                $ukupnoPlanPoValuti,
+                $stavka['valuta'] ?? null,
+                $this->parseMoneyAmount($stavka['vrednost_plana'] ?? null)
+            );
+
+            $kooperant = trim((string) ($stavka['izvodjac_kooperant'] ?? ''));
+            if ($kooperant === '') {
+                $kooperant = 'Nije dodeljen kooperant';
+            }
+
+            if (! isset($poKooperantu[$kooperant])) {
+                $poKooperantu[$kooperant] = [
+                    'broj_stavki_plana' => 0,
+                    'vrednost_plana_po_valuti' => [],
+                    'vrednost_ugovora_po_valuti' => [],
+                ];
+            }
+
+            $poKooperantu[$kooperant]['broj_stavki_plana']++;
+            $this->addToValutaSum(
+                $poKooperantu[$kooperant]['vrednost_plana_po_valuti'],
+                $stavka['valuta'] ?? null,
+                $this->parseMoneyAmount($stavka['vrednost_plana'] ?? null)
+            );
+            $this->addToValutaSum(
+                $poKooperantu[$kooperant]['vrednost_ugovora_po_valuti'],
+                $stavka['valuta'] ?? null,
+                $this->parseMoneyAmount($stavka['vrednost_ugovora'] ?? null)
+            );
+        }
+
+        foreach ($ugovoriPodizvodjaca as $ugovor) {
+            $this->addToValutaSum(
+                $ukupnoUgovorPoValuti,
+                $ugovor['valuta'] ?? null,
+                $this->parseMoneyAmount($ugovor['vrednost'] ?? null)
+            );
+        }
+
+        $saKooperantom = count(array_filter(
+            $planStavke,
+            fn ($s) => trim((string) ($s['izvodjac_kooperant'] ?? '')) !== ''
+        ));
+
+        return [
+            'broj_stavki_plana' => count($planStavke),
+            'broj_stavki_sa_kooperantom' => $saKooperantom,
+            'broj_ugovora_podizvodjaca' => count($ugovoriPodizvodjaca),
+            'ukupno_vrednost_plana_po_valuti' => $this->formatValutaSums($ukupnoPlanPoValuti),
+            'ukupno_vrednost_ugovora_podizvodjaca_po_valuti' => $this->formatValutaSums($ukupnoUgovorPoValuti),
+            'ugovor_investitor_vrednost' => $ugovorInvestitor
+                ? $this->formatMoney($ugovorInvestitor->vrednost_ugovora, $ugovorInvestitor->valutaKod())
+                : null,
+            'po_kooperantu' => collect($poKooperantu)
+                ->map(function (array $row, string $ime) {
+                    return [
+                        'kooperant' => $ime,
+                        'broj_stavki_plana' => $row['broj_stavki_plana'],
+                        'vrednost_plana' => $this->formatValutaSums($row['vrednost_plana_po_valuti']),
+                        'vrednost_ugovora' => $this->formatValutaSums($row['vrednost_ugovora_po_valuti']),
+                    ];
+                })
+                ->values()
+                ->all(),
+        ];
+    }
+
+    /**
+     * @param  array<string, float>  $bucket
+     */
+    private function addToValutaSum(array &$bucket, ?string $valuta, float $amount): void
+    {
+        if ($amount <= 0) {
+            return;
+        }
+
+        $code = $this->normalizeValuta($valuta) ?? 'NEPOZNATA';
+        $bucket[$code] = ($bucket[$code] ?? 0) + $amount;
+    }
+
+    /**
+     * @param  array<string, float>  $sums
+     * @return array<string, string>
+     */
+    private function formatValutaSums(array $sums): array
+    {
+        $out = [];
+        foreach ($sums as $valuta => $iznos) {
+            $out[$valuta] = number_format($iznos, 2, ',', '.');
+        }
+
+        return $out;
+    }
+
+    private function formatMoney(mixed $amount, ?string $valuta): ?string
+    {
+        if ($amount === null || $amount === '') {
+            return null;
+        }
+
+        $num = is_numeric($amount) ? (float) $amount : 0.0;
+        if ($num <= 0) {
+            return null;
+        }
+
+        $code = $this->normalizeValuta($valuta) ?? '';
+
+        return trim(number_format($num, 2, ',', '.').($code !== '' ? ' '.$code : ''));
+    }
+
+    private function parseMoneyAmount(?string $formatted): float
+    {
+        if ($formatted === null || $formatted === '') {
+            return 0.0;
+        }
+
+        $parts = preg_split('/\s+/', trim($formatted));
+        $number = $parts[0] ?? '0';
+        $number = str_replace('.', '', $number);
+        $number = str_replace(',', '.', $number);
+
+        return (float) $number;
+    }
+
+    private function normalizeValuta(?string $valuta): ?string
+    {
+        $v = strtoupper(trim((string) $valuta));
+        if ($v === '') {
+            return null;
+        }
+
+        if (in_array($v, ['RSD', 'EUR', 'USD', 'CHF', 'GBP'], true)) {
+            return $v;
+        }
+
+        if (str_contains($v, 'DIN') || $v === 'DIN') {
+            return 'RSD';
+        }
+
+        return $v;
     }
 }

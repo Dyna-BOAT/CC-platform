@@ -40,8 +40,13 @@ class ProjectDeadlineAssistantController extends Controller
         } catch (\Throwable $e) {
             report($e);
 
+            $hint = str_contains(strtolower($e->getMessage()), 'connection')
+                || str_contains(strtolower($e->getMessage()), 'cURL error 7')
+                ? ' Laravel je u Dockeru — Ollama mora slušati na 0.0.0.0 (OLLAMA_HOST=0.0.0.0) i URL mora biti host.docker.internal:11434.'
+                : '';
+
             return response()->json([
-                'error' => 'Asistent trenutno nije dostupan. Proverite da li Ollama radi (ollama serve) i da je model preuzet.',
+                'error' => 'Asistent trenutno nije dostupan. Proverite Ollama (ollama serve, ollama list).'.$hint,
                 'detail' => config('app.debug') ? $e->getMessage() : null,
             ], 503);
         }
