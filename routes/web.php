@@ -251,6 +251,10 @@ Route::get('/uputstvo/zapisnik-sastanka', function () {
     return view('uputstvo.zapisnik-sastanka');
 })->middleware(['auth'])->name('uputstvo.zapisnik-sastanka');
 
+Route::get('/uputstvo/slanje-upita-ponudu', function () {
+    return view('uputstvo.slanje-upita-ponudu');
+})->middleware(['auth'])->name('uputstvo.slanje-upita-ponudu');
+
 Route::get('/', function () {
     return view('welcome');
 });

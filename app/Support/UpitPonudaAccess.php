@@ -38,11 +38,10 @@ class UpitPonudaAccess
         'Referent sluzbe nabavke',
     ];
 
-    /** @var list<string> */
+    /** @var list<string> Globalna forma /posalji-upit-ponudu — direktori i admini */
     public const GLOBAL_UPIT_ROLES = [
         ...self::ADMIN_ROLES,
         ...self::DIRECTOR_ROLES,
-        ...self::REFERENT_ROLES,
     ];
 
     public static function canSendGlobal(?User $user): bool

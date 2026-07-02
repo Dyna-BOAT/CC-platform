@@ -324,7 +324,7 @@ class ListaPonudaController extends Controller
 
     /**
      * Globalna forma za slanje upita — izbor aktivnog projekta iz padajuće liste.
-     * Dostupno direktorima, adminima i referentima tehničke pripreme / nabavke.
+     * Dostupno direktorima i adminima (kontrolni panel → Slanje upita za ponudu).
      */
     public function sendUpitGlobalPage(Request $request)
     {

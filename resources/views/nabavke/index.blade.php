@@ -17,11 +17,6 @@
             'buttonLabel' => 'Uvezi u bazu materijala',
             'inputWidth' => 'width: 220px;',
         ])
-        @if(\App\Support\UpitPonudaAccess::canSendGlobal(auth()->user()))
-            <a href="{{ route('upit-ponuda.global') }}" class="btn btn-outline-primary">
-                <i class="bi bi-envelope-plus"></i> Slanje upita za ponudu
-            </a>
-        @endif
     </div>
 </div>
 @endsection
