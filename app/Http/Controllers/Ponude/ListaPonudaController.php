@@ -401,7 +401,6 @@ class ListaPonudaController extends Controller
                 ->with('warning', 'Projekat sa tim nazivom već postoji na listi projekata.');
         }
 
-        Project::query()->create([
         $project = Project::query()->create([
             'name' => $name,
             'status' => 'neaktivan',
