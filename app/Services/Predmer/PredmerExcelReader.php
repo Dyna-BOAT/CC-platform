@@ -20,15 +20,20 @@ class PredmerExcelReader
             if ($hi === null) {
                 continue;
             }
-            $headers = $this->headers($rows[$hi]);
+            $headerRow = $rows[$hi] ?? [];
+            $columnMap = $this->buildColumnMap($headerRow);
+            $headers = $this->headers($headerRow);
             for ($i = $hi + 1, $n = count($rows); $i < $n; $i++) {
-                $assoc = $this->assoc($headers, $rows[$i] ?? []);
+                $row = $rows[$i] ?? [];
+                $assoc = $this->assoc($headers, $headerRow, $row);
+                $assoc = $this->applyColumnMap($assoc, $row, $columnMap);
                 if ($this->empty($assoc)) {
                     continue;
                 }
                 $out[] = ['sheet' => $sheet->getTitle(), 'row_number' => $i + 1, 'cells' => $assoc];
             }
         }
+
         return $out;
     }
 
@@ -43,14 +48,19 @@ class PredmerExcelReader
         }
         fclose($h);
         $hi = $this->headerIndex($rows) ?? 0;
-        $headers = $this->headers($rows[$hi]);
+        $headerRow = $rows[$hi] ?? [];
+        $columnMap = $this->buildColumnMap($headerRow);
+        $headers = $this->headers($headerRow);
         $out = [];
         for ($i = $hi + 1, $n = count($rows); $i < $n; $i++) {
-            $assoc = $this->assoc($headers, $rows[$i] ?? []);
-            if (!$this->empty($assoc)) {
+            $row = $rows[$i] ?? [];
+            $assoc = $this->assoc($headers, $headerRow, $row);
+            $assoc = $this->applyColumnMap($assoc, $row, $columnMap);
+            if (! $this->empty($assoc)) {
                 $out[] = ['sheet' => 'CSV', 'row_number' => $i + 1, 'cells' => $assoc];
             }
         }
+
         return $out;
     }
 
@@ -58,7 +68,7 @@ class PredmerExcelReader
     {
         $best = null;
         $bestScore = 0;
-        foreach (array_slice($rows, 0, 30) as $i => $row) {
+        foreach (array_slice($rows, 0, 40) as $i => $row) {
             $score = $this->scoreHeaderRow($row);
             if ($score > $bestScore) {
                 $bestScore = $score;
@@ -89,21 +99,21 @@ class PredmerExcelReader
             $slug = Str::slug($raw, '_');
             $lower = mb_strtolower($raw);
 
-            if (in_array($slug, ['poz', 'poz_'], true) || preg_match('/^poz\.?$/u', $lower)) {
+            if (in_array($slug, ['poz', 'poz_', 'r_br', 'rb', 'br', 'redni_broj'], true) || preg_match('/^poz\.?$/u', $lower)) {
                 $hasPoz = true;
             }
-            if (str_contains($slug, 'opis') || str_contains($lower, 'opis radova')) {
+            if (str_contains($slug, 'opis') || str_contains($lower, 'opis radova') || $lower === 'naziv') {
                 $hasOpis = true;
             }
-            if (str_contains($slug, 'kolicina') || str_contains($lower, 'količina')) {
+            if (str_contains($slug, 'kolicina') || str_contains($lower, 'količina') || $slug === 'kol' || str_contains($lower, 'količ')) {
                 $hasKolicina = true;
             }
-            if (preg_match('/^(jed|jm|jedinica)/u', $slug) || (str_contains($lower, 'jed') && str_contains($lower, 'mere'))) {
+            if (preg_match('/^(jed|jm|j_m)/u', $slug) || preg_match('/j\.?\s*m\.?/u', $lower) || (str_contains($lower, 'jed') && str_contains($lower, 'mere'))) {
                 $hasJm = true;
             }
         }
 
-        $score = ($hasPoz ? 1 : 0) + ($hasOpis ? 2 : 0) + ($hasKolicina ? 2 : 0) + ($hasJm ? 1 : 0);
+        $score = ($hasPoz ? 1 : 0) + ($hasOpis ? 2 : 0) + ($hasKolicina ? 2 : 0) + ($hasJm ? 2 : 0);
         $line = implode(' ', array_map('strval', $row));
         if (mb_strlen(trim((string) ($row[0] ?? ''))) > 100) {
             $score -= 4;
@@ -115,25 +125,203 @@ class PredmerExcelReader
         return $score;
     }
 
+    /**
+     * @param  list<mixed>  $headerRow
+     * @return array{poz: ?int, opis: ?int, jm: ?int, kolicina: ?int, cena: ?int, ukupno: ?int}
+     */
+    private function buildColumnMap(array $headerRow): array
+    {
+        $map = [
+            'poz' => null,
+            'opis' => null,
+            'jm' => null,
+            'kolicina' => null,
+            'cena' => null,
+            'ukupno' => null,
+        ];
+
+        foreach ($headerRow as $i => $cell) {
+            $raw = trim((string) $cell);
+            if ($raw === '') {
+                continue;
+            }
+            $slug = Str::slug($raw, '_');
+            $lower = mb_strtolower($raw);
+
+            if (preg_match('/^poz\.?$/u', $lower) || in_array($slug, ['poz', 'r_br', 'rb', 'br', 'redni_broj', 'redni_br'], true)) {
+                $map['poz'] = (int) $i;
+            } elseif (str_contains($slug, 'opis') || $slug === 'naziv' || str_contains($lower, 'opis radova')) {
+                $map['opis'] = (int) $i;
+            } elseif (preg_match('/j\.?\s*m\.?/u', $lower) || preg_match('/^(jed|jm|j_m)/u', $slug) || str_contains($lower, 'jedinica') || $lower === 'mere') {
+                $map['jm'] = (int) $i;
+            } elseif (str_contains($slug, 'kolicina') || $slug === 'kol' || str_contains($lower, 'količ')) {
+                $map['kolicina'] = (int) $i;
+            } elseif (str_contains($slug, 'cena') || str_contains($slug, 'jc') || str_contains($lower, 'jed_cena')) {
+                $map['cena'] = (int) $i;
+            } elseif (in_array($slug, ['ukupno', 'vrednost', 'iznos'], true) || str_contains($lower, 'ukupno')) {
+                $map['ukupno'] = (int) $i;
+            }
+        }
+
+        if ($map['opis'] !== null) {
+            $base = $map['opis'];
+            if ($map['jm'] === null) {
+                $map['jm'] = $base + 1;
+            }
+            if ($map['kolicina'] === null) {
+                $map['kolicina'] = $base + 2;
+            }
+            if ($map['cena'] === null) {
+                $map['cena'] = $base + 3;
+            }
+            if ($map['ukupno'] === null) {
+                $map['ukupno'] = $base + 4;
+            }
+        } elseif ($map['poz'] !== null) {
+            $base = $map['poz'];
+            if ($map['opis'] === null) {
+                $map['opis'] = $base + 1;
+            }
+            if ($map['jm'] === null) {
+                $map['jm'] = $base + 2;
+            }
+            if ($map['kolicina'] === null) {
+                $map['kolicina'] = $base + 3;
+            }
+        }
+
+        return $map;
+    }
+
+    /**
+     * @param  list<mixed>  $headerRow
+     * @param  list<mixed>  $row
+     */
+    private function assoc(array $headers, array $headerRow, array $row): array
+    {
+        $a = [];
+        foreach ($headers as $i => $slug) {
+            if (! isset($row[$i]) || trim((string) $row[$i]) === '') {
+                continue;
+            }
+            $rawHeader = trim((string) ($headerRow[$i] ?? ''));
+            $canon = $this->canonicalKey($slug, $rawHeader) ?? $slug;
+            if (! isset($a[$canon])) {
+                $a[$canon] = $row[$i];
+            }
+        }
+
+        return $a;
+    }
+
+    /**
+     * @param  array<string, mixed>  $assoc
+     * @param  list<mixed>  $row
+     * @param  array{poz: ?int, opis: ?int, jm: ?int, kolicina: ?int, cena: ?int, ukupno: ?int}  $columnMap
+     * @return array<string, mixed>
+     */
+    private function applyColumnMap(array $assoc, array $row, array $columnMap): array
+    {
+        $pick = function (?int $idx) use ($row): mixed {
+            if ($idx === null || ! array_key_exists($idx, $row)) {
+                return null;
+            }
+            $v = $row[$idx];
+            if (trim((string) $v) === '') {
+                return null;
+            }
+
+            return $v;
+        };
+
+        if (! isset($assoc['poz']) && ! isset($assoc['redni_broj'])) {
+            $v = $pick($columnMap['poz']);
+            if ($v !== null) {
+                $assoc['poz'] = $v;
+            }
+        }
+        if (! isset($assoc['opis']) && ! isset($assoc['opis_aktivnosti'])) {
+            $v = $pick($columnMap['opis']);
+            if ($v !== null) {
+                $assoc['opis'] = $v;
+            }
+        }
+        if (! isset($assoc['jedinica_mere']) && ! isset($assoc['jm'])) {
+            $v = $pick($columnMap['jm']);
+            if ($v !== null && ! $this->looksNumeric($v)) {
+                $assoc['jedinica_mere'] = $v;
+            }
+        }
+        if (! isset($assoc['kolicina'])) {
+            $v = $pick($columnMap['kolicina']);
+            if ($v !== null && $this->looksNumeric($v)) {
+                $assoc['kolicina'] = $v;
+            } elseif ($v !== null && ! isset($assoc['jedinica_mere'])) {
+                $assoc['jedinica_mere'] = $v;
+            }
+        }
+        if (! isset($assoc['cena'])) {
+            $v = $pick($columnMap['cena']);
+            if ($v !== null && $this->looksNumeric($v)) {
+                $assoc['cena'] = $v;
+            }
+        }
+        if (! isset($assoc['ukupno']) && ! isset($assoc['vrednost'])) {
+            $v = $pick($columnMap['ukupno']);
+            if ($v !== null && $this->looksNumeric($v)) {
+                $assoc['ukupno'] = $v;
+            }
+        }
+
+        return $assoc;
+    }
+
+    private function canonicalKey(string $slug, string $rawHeader): ?string
+    {
+        $lower = mb_strtolower($rawHeader);
+        if (preg_match('/^poz\.?$/u', $lower) || in_array($slug, ['poz', 'r_br', 'rb', 'br', 'redni_broj'], true)) {
+            return 'poz';
+        }
+        if (str_contains($slug, 'opis') || $slug === 'naziv') {
+            return 'opis';
+        }
+        if (preg_match('/j\.?\s*m\.?/u', $lower) || preg_match('/^(jed|jm|j_m)/', $slug) || str_contains($lower, 'jedinica')) {
+            return 'jedinica_mere';
+        }
+        if (str_contains($slug, 'kolicina') || $slug === 'kol') {
+            return 'kolicina';
+        }
+        if (str_contains($slug, 'cena') || str_contains($slug, 'jc')) {
+            return 'cena';
+        }
+        if (in_array($slug, ['ukupno', 'vrednost', 'iznos'], true)) {
+            return 'ukupno';
+        }
+
+        return null;
+    }
+
+    private function looksNumeric(mixed $v): bool
+    {
+        if (is_numeric($v)) {
+            return true;
+        }
+        $s = str_replace([' ', "\xc2\xa0"], '', (string) $v);
+        $s = str_replace(',', '.', $s);
+
+        return $s !== '' && is_numeric($s);
+    }
+
+    /** @param list<mixed> $row */
     private function headers(array $row): array
     {
         $h = [];
         foreach ($row as $i => $v) {
             $t = trim((string) $v);
-            $h[$i] = $t === '' ? 'col_' . $i : Str::slug($t, '_');
+            $h[$i] = $t === '' ? 'col_'.$i : Str::slug($t, '_');
         }
-        return $h;
-    }
 
-    private function assoc(array $headers, array $row): array
-    {
-        $a = [];
-        foreach ($headers as $i => $key) {
-            if (isset($row[$i]) && trim((string) $row[$i]) !== '') {
-                $a[$key] = $row[$i];
-            }
-        }
-        return $a;
+        return $h;
     }
 
     private function empty(array $a): bool
@@ -143,6 +331,7 @@ class PredmerExcelReader
                 return false;
             }
         }
+
         return true;
     }
 }
