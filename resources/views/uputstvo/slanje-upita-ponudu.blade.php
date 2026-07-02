@@ -233,7 +233,7 @@
                                  aria-labelledby="su-h-veze" data-bs-parent="#slanjeUpitaAccordion">
                                 <div class="accordion-body mb-0">
                                     <ul class="mb-0">
-                                        <li><a href="{{ route('uputstvo.tender-evidencija') }}">Evidencija i upravljanje listom tendera</a> — sekcija o upitima i listi ponuda</li>
+                                        <li><a href="{{ route('partners.create') }}">Dodaj kontakt na Poslovnom partneru i Dodaj poslovnog partnera</a> — ovde se unose kooperanti i njihovi kontakti za slanje upita</li>
                                         <li><a href="{{ route('uputstvo.tenderski-proces') }}">Tenderski proces</a> — analiza i odobravanje ponuda</li>
                                         <li><a href="{{ route('uputstvo.kreiranje-kategorija') }}">Kreiranje kategorija radova</a> — grupe, vrste i pozicije u formi upita</li>
                                     </ul>
