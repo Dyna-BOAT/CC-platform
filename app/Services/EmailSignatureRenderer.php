@@ -85,23 +85,16 @@ class EmailSignatureRenderer
                 . '</div>';
         }
 
-        // 2. Lični deo iz naloga
         if ($user) {
             $userBlock = $this->renderUserContactHtml($user, $accent);
             if ($userBlock !== '') {
                 $html .= $userBlock;
-            } elseif (trim((string) ($user->email_signature ?? '')) !== '') {
-                $html .= '<div style="margin:0 0 12px 0;white-space:normal;' . $this->contentWidthStyle() . '">'
-                    . nl2br(e(trim($user->email_signature)), false)
-                    . '</div>';
             }
         }
 
-        // 3. Podaci o firmi (jedan red)
+        // 3. Podaci o firmi (jedan red) — uvek isti format iz šablona / podrazumevanih vrednosti
         $companyBlock = $this->renderCompanyLineHtml($template, $accent);
-        if ($companyBlock !== '') {
-            $html .= $companyBlock;
-        }
+        $html .= $companyBlock;
 
         // 4. HR pre mesečnog sadržaja
         if ($bodyTitle !== '' || $body !== '' || $linkUrl !== '' || $footerUrl) {
@@ -156,17 +149,15 @@ class EmailSignatureRenderer
             $contact = $this->renderUserContactPlain($user);
             if ($contact !== '') {
                 $sections[] = $contact;
-            } elseif (trim((string) ($user->email_signature ?? '')) !== '') {
-                $sections[] = trim($user->email_signature);
             }
         }
 
-        if ($template) {
-            $companyPlain = $this->renderCompanyLinePlain($template);
-            if ($companyPlain !== '') {
-                $sections[] = $companyPlain;
-            }
+        $companyPlain = $this->renderCompanyLinePlain($template);
+        if ($companyPlain !== '') {
+            $sections[] = $companyPlain;
+        }
 
+        if ($template) {
             $bodyTitle = trim((string) $template->body_title);
             if ($bodyTitle !== '') {
                 $sections[] = $bodyTitle;
@@ -245,7 +236,7 @@ class EmailSignatureRenderer
         $address = trim((string) ($template?->company_address ?? '')) ?: self::DEFAULT_COMPANY_ADDRESS;
         $website = trim((string) ($template?->company_website ?? '')) ?: self::DEFAULT_COMPANY_WEBSITE;
 
-        return $name . '          ' . $address . '          ' . $website;
+        return $name . "\t" . $address . "\t" . $website;
     }
 
     private function renderLearnMoreHtml(string $linkText, string $linkUrl, string $accent): string
@@ -290,47 +281,64 @@ class EmailSignatureRenderer
             return '';
         }
 
-        $cells = [];
-        if ($name !== '') {
-            $cells[] = '<td style="padding:4px 12px 4px 0;vertical-align:top;white-space:nowrap;">'
-                . $this->formatNameHtml($name)
-                . '</td>';
-        }
-        if ($titula !== '') {
-            $cells[] = '<td style="padding:4px 12px 4px 0;vertical-align:top;">' . e($titula) . '</td>';
-        }
+        $nameCell = $name !== ''
+            ? '<td style="width:33%;padding:0 8px 0 0;vertical-align:top;font-weight:600;">' . e($name) . '</td>'
+            : '<td style="width:33%;padding:0 8px 0 0;vertical-align:top;"></td>';
+        $titulaCell = $titula !== ''
+            ? '<td style="width:34%;padding:0 8px;vertical-align:top;text-align:center;">' . e($titula) . '</td>'
+            : '<td style="width:34%;padding:0 8px;vertical-align:top;text-align:center;"></td>';
+        $emailCell = $email !== ''
+            ? '<td style="width:33%;padding:0 0 0 8px;vertical-align:top;text-align:right;">'
+                . '<a href="mailto:' . e($email) . '" style="color:' . e($accent) . ';text-decoration:underline;">'
+                . e($email) . '</a></td>'
+            : '<td style="width:33%;padding:0 0 0 8px;vertical-align:top;text-align:right;"></td>';
+
+        $html = '<table role="presentation" cellpadding="0" cellspacing="0" border="0" '
+            . 'style="margin:0 0 8px 0;border-collapse:collapse;table-layout:fixed;' . $this->blockStyle() . '">'
+            . '<tr>' . $nameCell . $titulaCell . $emailCell . '</tr>';
+
         if ($phone !== '') {
-            $cells[] = '<td style="padding:4px 12px 4px 0;vertical-align:top;white-space:nowrap;">'
+            $html .= '<tr><td colspan="3" style="padding:4px 0 0 0;vertical-align:top;">'
                 . $this->formatPhoneHtml($phone)
-                . '</td>';
-        }
-        if ($email !== '') {
-            $safeEmail = e($email);
-            $cells[] = '<td style="padding:4px 0;vertical-align:top;">'
-                . '<a href="mailto:' . $safeEmail . '" style="color:' . e($accent) . ';text-decoration:underline;">'
-                . $safeEmail . '</a></td>';
+                . '</td></tr>';
         }
 
-        if ($cells === []) {
-            return '';
-        }
+        $html .= '</table>';
 
-        return '<table role="presentation" cellpadding="0" cellspacing="0" border="0" '
-            . 'style="margin:0 0 12px 0;border-collapse:collapse;' . $this->blockStyle() . '">'
-            . '<tr>' . implode('', $cells) . '</tr>'
-            . '</table>';
+        return $html;
     }
 
     private function renderUserContactPlain(User $user): string
     {
-        $parts = array_filter([
+        $cols = array_filter([
             trim((string) ($user->name ?? '')),
             trim((string) ($user->signature_titula ?? '')),
-            trim((string) ($user->signature_phone ?? '')),
             trim((string) ($user->email ?? '')),
         ], fn ($v) => $v !== '');
 
-        return implode(' | ', $parts);
+        $line = $cols !== [] ? implode("\t", $cols) : '';
+
+        $phone = trim((string) ($user->signature_phone ?? ''));
+        if ($phone !== '') {
+            $line = $line !== '' ? $line . "\n" . $phone : $phone;
+        }
+
+        return $line;
+    }
+
+    /**
+     * Pregled celog potpisa (pozdrav + blok) za profil korisnika.
+     */
+    public function renderPreviewHtml(User $user): string
+    {
+        $greeting = $this->renderGreetingHtml($user);
+        $block = $this->renderHtml($user);
+
+        if ($greeting === '' && $block === '') {
+            return '';
+        }
+
+        return $greeting . $block;
     }
 
     private function formatNameHtml(string $name): string

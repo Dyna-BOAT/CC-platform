@@ -1,14 +1,21 @@
 @php
-    $signaturePreview = app(\App\Services\EmailSignatureRenderer::class)->renderUserContactHtml($user);
+    $renderer = app(\App\Services\EmailSignatureRenderer::class);
+    $signaturePreview = $renderer->renderPreviewHtml($user);
 @endphp
 <section class="mb-5">
     <div class="mb-3">
         <h2 class="h5">Pozdrav i potpis za email</h2>
-        <p class="text-muted small mb-0">
-            Lični deo potpisa (ime, titula, telefon, email) generiše sistem iz podataka ispod.
-            Logo, mesečni tekst i donja slika dolaze iz aktivnog šablona
-            (<em>Šabloni potpisa za mejlove</em>).
+        <p class="text-muted small mb-2">
+            U svakom mejlu iz aplikacije automatski se dodaje potpis ispod vašeg teksta.
+            Redosled je uvek isti:
         </p>
+        <ol class="text-muted small mb-0">
+            <li><strong>Pozdrav</strong> — vi birate na svom nalogu (npr. <em>S poštovanjem,</em> ili <em>Srdačan pozdrav,</em>)</li>
+            <li>Logo firme (iz aktivnog šablona)</li>
+            <li><strong>Vaš red:</strong> ime i prezime · titula · email <span class="text-muted">(telefon ispod, ako je unet)</span></li>
+            <li><strong>Firma (uvek isti format):</strong> STRUCTURA CONCEPT doo · adresa · sajt</li>
+            <li>Mesečni naslov, tekst i donja slika (iz aktivnog šablona — menja Dizajner / admin)</li>
+        </ol>
     </div>
 
     <form method="POST" action="{{ route('signature.update') }}">
@@ -16,10 +23,11 @@
         @method('put')
 
         <div class="mb-3">
-            <label for="email_greeting" class="form-label">Pozdrav (prvi red potpisa)</label>
+            <label for="email_greeting" class="form-label">Pozdrav <span class="text-muted">(samo ovo sami birate)</span></label>
             <input type="text" id="email_greeting" name="email_greeting" class="form-control"
                 placeholder="npr. S poštovanjem,"
                 value="{{ old('email_greeting', $user->email_greeting ?? 'S poštovanjem,') }}">
+            <div class="form-text">Prikazuje se kao prvi red iznad potpisa, pre logotipa i podataka o vama.</div>
         </div>
 
         <div class="row g-3 mb-3">
@@ -35,11 +43,11 @@
             <div class="col-md-6">
                 <label for="signature_titula" class="form-label">Titula / funkcija</label>
                 <input type="text" id="signature_titula" name="signature_titula" class="form-control"
-                    placeholder="npr. Marketing Coordinator"
+                    placeholder="npr. Koordinator digitalizacije"
                     value="{{ old('signature_titula', $user->signature_titula) }}">
             </div>
             <div class="col-md-6">
-                <label for="signature_phone" class="form-label">Telefon</label>
+                <label for="signature_phone" class="form-label">Telefon <span class="text-muted">(opciono)</span></label>
                 <input type="text" id="signature_phone" name="signature_phone" class="form-control"
                     placeholder="npr. +(381) 63 644 810"
                     value="{{ old('signature_phone', $user->signature_phone) }}">
@@ -48,10 +56,18 @@
 
         @if($signaturePreview !== '')
             <div class="mb-3">
-                <label class="form-label">Pregled ličnog dela potpisa</label>
-                <div class="border rounded p-3 bg-light" style="overflow-x:auto;">
+                <label class="form-label">Pregled potpisa u mejlu</label>
+                <div class="border rounded p-3 bg-light" style="overflow-x:auto;max-width:560px;">
                     {!! $signaturePreview !!}
                 </div>
+                <div class="form-text">
+                    Red firme i mesečni tekst dolaze iz aktivnog šablona
+                    (<em>Kontrolni panel → Šabloni potpisa za mejlove</em>).
+                </div>
+            </div>
+        @else
+            <div class="alert alert-info small">
+                Za pun pregled potpisa administrator treba da aktivira šablon potpisa i da popunite titulu na profilu.
             </div>
         @endif
 
