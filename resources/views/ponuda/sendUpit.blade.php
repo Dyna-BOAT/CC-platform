@@ -212,7 +212,7 @@ window.initSendUpitForm = function () {
                 .then(data => {
                     partnerResults.innerHTML = '';
                     if(!data.length){
-                        partnerResults.innerHTML = '<li class="list-group-item">Nema rezultata</li>';
+                        partnerResults.innerHTML = '<li class="list-group-item d-flex justify-content-between align-items-center gap-2"><span>Nema rezultata</span><a href="{{ route('partners.create') }}" target="_blank" class="btn btn-sm btn-outline-primary">Dodaj poslovnog partnera</a></li>';
                         return;
                     }
                     data.forEach(partner => {
