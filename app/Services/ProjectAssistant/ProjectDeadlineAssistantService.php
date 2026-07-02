@@ -31,6 +31,10 @@ class ProjectDeadlineAssistantService
         try {
             $context = $this->context($project);
 
+            if (ProjectUgovaranjeAnswerBuilder::matchesNeUgovoreno($question)) {
+                return ProjectUgovaranjeAnswerBuilder::buildNeUgovoreno($context);
+            }
+
             if (ProjectUgovaranjeAnswerBuilder::matches($question)) {
                 return ProjectUgovaranjeAnswerBuilder::build($context);
             }

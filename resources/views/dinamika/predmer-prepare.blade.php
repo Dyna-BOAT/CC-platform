@@ -21,6 +21,8 @@
             $folderPath = $driveStatus['folder_path'] ?? '';
             $driveFiles = $driveStatus['files'] ?? [];
             $hasPredmerOnDrive = count($driveFiles) > 0;
+            $scanSources = $driveStatus['scan_sources'] ?? [];
+            $prihvacenaVerzija = $driveStatus['prihvacena_ponuda_verzija'] ?? null;
         @endphp
 
         <div class="card mb-4 {{ $hasPredmerOnDrive ? 'border-success' : 'border-warning' }}">
@@ -29,11 +31,30 @@
             </div>
             <div class="card-body">
                 <p class="small mb-2">
-                    Očekivana putanja: <code>{{ $folderPath ?: '—' }}</code>
-                    @if(!empty($driveStatus['verzija_br']))
-                        <span class="text-muted">(Ponuda_{{ $driveStatus['verzija_br'] }})</span>
+                    Učitava se iz <strong>tenderske dokumentacije</strong> i
+                    @if($prihvacenaVerzija)
+                        <strong>prihvaćene ponude</strong> (Ponuda_{{ $prihvacenaVerzija }}).
+                    @else
+                        poslednje ponude (ako nema označene prihvaćene).
                     @endif
                 </p>
+                @if($scanSources !== [])
+                    <ul class="small mb-2">
+                        @foreach($scanSources as $src)
+                            <li>
+                                <span class="badge bg-light text-dark">{{ $src['label'] ?? 'izvor' }}</span>
+                                <code>{{ $src['path'] ?? '' }}</code>
+                            </li>
+                        @endforeach
+                    </ul>
+                @else
+                    <p class="small mb-2">
+                        Primarni folder: <code>{{ $folderPath ?: '—' }}</code>
+                        @if(!empty($driveStatus['verzija_br']))
+                            <span class="text-muted">(Ponuda_{{ $driveStatus['verzija_br'] }})</span>
+                        @endif
+                    </p>
+                @endif
                 @if(!empty($driveStatus['error']) && !$hasPredmerOnDrive)
                     <p class="small text-danger mb-2">{{ $driveStatus['error'] }}</p>
                 @endif
@@ -41,11 +62,16 @@
                 @if($hasPredmerOnDrive)
                     <ul class="small mb-3">
                         @foreach($driveFiles as $f)
-                            <li>{{ $f['name'] }} <span class="text-muted">(.{{ $f['extension'] }})</span></li>
+                            <li>
+                                @if(!empty($f['source_label']))
+                                    <span class="text-muted">[{{ $f['source_label'] }}]</span>
+                                @endif
+                                {{ $f['name'] }} <span class="text-muted">(.{{ $f['extension'] }})</span>
+                            </li>
                         @endforeach
                     </ul>
                 @else
-                    <p class="mb-3">Nema Excel/ZIP predmera u folderu ponude. Uploadujte fajl ispod ili preko <a href="{{ route('tender-ponuda', $project->tender) }}">Ponuda za tender</a>.</p>
+                    <p class="mb-3">Nema Excel/ZIP predmera u tenderskoj dokumentaciji niti u prihvaćenoj ponudi. Uploadujte fajl ispod, u <a href="{{ route('tender.folder', ['tender' => $project->tender, 'path' => 'Tenderi/'.$project->tender->name]) }}">tendersku dokumentaciju</a> ili preko <a href="{{ route('tender-ponuda', $project->tender) }}">Ponuda za tender</a>.</p>
                 @endif
 
                 <form method="POST" action="{{ route('dinamika.predmer-prepare.upload', $project) }}" enctype="multipart/form-data" class="border rounded p-3 bg-light">
@@ -64,7 +90,7 @@
     <form method="POST" action="{{ route('dinamika.predmer-prepare.run', $project) }}" class="mb-4">
         @csrf
         <button type="submit" class="btn btn-primary" @disabled(!$project->tender)>
-            Učitaj poslednju Ponuda_N sa Drive-a
+            Učitaj predmer (tenderska dokumentacija + prihvaćena ponuda)
         </button>
         <a href="{{ route('dinamika.manage', $project) }}" class="btn btn-outline-secondary">Nazad</a>
         @if($project->tender)
@@ -75,8 +101,24 @@
     @if(!empty($payload))
         @php $meta = $payload['meta'] ?? []; $rows = $payload['rows'] ?? []; @endphp
         <div class="card mb-3"><div class="card-body small">
-            <div>Folder: <code>{{ $meta['folder_path'] ?? '' }}</code></div>
-            <div>Verzija ponude: {{ $meta['verzija_br'] ?? '' }} | Redova: {{ count($rows) }}</div>
+            <div>Primarni izvor: <code>{{ $meta['folder_path'] ?? '' }}</code>
+                @if(!empty($meta['source_label']))
+                    <span class="badge bg-secondary">{{ $meta['source_label'] }}</span>
+                @endif
+            </div>
+            @if(!empty($meta['scan_sources']))
+                <div class="mt-1">Skenirani izvori:
+                    @foreach($meta['scan_sources'] as $src)
+                        <span class="badge bg-light text-dark me-1">{{ $src['label'] ?? '' }}</span>
+                    @endforeach
+                </div>
+            @endif
+            <div>Verzija ponude: {{ $meta['verzija_br'] ?? '' }}
+                @if(!empty($meta['prihvacena_ponuda_verzija']))
+                    | Prihvaćena: Ponuda_{{ $meta['prihvacena_ponuda_verzija'] }}
+                @endif
+                | Redova: {{ count($rows) }}
+            </div>
             @if(!empty($meta['kolicina_stats']))
             <div class="mt-1">
                 @foreach($meta['kolicina_stats'] as $l => $c)

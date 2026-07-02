@@ -26,28 +26,34 @@ class PredmerPrepareForAiService
         if (!$tender) {
             throw new \RuntimeException('Projekat nema tender.');
         }
+        $sources = $this->pathResolver->resolveSources($tender);
         $resolved = $this->pathResolver->resolve($tender);
-        $files = $this->fileCollector->collect($resolved['folder_path']);
+        $files = $this->fileCollector->collectFromSources($sources['scan_paths']);
         if (empty($files)) {
-            throw new \RuntimeException('Nema Excel/ZIP u: ' . $resolved['folder_path']);
+            $paths = implode(', ', array_map(fn ($s) => $s['path'], $sources['scan_paths']));
+            throw new \RuntimeException('Nema Excel/ZIP predmera u: '.$paths);
         }
 
         $rawRows = [];
         $temps = [];
         try {
             foreach ($files as $file) {
+                $fileLabel = $file['name'];
+                if (! empty($file['source_label'])) {
+                    $fileLabel = '['.$file['source_label'].'] '.$fileLabel;
+                }
                 if ($file['extension'] === 'zip') {
                     $z = $this->storage->downloadToTempFile($file['path']);
                     $temps[] = $z;
                     foreach ($this->zipExtractor->extractExcelFiles($z) as $inner) {
                         $temps[] = $inner;
-                        $this->readInto($inner, $file['name'] . '::' . basename($inner), $rawRows);
+                        $this->readInto($inner, $fileLabel.'::'.basename($inner), $rawRows);
                     }
                     continue;
                 }
                 $local = $this->storage->downloadToTempFile($file['path']);
                 $temps[] = $local;
-                $this->readInto($local, $file['name'], $rawRows);
+                $this->readInto($local, $fileLabel, $rawRows);
             }
         } finally {
             foreach ($temps as $t) {
@@ -82,6 +88,12 @@ class PredmerPrepareForAiService
                 'project_id' => $project->id,
                 'tender_id' => $tender->id,
                 'files_scanned' => count($files),
+                'scan_sources' => array_map(fn ($s) => [
+                    'label' => $s['label'],
+                    'path' => $s['path'],
+                    'prihvacena' => $s['prihvacena'] ?? false,
+                ], $sources['scan_paths']),
+                'prihvacena_ponuda_verzija' => $sources['prihvacena_ponuda']?->verzija_br,
                 'row_count_sorted' => count($rows),
                 'kolicina_stats' => $stats,
                 'prepared_at' => now()->toIso8601String(),

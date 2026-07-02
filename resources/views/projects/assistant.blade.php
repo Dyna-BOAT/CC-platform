@@ -115,8 +115,8 @@
                     <div class="d-flex flex-wrap gap-2 mb-2">
                         @foreach([
                             'Šta je ugovoreno sa kooperantima?',
+                            'Šta je ostalo ne ugovoreno?',
                             'Ko je izvođač na dinamici za bušenje sipova?',
-                            'Koliko je ugovoreno u EUR i RSD?',
                             'Koji rokovi ističu ove nedelje?',
                         ] as $suggestion)
                             <button type="button" class="btn btn-sm btn-outline-secondary assistant-suggestion">{{ $suggestion }}</button>

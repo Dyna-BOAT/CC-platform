@@ -6,6 +6,8 @@ use App\Http\Adapter\TenderStorage;
 use App\Models\Project;
 use App\Services\Predmer\PredmerExcelReader;
 use App\Services\Predmer\PredmerRowNormalizer;
+use App\Services\Predmer\TenderLatestPonudaPathResolver;
+use App\Services\Predmer\TenderPredmerFileCollector;
 use App\Support\PredmerPositionKey;
 use Illuminate\Http\UploadedFile;
 use ZipArchive;
@@ -16,6 +18,8 @@ class TenderPredmerExcelLoader
         private readonly TenderStorage $storage,
         private readonly PredmerExcelReader $excelReader,
         private readonly PredmerRowNormalizer $rowNormalizer,
+        private readonly TenderLatestPonudaPathResolver $pathResolver,
+        private readonly TenderPredmerFileCollector $fileCollector,
     ) {}
 
     /**
@@ -28,26 +32,31 @@ class TenderPredmerExcelLoader
             throw new \RuntimeException('Projekat nema tender.');
         }
 
-        $base = 'Tenderi/' . $tender->name . '/Tenderske Ponude';
-        $resolved = $this->resolveLatestPonudaFolder($base);
-        $files = $this->collectExcelFiles($resolved['folder_path']);
+        $sources = $this->pathResolver->resolveSources($tender);
+        $resolved = $this->pathResolver->resolve($tender);
+        $files = $this->fileCollector->collectFromSources($sources['scan_paths']);
         if ($files === []) {
-            throw new \RuntimeException('Nema Excel/ZIP predmera u: ' . $resolved['folder_path']);
+            $paths = implode(', ', array_map(fn ($s) => $s['path'], $sources['scan_paths']));
+            throw new \RuntimeException('Nema Excel/ZIP predmera u: '.$paths);
         }
 
         $rows = [];
         $temps = [];
         try {
             foreach ($files as $file) {
+                $fileLabel = $file['name'];
+                if (! empty($file['source_label'])) {
+                    $fileLabel = '['.$file['source_label'].'] '.$fileLabel;
+                }
                 if ($file['extension'] === 'zip') {
                     $zipPath = $this->storage->downloadToTempFile($file['path']);
                     $temps[] = $zipPath;
-                    $rows = array_merge($rows, $this->parseZipFile($zipPath, $file['name']));
+                    $rows = array_merge($rows, $this->parseZipFile($zipPath, $fileLabel));
                     continue;
                 }
                 $local = $this->storage->downloadToTempFile($file['path']);
                 $temps[] = $local;
-                $rows = array_merge($rows, $this->parseExcelPath($local, $file['name']));
+                $rows = array_merge($rows, $this->parseExcelPath($local, $fileLabel));
             }
         } finally {
             foreach ($temps as $t) {
@@ -66,6 +75,11 @@ class TenderPredmerExcelLoader
                 'files_scanned' => count($files),
                 'row_count' => count($rows),
                 'source' => 'drive',
+                'scan_sources' => array_map(fn ($s) => [
+                    'label' => $s['label'],
+                    'path' => $s['path'],
+                ], $sources['scan_paths']),
+                'prihvacena_ponuda_verzija' => $sources['prihvacena_ponuda']?->verzija_br,
             ]),
             'rows' => $rows,
         ];
@@ -214,64 +228,5 @@ class TenderPredmerExcelLoader
             'row_type' => 'stavka',
             '_source_file' => $norm['source_file'] ?? $sourceLabel,
         ];
-    }
-
-    private function resolveLatestPonudaFolder(string $basePath): array
-    {
-        $disk = $this->storage->getDiskForTenders();
-        $basePath = trim($basePath, '/');
-        if (!$disk->directoryExists($basePath)) {
-            throw new \RuntimeException('Folder ponuda ne postoji: ' . $basePath);
-        }
-
-        $max = 0;
-        $chosen = null;
-        foreach ($disk->listContents($basePath, false) as $item) {
-            if (($item['type'] ?? '') !== 'dir') {
-                continue;
-            }
-            $name = $item['basename'] ?? basename($item['path'] ?? '');
-            if (preg_match('/^Ponuda_(\d+)$/i', $name, $m)) {
-                $n = (int) $m[1];
-                if ($n >= $max) {
-                    $max = $n;
-                    $chosen = $name;
-                }
-            }
-        }
-
-        if ($chosen === null) {
-            throw new \RuntimeException('Nema foldera Ponuda_N u: ' . $basePath);
-        }
-
-        return [
-            'folder_path' => $basePath . '/' . $chosen,
-            'verzija_br' => $max,
-        ];
-    }
-
-    /** @return list<array{path: string, name: string, extension: string}> */
-    private function collectExcelFiles(string $folderPath): array
-    {
-        $disk = $this->storage->getDiskForTenders();
-        $folderPath = trim($folderPath, '/');
-        $out = [];
-        foreach ($disk->listContents($folderPath, true) as $item) {
-            if (($item['type'] ?? '') !== 'file') {
-                continue;
-            }
-            $path = $item['path'] ?? '';
-            $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
-            if (!in_array($ext, ['xlsx', 'xls', 'csv', 'zip'], true)) {
-                continue;
-            }
-            $out[] = [
-                'path' => $path,
-                'name' => $item['basename'] ?? basename($path),
-                'extension' => $ext,
-            ];
-        }
-
-        return $out;
     }
 }

@@ -23,10 +23,16 @@ class PredmerDriveUploadService
     public function driveStatus(Tender $tender): array
     {
         try {
+            $sources = $this->pathResolver->resolveSources($tender);
             $resolved = $this->pathResolver->resolve($tender);
-            $files = $this->fileCollector->collect($resolved['folder_path']);
+            $files = $this->fileCollector->collectFromSources($sources['scan_paths']);
 
-            return array_merge($resolved, ['files' => $files, 'error' => null]);
+            return array_merge($resolved, [
+                'files' => $files,
+                'scan_sources' => $sources['scan_paths'],
+                'prihvacena_ponuda_verzija' => $sources['prihvacena_ponuda']?->verzija_br,
+                'error' => null,
+            ]);
         } catch (\Throwable $e) {
             $verzija = $this->guessNextVerzija($tender);
 
@@ -34,7 +40,11 @@ class PredmerDriveUploadService
                 'folder_path' => $this->folderPath($tender, $verzija),
                 'verzija_br' => $verzija,
                 'ponuda_id' => TenderPonuda::where('tender_id', $tender->id)->where('verzija_br', $verzija)->value('id'),
+                'source_label' => 'poslednja_ponuda',
+                'prihvacena' => false,
                 'files' => [],
+                'scan_sources' => [],
+                'prihvacena_ponuda_verzija' => null,
                 'error' => $e->getMessage(),
             ];
         }
