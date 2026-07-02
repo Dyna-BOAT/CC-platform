@@ -32,6 +32,18 @@
 
     <!-- Project Sections -->
     <div class="row g-3">
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100 border-primary">
+                <div class="card-body">
+                    <h5 class="card-title">Asistent rokova</h5>
+                    <p class="card-text text-muted">Pregled rokova i chat pomoćnik po projektu (dinamika, plan, ugovor)</p>
+                    <a href="{{ route('projects.assistant', $project) }}" class="btn btn-outline-primary btn-sm w-100">
+                        Otvori asistenta
+                    </a>
+                </div>
+            </div>
+        </div>
+
         <!-- Lična karta -->
         <div class="col-md-6 col-lg-4">
             <div class="card h-100">

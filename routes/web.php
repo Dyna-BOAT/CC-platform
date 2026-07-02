@@ -50,6 +50,7 @@ use App\Http\Controllers\ProjectDocumentationReportController;
 use App\Http\Controllers\ProjectPonudeIzvestajController;
 use App\Http\Controllers\ProjectWeeklyReportController;
 use App\Http\Controllers\PredmerAiPrepareController;
+use App\Http\Controllers\ProjectDeadlineAssistantController;
 use App\Http\NabavkeController as HttpNabavkeController;
 
 // Route::resource('projects', ProjectController::class);
@@ -473,6 +474,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/projects', [\App\Http\Controllers\ProjectController::class, 'store'])->name('projects.store');
 
     Route::get('/projects/{project}/overview', [ProjectController::class, 'overview'])->name('projects.overview');
+    Route::get('/projects/{project}/assistant', [ProjectDeadlineAssistantController::class, 'show'])->name('projects.assistant');
+    Route::post('/projects/{project}/assistant/chat', [ProjectDeadlineAssistantController::class, 'chat'])->name('projects.assistant.chat');
     Route::get('/projects/{project}/licna-karta', [ProjectController::class, 'licnaKarta'])
         ->name('projects.licna-karta')
         ->middleware('role:admin|superadmin|Direktor|Izvršni direktor|Izvrsni direktor');
