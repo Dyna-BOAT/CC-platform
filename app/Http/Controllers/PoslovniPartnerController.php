@@ -193,15 +193,15 @@ class PoslovniPartnerController extends Controller
     {
         $this->assertCanManagePartners();
 
-        // Normalizuj PIB: trim i prazno -> null (da unique pravilo preskoci prazne).
+        // Normalizuj PIB.
         $pibInput = trim((string) $request->input('pib', ''));
-        $request->merge(['pib' => $pibInput === '' ? null : $pibInput]);
+        $request->merge(['pib' => $pibInput]);
 
         $request->validate([
             'naziv' => 'required|string|max:255|unique:poslovni_partners,naziv',
             'email' => 'nullable|email|max:255',
             'website' => 'nullable|string|max:255',
-            'pib' => 'nullable|string|max:255|unique:poslovni_partners,pib',
+            'pib' => 'required|string|max:255|unique:poslovni_partners,pib',
             'identifikacioni_broj' => 'nullable|string|max:255',
             'mesto' => 'nullable|string|max:255',
             'drzava' => 'nullable|string|max:255',
@@ -222,6 +222,7 @@ class PoslovniPartnerController extends Controller
             'kategorije_radova.*.podpozicija_id' => 'nullable|exists:podpozicija_radovas,id',
         ], [
             'pib.unique' => 'Poslovni partner sa unetim PIB-om već postoji u sistemu.',
+            'pib.required' => 'PIB je obavezno polje.',
             'naziv.unique' => 'Poslovni partner sa unetim nazivom već postoji u sistemu.',
         ]);
 
@@ -275,15 +276,15 @@ class PoslovniPartnerController extends Controller
     {
         $this->assertCanManagePartners();
 
-        // Normalizuj PIB: trim i prazno -> null (da unique pravilo preskoci prazne).
+        // Normalizuj PIB.
         $pibInput = trim((string) $request->input('pib', ''));
-        $request->merge(['pib' => $pibInput === '' ? null : $pibInput]);
+        $request->merge(['pib' => $pibInput]);
 
         $request->validate([
             'naziv' => 'required|string|max:255|unique:poslovni_partners,naziv,' . $partner->id,
             'email' => 'nullable|email|max:255',
             'website' => 'nullable|string|max:255',
-            'pib' => 'nullable|string|max:255|unique:poslovni_partners,pib,' . $partner->id,
+            'pib' => 'required|string|max:255|unique:poslovni_partners,pib,' . $partner->id,
             'identifikacioni_broj' => 'nullable|string|max:255',
             'mesto' => 'nullable|string|max:255',
             'drzava' => 'nullable|string|max:255',
@@ -304,6 +305,7 @@ class PoslovniPartnerController extends Controller
             'kategorije_radova.*.podpozicija_id' => 'nullable|exists:podpozicija_radovas,id',
         ], [
             'pib.unique' => 'Poslovni partner sa unetim PIB-om već postoji u sistemu.',
+            'pib.required' => 'PIB je obavezno polje.',
             'naziv.unique' => 'Poslovni partner sa unetim nazivom već postoji u sistemu.',
         ]);
 

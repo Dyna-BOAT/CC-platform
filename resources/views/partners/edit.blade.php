@@ -34,7 +34,7 @@
         </div>
         <div class="form-group">
             <label for="pib">PIB</label>
-            <input type="text" class="form-control @error('pib') is-invalid @enderror" id="pib" name="pib" value="{{ old('pib', $partner->pib) }}">
+            <input type="text" class="form-control @error('pib') is-invalid @enderror" id="pib" name="pib" value="{{ old('pib', $partner->pib) }}" required>
             @error('pib') <div class="invalid-feedback">{{ $message }}</div> @enderror
         </div>
         <div class="form-group">
