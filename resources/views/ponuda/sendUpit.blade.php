@@ -21,17 +21,34 @@
     @if(!empty($globalUpit))
         <div class="card mb-4 border-primary shadow-sm">
             <div class="card-body py-3">
-                <label for="globalProjectSelect" class="form-label fw-semibold mb-2">Aktivan projekat</label>
+                <label for="globalProjectSelect" class="form-label fw-semibold mb-2">Projekat</label>
+                <input type="text" id="globalProjectSearch" class="form-control mb-2" placeholder="Pretraga projekta po nazivu...">
                 <select id="globalProjectSelect" class="form-select">
                     <option value="">— Izaberite projekat —</option>
                     @foreach($projects as $p)
-                        <option value="{{ $p->id }}" @selected(!empty($project) && $project->id === $p->id)>{{ $p->name }}</option>
+                        <option
+                            value="{{ $p->id }}"
+                            data-status="{{ $p->status }}"
+                            data-has-tender="{{ $p->tender_id ? '1' : '0' }}"
+                            @selected(!empty($project) && $project->id === $p->id)
+                        >{{ $p->name }}{{ $p->status === 'neaktivan' ? ' [neaktivan]' : '' }}{{ !$p->tender_id ? ' [bez tendera]' : '' }}</option>
                     @endforeach
                 </select>
-                <div class="form-text">Izbor projekta učitava formu, tendersku dokumentaciju i podatke tendera za taj projekat.</div>
+                <div class="form-text">Prikazuju se i aktivni i neaktivni projekti. Forma se može otvoriti samo za projekat koji ima povezan tender.</div>
+                <div class="alert alert-info mt-3 mb-0 small">
+                    Ako projekat nije na listi, unesite njegov naziv ispod i dodajte ga na listu neaktivnih projekata. Tender možete povezati naknadno.
+                </div>
+                <form method="POST" action="{{ route('upit-ponuda.global.project.store') }}" class="mt-3">
+                    @csrf
+                    <label for="inactiveProjectName" class="form-label fw-semibold mb-1">Novi neaktivni projekat</label>
+                    <div class="input-group">
+                        <input type="text" id="inactiveProjectName" name="name" class="form-control" placeholder="Unesite naziv projekta koji nije na listi..." required>
+                        <button type="submit" class="btn btn-outline-primary">Dodaj na listu neaktivnih</button>
+                    </div>
+                </form>
                 @if($projects->isEmpty())
                     <div class="alert alert-warning mt-3 mb-0 small">
-                        Trenutno nema aktivnih projekata sa povezanim tenderom za slanje upita.
+                        Trenutno nema projekata na listi.
                     </div>
                 @endif
             </div>
@@ -494,6 +511,7 @@ document.addEventListener('DOMContentLoaded', window.initUpitFormPage);
 (function () {
     const formUrlBase = @json(url('/posalji-upit-ponudu/forma'));
     const placeholderHtml = @json('<div class="alert alert-info mb-0">Izaberite projekat iz liste da biste otvorili formu za slanje upita za ponudu.</div>');
+    const noTenderHtml = @json('<div class="alert alert-warning mb-0">Izabrani projekat je na listi, ali još nema povezan tender. Povežite tender da biste otvorili formu za slanje upita.</div>');
 
     function updateGlobalTitle(projectId) {
         const title = document.getElementById('globalUpitTitle');
@@ -525,6 +543,16 @@ document.addEventListener('DOMContentLoaded', window.initUpitFormPage);
 
         if (!projectId) {
             section.innerHTML = placeholderHtml;
+            if (window.emailEditor) {
+                try { await window.emailEditor.destroy(); } catch (e) {}
+                window.emailEditor = null;
+            }
+            return;
+        }
+
+        const selectedOption = document.querySelector('#globalProjectSelect option[value="' + projectId + '"]');
+        if (selectedOption && selectedOption.dataset.hasTender !== '1') {
+            section.innerHTML = noTenderHtml;
             if (window.emailEditor) {
                 try { await window.emailEditor.destroy(); } catch (e) {}
                 window.emailEditor = null;
@@ -564,6 +592,20 @@ document.addEventListener('DOMContentLoaded', window.initUpitFormPage);
 
     document.getElementById('globalProjectSelect')?.addEventListener('change', function () {
         loadGlobalUpitForm(this.value);
+    });
+
+    document.getElementById('globalProjectSearch')?.addEventListener('input', function () {
+        const q = this.value.trim().toLowerCase();
+        const select = document.getElementById('globalProjectSelect');
+        if (!select) return;
+
+        Array.from(select.options).forEach((opt, idx) => {
+            if (idx === 0) {
+                opt.hidden = false;
+                return;
+            }
+            opt.hidden = q !== '' && !opt.textContent.toLowerCase().includes(q);
+        });
     });
 })();
 </script>

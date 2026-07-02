@@ -330,7 +330,7 @@ class ListaPonudaController extends Controller
     {
         UpitPonudaAccess::authorizeGlobal($request->user());
 
-        $projects = $this->activeProjectsForUpit();
+        $projects = $this->projectsForGlobalUpit();
         $project = null;
 
         if ($request->filled('project')) {
@@ -338,7 +338,7 @@ class ListaPonudaController extends Controller
             if (! $project) {
                 return redirect()
                     ->route('upit-ponuda.global')
-                    ->with('error', 'Izabrani projekat nije aktivan ili nema povezan tender za slanje upita.');
+                    ->with('error', 'Izabrani projekat nije na listi projekata.');
             }
         }
 
@@ -348,7 +348,7 @@ class ListaPonudaController extends Controller
             'project' => $project,
         ];
 
-        if ($project) {
+        if ($project && $project->tender_id) {
             $viewData = array_merge($this->sendUpitViewData((int) $project->tender_id), $viewData);
         } else {
             $viewData['tender'] = null;
@@ -370,7 +370,7 @@ class ListaPonudaController extends Controller
     {
         UpitPonudaAccess::authorizeGlobal($request->user());
 
-        $activeIds = $this->activeProjectsForUpit()->pluck('id')->map(fn ($id) => (int) $id);
+        $activeIds = $this->projectsForGlobalUpit()->pluck('id')->map(fn ($id) => (int) $id);
         if (! $activeIds->contains((int) $project->id) || ! $project->tender_id) {
             abort(404, 'Projekat nije dostupan za slanje upita.');
         }
@@ -379,6 +379,36 @@ class ListaPonudaController extends Controller
             $this->sendUpitViewData((int) $project->tender_id),
             ['project' => $project]
         ));
+    }
+
+    /**
+     * Brz unos projekta na listu neaktivnih sa globalne forme.
+     */
+    public function storeInactiveProjectFromGlobalUpit(Request $request)
+    {
+        UpitPonudaAccess::authorizeGlobal($request->user());
+
+        $data = $request->validate([
+            'name' => 'required|string|max:255',
+        ]);
+
+        $name = trim((string) $data['name']);
+
+        if (Project::query()->where('name', $name)->exists()) {
+            return redirect()
+                ->route('upit-ponuda.global')
+                ->with('warning', 'Projekat sa tim nazivom već postoji na listi projekata.');
+        }
+
+        Project::query()->create([
+        $project = Project::query()->create([
+            'name' => $name,
+            'status' => 'neaktivan',
+        ]);
+
+        return redirect()
+            ->route('upit-ponuda.global', ['project' => $project->id])
+            ->with('success', 'Projekat je dodat na listu neaktivnih. Po potrebi mu naknadno povežite tender.');
     }
 
     /**
@@ -534,13 +564,13 @@ class ListaPonudaController extends Controller
     /**
      * @return \Illuminate\Support\Collection<int, Project>
      */
-    private function activeProjectsForUpit()
+    private function projectsForGlobalUpit()
     {
         return Project::query()
-            ->where('status', 'aktivan')
-            ->whereNotNull('tender_id')
+            ->whereIn('status', ['aktivan', 'neaktivan'])
+            ->orderByRaw("CASE WHEN status = 'aktivan' THEN 0 ELSE 1 END")
             ->orderBy('name')
-            ->get(['id', 'name', 'tender_id']);
+            ->get(['id', 'name', 'tender_id', 'status']);
     }
 
     /**
