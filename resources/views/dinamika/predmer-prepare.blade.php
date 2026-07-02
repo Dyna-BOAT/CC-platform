@@ -87,10 +87,64 @@
         </div>
     @endif
 
-    <form method="POST" action="{{ route('dinamika.predmer-prepare.run', $project) }}" class="mb-4">
+    @if($project->tender)
+        @php
+            $sheetEntries = $sheetCatalog['entries'] ?? [];
+            $groupedSheets = $sheetCatalog['grouped_by_sheet'] ?? [];
+        @endphp
+        <div class="card mb-4 border-primary">
+            <div class="card-header bg-primary bg-opacity-10">
+                <strong>Izbor grupa radova (Excel sheet-ovi)</strong>
+            </div>
+            <div class="card-body">
+                <p class="small text-muted mb-3">
+                    U predmeru je svaka grupa radova najčešće na posebnom sheet-u. Označite koje grupe želite da učitate.
+                    Ako ništa ne označite, učitavaju se svi sheet-ovi.
+                </p>
+                @if($sheetEntries === [])
+                    <p class="small text-warning mb-0">Nema pronađenih sheet-ova u fajlovima na Drive-u. Proverite putanju ili osvežite stranicu posle uploada.</p>
+                @else
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" id="predmer-sheets-all">Označi sve</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" id="predmer-sheets-none">Poništi sve</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" id="predmer-sheets-default">Samo grupe (bez Sheet1/rekapitulacije)</button>
+                    </div>
+                    <div class="row g-2" style="max-height: 320px; overflow-y: auto;">
+                        @foreach($groupedSheets as $sheetName => $items)
+                            <div class="col-md-6">
+                                <div class="border rounded p-2 h-100 bg-light">
+                                    <div class="fw-semibold small mb-1">{{ $sheetName }}</div>
+                                    @foreach($items as $entry)
+                                        <label class="d-block small mb-1">
+                                            <input type="checkbox"
+                                                   class="predmer-sheet-checkbox"
+                                                   name="sheets[]"
+                                                   value="{{ $entry['key'] }}"
+                                                   data-default="{{ $entry['default_selected'] ? '1' : '0' }}"
+                                                   form="predmer-run-form"
+                                                   @checked($entry['default_selected'])>
+                                            @if(!empty($entry['source_label']))
+                                                <span class="text-muted">[{{ $entry['source_label'] }}]</span>
+                                            @endif
+                                            {{ $entry['file_name'] }}
+                                            @if(!empty($entry['grupa_radova_naziv']))
+                                                <span class="badge bg-success-subtle text-success border">GR: {{ $entry['grupa_radova_naziv'] }}</span>
+                                            @endif
+                                        </label>
+                                    @endforeach
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
+            </div>
+        </div>
+    @endif
+
+    <form method="POST" action="{{ route('dinamika.predmer-prepare.run', $project) }}" class="mb-4" id="predmer-run-form">
         @csrf
         <button type="submit" class="btn btn-primary" @disabled(!$project->tender)>
-            Učitaj predmer (tenderska dokumentacija + prihvaćena ponuda)
+            Učitaj izabrane grupe predmera
         </button>
         <a href="{{ route('dinamika.manage', $project) }}" class="btn btn-outline-secondary">Nazad</a>
         @if($project->tender)
@@ -113,6 +167,13 @@
                     @endforeach
                 </div>
             @endif
+            @if(!empty($meta['loaded_sheets']))
+                <div class="mt-1">Učitani sheet-ovi:
+                    @foreach($meta['loaded_sheets'] as $sheetName => $rowCount)
+                        <span class="badge bg-info text-dark me-1">{{ $sheetName }} ({{ $rowCount }})</span>
+                    @endforeach
+                </div>
+            @endif
             <div>Verzija ponude: {{ $meta['verzija_br'] ?? '' }}
                 @if(!empty($meta['prihvacena_ponuda_verzija']))
                     | Prihvaćena: Ponuda_{{ $meta['prihvacena_ponuda_verzija'] }}
@@ -131,7 +192,7 @@
             <table class="table table-sm table-striped">
                 <thead>
                     <tr>
-                        <th>#</th><th>R.br. poz.</th><th>Šifra</th><th>Opis</th><th>JM</th>
+                        <th>#</th><th>Grupa</th><th>R.br. poz.</th><th>Šifra</th><th>Opis</th><th>JM</th>
                         <th>Kol.pred</th><th>Kol.final</th><th>Status</th>
                         <th>Početak</th><th>Kraj</th><th>pocetak_ir</th><th>kraj_ir</th>
                     </tr>
@@ -140,6 +201,7 @@
                 @foreach($rows as $row)
                     <tr @class(['table-warning' => ($row['kolicina_status'] ?? '') === 'needs_ai'])>
                         <td>{{ $row['sort_index'] ?? '' }}</td>
+                        <td>{{ \Illuminate\Support\Str::limit($row['grupa_radova'] ?? $row['source_sheet'] ?? '', 24) }}</td>
                         <td>{{ $row['redni_broj_pozicije'] ?? $row['pozicija_predmera'] ?? '' }}</td>
                         <td>{{ $row['sifra'] ?? '' }}</td>
                         <td>{{ \Illuminate\Support\Str::limit($row['opis_aktivnosti'] ?? '', 60) }}</td>
@@ -158,4 +220,20 @@
         </div>
     @endif
 </div>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const boxes = document.querySelectorAll('.predmer-sheet-checkbox');
+    if (!boxes.length) return;
+
+    document.getElementById('predmer-sheets-all')?.addEventListener('click', function () {
+        boxes.forEach(b => { b.checked = true; });
+    });
+    document.getElementById('predmer-sheets-none')?.addEventListener('click', function () {
+        boxes.forEach(b => { b.checked = false; });
+    });
+    document.getElementById('predmer-sheets-default')?.addEventListener('click', function () {
+        boxes.forEach(b => { b.checked = b.dataset.default === '1'; });
+    });
+});
+</script>
 @endsection

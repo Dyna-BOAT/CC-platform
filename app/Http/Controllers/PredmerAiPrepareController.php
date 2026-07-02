@@ -9,15 +9,18 @@ use Illuminate\Http\Request;
 
 class PredmerAiPrepareController extends Controller
 {
-    public function show(Project $project, PredmerDriveUploadService $driveUpload)
+    public function show(Project $project, PredmerDriveUploadService $driveUpload, PredmerPrepareForAiService $service)
     {
         abort_unless(auth()->user()?->hasAnyRole(['admin', 'superadmin']), 403);
         $project->load('tender');
         $driveStatus = $project->tender
             ? $driveUpload->driveStatus($project->tender)
             : null;
+        $sheetCatalog = $project->tender
+            ? $service->discoverSheets($project)
+            : ['entries' => [], 'grouped_by_sheet' => []];
 
-        return view('dinamika.predmer-prepare', compact('project', 'driveStatus'));
+        return view('dinamika.predmer-prepare', compact('project', 'driveStatus', 'sheetCatalog'));
     }
 
     public function upload(Request $request, Project $project, PredmerDriveUploadService $driveUpload)
@@ -52,9 +55,22 @@ class PredmerAiPrepareController extends Controller
         abort_unless(auth()->user()?->hasAnyRole(['admin', 'superadmin']), 403);
         $project->load('tender');
         $driveStatus = $project->tender ? $driveUpload->driveStatus($project->tender) : null;
+        $sheetCatalog = $project->tender
+            ? $service->discoverSheets($project)
+            : ['entries' => [], 'grouped_by_sheet' => []];
+
+        $validated = $request->validate([
+            'sheets' => 'nullable|array',
+            'sheets.*' => 'string|max:500',
+        ]);
+        $selectedSheets = array_values(array_filter($validated['sheets'] ?? []));
 
         try {
-            $payload = $service->prepare($project, $request->boolean('run_ai', true));
+            $payload = $service->prepare(
+                $project,
+                $request->boolean('run_ai', true),
+                $selectedSheets !== [] ? $selectedSheets : null
+            );
         } catch (\Throwable $e) {
             return redirect()
                 ->route('dinamika.predmer-prepare', $project)
@@ -63,6 +79,7 @@ class PredmerAiPrepareController extends Controller
         if ($request->wantsJson()) {
             return response()->json($payload);
         }
-        return view('dinamika.predmer-prepare', compact('project', 'payload', 'driveStatus'));
+
+        return view('dinamika.predmer-prepare', compact('project', 'payload', 'driveStatus', 'sheetCatalog'));
     }
 }

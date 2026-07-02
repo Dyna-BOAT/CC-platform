@@ -57,6 +57,7 @@ class PredmerRowNormalizer
             'pozicija_predmera' => $redniBrojPozicije,
             'sifra' => $sifra,
             'opis_aktivnosti' => $opis,
+            'grupa_radova' => $meta['grupa_radova'] ?? $meta['source_sheet'] ?? null,
             'jedinica_mere' => $jm !== '' ? $jm : null,
             'kolicina' => $kolicina,
             'kolicina_predmer' => $kolicina,

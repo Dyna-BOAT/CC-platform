@@ -7,7 +7,11 @@ use PhpOffice\PhpSpreadsheet\IOFactory;
 
 class PredmerExcelReader
 {
-    public function readFile(string $path): array
+    /**
+     * @param  list<string>|null  $onlySheets  null = svi sheet-ovi
+     * @return list<array{sheet: string, row_number: int, cells: array<string, mixed>}>
+     */
+    public function readFile(string $path, ?array $onlySheets = null): array
     {
         if (str_ends_with(strtolower($path), '.csv')) {
             return $this->readCsv($path);
@@ -15,6 +19,10 @@ class PredmerExcelReader
         $out = [];
         $ss = IOFactory::load($path);
         foreach ($ss->getAllSheets() as $sheet) {
+            $title = (string) $sheet->getTitle();
+            if ($onlySheets !== null && ! $this->sheetMatches($title, $onlySheets)) {
+                continue;
+            }
             $rows = $sheet->toArray(null, true, true, false);
             $hi = $this->headerIndex($rows);
             if ($hi === null) {
@@ -35,6 +43,39 @@ class PredmerExcelReader
         }
 
         return $out;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function listSheetNames(string $path): array
+    {
+        if (str_ends_with(strtolower($path), '.csv')) {
+            return ['CSV'];
+        }
+
+        try {
+            $ss = IOFactory::load($path);
+
+            return array_map(fn ($sheet) => (string) $sheet->getTitle(), $ss->getAllSheets());
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
+    /**
+     * @param  list<string>  $onlySheets
+     */
+    private function sheetMatches(string $title, array $onlySheets): bool
+    {
+        $normalized = mb_strtolower(trim($title));
+        foreach ($onlySheets as $sheet) {
+            if (mb_strtolower(trim((string) $sheet)) === $normalized) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function readCsv(string $path): array

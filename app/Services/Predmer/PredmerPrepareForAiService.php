@@ -3,8 +3,10 @@
 namespace App\Services\Predmer;
 
 use App\Http\Adapter\TenderStorage;
+use App\Models\Kategorije\GrupaRadova;
 use App\Models\Project;
 use App\Services\Predmer\Contracts\PredmerAiEnrichmentAgent;
+use Illuminate\Support\Collection;
 
 class PredmerPrepareForAiService
 {
@@ -20,15 +22,72 @@ class PredmerPrepareForAiService
         private readonly PredmerAiEnrichmentAgent $aiAgent,
     ) {}
 
-    public function prepare(Project $project, bool $runAi = true): array
+    /**
+     * @return array{entries: list<array<string, mixed>>, grouped_by_sheet: array<string, list<array<string, mixed>>>}
+     */
+    public function discoverSheets(Project $project): array
     {
         $tender = $project->tender;
-        if (!$tender) {
+        if (! $tender) {
+            return ['entries' => [], 'grouped_by_sheet' => []];
+        }
+
+        $files = $this->collectPredmerFiles($tender);
+        $grupe = GrupaRadova::query()->orderBy('naziv')->get(['id', 'sifra', 'naziv']);
+        $entries = [];
+        $temps = [];
+
+        try {
+            foreach ($files as $file) {
+                if ($file['extension'] === 'zip') {
+                    $z = $this->storage->downloadToTempFile($file['path']);
+                    $temps[] = $z;
+                    foreach ($this->zipExtractor->extractExcelFiles($z) as $inner) {
+                        $temps[] = $inner;
+                        $innerName = basename($inner);
+                        foreach ($this->excelReader->listSheetNames($inner) as $sheet) {
+                            $entries[] = $this->sheetEntry($file, $innerName, $sheet, $grupe);
+                        }
+                    }
+                    continue;
+                }
+
+                $local = $this->storage->downloadToTempFile($file['path']);
+                $temps[] = $local;
+                foreach ($this->excelReader->listSheetNames($local) as $sheet) {
+                    $entries[] = $this->sheetEntry($file, $file['name'], $sheet, $grupe);
+                }
+            }
+        } finally {
+            foreach ($temps as $t) {
+                @is_file($t) && @unlink($t);
+            }
+        }
+
+        $grouped = [];
+        foreach ($entries as $entry) {
+            $grouped[$entry['sheet']][] = $entry;
+        }
+        ksort($grouped, SORT_NATURAL | SORT_FLAG_CASE);
+
+        return [
+            'entries' => $entries,
+            'grouped_by_sheet' => $grouped,
+        ];
+    }
+
+    /**
+     * @param  list<string>|null  $selectedSheetKeys  npr. ["path/to/file.xlsx::KLIMATIZACIJA"]
+     */
+    public function prepare(Project $project, bool $runAi = true, ?array $selectedSheetKeys = null): array
+    {
+        $tender = $project->tender;
+        if (! $tender) {
             throw new \RuntimeException('Projekat nema tender.');
         }
         $sources = $this->pathResolver->resolveSources($tender);
         $resolved = $this->pathResolver->resolve($tender);
-        $files = $this->fileCollector->collectFromSources($sources['scan_paths']);
+        $files = $this->collectPredmerFiles($tender);
         if (empty($files)) {
             $paths = implode(', ', array_map(fn ($s) => $s['path'], $sources['scan_paths']));
             throw new \RuntimeException('Nema Excel/ZIP predmera u: '.$paths);
@@ -36,8 +95,14 @@ class PredmerPrepareForAiService
 
         $rawRows = [];
         $temps = [];
+        $loadedSheets = [];
         try {
             foreach ($files as $file) {
+                $sheetFilter = $this->sheetFilterForFile($file['path'], $selectedSheetKeys);
+                if ($sheetFilter === []) {
+                    continue;
+                }
+
                 $fileLabel = $file['name'];
                 if (! empty($file['source_label'])) {
                     $fileLabel = '['.$file['source_label'].'] '.$fileLabel;
@@ -47,13 +112,14 @@ class PredmerPrepareForAiService
                     $temps[] = $z;
                     foreach ($this->zipExtractor->extractExcelFiles($z) as $inner) {
                         $temps[] = $inner;
-                        $this->readInto($inner, $fileLabel.'::'.basename($inner), $rawRows);
+                        $innerLabel = $fileLabel.'::'.basename($inner);
+                        $this->readInto($inner, $innerLabel, $rawRows, $sheetFilter, $loadedSheets);
                     }
                     continue;
                 }
                 $local = $this->storage->downloadToTempFile($file['path']);
                 $temps[] = $local;
-                $this->readInto($local, $fileLabel, $rawRows);
+                $this->readInto($local, $fileLabel, $rawRows, $sheetFilter, $loadedSheets);
             }
         } finally {
             foreach ($temps as $t) {
@@ -67,13 +133,14 @@ class PredmerPrepareForAiService
                 'source_file' => $item['source_file'],
                 'source_sheet' => $item['sheet'],
                 'source_row' => $item['row_number'],
+                'grupa_radova' => $item['sheet'],
             ]);
             if ($row) {
                 $normalized[] = $row;
             }
         }
         if (empty($normalized)) {
-            throw new \RuntimeException('Nijedan red predmera nije prepoznat.');
+            throw new \RuntimeException('Nijedan red predmera nije prepoznat za izabrane grupe (sheet-ove).');
         }
 
         $rows = $this->quantityResolver->resolve($this->sorter->sort($normalized));
@@ -94,6 +161,8 @@ class PredmerPrepareForAiService
                     'prihvacena' => $s['prihvacena'] ?? false,
                 ], $sources['scan_paths']),
                 'prihvacena_ponuda_verzija' => $sources['prihvacena_ponuda']?->verzija_br,
+                'selected_sheets' => $selectedSheetKeys ?? [],
+                'loaded_sheets' => $loadedSheets,
                 'row_count_sorted' => count($rows),
                 'kolicina_stats' => $stats,
                 'prepared_at' => now()->toIso8601String(),
@@ -105,9 +174,70 @@ class PredmerPrepareForAiService
         return $runAi ? $this->aiAgent->enrich($payload) : $payload;
     }
 
-    private function readInto(string $local, string $label, array &$rawRows): void
+    /**
+     * @return list<array{path: string, name: string, extension: string, source_label?: string}>
+     */
+    private function collectPredmerFiles($tender): array
     {
-        foreach ($this->excelReader->readFile($local) as $item) {
+        $sources = $this->pathResolver->resolveSources($tender);
+
+        return $this->fileCollector->collectFromSources($sources['scan_paths']);
+    }
+
+    /**
+     * @param  array{path: string, name: string, extension: string, source_label?: string}  $file
+     * @param  Collection<int, GrupaRadova>  $grupe
+     * @return array<string, mixed>
+     */
+    private function sheetEntry(array $file, string $displayFileName, string $sheet, Collection $grupe): array
+    {
+        $grupa = $this->matchGrupaRadova($sheet, $grupe);
+
+        return [
+            'key' => $file['path'].'::'.$sheet,
+            'file_path' => $file['path'],
+            'file_name' => $displayFileName,
+            'source_label' => $file['source_label'] ?? null,
+            'sheet' => $sheet,
+            'grupa_radova_id' => $grupa?->id,
+            'grupa_radova_naziv' => $grupa?->naziv,
+            'grupa_radova_sifra' => $grupa?->sifra,
+            'default_selected' => $this->isLikelyGrupaSheet($sheet),
+        ];
+    }
+
+    /**
+     * @param  list<string>|null  $selectedSheetKeys
+     * @return list<string>|null  null = svi sheet-ovi u fajlu
+     */
+    private function sheetFilterForFile(string $filePath, ?array $selectedSheetKeys): ?array
+    {
+        if ($selectedSheetKeys === null || $selectedSheetKeys === []) {
+            return null;
+        }
+
+        $sheets = [];
+        foreach ($selectedSheetKeys as $key) {
+            if (! is_string($key) || ! str_contains($key, '::')) {
+                continue;
+            }
+            [$path, $sheet] = explode('::', $key, 2);
+            if ($path === $filePath && trim($sheet) !== '') {
+                $sheets[] = $sheet;
+            }
+        }
+
+        return $sheets;
+    }
+
+    /**
+     * @param  list<string>|null  $sheetFilter
+     * @param  list<string>  $loadedSheets
+     */
+    private function readInto(string $local, string $label, array &$rawRows, ?array $sheetFilter, array &$loadedSheets): void
+    {
+        foreach ($this->excelReader->readFile($local, $sheetFilter) as $item) {
+            $loadedSheets[$item['sheet']] = ($loadedSheets[$item['sheet']] ?? 0) + 1;
             $rawRows[] = [
                 'source_file' => $label,
                 'sheet' => $item['sheet'],
@@ -115,5 +245,48 @@ class PredmerPrepareForAiService
                 'cells' => $item['cells'],
             ];
         }
+    }
+
+    /**
+     * @param  Collection<int, GrupaRadova>  $grupe
+     */
+    private function matchGrupaRadova(string $sheetName, Collection $grupe): ?GrupaRadova
+    {
+        $needle = mb_strtolower(trim($sheetName));
+        if ($needle === '') {
+            return null;
+        }
+
+        foreach ($grupe as $grupa) {
+            $naziv = mb_strtolower(trim((string) $grupa->naziv));
+            if ($naziv !== '' && $naziv === $needle) {
+                return $grupa;
+            }
+        }
+
+        foreach ($grupe as $grupa) {
+            $naziv = mb_strtolower(trim((string) $grupa->naziv));
+            if ($naziv !== '' && (str_contains($needle, $naziv) || str_contains($naziv, $needle))) {
+                return $grupa;
+            }
+        }
+
+        return null;
+    }
+
+    private function isLikelyGrupaSheet(string $sheetName): bool
+    {
+        $n = mb_strtolower(trim($sheetName));
+        if ($n === '' || preg_match('/^sheet\d+$/', $n)) {
+            return false;
+        }
+
+        foreach (['rekapitulacija', 'pregled', 'naslovna', 'sadržaj', 'sadrzaj', 'cover', 'index', 'spisak'] as $skip) {
+            if (str_contains($n, $skip)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }
