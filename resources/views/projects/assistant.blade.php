@@ -71,6 +71,33 @@
                     @endforelse
                 </ul>
             </div>
+
+            @php
+                $ugovPregled = $context['ugovaranje_pregled'] ?? [];
+                $ugovStavke = $ugovPregled['stavke'] ?? [];
+            @endphp
+            <div class="card border-success mt-3">
+                <div class="card-header bg-success text-white py-2">
+                    <strong>Ugovaranje / kooperanti</strong>
+                    <span class="badge bg-light text-success ms-1">{{ count($ugovStavke) }}</span>
+                </div>
+                <ul class="list-group list-group-flush small" style="max-height: 220px; overflow-y: auto;">
+                    @forelse(array_slice($ugovStavke, 0, 12) as $stavka)
+                        <li class="list-group-item">
+                            <div class="fw-semibold">
+                                {{ $stavka['sifra'] ?? '—' }}
+                                @if(!empty($stavka['kooperant']))
+                                    <span class="text-success">· {{ $stavka['kooperant'] }}</span>
+                                @endif
+                            </div>
+                            <div class="text-muted">{{ Str::limit($stavka['opis'] ?? '', 80) }}</div>
+                            <div class="text-muted">{{ $stavka['status_efektivan'] ?? '' }}</div>
+                        </li>
+                    @empty
+                        <li class="list-group-item text-muted">Nema stavki sa dodeljenim kooperantom u podacima portala.</li>
+                    @endforelse
+                </ul>
+            </div>
         </div>
 
         <div class="col-lg-7">

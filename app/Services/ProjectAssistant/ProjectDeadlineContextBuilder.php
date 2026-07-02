@@ -209,6 +209,11 @@ class ProjectDeadlineContextBuilder
             $ugovor
         );
         $rezimeUgovaranja = $this->buildRezimeUgovaranja($planUgovaranjaStavke, $radoviIzvrsioci);
+        $ugovaranjePregled = ProjectUgovaranjeAnswerBuilder::buildPregled([
+            'plan_podugovaranja' => $planUgovaranjaStavke,
+            'ugovori_podizvodjaca' => $ugovoriPodizvodjaca,
+            'finansijska_rekapitulacija' => $finansijskaRekapitulacija,
+        ]);
 
         $tim = CommunicationPlan::query()
             ->where('project_id', $project->id)
@@ -255,6 +260,7 @@ class ProjectDeadlineContextBuilder
                 'dinamika_status' => $mesecno->d_dinamika_status_kriticne,
             ] : null,
             'tim' => $tim,
+            'ugovaranje_pregled' => $ugovaranjePregled,
             'rezime_ugovaranja' => $rezimeUgovaranja,
             'radovi_i_izvrsioci' => $radoviIzvrsioci,
             'plan_ugovaranja' => $planUgovaranjaStavke,
@@ -556,7 +562,9 @@ class ProjectDeadlineContextBuilder
                 'ugovoreno',
                 'u_toku_ugovaranja',
                 'dodeljen_kooperant',
+                'povezano_sa_dinamikom',
             ], true)
+                || trim((string) ($s['izvodjac_kooperant'] ?? '')) !== ''
         ));
 
         return [
