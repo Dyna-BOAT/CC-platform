@@ -36,14 +36,14 @@
                 </select>
                 <div class="form-text">Prikazuju se i aktivni i neaktivni projekti. Forma se može otvoriti samo za projekat koji ima povezan tender.</div>
                 <div class="alert alert-info mt-3 mb-0 small">
-                    Ako projekat nije na listi, unesite njegov naziv ispod i dodajte ga na listu neaktivnih projekata. Tender možete povezati naknadno.
+                    Ako projekat nije na listi, unesite njegov naziv ispod i dodajte ga na listu projekata. Tender možete povezati naknadno.
                 </div>
                 <form method="POST" action="{{ route('upit-ponuda.global.project.store') }}" class="mt-3">
                     @csrf
-                    <label for="inactiveProjectName" class="form-label fw-semibold mb-1">Novi neaktivni projekat</label>
+                    <label for="inactiveProjectName" class="form-label fw-semibold mb-1">Novi projekat</label>
                     <div class="input-group">
                         <input type="text" id="inactiveProjectName" name="name" class="form-control" placeholder="Unesite naziv projekta koji nije na listi..." required>
-                        <button type="submit" class="btn btn-outline-primary">Dodaj na listu neaktivnih</button>
+                        <button type="submit" class="btn btn-outline-primary">Dodaj na listu</button>
                     </div>
                 </form>
                 @if($projects->isEmpty())
