@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Project;
+use App\Services\ProjectAssistant\ProjectBriefBuilder;
 use App\Services\ProjectAssistant\ProjectDeadlineAssistantService;
 use App\Support\ProjectAssistantAccess;
 use Illuminate\Http\JsonResponse;
@@ -16,11 +17,14 @@ class ProjectDeadlineAssistantController extends Controller
         ProjectAssistantAccess::authorizeCurrent($project);
 
         $session = $service->openSession($project);
+        $brief = $session['context']['brief'] ?? [];
+        $briefText = app(ProjectBriefBuilder::class)->toText($brief);
 
         return view('projects.assistant', [
             'project' => $project,
             'context' => $session['context'],
             'contextToken' => $session['token'],
+            'briefText' => $briefText,
             'assistantProvider' => config('assistant.provider'),
             'assistantModel' => config('assistant.'.config('assistant.provider').'.model'),
         ]);

@@ -62,7 +62,7 @@ class ProjectSpecializedAnswers
         return 'Da — dinamika postoji. Potvrđena verzija: '.$verzija.'. Broj stavki: '.$broj.'.';
     }
 
-    public static function problemi(array $context): string
+    public static function problemi(array $context, string $question = ''): string
     {
         $lines = [];
         $mesecno = $context['mesecno_pracenje'] ?? null;
@@ -120,10 +120,8 @@ class ProjectSpecializedAnswers
         }
 
         if (count($lines) <= 2 && ! is_array($mesecno)) {
-            return 'U evidenciji nema evidentiranih problema — nema mesečnog pregleda, isteklih rokova ni stavki bez ugovaranja.';
-        }
-
-        if (is_array($mesecno) && ! ($isteklo !== [] || $neUgovoreno !== [])) {
+            $text = 'U evidenciji nema evidentiranih problema — nema mesečnog pregleda, isteklih rokova ni stavki bez ugovaranja.';
+        } elseif (is_array($mesecno) && ! ($isteklo !== [] || $neUgovoreno !== [])) {
             $onlyEmptyMesecno = true;
             foreach (ProjectMesecnoPracenjeSnapshot::labeledFields() as $key => $label) {
                 $value = $mesecno[$key] ?? null;
@@ -133,10 +131,49 @@ class ProjectSpecializedAnswers
                 }
             }
             if ($onlyEmptyMesecno && $isteklo === [] && $neUgovoreno === []) {
-                return 'Za poslednji mesečni pregled ('.($mesecno['period'] ?? '').') nisu uneti podaci o problemima. Popunite sekcije 2.A–2.E na stranici Mesečno praćenje projekta.';
+                $text = 'Za poslednji mesečni pregled ('.($mesecno['period'] ?? '').') nisu uneti podaci o problemima. Popunite sekcije 2.A–2.E na stranici Mesečno praćenje projekta.';
+            } else {
+                $text = trim(implode("\n", $lines));
+            }
+        } else {
+            $text = trim(implode("\n", $lines));
+        }
+
+        if (self::shouldRecommendKooperanti($context, $question)) {
+            $snippet = app(ProjectKooperantPonudeAnswerBuilder::class)->buildRecommendationSnippet($question);
+            if ($snippet !== '') {
+                $text .= $snippet;
             }
         }
 
-        return trim(implode("\n", $lines));
+        return $text;
+    }
+
+    private static function shouldRecommendKooperanti(array $context, string $question): bool
+    {
+        $q = mb_strtolower(trim($question));
+        if ($q === '') {
+            return false;
+        }
+
+        $asksEngagement = (bool) preg_match(
+            '/\b(angažov|angazov|kooperant|koga smo|preporuč|preporuc|ko da|koga da|najpovoljnij)\b/u',
+            $q
+        );
+
+        $mesecno = $context['mesecno_pracenje'] ?? null;
+        $hasProblems = false;
+        if (is_array($mesecno)) {
+            $hasProblems = ! empty($mesecno['kasnjenje_dana'])
+                || ! empty(trim((string) ($mesecno['kriticne_pozicije'] ?? '')));
+        }
+        $hasProblems = $hasProblems || ($context['grupe']['isteklo'] ?? []) !== [];
+
+        $hasWorkCategory = (bool) preg_match(
+            '/\b(beton|radovi|izvođenj|izvodjenj|instalac|fasad|zemlj|ag\b)\w*/u',
+            $q
+        );
+
+        return $asksEngagement || ($hasProblems && $hasWorkCategory);
     }
 }

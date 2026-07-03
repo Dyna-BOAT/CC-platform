@@ -15,13 +15,22 @@ class ProjectAssistantQuestionRouter
             return ['type' => 'ne_ugovoreno', 'composite' => false];
         }
 
-        if (ProjectUgovaranjeAnswerBuilder::matches($q)) {
-            return ['type' => 'ugovaranje', 'composite' => false];
-        }
-
         if (preg_match('/\b(problem|problemi|rizik|zastoj|šta ne valja|sta ne valja|koordinacion|koordinacionog tela)\b/u', $q)
             || preg_match('/\b(koji su|kakvi su|koje su)\b.*\b(problem|rizik)\b/u', $q)) {
             return ['type' => 'problemi', 'composite' => false];
+        }
+
+        if (preg_match('/\b(kooperant|ponud|preporuč|preporuc|najpovoljnij|sa kim smo|koga smo|angažov|angazov|odobren)\w*/u', $q)
+            && preg_match('/\b(beton|radovi|betonsk|fasad|instalac|zemlj|izvođenj|izvodjenj|ag\b|kategorij)\w*/u', $q)) {
+            return ['type' => 'kooperant_ponude', 'composite' => false];
+        }
+
+        if (preg_match('/\b(briefing|pregled projekta|stanje projekta|kako stoji|sažetak|sazetak)\b/u', $q)) {
+            return ['type' => 'briefing', 'composite' => false];
+        }
+
+        if (ProjectUgovaranjeAnswerBuilder::matches($q)) {
+            return ['type' => 'ugovaranje', 'composite' => false];
         }
 
         if (preg_match('/\b(rok|rokovi|kasni|kašnjenj|ističe|istic|nedelj)\b/u', $q)) {

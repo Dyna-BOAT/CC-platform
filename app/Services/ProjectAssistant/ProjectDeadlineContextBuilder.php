@@ -193,7 +193,7 @@ class ProjectDeadlineContextBuilder
             'broj_stavki' => count($radoviIzvrsioci),
         ];
 
-        return [
+        $context = [
             'projekat' => [
                 'id' => $project->id,
                 'naziv' => $project->name,
@@ -233,6 +233,10 @@ class ProjectDeadlineContextBuilder
             ],
             'drive_index_ready' => false,
         ];
+
+        $context['brief'] = app(ProjectBriefBuilder::class)->build($context, $project);
+
+        return $context;
     }
 
     private function resolveDinamikaVersion(Project $project): int

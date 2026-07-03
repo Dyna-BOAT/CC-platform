@@ -23,6 +23,10 @@ return [
     'drive_index_ttl' => (int) env('ASSISTANT_DRIVE_INDEX_TTL', 3600),
     'drive_scan_max_seconds' => (int) env('ASSISTANT_DRIVE_SCAN_MAX_SECONDS', 12),
 
+    'ponude_search_max_results' => (int) env('ASSISTANT_PONUDE_SEARCH_MAX_RESULTS', 50),
+    'ponude_search_max_projects' => (int) env('ASSISTANT_PONUDE_SEARCH_MAX_PROJECTS', 10),
+    'ponude_cache_ttl' => (int) env('ASSISTANT_PONUDE_CACHE_TTL', 3600),
+
     'komunikacija_limit_per_list' => 100,
 
     'allowed_roles' => [

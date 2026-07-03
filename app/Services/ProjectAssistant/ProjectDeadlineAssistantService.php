@@ -13,6 +13,8 @@ class ProjectDeadlineAssistantService
         private readonly ProjectAssistantQuestionRouter $router,
         private readonly ProjectAssistantCompositeSearch $compositeSearch,
         private readonly ProjectCompositeAnswerBuilder $compositeAnswer,
+        private readonly ProjectKooperantPonudeAnswerBuilder $kooperantPonudeAnswer,
+        private readonly ProjectBriefBuilder $briefBuilder,
         private readonly ?LlmChatClient $llm = null,
     ) {}
 
@@ -80,7 +82,9 @@ class ProjectDeadlineAssistantService
             'finansije' => ProjectSpecializedAnswers::finansije($context),
             'dinamika' => ProjectDinamikaAnswerBuilder::pregled($context, $question),
             'dinamika_promene' => ProjectDinamikaAnswerBuilder::promene($context),
-            'problemi' => ProjectSpecializedAnswers::problemi($context),
+            'problemi' => ProjectSpecializedAnswers::problemi($context, $question),
+            'kooperant_ponude' => $this->kooperantPonudeAnswer->build($question),
+            'briefing' => $this->briefBuilder->answerFromContext($context, $question),
             'dokumentacija' => 'Pretraga dokumentacije na Drive-u biće dostupna nakon indeksiranja. Koristite osvežavanje indeksa.',
             default => null,
         };
@@ -109,7 +113,7 @@ class ProjectDeadlineAssistantService
             'tim' => ['projekat', 'tim'],
             'finansije' => ['projekat', 'finansijska_rekapitulacija', 'ugovor_investitor'],
             'rokovi' => ['projekat', 'grupe', 'rokovi'],
-            default => ['projekat', 'verzija_dinamike', 'grupe', 'tim', 'mesecno_pracenje', 'dinamika_pregled', 'dinamika_promene_poslednje'],
+            default => ['projekat', 'verzija_dinamike', 'grupe', 'tim', 'mesecno_pracenje', 'dinamika_pregled', 'dinamika_promene_poslednje', 'brief'],
         };
 
         return array_intersect_key($context, array_flip($keys));

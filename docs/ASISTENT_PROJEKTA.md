@@ -53,6 +53,8 @@ Ulaz: **Pregled projekta** → kartica **Asistent projekta** → `/projects/{id}
 - [`OllamaChatClient`](../app/Services/ProjectAssistant/OllamaChatClient.php), [`OpenAiCompatibleChatClient`](../app/Services/ProjectAssistant/OpenAiCompatibleChatClient.php), [`LlmChatClientFactory`](../app/Services/ProjectAssistant/LlmChatClientFactory.php)
 - Deterministička pitanja (ugovaranje, rokovi, dinamika, kompozit „kako idu X radovi”) **ne zahtevaju** LLM
 - **Dinamika iz baze / promene verzija:** tipovi `dinamika` i `dinamika_promene` — pregled verzija, stavki i audit loga (`DinamikaStavkaChange`) bez kompozitne pretrage po ključnim rečima
+- **Briefing projekta:** `ProjectBriefBuilder` — jedan pregled (problemi, rokovi, dinamika, ugovaranje, izveštaji) prikazan na stranici asistenta; tip `briefing` u chatu
+- **Odobrene ponude kooperanata:** `OdobrenePonudeSearchService` — pretraga `lista_ponudas` (`finalna=yes`) po kategoriji radova iz pitanja, svi projekti, grupisano po projektu i datumu; tip `kooperant_ponude`
 
 ---
 

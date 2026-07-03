@@ -20,6 +20,18 @@
         </div>
     </div>
 
+    <div class="row g-3 mb-3">
+        <div class="col-12">
+            <div class="card border-primary">
+                <div class="card-header bg-primary text-white py-2 d-flex justify-content-between align-items-center">
+                    <strong>Briefing projekta</strong>
+                    <span class="small opacity-75">{{ $context['generisano'] ?? '' }}</span>
+                </div>
+                <div class="card-body small" style="white-space: pre-wrap; max-height: 220px; overflow-y: auto;">{{ $briefText ?? '' }}</div>
+            </div>
+        </div>
+    </div>
+
     <div class="row g-3">
         <div class="col-lg-5">
             @foreach(['isteklo' => ['danger', 'Istekli rokovi'], 'uskoro_7' => ['warning', 'U narednih 7 dana'], 'uskoro_30' => ['info', 'U narednih 30 dana']] as $key => [$color, $title])
@@ -55,9 +67,9 @@
 
                     <div class="d-flex flex-wrap gap-2 mb-2">
                         @foreach([
-                            'Kako idu betonski radovi?',
-                            'Šta je ugovoreno?',
-                            'Koji rokovi ističu ove nedelje?',
+                            'Kako stoji projekat?',
+                            'Koji kooperanti su najpovoljniji za betonske radove?',
+                            'Koji su problemi na projektu?',
                             'Imamo li dinamiku?',
                         ] as $suggestion)
                             <button type="button" class="btn btn-sm btn-outline-secondary assistant-suggestion">{{ $suggestion }}</button>
