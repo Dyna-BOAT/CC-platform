@@ -19,6 +19,11 @@ class ProjectAssistantQuestionRouter
             return ['type' => 'ugovaranje', 'composite' => false];
         }
 
+        if (preg_match('/\b(problem|problemi|rizik|zastoj|šta ne valja|sta ne valja|koordinacion|koordinacionog tela)\b/u', $q)
+            || preg_match('/\b(koji su|kakvi su|koje su)\b.*\b(problem|rizik)\b/u', $q)) {
+            return ['type' => 'problemi', 'composite' => false];
+        }
+
         if (preg_match('/\b(rok|rokovi|kasni|kašnjenj|ističe|istic|nedelj)\b/u', $q)) {
             return ['type' => 'rokovi', 'composite' => false];
         }

@@ -79,6 +79,7 @@ class ProjectDeadlineAssistantService
             'tim' => ProjectSpecializedAnswers::tim($context),
             'finansije' => ProjectSpecializedAnswers::finansije($context),
             'dinamika' => ProjectSpecializedAnswers::dinamika($context),
+            'problemi' => ProjectSpecializedAnswers::problemi($context),
             'dokumentacija' => 'Pretraga dokumentacije na Drive-u biće dostupna nakon indeksiranja. Koristite osvežavanje indeksa.',
             default => null,
         };

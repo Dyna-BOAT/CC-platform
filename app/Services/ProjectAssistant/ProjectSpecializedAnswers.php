@@ -61,4 +61,82 @@ class ProjectSpecializedAnswers
 
         return 'Da — dinamika postoji. Potvrđena verzija: '.$verzija.'. Broj stavki: '.$broj.'.';
     }
+
+    public static function problemi(array $context): string
+    {
+        $lines = [];
+        $mesecno = $context['mesecno_pracenje'] ?? null;
+
+        if (is_array($mesecno)) {
+            $period = $mesecno['period'] ?? '';
+            $lines[] = '**Mesečni pregled projekta** (koordinaciono telo) — '.$period;
+            if (! empty($mesecno['period_od']) || ! empty($mesecno['period_do'])) {
+                $lines[] = 'Period stanja radova: '.($mesecno['period_od'] ?? '—').' – '.($mesecno['period_do'] ?? '—');
+            }
+
+            $hasField = false;
+            foreach (ProjectMesecnoPracenjeSnapshot::labeledFields() as $key => $label) {
+                $value = $mesecno[$key] ?? null;
+                if ($value === null || trim((string) $value) === '') {
+                    continue;
+                }
+                $hasField = true;
+                if ($key === 'kasnjenje_dana') {
+                    $lines[] = '- '.$label.': '.$value;
+                } else {
+                    $lines[] = '- '.$label.':';
+                    $lines[] = '  '.trim((string) $value);
+                }
+            }
+
+            if (! $hasField) {
+                $lines[] = '- Unos za ovaj mesec postoji, ali polja za probleme nisu popunjena.';
+            }
+            $lines[] = '';
+        } else {
+            $lines[] = '**Mesečni pregled:** nema unosa u portalu. Podaci sa sastanka koordinacionog tela evidentiraju se na stranici „Mesečno praćenje projekta”.';
+            $lines[] = '';
+        }
+
+        $isteklo = $context['grupe']['isteklo'] ?? [];
+        if ($isteklo !== []) {
+            $lines[] = '**Istekli rokovi** ('.count($isteklo).'):';
+            foreach (array_slice($isteklo, 0, 8) as $r) {
+                $lines[] = '- '.($r['naziv'] ?? 'rok').' — '.($r['datum'] ?? '');
+            }
+            $lines[] = '';
+        }
+
+        $neUgovoreno = array_values(array_filter(
+            $context['plan_podugovaranja'] ?? [],
+            fn ($p) => ($p['status_ugovaranja_efektivan'] ?? '') === 'nije_ugovoreno'
+        ));
+        if ($neUgovoreno !== []) {
+            $lines[] = '**Nije ugovoreno** ('.count($neUgovoreno).' stavki):';
+            foreach (array_slice($neUgovoreno, 0, 5) as $p) {
+                $lines[] = '- '.($p['opis'] ?? 'stavka');
+            }
+            $lines[] = '';
+        }
+
+        if (count($lines) <= 2 && ! is_array($mesecno)) {
+            return 'U evidenciji nema evidentiranih problema — nema mesečnog pregleda, isteklih rokova ni stavki bez ugovaranja.';
+        }
+
+        if (is_array($mesecno) && ! ($isteklo !== [] || $neUgovoreno !== [])) {
+            $onlyEmptyMesecno = true;
+            foreach (ProjectMesecnoPracenjeSnapshot::labeledFields() as $key => $label) {
+                $value = $mesecno[$key] ?? null;
+                if ($value !== null && trim((string) $value) !== '') {
+                    $onlyEmptyMesecno = false;
+                    break;
+                }
+            }
+            if ($onlyEmptyMesecno && $isteklo === [] && $neUgovoreno === []) {
+                return 'Za poslednji mesečni pregled ('.($mesecno['period'] ?? '').') nisu uneti podaci o problemima. Popunite sekcije 2.A–2.E na stranici Mesečno praćenje projekta.';
+            }
+        }
+
+        return trim(implode("\n", $lines));
+    }
 }

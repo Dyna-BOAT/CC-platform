@@ -55,12 +55,7 @@ class ProjectAssistantIzvestajiLoader
             ->first();
 
         if ($mesecno) {
-            $izBaze['mesecno_poslednje'] = [
-                'period' => sprintf('%02d/%d', $mesecno->month, $mesecno->year),
-                'kasnjenje_dana' => $mesecno->kasnjenje_dana,
-                'kriticne_pozicije' => $mesecno->kriticne_pozicije,
-                'd_dinamika_status_kriticne' => $mesecno->d_dinamika_status_kriticne,
-            ];
+            $izBaze['mesecno_poslednje'] = ProjectMesecnoPracenjeSnapshot::fromModel($mesecno);
         }
 
         if ($verzija > 0 && class_exists(ProjectWeeklyReportPercentTableService::class)) {

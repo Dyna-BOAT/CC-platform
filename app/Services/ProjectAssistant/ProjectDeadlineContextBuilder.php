@@ -205,12 +205,7 @@ class ProjectDeadlineContextBuilder
                 'ud_rok' => $licnaKarta?->ud_rok,
                 'dinamika_i_rokovi' => $licnaKarta?->kor_dinamika_i_rokovi,
             ],
-            'mesecno_pracenje' => $mesecno ? [
-                'period' => sprintf('%02d/%d', $mesecno->month, $mesecno->year),
-                'kasnjenje_dana' => $mesecno->kasnjenje_dana,
-                'kriticne_pozicije' => $mesecno->kriticne_pozicije,
-                'dinamika_status' => $mesecno->d_dinamika_status_kriticne,
-            ] : null,
+            'mesecno_pracenje' => $mesecno ? ProjectMesecnoPracenjeSnapshot::fromModel($mesecno) : null,
             'tim' => $tim,
             'komunikacija' => $komunikacija,
             'izvestaji' => $izvestaji,

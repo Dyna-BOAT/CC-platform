@@ -58,6 +58,17 @@ class ProjectCompositeAnswerBuilder
                 $pod = $hit['podatak'] ?? [];
                 if (($hit['izvor'] ?? '') === 'drive') {
                     $lines[] = '- Drive: '.($pod['name'] ?? '').' — '.($pod['web_view_link'] ?? $pod['path'] ?? '');
+                } elseif (($hit['izvor'] ?? '') === 'mesecno_pracenje') {
+                    $lines[] = '- Mesečni pregled (koordinaciono telo) '.($pod['period'] ?? '').':';
+                    if (! empty($pod['kasnjenje_dana'])) {
+                        $lines[] = '  Kašnjenje: '.$pod['kasnjenje_dana'].' dana';
+                    }
+                    if (! empty($pod['kriticne_pozicije'])) {
+                        $lines[] = '  Kritične pozicije: '.mb_substr(trim((string) $pod['kriticne_pozicije']), 0, 400);
+                    }
+                    if (! empty($pod['dinamika_status'])) {
+                        $lines[] = '  Dinamika: '.mb_substr(trim((string) $pod['dinamika_status']), 0, 400);
+                    }
                 } elseif (($hit['izvor'] ?? '') === 'nedeljni_portal') {
                     $lines[] = '- Nedeljni izveštaj (portal): '.($pod['week_label'] ?? '');
                     $ag = $pod['sections']['ag_radovi'] ?? null;

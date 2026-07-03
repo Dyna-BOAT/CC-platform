@@ -154,10 +154,10 @@ class ProjectAssistantCompositeSearch
             }
         }
 
-        $mesecno = $iz['mesecno_poslednje'] ?? null;
+        $mesecno = $context['mesecno_pracenje'] ?? $iz['mesecno_poslednje'] ?? null;
         if (is_array($mesecno)) {
             $text = mb_strtolower(json_encode($mesecno, JSON_UNESCAPED_UNICODE));
-            if ($keywords === [] || $this->textMatches($text, $keywords)) {
+            if ($keywords === [] || $this->textMatches($text, $keywords) || $this->isProblemQuestion($keywords)) {
                 $hits[] = ['izvor' => 'mesecno_pracenje', 'podatak' => $mesecno];
             }
         }
@@ -171,6 +171,20 @@ class ProjectAssistantCompositeSearch
         }
 
         return $hits;
+    }
+
+    /**
+     * @param  list<string>  $keywords
+     */
+    private function isProblemQuestion(array $keywords): bool
+    {
+        foreach ($keywords as $kw) {
+            if (preg_match('/^(problem|problemi|rizik|kasnj|kasnjen|kriticn|zastoj)/u', $kw)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
