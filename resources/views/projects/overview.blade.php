@@ -32,6 +32,8 @@
 
     <!-- Project Sections -->
     <div class="row g-3">
+        @if(\App\Support\ProjectAssistantAccess::canOpen(auth()->user(), $project))
+        @if(auth()->user() && \App\Support\ProjectAssistantAccess::canOpen(auth()->user(), $project))
         <div class="col-md-6 col-lg-4">
             <div class="card h-100 border-primary">
                 <div class="card-body">
@@ -43,6 +45,8 @@
                 </div>
             </div>
         </div>
+        @endif
+        @endif
 
         <!-- Lična karta -->
         <div class="col-md-6 col-lg-4">

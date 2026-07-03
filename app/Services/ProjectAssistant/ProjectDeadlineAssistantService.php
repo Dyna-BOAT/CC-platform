@@ -9,106 +9,122 @@ use Illuminate\Support\Facades\Cache;
 class ProjectDeadlineAssistantService
 {
     public function __construct(
-        private readonly ProjectDeadlineContextBuilder $contextBuilder,
+        private readonly ProjectAssistantContextSessionStore $sessions,
+        private readonly ProjectAssistantQuestionRouter $router,
+        private readonly ProjectAssistantCompositeSearch $compositeSearch,
+        private readonly ProjectCompositeAnswerBuilder $compositeAnswer,
         private readonly ?LlmChatClient $llm = null,
     ) {}
 
-    public function context(Project $project): array
+    /**
+     * @return array{context: array, token: string}
+     */
+    public function openSession(Project $project): array
     {
-        return $this->contextBuilder->build($project);
+        $session = $this->sessions->create($project);
+
+        return ['context' => $session['context'], 'token' => $session['token']];
     }
 
-    public function answer(Project $project, string $question): string
+    public function refreshSession(Project $project): array
+    {
+        $this->sessions->invalidateProject($project->id);
+
+        return $this->openSession($project);
+    }
+
+    public function answer(Project $project, string $question, string $contextToken): string
     {
         $question = trim($question);
         if ($question === '') {
             throw new \InvalidArgumentException('Unesite pitanje.');
         }
 
+        $payload = $this->sessions->get($project, $contextToken);
+        if (! $payload) {
+            throw new \RuntimeException('Sesija asistenta je istekla. Osvežite stranicu.');
+        }
+
+        $context = $payload['context'];
+
         $lock = Cache::lock('assistant_chat_project_'.$project->id, 180);
         abort_unless($lock->get(), 429, 'Asistent je zauzet — pokušajte za nekoliko sekundi.');
 
         try {
-            $context = $this->context($project);
+            $route = $this->router->classify($question);
 
-            if (ProjectUgovaranjeAnswerBuilder::matchesNeUgovoreno($question)) {
-                return ProjectUgovaranjeAnswerBuilder::buildNeUgovoreno($context);
+            $deterministic = $this->tryDeterministic($route['type'], $question, $context);
+            if ($deterministic !== null) {
+                return $deterministic;
             }
 
-            if (ProjectUgovaranjeAnswerBuilder::matches($question)) {
-                return ProjectUgovaranjeAnswerBuilder::build($context);
+            if ($route['composite']) {
+                $search = $this->compositeSearch->search($question, $context);
+
+                return $this->compositeAnswer->build($question, $search);
             }
 
-            $llmContext = $this->buildLlmContext($context);
-            $contextJson = json_encode($llmContext, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
-
-            $system = <<<'PROMPT'
-Ti si asistent za projekte u Structura portalu (rokovi, izvođači, ugovori, finansije, plan podugovaranja). Odgovaraj na srpskom, jasno i koncizno.
-
-Pravila:
-- Koristi ISKLJUČIVO podatke iz priloženog JSON konteksta.
-- Ako podatak ne postoji u kontekstu, reci da nije unet u portalu — ne izmišljaj datume ni imena.
-- Za pitanja "šta je ugovoreno" koristi "ugovaranje_pregled" i "rezime_ugovaranja". NE zaključuj samo iz status_plana "nije_ugovoreno".
-- Stavka je relevantna za ugovaranje ako ima status_ugovaranja_efektivan: ima_ugovor_podizvodjaca, ugovoreno, u_toku_ugovaranja, dodeljen_kooperant ili povezano_sa_dinamikom — ili ako ima izvodjac_kooperant / povezane_dinamike_stavke.
-- Za ko je izvođač na dinamici koristi "radovi_i_izvrsioci" i povezane_dinamike_stavke u plan_podugovaranja (kao Gantt).
-- Za novac i valute koristi "finansijska_rekapitulacija", "ugovori_podizvodjaca" i plan_podugovaranja. Uvek navedi valutu. Ne sabiraj različite valute.
-- Za rokove koristi sekciju "rokovi_hitni".
-- Za pitanja o timu koristi sekciju "tim".
-PROMPT;
-
-            $userMessage = "Kontekst projekta (JSON):\n\n".$contextJson."\n\nPitanje korisnika: ".$question;
-
-            return $this->llm()->chat([
-                ['role' => 'system', 'content' => $system],
-                ['role' => 'user', 'content' => $userMessage],
-            ]);
+            return $this->askLlm($question, $this->slimContext($route['type'], $context));
         } finally {
             $lock->release();
         }
     }
 
-    /**
-     * Skraćen kontekst za LLM — bez hiljada rokova koji guše mali model.
-     *
-     * @param  array<string, mixed>  $context
-     * @return array<string, mixed>
-     */
-    private function buildLlmContext(array $context): array
+    private function tryDeterministic(string $type, string $question, array $context): ?string
     {
-        $planStavke = $context['plan_podugovaranja'] ?? $context['plan_ugovaranja'] ?? [];
-        $relevantniPlanovi = array_values(array_filter(
-            $planStavke,
-            fn ($p) => trim((string) ($p['izvodjac_kooperant'] ?? '')) !== ''
-                || ($p['status_ugovaranja_efektivan'] ?? 'nije_ugovoreno') !== 'nije_ugovoreno'
-                || (int) ($p['broj_povezanih_dinamika_stavki'] ?? 0) > 0
-        ));
+        return match ($type) {
+            'ugovaranje' => ProjectUgovaranjeAnswerBuilder::build($context),
+            'ne_ugovoreno' => $this->buildNeUgovoreno($context),
+            'rokovi' => ProjectSpecializedAnswers::rokovi($context),
+            'tim' => ProjectSpecializedAnswers::tim($context),
+            'finansije' => ProjectSpecializedAnswers::finansije($context),
+            'dinamika' => ProjectSpecializedAnswers::dinamika($context),
+            'dokumentacija' => 'Pretraga dokumentacije na Drive-u biće dostupna nakon indeksiranja. Koristite osvežavanje indeksa.',
+            default => null,
+        };
+    }
 
-        $radovi = array_values(array_filter(
-            $context['radovi_i_izvrsioci'] ?? [],
-            fn ($r) => trim((string) ($r['izvodjac_kooperant'] ?? '')) !== ''
-                || ($r['povezano_na_plan'] ?? false)
-        ));
+    private function buildNeUgovoreno(array $context): string
+    {
+        $plan = $context['plan_podugovaranja'] ?? [];
+        $ne = array_values(array_filter($plan, fn ($p) => ($p['status_ugovaranja_efektivan'] ?? '') === 'nije_ugovoreno'));
 
-        $rokoviHitni = array_merge(
-            array_slice($context['grupe']['isteklo'] ?? [], 0, 15),
-            array_slice($context['grupe']['uskoro_7'] ?? [], 0, 10),
-            array_slice($context['grupe']['uskoro_30'] ?? [], 0, 10),
-        );
+        if ($ne === []) {
+            return 'Sve stavke plana imaju dodeljenog kooperanta, ugovor ili vezu sa dinamikom.';
+        }
 
-        return [
-            'projekat' => $context['projekat'] ?? null,
-            'generisano' => $context['generisano'] ?? null,
-            'verzija_dinamike' => $context['verzija_dinamike'] ?? null,
-            'ugovaranje_pregled' => $context['ugovaranje_pregled'] ?? ProjectUgovaranjeAnswerBuilder::buildPregled($context),
-            'rezime_ugovaranja' => $context['rezime_ugovaranja'] ?? null,
-            'plan_podugovaranja' => $relevantniPlanovi,
-            'ugovori_podizvodjaca' => $context['ugovori_podizvodjaca'] ?? [],
-            'finansijska_rekapitulacija' => $context['finansijska_rekapitulacija'] ?? null,
-            'radovi_i_izvrsioci' => array_slice($radovi, 0, 100),
-            'rokovi_hitni' => $rokoviHitni,
-            'tim' => $context['tim'] ?? [],
-            'ugovor_investitor' => $context['ugovor_investitor'] ?? null,
-        ];
+        $lines = ['Stavke bez efektivnog ugovaranja:', ''];
+        foreach (array_slice($ne, 0, 20) as $p) {
+            $lines[] = '- '.($p['opis'] ?? '').' ('.($p['status_plana'] ?? '').')';
+        }
+
+        return trim(implode("\n", $lines));
+    }
+
+    private function slimContext(string $type, array $context): array
+    {
+        $keys = match ($type) {
+            'tim' => ['projekat', 'tim'],
+            'finansije' => ['projekat', 'finansijska_rekapitulacija', 'ugovor_investitor'],
+            'rokovi' => ['projekat', 'grupe', 'rokovi'],
+            default => ['projekat', 'verzija_dinamike', 'grupe', 'tim', 'mesecno_pracenje'],
+        };
+
+        return array_intersect_key($context, array_flip($keys));
+    }
+
+    private function askLlm(string $question, array $context): string
+    {
+        $contextJson = json_encode($context, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+        $system = <<<'PROMPT'
+Ti si asistent za projekte u Structura portalu. Odgovaraj na srpskom, jasno i koncizno.
+Koristi ISKLJUČIVO podatke iz JSON konteksta. Ako podatak ne postoji, reci da nije u evidenciji.
+PROMPT;
+
+        return $this->llm()->chat([
+            ['role' => 'system', 'content' => $system],
+            ['role' => 'user', 'content' => "Kontekst:\n\n".$contextJson."\n\nPitanje: ".$question],
+        ]);
     }
 
     private function llm(): LlmChatClient

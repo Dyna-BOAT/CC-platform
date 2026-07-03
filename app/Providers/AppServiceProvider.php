@@ -3,7 +3,17 @@
 namespace App\Providers;
 
 use App\Models\Project;
+use App\Models\CommunicationPlan;
+use App\Models\DinamikaIzvodjenja;
+use App\Models\PlanUgovaranja;
+use App\Models\ProjectCommAttachment;
+use App\Models\ProjectLicnaKarta;
+use App\Models\ProjectMesecnoPracenje;
+use App\Models\ProjectWeeklyReport;
+use App\Models\UgovorInvestitor;
+use App\Models\UgovorPodizvodjac;
 use App\Observers\ProjectObserver;
+use App\Observers\ProjectAssistantCacheObserver;
 use App\Services\Predmer\Contracts\PredmerAiEnrichmentAgent;
 use App\Services\Predmer\NullPredmerAiEnrichmentAgent;
 use Illuminate\Support\ServiceProvider;
@@ -49,6 +59,22 @@ class AppServiceProvider extends ServiceProvider
         }
 
         Project::observe(ProjectObserver::class);
+
+        foreach ([
+            PlanUgovaranja::class,
+            DinamikaIzvodjenja::class,
+            CommunicationPlan::class,
+            ProjectMesecnoPracenje::class,
+            ProjectLicnaKarta::class,
+            UgovorInvestitor::class,
+            UgovorPodizvodjac::class,
+            ProjectWeeklyReport::class,
+            ProjectCommAttachment::class,
+        ] as $modelClass) {
+            if (class_exists($modelClass)) {
+                $modelClass::observe(ProjectAssistantCacheObserver::class);
+            }
+        }
 
         Storage::extend('google', function ($app, $config) {
             $client = new GoogleClient();

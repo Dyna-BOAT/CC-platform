@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Project;
 use App\Services\ProjectAssistant\ProjectDeadlineAssistantService;
-use App\Support\ProjectAccess;
+use App\Support\ProjectAssistantAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -13,13 +13,14 @@ class ProjectDeadlineAssistantController extends Controller
 {
     public function show(Project $project, ProjectDeadlineAssistantService $service): View
     {
-        ProjectAccess::authorize(auth()->user(), $project);
+        ProjectAssistantAccess::authorizeCurrent($project);
 
-        $context = $service->context($project);
+        $session = $service->openSession($project);
 
         return view('projects.assistant', [
             'project' => $project,
-            'context' => $context,
+            'context' => $session['context'],
+            'contextToken' => $session['token'],
             'assistantProvider' => config('assistant.provider'),
             'assistantModel' => config('assistant.'.config('assistant.provider').'.model'),
         ]);
@@ -27,30 +28,51 @@ class ProjectDeadlineAssistantController extends Controller
 
     public function chat(Request $request, Project $project, ProjectDeadlineAssistantService $service): JsonResponse
     {
-        ProjectAccess::authorize(auth()->user(), $project);
+        ProjectAssistantAccess::authorizeCurrent($project);
 
         $validated = $request->validate([
             'question' => 'required|string|min:2|max:2000',
+            'context_token' => 'required|string|max:64',
         ]);
 
         try {
-            $answer = $service->answer($project, $validated['question']);
+            $answer = $service->answer($project, $validated['question'], $validated['context_token']);
         } catch (\InvalidArgumentException $e) {
+            return response()->json(['error' => $e->getMessage()], 422);
+        } catch (\RuntimeException $e) {
             return response()->json(['error' => $e->getMessage()], 422);
         } catch (\Throwable $e) {
             report($e);
 
-            $hint = str_contains(strtolower($e->getMessage()), 'connection')
-                || str_contains(strtolower($e->getMessage()), 'cURL error 7')
-                ? ' Laravel je u Dockeru — Ollama mora slušati na 0.0.0.0 (OLLAMA_HOST=0.0.0.0) i URL mora biti host.docker.internal:11434.'
-                : '';
-
             return response()->json([
-                'error' => 'Asistent trenutno nije dostupan. Proverite Ollama (ollama serve, ollama list).'.$hint,
+                'error' => 'Asistent trenutno nije dostupan. Proverite Ollama ili pokušajte ponovo.',
                 'detail' => config('app.debug') ? $e->getMessage() : null,
             ], 503);
         }
 
         return response()->json(['answer' => $answer]);
+    }
+
+    public function refresh(Project $project, ProjectDeadlineAssistantService $service): JsonResponse
+    {
+        ProjectAssistantAccess::authorizeCurrent($project);
+
+        $session = $service->refreshSession($project);
+
+        return response()->json([
+            'context_token' => $session['token'],
+            'generisano' => $session['context']['generisano'] ?? null,
+        ]);
+    }
+
+    public function driveIndexStatus(Project $project): JsonResponse
+    {
+        ProjectAssistantAccess::authorizeCurrent($project);
+
+        return response()->json([
+            'ready' => false,
+            'count' => 0,
+            'message' => 'Indeks Drive-a još nije implementiran u ovoj verziji.',
+        ]);
     }
 }
