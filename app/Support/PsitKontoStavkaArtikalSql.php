@@ -379,7 +379,7 @@ class PsitKontoStavkaArtikalSql
                     art.naziv_artikla AS naziv_artikla_psit,
                     art.jedinica_mere AS jedinica_mere_psit,
                     art.kolicina AS kolicina_psit,
-                    art.izvor AS artikal_izvor
+                    art.izvor AS artikal_izvor,
                     {$analitika}
                     COALESCE(
                         {$projekatFromAnalitika}
@@ -387,7 +387,7 @@ class PsitKontoStavkaArtikalSql
                         NULLIF(proj.projekat_naziv, '')
                     ) AS projekat,
                     proj.projekat_izvor AS projekat_izvor,
-                    o.naziv AS organizaciona_jedinica
+                    o.naziv AS organizaciona_jedinica,
         ";
     }
 
