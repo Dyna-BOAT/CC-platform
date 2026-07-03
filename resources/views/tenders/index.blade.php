@@ -318,10 +318,10 @@
                             @endif
                             @endif
                             @if(\App\Support\TenderTeamAccess::canDeleteTenderUi(auth()->user(), $tender))
-                            <form method="POST" action="{{ route('tenders.destroy', $tender) }}" class="d-inline" onsubmit="return confirm('Da li ste sigurni da želite da obrišete tender „{{ $tender->name }}”? Ova radnja se ne može poništiti.');">
+                            <form method="POST" action="{{ route('tenders.destroy', $tender) }}" class="w-100" onsubmit="return confirm('Da li ste sigurni da želite da obrišete tender „{{ $tender->name }}”? Ova radnja se ne može poništiti.');">
                                 @csrf
                                 @method('DELETE')
-                                <button type="submit" class="btn btn-outline-danger btn-sm">Obriši tender</button>
+                                <button type="submit" class="btn btn-outline-danger btn-sm w-100">Obriši tender</button>
                             </form>
                             @endif
                             @if(\App\Support\TenderTeamAccess::canManageDocsAndOffersUi(auth()->user(), $tender))
