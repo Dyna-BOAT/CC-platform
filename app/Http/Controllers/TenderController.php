@@ -138,6 +138,10 @@ class TenderController extends Controller
 
     private function rspTpCanViewTender(Tender $tender, User $u): bool
     {
+        if ((int) ($tender->created_by ?? 0) === (int) $u->id) {
+            return true;
+        }
+
         if ($this->userInTenderCommunicationMatrix($tender, $u)) {
             return true;
         }
@@ -170,6 +174,10 @@ class TenderController extends Controller
         }
 
         if ($this->userSeesAllTenders($u)) {
+            return true;
+        }
+
+        if ((int) ($tender->created_by ?? 0) === (int) $u->id) {
             return true;
         }
 
@@ -313,11 +321,16 @@ class TenderController extends Controller
         $query = Tender::query();
 
         if (! $this->userSeesAllTenders($user)) {
-            if (TenderSektori::userIsRspTp($user)) {
-                $this->applyRspTpSectorOrMatrixScope($query, $user);
-            } else {
-                $this->applyMatrixOnlyVisibilityScope($query, $user);
-            }
+            $query->where(function ($q) use ($user) {
+                $q->where('created_by', $user->id);
+                $q->orWhere(function ($sub) use ($user) {
+                    if (TenderSektori::userIsRspTp($user)) {
+                        $this->applyRspTpSectorOrMatrixScope($sub, $user);
+                    } else {
+                        $this->applyMatrixOnlyVisibilityScope($sub, $user);
+                    }
+                });
+            });
             $this->applyOfficeVisibilityScope($query, $user);
         }
 
