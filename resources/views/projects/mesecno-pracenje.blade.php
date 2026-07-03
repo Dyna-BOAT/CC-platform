@@ -89,47 +89,88 @@
                                     <td>
                                         <textarea name="tim_struktura" class="form-control form-control-sm" rows="3">{{ old('tim_struktura', $entry->tim_struktura ?? '') }}</textarea>
                                         <div class="mt-2">
-                                            <div class="small text-muted mb-1">
-                                                Pregled za {{ str_pad((string)($month ?? ''), 2, '0', STR_PAD_LEFT) }}/{{ $year ?? '' }} (automatski iz matrice komunikacije):
+                                            @php
+                                                $ts = $teamSummary ?? [];
+                                                $stats = $ts['stats'] ?? [];
+                                            @endphp
+                                            <div class="d-flex flex-wrap gap-2 mb-2">
+                                                <span class="badge bg-secondary">U matrici: {{ (int)($stats['total_matrix'] ?? 0) }}</span>
+                                                <span class="badge bg-success">Na projektu: {{ (int)($stats['active_count'] ?? 0) }}</span>
+                                                <span class="badge bg-primary">Došlo u mesecu: {{ (int)($stats['arrived_count'] ?? 0) }}</span>
+                                                <span class="badge bg-warning text-dark">Otišlo u mesecu: {{ (int)($stats['left_count'] ?? 0) }}</span>
                                             </div>
+                                            <div class="small text-muted mb-2">
+                                                Pregled za {{ str_pad((string)($month ?? ''), 2, '0', STR_PAD_LEFT) }}/{{ $year ?? '' }}
+                                                (iz <a href="{{ route('projects.communication-plan', $project) }}">matrice komunikacije</a>):
+                                            </div>
+
+                                            <div class="mb-3">
+                                                <div class="border rounded p-2 bg-white">
+                                                    <div class="fw-semibold small mb-2">Trenutno na projektu po poziciji</div>
+                                                    @forelse(($ts['active_by_position'] ?? []) as $group)
+                                                        <div class="mb-2">
+                                                            <div class="fw-semibold small">
+                                                                {{ $group['position'] }}
+                                                                <span class="text-muted">({{ $group['count'] }})</span>
+                                                            </div>
+                                                            <div class="small text-muted">
+                                                                @foreach($group['members'] as $m)
+                                                                    <span class="d-inline-block me-2 mb-1">
+                                                                        <span class="text-dark">{{ $m['name'] }}</span>
+                                                                        @if(!empty($m['company_name']))
+                                                                            <span class="text-muted">— {{ $m['company_name'] }}</span>
+                                                                        @endif
+                                                                    </span>@if(!$loop->last),@endif
+                                                                @endforeach
+                                                            </div>
+                                                        </div>
+                                                    @empty
+                                                        <div class="text-muted small">Nema aktivnih članova tima u matrici.</div>
+                                                    @endforelse
+                                                </div>
+                                            </div>
+
                                             <div class="row g-2">
                                                 <div class="col-12 col-md-6">
                                                     <div class="border rounded p-2 bg-light">
-                                                        <div class="fw-semibold small mb-1">Došli na projekat ({{ count($teamArrived ?? []) }})</div>
-                                                        @if(!empty($teamArrived) && count($teamArrived) > 0)
-                                                            <ul class="mb-0 ps-3 small">
-                                                                @foreach($teamArrived as $p)
-                                                                    <li>
-                                                                        <span class="fw-semibold">{{ $p->name }}</span>
-                                                                        <span class="text-muted">— {{ $p->position ?: 'bez pozicije' }}</span>
-                                                                    </li>
+                                                        <div class="fw-semibold small mb-1">
+                                                            Došli na projekat u mesecu ({{ (int)($stats['arrived_count'] ?? 0) }})
+                                                        </div>
+                                                        @forelse(($ts['arrived_by_position'] ?? []) as $group)
+                                                            <div class="small mb-2">
+                                                                <span class="fw-semibold">{{ $group['position'] }}</span>
+                                                                <span class="text-muted">({{ $group['count'] }})</span>:
+                                                                @foreach($group['members'] as $m)
+                                                                    {{ $m['name'] }}@if(!empty($m['date'])) <span class="text-muted">({{ $m['date'] }})</span>@endif@if(!$loop->last), @endif
                                                                 @endforeach
-                                                            </ul>
-                                                        @else
-                                                            <div class="text-muted small">Nema promena.</div>
-                                                        @endif
+                                                            </div>
+                                                        @empty
+                                                            <div class="text-muted small">Nema novih unosa u matrici u ovom mesecu.</div>
+                                                        @endforelse
                                                     </div>
                                                 </div>
                                                 <div class="col-12 col-md-6">
                                                     <div class="border rounded p-2 bg-light">
-                                                        <div class="fw-semibold small mb-1">Otišli sa projekta ({{ count($teamLeft ?? []) }})</div>
-                                                        @if(!empty($teamLeft) && count($teamLeft) > 0)
-                                                            <ul class="mb-0 ps-3 small">
-                                                                @foreach($teamLeft as $p)
-                                                                    <li>
-                                                                        <span class="fw-semibold">{{ $p->name }}</span>
-                                                                        <span class="text-muted">— {{ $p->position ?: 'bez pozicije' }}</span>
-                                                                    </li>
+                                                        <div class="fw-semibold small mb-1">
+                                                            Otišli sa projekta u mesecu ({{ (int)($stats['left_count'] ?? 0) }})
+                                                        </div>
+                                                        @forelse(($ts['left_by_position'] ?? []) as $group)
+                                                            <div class="small mb-2">
+                                                                <span class="fw-semibold">{{ $group['position'] }}</span>
+                                                                <span class="text-muted">({{ $group['count'] }})</span>:
+                                                                @foreach($group['members'] as $m)
+                                                                    {{ $m['name'] }}@if(!empty($m['date'])) <span class="text-muted">({{ $m['date'] }})</span>@endif@if(!$loop->last), @endif
                                                                 @endforeach
-                                                            </ul>
-                                                        @else
-                                                            <div class="text-muted small">Nema promena.</div>
-                                                        @endif
+                                                            </div>
+                                                        @empty
+                                                            <div class="text-muted small">Nema označenih odlazaka u ovom mesecu.</div>
+                                                        @endforelse
                                                     </div>
                                                 </div>
                                             </div>
                                             <div class="small text-muted mt-1">
-                                                Napomena: „Otišli“ se računa kada je u matrici čekirano <em>Nije više na projektu</em> (promena u tom mesecu).
+                                                „Došli“ = novi unos u matrici u mesecu. „Otišli“ = čekirano <em>Nije više na projektu</em> u tom mesecu.
+                                                Više lica na istoj poziciji prikazana su zbirno.
                                             </div>
                                         </div>
                                     </td>

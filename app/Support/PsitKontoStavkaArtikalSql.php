@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -14,19 +15,29 @@ class PsitKontoStavkaArtikalSql
     private static array $tableColumnsCache = [];
 
     /**
+     * @param  array{
+     *     include_art?: bool,
+     *     include_analitika?: bool,
+     *     include_proj?: bool
+     * }  $options
      * @return array{
      *     from: string,
+     *     from_base: string,
      *     select: string,
      *     has_vrsta_analitike: bool,
      *     analitika: array<string, mixed>
      * }
      */
-    public static function queryParts(string $schema, ?string $conn = null): array
+    public static function queryParts(string $schema, ?string $conn = null, array $options = []): array
     {
+        $includeArt = (bool) ($options['include_art'] ?? true);
+        $includeAnalitika = (bool) ($options['include_analitika'] ?? true);
+        $includeProj = (bool) ($options['include_proj'] ?? true);
         $analitika = self::buildAnalitikaContext($conn);
 
         return [
-            'from' => self::buildFromSql($schema, $analitika),
+            'from_base' => self::buildBaseFromSql($schema),
+            'from' => self::buildFromSql($schema, $analitika, $includeArt, $includeAnalitika, $includeProj),
             'select' => self::buildSelectColumns($analitika['enabled']),
             'has_vrsta_analitike' => $analitika['enabled'],
             'analitika' => $analitika,
@@ -57,38 +68,31 @@ class PsitKontoStavkaArtikalSql
             ];
         }
 
-        $stavkaLink = null;
-        foreach (['fk_nk_vrednost_analitike', 'fk_nk_vrednost_analitike_sve'] as $table) {
-            if (self::tableColumns($conn, $table) !== []) {
-                $stavkaLink = $table;
-                break;
+        return Cache::remember('psit_analitika_ctx:'.$conn, 86400, function () use ($conn) {
+            $stavkaLink = null;
+            foreach (['fk_nk_vrednost_analitike', 'fk_nk_vrednost_analitike_sve'] as $table) {
+                if (self::tableColumns($conn, $table) !== []) {
+                    $stavkaLink = $table;
+                    break;
+                }
             }
-        }
 
-        $hasPp = self::tableColumns($conn, 'pp_vrednost_analitike') !== []
-            && self::tableColumns($conn, 'pp_vrsta_analitike') !== [];
-        $hasFdUr = self::tableColumns($conn, 'fd_ur_vrednost_analitike') !== [];
-        $hasFdIr = self::tableColumns($conn, 'fd_ir_vrednost_analitike') !== [];
+            $hasPp = self::tableColumns($conn, 'pp_vrednost_analitike') !== []
+                && self::tableColumns($conn, 'pp_vrsta_analitike') !== [];
+            $hasFdUr = self::tableColumns($conn, 'fd_ur_vrednost_analitike') !== [];
+            $hasFdIr = self::tableColumns($conn, 'fd_ir_vrednost_analitike') !== [];
 
-        return [
-            'enabled' => $stavkaLink !== null || $hasPp || $hasFdUr || $hasFdIr,
-            'stavka_link_table' => $stavkaLink,
-            'has_fd_ur_analitika' => $hasFdUr && $hasPp,
-            'has_fd_ir_analitika' => $hasFdIr && $hasPp,
-        ];
+            return [
+                'enabled' => $stavkaLink !== null || $hasPp || $hasFdUr || $hasFdIr,
+                'stavka_link_table' => $stavkaLink,
+                'has_fd_ur_analitika' => $hasFdUr && $hasPp,
+                'has_fd_ir_analitika' => $hasFdIr && $hasPp,
+            ];
+        });
     }
 
-    /**
-     * @param  array<string, mixed>  $analitika
-     */
-    private static function buildFromSql(string $schema, array $analitika): string
+    private static function buildBaseFromSql(string $schema): string
     {
-        $matchSql = self::stavkaMatchSql('s', 'fis');
-        $analitikaApply = $analitika['enabled']
-            ? self::analitikaApplySql($schema, $analitika)
-            : '';
-        $projekatApply = self::projekatApplySql($schema);
-
         return "
             FROM {$schema}fk_nk_stavka_naloga_za_knjizenje s
             LEFT JOIN {$schema}fk_nk_nalog_za_knjizenje n
@@ -99,6 +103,25 @@ class PsitKontoStavkaArtikalSql
                 ON p.pp_poslovni_partner_id = s.pp_poslovni_partner_id
             LEFT JOIN {$schema}pp_organizaciona_jedinica o
                 ON o.pp_organizaciona_jedinica_id = s.pp_organizaciona_jedinica_id
+        ";
+    }
+
+    /**
+     * @param  array<string, mixed>  $analitika
+     */
+    private static function buildFromSql(
+        string $schema,
+        array $analitika,
+        bool $includeArt = true,
+        bool $includeAnalitika = true,
+        bool $includeProj = true,
+    ): string {
+        $base = self::buildBaseFromSql($schema);
+        $parts = [];
+
+        if ($includeArt) {
+            $matchSql = self::stavkaMatchSql('s', 'fis');
+            $parts[] = "
             OUTER APPLY (
                 SELECT TOP 1
                     x.artikal_id,
@@ -148,10 +171,18 @@ class PsitKontoStavkaArtikalSql
                       AND (" . self::stavkaMatchSql('s', 'fus') . ")
                 ) x
                 ORDER BY x.match_rank, x.artikal_id
-            ) art
-            {$analitikaApply}
-            {$projekatApply}
-        ";
+            ) art";
+        }
+
+        if ($includeAnalitika && $analitika['enabled']) {
+            $parts[] = self::analitikaApplySql($schema, $analitika);
+        }
+
+        if ($includeProj) {
+            $parts[] = self::projekatApplySql($schema);
+        }
+
+        return $base.implode('', $parts);
     }
 
     /**
@@ -255,16 +286,6 @@ class PsitKontoStavkaArtikalSql
                 ) z
                 ORDER BY z.src_rank, z.tip_rank, z.vrsta_analitike
             ) anal
-            OUTER APPLY (
-                SELECT
-                    STRING_AGG(
-                        CONCAT(z2.vrsta_analitike, N': ', COALESCE(z2.opis_analitike, CAST(z2.vrednost_analitike AS NVARCHAR(255)))),
-                        N' | '
-                    ) WITHIN GROUP (ORDER BY z2.vrsta_analitike) AS sve_analitike
-                FROM (
-                    {$union}
-                ) z2
-            ) anal_all
         ";
     }
 
@@ -366,8 +387,7 @@ class PsitKontoStavkaArtikalSql
             ? "
                     anal.vrsta_analitike,
                     anal.vrednost_analitike,
-                    anal.opis_analitike,
-                    anal_all.sve_analitike,"
+                    anal.opis_analitike,"
             : '';
 
         $projekatFromAnalitika = $hasAnalitika
@@ -435,76 +455,58 @@ class PsitKontoStavkaArtikalSql
         array $analitikaCtx = []
     ): array {
         $where = [];
-        $linkTable = (string) ($analitikaCtx['stavka_link_table'] ?? 'fk_nk_vrednost_analitike');
 
         if ($hasAnalitika && ! empty($filters['vrsta_analitike'])) {
             $term = '%' . $filters['vrsta_analitike'] . '%';
-            $existsLink = ! empty($analitikaCtx['stavka_link_table'])
-                ? "OR EXISTS (
+            $existsParts = ['o.naziv LIKE ?'];
+            $params[] = $term;
+
+            if (! empty($analitikaCtx['stavka_link_table'])) {
+                $link = $schema . $analitikaCtx['stavka_link_table'];
+                $existsParts[] = "EXISTS (
                     SELECT 1
-                    FROM {$schema}{$linkTable} nkva_f
+                    FROM {$link} nkva_f
                     INNER JOIN {$schema}pp_vrednost_analitike pv_f
                         ON pv_f.pp_vrednost_analitike_id = nkva_f.pp_vrednost_analitike_id
                     INNER JOIN {$schema}pp_vrsta_analitike va_f
                         ON va_f.pp_vrsta_analitike_id = pv_f.pp_vrsta_analitike_id
                     WHERE nkva_f.fk_nk_stavka_naloga_za_knjizenje_id = s.fk_nk_stavka_naloga_za_knjizenje_id
                       AND va_f.naziv LIKE ?
-                )"
-                : '';
-
-            $where[] = "(
-                anal.vrsta_analitike LIKE ?
-                OR o.naziv LIKE ?
-                {$existsLink}
-            )";
-            $params[] = $term;
-            $params[] = $term;
-            if ($existsLink !== '') {
+                )";
                 $params[] = $term;
             }
+
+            $where[] = '(' . implode(' OR ', $existsParts) . ')';
         }
 
         if (! empty($filters['subanalitika'])) {
             $term = '%' . $filters['subanalitika'] . '%';
-            if ($hasAnalitika && $schema !== '') {
-                $existsLink = ! empty($analitikaCtx['stavka_link_table'])
-                    ? "OR EXISTS (
-                        SELECT 1
-                        FROM {$schema}{$linkTable} nkva_s
-                        INNER JOIN {$schema}pp_vrednost_analitike pv_s
-                            ON pv_s.pp_vrednost_analitike_id = nkva_s.pp_vrednost_analitike_id
-                        WHERE nkva_s.fk_nk_stavka_naloga_za_knjizenje_id = s.fk_nk_stavka_naloga_za_knjizenje_id
-                          AND (pv_s.vrednost LIKE ? OR pv_s.opis LIKE ?)
-                    )"
-                    : '';
+            $existsParts = ['s.subanalitika LIKE ?', 'o.naziv LIKE ?'];
+            $params[] = $term;
+            $params[] = $term;
 
-                $where[] = "(
-                    s.subanalitika LIKE ?
-                    OR anal.vrednost_analitike LIKE ?
-                    OR anal.opis_analitike LIKE ?
-                    OR o.naziv LIKE ?
-                    {$existsLink}
+            if ($hasAnalitika && $schema !== '' && ! empty($analitikaCtx['stavka_link_table'])) {
+                $link = $schema . $analitikaCtx['stavka_link_table'];
+                $existsParts[] = "EXISTS (
+                    SELECT 1
+                    FROM {$link} nkva_s
+                    INNER JOIN {$schema}pp_vrednost_analitike pv_s
+                        ON pv_s.pp_vrednost_analitike_id = nkva_s.pp_vrednost_analitike_id
+                    WHERE nkva_s.fk_nk_stavka_naloga_za_knjizenje_id = s.fk_nk_stavka_naloga_za_knjizenje_id
+                      AND (pv_s.vrednost LIKE ? OR pv_s.opis LIKE ?)
                 )";
                 $params[] = $term;
                 $params[] = $term;
-                $params[] = $term;
-                $params[] = $term;
-                if ($existsLink !== '') {
-                    $params[] = $term;
-                    $params[] = $term;
-                }
-            } else {
-                $where[] = '(s.subanalitika LIKE ? OR o.naziv LIKE ?)';
-                $params[] = $term;
-                $params[] = $term;
             }
+
+            $where[] = '(' . implode(' OR ', $existsParts) . ')';
         }
 
         if (! empty($filters['sifra_artikla'])) {
             $term = '%' . $filters['sifra_artikla'] . '%';
             $where[] = '(
                 s.subanalitika LIKE ?
-                OR CAST(art.artikal_id AS NVARCHAR(50)) LIKE ?
+                OR ' . self::invoiceLineExistsSql($schema, 'CAST(fx.artikal_id AS NVARCHAR(50)) LIKE ?') . '
             )';
             $params[] = $term;
             $params[] = $term;
@@ -512,7 +514,7 @@ class PsitKontoStavkaArtikalSql
 
         if (! empty($filters['naziv_artikla'])) {
             $term = '%' . $filters['naziv_artikla'] . '%';
-            $where[] = '(art.naziv_artikla LIKE ? OR s.opis LIKE ?)';
+            $where[] = '(s.opis LIKE ? OR ' . self::invoiceLineExistsSql($schema, 'fx.naziv_artikla LIKE ?') . ')';
             $params[] = $term;
             $params[] = $term;
         }
@@ -520,19 +522,21 @@ class PsitKontoStavkaArtikalSql
         if (! empty($filters['jedinica_mere'])) {
             $jm = strtoupper(trim((string) $filters['jedinica_mere']));
             $where[] = '(
-                art.jedinica_mere LIKE ?
+                s.opis LIKE ?
                 OR s.opis LIKE ?
                 OR s.opis LIKE ?
                 OR s.opis LIKE ?
+                OR ' . self::invoiceLineExistsSql($schema, 'fx.jedinica_mere LIKE ?') . '
             )';
             $params[] = '%' . $jm . '%';
             $params[] = '%/' . $jm . '/%';
             $params[] = '%/' . strtolower($jm) . '/%';
             $params[] = '% ' . $jm . '%';
+            $params[] = '%' . $jm . '%';
         }
 
         if (isset($filters['kolicina']) && $filters['kolicina'] !== '' && $filters['kolicina'] !== null) {
-            $where[] = 'art.kolicina = ?';
+            $where[] = self::invoiceLineExistsSql($schema, 'fx.kolicina = ?');
             $params[] = (float) $filters['kolicina'];
         }
 
@@ -543,30 +547,70 @@ class PsitKontoStavkaArtikalSql
      * @param  list<mixed>  $params
      * @return list<string>
      */
-    public static function projekatWhereClauses(array $filters, array &$params, bool $hasAnalitika = false): array
+    public static function projekatWhereClauses(array $filters, array &$params, bool $hasAnalitika = false, string $schema = ''): array
     {
         if (empty($filters['oj'])) {
             return [];
         }
 
         $term = '%' . $filters['oj'] . '%';
-        $anal = $hasAnalitika
-            ? "OR anal.opis_analitike LIKE ?
-               OR anal.vrednost_analitike LIKE ?"
-            : '';
+        $parts = ['o.naziv LIKE ?'];
+        $params[] = $term;
 
-        $where = "(
-            o.naziv LIKE ?
-            OR proj.projekat_naziv LIKE ?
-            {$anal}
-        )";
-        $params[] = $term;
-        $params[] = $term;
-        if ($hasAnalitika) {
+        if ($schema !== '') {
+            $parts[] = "EXISTS (
+                SELECT 1
+                FROM {$schema}fd_ur ur_oj
+                LEFT JOIN {$schema}pp_organizaciona_jedinica oj_u
+                    ON oj_u.pp_organizaciona_jedinica_id = ur_oj.pp_organizaciona_jedinica_id
+                WHERE ur_oj.pp_poslovni_partner_id = s.pp_poslovni_partner_id
+                  AND COALESCE(s.broj_dokumenta, '') <> ''
+                  AND CAST(COALESCE(ur_oj.broj_dokumenta, '') AS NVARCHAR(255)) = CAST(s.broj_dokumenta AS NVARCHAR(255))
+                  AND oj_u.naziv LIKE ?
+            )";
             $params[] = $term;
+
+            $parts[] = "EXISTS (
+                SELECT 1
+                FROM {$schema}fd_ir ir_oj
+                LEFT JOIN {$schema}pp_organizaciona_jedinica oj_i
+                    ON oj_i.pp_organizaciona_jedinica_id = ir_oj.pp_organizaciona_jedinica_id
+                WHERE ir_oj.pp_poslovni_partner_id = s.pp_poslovni_partner_id
+                  AND COALESCE(s.broj_dokumenta, '') <> ''
+                  AND CAST(COALESCE(ir_oj.broj_dokumenta, '') AS NVARCHAR(255)) = CAST(s.broj_dokumenta AS NVARCHAR(255))
+                  AND oj_i.naziv LIKE ?
+            )";
             $params[] = $term;
         }
 
-        return [$where];
+        return ['(' . implode(' OR ', $parts) . ')'];
+    }
+
+    private static function invoiceLineExistsSql(string $schema, string $extraCondition): string
+    {
+        $irMatch = self::stavkaMatchSql('s', 'fis');
+        $urMatch = self::stavkaMatchSql('s', 'fus');
+
+        return "EXISTS (
+            SELECT 1
+            FROM (
+                SELECT fis.artikal_id, fis.naziv_artikla, fis.jedinica_mere, fis.kolicina
+                FROM {$schema}fd_ir ir
+                INNER JOIN {$schema}fd_ir_stavka fis ON fis.fd_ir_id = ir.fd_ir_id
+                WHERE ir.pp_poslovni_partner_id = s.pp_poslovni_partner_id
+                  AND COALESCE(s.broj_dokumenta, '') <> ''
+                  AND CAST(COALESCE(ir.broj_dokumenta, '') AS NVARCHAR(255)) = CAST(s.broj_dokumenta AS NVARCHAR(255))
+                  AND ({$irMatch})
+                UNION ALL
+                SELECT fus.artikal_id, fus.naziv_artikla, fus.jedinica_mere, fus.kolicina
+                FROM {$schema}fd_ur ur
+                INNER JOIN {$schema}fd_ur_stavka fus ON fus.fd_ur_id = ur.fd_ur_id
+                WHERE ur.pp_poslovni_partner_id = s.pp_poslovni_partner_id
+                  AND COALESCE(s.broj_dokumenta, '') <> ''
+                  AND CAST(COALESCE(ur.broj_dokumenta, '') AS NVARCHAR(255)) = CAST(s.broj_dokumenta AS NVARCHAR(255))
+                  AND ({$urMatch})
+            ) fx
+            WHERE {$extraCondition}
+        )";
     }
 }

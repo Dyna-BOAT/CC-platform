@@ -43,6 +43,12 @@
         </div>
     @endif
 
+    @if(!empty($defaultDateRangeApplied))
+        <div class="alert alert-info py-2 small">
+            Prikaz je automatski ograničen na tekuću godinu radi bržeg učitavanja. Proširite period pomoću filtera <strong>Datum od / do</strong>.
+        </div>
+    @endif
+
     @unless($isFromBilans)
     <form method="GET" action="{{ route('finances.kontoStavke') }}" class="card card-body mb-3">
         <div class="row g-2">
@@ -370,9 +376,6 @@
                                                         <td class="text-nowrap">{{ $r->vrednost_analitike ?? ($r->subanalitika ?? '—') }}</td>
                                                         <td style="min-width:140px; white-space:normal;">
                                                             {{ $r->opis_analitike ?? '—' }}
-                                                            @if(!empty($r->sve_analitike) && ($r->sve_analitike !== ($r->opis_analitike ?? '')))
-                                                                <div class="small text-muted">{{ $r->sve_analitike }}</div>
-                                                            @endif
                                                         </td>
                                                         <td class="text-nowrap">{{ $sifraArt !== '' ? $sifraArt : '—' }}</td>
                                                         <td style="min-width:180px; white-space:normal;">{{ $nazivArt !== '' ? $nazivArt : '—' }}</td>

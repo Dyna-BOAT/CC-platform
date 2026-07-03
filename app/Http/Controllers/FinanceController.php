@@ -1140,6 +1140,7 @@ class FinanceController extends Controller
 
     public function kontoStavke(Request $request)
     {
+        @set_time_limit(90);
         // Read-only pregled stavki kada se dolazi iz Bilansa uspeha / Bilansa stanja
         // (?from_bilans=1). Tada nema filter forme i nema admin/direktor restrikcije —
         // dovoljno je da je korisnik prošao opšti CheckFinanceAccess middleware.
@@ -1194,10 +1195,16 @@ class FinanceController extends Controller
             $data['view'] = 'detaljno';
             $data['compare_years'] = false;
             unset($data['partner'], $data['pib'], $data['broj_naloga'], $data['oj'], $data['opis'], $data['status'], $data['tip']);
+        } elseif (empty($data['datum_od']) && empty($data['datum_do'])) {
+            // Bez datuma FIN upit skenira celu istoriju i može blokirati server (504).
+            $data['datum_od'] = now()->startOfYear()->toDateString();
+            $data['datum_do'] = now()->endOfYear()->toDateString();
+            $defaultDateRangeApplied = true;
         }
 
         $viewMode = (string) ($data['view'] ?? 'detaljno');
         $compareYears = (bool) ($data['compare_years'] ?? false);
+        $defaultDateRangeApplied = false;
         $paginate = !($fromBilans && $viewMode === 'detaljno');
         $perPage = (int) ($data['per_page'] ?? 50);
         $page = (int) ($data['page'] ?? 1);
@@ -1266,13 +1273,14 @@ class FinanceController extends Controller
 
         $queryParts = PsitKontoStavkaArtikalSql::queryParts($schema, $conn);
         $fromSql = $queryParts['from'];
+        $fromBaseSql = $queryParts['from_base'];
         $artikalSelect = $queryParts['select'];
         $hasAnalitika = (bool) ($queryParts['has_vrsta_analitike'] ?? false);
 
         if (!empty($data['oj'])) {
             $where = array_merge(
                 $where,
-                PsitKontoStavkaArtikalSql::projekatWhereClauses($data, $params, $hasAnalitika)
+                PsitKontoStavkaArtikalSql::projekatWhereClauses($data, $params, $hasAnalitika, $schema)
             );
         }
         if (!empty($data['opis'])) {
@@ -1305,7 +1313,7 @@ class FinanceController extends Controller
                         }
                     }
                     if (empty($years)) {
-                        $yearsSql = "SELECT DISTINCT TOP 3 YEAR(n.datum) AS y {$fromSql} {$whereSql} ORDER BY YEAR(n.datum) DESC";
+                        $yearsSql = "SELECT DISTINCT TOP 3 YEAR(n.datum) AS y {$fromBaseSql} {$whereSql} ORDER BY YEAR(n.datum) DESC";
                         $yrs = collect(DB::connection($conn)->select($yearsSql, $params))
                             ->map(fn ($r) => (int) ($r->y ?? 0))
                             ->filter(fn ($y) => $y > 0)
@@ -1340,7 +1348,7 @@ class FinanceController extends Controller
                 ";
             }
 
-            $countSql = "SELECT COUNT(1) AS c FROM (SELECT {$groupExpr} AS g {$fromSql} {$whereSql} GROUP BY {$groupExpr}) x";
+            $countSql = "SELECT COUNT(1) AS c FROM (SELECT {$groupExpr} AS g {$fromBaseSql} {$whereSql} GROUP BY {$groupExpr}) x";
             $selectSql = "
                 SELECT
                     {$groupExpr} AS {$groupAlias},
@@ -1349,7 +1357,7 @@ class FinanceController extends Controller
                     SUM(COALESCE(s.duguje, 0)) AS duguje,
                     SUM(COALESCE(s.potrazuje, 0)) AS potrazuje
                     {$yearSelect}
-                {$fromSql}
+                {$fromBaseSql}
                 {$whereSql}
                 GROUP BY {$groupExpr}
                 ORDER BY {$groupExpr} ASC
@@ -1358,7 +1366,7 @@ class FinanceController extends Controller
                 $selectSql .= "\n                OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
             }
         } else {
-            $countSql = "SELECT COUNT(1) AS c {$fromSql} {$whereSql}";
+            $countSql = "SELECT COUNT(1) AS c {$fromBaseSql} {$whereSql}";
             $selectSql = "
                 SELECT
                     s.fk_nk_stavka_naloga_za_knjizenje_id,
@@ -1435,6 +1443,7 @@ class FinanceController extends Controller
             'compareYears' => $compareYears,
             'fromBilans' => $fromBilans,
             'bilansPos' => (string) ($data['bilans_pos'] ?? ''),
+            'defaultDateRangeApplied' => $defaultDateRangeApplied ?? false,
         ]);
     }
 }
