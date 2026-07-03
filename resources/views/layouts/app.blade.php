@@ -172,6 +172,7 @@
     </script>
 
     @stack('scripts')
+    @include('includes.password-toggle')
 </body>
 
 </html>

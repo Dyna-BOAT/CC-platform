@@ -27,7 +27,7 @@
 
             <div class="mb-3">
                 <label for="password" class="form-label">{{ __('Lozinka') }}</label>
-                <input id="password" type="password" name="password" required autocomplete="current-password" class="form-control">
+                <x-password-input id="password" name="password" required autocomplete="current-password" />
                 @error('password')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
             </div>
 

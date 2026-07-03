@@ -30,7 +30,7 @@
                         </p>
                         <div class="mb-3">
                             <label for="password" class="form-label">Password</label>
-                            <input id="password" name="password" type="password" class="form-control" placeholder="Password" required>
+                            <x-password-input id="password" name="password" placeholder="Password" required />
                             @error('userDeletion.password')
                                 <div class="text-danger mt-1">{{ $message }}</div>
                             @enderror

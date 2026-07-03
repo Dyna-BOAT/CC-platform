@@ -35,16 +35,15 @@
         <!-- Password -->
         <div class="mb-3">
             <label for="password" class="form-label">Lozinka</label>
-            <input id="password" type="password" class="form-control" name="password" autocomplete="off" required>
+            <x-password-input id="password" name="password" autocomplete="off" required />
             @error('password')
                 <div class="text-danger mt-1">{{ $message }}</div>
             @enderror
         </div>
 
-        <!-- Confirm Password -->
         <div class="mb-3">
             <label for="password_confirmation" class="form-label">Potvrdi lozinku</label>
-            <input id="password_confirmation" type="password" class="form-control" name="password_confirmation" required>
+            <x-password-input id="password_confirmation" name="password_confirmation" required />
             @error('password_confirmation')
                 <div class="text-danger mt-1">{{ $message }}</div>
             @enderror
@@ -59,5 +58,6 @@
 
 <!-- Bootstrap JS -->
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+@include('includes.password-toggle')
 </body>
 </html>
