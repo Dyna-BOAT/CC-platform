@@ -52,6 +52,7 @@ Ulaz: **Pregled projekta** → kartica **Asistent projekta** → `/projects/{id}
 
 - [`OllamaChatClient`](../app/Services/ProjectAssistant/OllamaChatClient.php), [`OpenAiCompatibleChatClient`](../app/Services/ProjectAssistant/OpenAiCompatibleChatClient.php), [`LlmChatClientFactory`](../app/Services/ProjectAssistant/LlmChatClientFactory.php)
 - Deterministička pitanja (ugovaranje, rokovi, dinamika, kompozit „kako idu X radovi”) **ne zahtevaju** LLM
+- **Dinamika iz baze / promene verzija:** tipovi `dinamika` i `dinamika_promene` — pregled verzija, stavki i audit loga (`DinamikaStavkaChange`) bez kompozitne pretrage po ključnim rečima
 
 ---
 
@@ -150,8 +151,8 @@ routes/web.php                           # rute assistant.*
 1. Ulogovati se kao korisnik sa dozvoljenom ulogom (npr. Koordinator projekta, admin).
 2. Otvoriti aktivan projekat → **Asistent projekta**.
 3. Probati:
-   - „Imamo li dinamiku?” — deterministički
-   - „Šta je ugovoreno?” — deterministički
+   - „Imamo li dinamiku?” — deterministički pregled verzija
+   - „Dinamika iz baze” / „Koje su promene u dinamikama?” — pregled stavki ili istorija izmena
    - „Kako idu betonski radovi?” — kompozitna pretraga
    - Opšte pitanje — zahteva Ollama / OpenAI
 

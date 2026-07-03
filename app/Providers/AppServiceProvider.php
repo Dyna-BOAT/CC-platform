@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Models\Project;
 use App\Models\CommunicationPlan;
 use App\Models\DinamikaIzvodjenja;
+use App\Models\DinamikaStavkaChange;
 use App\Models\PlanUgovaranja;
 use App\Models\ProjectCommAttachment;
 use App\Models\ProjectLicnaKarta;
@@ -63,6 +64,7 @@ class AppServiceProvider extends ServiceProvider
         foreach ([
             PlanUgovaranja::class,
             DinamikaIzvodjenja::class,
+            DinamikaStavkaChange::class,
             CommunicationPlan::class,
             ProjectMesecnoPracenje::class,
             ProjectLicnaKarta::class,

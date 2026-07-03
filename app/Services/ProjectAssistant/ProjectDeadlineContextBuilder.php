@@ -4,14 +4,17 @@ namespace App\Services\ProjectAssistant;
 
 use App\Models\CommunicationPlan;
 use App\Models\DinamikaIzvodjenja;
+use App\Models\DinamikaStavkaChange;
 use App\Models\PlanUgovaranja;
 use App\Models\Project;
 use App\Models\ProjectLicnaKarta;
 use App\Models\ProjectMesecnoPracenje;
 use App\Models\UgovorInvestitor;
 use App\Models\UgovorPodizvodjac;
+use App\Services\Dinamika\DinamikaStavkaChangeLogger;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Schema;
 
 class ProjectDeadlineContextBuilder
 {
@@ -184,6 +187,11 @@ class ProjectDeadlineContextBuilder
 
         $komunikacija = $this->komunikacijaLoader->load($project);
         $izvestaji = $this->izvestajiLoader->load($project, $verzija);
+        $dinamikaPregled = [
+            'verzije' => DinamikaIzvodjenja::planNabavkaGenerateContext($project->id),
+            'aktivna_verzija' => $verzija > 0 ? $verzija : null,
+            'broj_stavki' => count($radoviIzvrsioci),
+        ];
 
         return [
             'projekat' => [
@@ -211,6 +219,8 @@ class ProjectDeadlineContextBuilder
             'izvestaji' => $izvestaji,
             'ugovaranje_pregled' => $ugovaranjePregled,
             'radovi_i_izvrsioci' => $radoviIzvrsioci,
+            'dinamika_pregled' => $dinamikaPregled,
+            'dinamika_promene_poslednje' => $this->loadDinamikaPromene($project->id),
             'plan_ugovaranja' => $planUgovaranjaStavke,
             'plan_podugovaranja' => $planUgovaranjaStavke,
             'ugovori_podizvodjaca' => $ugovoriPodizvodjaca,
@@ -398,5 +408,50 @@ class ProjectDeadlineContextBuilder
         $num = is_numeric($amount) ? (float) $amount : 0;
 
         return number_format($num, 2, ',', '.').($valuta ? ' '.$valuta : '');
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function loadDinamikaPromene(int $projectId): array
+    {
+        if (! Schema::hasTable('dinamika_stavka_changes')) {
+            return [];
+        }
+
+        $logger = app(DinamikaStavkaChangeLogger::class);
+
+        return DinamikaStavkaChange::query()
+            ->where('project_id', $projectId)
+            ->with(['user', 'dinamika.grupaRadova', 'dinamika.vrstaRadova', 'dinamika.pozicijaRadova'])
+            ->orderByDesc('created_at')
+            ->limit(30)
+            ->get()
+            ->map(function (DinamikaStavkaChange $row) use ($logger) {
+                $stavka = $row->dinamika;
+                $labelParts = array_filter([
+                    $stavka?->grupaRadova?->naziv,
+                    $stavka?->vrstaRadova?->naziv,
+                    $stavka?->pozicijaRadova?->naziv,
+                    $stavka?->opis_radova,
+                    $row->snapshot['label'] ?? null,
+                ]);
+                $stavkaLabel = $labelParts !== []
+                    ? implode(' / ', $labelParts)
+                    : ('Stavka #'.($row->dinamika_izvodjenja_id ?? '?'));
+
+                return [
+                    'id' => $row->id,
+                    'verzija_br' => $row->verzija_br,
+                    'action' => $row->action,
+                    'action_label' => $row->actionLabel(),
+                    'user' => $row->user?->name,
+                    'created_at' => $row->created_at?->format('d.m.Y H:i'),
+                    'stavka_label' => $stavkaLabel,
+                    'changes_summary' => $logger->formatChangesForDisplay($row->changes ?? []),
+                ];
+            })
+            ->values()
+            ->all();
     }
 }

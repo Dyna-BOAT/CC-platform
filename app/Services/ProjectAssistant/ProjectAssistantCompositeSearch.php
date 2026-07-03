@@ -13,9 +13,10 @@ class ProjectAssistantCompositeSearch
     {
         $keywords = $this->extractKeywords($question);
         $from = $this->extractDateFrom($question);
+        $dinamikaMeta = $this->isDinamikaMetaQuestion($question, $keywords);
 
         return [
-            'dinamika' => $this->searchDinamika($context, $keywords),
+            'dinamika' => $this->searchDinamika($context, $keywords, $dinamikaMeta),
             'ugovori' => $this->searchUgovori($context, $keywords),
             'komunikacija' => $this->searchKomunikacija($context, $keywords, $from),
             'izvestaji' => $this->searchIzvestaji($context, $keywords),
@@ -53,10 +54,14 @@ class ProjectAssistantCompositeSearch
      * @param  list<string>  $keywords
      * @return list<array<string, mixed>>
      */
-    private function searchDinamika(array $context, array $keywords): array
+    private function searchDinamika(array $context, array $keywords, bool $metaQuestion = false): array
     {
         $rows = $context['radovi_i_izvrsioci'] ?? [];
-        if ($keywords === []) {
+        if ($rows === []) {
+            return [];
+        }
+
+        if ($metaQuestion || $keywords === []) {
             return array_slice($rows, 0, 15);
         }
 
@@ -171,6 +176,25 @@ class ProjectAssistantCompositeSearch
         }
 
         return $hits;
+    }
+
+    /**
+     * @param  list<string>  $keywords
+     */
+    private function isDinamikaMetaQuestion(string $question, array $keywords): bool
+    {
+        $q = mb_strtolower($question);
+        if (preg_match('/\b(dinamik\w*|dinimik\w*|verzij\w*|promen\w*|izmen\w*)\b/u', $q)) {
+            return true;
+        }
+
+        foreach ($keywords as $kw) {
+            if (preg_match('/^(dinamik|dinimik|verzij|promen|izmen|baze)/u', $kw)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

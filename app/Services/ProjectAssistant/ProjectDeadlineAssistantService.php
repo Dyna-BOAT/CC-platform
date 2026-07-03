@@ -78,7 +78,8 @@ class ProjectDeadlineAssistantService
             'rokovi' => ProjectSpecializedAnswers::rokovi($context),
             'tim' => ProjectSpecializedAnswers::tim($context),
             'finansije' => ProjectSpecializedAnswers::finansije($context),
-            'dinamika' => ProjectSpecializedAnswers::dinamika($context),
+            'dinamika' => ProjectDinamikaAnswerBuilder::pregled($context, $question),
+            'dinamika_promene' => ProjectDinamikaAnswerBuilder::promene($context),
             'problemi' => ProjectSpecializedAnswers::problemi($context),
             'dokumentacija' => 'Pretraga dokumentacije na Drive-u biće dostupna nakon indeksiranja. Koristite osvežavanje indeksa.',
             default => null,
@@ -108,7 +109,7 @@ class ProjectDeadlineAssistantService
             'tim' => ['projekat', 'tim'],
             'finansije' => ['projekat', 'finansijska_rekapitulacija', 'ugovor_investitor'],
             'rokovi' => ['projekat', 'grupe', 'rokovi'],
-            default => ['projekat', 'verzija_dinamike', 'grupe', 'tim', 'mesecno_pracenje'],
+            default => ['projekat', 'verzija_dinamike', 'grupe', 'tim', 'mesecno_pracenje', 'dinamika_pregled', 'dinamika_promene_poslednje'],
         };
 
         return array_intersect_key($context, array_flip($keys));

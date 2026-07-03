@@ -45,8 +45,17 @@ class ProjectAssistantQuestionRouter
             return ['type' => 'dokumentacija', 'composite' => false];
         }
 
-        if (preg_match('/\b(dinamik|verzija dinamike|imamo li dinamiku)\b/u', $q)) {
-            return ['type' => 'dinamika', 'composite' => true];
+        if (preg_match('/\b(promen\w*|izmen\w*|istorij\w*|verzij\w*|changelog)\b/u', $q)
+            && preg_match('/\b(dinamik\w*|dinimik\w*)\b/u', $q)) {
+            return ['type' => 'dinamika_promene', 'composite' => false];
+        }
+
+        if (preg_match('/\b(imamo li dinamiku)\b/u', $q)) {
+            return ['type' => 'dinamika', 'composite' => false];
+        }
+
+        if (preg_match('/\b(dinamik\w*|dinimik\w*|verzija dinamike)\b/u', $q)) {
+            return ['type' => 'dinamika', 'composite' => false];
         }
 
         if (preg_match('/\b(radovi|beton|izvođenj|temelj|ag radovi|kako idu)\b/u', $q)) {
