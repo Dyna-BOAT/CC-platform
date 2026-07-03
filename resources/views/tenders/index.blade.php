@@ -157,6 +157,12 @@
         <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     </div>
     @endif
+    @if(session('error'))
+    <div class="alert alert-danger alert-dismissible fade show">
+        {{ session('error') }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    @endif
     <div class="row align-items-center mb-3">
         <div class="col d-flex align-items-center gap-2">
             <h5 class="mb-0">Lista tendera</h5>
@@ -310,6 +316,13 @@
                             @else
                             <a href="{{ route('projects.index') }}" class="btn btn-secondary btn-sm">Pogledaj na listi aktivnih projekata</a>
                             @endif
+                            @endif
+                            @if(\App\Support\TenderTeamAccess::canDeleteTenderUi(auth()->user(), $tender))
+                            <form method="POST" action="{{ route('tenders.destroy', $tender) }}" class="d-inline" onsubmit="return confirm('Da li ste sigurni da želite da obrišete tender „{{ $tender->name }}”? Ova radnja se ne može poništiti.');">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="btn btn-outline-danger btn-sm">Obriši tender</button>
+                            </form>
                             @endif
                             @if(\App\Support\TenderTeamAccess::canManageDocsAndOffersUi(auth()->user(), $tender))
                             <a href="{{ route('tender.folder', ['tender' => $tender, 'path' => 'Tenderi/'.$tender->name]) }}" class="btn btn-light btn-outline-dark btn-sm">Tenderska dokumentacija</a>

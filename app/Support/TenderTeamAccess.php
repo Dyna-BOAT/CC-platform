@@ -110,4 +110,18 @@ class TenderTeamAccess
             'Rukovodilac nabavke', 'Menadžer službe nabavke',
         ]);
     }
+
+    /** Brisanje tendera — kreator ili admin. */
+    public static function canDeleteTenderUi(?User $user, Tender $tender): bool
+    {
+        if (! $user || $tender->name === 'CONFIG') {
+            return false;
+        }
+
+        if ($user->hasAnyRole(['admin', 'superadmin'])) {
+            return true;
+        }
+
+        return (int) ($tender->created_by ?? 0) === (int) $user->id;
+    }
 }

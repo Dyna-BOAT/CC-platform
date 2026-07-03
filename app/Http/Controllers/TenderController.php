@@ -3,6 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Http\Adapter\TenderStorage;
+use App\Models\CommunicationPlan;
+use App\Models\ListaPonuda;
+use App\Models\Project;
 use App\Models\Tender;
 use App\Models\TenderDocument;
 use App\Models\TenderPonuda;
@@ -15,6 +18,7 @@ use App\Support\TenderTep0Access;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Exception;
 use Illuminate\Support\Str;
 
@@ -241,6 +245,11 @@ class TenderController extends Controller
         $u = auth()->user();
         if (!$u) return false;
         return $u->hasAnyRole($this->rolesIncludingTechnicalDirector(self::TENDER_CREATE_ROLES));
+    }
+
+    private function canDeleteTender(Tender $tender): bool
+    {
+        return TenderTeamAccess::canDeleteTenderUi(auth()->user(), $tender);
     }
 
     public function updatePonudaStatus(Request $request)
@@ -717,7 +726,39 @@ class TenderController extends Controller
      */
     public function destroy(Tender $tender)
     {
-        //
+        if (! $this->canDeleteTender($tender)) {
+            abort(403, 'Nemate dozvolu da obrišete ovaj tender.');
+        }
+
+        $user = auth()->user();
+        if (! $user->hasAnyRole(['admin', 'superadmin'])) {
+            if ($tender->zavodni_broj) {
+                return redirect()
+                    ->route('tenders.index')
+                    ->with('error', 'Tender je na listi aktivnih projekata i ne može biti obrisan. Obratite se administratoru.');
+            }
+            if (ListaPonuda::where('tender_id', $tender->id)->exists()) {
+                return redirect()
+                    ->route('tenders.index')
+                    ->with('error', 'Tender ima upite ili ponude u evidenciji i ne može biti obrisan.');
+            }
+        }
+
+        try {
+            DB::transaction(function () use ($tender) {
+                Project::where('tender_id', $tender->id)->update(['tender_id' => null]);
+                CommunicationPlan::where('tender_id', $tender->id)->delete();
+                $tender->delete();
+            });
+        } catch (Exception $e) {
+            return redirect()
+                ->route('tenders.index')
+                ->with('error', 'Brisanje nije uspelo: '.$e->getMessage());
+        }
+
+        return redirect()
+            ->route('tenders.index')
+            ->with('success', 'Tender je obrisan.');
     }
 
     public function folder(Tender $tender, $path = '')
