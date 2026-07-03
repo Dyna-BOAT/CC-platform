@@ -211,7 +211,9 @@
                     @endif
                 </td>
                 <td>
-                    <a href="#" class="btn btn-outline-dark btn-sm" data-bs-toggle="modal" data-bs-target="#uploadModal" data-id="{{ $ponuda->id }}">Dodaj ponudu</a>
+                    <a href="#" class="btn btn-outline-dark btn-sm" data-bs-toggle="modal" data-bs-target="#uploadModal"
+                       data-id="{{ $ponuda->id }}"
+                       data-project-id="{{ $ponuda->project_id ?? ($project->id ?? '') }}">Dodaj ponudu</a>
                     <!-- Modal za upload fajlova -->
                     <div class="modal fade" id="uploadModal" tabindex="-1" aria-labelledby="uploadModalLabel{{ $ponuda->id }}" aria-hidden="true">
                         <div class="modal-dialog">
@@ -228,6 +230,7 @@
                                     <div class="form-control">{{ $ponuda->poslovniPartner?->naziv }}</div>
                                     <input type="hidden" name="poslovni_partner_id" value="{{ $ponuda->poslovni_partner_id }}">
                                     <input type="hidden" name="lista_ponuda_id" id="listaPonudaId">
+                                    <input type="hidden" name="project_id" id="uploadProjectId" value="{{ $project->id ?? '' }}">
                                     <input type="hidden" name="tender_id" value="{{ $tender->id }}">
                                     <div class="mb-3">
                                         <label for="vrednost_radova" class="form-label">Vrednost ponude</label>
@@ -333,7 +336,8 @@
             // Generiši HTML sa dokumentima
             let html = `<h6>Dokumenti za: ${ponudaNaziv}</h6><ul>`;
             ponudaDocs.forEach(doc => {
-                html += `<li><a href="${doc.google_file_id}" target="_blank">${doc.filename}</a></li>`;
+                const fileId = doc.google_file_id || doc.path;
+                html += `<li><a href="https://drive.google.com/file/d/${fileId}/view" target="_blank">${doc.filename}</a></li>`;
             });
             html += `</ul>`;
             html += `<div class="form-check mt-2">
@@ -350,6 +354,7 @@
         uploadModal.addEventListener('show.bs.modal', function(event) {
             const button = event.relatedTarget;
             document.getElementById('listaPonudaId').value = button.getAttribute('data-id') || '';
+            document.getElementById('uploadProjectId').value = button.getAttribute('data-project-id') || '';
             document.getElementById('uploadPartnerId').value = button.getAttribute('data-partner-id') || '';
             document.getElementById('uploadPartnerName').textContent = button.getAttribute('data-partner-name') || '-';
             var vr = button.getAttribute('data-vrednost') || '';
@@ -386,11 +391,11 @@
         `;
 
             documents.forEach((doc, index) => {
-                const fileUrl = `/${doc.path}`;
+                const fileId = doc.google_file_id || doc.path;
                 html += `
                 <tr>
                     <td>${doc.filename}</td>
-                    <td><a href="https://drive.google.com/file/d/${fileUrl}/view" target="_blank" class="btn btn-sm btn-outline-secondary">Otvori</a></td>
+                    <td><a href="https://drive.google.com/file/d/${fileId}/view" target="_blank" class="btn btn-sm btn-outline-secondary">Otvori</a></td>
                 </tr>
             `;
             });

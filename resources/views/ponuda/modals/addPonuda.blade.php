@@ -4,6 +4,9 @@
         <form action="{{ route('lista-ponuda.store') }}" method="POST" enctype="multipart/form-data" class="modal-content">
             @csrf
             <input type="hidden" name="tender_id" value="{{ $tender->id }}">
+            @if(!empty($project))
+            <input type="hidden" name="project_id" value="{{ $project->id }}">
+            @endif
             <input type="hidden" name="user_id" value="{{ auth()->id() }}">
 
             <div class="modal-header">

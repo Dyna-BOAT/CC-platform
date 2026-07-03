@@ -16,6 +16,7 @@ use App\Models\Project;
 use App\Models\Tender;
 use App\Models\TenderDocument;
 use App\Services\MailService;
+use App\Services\Ponude\ListaPonudaDocumentUploader;
 use App\Services\Ponude\ListaPonudaSearchService;
 use App\Support\UpitPonudaAccess;
 use Illuminate\Http\Request;
@@ -42,7 +43,8 @@ class ListaPonudaController extends Controller
             ->orderBy('created_at', 'desc') // sortiranje od najnovijih
             ->paginate(10);
         $tender = Tender::with('projects')->find($tenderId);
-        $project = $tender?->projects?->first();
+        $project = $tender?->projects?->firstWhere('status', 'neaktivan')
+            ?? $tender?->projects?->first();
         // $korisnici koji su slali upite za ovaj tender (za filter "Poslao")
         $posiljaoci = \App\Models\User::whereIn('id', function ($q) use ($tenderId) {
                 $q->select('user_id')
@@ -141,10 +143,16 @@ class ListaPonudaController extends Controller
             $data['rad'] = $request->has('rad');
         }
 
-        // derive project_id if missing (use first project on tender)
+        // derive project_id if missing (prefer neaktivan projekat na tenderu)
         if (empty($data['project_id'])) {
             $tender = Tender::with('projects')->find($data['tender_id']);
-            $data['project_id'] = $tender?->projects?->first()?->id;
+            $data['project_id'] = $tender?->projects?->firstWhere('status', 'neaktivan')?->id
+                ?? $tender?->projects?->first()?->id;
+        } elseif (! empty($data['project_id'])) {
+            $linked = Project::query()->find($data['project_id']);
+            if ($linked && empty($linked->tender_id)) {
+                Project::query()->whereKey($linked->id)->update(['tender_id' => $data['tender_id']]);
+            }
         }
 
         // derive names
@@ -174,9 +182,12 @@ class ListaPonudaController extends Controller
 
         // Optional upload from "Dodaj ponudu na listu" modal
         if ($request->hasFile('dokument_ponude')) {
-            $tenderStorage = new \App\Http\Adapter\TenderStorage();
-            $uploaded = $tenderStorage->uploadFilesToPonuda([$request->file('dokument_ponude')]);
-            if (!empty($uploaded)) {
+            $uploader = app(ListaPonudaDocumentUploader::class);
+            $project = ! empty($data['project_id'])
+                ? Project::query()->find($data['project_id'])
+                : null;
+            $uploaded = $uploader->upload([$request->file('dokument_ponude')], $ponuda, $project);
+            if (! empty($uploaded)) {
                 PonudaDokument::create([
                     'user_id' => Auth::id(),
                     'lista_ponuda_id' => $ponuda->id,
@@ -198,9 +209,21 @@ class ListaPonudaController extends Controller
         $userId = Auth::id();
         $ponudaId = $request->lista_ponuda_id;
         $files = $request->file('files');
-        $tenderStorage = new \App\Http\Adapter\TenderStorage();
+        $ponuda = $ponudaId ? ListaPonuda::query()->with('project')->find($ponudaId) : null;
 
-        $uploadedFiles = $tenderStorage->uploadFilesToPonuda($files);
+        if (! $ponuda) {
+            return back()->with('error', 'Ponuda nije pronađena.');
+        }
+
+        $project = $request->filled('project_id')
+            ? Project::query()->find($request->project_id)
+            : null;
+
+        $uploadedFiles = app(ListaPonudaDocumentUploader::class)->upload(
+            is_array($files) ? $files : ($files ? [$files] : []),
+            $ponuda,
+            $project
+        );
 
         foreach ($uploadedFiles as $file) {
             PonudaDokument::create([
