@@ -25,6 +25,16 @@ class UlaznePonudeListaSyncService
     ];
 
     /**
+     * @return list<Project>
+     */
+    private function projectsForTender(Tender $tender): array
+    {
+        $tender->loadMissing('project');
+
+        return $tender->project ? [$tender->project] : [];
+    }
+
+    /**
      * @return array{drive_files: int, plan_files: int, already_on_lista: int}
      */
     public function preview(Tender $tender): array
@@ -33,8 +43,7 @@ class UlaznePonudeListaSyncService
         $planFiles = 0;
         $knownIds = $this->existingGoogleFileIds((int) $tender->id);
 
-        $tender->loadMissing('projects');
-        foreach ($tender->projects as $project) {
+        foreach ($this->projectsForTender($tender) as $project) {
             foreach ($this->collectDriveFilesForProject($project) as $f) {
                 if (!in_array($f['google_file_id'], $knownIds, true)) {
                     $driveFiles++;
@@ -66,10 +75,9 @@ class UlaznePonudeListaSyncService
             'errors' => [],
         ];
 
-        $tender->loadMissing('projects');
         $knownIds = $this->existingGoogleFileIds((int) $tender->id);
 
-        foreach ($tender->projects as $project) {
+        foreach ($this->projectsForTender($tender) as $project) {
             foreach ($this->collectPlanPonudaFilesForProject($project) as $pf) {
                 $gid = $pf['google_file_id'] ?? null;
                 if (!$gid) {

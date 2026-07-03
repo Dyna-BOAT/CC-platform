@@ -15,9 +15,12 @@ use App\Models\PoslovniPartner;
 use App\Models\Project;
 use App\Models\Tender;
 use App\Models\TenderDocument;
+use App\Models\User;
 use App\Services\MailService;
 use App\Services\Ponude\ListaPonudaDocumentUploader;
 use App\Services\Ponude\ListaPonudaSearchService;
+use App\Services\Ponude\UlaznePonudeListaSyncService;
+use App\Support\TenderListVisibility;
 use App\Support\UpitPonudaAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -42,9 +45,8 @@ class ListaPonudaController extends Controller
             // ->with('project', 'poslovniPartner', 'user', 'planUgovaranja', 'evoluacije', 'dinamikaIzvodjenja')
             ->orderBy('created_at', 'desc') // sortiranje od najnovijih
             ->paginate(10);
-        $tender = Tender::with('projects')->find($tenderId);
-        $project = $tender?->projects?->firstWhere('status', 'neaktivan')
-            ?? $tender?->projects?->first();
+        $tender = Tender::with('project')->find($tenderId);
+        $project = $tender?->project;
         // $korisnici koji su slali upite za ovaj tender (za filter "Poslao")
         $posiljaoci = \App\Models\User::whereIn('id', function ($q) use ($tenderId) {
                 $q->select('user_id')
@@ -71,7 +73,7 @@ class ListaPonudaController extends Controller
      */
     public function importUlaznePonude(Request $request, $tenderId)
     {
-        $tender = Tender::with('projects')->findOrFail($tenderId);
+        $tender = Tender::with('project')->findOrFail($tenderId);
 
         try {
             $stats = app(UlaznePonudeListaSyncService::class)->import($tender);
@@ -145,9 +147,11 @@ class ListaPonudaController extends Controller
 
         // derive project_id if missing (prefer neaktivan projekat na tenderu)
         if (empty($data['project_id'])) {
-            $tender = Tender::with('projects')->find($data['tender_id']);
-            $data['project_id'] = $tender?->projects?->firstWhere('status', 'neaktivan')?->id
-                ?? $tender?->projects?->first()?->id;
+            $tender = Tender::with('project')->find($data['tender_id']);
+            $linkedProject = $tender?->project;
+            $data['project_id'] = ($linkedProject && $linkedProject->status === 'neaktivan')
+                ? $linkedProject->id
+                : $linkedProject?->id;
         } elseif (! empty($data['project_id'])) {
             $linked = Project::query()->find($data['project_id']);
             if ($linked && empty($linked->tender_id)) {
@@ -355,30 +359,46 @@ class ListaPonudaController extends Controller
         UpitPonudaAccess::authorizeGlobal($request->user());
 
         $projects = $this->projectsForGlobalUpit();
+        $tenders = $this->tendersForGlobalUpit($request->user());
         $project = null;
+        $tender = null;
 
-        if ($request->filled('project')) {
+        if ($request->filled('tender')) {
+            $tender = $tenders->firstWhere('id', (int) $request->query('tender'));
+            if (! $tender) {
+                return redirect()
+                    ->route('upit-ponuda.global')
+                    ->with('error', 'Izabrani tender nije na listi tendera.');
+            }
+            $project = $tender->project;
+        } elseif ($request->filled('project')) {
             $project = $projects->firstWhere('id', (int) $request->query('project'));
             if (! $project) {
                 return redirect()
                     ->route('upit-ponuda.global')
                     ->with('error', 'Izabrani projekat nije na listi projekata.');
             }
+            if ($project->tender_id) {
+                $tender = $tenders->firstWhere('id', (int) $project->tender_id);
+            }
         }
 
         $viewData = [
             'globalUpit' => true,
             'projects' => $projects,
+            'tenders' => $tenders,
             'project' => $project,
         ];
 
-        if ($project && $project->tender_id) {
-            $viewData = array_merge($this->sendUpitViewData((int) $project->tender_id), $viewData);
+        if ($tender) {
+            $viewData = array_merge($this->sendUpitViewData((int) $tender->id), $viewData);
+            $viewData['tender'] = $tender;
+            $viewData['project'] = $project;
         } else {
             $viewData['tender'] = null;
         }
 
-        $viewData['ponudePretraga'] = $this->globalPonudePretraga($request, $projects);
+        $viewData['ponudePretraga'] = $this->globalPonudePretraga($request, $projects, $tenders);
         $viewData['posiljaociPretraga'] = \App\Models\User::query()
             ->whereIn('id', ListaPonuda::query()->whereNotNull('user_id')->distinct()->select('user_id'))
             ->orderBy('name')
@@ -402,6 +422,29 @@ class ListaPonudaController extends Controller
         return view('ponuda.partials.send-upit-form-global', array_merge(
             $this->sendUpitViewData((int) $project->tender_id),
             ['project' => $project]
+        ));
+    }
+
+    /**
+     * HTML fragment forme za slanje upita (globalna stranica, izbor tendera).
+     */
+    public function sendUpitGlobalTenderFormFragment(Request $request, Tender $tender)
+    {
+        UpitPonudaAccess::authorizeGlobal($request->user());
+
+        if ($tender->name === 'CONFIG') {
+            abort(404);
+        }
+
+        if (! TenderListVisibility::userCanView($request->user(), $tender)) {
+            abort(403, 'Nemate pristup ovom tenderu.');
+        }
+
+        $tender->loadMissing('project');
+
+        return view('ponuda.partials.send-upit-form-global', array_merge(
+            $this->sendUpitViewData((int) $tender->id),
+            ['project' => $tender->project]
         ));
     }
 
@@ -545,7 +588,7 @@ class ListaPonudaController extends Controller
         }
     }
 
-    private function globalPonudePretraga(Request $request, $projects): ?\Illuminate\Contracts\Pagination\LengthAwarePaginator
+    private function globalPonudePretraga(Request $request, $projects, $tenders = null): ?\Illuminate\Contracts\Pagination\LengthAwarePaginator
     {
         if (! $request->filled('pretraga')) {
             return null;
@@ -565,7 +608,14 @@ class ListaPonudaController extends Controller
                 'materijali',
             ]);
 
-        if ($request->filled('project')) {
+        if ($request->filled('filter_tender_id')) {
+            $tenderId = (int) $request->input('filter_tender_id');
+            if ($tenders === null || $tenders->contains('id', $tenderId)) {
+                $query->where('tender_id', $tenderId);
+            }
+        } elseif ($request->filled('tender')) {
+            $query->where('tender_id', (int) $request->input('tender'));
+        } elseif ($request->filled('project')) {
             $filterProject = $projects->firstWhere('id', (int) $request->input('project'));
             if ($filterProject) {
                 $query->where('tender_id', $filterProject->tender_id);
@@ -594,6 +644,22 @@ class ListaPonudaController extends Controller
             ->orderByRaw("CASE WHEN status = 'aktivan' THEN 0 ELSE 1 END")
             ->orderBy('name')
             ->get(['id', 'name', 'tender_id', 'status']);
+    }
+
+    /**
+     * @return \Illuminate\Support\Collection<int, Tender>
+     */
+    private function tendersForGlobalUpit(User $user)
+    {
+        $query = Tender::query()
+            ->where('name', '!=', 'CONFIG')
+            ->with('project:id,tender_id,name,status')
+            ->orderByDesc('rok_za_predaju')
+            ->orderBy('name');
+
+        TenderListVisibility::applyToQuery($query, $user);
+
+        return $query->get(['id', 'name', 'status', 'sektor', 'rok_za_predaju', 'created_by']);
     }
 
     /**
@@ -767,8 +833,9 @@ class ListaPonudaController extends Controller
             $project = Project::find($request->project_id);
             $projectName = $project ? $project->name : null;
         }
-        if (!$projectName && $tender->relationLoaded('projects')) {
-            $projectName = optional($tender->projects->first())->name;
+        if (! $projectName) {
+            $tender->loadMissing('project');
+            $projectName = $tender->project?->name;
         }
         if (!$projectName) {
             $projectName = optional(Project::where('tender_id', $tenderId)->first())->name ?? 'Upiti';

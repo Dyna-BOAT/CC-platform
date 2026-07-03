@@ -13,6 +13,20 @@
             @if(!empty($project))
                 <input type="hidden" name="project" value="{{ $project->id }}">
             @endif
+            @if(!empty($tender))
+                <input type="hidden" name="tender" value="{{ $tender->id }}">
+            @endif
+
+            @if(!empty($tenders) && $tenders->count())
+                <select name="filter_tender_id" class="form-select form-select-sm" style="min-width: 200px;" title="Sužavanje pretrage po tenderu">
+                    <option value="">Svi tenderi (pretraga)</option>
+                    @foreach($tenders as $t)
+                        <option value="{{ $t->id }}" @selected((string) request('filter_tender_id', request('tender')) === (string) $t->id)>
+                            {{ $t->name }}
+                        </option>
+                    @endforeach
+                </select>
+            @endif
 
             @if(!empty($projects) && $projects->count())
                 <select name="filter_project_id" class="form-select form-select-sm" style="min-width: 200px;" title="Opciono sužavanje pretrage — podrazumevano prati izabrani projekat gore">
@@ -67,8 +81,11 @@
             <input type="date" name="date_from" class="form-control form-control-sm" value="{{ request('date_from') }}">
             <input type="date" name="date_to" class="form-control form-control-sm" value="{{ request('date_to') }}">
             <button type="submit" class="btn btn-sm btn-outline-dark">Filtriraj</button>
-            <a href="{{ route('upit-ponuda.global', array_filter(array_merge(!empty($project) ? ['project' => $project->id] : [], ['pretraga' => 1]))) }}" class="btn btn-sm btn-outline-primary">Prikaži sve</a>
-            <a href="{{ route('upit-ponuda.global', !empty($project) ? ['project' => $project->id] : []) }}" class="btn btn-sm btn-outline-secondary">Očisti</a>
+            <a href="{{ route('upit-ponuda.global', array_filter(array_merge(
+                !empty($tender) ? ['tender' => $tender->id] : (!empty($project) ? ['project' => $project->id] : []),
+                ['pretraga' => 1]
+            ))) }}" class="btn btn-sm btn-outline-primary">Prikaži sve</a>
+            <a href="{{ route('upit-ponuda.global', array_filter(!empty($tender) ? ['tender' => $tender->id] : (!empty($project) ? ['project' => $project->id] : []))) }}" class="btn btn-sm btn-outline-secondary">Očisti</a>
         </form>
 
         @if($ponudePretraga === null)

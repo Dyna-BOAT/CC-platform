@@ -717,6 +717,10 @@ Route::get('/posalji-upit-ponudu/forma/{project}', [ListaPonudaController::class
     ->middleware('auth')
     ->name('upit-ponuda.global.form');
 
+Route::get('/posalji-upit-ponudu/forma-tender/{tender}', [ListaPonudaController::class, 'sendUpitGlobalTenderFormFragment'])
+    ->middleware('auth')
+    ->name('upit-ponuda.global.form.tender');
+
 Route::get('/vrste-radova/search', [NabavkeController::class, 'getOsnovnaVrstaRadova'])->name('vrste-radova.search');
 
 Route::get('/odobrena-ponuda/{tender}', [PlanUgovaranjaController::class, 'linkPonuda'])->name('odobrena.ponuda');

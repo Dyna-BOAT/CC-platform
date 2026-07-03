@@ -10,7 +10,9 @@
     <h3 @if(!empty($globalUpit)) id="globalUpitTitle" @endif>
         @if(!empty($globalUpit))
             Upit za ponudu
-            @if(!empty($project))
+            @if(!empty($tender))
+                — {{ $tender->name }}
+            @elseif(!empty($project))
                 — {{ $project->name }}
             @endif
         @else
@@ -21,22 +23,42 @@
     @if(!empty($globalUpit))
         <div class="card mb-4 border-primary shadow-sm">
             <div class="card-body py-3">
-                <label for="globalProjectSelect" class="form-label fw-semibold mb-2">Projekat</label>
-                <input type="text" id="globalProjectSearch" class="form-control mb-2" placeholder="Pretraga projekta po nazivu...">
-                <select id="globalProjectSelect" class="form-select">
-                    <option value="">— Izaberite projekat —</option>
-                    @foreach($projects as $p)
-                        <option
-                            value="{{ $p->id }}"
-                            data-status="{{ $p->status }}"
-                            data-has-tender="{{ $p->tender_id ? '1' : '0' }}"
-                            @selected(!empty($project) && $project->id === $p->id)
-                        >{{ $p->name }}{{ $p->status === 'neaktivan' ? ' [neaktivan]' : '' }}{{ !$p->tender_id ? ' [bez tendera]' : '' }}</option>
-                    @endforeach
-                </select>
-                <div class="form-text">Prikazuju se i aktivni i neaktivni projekti. Forma se može otvoriti samo za projekat koji ima povezan tender.</div>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label for="globalTenderSelect" class="form-label fw-semibold mb-2">Tender</label>
+                        <input type="text" id="globalTenderSearch" class="form-control mb-2" placeholder="Pretraga tendera po nazivu...">
+                        <select id="globalTenderSelect" class="form-select">
+                            <option value="">— Izaberite tender —</option>
+                            @foreach($tenders ?? [] as $t)
+                                <option
+                                    value="{{ $t->id }}"
+                                    data-project-id="{{ $t->project?->id ?? '' }}"
+                                    @selected(!empty($tender) && $tender->id === $t->id)
+                                >{{ $t->name }}{{ !$t->project ? ' [bez projekta]' : '' }}</option>
+                            @endforeach
+                        </select>
+                        <div class="form-text">Svi tenderi na koje imate pristup — uključujući one bez povezanog projekta.</div>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="globalProjectSelect" class="form-label fw-semibold mb-2">Projekat (opciono)</label>
+                        <input type="text" id="globalProjectSearch" class="form-control mb-2" placeholder="Pretraga projekta po nazivu...">
+                        <select id="globalProjectSelect" class="form-select">
+                            <option value="">— Izaberite projekat —</option>
+                            @foreach($projects as $p)
+                                <option
+                                    value="{{ $p->id }}"
+                                    data-status="{{ $p->status }}"
+                                    data-tender-id="{{ $p->tender_id ?? '' }}"
+                                    data-has-tender="{{ $p->tender_id ? '1' : '0' }}"
+                                    @selected(!empty($project) && $project->id === $p->id)
+                                >{{ $p->name }}{{ $p->status === 'neaktivan' ? ' [neaktivan]' : '' }}{{ !$p->tender_id ? ' [bez tendera]' : '' }}</option>
+                            @endforeach
+                        </select>
+                        <div class="form-text">Aktivni i neaktivni projekti. Ako projekat ima tender, forma se otvara preko tendera.</div>
+                    </div>
+                </div>
                 <div class="alert alert-info mt-3 mb-0 small">
-                    Ako projekat nije na listi, unesite njegov naziv ispod i dodajte ga na listu projekata. Tender možete povezati naknadno.
+                    Izaberite <strong>tender</strong> za slanje upita (preporučeno) ili <strong>projekat</strong> koji ima povezan tender. Ako projekat nije na listi, unesite naziv ispod.
                 </div>
                 <form method="POST" action="{{ route('upit-ponuda.global.project.store') }}" class="mt-3">
                     @csrf
@@ -46,20 +68,20 @@
                         <button type="submit" class="btn btn-outline-primary">Dodaj na listu</button>
                     </div>
                 </form>
-                @if($projects->isEmpty())
+                @if(($tenders ?? collect())->isEmpty() && $projects->isEmpty())
                     <div class="alert alert-warning mt-3 mb-0 small">
-                        Trenutno nema projekata na listi.
+                        Trenutno nema tendera ni projekata na listi.
                     </div>
                 @endif
             </div>
         </div>
 
         <div id="globalUpitFormSection" class="mb-4">
-            @if(!empty($project) && !empty($tender))
+            @if(!empty($tender))
                 @include('ponuda.partials.send-upit-form-global', compact('tender', 'project', 'documentsByFolder'))
             @else
                 <div class="alert alert-info mb-0" id="globalUpitPlaceholder">
-                    Izaberite projekat iz liste da biste otvorili formu za slanje upita za ponudu.
+                    Izaberite tender ili projekat da biste otvorili formu za slanje upita za ponudu.
                 </div>
             @endif
         </div>
@@ -70,6 +92,7 @@
             'idPrefix' => 'Global',
             'ponudePretraga' => $ponudePretraga ?? null,
             'posiljaociPretraga' => $posiljaociPretraga ?? collect(),
+            'tenders' => $tenders ?? collect(),
         ])
     @endif
 
@@ -510,88 +533,150 @@ document.addEventListener('DOMContentLoaded', window.initUpitFormPage);
 <script>
 (function () {
     const formUrlBase = @json(url('/posalji-upit-ponudu/forma'));
-    const placeholderHtml = @json('<div class="alert alert-info mb-0">Izaberite projekat iz liste da biste otvorili formu za slanje upita za ponudu.</div>');
-    const noTenderHtml = @json('<div class="alert alert-warning mb-0">Izabrani projekat je na listi, ali još nema povezan tender. Povežite tender da biste otvorili formu za slanje upita.</div>');
+    const tenderFormUrlBase = @json(url('/posalji-upit-ponudu/forma-tender'));
+    const placeholderHtml = @json('<div class="alert alert-info mb-0">Izaberite tender ili projekat da biste otvorili formu za slanje upita za ponudu.</div>');
+    const noTenderHtml = @json('<div class="alert alert-warning mb-0">Izabrani projekat je na listi, ali još nema povezan tender. Izaberite tender direktno ili povežite tender na projekat.</div>');
 
-    function updateGlobalTitle(projectId) {
+    function updateGlobalTitle(label) {
         const title = document.getElementById('globalUpitTitle');
         if (!title) return;
-        if (!projectId) {
-            title.textContent = 'Upit za ponudu';
-            return;
-        }
-        const opt = document.querySelector('#globalProjectSelect option[value="' + projectId + '"]');
-        title.textContent = 'Upit za ponudu — ' + (opt ? opt.textContent.trim() : '');
+        title.textContent = label ? ('Upit za ponudu — ' + label) : 'Upit za ponudu';
     }
 
-    function syncUrlProject(projectId) {
+    function syncUrlParams({ tenderId, projectId }) {
         const url = new URL(window.location.href);
-        if (projectId) {
+        url.searchParams.delete('tender');
+        url.searchParams.delete('project');
+        if (tenderId) {
+            url.searchParams.set('tender', tenderId);
+        } else if (projectId) {
             url.searchParams.set('project', projectId);
-        } else {
-            url.searchParams.delete('project');
         }
         window.history.replaceState({}, '', url.toString());
     }
 
-    async function loadGlobalUpitForm(projectId) {
-        const section = document.getElementById('globalUpitFormSection');
-        if (!section) return;
-
-        updateGlobalTitle(projectId);
-        syncUrlProject(projectId);
-
-        if (!projectId) {
-            section.innerHTML = placeholderHtml;
-            if (window.emailEditor) {
-                try { await window.emailEditor.destroy(); } catch (e) {}
-                window.emailEditor = null;
-            }
-            return;
-        }
-
-        const selectedOption = document.querySelector('#globalProjectSelect option[value="' + projectId + '"]');
-        if (selectedOption && selectedOption.dataset.hasTender !== '1') {
-            section.innerHTML = noTenderHtml;
-            if (window.emailEditor) {
-                try { await window.emailEditor.destroy(); } catch (e) {}
-                window.emailEditor = null;
-            }
-            return;
-        }
-
-        section.innerHTML = '<div class="text-center py-4 text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Učitavam tender i dokumentaciju...</div>';
-
+    async function destroyEditor() {
         if (window.emailEditor) {
             try { await window.emailEditor.destroy(); } catch (e) {}
             window.emailEditor = null;
         }
+    }
 
-        try {
-            const res = await fetch(formUrlBase + '/' + encodeURIComponent(projectId), {
-                headers: {
-                    'X-Requested-With': 'XMLHttpRequest',
-                    'Accept': 'text/html',
-                },
-                credentials: 'same-origin',
-            });
-            if (!res.ok) {
-                const errText = await res.text();
-                console.error('Upit forma fragment:', res.status, errText.slice(0, 500));
-                throw new Error('HTTP ' + res.status);
-            }
-            section.innerHTML = await res.text();
-            if (typeof window.initUpitFormPage === 'function') {
-                window.initUpitFormPage();
-            }
-        } catch (e) {
-            console.error('loadGlobalUpitForm failed:', e);
-            section.innerHTML = '<div class="alert alert-danger mb-0">Greška pri učitavanju podataka za izabrani projekat. Osvežite stranicu; ako se ponavlja, obavestite administratora.</div>';
+    async function loadFormHtml(section, url) {
+        section.innerHTML = '<div class="text-center py-4 text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Učitavam tender i dokumentaciju...</div>';
+        await destroyEditor();
+        const res = await fetch(url, {
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'Accept': 'text/html',
+            },
+            credentials: 'same-origin',
+        });
+        if (!res.ok) {
+            const errText = await res.text();
+            console.error('Upit forma fragment:', res.status, errText.slice(0, 500));
+            throw new Error('HTTP ' + res.status);
+        }
+        section.innerHTML = await res.text();
+        if (typeof window.initUpitFormPage === 'function') {
+            window.initUpitFormPage();
         }
     }
 
+    async function loadGlobalUpitFormByTender(tenderId) {
+        const section = document.getElementById('globalUpitFormSection');
+        if (!section) return;
+
+        const tenderSelect = document.getElementById('globalTenderSelect');
+        const projectSelect = document.getElementById('globalProjectSelect');
+        const opt = tenderSelect?.querySelector('option[value="' + tenderId + '"]');
+        const label = opt ? opt.textContent.trim() : '';
+
+        updateGlobalTitle(label);
+        syncUrlParams({ tenderId: tenderId || null, projectId: null });
+
+        if (projectSelect) {
+            projectSelect.value = opt?.dataset.projectId || '';
+        }
+
+        if (!tenderId) {
+            section.innerHTML = placeholderHtml;
+            await destroyEditor();
+            return;
+        }
+
+        try {
+            await loadFormHtml(section, tenderFormUrlBase + '/' + encodeURIComponent(tenderId));
+        } catch (e) {
+            console.error('loadGlobalUpitFormByTender failed:', e);
+            section.innerHTML = '<div class="alert alert-danger mb-0">Greška pri učitavanju podataka za izabrani tender.</div>';
+        }
+    }
+
+    async function loadGlobalUpitFormByProject(projectId) {
+        const section = document.getElementById('globalUpitFormSection');
+        if (!section) return;
+
+        const projectSelect = document.getElementById('globalProjectSelect');
+        const tenderSelect = document.getElementById('globalTenderSelect');
+        const opt = projectSelect?.querySelector('option[value="' + projectId + '"]');
+        const label = opt ? opt.textContent.trim() : '';
+
+        updateGlobalTitle(label);
+        syncUrlParams({ tenderId: null, projectId: projectId || null });
+
+        if (!projectId) {
+            if (tenderSelect?.value) {
+                return;
+            }
+            section.innerHTML = placeholderHtml;
+            await destroyEditor();
+            return;
+        }
+
+        if (opt && opt.dataset.hasTender !== '1') {
+            section.innerHTML = noTenderHtml;
+            if (tenderSelect) tenderSelect.value = '';
+            await destroyEditor();
+            return;
+        }
+
+        if (tenderSelect && opt?.dataset.tenderId) {
+            tenderSelect.value = opt.dataset.tenderId;
+        }
+
+        try {
+            await loadFormHtml(section, formUrlBase + '/' + encodeURIComponent(projectId));
+        } catch (e) {
+            console.error('loadGlobalUpitFormByProject failed:', e);
+            section.innerHTML = '<div class="alert alert-danger mb-0">Greška pri učitavanju podataka za izabrani projekat.</div>';
+        }
+    }
+
+    document.getElementById('globalTenderSelect')?.addEventListener('change', function () {
+        const projectSelect = document.getElementById('globalProjectSelect');
+        if (projectSelect) {
+            const opt = this.options[this.selectedIndex];
+            projectSelect.value = opt?.dataset.projectId || '';
+        }
+        loadGlobalUpitFormByTender(this.value);
+    });
+
     document.getElementById('globalProjectSelect')?.addEventListener('change', function () {
-        loadGlobalUpitForm(this.value);
+        loadGlobalUpitFormByProject(this.value);
+    });
+
+    document.getElementById('globalTenderSearch')?.addEventListener('input', function () {
+        const q = this.value.trim().toLowerCase();
+        const select = document.getElementById('globalTenderSelect');
+        if (!select) return;
+        Array.from(select.options).forEach((opt, idx) => {
+            if (idx === 0) {
+                opt.hidden = false;
+                return;
+            }
+            opt.hidden = q !== '' && !opt.textContent.toLowerCase().includes(q);
+        });
     });
 
     document.getElementById('globalProjectSearch')?.addEventListener('input', function () {
