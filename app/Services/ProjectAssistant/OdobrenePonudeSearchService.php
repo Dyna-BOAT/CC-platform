@@ -58,7 +58,7 @@ class OdobrenePonudeSearchService
             ->with([
                 'project:id,name,tender_id',
                 'tender:id,name',
-                'tender.projects:id,name,tender_id',
+                'tender.project:id,name,tender_id',
                 'poslovniPartner:id,naziv',
                 'grupaRadova:id,naziv,sifra',
                 'grupeRadova:id,naziv,sifra',
@@ -155,7 +155,9 @@ class OdobrenePonudeSearchService
         }
 
         if ($lp->relationLoaded('tender') && $lp->tender) {
-            $proj = $lp->tender->projects->first();
+            $proj = $lp->tender->relationLoaded('project')
+                ? $lp->tender->project
+                : $lp->tender->project()->first();
 
             return [
                 'id' => $proj ? (int) $proj->id : null,

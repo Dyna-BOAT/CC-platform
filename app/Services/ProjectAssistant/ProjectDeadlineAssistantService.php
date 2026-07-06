@@ -50,7 +50,9 @@ class ProjectDeadlineAssistantService
         $context = $payload['context'];
 
         $lock = Cache::lock('assistant_chat_project_'.$project->id, 180);
-        abort_unless($lock->get(), 429, 'Asistent je zauzet — pokušajte za nekoliko sekundi.');
+        if (! $lock->get()) {
+            throw new \RuntimeException('Asistent je zauzet — pokušajte za nekoliko sekundi.');
+        }
 
         try {
             $route = $this->router->classify($question);

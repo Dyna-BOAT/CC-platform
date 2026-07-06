@@ -42,14 +42,18 @@ class ProjectDeadlineAssistantController extends Controller
         try {
             $answer = $service->answer($project, $validated['question'], $validated['context_token']);
         } catch (\InvalidArgumentException $e) {
-            return response()->json(['error' => $e->getMessage()], 422);
+            return response()->json(['error' => $e->getMessage(), 'message' => $e->getMessage()], 422);
         } catch (\RuntimeException $e) {
-            return response()->json(['error' => $e->getMessage()], 422);
+            return response()->json([
+                'error' => $e->getMessage(),
+                'detail' => config('app.debug') ? $e->getMessage() : null,
+            ], 422);
         } catch (\Throwable $e) {
             report($e);
 
             return response()->json([
                 'error' => 'Asistent trenutno nije dostupan. Proverite Ollama ili pokušajte ponovo.',
+                'message' => 'Asistent trenutno nije dostupan. Proverite Ollama ili pokušajte ponovo.',
                 'detail' => config('app.debug') ? $e->getMessage() : null,
             ], 503);
         }

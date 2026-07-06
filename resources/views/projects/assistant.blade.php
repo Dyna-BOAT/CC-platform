@@ -114,6 +114,20 @@
         messages.scrollTop = messages.scrollHeight;
     }
 
+    function extractApiError(data, res) {
+        if (!data || typeof data !== 'object') {
+            return 'Greška pri slanju upita (HTTP ' + res.status + ').';
+        }
+        if (data.error) return String(data.error);
+        if (data.message) return String(data.message);
+        if (data.errors && typeof data.errors === 'object') {
+            const first = Object.values(data.errors).flat()[0];
+            if (first) return String(first);
+        }
+        if (data.detail) return String(data.detail);
+        return 'Greška pri slanju upita (HTTP ' + res.status + ').';
+    }
+
     async function sendQuestion(question) {
         const q = (question || '').trim();
         if (!q) return;
@@ -129,7 +143,15 @@
                 body: JSON.stringify({ question: q, context_token: contextToken }),
             });
             const data = await res.json().catch(() => ({}));
-            if (!res.ok) throw new Error(data.error || 'Greška pri slanju upita.');
+            if (!res.ok) {
+                let msg = extractApiError(data, res);
+                if (data.detail) msg += ' (' + data.detail + ')';
+                if (res.status === 419) msg += ' Osvežite stranicu i pokušajte ponovo.';
+                if (res.status === 503 && !data.error && !data.message) {
+                    msg = 'Asistent nije dostupan — proverite da li Ollama radi i da je OLLAMA_BASE_URL dostupan iz Docker kontejnera.';
+                }
+                throw new Error(msg);
+            }
             appendMessage('assistant', data.answer || '—');
         } catch (e) {
             errorEl.textContent = e.message || 'Greška.';
