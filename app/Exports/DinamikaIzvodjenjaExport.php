@@ -80,10 +80,10 @@ class DinamikaIzvodjenjaExport implements FromCollection, WithHeadings, WithMapp
             $dinamika->kraj_ir ? \Carbon\Carbon::parse($dinamika->kraj_ir)->format('Y-m-d') : '',
             // datum_ugovaranja -> potpisivanje_ugovora
             $dinamika->potpisivanje_ugovora ? \Carbon\Carbon::parse($dinamika->potpisivanje_ugovora)->format('Y-m-d') : '',
-            // datum_pocetka_radova -> realni_pocetak
-            $dinamika->realni_pocetak ? \Carbon\Carbon::parse($dinamika->realni_pocetak)->format('Y-m-d') : '',
+            // datum_pocetka_radova -> realni_pocetak (MS Project: Fri 11/6/26)
+            $this->formatMsProjectDate($dinamika->realni_pocetak),
             // datum_kraja_radova -> realni_kraj
-            $dinamika->realni_kraj ? \Carbon\Carbon::parse($dinamika->realni_kraj)->format('Y-m-d') : '',
+            $this->formatMsProjectDate($dinamika->realni_kraj),
             // cena (numeric, dot decimal)
             $dinamika->planirana_vrednost_radova !== null ? number_format($dinamika->planirana_vrednost_radova, 2, '.', '') : '',
             // napomene
@@ -109,5 +109,17 @@ class DinamikaIzvodjenjaExport implements FromCollection, WithHeadings, WithMapp
     public function title(): string
     {
         return "Verzija {$this->verzija}";
+    }
+
+    /**
+     * MS Project Start/Finish pri importu: "Fri 11/6/26" (dan, mesec/dan/godina).
+     */
+    private function formatMsProjectDate(mixed $value): string
+    {
+        if ($value === null || $value === '') {
+            return '';
+        }
+
+        return \Carbon\Carbon::parse($value)->format('D n/j/y');
     }
 }
