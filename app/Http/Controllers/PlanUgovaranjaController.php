@@ -1911,6 +1911,7 @@ class PlanUgovaranjaController extends Controller
         $ganttNaplacenoTotalRsd = 0.0;
         $ganttNaplacenoTotalEur = 0.0;
         $ganttPsitNaplacenoContext = ['connected' => false, 'partner' => null, 'oj_sifre' => [], 'row_count' => 0, 'strategy' => 'partner_oj_only', 'analitika_terms' => []];
+        $ganttFinTroskoviRows = [];
         $ganttCashflowFrom = $minDate ? Carbon::parse($minDate)->startOfMonth() : null;
         $ganttCashflowTo = $maxDate ? Carbon::parse($maxDate)->endOfMonth() : null;
         try {
@@ -1923,9 +1924,11 @@ class PlanUgovaranjaController extends Controller
             $ganttNaplacenoTotalEur = array_sum($ganttNaplacenoEurByMonth);
             $ganttNaplacenoTotalRsd = array_sum($ganttNaplacenoRsdByMonth);
             $ganttPsitNaplacenoContext = $psitService->naplacenoFetchContext($project, $ganttCashflowFrom, $ganttCashflowTo);
+            $ganttFinTroskoviRows = $psitService->troskoviByPartnerKonto($project, $ganttCashflowFrom, $ganttCashflowTo);
         } catch (\Throwable $e) {
             Log::warning('Gantt PSIT naplaceno nije učitano: ' . $e->getMessage());
             $ganttPsitNaplacenoContext = ['connected' => false, 'partner' => null, 'oj_sifre' => [], 'row_count' => 0, 'strategy' => 'partner_oj_only', 'analitika_terms' => []];
+            $ganttFinTroskoviRows = [];
         }
 
         // Projektovana vrednost za naplatu: vrednost_ugovora investitora raspoređena po mesecima.

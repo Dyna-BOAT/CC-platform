@@ -805,6 +805,54 @@
                                     </div>
                                 </div>
                             </div>
+                            <div class="col-12 mt-2">
+                                <div class="p-2 rounded border border-dark border-opacity-10 bg-white">
+                                    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                                        <div class="fw-bold">FIN troškovi po poslovnom partneru i kontu</div>
+                                        <div class="small text-muted">
+                                            Filter: analitika vrste <code>projekat</code>, subanalitika/naziv projekta sa prefiksom.
+                                        </div>
+                                    </div>
+                                    @if(!$canSeeMoney)
+                                        <div class="small text-muted">—</div>
+                                    @elseif(empty($ganttFinTroskoviRows ?? []))
+                                        <div class="small text-muted">Nema FIN stavki za zadatu analitiku projekta u izabranom periodu.</div>
+                                    @else
+                                        <div class="table-responsive">
+                                            <table class="table table-sm table-striped align-middle mb-0">
+                                                <thead class="table-light">
+                                                    <tr>
+                                                        <th>Poslovni partner</th>
+                                                        <th>Konto</th>
+                                                        <th>Naziv konta</th>
+                                                        <th>Valuta</th>
+                                                        <th class="text-end">Stavki</th>
+                                                        <th class="text-end">Duguje</th>
+                                                        <th class="text-end">Potražuje</th>
+                                                        <th class="text-end">D duguje</th>
+                                                        <th class="text-end">D potražuje</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    @foreach(($ganttFinTroskoviRows ?? []) as $finRow)
+                                                        <tr>
+                                                            <td>{{ $finRow->partner_naziv ?? '—' }}</td>
+                                                            <td class="text-nowrap">{{ $finRow->konto_broj ?? '—' }}</td>
+                                                            <td>{{ $finRow->konto_naziv ?? '—' }}</td>
+                                                            <td class="text-nowrap">{{ $finRow->valuta ?? 'RSD' }}</td>
+                                                            <td class="text-end font-monospace">{{ (int) ($finRow->stavki ?? 0) }}</td>
+                                                            <td class="text-end font-monospace">{{ number_format((float) ($finRow->duguje_rsd ?? 0), 2, ',', '.') }}</td>
+                                                            <td class="text-end font-monospace">{{ number_format((float) ($finRow->potrazuje_rsd ?? 0), 2, ',', '.') }}</td>
+                                                            <td class="text-end font-monospace">{{ number_format((float) ($finRow->duguje_dev ?? 0), 2, ',', '.') }}</td>
+                                                            <td class="text-end font-monospace">{{ number_format((float) ($finRow->potrazuje_dev ?? 0), 2, ',', '.') }}</td>
+                                                        </tr>
+                                                    @endforeach
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    @endif
+                                </div>
+                            </div>
                         </div>
                         <p class="text-muted mb-0 mt-1 px-1" style="font-size: 11px;">
                             Mesečni PU ispod sabira istu osnovu kao stavke: <strong>vrednost_radova</strong> sa plana (raspodela po danima).

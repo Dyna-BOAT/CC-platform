@@ -10,6 +10,26 @@ use Illuminate\Support\Facades\Log;
 class GanttCashflowPsitService
 {
     /**
+     * @return list<object>
+     */
+    public function troskoviByPartnerKonto(Project $project, ?Carbon $from = null, ?Carbon $to = null): array
+    {
+        if (! $this->connectionConfigured()) {
+            return [];
+        }
+
+        $analitikaTerms = $this->resolveProjectAnalitikaTerms($project);
+        if ($analitikaTerms === []) {
+            return [];
+        }
+
+        $from = ($from ?? now()->copy()->startOfYear()->startOfDay());
+        $to = ($to ?? now()->copy()->endOfYear()->endOfDay());
+
+        return $this->runProjectTroskoviQuery($analitikaTerms, $from, $to);
+    }
+
+    /**
      * Kontekst za dijagnostiku kada Gantt prikaže prazno Napl.
      *
      * @return array{connected: bool, partner: ?string, oj_sifre: list<string>, row_count: int, strategy: string, analitika_terms: list<string>}
@@ -252,6 +272,87 @@ class GanttCashflowPsitService
         } catch (\Throwable $e) {
             Log::warning('Gantt PSIT naplaceno analitika upit nije uspeo: ' . $e->getMessage(), [
                 'partner' => $partnerNaziv,
+                'analitika_terms' => $analitikaTerms,
+            ]);
+
+            return [];
+        }
+    }
+
+    /**
+     * @param  list<string>  $analitikaTerms
+     * @return list<object>
+     */
+    private function runProjectTroskoviQuery(array $analitikaTerms, Carbon $from, Carbon $to): array
+    {
+        $conn = 'sqlsrv_finance';
+        $schema = $this->schemaPrefix($conn);
+        $cpPreduzeceId = (int) env('DB_FIN_CP_PREDUZECE_ID', 1);
+
+        $termSql = implode(' OR ', array_fill(0, count($analitikaTerms), '(pv.vrednost LIKE ? OR pv.opis LIKE ?)'));
+        $bindings = [
+            $cpPreduzeceId,
+            $from->toDateString(),
+            $to->toDateString(),
+        ];
+        foreach ($analitikaTerms as $term) {
+            $like = '%' . $term . '%';
+            $bindings[] = $like;
+            $bindings[] = $like;
+        }
+
+        $sql = "
+            SELECT
+                COALESCE(NULLIF(LTRIM(RTRIM(pp.naziv)), ''), '—') AS partner_naziv,
+                COALESCE(NULLIF(LTRIM(RTRIM(k.broj)), ''), '—') AS konto_broj,
+                COALESCE(NULLIF(LTRIM(RTRIM(k.naziv)), ''), '—') AS konto_naziv,
+                COALESCE(NULLIF(LTRIM(RTRIM(s.valuta)), ''), 'RSD') AS valuta,
+                COUNT(1) AS stavki,
+                SUM(COALESCE(s.duguje, 0)) AS duguje_rsd,
+                SUM(COALESCE(s.potrazuje, 0)) AS potrazuje_rsd,
+                SUM(COALESCE(s.dduguje, 0)) AS duguje_dev,
+                SUM(COALESCE(s.dpotrazuje, 0)) AS potrazuje_dev,
+                MAX(COALESCE(pv.vrednost, '')) AS analitika_vrednost,
+                MAX(COALESCE(pv.opis, '')) AS analitika_opis
+            FROM {$schema}fk_nk_stavka_naloga_za_knjizenje s
+            INNER JOIN {$schema}fk_nk_nalog_za_knjizenje n
+                ON n.fk_nk_nalog_za_knjizenje_id = s.fk_nk_nalog_za_knjizenje_id
+            INNER JOIN {$schema}fk_kp_konto k
+                ON k.fk_kp_konto_id = s.fk_kp_konto_id
+            LEFT JOIN {$schema}pp_poslovni_partner pp
+                ON pp.pp_poslovni_partner_id = s.pp_poslovni_partner_id
+            INNER JOIN {$schema}fk_nk_vrednost_analitike nkva
+                ON nkva.fk_nk_stavka_naloga_za_knjizenje_id = s.fk_nk_stavka_naloga_za_knjizenje_id
+            INNER JOIN {$schema}pp_vrednost_analitike pv
+                ON pv.pp_vrednost_analitike_id = nkva.pp_vrednost_analitike_id
+            INNER JOIN {$schema}pp_vrsta_analitike va
+                ON va.pp_vrsta_analitike_id = pv.pp_vrsta_analitike_id
+            WHERE n.cp_preduzece_id = ?
+              AND s.datum_promene >= ?
+              AND s.datum_promene <= ?
+              AND LOWER(COALESCE(va.naziv, '')) LIKE N'%projekat%'
+              AND ({$termSql})
+              AND (
+                    COALESCE(s.duguje, 0) > 0
+                    OR COALESCE(s.dduguje, 0) > 0
+                    OR COALESCE(s.potrazuje, 0) > 0
+                    OR COALESCE(s.dpotrazuje, 0) > 0
+                  )
+            GROUP BY
+                COALESCE(NULLIF(LTRIM(RTRIM(pp.naziv)), ''), '—'),
+                COALESCE(NULLIF(LTRIM(RTRIM(k.broj)), ''), '—'),
+                COALESCE(NULLIF(LTRIM(RTRIM(k.naziv)), ''), '—'),
+                COALESCE(NULLIF(LTRIM(RTRIM(s.valuta)), ''), 'RSD')
+            ORDER BY
+                partner_naziv ASC,
+                konto_broj ASC,
+                valuta ASC
+        ";
+
+        try {
+            return DB::connection($conn)->select($sql, $bindings);
+        } catch (\Throwable $e) {
+            Log::warning('Gantt PSIT troskovi analitika upit nije uspeo: ' . $e->getMessage(), [
                 'analitika_terms' => $analitikaTerms,
             ]);
 
