@@ -1886,7 +1886,13 @@ class PlanUgovaranjaController extends Controller
         // Isplaćeno kooperantima po mesecu: ulazne situacije u portalu.
         $ganttIsplacenoByMonth = [];
         try {
-            $ulazne = SituacijaUlazna::where('project_id', $project->id)->get(['datum', 'datum_izdavanja', 'datum_naplate', 'vrednost', 'valuta']);
+            $ulazne = SituacijaUlazna::query()
+                ->where(function ($q) use ($project) {
+                    $q->where('project_id', $project->id)
+                        ->orWhereHas('ugovorPodizvodjac.planUgovaranja', fn ($qq) => $qq->where('project_id', $project->id))
+                        ->orWhereHas('anexUgovorPodizvodjac.ugovor.planUgovaranja', fn ($qq) => $qq->where('project_id', $project->id));
+                })
+                ->get(['datum', 'datum_izdavanja', 'datum_naplate', 'vrednost', 'valuta']);
             foreach ($ulazne as $u) {
                 $k = $this->cashflowBucketMonthKey($u);
                 if (!$k) continue;

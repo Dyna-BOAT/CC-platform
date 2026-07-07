@@ -16,7 +16,7 @@
             </div>
         @else
             @php
-            $totalDays = $minDate && $maxDate ? $maxDate->diffInDays($minDate) + 1 : 1;
+            $totalDays = $minDate && $maxDate ? $minDate->diffInDays($maxDate) + 1 : 1;
             $colors = ['#007bff', '#28a745', '#ffc107', '#dc3545', '#6f42c1', '#20c997', '#fd7e14', '#e83e8c'];
             $canSeeMoney = auth()->user()->canSeeFinanceSensitiveValues();
             $canEditUgovor = auth()->check() && auth()->user()->hasAnyRole(['admin', 'superadmin']);
@@ -97,7 +97,7 @@
                                         $ugovorPocetak = \Carbon\Carbon::parse($ugovor->pocetak);
                                         $ugovorKraj = \Carbon\Carbon::parse($ugovor->kraj);
                                         $ugovorTrajanje = $ugovorKraj->diffInDays($ugovorPocetak);
-                                        $ugovorLeftPercent = ($ugovorPocetak->diffInDays($minDate) / $totalDays) * 100;
+                                        $ugovorLeftPercent = ($minDate->diffInDays($ugovorPocetak, false) / $totalDays) * 100;
                                         $ugovorWidthPercent = ($ugovorTrajanje / $totalDays) * 100;
                                         $leftColspan = 10;
                                         $spacerColspan = 11;
@@ -132,9 +132,9 @@
                                     @php
                                         $pocetakDate = \Carbon\Carbon::parse($item->pocetak_ir);
                                         $krajDate = \Carbon\Carbon::parse($item->kraj_ir);
-                                        $trajanje = $krajDate->diffInDays($pocetakDate);
+                                        $trajanje = $pocetakDate->diffInDays($krajDate);
                                         
-                                        $leftPercent = ($pocetakDate->diffInDays($minDate) / $totalDays) * 100;
+                                        $leftPercent = ($minDate->diffInDays($pocetakDate, false) / $totalDays) * 100;
                                         $widthPercent = ($trajanje / $totalDays) * 100;
                                         $color = $colors[$index % count($colors)];
                                         
@@ -148,8 +148,8 @@
                                         if ($hasPlanirano) {
                                             $planiraniPocetak = \Carbon\Carbon::parse($item->planirana_verzija['pocetak_ir']);
                                             $planiraniKraj = \Carbon\Carbon::parse($item->planirana_verzija['kraj_ir']);
-                                            $planiraniTrajanje = $planiraniKraj->diffInDays($planiraniPocetak);
-                                            $planiraniLeftPercent = ($planiraniPocetak->diffInDays($minDate) / $totalDays) * 100;
+                                            $planiraniTrajanje = $planiraniPocetak->diffInDays($planiraniKraj);
+                                            $planiraniLeftPercent = ($minDate->diffInDays($planiraniPocetak, false) / $totalDays) * 100;
                                             $planiraniWidthPercent = ($planiraniTrajanje / $totalDays) * 100;
                                         }
                                         
@@ -163,8 +163,8 @@
                                         if ($hasRealno) {
                                             $realniPocetak = \Carbon\Carbon::parse($item->realna_verzija['realni_pocetak']);
                                             $realniKraj = \Carbon\Carbon::parse($item->realna_verzija['realni_kraj']);
-                                            $realniTrajanje = $realniKraj->diffInDays($realniPocetak);
-                                            $realniLeftPercent = ($realniPocetak->diffInDays($minDate) / $totalDays) * 100;
+                                            $realniTrajanje = $realniPocetak->diffInDays($realniKraj);
+                                            $realniLeftPercent = ($minDate->diffInDays($realniPocetak, false) / $totalDays) * 100;
                                             $realniWidthPercent = ($realniTrajanje / $totalDays) * 100;
                                         }
                                         
