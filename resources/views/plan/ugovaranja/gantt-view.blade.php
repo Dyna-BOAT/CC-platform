@@ -699,8 +699,19 @@
                                         <div class="col-12 col-xl-4">
                                             <div class="p-2 rounded border border-dark border-opacity-10 bg-white">
                                                 <div class="fw-semibold">1) Isplaceno kooperantima</div>
-                                                <div class="small text-muted">Izvor: racuni i placanja vezani za ugovore podizvodjaca.</div>
-                                                <div class="small text-muted">Status: u pripremi</div>
+                                                <div class="small text-muted">
+                                                    Izvor: ulazne fakture/situacije za projekat iz portala, grupisano po mesecu naplate/izdavanja.
+                                                </div>
+                                                @if($canSeeMoney)
+                                                    <div class="mt-1">
+                                                        <span class="fw-bold">
+                                                            {{ ($ganttIsplacenoTotal ?? 0) > 0 ? number_format((float)($ganttIsplacenoTotal ?? 0), 2, ',', '.') : '—' }}
+                                                        </span>
+                                                        <span class="text-muted">{{ $ganttTimelineValuta ?? 'RSD' }}</span>
+                                                    </div>
+                                                @else
+                                                    <div class="small text-muted">—</div>
+                                                @endif
                                             </div>
                                         </div>
                                         <div class="col-12 col-xl-4">
@@ -725,7 +736,10 @@
                                                     @endif
                                                 </div>
                                                 <div class="small text-muted">
-                                                    Izvor: PSIT (konto 2040, zbir potražuje / d.potražuje; pp.naziv = investitor, oj.sifra = OJ).
+                                                    Izvor: PSIT. Prvo se traži analitika vrste <code>projekat</code> po nazivu/zavodnom broju projekta, a ako nema pogodaka koristi se fallback preko investitora i OJ.
+                                                    @if(!empty($ganttPsitNaplacenoContext['analitika_terms'] ?? []))
+                                                        <span class="d-block">Analitika kandidati: {{ implode(' | ', $ganttPsitNaplacenoContext['analitika_terms']) }}</span>
+                                                    @endif
                                                     @if($canSeeMoney && ($ganttNaplacenoTotalRsd ?? 0) <= 0 && ($ganttNaplacenoTotalEur ?? 0) <= 0 && !empty($ganttPsitNaplacenoContext))
                                                         @if(!($ganttPsitNaplacenoContext['connected'] ?? false))
                                                             <span class="text-danger d-block">PSIT nije povezan (DB_FIN_HOST / DB_FIN_DATABASE).</span>
@@ -734,7 +748,7 @@
                                                         @elseif(empty($ganttPsitNaplacenoContext['oj_sifre']))
                                                             <span class="text-danger d-block">Nema OJ za PSIT upit.</span>
                                                         @else
-                                                            <span class="text-danger d-block">Upit vratio 0 redova (partner: {{ $ganttPsitNaplacenoContext['partner'] }}, OJ: {{ implode(', ', $ganttPsitNaplacenoContext['oj_sifre'] ?? []) }}).</span>
+                                                            <span class="text-danger d-block">Upit vratio 0 redova (strategija: {{ $ganttPsitNaplacenoContext['strategy'] ?? 'n/a' }}, partner: {{ $ganttPsitNaplacenoContext['partner'] }}, OJ: {{ implode(', ', $ganttPsitNaplacenoContext['oj_sifre'] ?? []) }}).</span>
                                                         @endif
                                                     @endif
                                                 </div>
@@ -800,7 +814,7 @@
                     <!-- Vremenska skala: planirani trošak (PU) po mesecu -->
                     <div class="p-2 border-top bg-light">
                         <div class="small text-muted mb-2 px-1">
-                            Po mesecu: <strong>PU</strong> = planirani trošak (klik na mesec → „Ugovoreno po nedeljama”); <strong>Napl</strong> = stvarno naplaćeno iz PSIT (potražuje); <strong>Za napl.</strong> = projektovana vrednost iz ugovora investitora.
+                            Po mesecu: <strong>PU</strong> = planirani trošak (klik na mesec → „Ugovoreno po nedeljama”); <strong>Napl</strong> = stvarno naplaćeno iz PSIT (potražuje), prioritetno po <strong>projekat + analitika</strong>; <strong>Ispl</strong> = isplaćeno iz ulaznih situacija u portalu; <strong>Za napl.</strong> = projektovana vrednost iz ugovora investitora.
                             <span class="text-muted">Plan/real % ostaju kao pomoćne informacije.</span>
                         </div>
                         <div style="overflow-x:auto; -webkit-overflow-scrolling:touch;">
@@ -871,7 +885,7 @@
                                             <span class="badge bg-success js-cashflow-info"
                                                   style="font-size: 9px; font-weight: 700; max-width: 100%; white-space: normal; line-height: 1.2; cursor:pointer;"
                                                   data-cf-title="Napl"
-                                                  data-cf-body="Napl (naplaćeno od investitora)\n\nŠta znači: zbir potražuje (stvarno naplaćeno) od investitora u ovom mesecu.\n\nKako se računa: PSIT stavke knjiženja na kontu 2040 — sabira se kolona potražuje po valuti dokumenta.\n\nFilter: cp_preduzece_id, k.broj LIKE 2040%, s.datum_promene u mesecu, LOWER(pp.naziv) = naziv investitora sa ugovora, oj.sifra = OJ projekta.\n\nIzvor: fk_nk_stavka_naloga_za_knjizenje (+ nalog, konto, partner, OJ). Sekcija „2) Naplaćeno investitoru” = zbir kolone Napl.">
+                                                  data-cf-body="Napl (naplaćeno od investitora)\n\nŠta znači: zbir potražuje (stvarno naplaćeno) od investitora u ovom mesecu.\n\nKako se računa: PSIT stavke knjiženja na kontu 2040 — sabira se kolona potražuje po valuti dokumenta.\n\nPrioritet filtera: 1) analitika vrste projekat po nazivu/zavodnom broju projekta, 2) fallback preko investitora sa ugovora i OJ projekta.\n\nIzvor: fk_nk_stavka_naloga_za_knjizenje (+ nalog, konto, partner, analitika, OJ). Sekcija „2) Naplaćeno investitoru” = zbir kolone Napl.">
                                                 Napl
                                                 @if($canSeeMoney)
                                                     {{ $naplLabel !== '' ? $naplLabel : '—' }}

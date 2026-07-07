@@ -1895,6 +1895,7 @@ class PlanUgovaranjaController extends Controller
         } catch (\Throwable $e) {
             // keep gantt rendering even if situacija schema differs
         }
+        $ganttIsplacenoTotal = array_sum($ganttIsplacenoByMonth);
 
         // Naplaćeno investitoru: isključivo PSIT (konto 2040).
         $ganttNaplacenoByMonth = [];
@@ -1903,7 +1904,7 @@ class PlanUgovaranjaController extends Controller
         $ganttNaplacenoDisplayByMonth = [];
         $ganttNaplacenoTotalRsd = 0.0;
         $ganttNaplacenoTotalEur = 0.0;
-        $ganttPsitNaplacenoContext = ['connected' => false, 'partner' => null, 'oj_sifre' => [], 'row_count' => 0];
+        $ganttPsitNaplacenoContext = ['connected' => false, 'partner' => null, 'oj_sifre' => [], 'row_count' => 0, 'strategy' => 'partner_oj_only', 'analitika_terms' => []];
         $ganttCashflowFrom = $minDate ? Carbon::parse($minDate)->startOfMonth() : null;
         $ganttCashflowTo = $maxDate ? Carbon::parse($maxDate)->endOfMonth() : null;
         try {
@@ -1918,7 +1919,7 @@ class PlanUgovaranjaController extends Controller
             $ganttPsitNaplacenoContext = $psitService->naplacenoFetchContext($project, $ganttCashflowFrom, $ganttCashflowTo);
         } catch (\Throwable $e) {
             Log::warning('Gantt PSIT naplaceno nije učitano: ' . $e->getMessage());
-            $ganttPsitNaplacenoContext = ['connected' => false, 'partner' => null, 'oj_sifre' => [], 'row_count' => 0];
+            $ganttPsitNaplacenoContext = ['connected' => false, 'partner' => null, 'oj_sifre' => [], 'row_count' => 0, 'strategy' => 'partner_oj_only', 'analitika_terms' => []];
         }
 
         // Projektovana vrednost za naplatu: vrednost_ugovora investitora raspoređena po mesecima.

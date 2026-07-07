@@ -1298,8 +1298,15 @@ class FinanceController extends Controller
             $params[] = '%' . $data['opis'] . '%';
         }
 
+        $artikalFilterData = $data;
+        if ($isProjectAnalitikaLookup) {
+            // Poseban projekat+analitika filter je vec dodat iznad; preskoci
+            // dupliranje istih uslova kroz opsti artikal/analitika filter.
+            unset($artikalFilterData['vrsta_analitike'], $artikalFilterData['subanalitika']);
+        }
+
         $where = array_merge($where, PsitKontoStavkaArtikalSql::artikalWhereClauses(
-            $data,
+            $artikalFilterData,
             $params,
             $hasAnalitika,
             $schema,
@@ -1307,6 +1314,7 @@ class FinanceController extends Controller
         ));
 
         $whereSql = $where ? ('WHERE ' . implode(' AND ', $where)) : '';
+        $fromForFilteredQueries = $isProjectAnalitikaLookup ? $fromSql : $fromBaseSql;
 
         if ($viewMode === 'grupisano_konto' || $viewMode === 'grupisano_grupa' || $viewMode === 'grupisano_nalog') {
             $years = [];
@@ -1323,7 +1331,7 @@ class FinanceController extends Controller
                         }
                     }
                     if (empty($years)) {
-                        $yearsSql = "SELECT DISTINCT TOP 3 YEAR(n.datum) AS y {$fromBaseSql} {$whereSql} ORDER BY YEAR(n.datum) DESC";
+                        $yearsSql = "SELECT DISTINCT TOP 3 YEAR(n.datum) AS y {$fromForFilteredQueries} {$whereSql} ORDER BY YEAR(n.datum) DESC";
                         $yrs = collect(DB::connection($conn)->select($yearsSql, $params))
                             ->map(fn ($r) => (int) ($r->y ?? 0))
                             ->filter(fn ($y) => $y > 0)
@@ -1358,7 +1366,7 @@ class FinanceController extends Controller
                 ";
             }
 
-            $countSql = "SELECT COUNT(1) AS c FROM (SELECT {$groupExpr} AS g {$fromBaseSql} {$whereSql} GROUP BY {$groupExpr}) x";
+            $countSql = "SELECT COUNT(1) AS c FROM (SELECT {$groupExpr} AS g {$fromForFilteredQueries} {$whereSql} GROUP BY {$groupExpr}) x";
             $selectSql = "
                 SELECT
                     {$groupExpr} AS {$groupAlias},
@@ -1367,7 +1375,7 @@ class FinanceController extends Controller
                     SUM(COALESCE(s.duguje, 0)) AS duguje,
                     SUM(COALESCE(s.potrazuje, 0)) AS potrazuje
                     {$yearSelect}
-                {$fromBaseSql}
+                {$fromForFilteredQueries}
                 {$whereSql}
                 GROUP BY {$groupExpr}
                 ORDER BY {$groupExpr} ASC
@@ -1376,7 +1384,7 @@ class FinanceController extends Controller
                 $selectSql .= "\n                OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
             }
         } else {
-            $countSql = "SELECT COUNT(1) AS c {$fromBaseSql} {$whereSql}";
+            $countSql = "SELECT COUNT(1) AS c {$fromForFilteredQueries} {$whereSql}";
             $selectSql = "
                 SELECT
                     s.fk_nk_stavka_naloga_za_knjizenje_id,

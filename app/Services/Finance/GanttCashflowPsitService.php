@@ -12,18 +12,22 @@ class GanttCashflowPsitService
     /**
      * Kontekst za dijagnostiku kada Gantt prikaže prazno Napl.
      *
-     * @return array{connected: bool, partner: ?string, oj_sifre: list<string>, row_count: int}
+     * @return array{connected: bool, partner: ?string, oj_sifre: list<string>, row_count: int, strategy: string, analitika_terms: list<string>}
      */
     public function naplacenoFetchContext(Project $project, ?Carbon $from = null, ?Carbon $to = null): array
     {
         $ugovor = $project->ugovorInvestitora()->with('poslovniPartner')->first();
         $partnerNaziv = trim((string) ($ugovor?->poslovniPartner?->naziv ?? ''));
         $ojSifre = $this->resolveOjSifre();
+        $analitikaTerms = $this->resolveProjectAnalitikaTerms($project);
+        $strategy = $analitikaTerms !== [] ? 'projekat_analitika_then_partner_oj' : 'partner_oj_only';
 
         return [
             'connected' => $this->connectionConfigured(),
             'partner' => $partnerNaziv !== '' ? $partnerNaziv : null,
             'oj_sifre' => $ojSifre,
+            'strategy' => $strategy,
+            'analitika_terms' => $analitikaTerms,
             'row_count' => count($this->fetchNaplacenoRows($project, $from, $to)),
         ];
     }
@@ -154,13 +158,21 @@ class GanttCashflowPsitService
         $ugovor = $project->ugovorInvestitora()->with('poslovniPartner')->first();
         $partnerNaziv = trim((string) ($ugovor?->poslovniPartner?->naziv ?? ''));
         $ojSifre = $this->resolveOjSifre();
+        $analitikaTerms = $this->resolveProjectAnalitikaTerms($project);
 
-        if ($partnerNaziv === '' || $ojSifre === []) {
+        if ($analitikaTerms === [] && ($partnerNaziv === '' || $ojSifre === [])) {
             return [];
         }
 
         $from = ($from ?? now()->copy()->startOfYear()->startOfDay());
         $to = ($to ?? now()->copy()->endOfYear()->endOfDay());
+
+        if ($analitikaTerms !== []) {
+            $rows = $this->runNaplacenoAnalitikaQuery($partnerNaziv, $analitikaTerms, $from, $to);
+            if ($rows !== []) {
+                return $rows;
+            }
+        }
 
         foreach ([true, false] as $fullJoins) {
             $rows = $this->runNaplacenoQuery($partnerNaziv, $ojSifre, $from, $to, $fullJoins);
@@ -170,6 +182,81 @@ class GanttCashflowPsitService
         }
 
         return [];
+    }
+
+    /**
+     * @param  list<string>  $analitikaTerms
+     * @return list<object>
+     */
+    private function runNaplacenoAnalitikaQuery(string $partnerNaziv, array $analitikaTerms, Carbon $from, Carbon $to): array
+    {
+        $conn = 'sqlsrv_finance';
+        $schema = $this->schemaPrefix($conn);
+        $cpPreduzeceId = (int) env('DB_FIN_CP_PREDUZECE_ID', 1);
+        $kontoPrefix = trim((string) env('DB_FIN_GANTT_NAPLACENO_KONTO_PREFIX', '2040'));
+        if ($kontoPrefix === '') {
+            $kontoPrefix = '2040';
+        }
+
+        $termSql = implode(' OR ', array_fill(0, count($analitikaTerms), '(pv.vrednost LIKE ? OR pv.opis LIKE ?)'));
+        $bindings = [
+            $cpPreduzeceId,
+            $kontoPrefix . '%',
+            $from->toDateString(),
+            $to->toDateString(),
+        ];
+        foreach ($analitikaTerms as $term) {
+            $like = '%' . $term . '%';
+            $bindings[] = $like;
+            $bindings[] = $like;
+        }
+
+        $partnerFilterSql = '';
+        if ($partnerNaziv !== '') {
+            $partnerFilterSql = " AND REPLACE(LOWER(LTRIM(RTRIM(pp.naziv))), '.', '') = ? ";
+            $bindings[] = $this->normalizePartnerName($partnerNaziv);
+        }
+
+        $sql = "
+            SELECT
+                s.datum_promene,
+                s.potrazuje,
+                s.dpotrazuje,
+                s.valuta,
+                s.kurs
+            FROM {$schema}fk_nk_stavka_naloga_za_knjizenje s
+            INNER JOIN {$schema}fk_nk_nalog_za_knjizenje n
+                ON n.fk_nk_nalog_za_knjizenje_id = s.fk_nk_nalog_za_knjizenje_id
+            INNER JOIN {$schema}fk_kp_konto k
+                ON k.fk_kp_konto_id = s.fk_kp_konto_id
+            LEFT JOIN {$schema}pp_poslovni_partner pp
+                ON pp.pp_poslovni_partner_id = s.pp_poslovni_partner_id
+            INNER JOIN {$schema}fk_nk_vrednost_analitike nkva
+                ON nkva.fk_nk_stavka_naloga_za_knjizenje_id = s.fk_nk_stavka_naloga_za_knjizenje_id
+            INNER JOIN {$schema}pp_vrednost_analitike pv
+                ON pv.pp_vrednost_analitike_id = nkva.pp_vrednost_analitike_id
+            INNER JOIN {$schema}pp_vrsta_analitike va
+                ON va.pp_vrsta_analitike_id = pv.pp_vrsta_analitike_id
+            WHERE n.cp_preduzece_id = ?
+              AND k.broj LIKE ?
+              AND s.datum_promene >= ?
+              AND s.datum_promene <= ?
+              AND LOWER(COALESCE(va.naziv, '')) LIKE N'%projekat%'
+              AND ({$termSql})
+              AND (COALESCE(s.potrazuje, 0) > 0 OR COALESCE(s.dpotrazuje, 0) > 0)
+              {$partnerFilterSql}
+        ";
+
+        try {
+            return DB::connection($conn)->select($sql, $bindings);
+        } catch (\Throwable $e) {
+            Log::warning('Gantt PSIT naplaceno analitika upit nije uspeo: ' . $e->getMessage(), [
+                'partner' => $partnerNaziv,
+                'analitika_terms' => $analitikaTerms,
+            ]);
+
+            return [];
+        }
     }
 
     /**
@@ -286,6 +373,29 @@ class GanttCashflowPsitService
         $naziv = strtolower(trim($naziv));
 
         return str_replace('.', '', $naziv);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function resolveProjectAnalitikaTerms(Project $project): array
+    {
+        $terms = [];
+
+        $projectName = trim((string) ($project->name ?? ''));
+        $zavodniBroj = trim((string) ($project->zavodni_broj ?? ''));
+
+        if ($projectName !== '') {
+            $terms[] = $projectName;
+        }
+        if ($zavodniBroj !== '') {
+            $terms[] = $zavodniBroj;
+        }
+        if ($projectName !== '' && $zavodniBroj !== '' && str_starts_with($projectName, $zavodniBroj . ' ')) {
+            $terms[] = trim(substr($projectName, strlen($zavodniBroj)));
+        }
+
+        return array_values(array_unique(array_filter($terms, fn ($v) => $v !== '')));
     }
 
     /**
