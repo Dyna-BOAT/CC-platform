@@ -163,7 +163,7 @@
             <table class="table table-sm table-bordered align-middle">
                 <thead class="table-light">
                     <tr>
-                        <th>Ime</th>
+                        <th>Ime i prezime</th>
                         <th>Email</th>
                         <th>Telefon</th>
                         <th>Pozicija</th>
@@ -174,7 +174,7 @@
                     @forelse($partner->kontakti as $k)
                         <tr>
                             <td>
-                                {{ $k->ime }}
+                                {{ $k->punoIme() }}
                                 @if(!empty($k->inactive))
                                     <span class="badge text-bg-secondary ms-1">nije aktivan</span>
                                 @endif
@@ -188,7 +188,7 @@
                                         data-bs-toggle="modal"
                                         data-bs-target="#kontaktEditModal"
                                         data-id="{{ $k->id }}"
-                                        data-ime="{{ $k->ime }}"
+                                        data-ime="{{ $k->punoIme() }}"
                                         data-email="{{ $k->email }}"
                                         data-telefon="{{ $k->telefon }}"
                                         data-pozicija="{{ $k->pozicija }}"
@@ -392,8 +392,8 @@
                 </div>
                 <div class="modal-body">
                     <div class="mb-2">
-                        <label class="form-label">Ime</label>
-                        <input type="text" name="ime" id="kontaktIme" class="form-control" required>
+                        <label class="form-label">Ime i prezime</label>
+                        <input type="text" name="ime" id="kontaktIme" class="form-control" required placeholder="npr. Petar Petrović">
                     </div>
                     <div class="mb-2">
                         <label class="form-label">Email</label>

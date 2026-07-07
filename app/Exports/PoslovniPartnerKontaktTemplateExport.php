@@ -21,8 +21,8 @@ class PoslovniPartnerKontaktTemplateExport implements FromArray, WithHeadings
                 '',                     // partner_subcategory_id (opciono)
                 '',                     // partner_broj_dana_placanja (opciono)
                 '',                     // partner_datum_placanja (YYYY-MM-DD) (opciono)
-                'Petar',                // kontakt_ime (opciono)
-                'Petrović',             // kontakt_prezime (opciono)
+                'Petar Petrović',       // kontakt_ime (ime i prezime u jednom polju)
+                '',                     // kontakt_prezime (zastarelo — spaja se u kontakt_ime)
                 'petar@acme.rs',        // kontakt_email (opciono)
                 '+381 64 123 456',      // kontakt_telefon (opciono)
                 'Nabavka',              // kontakt_pozicija (opciono)
@@ -38,8 +38,8 @@ class PoslovniPartnerKontaktTemplateExport implements FromArray, WithHeadings
                 '',
                 '',
                 '',
-                'Jelena',
-                'Jovanović',
+                'Jelena Jovanović',
+                '',
                 'jelena@acme.rs',
                 '+381 11 555 555',
                 'Komercijala',

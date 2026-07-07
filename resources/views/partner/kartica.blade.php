@@ -336,8 +336,8 @@
                     </div>
                     <div class="modal-body">
                         <div class="mb-2">
-                            <label>Ime</label>
-                            <input type="text" name="ime" id="kontaktIme" class="form-control" required>
+                            <label>Ime i prezime</label>
+                            <input type="text" name="ime" id="kontaktIme" class="form-control" required placeholder="npr. Petar Petrović">
                         </div>
                         <div class="mb-2">
                             <label>Email</label>
@@ -371,7 +371,7 @@
     <table class="table table-bordered table-sm">
         <thead>
             <tr>
-                <th>Ime</th>
+                <th>Ime i prezime</th>
                 <th>Email</th>
                 <th>Telefon</th>
                 <th>Pozicija</th>
@@ -384,7 +384,7 @@
             @forelse($partner->kontakti as $kontakt)
             <tr>
                 <td>
-                    {{ $kontakt->ime }}
+                    {{ $kontakt->punoIme() }}
                     @if(!empty($kontakt->inactive))
                         <span class="badge text-bg-secondary ms-1">nije aktivan</span>
                     @endif
@@ -399,7 +399,7 @@
                             data-bs-toggle="modal"
                             data-bs-target="#kontaktEditModal"
                             data-id="{{ $kontakt->id }}"
-                            data-ime="{{ $kontakt->ime }}"
+                            data-ime="{{ $kontakt->punoIme() }}"
                             data-email="{{ $kontakt->email }}"
                             data-telefon="{{ $kontakt->telefon }}"
                             data-pozicija="{{ $kontakt->pozicija }}"

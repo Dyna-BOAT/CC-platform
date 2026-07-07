@@ -398,7 +398,7 @@ class PoslovniPartnerController extends Controller
         ]);
 
         $data = $request->only(['ime', 'email', 'telefon', 'pozicija', 'inactive']);
-        // legacy column: keep null (we now use single field "ime")
+        $data['ime'] = trim((string) ($data['ime'] ?? ''));
         $data['prezime'] = null;
         $data['inactive'] = (bool) ($data['inactive'] ?? false);
 
@@ -424,6 +424,7 @@ class PoslovniPartnerController extends Controller
         ]);
 
         $data = $request->only(['ime', 'email', 'telefon', 'pozicija', 'inactive']);
+        $data['ime'] = trim((string) ($data['ime'] ?? ''));
         $data['prezime'] = null;
         $data['inactive'] = (bool) ($data['inactive'] ?? false);
         $kontakt->update($data);

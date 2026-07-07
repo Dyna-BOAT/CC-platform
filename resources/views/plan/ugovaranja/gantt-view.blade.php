@@ -1009,7 +1009,7 @@
                     <div class="p-3 border-top bg-white">
                         <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
                             <div class="fw-bold">Finansijski pregled projekta</div>
-                            <div class="small text-muted">Prilivi od investitora (ugovor + aneksi), odlivi, preostalo za naplatu/isplatu i % neugovorenih stavki.</div>
+                            <div class="small text-muted">Prihod od investitora (ugovor + aneksi), rashodi, preostalo za naplatu/isplatu i % neugovorenih stavki.</div>
                         </div>
                         @if($canSeeMoney && !empty($invNapl['has_ugovor']))
                             <div class="row g-2 mb-3">
@@ -1039,13 +1039,13 @@
                             @if($canSeeMoney)
                                 <div class="col-6 col-md-3">
                                     <div class="p-2 rounded border border-success border-opacity-25 h-100">
-                                        <div class="small text-muted">Priliv (PSIT, RSD ekv.)</div>
+                                        <div class="small text-muted">Prihod (PSIT, RSD ekv.)</div>
                                         <div class="fw-bold text-success">{{ number_format((float) ($chartSummary['priliv_rsd_equiv'] ?? 0), 0, ',', '.') }} RSD</div>
                                     </div>
                                 </div>
                                 <div class="col-6 col-md-3">
                                     <div class="p-2 rounded border border-warning border-opacity-25 h-100">
-                                        <div class="small text-muted">Odliv (ispl + nabavke)</div>
+                                        <div class="small text-muted">Rashod (ispl + nabavke)</div>
                                         <div class="fw-bold text-warning">{{ number_format((float) ($chartSummary['odliv_rsd'] ?? 0), 0, ',', '.') }} RSD</div>
                                     </div>
                                 </div>
@@ -1088,12 +1088,13 @@
                                 @endif
                                 <div class="col-12 col-xl-7">
                                     <div class="p-2 rounded border border-dark border-opacity-10 h-100">
-                                        <div class="fw-semibold small mb-2">Prilivi i odlivi</div>
+                                        <div class="fw-semibold small mb-2">Prihod i rashod</div>
                                         <div style="position:relative; height:280px;">
                                             <canvas id="ganttCashflowChart"></canvas>
                                         </div>
                                         <div class="small text-muted mt-1">
-                                            EUR naplata prikazana u originalnoj valuti; neto priliv u KPI koristi kurs {{ number_format((float) ($chart['eur_rate'] ?? 118), 2, ',', '.') }}.
+                                            <strong>Prihod</strong> = naplaćeno od investitora (PSIT). <strong>Rashod</strong> = isplate kooperantima + nabavke gradilišta.
+                                            EUR naplata na grafikonu u originalnoj valuti; KPI prihoda koristi kurs {{ number_format((float) ($chart['eur_rate'] ?? 118), 2, ',', '.') }}.
                                             @if(($chartSub['ugovoreno_eur'] ?? 0) > 0)
                                                 Ugovoreno PU u EUR: {{ number_format((float) $chartSub['ugovoreno_eur'], 2, ',', '.') }} EUR (preostalo za isplatu računato samo za RSD ugovore).
                                             @endif

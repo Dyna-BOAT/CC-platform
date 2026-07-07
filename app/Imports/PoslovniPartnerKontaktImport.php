@@ -89,9 +89,14 @@ class PoslovniPartnerKontaktImport implements ToCollection, WithHeadingRow, Skip
                 $kontaktTelefon = $this->s($row['kontakt_telefon'] ?? null);
                 $kontaktPozicija = $this->s($row['kontakt_pozicija'] ?? null);
 
-                $hasAnyKontakt = ($kontaktIme !== '' || $kontaktPrezime !== '' || $kontaktEmail !== '' || $kontaktTelefon !== '' || $kontaktPozicija !== '');
+                $kontaktPunoIme = trim($kontaktIme);
+                if ($kontaktPrezime !== '' && ($kontaktPunoIme === '' || ! str_contains(mb_strtolower($kontaktPunoIme), mb_strtolower($kontaktPrezime)))) {
+                    $kontaktPunoIme = trim($kontaktPunoIme . ' ' . $kontaktPrezime);
+                }
+
+                $hasAnyKontakt = ($kontaktPunoIme !== '' || $kontaktEmail !== '' || $kontaktTelefon !== '' || $kontaktPozicija !== '');
                 if ($hasAnyKontakt) {
-                    if ($kontaktIme === '' || $kontaktPrezime === '') {
+                    if ($kontaktPunoIme === '') {
                         $this->errors[] = ['row' => $rowNumber, 'error' => 'Kontakt je delimično popunjen (ime i prezime su obavezni ako postoji kontakt).'];
                         continue;
                     }
@@ -100,14 +105,14 @@ class PoslovniPartnerKontaktImport implements ToCollection, WithHeadingRow, Skip
                     if ($kontaktEmail !== '') {
                         $contactQuery->where('email', $kontaktEmail);
                     } else {
-                        $contactQuery->where('ime', $kontaktIme)->where('prezime', $kontaktPrezime);
+                        $contactQuery->where('ime', $kontaktPunoIme);
                     }
 
                     $existing = $contactQuery->first();
                     if (!$existing) {
                         $partner->kontakti()->create([
-                            'ime' => $kontaktIme,
-                            'prezime' => $kontaktPrezime,
+                            'ime' => $kontaktPunoIme,
+                            'prezime' => null,
                             'email' => $kontaktEmail !== '' ? $kontaktEmail : null,
                             'telefon' => $kontaktTelefon !== '' ? $kontaktTelefon : null,
                             'pozicija' => $kontaktPozicija !== '' ? $kontaktPozicija : null,

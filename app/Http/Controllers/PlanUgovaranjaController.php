@@ -2219,10 +2219,10 @@ class PlanUgovaranjaController extends Controller
             ],
             'cashflow' => [
                 'labels' => [
-                    'Napl. investitor (RSD)',
-                    'Napl. investitor (EUR)',
-                    'Ispl. kooperanti (RSD)',
-                    'Nabavke gradilište (RSD)',
+                    'Prihod — Napl. investitor (RSD)',
+                    'Prihod — Napl. investitor (EUR)',
+                    'Rashod — Ispl. kooperanti (RSD)',
+                    'Rashod — Nabavke gradilište (RSD)',
                 ],
                 'values' => [
                     round($naplRsd, 2),
