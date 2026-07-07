@@ -458,48 +458,31 @@ class PsitKontoStavkaArtikalSql
 
         if ($hasAnalitika && ! empty($filters['vrsta_analitike'])) {
             $term = '%' . $filters['vrsta_analitike'] . '%';
-            $existsParts = ['o.naziv LIKE ?'];
+            // Koristi vec izracunatu analitiku iz OUTER APPLY umesto dodatnih EXISTS
+            // podupita po svakoj stavci, jer oni lako izazovu 504 na vecim skupovima.
+            $where[] = '(anal.vrsta_analitike LIKE ? OR o.naziv LIKE ?)';
             $params[] = $term;
-
-            if (! empty($analitikaCtx['stavka_link_table'])) {
-                $link = $schema . $analitikaCtx['stavka_link_table'];
-                $existsParts[] = "EXISTS (
-                    SELECT 1
-                    FROM {$link} nkva_f
-                    INNER JOIN {$schema}pp_vrednost_analitike pv_f
-                        ON pv_f.pp_vrednost_analitike_id = nkva_f.pp_vrednost_analitike_id
-                    INNER JOIN {$schema}pp_vrsta_analitike va_f
-                        ON va_f.pp_vrsta_analitike_id = pv_f.pp_vrsta_analitike_id
-                    WHERE nkva_f.fk_nk_stavka_naloga_za_knjizenje_id = s.fk_nk_stavka_naloga_za_knjizenje_id
-                      AND va_f.naziv LIKE ?
-                )";
-                $params[] = $term;
-            }
-
-            $where[] = '(' . implode(' OR ', $existsParts) . ')';
+            $params[] = $term;
         }
 
         if (! empty($filters['subanalitika'])) {
             $term = '%' . $filters['subanalitika'] . '%';
-            $existsParts = ['s.subanalitika LIKE ?', 'o.naziv LIKE ?'];
-            $params[] = $term;
-            $params[] = $term;
-
-            if ($hasAnalitika && $schema !== '' && ! empty($analitikaCtx['stavka_link_table'])) {
-                $link = $schema . $analitikaCtx['stavka_link_table'];
-                $existsParts[] = "EXISTS (
-                    SELECT 1
-                    FROM {$link} nkva_s
-                    INNER JOIN {$schema}pp_vrednost_analitike pv_s
-                        ON pv_s.pp_vrednost_analitike_id = nkva_s.pp_vrednost_analitike_id
-                    WHERE nkva_s.fk_nk_stavka_naloga_za_knjizenje_id = s.fk_nk_stavka_naloga_za_knjizenje_id
-                      AND (pv_s.vrednost LIKE ? OR pv_s.opis LIKE ?)
-                )";
+            if ($hasAnalitika) {
+                $where[] = '(
+                    anal.vrednost_analitike LIKE ?
+                    OR anal.opis_analitike LIKE ?
+                    OR s.subanalitika LIKE ?
+                    OR o.naziv LIKE ?
+                )';
+                $params[] = $term;
+                $params[] = $term;
+                $params[] = $term;
+                $params[] = $term;
+            } else {
+                $where[] = '(s.subanalitika LIKE ? OR o.naziv LIKE ?)';
                 $params[] = $term;
                 $params[] = $term;
             }
-
-            $where[] = '(' . implode(' OR ', $existsParts) . ')';
         }
 
         if (! empty($filters['sifra_artikla'])) {
@@ -584,6 +567,59 @@ class PsitKontoStavkaArtikalSql
         }
 
         return ['(' . implode(' OR ', $parts) . ')'];
+    }
+
+    /**
+     * Brzi filter za slucaj kada korisnik trazi projekat preko analitike projekta.
+     * Oslanja se na vec izracunate kolone iz OUTER APPLY (`anal` i `proj`) umesto
+     * dodatnih EXISTS podupita nad velikim PS.IT tabelama.
+     *
+     * @param  array<string, mixed>  $filters
+     * @param  list<mixed>  $params
+     * @return list<string>
+     */
+    public static function projectAnalitikaWhereClauses(array $filters, array &$params): array
+    {
+        $vrsta = trim((string) ($filters['vrsta_analitike'] ?? ''));
+        $subanalitika = trim((string) ($filters['subanalitika'] ?? ''));
+        $oj = trim((string) ($filters['oj'] ?? ''));
+
+        if ($vrsta === '' || $subanalitika === '') {
+            return [];
+        }
+
+        $clauses = [];
+
+        $clauses[] = "LOWER(COALESCE(anal.vrsta_analitike, '')) LIKE ?";
+        $params[] = '%' . mb_strtolower($vrsta) . '%';
+
+        $projectTerm = '%' . $subanalitika . '%';
+        $clauses[] = "(
+            anal.vrednost_analitike LIKE ?
+            OR anal.opis_analitike LIKE ?
+            OR s.subanalitika LIKE ?
+            OR COALESCE(
+                NULLIF(CASE WHEN LOWER(COALESCE(anal.vrsta_analitike, '')) LIKE N'%projekat%' THEN anal.opis_analitike END, ''),
+                NULLIF(o.naziv, ''),
+                NULLIF(proj.projekat_naziv, '')
+            ) LIKE ?
+        )";
+        $params[] = $projectTerm;
+        $params[] = $projectTerm;
+        $params[] = $projectTerm;
+        $params[] = $projectTerm;
+
+        if ($oj !== '') {
+            $ojTerm = '%' . $oj . '%';
+            $clauses[] = "COALESCE(
+                NULLIF(CASE WHEN LOWER(COALESCE(anal.vrsta_analitike, '')) LIKE N'%projekat%' THEN anal.opis_analitike END, ''),
+                NULLIF(o.naziv, ''),
+                NULLIF(proj.projekat_naziv, '')
+            ) LIKE ?";
+            $params[] = $ojTerm;
+        }
+
+        return $clauses;
     }
 
     private static function invoiceLineExistsSql(string $schema, string $extraCondition): string

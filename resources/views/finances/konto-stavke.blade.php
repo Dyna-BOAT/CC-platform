@@ -151,6 +151,8 @@
         <div class="small text-muted mt-2">
             Artikal, JM i količina se povlače iz <code>fd_ir_stavka</code> / <code>fd_ur_stavka</code> preko
             <code>broj_dokumenta</code> + partnera. Rezervno: <code>subanalitika</code> i <code>opis</code> sa stavke knjiženja.
+            Za pretragu po analitici projekta unesite <strong>Vrsta analitike = projekat</strong> i
+            <strong>Subanalitika = puna vrednost analitike projekta</strong>; taj slučaj koristi ubrzani filter.
         </div>
     </form>
     @endunless

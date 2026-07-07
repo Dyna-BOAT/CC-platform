@@ -1189,6 +1189,8 @@ class FinanceController extends Controller
             'bilans_pos' => 'nullable|string|max:200',
         ]);
 
+        $defaultDateRangeApplied = false;
+
         if ($fromBilans) {
             // Bilans → uvek detaljan, bez compare_years; partner/opis/oj/pib/broj_naloga
             // ne uzimamo iz Bilansovog URL-a (sprečavamo neželjene filtere).
@@ -1204,7 +1206,6 @@ class FinanceController extends Controller
 
         $viewMode = (string) ($data['view'] ?? 'detaljno');
         $compareYears = (bool) ($data['compare_years'] ?? false);
-        $defaultDateRangeApplied = false;
         $paginate = !($fromBilans && $viewMode === 'detaljno');
         $perPage = (int) ($data['per_page'] ?? 50);
         $page = (int) ($data['page'] ?? 1);
@@ -1276,8 +1277,17 @@ class FinanceController extends Controller
         $fromBaseSql = $queryParts['from_base'];
         $artikalSelect = $queryParts['select'];
         $hasAnalitika = (bool) ($queryParts['has_vrsta_analitike'] ?? false);
+        $isProjectAnalitikaLookup = $hasAnalitika
+            && !empty($data['vrsta_analitike'])
+            && !empty($data['subanalitika'])
+            && str_contains(mb_strtolower((string) $data['vrsta_analitike']), 'projekat');
 
-        if (!empty($data['oj'])) {
+        if ($isProjectAnalitikaLookup) {
+            $where = array_merge(
+                $where,
+                PsitKontoStavkaArtikalSql::projectAnalitikaWhereClauses($data, $params)
+            );
+        } elseif (!empty($data['oj'])) {
             $where = array_merge(
                 $where,
                 PsitKontoStavkaArtikalSql::projekatWhereClauses($data, $params, $hasAnalitika, $schema)
