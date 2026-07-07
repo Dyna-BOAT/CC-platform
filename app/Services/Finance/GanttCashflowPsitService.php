@@ -278,12 +278,15 @@ class GanttCashflowPsitService
                 $datum = null;
             }
 
+            $kontoBroj = trim((string) ($row->konto_broj ?? '')) ?: '—';
+
             $rows[] = [
                 'datum' => $datum,
                 'month_key' => $this->monthKeyFromDate($row->datum_promene ?? null),
                 'broj_naloga' => trim((string) ($row->broj_naloga ?? '')) ?: '—',
                 'partner' => trim((string) ($row->partner_naziv ?? '')) ?: '—',
-                'konto_broj' => trim((string) ($row->konto_broj ?? '')) ?: '—',
+                'konto_broj' => $kontoBroj,
+                'konto_familija' => $this->kontoFamilija($kontoBroj),
                 'konto_naziv' => trim((string) ($row->konto_naziv ?? '')) ?: '—',
                 'valuta' => $valuta,
                 'duguje' => (float) ($row->duguje ?? 0),
@@ -295,6 +298,8 @@ class GanttCashflowPsitService
                 'opis' => trim((string) ($row->opis ?? '')) ?: '—',
             ];
         }
+
+        usort($rows, fn (array $a, array $b) => $this->compareByKontoFamilija($a, $b));
 
         return $rows;
     }
@@ -375,7 +380,11 @@ class GanttCashflowPsitService
               AND LOWER(COALESCE(va.naziv, '')) LIKE N'%projekat%'
               AND ({$termSql})
               AND (COALESCE(s.duguje, 0) > 0 OR COALESCE(s.dduguje, 0) > 0)
-            ORDER BY s.datum_promene DESC, partner_naziv ASC, konto_broj ASC
+            ORDER BY
+                LEFT(COALESCE(k.broj, ''), 3) ASC,
+                k.broj ASC,
+                partner_naziv ASC,
+                s.datum_promene DESC
         ";
 
         try {
@@ -549,8 +558,9 @@ class GanttCashflowPsitService
                 COALESCE(NULLIF(LTRIM(RTRIM(k.naziv)), ''), '—'),
                 COALESCE(NULLIF(LTRIM(RTRIM(s.valuta)), ''), 'RSD')
             ORDER BY
-                partner_naziv ASC,
+                LEFT(COALESCE(k.broj, ''), 3) ASC,
                 konto_broj ASC,
+                partner_naziv ASC,
                 valuta ASC
         ";
 
@@ -780,6 +790,44 @@ class GanttCashflowPsitService
         $valuta = strtoupper(trim((string) ($valuta ?? '')));
 
         return in_array($valuta, ['EUR', 'EURO', 'EVRO', '€'], true);
+    }
+
+    /**
+     * Familija konta = prve 3 cifre broja konta (npr. 530, 531, 532).
+     */
+    private function kontoFamilija(string $kontoBroj): string
+    {
+        if (preg_match('/^(\d{3})/', $kontoBroj, $matches)) {
+            return $matches[1];
+        }
+
+        $digits = preg_replace('/\D+/', '', $kontoBroj) ?? '';
+
+        return strlen($digits) >= 3 ? substr($digits, 0, 3) : str_pad($digits, 3, '0');
+    }
+
+    /**
+     * @param  array<string, mixed>  $a
+     * @param  array<string, mixed>  $b
+     */
+    private function compareByKontoFamilija(array $a, array $b): int
+    {
+        $famCmp = strcmp((string) ($a['konto_familija'] ?? ''), (string) ($b['konto_familija'] ?? ''));
+        if ($famCmp !== 0) {
+            return $famCmp;
+        }
+
+        $kontoCmp = strcmp((string) ($a['konto_broj'] ?? ''), (string) ($b['konto_broj'] ?? ''));
+        if ($kontoCmp !== 0) {
+            return $kontoCmp;
+        }
+
+        $partnerCmp = strcmp((string) ($a['partner'] ?? ''), (string) ($b['partner'] ?? ''));
+        if ($partnerCmp !== 0) {
+            return $partnerCmp;
+        }
+
+        return strcmp((string) ($a['datum'] ?? ''), (string) ($b['datum'] ?? ''));
     }
 
     private function monthKeyFromDate(mixed $value): ?string

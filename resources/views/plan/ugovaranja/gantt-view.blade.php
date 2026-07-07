@@ -578,7 +578,7 @@
                                 </div>
                                 <div class="modal-body">
                                     <div class="small text-muted mb-2" id="isplDetailsSubtitle">
-                                        Konta <code>53*</code>, analitika projekta, iznos u RSD (devizno po kursu iz PS.IT).
+                                        Konta <code>53*</code>, analitika projekta, iznos u RSD (devizno po kursu iz PS.IT). Sortirano po familiji konta (530, 531, …).
                                     </div>
                                     <div class="alert alert-light border small py-2 mb-2" id="isplDetailsFilters">
                                         <strong>Prikaz u ovom modalu:</strong> FIN stavke na uslužnim kontima <code>53*</code> za analitiku projekta
@@ -892,7 +892,7 @@
                                     <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
                                         <div class="fw-bold">FIN troškovi po poslovnom partneru i kontu</div>
                                         <div class="small text-muted">
-                                            Filter: analitika vrste <code>projekat</code>, subanalitika/naziv projekta sa prefiksom.
+                                            Filter: analitika vrste <code>projekat</code>, subanalitika/naziv projekta sa prefiksom. Sortirano po familiji konta.
                                         </div>
                                     </div>
                                     @if(!$canSeeMoney)
@@ -916,7 +916,22 @@
                                                     </tr>
                                                 </thead>
                                                 <tbody>
+                                                    @php
+                                                        $lastFinFamilija = null;
+                                                    @endphp
                                                     @foreach(($ganttFinTroskoviRows ?? []) as $finRow)
+                                                        @php
+                                                            $kontoBroj = (string) ($finRow->konto_broj ?? '');
+                                                            $familija = preg_match('/^(\d{3})/', $kontoBroj, $famMatch) ? $famMatch[1] : '—';
+                                                        @endphp
+                                                        @if($familija !== $lastFinFamilija)
+                                                            @php $lastFinFamilija = $familija; @endphp
+                                                            <tr class="table-secondary">
+                                                                <td colspan="9" class="fw-semibold small">
+                                                                    Familija konta <span class="font-monospace">{{ $familija }}</span>
+                                                                </td>
+                                                            </tr>
+                                                        @endif
                                                         <tr>
                                                             <td>{{ $finRow->partner_naziv ?? '—' }}</td>
                                                             <td class="text-nowrap">{{ $finRow->konto_broj ?? '—' }}</td>
@@ -1420,11 +1435,32 @@
             return escapeHtml(parts[2] + '.' + parts[1] + '.' + parts[0]);
         }
 
+        function kontoFamilijaKey(broj) {
+            const m = String(broj || '').match(/^(\d{3})/);
+            return m ? m[1] : '000';
+        }
+
+        function sortIsplRows(rows) {
+            return rows.slice().sort(function (a, b) {
+                const fa = String(a.konto_familija || kontoFamilijaKey(a.konto_broj));
+                const fb = String(b.konto_familija || kontoFamilijaKey(b.konto_broj));
+                if (fa !== fb) return fa.localeCompare(fb, 'sr', { numeric: true });
+                const ka = String(a.konto_broj || '');
+                const kb = String(b.konto_broj || '');
+                if (ka !== kb) return ka.localeCompare(kb, 'sr', { numeric: true });
+                const pa = String(a.partner || '');
+                const pb = String(b.partner || '');
+                if (pa !== pb) return pa.localeCompare(pb, 'sr');
+                return String(a.datum || '').localeCompare(String(b.datum || ''));
+            });
+        }
+
         function openIsplDetails(monthKey) {
             if (!isplModal) return;
-            const rows = monthKey
+            const filtered = monthKey
                 ? isplRowsAll.filter(function (r) { return String(r.month_key || '') === String(monthKey); })
                 : isplRowsAll.slice();
+            const rows = sortIsplRows(filtered);
 
             const titleEl = document.getElementById('isplDetailsTitle');
             const subtitleEl = document.getElementById('isplDetailsSubtitle');
@@ -1441,8 +1477,8 @@
             }
             if (subtitleEl) {
                 subtitleEl.textContent = monthKey
-                    ? ('Prikaz samo za mesec ' + monthKey + '. Konta 53*, analitika projekta, iznos u RSD.')
-                    : 'Konta 53*, analitika projekta, iznos u RSD (devizno po kursu iz PS.IT).';
+                    ? ('Prikaz samo za mesec ' + monthKey + '. Konta 53*, sortirano po familiji (530, 531, …), iznos u RSD.')
+                    : 'Konta 53*, sortirano po familiji konta (530, 531, …), iznos u RSD (devizno po kursu iz PS.IT).';
             }
             if (filtersEl) {
                 filtersEl.innerHTML = monthKey
@@ -1477,14 +1513,19 @@
                 if (!rows.length) {
                     tbodyEl.innerHTML = '<tr><td colspan="11" class="text-muted">Nema FIN stavki za izabrani period.</td></tr>';
                 } else {
-                    tbodyEl.innerHTML = rows.map(function (r) {
+                    let html = '';
+                    let lastFamilija = null;
+                    rows.forEach(function (r) {
                         totalRsd += Number(r.iznos_rsd || 0);
-                        const iznos = Number(r.iznos || 0);
+                        const familija = String(r.konto_familija || kontoFamilijaKey(r.konto_broj));
+                        if (familija !== lastFamilija) {
+                            lastFamilija = familija;
+                            html += '<tr class="table-secondary"><td colspan="11" class="fw-semibold small">Familija konta <span class="font-monospace">' + escapeHtml(familija) + '</span></td></tr>';
+                        }
                         const dduguje = Number(r.dduguje || 0);
                         const duguje = Number(r.duguje || 0);
-                        const shownAmount = iznos > 0 ? iznos : (duguje > 0 ? duguje : dduguje);
                         const kurs = Number(r.kurs || 0);
-                        return '<tr>'
+                        html += '<tr>'
                             + '<td class="text-nowrap">' + fmtIsplDate(r.datum) + '</td>'
                             + '<td>' + escapeHtml(r.partner) + '</td>'
                             + '<td class="text-nowrap"><span class="font-monospace">' + escapeHtml(r.konto_broj) + '</span><div class="small text-muted">' + escapeHtml(r.konto_naziv) + '</div></td>'
@@ -1497,7 +1538,8 @@
                             + '<td class="small">' + escapeHtml(r.analitika) + '</td>'
                             + '<td class="small">' + escapeHtml(r.opis) + '</td>'
                             + '</tr>';
-                    }).join('');
+                    });
+                    tbodyEl.innerHTML = html;
                 }
             }
             if (totalEl) {
