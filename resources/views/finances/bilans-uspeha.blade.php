@@ -129,6 +129,7 @@
                             'datum_do' => $groupPeriodDateTo,
                             'from_bilans' => 1,
                             'bilans_pos' => (string) ($r->pos ?? ''),
+                            'bilans_kind' => (string) ($r->kind ?? ''),
                         ]));
                         $formulaText = (string) ($r->group_label ?? $r->group ?? '');
                         $groupTdStyle = $isCalc
@@ -174,6 +175,7 @@
                                     'datum_do' => $periodDateTo,
                                     'from_bilans' => 1,
                                     'bilans_pos' => (string) ($r->pos ?? ''),
+                                    'bilans_kind' => $displayKind,
                                 ]));
                             @endphp
                             <td class="text-end">

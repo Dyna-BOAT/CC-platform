@@ -5,6 +5,7 @@
 <div class="container py-4">
     @php
         $isFromBilans = !empty($fromBilans ?? false);
+        $bilansKind = (string) ($filters['bilans_kind'] ?? request('bilans_kind', ''));
     @endphp
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
         <div>
@@ -245,6 +246,8 @@
             @php
                 $items = method_exists($rows, 'items') ? collect($rows->items()) : collect($rows);
                 $byKonto = $items->groupBy(fn ($r) => (string)($r->konto_broj ?? '—'));
+                $showBilansPotrazuje = $isFromBilans && in_array($bilansKind, ['prihod', 'pasiva'], true);
+                $showBilansDuguje = $isFromBilans && in_array($bilansKind, ['rashod', 'aktiva'], true);
             @endphp
 
             @if($items->isEmpty())
@@ -258,6 +261,12 @@
                             $dug = (float) $group->sum(fn ($r) => (float)($r->duguje ?? 0));
                             $pot = (float) $group->sum(fn ($r) => (float)($r->potrazuje ?? 0));
                             $saldo = $dug - $pot;
+                            $saldoLabel = $showBilansPotrazuje
+                                ? 'Ukupno potražuje'
+                                : ($showBilansDuguje ? 'Ukupno duguje' : 'Saldo');
+                            $saldoDisplay = $showBilansPotrazuje
+                                ? $pot
+                                : ($showBilansDuguje ? $dug : abs($saldo));
                             $idx = $loop->index;
                         @endphp
                         <div class="accordion-item">
@@ -269,7 +278,7 @@
                                     <span class="fw-semibold">{{ $kontoBroj }}</span>
                                     <span class="text-muted ms-2 small">{{ $kontoNaziv }}</span>
                                     <span class="badge bg-secondary ms-2">{{ $group->count() }} stav.</span>
-                                    <span class="badge bg-light text-dark border ms-2">Saldo: {{ number_format(abs($saldo), 2, ',', '.') }}</span>
+                                    <span class="badge bg-light text-dark border ms-2">{{ $saldoLabel }}: {{ number_format($saldoDisplay, 2, ',', '.') }}</span>
                                 </button>
                             </h2>
                             <div id="collapse-konto-{{ $idx }}" class="accordion-collapse collapse {{ $idx === 0 ? 'show' : '' }}"
@@ -293,7 +302,7 @@
                                                     <th class="text-end">Stavki</th>
                                                     <th class="text-end">Duguje (SUM)</th>
                                                     <th class="text-end">Potražuje (SUM)</th>
-                                                    <th class="text-end">Saldo (SUM)</th>
+                                                    <th class="text-end">{{ $saldoLabel }} (SUM)</th>
                                                 </tr>
                                             </thead>
                                             <tbody>
@@ -303,6 +312,9 @@
                                                         $dugSum = (float) $items->sum(fn ($x) => (float) ($x->duguje ?? 0));
                                                         $potSum = (float) $items->sum(fn ($x) => (float) ($x->potrazuje ?? 0));
                                                         $saldoSum = $dugSum - $potSum;
+                                                        $saldoPartnerDisplay = $showBilansPotrazuje
+                                                            ? $potSum
+                                                            : ($showBilansDuguje ? $dugSum : abs($saldoSum));
                                                     @endphp
                                                     <tr>
                                                         <td>
@@ -314,7 +326,7 @@
                                                         <td class="text-end font-monospace">{{ $items->count() }}</td>
                                                         <td class="text-end font-monospace">{{ number_format($dugSum, 2, ',', '.') }}</td>
                                                         <td class="text-end font-monospace">{{ number_format($potSum, 2, ',', '.') }}</td>
-                                                        <td class="text-end font-monospace">{{ number_format(abs($saldoSum), 2, ',', '.') }}</td>
+                                                        <td class="text-end font-monospace">{{ number_format($saldoPartnerDisplay, 2, ',', '.') }}</td>
                                                     </tr>
                                                 @endforeach
                                             </tbody>
