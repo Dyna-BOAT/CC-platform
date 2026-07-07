@@ -18,7 +18,7 @@
         <div class="fw-semibold mb-1">Kako se računa i prikazuje</div>
         <ul class="mb-0 ps-3">
             <li>Podaci se agregiraju iz knjiženja (duguje / potražuje) po kontima koji ulaze u grupu u koloni „Grupa računa“, za svaku godinu perioda A–D, uz opcioni prozor <em>mesec–dan</em> iz filtera.</li>
-            <li><strong>Prihodi</strong> u tabeli prikazuju zbir <strong>potražuje</strong> za tu grupu; <strong>rashodi</strong> prikazuju zbir <strong>duguje</strong>; sive sekcije su isto po vrsti stavke.</li>
+            <li><strong>Redovne stavke</strong> u tabeli prikazuju zbir odgovarajuće strane knjiženja: za <strong>prihode</strong> ukupno <strong>potražuje</strong>, a za <strong>rashode</strong> ukupno <strong>duguje</strong>.</li>
             <li><strong>Žuti redovi</strong> (dobici / gubici): za svaku komponentu formule prvo se odredi <em>potpisani saldo</em> (prihod: potražuje − duguje; rashod: duguje − potražuje), zatim se primeni formula sa zagradama i minusima. Gubitak se u periodima prikazuje sa znakom <strong>−</strong>.</li>
             <li>Redovi <strong>L.</strong> i <strong>Lj.</strong> (ukupni prihodi / ukupni rashodi) i dalje prikazuju bruto zbir odgovarajuće strane knjiženja, kao i ranije.</li>
             <li>U koloni grupe, formule sa oduzimanjem imaju zagrade, npr. <code>(prihodi)−(rashodi)</code>. Kasnije je planiran panel za izmenu grupa računa i jednostavnih operacija (+, −, zagrade).</li>
@@ -151,17 +151,15 @@
                                 $dug = (float)($r->duguje[$y] ?? 0);
                                 $pot = (float)($r->potrazuje[$y] ?? 0);
                                 // Display rule:
-                                // - prihod / pasiva : show potrazuje (kreditno saldo)
-                                // - rashod / aktiva : show duguje (debitno saldo)
-                                // - calc / section  : abs(dug - pot)
+                                // - prihod / pasiva : show potrazuje
+                                // - rashod / aktiva : show duguje
+                                // - calc : potpisani rezultat formule (moze biti negativan)
                                 $displayKind = (string)($r->kind ?? ($isCalc ? 'calc' : 'calc'));
                                 $displayVal = in_array($displayKind, ['prihod', 'pasiva'], true)
                                     ? $pot
                                     : (in_array($displayKind, ['rashod', 'aktiva'], true)
                                         ? $dug
-                                        : ($isCalc
-                                            ? (float) ($r->saldo[$y] ?? ($pot - $dug))
-                                            : abs($dug - $pot)));
+                                        : (float) ($r->saldo[$y] ?? ($pot - $dug)));
                                 $canModal = !$isSection && !empty($r->group);
                                 $periodDateFrom = !empty($filters['datum_od'])
                                     ? ((int) $y . '-' . \Carbon\Carbon::parse($filters['datum_od'])->format('m-d'))
@@ -215,6 +213,9 @@
             </div>
             <div class="modal-body">
                 <div class="small text-muted mb-2" id="bilansCellMeta"></div>
+                <div class="alert alert-light border small py-2 mb-3" id="bilansCellRule">
+                    Prikazano u tabeli: —
+                </div>
                 <div class="table-responsive">
                     <table class="table table-sm mb-0">
                         <tbody>
@@ -227,7 +228,7 @@
                                 <td class="text-end font-monospace" id="bilansCellPot">0,00</td>
                             </tr>
                             <tr class="table-light">
-                                <th>Vrednost (prihod/pasiva: potražuje · rashod/aktiva: duguje · calc: |duguje − potražuje|)</th>
+                                <th>Vrednost (prihod/pasiva: potražuje · rashod/aktiva: duguje · calc: rezultat formule)</th>
                                 <td class="text-end font-monospace" id="bilansCellSaldo">0,00</td>
                             </tr>
                         </tbody>
@@ -256,6 +257,7 @@
 
     document.addEventListener('DOMContentLoaded', function () {
         const metaEl = document.getElementById('bilansCellMeta');
+        const ruleEl = document.getElementById('bilansCellRule');
         const dugEl = document.getElementById('bilansCellDug');
         const potEl = document.getElementById('bilansCellPot');
         const saldoEl = document.getElementById('bilansCellSaldo');
@@ -273,9 +275,15 @@
                 const saldoAbs = Math.abs(dug - pot);
                 const shown = (kind === 'prihod' || kind === 'pasiva')
                     ? pot
-                    : ((kind === 'rashod' || kind === 'aktiva') ? dug : saldoAbs);
+                    : ((kind === 'rashod' || kind === 'aktiva') ? dug : (pot - dug));
+                const shownRule = (kind === 'prihod' || kind === 'pasiva')
+                    ? 'Prikazano u tabeli: ukupno potražuje.'
+                    : ((kind === 'rashod' || kind === 'aktiva')
+                        ? 'Prikazano u tabeli: ukupno duguje.'
+                        : 'Prikazano u tabeli: rezultat formule za ovu poziciju.');
 
                 if (metaEl) metaEl.textContent = `${pos} · Period: ${year} · Grupa: ${group}`;
+                if (ruleEl) ruleEl.textContent = shownRule;
                 if (dugEl) dugEl.textContent = formatRsNumber(dug);
                 if (potEl) potEl.textContent = formatRsNumber(pot);
                 if (saldoEl) saldoEl.textContent = formatRsNumber(shown);
