@@ -27,6 +27,7 @@
                 window.__ganttDinamikaManageBase = @json(route('dinamika.manage', ['project' => $project->id]));
                 window.__ganttCanSeeMoney = @json($canSeeMoney);
                 window.__ganttIsplDetailRows = @json($ganttIsplDetailRows ?? []);
+                window.__ganttFinanceChart = @json($ganttFinanceChart ?? []);
             </script>
 
             <!-- Informacije o projektu -->
@@ -955,6 +956,91 @@
                             Mesečni PU ispod sabira istu osnovu kao stavke: <strong>vrednost_radova</strong> sa plana (raspodela po danima).
                         </p>
                     </div>
+
+                    @php
+                        $chart = $ganttFinanceChart ?? [];
+                        $chartSummary = $chart['summary'] ?? [];
+                        $chartSub = $chart['subcontractor'] ?? [];
+                        $chartDin = $chart['dinamika'] ?? [];
+                    @endphp
+                    <div class="p-3 border-top bg-white">
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                            <div class="fw-bold">Finansijski pregled projekta</div>
+                            <div class="small text-muted">Prilivi, odlivi, preostalo za isplatu podizvođačima i % neugovorenih stavki dinamike.</div>
+                        </div>
+                        <div class="row g-3 mb-3">
+                            @if($canSeeMoney)
+                                <div class="col-6 col-md-3">
+                                    <div class="p-2 rounded border border-success border-opacity-25 h-100">
+                                        <div class="small text-muted">Priliv (PSIT, RSD ekv.)</div>
+                                        <div class="fw-bold text-success">{{ number_format((float) ($chartSummary['priliv_rsd_equiv'] ?? 0), 0, ',', '.') }} RSD</div>
+                                    </div>
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <div class="p-2 rounded border border-warning border-opacity-25 h-100">
+                                        <div class="small text-muted">Odliv (ispl + nabavke)</div>
+                                        <div class="fw-bold text-warning">{{ number_format((float) ($chartSummary['odliv_rsd'] ?? 0), 0, ',', '.') }} RSD</div>
+                                    </div>
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <div class="p-2 rounded border border-primary border-opacity-25 h-100">
+                                        <div class="small text-muted">Preostalo za isplatu (RSD PU)</div>
+                                        <div class="fw-bold text-primary">{{ number_format((float) ($chartSummary['preostalo_ispl_rsd'] ?? 0), 0, ',', '.') }} RSD</div>
+                                        <div class="small text-muted">Isplaćeno {{ number_format((float) ($chartSub['ispl_pct'] ?? 0), 1, ',', '.') }}% od RSD ugovora</div>
+                                    </div>
+                                </div>
+                            @endif
+                            <div class="col-6 col-md-3">
+                                <div class="p-2 rounded border border-danger border-opacity-25 h-100">
+                                    <div class="small text-muted">Neugovoreno (dinamika)</div>
+                                    <div class="fw-bold text-danger">{{ number_format((float) ($chartDin['neugovorene_pct'] ?? 0), 1, ',', '.') }}%</div>
+                                    <div class="small text-muted">{{ (int) ($chartDin['values'][1] ?? 0) }} / {{ (int) ($chartDin['ukupno'] ?? 0) }} stavki</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row g-3">
+                            @if($canSeeMoney)
+                                <div class="col-12 col-xl-7">
+                                    <div class="p-2 rounded border border-dark border-opacity-10 h-100">
+                                        <div class="fw-semibold small mb-2">Prilivi i odlivi</div>
+                                        <div style="position:relative; height:280px;">
+                                            <canvas id="ganttCashflowChart"></canvas>
+                                        </div>
+                                        <div class="small text-muted mt-1">
+                                            EUR naplata prikazana u originalnoj valuti; neto priliv u KPI koristi kurs {{ number_format((float) ($chart['eur_rate'] ?? 118), 2, ',', '.') }}.
+                                            @if(($chartSub['ugovoreno_eur'] ?? 0) > 0)
+                                                Ugovoreno PU u EUR: {{ number_format((float) $chartSub['ugovoreno_eur'], 2, ',', '.') }} EUR (preostalo za isplatu računato samo za RSD ugovore).
+                                            @endif
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-12 col-xl-5">
+                                    <div class="p-2 rounded border border-dark border-opacity-10 mb-3">
+                                        <div class="fw-semibold small mb-2">Podizvođači — isplaćeno vs preostalo (RSD ugovori)</div>
+                                        <div style="position:relative; height:200px;">
+                                            <canvas id="ganttSubcontractorChart"></canvas>
+                                        </div>
+                                        <div class="small text-muted mt-1">
+                                            Ugovoreno PU (RSD): {{ number_format((float) ($chartSub['ugovoreno_rsd'] ?? 0), 2, ',', '.') }} ·
+                                            Isplaćeno (PSIT 53*): {{ number_format((float) ($chartSub['values'][0] ?? 0), 2, ',', '.') }}
+                                        </div>
+                                    </div>
+                                </div>
+                            @endif
+                            <div class="col-12 {{ $canSeeMoney ? 'col-xl-5' : '' }}">
+                                <div class="p-2 rounded border border-danger border-opacity-25 h-100">
+                                    <div class="fw-semibold small mb-2">Pokrivenost dinamike ugovorima</div>
+                                    <div style="position:relative; height:{{ $canSeeMoney ? '200px' : '280px' }};">
+                                        <canvas id="ganttDinamikaChart"></canvas>
+                                    </div>
+                                    <div class="small text-muted mt-1">
+                                        Ugovoreno: {{ number_format((float) ($chartDin['ugovorene_pct'] ?? 0), 1, ',', '.') }}% ·
+                                        Neugovoreno: {{ number_format((float) ($chartDin['neugovorene_pct'] ?? 0), 1, ',', '.') }}%
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                     
                     <!-- Vremenska skala: planirani trošak (PU) po mesecu -->
                     <div class="p-2 border-top bg-light">
@@ -1298,6 +1384,7 @@
     </div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script>
     // Inicijalizuj tooltips
     document.addEventListener('DOMContentLoaded', function() {
@@ -1628,6 +1715,117 @@
                     }).join('')) || '<tr><td colspan="6" class="text-muted">Nema stavki.</td></tr>';
                 }
             });
+        }
+
+        // Finansijski grafikoni
+        const chartData = window.__ganttFinanceChart || {};
+        if (typeof Chart !== 'undefined') {
+            const srFmt = function (v) {
+                const n = Number(v || 0);
+                try {
+                    return new Intl.NumberFormat('sr-RS', { maximumFractionDigits: 0 }).format(n);
+                } catch (e) {
+                    return String(Math.round(n));
+                }
+            };
+
+            const tooltipMoney = {
+                callbacks: {
+                    label: function (ctx) {
+                        const label = ctx.label || '';
+                        const val = ctx.parsed.y != null ? ctx.parsed.y : (ctx.parsed ?? 0);
+                        return label + ': ' + srFmt(val);
+                    }
+                }
+            };
+
+            const cashflowEl = document.getElementById('ganttCashflowChart');
+            if (cashflowEl && chartData.cashflow) {
+                const cf = chartData.cashflow;
+                new Chart(cashflowEl, {
+                    type: 'bar',
+                    data: {
+                        labels: cf.labels || [],
+                        datasets: [{
+                            label: 'Iznos',
+                            data: cf.values || [],
+                            backgroundColor: cf.colors || [],
+                            borderRadius: 6,
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: tooltipMoney,
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                ticks: { callback: function (v) { return srFmt(v); } }
+                            }
+                        }
+                    }
+                });
+            }
+
+            const subEl = document.getElementById('ganttSubcontractorChart');
+            if (subEl && chartData.subcontractor) {
+                const sc = chartData.subcontractor;
+                new Chart(subEl, {
+                    type: 'doughnut',
+                    data: {
+                        labels: sc.labels || [],
+                        datasets: [{
+                            data: sc.values || [],
+                            backgroundColor: sc.colors || ['#0d6efd', '#e9ecef'],
+                            borderWidth: 1,
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { position: 'bottom' },
+                            tooltip: tooltipMoney,
+                        }
+                    }
+                });
+            }
+
+            const dinEl = document.getElementById('ganttDinamikaChart');
+            if (dinEl && chartData.dinamika) {
+                const dn = chartData.dinamika;
+                new Chart(dinEl, {
+                    type: 'doughnut',
+                    data: {
+                        labels: dn.labels || [],
+                        datasets: [{
+                            data: dn.values || [],
+                            backgroundColor: dn.colors || ['#198754', '#dc3545'],
+                            borderWidth: 1,
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { position: 'bottom' },
+                            tooltip: {
+                                callbacks: {
+                                    label: function (ctx) {
+                                        const total = (dn.values || []).reduce(function (a, b) { return a + Number(b || 0); }, 0);
+                                        const val = Number(ctx.parsed || 0);
+                                        const pct = total > 0 ? ((val / total) * 100).toFixed(1) : '0.0';
+                                        return (ctx.label || '') + ': ' + val + ' stav. (' + pct + '%)';
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            }
         }
     });
 </script>

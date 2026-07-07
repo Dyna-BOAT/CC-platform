@@ -2035,6 +2035,20 @@ class PlanUgovaranjaController extends Controller
 
         $ganttSaldoByUgovorId = $this->buildGanttSaldoByUgovorId($project);
 
+        $ganttFinanceChart = $this->buildGanttFinanceChartData(
+            naplRsd: (float) $ganttNaplacenoTotalRsd,
+            naplEur: (float) $ganttNaplacenoTotalEur,
+            isplRsd: (float) $ganttIsplacenoTotal,
+            nabavkeRsd: (float) $ganttNaloziTotalRacuni,
+            puByCurrency: $ganttTotalPuByCurrency,
+            neugovorenePct: (float) $ganttDinamikaNeugovorenePct,
+            ugovoreneStavke: (int) $ganttDinamikaUgovoreneStavke,
+            neugovoreneStavke: (int) $ganttDinamikaNeugovoreneStavke,
+            ukupnoStavki: (int) $ganttDinamikaUkupnoStavki,
+            ugovorInvestitorVrednost: (float) ($ugovor?->vrednost_ugovora ?? 0),
+            ugovorInvestitorValuta: (string) ($ugovor?->valuta ?? $ganttTimelineValuta ?? 'RSD'),
+        );
+
         return view('plan.ugovaranja.gantt-view', compact(
             'project',
             'ugovor',
@@ -2071,8 +2085,96 @@ class PlanUgovaranjaController extends Controller
             'ganttDinamikaUgovoreneStavke',
             'ganttDinamikaNeugovoreneStavke',
             'ganttDinamikaNeugovorenePct',
-            'ganttSaldoByUgovorId'
+            'ganttSaldoByUgovorId',
+            'ganttFinanceChart'
         ));
+    }
+
+    /**
+     * @param  \Illuminate\Support\Collection<int, array{valuta: string, total: float}>  $puByCurrency
+     * @return array<string, mixed>
+     */
+    private function buildGanttFinanceChartData(
+        float $naplRsd,
+        float $naplEur,
+        float $isplRsd,
+        float $nabavkeRsd,
+        $puByCurrency,
+        float $neugovorenePct,
+        int $ugovoreneStavke,
+        int $neugovoreneStavke,
+        int $ukupnoStavki,
+        float $ugovorInvestitorVrednost,
+        string $ugovorInvestitorValuta,
+    ): array {
+        $eurRate = (float) env('DB_FIN_GANTT_EUR_TO_RSD_RATE', 118);
+
+        $puRsd = 0.0;
+        $puEur = 0.0;
+        foreach ($puByCurrency as $row) {
+            $valuta = strtoupper(trim((string) ($row['valuta'] ?? 'RSD')));
+            $total = (float) ($row['total'] ?? 0);
+            if (in_array($valuta, ['EUR', 'EURO', 'EVRO', '€'], true)) {
+                $puEur += $total;
+            } else {
+                $puRsd += $total;
+            }
+        }
+
+        $preostaloIsplRsd = max(0, round($puRsd - $isplRsd, 2));
+        $isplPctRsd = $puRsd > 0
+            ? round(min(100, ($isplRsd / $puRsd) * 100), 1)
+            : ($isplRsd > 0 ? 100.0 : 0.0);
+
+        $prilivRsdEquiv = round($naplRsd + ($naplEur * $eurRate), 2);
+        $odlivRsd = round($isplRsd + $nabavkeRsd, 2);
+        $netoRsd = round($prilivRsdEquiv - $odlivRsd, 2);
+        $ugovorenePct = $ukupnoStavki > 0 ? round(100 - $neugovorenePct, 1) : 0.0;
+
+        return [
+            'eur_rate' => $eurRate,
+            'cashflow' => [
+                'labels' => [
+                    'Napl. investitor (RSD)',
+                    'Napl. investitor (EUR)',
+                    'Ispl. kooperanti (RSD)',
+                    'Nabavke gradilište (RSD)',
+                ],
+                'values' => [
+                    round($naplRsd, 2),
+                    round($naplEur, 2),
+                    round($isplRsd, 2),
+                    round($nabavkeRsd, 2),
+                ],
+                'types' => ['priliv', 'priliv', 'odliv', 'odliv'],
+                'colors' => ['#198754', '#20c997', '#ffc107', '#dc3545'],
+            ],
+            'subcontractor' => [
+                'labels' => ['Isplaćeno (RSD)', 'Preostalo za isplatu (RSD)'],
+                'values' => [round($isplRsd, 2), $preostaloIsplRsd],
+                'colors' => ['#0d6efd', '#e9ecef'],
+                'ugovoreno_rsd' => round($puRsd, 2),
+                'ugovoreno_eur' => round($puEur, 2),
+                'ispl_pct' => $isplPctRsd,
+            ],
+            'dinamika' => [
+                'labels' => ['Ugovoreno u dinamici', 'Neugovoreno'],
+                'values' => [$ugovoreneStavke, $neugovoreneStavke],
+                'colors' => ['#198754', '#dc3545'],
+                'ugovorene_pct' => $ugovorenePct,
+                'neugovorene_pct' => $neugovorenePct,
+                'ukupno' => $ukupnoStavki,
+            ],
+            'summary' => [
+                'priliv_rsd_equiv' => $prilivRsdEquiv,
+                'odliv_rsd' => $odlivRsd,
+                'neto_rsd' => $netoRsd,
+                'preostalo_ispl_rsd' => $preostaloIsplRsd,
+                'ispl_pct_rsd' => $isplPctRsd,
+                'ugovor_investitor' => round($ugovorInvestitorVrednost, 2),
+                'ugovor_investitor_valuta' => $ugovorInvestitorValuta,
+            ],
+        ];
     }
 
     /**
