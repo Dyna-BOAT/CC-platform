@@ -1897,9 +1897,13 @@ class PlanUgovaranjaController extends Controller
 
         // Ispl po mesecu: FIN knjiženja na uslužnim kontima (53*) po analitici projekta.
         $ganttIsplacenoByMonth = [];
+        $ganttIsplDetailRows = [];
         try {
-            $ganttIsplacenoByMonth = app(GanttCashflowPsitService::class)
+            $psitIsplService = app(GanttCashflowPsitService::class);
+            $ganttIsplacenoByMonth = $psitIsplService
                 ->isplByMonth($project, $ganttCashflowFrom, $ganttCashflowTo);
+            $ganttIsplDetailRows = $psitIsplService
+                ->isplDetailRows($project, $ganttCashflowFrom, $ganttCashflowTo);
         } catch (\Throwable $e) {
             // keep gantt rendering even if FIN query fails
         }
@@ -2041,6 +2045,9 @@ class PlanUgovaranjaController extends Controller
             'ganttMonthlyMetrics',
             'ganttMonthlyWeekDetails',
             'ganttIsplacenoByMonth',
+            'ganttIsplacenoTotal',
+            'ganttIsplDetailRows',
+            'ganttFinTroskoviRows',
             'ganttNaplacenoByMonth',
             'ganttNaplacenoEurByMonth',
             'ganttNaplacenoRsdByMonth',

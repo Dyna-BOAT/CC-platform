@@ -241,6 +241,155 @@ class GanttCashflowPsitService
     }
 
     /**
+     * Detaljne FIN stavke za Ispl (konta 53*, analitika projekta).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function isplDetailRows(Project $project, ?Carbon $from = null, ?Carbon $to = null): array
+    {
+        $rows = [];
+        foreach ($this->fetchIsplDetailRows($project, $from, $to) as $row) {
+            $amount = (float) ($row->duguje ?? 0);
+            if ($amount <= 0) {
+                $amount = (float) ($row->dduguje ?? 0);
+            }
+            if ($amount <= 0) {
+                continue;
+            }
+
+            $valuta = strtoupper(trim((string) ($row->valuta ?? 'RSD')));
+            if ($valuta === '') {
+                $valuta = 'RSD';
+            }
+
+            $iznosRsd = $amount;
+            if ($this->isEurValuta($valuta)) {
+                $kurs = (float) ($row->kurs ?? 0);
+                if ($kurs <= 0) {
+                    $kurs = (float) env('DB_FIN_GANTT_EUR_TO_RSD_RATE', 118);
+                }
+                $iznosRsd = $amount * $kurs;
+            }
+
+            $datum = null;
+            try {
+                $datum = $row->datum_promene ? Carbon::parse((string) $row->datum_promene)->format('Y-m-d') : null;
+            } catch (\Throwable) {
+                $datum = null;
+            }
+
+            $rows[] = [
+                'datum' => $datum,
+                'month_key' => $this->monthKeyFromDate($row->datum_promene ?? null),
+                'broj_naloga' => trim((string) ($row->broj_naloga ?? '')) ?: '—',
+                'partner' => trim((string) ($row->partner_naziv ?? '')) ?: '—',
+                'konto_broj' => trim((string) ($row->konto_broj ?? '')) ?: '—',
+                'konto_naziv' => trim((string) ($row->konto_naziv ?? '')) ?: '—',
+                'valuta' => $valuta,
+                'duguje' => (float) ($row->duguje ?? 0),
+                'dduguje' => (float) ($row->dduguje ?? 0),
+                'kurs' => (float) ($row->kurs ?? 0),
+                'iznos' => round($amount, 2),
+                'iznos_rsd' => round($iznosRsd, 2),
+                'analitika' => trim((string) ($row->analitika_vrednost ?? '')) ?: trim((string) ($row->analitika_opis ?? '')) ?: '—',
+                'opis' => trim((string) ($row->opis ?? '')) ?: '—',
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * @return list<object>
+     */
+    private function fetchIsplDetailRows(Project $project, ?Carbon $from = null, ?Carbon $to = null): array
+    {
+        if (! $this->connectionConfigured()) {
+            return [];
+        }
+
+        $analitikaTerms = $this->resolveProjectAnalitikaTerms($project);
+        if ($analitikaTerms === []) {
+            return [];
+        }
+
+        $from = ($from ?? now()->copy()->startOfYear()->startOfDay());
+        $to = ($to ?? now()->copy()->endOfYear()->endOfDay());
+
+        return $this->runIsplDetailQuery($analitikaTerms, $from, $to);
+    }
+
+    /**
+     * @param  list<string>  $analitikaTerms
+     * @return list<object>
+     */
+    private function runIsplDetailQuery(array $analitikaTerms, Carbon $from, Carbon $to): array
+    {
+        $conn = 'sqlsrv_finance';
+        $schema = $this->schemaPrefix($conn);
+        $cpPreduzeceId = (int) env('DB_FIN_CP_PREDUZECE_ID', 1);
+
+        $termSql = implode(' OR ', array_fill(0, count($analitikaTerms), '(pv.vrednost LIKE ? OR pv.opis LIKE ?)'));
+        $bindings = [
+            $cpPreduzeceId,
+            $from->toDateString(),
+            $to->toDateString(),
+        ];
+        foreach ($analitikaTerms as $term) {
+            $like = '%' . $term . '%';
+            $bindings[] = $like;
+            $bindings[] = $like;
+        }
+
+        $sql = "
+            SELECT
+                s.datum_promene,
+                COALESCE(NULLIF(LTRIM(RTRIM(n.broj)), ''), '—') AS broj_naloga,
+                COALESCE(NULLIF(LTRIM(RTRIM(pp.naziv)), ''), '—') AS partner_naziv,
+                COALESCE(NULLIF(LTRIM(RTRIM(k.broj)), ''), '—') AS konto_broj,
+                COALESCE(NULLIF(LTRIM(RTRIM(k.naziv)), ''), '—') AS konto_naziv,
+                COALESCE(NULLIF(LTRIM(RTRIM(s.valuta)), ''), 'RSD') AS valuta,
+                s.duguje,
+                s.dduguje,
+                s.kurs,
+                COALESCE(NULLIF(LTRIM(RTRIM(s.opis)), ''), '') AS opis,
+                COALESCE(NULLIF(LTRIM(RTRIM(pv.vrednost)), ''), '') AS analitika_vrednost,
+                COALESCE(NULLIF(LTRIM(RTRIM(pv.opis)), ''), '') AS analitika_opis
+            FROM {$schema}fk_nk_stavka_naloga_za_knjizenje s
+            INNER JOIN {$schema}fk_nk_nalog_za_knjizenje n
+                ON n.fk_nk_nalog_za_knjizenje_id = s.fk_nk_nalog_za_knjizenje_id
+            INNER JOIN {$schema}fk_kp_konto k
+                ON k.fk_kp_konto_id = s.fk_kp_konto_id
+            LEFT JOIN {$schema}pp_poslovni_partner pp
+                ON pp.pp_poslovni_partner_id = s.pp_poslovni_partner_id
+            INNER JOIN {$schema}fk_nk_vrednost_analitike nkva
+                ON nkva.fk_nk_stavka_naloga_za_knjizenje_id = s.fk_nk_stavka_naloga_za_knjizenje_id
+            INNER JOIN {$schema}pp_vrednost_analitike pv
+                ON pv.pp_vrednost_analitike_id = nkva.pp_vrednost_analitike_id
+            INNER JOIN {$schema}pp_vrsta_analitike va
+                ON va.pp_vrsta_analitike_id = pv.pp_vrsta_analitike_id
+            WHERE n.cp_preduzece_id = ?
+              AND s.datum_promene >= ?
+              AND s.datum_promene <= ?
+              AND k.broj LIKE '53%'
+              AND LOWER(COALESCE(va.naziv, '')) LIKE N'%projekat%'
+              AND ({$termSql})
+              AND (COALESCE(s.duguje, 0) > 0 OR COALESCE(s.dduguje, 0) > 0)
+            ORDER BY s.datum_promene DESC, partner_naziv ASC, konto_broj ASC
+        ";
+
+        try {
+            return DB::connection($conn)->select($sql, $bindings);
+        } catch (\Throwable $e) {
+            Log::warning('Gantt PSIT ispl detalji upit nije uspeo: ' . $e->getMessage(), [
+                'analitika_terms' => $analitikaTerms,
+            ]);
+
+            return [];
+        }
+    }
+
+    /**
      * @return list<object>
      */
     private function fetchServiceCostRows(Project $project, ?Carbon $from = null, ?Carbon $to = null): array

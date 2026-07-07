@@ -26,6 +26,7 @@
                 window.__ganttMonthlyWeekDetails = @json($ganttMonthlyWeekDetails ?? []);
                 window.__ganttDinamikaManageBase = @json(route('dinamika.manage', ['project' => $project->id]));
                 window.__ganttCanSeeMoney = @json($canSeeMoney);
+                window.__ganttIsplDetailRows = @json($ganttIsplDetailRows ?? []);
             </script>
 
             <!-- Informacije o projektu -->
@@ -567,6 +568,84 @@
                         </div>
                     </div>
 
+                    <!-- Ispl: detaljne FIN stavke -->
+                    <div class="modal fade" id="isplDetailsModal" tabindex="-1" aria-hidden="true">
+                        <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+                            <div class="modal-content">
+                                <div class="modal-header">
+                                    <h5 class="modal-title" id="isplDetailsTitle">Isplaćeno kooperantima — FIN stavke</h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                </div>
+                                <div class="modal-body">
+                                    <div class="small text-muted mb-2" id="isplDetailsSubtitle">
+                                        Konta <code>53*</code>, analitika projekta, iznos u RSD (devizno po kursu iz PS.IT).
+                                    </div>
+                                    <div class="alert alert-light border small py-2 mb-2" id="isplDetailsFilters">
+                                        <strong>Prikaz u ovom modalu:</strong> FIN stavke na uslužnim kontima <code>53*</code> za analitiku projekta
+                                        <code>{{ $project->name }}</code>, period
+                                        {{ $minDate ? $minDate->format('d.m.Y') : '—' }} – {{ $maxDate ? $maxDate->format('d.m.Y') : '—' }}.
+                                    </div>
+                                    <div class="table-responsive">
+                                        <table class="table table-sm table-striped align-middle mb-0">
+                                            <thead class="table-light">
+                                                <tr>
+                                                    <th>Datum</th>
+                                                    <th>Partner</th>
+                                                    <th>Konto</th>
+                                                    <th>Nalog</th>
+                                                    <th class="text-end">Duguje</th>
+                                                    <th class="text-end">D duguje</th>
+                                                    <th>Valuta</th>
+                                                    <th class="text-end">Kurs</th>
+                                                    <th class="text-end">Iznos RSD</th>
+                                                    <th>Analitika</th>
+                                                    <th>Opis</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="isplDetailsTbody">
+                                                <tr><td colspan="11" class="text-muted">—</td></tr>
+                                            </tbody>
+                                            <tfoot class="table-light">
+                                                <tr>
+                                                    <th colspan="8" class="text-end">Ukupno (RSD):</th>
+                                                    <th class="text-end font-monospace" id="isplDetailsTotal">—</th>
+                                                    <th colspan="2"></th>
+                                                </tr>
+                                            </tfoot>
+                                        </table>
+                                    </div>
+                                </div>
+                                <div class="modal-footer">
+                                    @php
+                                        $canOpenKontoStavke = auth()->check() && auth()->user()->hasAnyRole(['admin', 'superadmin', 'Direktor', 'direktor']);
+                                        $ganttIsplKontoStavkeUrl = route('finances.kontoStavke', array_filter([
+                                            'konta' => '53',
+                                            'vrsta_analitike' => 'projekat',
+                                            'subanalitika' => $project->name,
+                                            'datum_od' => $minDate ? $minDate->copy()->startOfMonth()->toDateString() : null,
+                                            'datum_do' => $maxDate ? $maxDate->copy()->endOfMonth()->toDateString() : null,
+                                            'view' => 'detaljno',
+                                        ]));
+                                    @endphp
+                                    @if($canOpenKontoStavke)
+                                        <div class="me-auto small text-muted text-start" id="isplDetailsKontoHint">
+                                            Link <strong>Finansije → stavke naloga</strong> otvara isti skup sa filterima:
+                                            konto <code>53*</code>,
+                                            vrsta analitike <code>projekat</code>,
+                                            subanalitika <code>{{ $project->name }}</code>,
+                                            period <span id="isplDetailsKontoPeriod">{{ $minDate ? $minDate->format('d.m.Y') : '—' }} – {{ $maxDate ? $maxDate->format('d.m.Y') : '—' }}</span>.
+                                        </div>
+                                        <a href="{{ $ganttIsplKontoStavkeUrl }}" class="btn btn-outline-primary btn-sm" target="_blank" rel="noopener" id="isplDetailsKontoLink"
+                                           title="Finansije – stavke naloga: konto 53*, analitika projekat, subanalitika {{ $project->name }}">
+                                            Otvori u Finansijama (konto stavke) ↗
+                                        </a>
+                                    @endif
+                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- Grupa: Stavke Modal -->
                     <div class="modal fade" id="grupaStavkeModal" tabindex="-1" aria-hidden="true">
                         <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
@@ -697,17 +776,20 @@
                                     <div class="fw-bold mb-2">Prostor za finansijske sekcije (sledeca faza)</div>
                                     <div class="row g-2">
                                         <div class="col-12 col-xl-4">
-                                            <div class="p-2 rounded border border-dark border-opacity-10 bg-white">
+                                            <div class="p-2 rounded border border-dark border-opacity-10 bg-white js-ispl-open"
+                                                 style="cursor: pointer;"
+                                                 title="Klikni za sve FIN stavke isplate (53*)">
                                                 <div class="fw-semibold">1) Isplaceno kooperantima</div>
                                                 <div class="small text-muted">
                                                     Izvor: FIN knjiženja na uslužnim kontima (<code>53*</code>), po analitici projekta; sabira se <code>duguje</code> po mesecu.
+                                                    <span class="d-block text-primary">Klikni za detalje.</span>
                                                 </div>
                                                 @if($canSeeMoney)
                                                     <div class="mt-1">
                                                         <span class="fw-bold">
                                                             {{ ($ganttIsplacenoTotal ?? 0) > 0 ? number_format((float)($ganttIsplacenoTotal ?? 0), 2, ',', '.') : '—' }}
                                                         </span>
-                                                        <span class="text-muted">{{ $ganttTimelineValuta ?? 'RSD' }}</span>
+                                                        <span class="text-muted">RSD</span>
                                                     </div>
                                                 @else
                                                     <div class="small text-muted">—</div>
@@ -862,7 +944,7 @@
                     <!-- Vremenska skala: planirani trošak (PU) po mesecu -->
                     <div class="p-2 border-top bg-light">
                         <div class="small text-muted mb-2 px-1">
-                            Po mesecu: <strong>PU</strong> = planirani trošak (klik na mesec → „Ugovoreno po nedeljama”); <strong>Napl</strong> = stvarno naplaćeno iz PSIT (potražuje), prioritetno po <strong>projekat + analitika</strong>; <strong>Ispl</strong> = FIN <strong>duguje</strong> na uslužnim kontima <strong>53*</strong> po analitici projekta; <strong>Za napl.</strong> = projektovana vrednost iz ugovora investitora.
+                            Po mesecu: <strong>PU</strong> = planirani trošak (klik na mesec → „Ugovoreno po nedeljama”); <strong>Napl</strong> = stvarno naplaćeno iz PSIT (potražuje), prioritetno po <strong>projekat + analitika</strong>; <strong>Ispl</strong> = FIN <strong>duguje</strong> na uslužnim kontima <strong>53*</strong> po analitici projekta (klik na bedž → sve stavke); <strong>Za napl.</strong> = projektovana vrednost iz ugovora investitora.
                             <span class="text-muted">Plan/real % ostaju kao pomoćne informacije.</span>
                         </div>
                         <div style="overflow-x:auto; -webkit-overflow-scrolling:touch;">
@@ -956,17 +1038,20 @@
                                                 {{ $projNaplValuta }}
                                             </span>
 
-                                            <span class="badge bg-warning text-dark js-cashflow-info"
+                                            <span class="badge bg-warning text-dark js-ispl-open"
                                                   style="font-size: 9px; font-weight: 700; max-width: 100%; white-space: normal; line-height: 1.2; cursor:pointer;"
-                                                  data-cf-title="Ispl"
-                                                  data-cf-body="Ispl (trošak usluga po podizvođačima)\n\nŠta znači: zbir FIN knjiženja na uslužnim kontima 53* u ovom mesecu za projektnu analitiku.\n\nKako se računa: sabira se kolona duguje (a ako je valuta devizna, rezervno dduguje se prevodi u RSD po kursu).\n\nFilter: analitika vrste projekat po nazivu/zavodnom broju projekta, k.broj LIKE 53%, datum_promene u mesecu.\n\nIzvor: fk_nk_stavka_naloga_za_knjizenje (+ nalog, konto, analitika).">
-                                                Ispl <span class="ms-1" style="font-weight: 900; font-size: 10px; line-height: 1;">i</span>
+                                                  data-month-key="{{ $monthKey }}"
+                                                  title="Klikni za FIN stavke isplate u ovom mesecu">
+                                                Ispl
+                                                <span class="js-cashflow-info ms-1" style="font-weight: 900; font-size: 10px; line-height: 1;"
+                                                      data-cf-title="Ispl"
+                                                      data-cf-body="Ispl (trošak usluga po podizvođačima)\n\nŠta znači: zbir FIN knjiženja na uslužnim kontima 53* u ovom mesecu za projektnu analitiku.\n\nKako se računa: sabira se kolona duguje (a ako je valuta devizna, rezervno dduguje se prevodi u RSD po kursu).\n\nFilter: analitika vrste projekat po nazivu/zavodnom broju projekta, k.broj LIKE 53%, datum_promene u mesecu.\n\nIzvor: fk_nk_stavka_naloga_za_knjizenje (+ nalog, konto, analitika).\n\nKlik na bedž otvara sve stavke.">i</span>
                                                 @if($canSeeMoney)
                                                     {{ $isplaceno > 0 ? number_format($isplaceno, 0, ',', '.') : '—' }}
                                                 @else
                                                     —
                                                 @endif
-                                                {{ $currency }}
+                                                RSD
                                             </span>
 
                                             <span class="badge bg-danger js-cashflow-info"
@@ -1320,6 +1405,117 @@
                 setText('cf_modal_title', this.getAttribute('data-cf-title') || 'Detalji');
                 setText('cf_modal_body', this.getAttribute('data-cf-body') || '—');
                 cfModal.show();
+            });
+        });
+
+        // Ispl -> detaljne FIN stavke
+        const isplModalEl = document.getElementById('isplDetailsModal');
+        const isplModal = isplModalEl ? new bootstrap.Modal(isplModalEl) : null;
+        const isplRowsAll = Array.isArray(window.__ganttIsplDetailRows) ? window.__ganttIsplDetailRows : [];
+
+        function fmtIsplDate(iso) {
+            if (!iso) return '—';
+            const parts = String(iso).split('-');
+            if (parts.length !== 3) return escapeHtml(iso);
+            return escapeHtml(parts[2] + '.' + parts[1] + '.' + parts[0]);
+        }
+
+        function openIsplDetails(monthKey) {
+            if (!isplModal) return;
+            const rows = monthKey
+                ? isplRowsAll.filter(function (r) { return String(r.month_key || '') === String(monthKey); })
+                : isplRowsAll.slice();
+
+            const titleEl = document.getElementById('isplDetailsTitle');
+            const subtitleEl = document.getElementById('isplDetailsSubtitle');
+            const tbodyEl = document.getElementById('isplDetailsTbody');
+            const totalEl = document.getElementById('isplDetailsTotal');
+            const kontoLinkEl = document.getElementById('isplDetailsKontoLink');
+            const kontoPeriodEl = document.getElementById('isplDetailsKontoPeriod');
+            const filtersEl = document.getElementById('isplDetailsFilters');
+
+            if (titleEl) {
+                titleEl.textContent = monthKey
+                    ? ('Isplaćeno kooperantima — ' + monthKey)
+                    : 'Isplaćeno kooperantima — FIN stavke';
+            }
+            if (subtitleEl) {
+                subtitleEl.textContent = monthKey
+                    ? ('Prikaz samo za mesec ' + monthKey + '. Konta 53*, analitika projekta, iznos u RSD.')
+                    : 'Konta 53*, analitika projekta, iznos u RSD (devizno po kursu iz PS.IT).';
+            }
+            if (filtersEl) {
+                filtersEl.innerHTML = monthKey
+                    ? ('<strong>Prikaz u ovom modalu:</strong> FIN stavke na uslužnim kontima <code>53*</code> za analitiku projekta u mesecu <code>' + escapeHtml(monthKey) + '</code>.')
+                    : filtersEl.getAttribute('data-default-html') || filtersEl.innerHTML;
+            }
+            if (kontoLinkEl && monthKey) {
+                try {
+                    const url = new URL(kontoLinkEl.href, window.location.origin);
+                    const ym = String(monthKey).split('-');
+                    if (ym.length === 2) {
+                        const y = Number(ym[0]);
+                        const m = Number(ym[1]);
+                        if (!Number.isNaN(y) && !Number.isNaN(m)) {
+                            const lastDay = new Date(y, m, 0).getDate();
+                            const pad = function (n) { return String(n).padStart(2, '0'); };
+                            url.searchParams.set('datum_od', y + '-' + pad(m) + '-01');
+                            url.searchParams.set('datum_do', y + '-' + pad(m) + '-' + pad(lastDay));
+                            kontoLinkEl.href = url.toString();
+                            if (kontoPeriodEl) {
+                                kontoPeriodEl.textContent = '01.' + pad(m) + '.' + y + ' – ' + pad(lastDay) + '.' + pad(m) + '.' + y;
+                            }
+                        }
+                    }
+                } catch (e) { /* ignore */ }
+            } else if (kontoPeriodEl) {
+                kontoPeriodEl.textContent = @json(($minDate ? $minDate->format('d.m.Y') : '—') . ' – ' . ($maxDate ? $maxDate->format('d.m.Y') : '—'));
+            }
+
+            let totalRsd = 0;
+            if (tbodyEl) {
+                if (!rows.length) {
+                    tbodyEl.innerHTML = '<tr><td colspan="11" class="text-muted">Nema FIN stavki za izabrani period.</td></tr>';
+                } else {
+                    tbodyEl.innerHTML = rows.map(function (r) {
+                        totalRsd += Number(r.iznos_rsd || 0);
+                        const iznos = Number(r.iznos || 0);
+                        const dduguje = Number(r.dduguje || 0);
+                        const duguje = Number(r.duguje || 0);
+                        const shownAmount = iznos > 0 ? iznos : (duguje > 0 ? duguje : dduguje);
+                        const kurs = Number(r.kurs || 0);
+                        return '<tr>'
+                            + '<td class="text-nowrap">' + fmtIsplDate(r.datum) + '</td>'
+                            + '<td>' + escapeHtml(r.partner) + '</td>'
+                            + '<td class="text-nowrap"><span class="font-monospace">' + escapeHtml(r.konto_broj) + '</span><div class="small text-muted">' + escapeHtml(r.konto_naziv) + '</div></td>'
+                            + '<td class="text-nowrap font-monospace">' + escapeHtml(r.broj_naloga) + '</td>'
+                            + '<td class="text-end font-monospace">' + fmtGanttMoney(duguje) + '</td>'
+                            + '<td class="text-end font-monospace">' + fmtGanttMoney(dduguje) + '</td>'
+                            + '<td class="text-nowrap">' + escapeHtml(r.valuta || 'RSD') + '</td>'
+                            + '<td class="text-end font-monospace">' + (kurs > 0 ? fmtGanttMoney(kurs) : '—') + '</td>'
+                            + '<td class="text-end font-monospace fw-semibold">' + fmtGanttMoney(r.iznos_rsd) + '</td>'
+                            + '<td class="small">' + escapeHtml(r.analitika) + '</td>'
+                            + '<td class="small">' + escapeHtml(r.opis) + '</td>'
+                            + '</tr>';
+                    }).join('');
+                }
+            }
+            if (totalEl) {
+                totalEl.textContent = rows.length ? fmtGanttMoney(totalRsd) : '—';
+            }
+            isplModal.show();
+        }
+
+        document.querySelectorAll('.js-ispl-open').forEach(function (el) {
+            el.addEventListener('click', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                if (!window.__ganttCanSeeMoney) return;
+                const filtersEl = document.getElementById('isplDetailsFilters');
+                if (filtersEl && !filtersEl.getAttribute('data-default-html')) {
+                    filtersEl.setAttribute('data-default-html', filtersEl.innerHTML);
+                }
+                openIsplDetails(this.getAttribute('data-month-key') || '');
             });
         });
 
