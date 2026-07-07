@@ -115,14 +115,18 @@
                         $isCalc = ($r->type ?? '') === 'calc';
                         $cls = $isSection ? 'table-secondary' : ($isCalc ? 'table-warning' : '');
                         $canLink = !$isSection && !$isCalc && !empty($r->group);
-                        $detailQuery = array_filter(array_merge(($filters ?? []), [
+                        $defaultYear = (int) ($years[0] ?? 0);
+                        $groupPeriodDateFrom = !empty($filters['datum_od'])
+                            ? ($defaultYear > 0 ? ($defaultYear . '-' . \Carbon\Carbon::parse($filters['datum_od'])->format('m-d')) : null)
+                            : ($defaultYear > 0 ? ($defaultYear . '-01-01') : null);
+                        $groupPeriodDateTo = !empty($filters['datum_do'])
+                            ? ($defaultYear > 0 ? ($defaultYear . '-' . \Carbon\Carbon::parse($filters['datum_do'])->format('m-d')) : null)
+                            : ($defaultYear > 0 ? ($defaultYear . '-12-31') : null);
+                        $groupDetailQuery = array_filter(array_merge(($filters ?? []), [
                             'view' => 'detaljno',
-                            // prefiksi konta / formula string (controller extracts digits)
                             'konta' => (string) ($r->konta_link ?? $r->group ?? ''),
-                            // default: otvori detalje za Period A godinu
-                            'datum_od' => !empty($years[0]) ? ((int)$years[0] . '-01-01') : null,
-                            'datum_do' => !empty($years[0]) ? ((int)$years[0] . '-12-31') : null,
-                            // read-only pregled stavki iz Bilansa (bez filter forme)
+                            'datum_od' => $groupPeriodDateFrom,
+                            'datum_do' => $groupPeriodDateTo,
                             'from_bilans' => 1,
                             'bilans_pos' => (string) ($r->pos ?? ''),
                         ]));
@@ -134,7 +138,7 @@
                     <tr class="{{ $cls }}">
                         <td class="{{ $isSection ? 'fw-semibold' : '' }}" style="{{ $groupTdStyle }}" @if($formulaText !== '') title="{{ $formulaText }}" @endif>
                             @if($canLink)
-                                <a href="{{ route('finances.kontoStavke', $detailQuery) }}" class="text-decoration-none" @if($formulaText !== '') title="{{ $formulaText }}" @endif>
+                                <a href="{{ route('finances.kontoStavke', $groupDetailQuery) }}" class="text-decoration-none" @if($formulaText !== '') title="{{ $formulaText }}" @endif>
                                     {{ $formulaText }}
                                 </a>
                             @else
@@ -159,6 +163,20 @@
                                             ? (float) ($r->saldo[$y] ?? ($pot - $dug))
                                             : abs($dug - $pot)));
                                 $canModal = !$isSection && !empty($r->group);
+                                $periodDateFrom = !empty($filters['datum_od'])
+                                    ? ((int) $y . '-' . \Carbon\Carbon::parse($filters['datum_od'])->format('m-d'))
+                                    : ((int) $y . '-01-01');
+                                $periodDateTo = !empty($filters['datum_do'])
+                                    ? ((int) $y . '-' . \Carbon\Carbon::parse($filters['datum_do'])->format('m-d'))
+                                    : ((int) $y . '-12-31');
+                                $detailQuery = array_filter(array_merge(($filters ?? []), [
+                                    'view' => 'detaljno',
+                                    'konta' => (string) ($r->konta_link ?? $r->group ?? ''),
+                                    'datum_od' => $periodDateFrom,
+                                    'datum_do' => $periodDateTo,
+                                    'from_bilans' => 1,
+                                    'bilans_pos' => (string) ($r->pos ?? ''),
+                                ]));
                             @endphp
                             <td class="text-end">
                                 @if($canModal)
@@ -171,7 +189,8 @@
                                         data-group="{{ e((string)($r->group ?? '')) }}"
                                         data-kind="{{ e($displayKind) }}"
                                         data-dug="{{ $dug }}"
-                                        data-pot="{{ $pot }}">
+                                        data-pot="{{ $pot }}"
+                                        data-detail-url="{{ route('finances.kontoStavke', $detailQuery) }}">
                                         {{ number_format((float)$displayVal, 2, ',', '.') }}
                                     </button>
                                 @else
@@ -216,6 +235,7 @@
                 </div>
             </div>
             <div class="modal-footer">
+                <a href="#" class="btn btn-primary d-none" id="bilansCellDetailsLink">Otvori stavke za ovaj period</a>
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
             </div>
         </div>
@@ -239,6 +259,7 @@
         const dugEl = document.getElementById('bilansCellDug');
         const potEl = document.getElementById('bilansCellPot');
         const saldoEl = document.getElementById('bilansCellSaldo');
+        const detailsLinkEl = document.getElementById('bilansCellDetailsLink');
 
         document.querySelectorAll('.js-bilans-cell').forEach(btn => {
             btn.addEventListener('click', function () {
@@ -248,6 +269,7 @@
                 const kind = btn.getAttribute('data-kind') || '';
                 const dug = Number(btn.getAttribute('data-dug') || 0);
                 const pot = Number(btn.getAttribute('data-pot') || 0);
+                const detailUrl = btn.getAttribute('data-detail-url') || '';
                 const saldoAbs = Math.abs(dug - pot);
                 const shown = (kind === 'prihod' || kind === 'pasiva')
                     ? pot
@@ -257,6 +279,15 @@
                 if (dugEl) dugEl.textContent = formatRsNumber(dug);
                 if (potEl) potEl.textContent = formatRsNumber(pot);
                 if (saldoEl) saldoEl.textContent = formatRsNumber(shown);
+                if (detailsLinkEl) {
+                    if (detailUrl) {
+                        detailsLinkEl.href = detailUrl;
+                        detailsLinkEl.classList.remove('d-none');
+                    } else {
+                        detailsLinkEl.href = '#';
+                        detailsLinkEl.classList.add('d-none');
+                    }
+                }
             });
         });
     });
