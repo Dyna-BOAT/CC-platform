@@ -14,6 +14,8 @@ use App\Models\UgovorPodizvodjac;
 use App\Models\SituacijaUlazna;
 use App\Models\SituacijaIzlazna;
 use App\Services\Finance\GanttCashflowPsitService;
+use App\Services\Finance\IzlaznaSituacijaObracunService;
+use App\Models\UgovorInvestitor;
 use App\Services\Finance\UlaznaFakturaUgovorSaldo;
 use Illuminate\Support\Facades\Schema;
 use Carbon\Carbon;
@@ -1653,8 +1655,8 @@ class PlanUgovaranjaController extends Controller
      */
     public function ganttView(Project $project)
     {
-        // Dobavi ugovor investitora za bazne datume
-        $ugovor = $project->ugovorInvestitora()->first();
+        // Dobavi ugovor investitora za bazne datume (sa aneksima za naplatu)
+        $ugovor = $project->ugovorInvestitora()->with('anexi')->first();
 
         $planItems = PlanUgovaranja::with([
                 'grupaRadova',
@@ -2035,6 +2037,12 @@ class PlanUgovaranjaController extends Controller
 
         $ganttSaldoByUgovorId = $this->buildGanttSaldoByUgovorId($project);
 
+        $ganttInvestitorNaplata = $this->buildGanttInvestitorNaplataContext(
+            $ugovor,
+            (float) $ganttNaplacenoTotalRsd,
+            (float) $ganttNaplacenoTotalEur,
+        );
+
         $ganttFinanceChart = $this->buildGanttFinanceChartData(
             naplRsd: (float) $ganttNaplacenoTotalRsd,
             naplEur: (float) $ganttNaplacenoTotalEur,
@@ -2045,8 +2053,7 @@ class PlanUgovaranjaController extends Controller
             ugovoreneStavke: (int) $ganttDinamikaUgovoreneStavke,
             neugovoreneStavke: (int) $ganttDinamikaNeugovoreneStavke,
             ukupnoStavki: (int) $ganttDinamikaUkupnoStavki,
-            ugovorInvestitorVrednost: (float) ($ugovor?->vrednost_ugovora ?? 0),
-            ugovorInvestitorValuta: (string) ($ugovor?->valuta ?? $ganttTimelineValuta ?? 'RSD'),
+            investitorNaplata: $ganttInvestitorNaplata,
         );
 
         return view('plan.ugovaranja.gantt-view', compact(
@@ -2086,12 +2093,63 @@ class PlanUgovaranjaController extends Controller
             'ganttDinamikaNeugovoreneStavke',
             'ganttDinamikaNeugovorenePct',
             'ganttSaldoByUgovorId',
-            'ganttFinanceChart'
+            'ganttFinanceChart',
+            'ganttInvestitorNaplata'
         ));
     }
 
     /**
+     * @return array<string, mixed>
+     */
+    private function buildGanttInvestitorNaplataContext(
+        ?UgovorInvestitor $ugovor,
+        float $naplRsd,
+        float $naplEur,
+    ): array {
+        if (! $ugovor) {
+            return ['has_ugovor' => false];
+        }
+
+        $anexi = $ugovor->relationLoaded('anexi') ? $ugovor->anexi : $ugovor->anexi()->get();
+        $base = round((float) ($ugovor->vrednost_ugovora ?? 0), 2);
+        $anexiSum = round((float) $anexi->sum('vrednost_ugovora'), 2);
+        $ukupno = app(IzlaznaSituacijaObracunService::class)->ugovorenaVrednost($ugovor);
+        $valuta = $ugovor->valutaKod();
+        $isEur = $valuta === 'EUR';
+
+        $naplacenoPrimarno = round($isEur ? $naplEur : $naplRsd, 2);
+        $preostalo = max(0, round($ukupno - $naplacenoPrimarno, 2));
+        $naplacenoPct = $ukupno > 0
+            ? round(min(100, ($naplacenoPrimarno / $ukupno) * 100), 1)
+            : ($naplacenoPrimarno > 0 ? 100.0 : 0.0);
+
+        return [
+            'has_ugovor' => true,
+            'valuta' => $valuta,
+            'ugovor_base' => $base,
+            'aneksi_sum' => $anexiSum,
+            'aneksi_count' => $anexi->count(),
+            'aneksi' => $anexi->map(function ($anex) {
+                return [
+                    'id' => (int) $anex->id,
+                    'vrednost' => round((float) ($anex->vrednost_ugovora ?? 0), 2),
+                    'predmet' => trim((string) ($anex->predmet_ugovora ?? '')) ?: null,
+                    'pocetak' => $anex->pocetak?->format('d.m.Y'),
+                ];
+            })->values()->all(),
+            'ukupno_ugovoreno' => $ukupno,
+            'naplaceno_rsd' => round($naplRsd, 2),
+            'naplaceno_eur' => round($naplEur, 2),
+            'naplaceno_primarno' => $naplacenoPrimarno,
+            'preostalo_za_naplatu' => $preostalo,
+            'naplaceno_pct' => $naplacenoPct,
+            'is_eur_contract' => $isEur,
+        ];
+    }
+
+    /**
      * @param  \Illuminate\Support\Collection<int, array{valuta: string, total: float}>  $puByCurrency
+     * @param  array<string, mixed>  $investitorNaplata
      * @return array<string, mixed>
      */
     private function buildGanttFinanceChartData(
@@ -2104,8 +2162,7 @@ class PlanUgovaranjaController extends Controller
         int $ugovoreneStavke,
         int $neugovoreneStavke,
         int $ukupnoStavki,
-        float $ugovorInvestitorVrednost,
-        string $ugovorInvestitorValuta,
+        array $investitorNaplata,
     ): array {
         $eurRate = (float) env('DB_FIN_GANTT_EUR_TO_RSD_RATE', 118);
 
@@ -2131,8 +2188,35 @@ class PlanUgovaranjaController extends Controller
         $netoRsd = round($prilivRsdEquiv - $odlivRsd, 2);
         $ugovorenePct = $ukupnoStavki > 0 ? round(100 - $neugovorenePct, 1) : 0.0;
 
+        $invValuta = (string) ($investitorNaplata['valuta'] ?? 'RSD');
+        $invUkupno = (float) ($investitorNaplata['ukupno_ugovoreno'] ?? 0);
+        $invNaplaceno = (float) ($investitorNaplata['naplaceno_primarno'] ?? 0);
+        $invPreostalo = (float) ($investitorNaplata['preostalo_za_naplatu'] ?? 0);
+
         return [
             'eur_rate' => $eurRate,
+            'investitor' => [
+                'labels' => ['Naplaćeno (PSIT)', 'Preostalo za naplatu'],
+                'values' => [round($invNaplaceno, 2), round($invPreostalo, 2)],
+                'colors' => ['#198754', '#f8d7da'],
+                'bar_labels' => [
+                    'Ugovoreno (ugovor + aneksi)',
+                    'Naplaćeno (PSIT)',
+                    'Preostalo za naplatu',
+                ],
+                'bar_values' => [
+                    round($invUkupno, 2),
+                    round($invNaplaceno, 2),
+                    round($invPreostalo, 2),
+                ],
+                'bar_colors' => ['#0d6efd', '#198754', '#dc3545'],
+                'valuta' => $invValuta,
+                'ugovor_base' => (float) ($investitorNaplata['ugovor_base'] ?? 0),
+                'aneksi_sum' => (float) ($investitorNaplata['aneksi_sum'] ?? 0),
+                'ukupno_ugovoreno' => round($invUkupno, 2),
+                'naplaceno_pct' => (float) ($investitorNaplata['naplaceno_pct'] ?? 0),
+                'has_ugovor' => (bool) ($investitorNaplata['has_ugovor'] ?? false),
+            ],
             'cashflow' => [
                 'labels' => [
                     'Napl. investitor (RSD)',
@@ -2171,8 +2255,10 @@ class PlanUgovaranjaController extends Controller
                 'neto_rsd' => $netoRsd,
                 'preostalo_ispl_rsd' => $preostaloIsplRsd,
                 'ispl_pct_rsd' => $isplPctRsd,
-                'ugovor_investitor' => round($ugovorInvestitorVrednost, 2),
-                'ugovor_investitor_valuta' => $ugovorInvestitorValuta,
+                'preostalo_naplata' => round($invPreostalo, 2),
+                'preostalo_naplata_valuta' => $invValuta,
+                'ugovoreno_investitor' => round($invUkupno, 2),
+                'ugovoreno_investitor_valuta' => $invValuta,
             ],
         ];
     }

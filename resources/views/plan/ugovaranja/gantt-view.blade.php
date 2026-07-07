@@ -799,6 +799,9 @@
                                         </div>
                                         <div class="col-12 col-xl-4">
                                             <div class="p-2 rounded border border-success border-opacity-25 bg-white">
+                                                @php
+                                                    $invNapl = $ganttInvestitorNaplata ?? [];
+                                                @endphp
                                                 <div class="fw-semibold text-success">
                                                     2) Naplaćeno investitoru
                                                     @if($canSeeMoney)
@@ -818,8 +821,46 @@
                                                         @endif
                                                     @endif
                                                 </div>
-                                                <div class="small text-muted">
-                                                    Izvor: PSIT. Prvo se traži analitika vrste <code>projekat</code> po nazivu/zavodnom broju projekta, a ako nema pogodaka koristi se fallback preko investitora i OJ.
+                                                @if($canSeeMoney && !empty($invNapl['has_ugovor']))
+                                                    <div class="mt-2 small">
+                                                        <div class="d-flex justify-content-between gap-2">
+                                                            <span class="text-muted">Ugovor investitora</span>
+                                                            <span class="fw-semibold text-nowrap">{{ number_format((float) ($invNapl['ugovor_base'] ?? 0), 2, ',', '.') }} {{ $invNapl['valuta'] ?? 'RSD' }}</span>
+                                                        </div>
+                                                        @if(($invNapl['aneksi_count'] ?? 0) > 0)
+                                                            <div class="d-flex justify-content-between gap-2">
+                                                                <span class="text-muted">+ Aneksi ({{ (int) $invNapl['aneksi_count'] }})</span>
+                                                                <span class="fw-semibold text-nowrap">{{ number_format((float) ($invNapl['aneksi_sum'] ?? 0), 2, ',', '.') }} {{ $invNapl['valuta'] ?? 'RSD' }}</span>
+                                                            </div>
+                                                            @foreach(($invNapl['aneksi'] ?? []) as $anexRow)
+                                                                <div class="d-flex justify-content-between gap-2 ps-2 text-muted">
+                                                                    <span>Aneks #{{ $anexRow['id'] ?? '—' }}{{ !empty($anexRow['predmet']) ? ' — ' . \Illuminate\Support\Str::limit($anexRow['predmet'], 40) : '' }}</span>
+                                                                    <span class="text-nowrap">{{ number_format((float) ($anexRow['vrednost'] ?? 0), 2, ',', '.') }}</span>
+                                                                </div>
+                                                            @endforeach
+                                                        @endif
+                                                        <div class="d-flex justify-content-between gap-2 border-top pt-1 mt-1">
+                                                            <span class="fw-semibold">Ukupno ugovoreno</span>
+                                                            <span class="fw-bold text-nowrap">{{ number_format((float) ($invNapl['ukupno_ugovoreno'] ?? 0), 2, ',', '.') }} {{ $invNapl['valuta'] ?? 'RSD' }}</span>
+                                                        </div>
+                                                        <div class="d-flex justify-content-between gap-2">
+                                                            <span class="text-muted">Naplaćeno (PSIT)</span>
+                                                            <span class="fw-semibold text-success text-nowrap">{{ number_format((float) ($invNapl['naplaceno_primarno'] ?? 0), 2, ',', '.') }} {{ $invNapl['valuta'] ?? 'RSD' }}</span>
+                                                        </div>
+                                                        @if(!($invNapl['is_eur_contract'] ?? false) && ($invNapl['naplaceno_eur'] ?? 0) > 0)
+                                                            <div class="text-muted ps-2">+ {{ number_format((float) $invNapl['naplaceno_eur'], 2, ',', '.') }} EUR (van valute ugovora)</div>
+                                                        @elseif(($invNapl['is_eur_contract'] ?? false) && ($invNapl['naplaceno_rsd'] ?? 0) > 0)
+                                                            <div class="text-muted ps-2">+ {{ number_format((float) $invNapl['naplaceno_rsd'], 2, ',', '.') }} RSD (van valute ugovora)</div>
+                                                        @endif
+                                                        <div class="d-flex justify-content-between gap-2 mt-1 p-1 rounded bg-success bg-opacity-10">
+                                                            <span class="fw-semibold text-success">Preostalo za naplatu</span>
+                                                            <span class="fw-bold text-success text-nowrap">{{ number_format((float) ($invNapl['preostalo_za_naplatu'] ?? 0), 2, ',', '.') }} {{ $invNapl['valuta'] ?? 'RSD' }}</span>
+                                                        </div>
+                                                        <div class="text-muted">Naplaćeno {{ number_format((float) ($invNapl['naplaceno_pct'] ?? 0), 1, ',', '.') }}% ugovorene sume</div>
+                                                    </div>
+                                                @endif
+                                                <div class="small text-muted mt-1">
+                                                    Izvor naplate: PSIT. Ugovoreno = <code>vrednost_ugovora</code> + zbir aneksa.
                                                     @if(!empty($ganttPsitNaplacenoContext['analitika_terms'] ?? []))
                                                         <span class="d-block">Analitika kandidati: {{ implode(' | ', $ganttPsitNaplacenoContext['analitika_terms']) }}</span>
                                                     @endif
@@ -962,12 +1003,38 @@
                         $chartSummary = $chart['summary'] ?? [];
                         $chartSub = $chart['subcontractor'] ?? [];
                         $chartDin = $chart['dinamika'] ?? [];
+                        $chartInv = $chart['investitor'] ?? [];
+                        $invNapl = $ganttInvestitorNaplata ?? [];
                     @endphp
                     <div class="p-3 border-top bg-white">
                         <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
                             <div class="fw-bold">Finansijski pregled projekta</div>
-                            <div class="small text-muted">Prilivi, odlivi, preostalo za isplatu podizvođačima i % neugovorenih stavki dinamike.</div>
+                            <div class="small text-muted">Prilivi od investitora (ugovor + aneksi), odlivi, preostalo za naplatu/isplatu i % neugovorenih stavki.</div>
                         </div>
+                        @if($canSeeMoney && !empty($invNapl['has_ugovor']))
+                            <div class="row g-2 mb-3">
+                                <div class="col-6 col-md-3">
+                                    <div class="p-2 rounded border border-primary border-opacity-25 h-100">
+                                        <div class="small text-muted">Ugovoreno investitoru</div>
+                                        <div class="fw-bold text-primary">{{ number_format((float) ($invNapl['ukupno_ugovoreno'] ?? 0), 0, ',', '.') }} {{ $invNapl['valuta'] ?? 'RSD' }}</div>
+                                        <div class="small text-muted">Ugovor {{ number_format((float) ($invNapl['ugovor_base'] ?? 0), 0, ',', '.') }} + aneksi {{ number_format((float) ($invNapl['aneksi_sum'] ?? 0), 0, ',', '.') }}</div>
+                                    </div>
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <div class="p-2 rounded border border-success border-opacity-25 h-100">
+                                        <div class="small text-muted">Naplaćeno (PSIT)</div>
+                                        <div class="fw-bold text-success">{{ number_format((float) ($invNapl['naplaceno_primarno'] ?? 0), 0, ',', '.') }} {{ $invNapl['valuta'] ?? 'RSD' }}</div>
+                                        <div class="small text-muted">{{ number_format((float) ($invNapl['naplaceno_pct'] ?? 0), 1, ',', '.') }}% od ugovorene sume</div>
+                                    </div>
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <div class="p-2 rounded border border-success border-opacity-50 h-100" style="background:#f3fff8;">
+                                        <div class="small text-muted">Preostalo za naplatu</div>
+                                        <div class="fw-bold text-success">{{ number_format((float) ($invNapl['preostalo_za_naplatu'] ?? 0), 0, ',', '.') }} {{ $invNapl['valuta'] ?? 'RSD' }}</div>
+                                    </div>
+                                </div>
+                            </div>
+                        @endif
                         <div class="row g-3 mb-3">
                             @if($canSeeMoney)
                                 <div class="col-6 col-md-3">
@@ -1000,6 +1067,25 @@
                         </div>
                         <div class="row g-3">
                             @if($canSeeMoney)
+                                @if(!empty($chartInv['has_ugovor']))
+                                    <div class="col-12">
+                                        <div class="p-2 rounded border border-success border-opacity-25">
+                                            <div class="fw-semibold small mb-2">Investitor — ugovoreno vs naplaćeno vs preostalo ({{ $chartInv['valuta'] ?? 'RSD' }})</div>
+                                            <div class="row g-3">
+                                                <div class="col-12 col-lg-7">
+                                                    <div style="position:relative; height:220px;">
+                                                        <canvas id="ganttInvestitorBarChart"></canvas>
+                                                    </div>
+                                                </div>
+                                                <div class="col-12 col-lg-5">
+                                                    <div style="position:relative; height:220px;">
+                                                        <canvas id="ganttInvestitorChart"></canvas>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                @endif
                                 <div class="col-12 col-xl-7">
                                     <div class="p-2 rounded border border-dark border-opacity-10 h-100">
                                         <div class="fw-semibold small mb-2">Prilivi i odlivi</div>
@@ -1738,6 +1824,62 @@
                     }
                 }
             };
+
+            const invBarEl = document.getElementById('ganttInvestitorBarChart');
+            if (invBarEl && chartData.investitor && chartData.investitor.has_ugovor) {
+                const inv = chartData.investitor;
+                new Chart(invBarEl, {
+                    type: 'bar',
+                    data: {
+                        labels: inv.bar_labels || [],
+                        datasets: [{
+                            label: inv.valuta || 'RSD',
+                            data: inv.bar_values || [],
+                            backgroundColor: inv.bar_colors || ['#0d6efd', '#198754', '#dc3545'],
+                            borderRadius: 6,
+                        }]
+                    },
+                    options: {
+                        indexAxis: 'y',
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: tooltipMoney,
+                        },
+                        scales: {
+                            x: {
+                                beginAtZero: true,
+                                ticks: { callback: function (v) { return srFmt(v); } }
+                            }
+                        }
+                    }
+                });
+            }
+
+            const invEl = document.getElementById('ganttInvestitorChart');
+            if (invEl && chartData.investitor && chartData.investitor.has_ugovor) {
+                const inv = chartData.investitor;
+                new Chart(invEl, {
+                    type: 'doughnut',
+                    data: {
+                        labels: inv.labels || [],
+                        datasets: [{
+                            data: inv.values || [],
+                            backgroundColor: inv.colors || ['#198754', '#f8d7da'],
+                            borderWidth: 1,
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { position: 'bottom' },
+                            tooltip: tooltipMoney,
+                        }
+                    }
+                });
+            }
 
             const cashflowEl = document.getElementById('ganttCashflowChart');
             if (cashflowEl && chartData.cashflow) {
