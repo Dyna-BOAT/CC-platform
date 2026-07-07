@@ -14,6 +14,10 @@ return new class extends Migration
         }
 
         if (Schema::hasColumn('kontakt_osobas', 'prezime')) {
+            Schema::table('kontakt_osobas', function (Blueprint $table) {
+                $table->string('prezime')->nullable()->change();
+            });
+
             $rows = DB::table('kontakt_osobas')
                 ->select(['id', 'ime', 'prezime'])
                 ->whereNotNull('prezime')
@@ -39,10 +43,6 @@ return new class extends Migration
                     'prezime' => null,
                 ]);
             }
-
-            Schema::table('kontakt_osobas', function (Blueprint $table) {
-                $table->string('prezime')->nullable()->change();
-            });
         }
     }
 
