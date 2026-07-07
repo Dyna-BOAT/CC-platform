@@ -700,7 +700,7 @@
                                             <div class="p-2 rounded border border-dark border-opacity-10 bg-white">
                                                 <div class="fw-semibold">1) Isplaceno kooperantima</div>
                                                 <div class="small text-muted">
-                                                    Izvor: ulazne fakture/situacije za projekat iz portala, grupisano po mesecu naplate/izdavanja.
+                                                    Izvor: FIN knjiženja na uslužnim kontima (<code>53*</code>), po analitici projekta; sabira se <code>duguje</code> po mesecu.
                                                 </div>
                                                 @if($canSeeMoney)
                                                     <div class="mt-1">
@@ -862,7 +862,7 @@
                     <!-- Vremenska skala: planirani trošak (PU) po mesecu -->
                     <div class="p-2 border-top bg-light">
                         <div class="small text-muted mb-2 px-1">
-                            Po mesecu: <strong>PU</strong> = planirani trošak (klik na mesec → „Ugovoreno po nedeljama”); <strong>Napl</strong> = stvarno naplaćeno iz PSIT (potražuje), prioritetno po <strong>projekat + analitika</strong>; <strong>Ispl</strong> = isplaćeno iz ulaznih situacija u portalu; <strong>Za napl.</strong> = projektovana vrednost iz ugovora investitora.
+                            Po mesecu: <strong>PU</strong> = planirani trošak (klik na mesec → „Ugovoreno po nedeljama”); <strong>Napl</strong> = stvarno naplaćeno iz PSIT (potražuje), prioritetno po <strong>projekat + analitika</strong>; <strong>Ispl</strong> = FIN <strong>duguje</strong> na uslužnim kontima <strong>53*</strong> po analitici projekta; <strong>Za napl.</strong> = projektovana vrednost iz ugovora investitora.
                             <span class="text-muted">Plan/real % ostaju kao pomoćne informacije.</span>
                         </div>
                         <div style="overflow-x:auto; -webkit-overflow-scrolling:touch;">
@@ -959,7 +959,7 @@
                                             <span class="badge bg-warning text-dark js-cashflow-info"
                                                   style="font-size: 9px; font-weight: 700; max-width: 100%; white-space: normal; line-height: 1.2; cursor:pointer;"
                                                   data-cf-title="Ispl"
-                                                  data-cf-body="Ispl (isplaćeno kooperantima/dobavljačima)\n\nŠta znači: zbir isplaćenih ulaznih faktura/situacija u ovom mesecu (1. iteracija).\n\nKako se računa: sabira se vrednost iz svih ulaznih faktura/situacija za projekat, grupisano po mesecu.\n\nKoji datum određuje mesec: datum_naplate (ako postoji), inače datum_izdavanja, inače datum.\n\nIzvor: lista ulaznih faktura/situacija (situacija_ulazna).">
+                                                  data-cf-body="Ispl (trošak usluga po podizvođačima)\n\nŠta znači: zbir FIN knjiženja na uslužnim kontima 53* u ovom mesecu za projektnu analitiku.\n\nKako se računa: sabira se kolona duguje (a ako je valuta devizna, rezervno dduguje se prevodi u RSD po kursu).\n\nFilter: analitika vrste projekat po nazivu/zavodnom broju projekta, k.broj LIKE 53%, datum_promene u mesecu.\n\nIzvor: fk_nk_stavka_naloga_za_knjizenje (+ nalog, konto, analitika).">
                                                 Ispl <span class="ms-1" style="font-weight: 900; font-size: 10px; line-height: 1;">i</span>
                                                 @if($canSeeMoney)
                                                     {{ $isplaceno > 0 ? number_format($isplaceno, 0, ',', '.') : '—' }}

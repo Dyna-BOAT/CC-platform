@@ -1883,26 +1883,6 @@ class PlanUgovaranjaController extends Controller
             ?? 'RSD';
         $ganttIsEurTimeline = strtoupper((string) $ganttTimelineValuta) === 'EUR';
 
-        // Isplaćeno kooperantima po mesecu: ulazne situacije u portalu.
-        $ganttIsplacenoByMonth = [];
-        try {
-            $ulazne = SituacijaUlazna::query()
-                ->where(function ($q) use ($project) {
-                    $q->where('project_id', $project->id)
-                        ->orWhereHas('ugovorPodizvodjac.planUgovaranja', fn ($qq) => $qq->where('project_id', $project->id))
-                        ->orWhereHas('anexUgovorPodizvodjac.ugovor.planUgovaranja', fn ($qq) => $qq->where('project_id', $project->id));
-                })
-                ->get(['datum', 'datum_izdavanja', 'datum_naplate', 'vrednost', 'valuta']);
-            foreach ($ulazne as $u) {
-                $k = $this->cashflowBucketMonthKey($u);
-                if (!$k) continue;
-                $ganttIsplacenoByMonth[$k] = ($ganttIsplacenoByMonth[$k] ?? 0) + (float) ($u->vrednost ?? 0);
-            }
-        } catch (\Throwable $e) {
-            // keep gantt rendering even if situacija schema differs
-        }
-        $ganttIsplacenoTotal = array_sum($ganttIsplacenoByMonth);
-
         // Naplaćeno investitoru: isključivo PSIT (konto 2040).
         $ganttNaplacenoByMonth = [];
         $ganttNaplacenoEurByMonth = [];
@@ -1914,6 +1894,17 @@ class PlanUgovaranjaController extends Controller
         $ganttFinTroskoviRows = [];
         $ganttCashflowFrom = $minDate ? Carbon::parse($minDate)->startOfMonth() : null;
         $ganttCashflowTo = $maxDate ? Carbon::parse($maxDate)->endOfMonth() : null;
+
+        // Ispl po mesecu: FIN knjiženja na uslužnim kontima (53*) po analitici projekta.
+        $ganttIsplacenoByMonth = [];
+        try {
+            $ganttIsplacenoByMonth = app(GanttCashflowPsitService::class)
+                ->isplByMonth($project, $ganttCashflowFrom, $ganttCashflowTo);
+        } catch (\Throwable $e) {
+            // keep gantt rendering even if FIN query fails
+        }
+        $ganttIsplacenoTotal = array_sum($ganttIsplacenoByMonth);
+
         try {
             $psitService = app(GanttCashflowPsitService::class);
             $naplacenoGrouped = $psitService->naplacenoGroupedByMonth($project, $ganttCashflowFrom, $ganttCashflowTo);

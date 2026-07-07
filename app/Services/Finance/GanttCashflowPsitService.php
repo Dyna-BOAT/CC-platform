@@ -10,6 +10,42 @@ use Illuminate\Support\Facades\Log;
 class GanttCashflowPsitService
 {
     /**
+     * Ispl po mesecu iz FIN-a: uslužna konta (53*) po analitici projekta.
+     *
+     * @return array<string, float> Y-m => iznos u DIN/RSD
+     */
+    public function isplByMonth(Project $project, ?Carbon $from = null, ?Carbon $to = null): array
+    {
+        $out = [];
+        foreach ($this->fetchServiceCostRows($project, $from, $to) as $row) {
+            $monthKey = $this->monthKeyFromDate($row->datum_promene ?? null);
+            if ($monthKey === null) {
+                continue;
+            }
+
+            $amount = (float) ($row->duguje ?? 0);
+            if ($amount <= 0) {
+                $amount = (float) ($row->dduguje ?? 0);
+            }
+            if ($amount <= 0) {
+                continue;
+            }
+
+            if ($this->isEurValuta($row->valuta ?? null)) {
+                $kurs = (float) ($row->kurs ?? 0);
+                if ($kurs <= 0) {
+                    $kurs = (float) env('DB_FIN_GANTT_EUR_TO_RSD_RATE', 118);
+                }
+                $amount *= $kurs;
+            }
+
+            $out[$monthKey] = ($out[$monthKey] ?? 0) + $amount;
+        }
+
+        return $out;
+    }
+
+    /**
      * @return list<object>
      */
     public function troskoviByPartnerKonto(Project $project, ?Carbon $from = null, ?Carbon $to = null): array
@@ -205,6 +241,26 @@ class GanttCashflowPsitService
     }
 
     /**
+     * @return list<object>
+     */
+    private function fetchServiceCostRows(Project $project, ?Carbon $from = null, ?Carbon $to = null): array
+    {
+        if (! $this->connectionConfigured()) {
+            return [];
+        }
+
+        $analitikaTerms = $this->resolveProjectAnalitikaTerms($project);
+        if ($analitikaTerms === []) {
+            return [];
+        }
+
+        $from = ($from ?? now()->copy()->startOfYear()->startOfDay());
+        $to = ($to ?? now()->copy()->endOfYear()->endOfDay());
+
+        return $this->runProjectServiceCostQuery($analitikaTerms, $from, $to);
+    }
+
+    /**
      * @param  list<string>  $analitikaTerms
      * @return list<object>
      */
@@ -353,6 +409,67 @@ class GanttCashflowPsitService
             return DB::connection($conn)->select($sql, $bindings);
         } catch (\Throwable $e) {
             Log::warning('Gantt PSIT troskovi analitika upit nije uspeo: ' . $e->getMessage(), [
+                'analitika_terms' => $analitikaTerms,
+            ]);
+
+            return [];
+        }
+    }
+
+    /**
+     * @param  list<string>  $analitikaTerms
+     * @return list<object>
+     */
+    private function runProjectServiceCostQuery(array $analitikaTerms, Carbon $from, Carbon $to): array
+    {
+        $conn = 'sqlsrv_finance';
+        $schema = $this->schemaPrefix($conn);
+        $cpPreduzeceId = (int) env('DB_FIN_CP_PREDUZECE_ID', 1);
+
+        $termSql = implode(' OR ', array_fill(0, count($analitikaTerms), '(pv.vrednost LIKE ? OR pv.opis LIKE ?)'));
+        $bindings = [
+            $cpPreduzeceId,
+            $from->toDateString(),
+            $to->toDateString(),
+        ];
+        foreach ($analitikaTerms as $term) {
+            $like = '%' . $term . '%';
+            $bindings[] = $like;
+            $bindings[] = $like;
+        }
+
+        $sql = "
+            SELECT
+                s.datum_promene,
+                s.duguje,
+                s.dduguje,
+                s.valuta,
+                s.kurs
+            FROM {$schema}fk_nk_stavka_naloga_za_knjizenje s
+            INNER JOIN {$schema}fk_nk_nalog_za_knjizenje n
+                ON n.fk_nk_nalog_za_knjizenje_id = s.fk_nk_nalog_za_knjizenje_id
+            INNER JOIN {$schema}fk_kp_konto k
+                ON k.fk_kp_konto_id = s.fk_kp_konto_id
+            INNER JOIN {$schema}fk_nk_vrednost_analitike nkva
+                ON nkva.fk_nk_stavka_naloga_za_knjizenje_id = s.fk_nk_stavka_naloga_za_knjizenje_id
+            INNER JOIN {$schema}pp_vrednost_analitike pv
+                ON pv.pp_vrednost_analitike_id = nkva.pp_vrednost_analitike_id
+            INNER JOIN {$schema}pp_vrsta_analitike va
+                ON va.pp_vrsta_analitike_id = pv.pp_vrsta_analitike_id
+            WHERE n.cp_preduzece_id = ?
+              AND s.datum_promene >= ?
+              AND s.datum_promene <= ?
+              AND k.broj LIKE '53%'
+              AND LOWER(COALESCE(va.naziv, '')) LIKE N'%projekat%'
+              AND ({$termSql})
+              AND (COALESCE(s.duguje, 0) > 0 OR COALESCE(s.dduguje, 0) > 0)
+            ORDER BY s.datum_promene ASC
+        ";
+
+        try {
+            return DB::connection($conn)->select($sql, $bindings);
+        } catch (\Throwable $e) {
+            Log::warning('Gantt PSIT ispl analitika upit nije uspeo: ' . $e->getMessage(), [
                 'analitika_terms' => $analitikaTerms,
             ]);
 
