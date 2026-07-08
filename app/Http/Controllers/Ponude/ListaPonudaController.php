@@ -22,6 +22,7 @@ use App\Services\Ponude\ListaPonudaSearchService;
 use App\Services\Ponude\UlaznePonudeListaSyncService;
 use App\Support\TenderListVisibility;
 use App\Support\UpitPonudaAccess;
+use App\Support\UpitTenderDocumentationAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -391,7 +392,7 @@ class ListaPonudaController extends Controller
         ];
 
         if ($tender) {
-            $viewData = array_merge($this->sendUpitViewData((int) $tender->id), $viewData);
+            $viewData = array_merge($this->sendUpitViewData((int) $tender->id, $project), $viewData);
             $viewData['tender'] = $tender;
             $viewData['project'] = $project;
         } else {
@@ -420,7 +421,7 @@ class ListaPonudaController extends Controller
         }
 
         return view('ponuda.partials.send-upit-form-global', array_merge(
-            $this->sendUpitViewData((int) $project->tender_id),
+            $this->sendUpitViewData((int) $project->tender_id, $project),
             ['project' => $project]
         ));
     }
@@ -443,7 +444,7 @@ class ListaPonudaController extends Controller
         $tender->loadMissing('project');
 
         return view('ponuda.partials.send-upit-form-global', array_merge(
-            $this->sendUpitViewData((int) $tender->id),
+            $this->sendUpitViewData((int) $tender->id, $tender->project),
             ['project' => $tender->project]
         ));
     }
@@ -665,12 +666,16 @@ class ListaPonudaController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function sendUpitViewData(int $tenderId): array
+    private function sendUpitViewData(int $tenderId, ?Project $project = null): array
     {
         $osnovne_vrste_radova = OsnovneVrsteRadova::all();
-        $tender = Tender::with('documents')->findOrFail($tenderId);
+        $tender = Tender::with(['documents', 'project'])->findOrFail($tenderId);
+        if (! $project) {
+            $project = $tender->project ?? Project::where('tender_id', $tenderId)->first();
+        }
         $poslovniPartneri = PoslovniPartner::all();
         $existingDocs = TenderDocument::where('tender_id', $tenderId)->get();
+        $tenderDocAccessRecipients = UpitTenderDocumentationAccess::recipientsForProject($project);
 
         $tenderPrefix = 'Tenderi/' . ($tender->name ?? '');
         $documentsByFolder = $tender->documents
@@ -694,7 +699,8 @@ class ListaPonudaController extends Controller
             'poslovniPartneri',
             'existingDocs',
             'osnovne_vrste_radova',
-            'documentsByFolder'
+            'documentsByFolder',
+            'tenderDocAccessRecipients'
         );
     }
 
@@ -710,7 +716,7 @@ class ListaPonudaController extends Controller
         }
 
         return view('ponuda.sendUpit', array_merge(
-            $this->sendUpitViewData((int) $project->tender_id),
+            $this->sendUpitViewData((int) $project->tender_id, $project),
             ['project' => $project]
         ));
     }
@@ -842,6 +848,7 @@ class ListaPonudaController extends Controller
         }
         $folderPath = 'Tenderi/' . ($tender->name ?? 'Tender' . $tenderId) . '/Upiti za ponudu/' . \Illuminate\Support\Str::slug($projectName);
         $upitFiles = $request->file('dokumenti_upit', []);
+        $uploadedUpitFileIds = [];
         if (!is_array($upitFiles)) {
             $upitFiles = $upitFiles ? [$upitFiles] : [];
         }
@@ -851,6 +858,7 @@ class ListaPonudaController extends Controller
                 foreach ($upitFiles as $file) {
                     if (!$file || !$file->isValid()) continue;
                     $uploaded = $tenderStorage->uploadFile($folderPath, $file);
+                    $uploadedUpitFileIds[] = $uploaded['file_id'];
                     TenderDocument::create([
                         'tender_id' => $tenderId,
                         'folder_id' => $uploaded['folder_id'],
@@ -892,8 +900,26 @@ class ListaPonudaController extends Controller
                     $driveFileIds[] = $doc->file_id;
                 }
             }
-            foreach (array_unique(array_filter($driveFileIds)) as $fid) {
+            if (! empty($uploadedUpitFileIds)) {
+                $driveFileIds = array_merge($driveFileIds, $uploadedUpitFileIds);
+            }
+            $driveFileIds = array_values(array_unique(array_filter($driveFileIds)));
+            foreach ($driveFileIds as $fid) {
                 $tenderStorage->ensureAnyoneWithLinkCanView($fid);
+            }
+
+            $docAccessProject = null;
+            if ($request->filled('project_id')) {
+                $docAccessProject = Project::find($request->project_id);
+            }
+            if (! $docAccessProject) {
+                $docAccessProject = Project::where('tender_id', $tenderId)->first();
+            }
+            $internalDocEmails = UpitTenderDocumentationAccess::recipientEmailsForProject($docAccessProject);
+            if ($internalDocEmails !== []) {
+                foreach ($driveFileIds as $fid) {
+                    $tenderStorage->ensureUsersCanView($fid, $internalDocEmails);
+                }
             }
         } catch (\Throwable $e) {
             \Log::warning('Upit: nije moguce postaviti anyone-with-link permission', [

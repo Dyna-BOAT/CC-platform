@@ -78,7 +78,7 @@
 
         <div id="globalUpitFormSection" class="mb-4">
             @if(!empty($tender))
-                @include('ponuda.partials.send-upit-form-global', compact('tender', 'project', 'documentsByFolder'))
+                @include('ponuda.partials.send-upit-form-global', compact('tender', 'project', 'documentsByFolder', 'tenderDocAccessRecipients'))
             @else
                 <div class="alert alert-info mb-0" id="globalUpitPlaceholder">
                     Izaberite tender ili projekat da biste otvorili formu za slanje upita za ponudu.
@@ -135,6 +135,7 @@
         'tender' => $tender,
         'project' => $project ?? null,
         'documentsByFolder' => $documentsByFolder,
+        'tenderDocAccessRecipients' => $tenderDocAccessRecipients ?? [],
         'formId' => null,
     ])
     @endif

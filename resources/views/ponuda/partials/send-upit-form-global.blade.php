@@ -11,5 +11,6 @@
     'tender' => $tender,
     'project' => $project,
     'documentsByFolder' => $documentsByFolder,
+    'tenderDocAccessRecipients' => $tenderDocAccessRecipients ?? [],
     'formId' => 'globalUpitSendForm',
 ])

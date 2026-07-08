@@ -281,6 +281,50 @@ class TenderStorage
         }
     }
 
+    /**
+     * Dodeli korisniku (po email-u) reader pristup Drive fajlu ili folderu.
+     */
+    public function ensureUserEmailCanView(?string $fileId, ?string $email): void
+    {
+        $email = trim((string) $email);
+        if (! $fileId || $email === '') {
+            return;
+        }
+
+        try {
+            $client = $this->getGoogleClient();
+            $service = new GoogleServiceDrive($client);
+            $permission = new \Google\Service\Drive\Permission([
+                'type' => 'user',
+                'role' => 'reader',
+                'emailAddress' => $email,
+            ]);
+            $service->permissions->create($fileId, $permission, [
+                'supportsAllDrives' => true,
+                'sendNotificationEmail' => false,
+            ]);
+        } catch (\Throwable $e) {
+            \Log::warning('TenderStorage: user reader permission set failed', [
+                'file_id' => $fileId,
+                'email' => $email,
+                'error' => $e->getMessage(),
+            ]);
+        }
+    }
+
+    /**
+     * @param  list<string>  $emails
+     */
+    public function ensureUsersCanView(?string $fileId, array $emails): void
+    {
+        foreach (array_unique(array_filter(array_map(
+            fn ($e) => trim((string) $e),
+            $emails
+        ))) as $email) {
+            $this->ensureUserEmailCanView($fileId, $email);
+        }
+    }
+
     public function deleteFolder(string $folderPath)
     {
         $client = $this->getGoogleClient();

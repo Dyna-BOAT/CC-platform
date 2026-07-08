@@ -88,6 +88,37 @@
         </div>
         @endif
 
+        @php
+            $tenderDocAccessRecipients = $tenderDocAccessRecipients ?? [];
+        @endphp
+        @if(!empty($project))
+        <div class="col-12 mt-3">
+            <label class="form-label fw-semibold">Pristup tenderskoj dokumentaciji</label>
+            @if(count($tenderDocAccessRecipients) > 0)
+                <div class="form-text mb-2">
+                    Pri slanju upita, dokumenta na Drive-u (linkovi u poruci i prilozi) automatski dobijaju pristup sledećim članovima tima na projektu <strong>{{ $project->name }}</strong>:
+                </div>
+                <ul class="list-group list-group-flush border rounded mb-0">
+                    @foreach($tenderDocAccessRecipients as $person)
+                    <li class="list-group-item py-2 d-flex flex-wrap justify-content-between gap-2">
+                        <span>{{ $person['name'] }}</span>
+                        <span class="text-muted small">
+                            {{ $person['position'] ?: '—' }}
+                            @if(!empty($person['email']))
+                                · {{ $person['email'] }}
+                            @endif
+                        </span>
+                    </li>
+                    @endforeach
+                </ul>
+            @else
+                <div class="alert alert-warning small mb-0">
+                    Na matrici komunikacije projekta <strong>{{ $project->name }}</strong> nema referenata tehničke pripreme ni rukovodilaca projekta (menadžer/koordinator). Dodajte ih u tim za komunikaciju da bi dobili pristup dokumentaciji.
+                </div>
+            @endif
+        </div>
+        @endif
+
         <div class="col-12 mt-3">
             <button type="button" class="btn btn-light btn-outline-dark btn-sm add-doc-btn mt-2">Dodaj fajl</button>
             <div id="newDocsWrapper" class="mt-2"></div>
