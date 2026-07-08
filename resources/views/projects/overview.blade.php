@@ -90,6 +90,26 @@
             </div>
         @endif
 
+        @php
+            $cashFlowRoles = array_values(array_unique(array_merge(
+                (array) config('finance_sensitive_roles.roles', []),
+                ['Koordinator projekta', 'Project Manager', 'PM', 'Menadžer projekta', 'Menadzer projekta']
+            )));
+        @endphp
+        @if(auth()->user()?->hasAnyRole($cashFlowRoles))
+            <div class="col-md-6 col-lg-4">
+                <div class="card h-100 border-success">
+                    <div class="card-body">
+                        <h5 class="card-title">💶 Cash Flow (13 nedelja)</h5>
+                        <p class="card-text text-muted">Ručni pregled priliva, odliva i neto cash flow-a po nedeljama</p>
+                        <a href="{{ route('projects.cash-flow', $project) }}" class="btn btn-outline-success btn-sm w-100">
+                            Otvori
+                        </a>
+                    </div>
+                </div>
+            </div>
+        @endif
+
         <!-- Ugovori -->
         @if(auth()->user()->canAccessUgovorInvestitor())
         <div class="col-md-6 col-lg-4">

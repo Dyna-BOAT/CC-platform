@@ -544,6 +544,17 @@ Route::middleware('auth')->group(function () {
     Route::post('/projects/{project}/izvestaji/nedeljni/archive-drive', [ProjectWeeklyReportController::class, 'archiveToDrive'])
         ->name('projects.nedeljni-izvestaj.archive-drive');
 
+    Route::get('/projects/{project}/cash-flow', [\App\Http\Controllers\ProjectCashFlowController::class, 'show'])
+        ->name('projects.cash-flow');
+    Route::post('/projects/{project}/cash-flow/items', [\App\Http\Controllers\ProjectCashFlowController::class, 'storeItem'])
+        ->name('projects.cash-flow.items.store');
+    Route::put('/projects/{project}/cash-flow/items/{item}', [\App\Http\Controllers\ProjectCashFlowController::class, 'updateItem'])
+        ->name('projects.cash-flow.items.update');
+    Route::delete('/projects/{project}/cash-flow/items/{item}', [\App\Http\Controllers\ProjectCashFlowController::class, 'destroyItem'])
+        ->name('projects.cash-flow.items.destroy');
+    Route::post('/projects/{project}/cash-flow/refresh-period', [\App\Http\Controllers\ProjectCashFlowController::class, 'refreshPeriod'])
+        ->name('projects.cash-flow.refresh-period');
+
     Route::get('/projects/{project}/{parentFolder?}', [ProjectController::class, 'show'])
         ->name('projects.show');
 
