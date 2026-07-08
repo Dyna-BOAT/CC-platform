@@ -1008,28 +1008,40 @@
                     @endphp
                     <div class="p-3 border-top bg-white">
                         <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-                            <div class="fw-bold">Finansijski pregled projekta</div>
+                            <div class="fw-bold">Finansijski pregled projekta
+                                <i class="bi bi-info-circle text-muted ms-1" style="cursor:help;" data-bs-toggle="tooltip"
+                                   title="Zbirni finansijski pokazatelji projekta. Prihodna strana (ugovoreno i naplaćeno od investitora) dolazi iz ugovora investitora i PS.IT prometa; rashodna strana (isplate 53* i nabavke) iz PS.IT prometa; pokrivenost dinamike iz plana ugovaranja/dinamike izvođenja."></i>
+                            </div>
                             <div class="small text-muted">Prihod od investitora (ugovor + aneksi), rashodi, preostalo za naplatu/isplatu i % neugovorenih stavki.</div>
                         </div>
                         @if($canSeeMoney && !empty($invNapl['has_ugovor']))
                             <div class="row g-2 mb-3">
                                 <div class="col-6 col-md-3">
                                     <div class="p-2 rounded border border-primary border-opacity-25 h-100">
-                                        <div class="small text-muted">Ugovoreno investitoru</div>
+                                        <div class="small text-muted">Ugovoreno investitoru
+                                            <i class="bi bi-info-circle text-muted ms-1" style="cursor:help;" data-bs-toggle="tooltip"
+                                               title="Ukupna ugovorena vrednost prema investitoru = osnovni ugovor (vrednost_ugovora) + svi aneksi (AnexUgovorInvestitor). Izvor: ugovor investitora na projektu."></i>
+                                        </div>
                                         <div class="fw-bold text-primary">{{ number_format((float) ($invNapl['ukupno_ugovoreno'] ?? 0), 0, ',', '.') }} {{ $invNapl['valuta'] ?? 'RSD' }}</div>
                                         <div class="small text-muted">Ugovor {{ number_format((float) ($invNapl['ugovor_base'] ?? 0), 0, ',', '.') }} + aneksi {{ number_format((float) ($invNapl['aneksi_sum'] ?? 0), 0, ',', '.') }}</div>
                                     </div>
                                 </div>
                                 <div class="col-6 col-md-3">
                                     <div class="p-2 rounded border border-success border-opacity-25 h-100">
-                                        <div class="small text-muted">Naplaćeno (PSIT)</div>
+                                        <div class="small text-muted">Naplaćeno (PSIT)
+                                            <i class="bi bi-info-circle text-muted ms-1" style="cursor:help;" data-bs-toggle="tooltip"
+                                               title="Stvarno naplaćeno od investitora prema PS.IT finansijskom prometu (potražuje), prioritetno po projekat + analitika. Procenat je u odnosu na ukupno ugovoreno (ugovor + aneksi)."></i>
+                                        </div>
                                         <div class="fw-bold text-success">{{ number_format((float) ($invNapl['naplaceno_primarno'] ?? 0), 0, ',', '.') }} {{ $invNapl['valuta'] ?? 'RSD' }}</div>
                                         <div class="small text-muted">{{ number_format((float) ($invNapl['naplaceno_pct'] ?? 0), 1, ',', '.') }}% od ugovorene sume</div>
                                     </div>
                                 </div>
                                 <div class="col-6 col-md-3">
                                     <div class="p-2 rounded border border-success border-opacity-50 h-100" style="background:#f3fff8;">
-                                        <div class="small text-muted">Preostalo za naplatu</div>
+                                        <div class="small text-muted">Preostalo za naplatu
+                                            <i class="bi bi-info-circle text-muted ms-1" style="cursor:help;" data-bs-toggle="tooltip"
+                                               title="Ugovoreno investitoru (ugovor + aneksi) − Naplaćeno (PSIT). Koliko još treba naplatiti od investitora."></i>
+                                        </div>
                                         <div class="fw-bold text-success">{{ number_format((float) ($invNapl['preostalo_za_naplatu'] ?? 0), 0, ',', '.') }} {{ $invNapl['valuta'] ?? 'RSD' }}</div>
                                     </div>
                                 </div>
@@ -1039,19 +1051,28 @@
                             @if($canSeeMoney)
                                 <div class="col-6 col-md-3">
                                     <div class="p-2 rounded border border-success border-opacity-25 h-100">
-                                        <div class="small text-muted">Prihod (PSIT, RSD ekv.)</div>
+                                        <div class="small text-muted">Prihod (PSIT, RSD ekv.)
+                                            <i class="bi bi-info-circle text-muted ms-1" style="cursor:help;" data-bs-toggle="tooltip"
+                                               title="Priliv (naplata od investitora) iz PS.IT prometa, preračunat u RSD ekvivalent (EUR iznosi po kursu {{ number_format((float) ($chart['eur_rate'] ?? 118), 2, ',', '.') }})."></i>
+                                        </div>
                                         <div class="fw-bold text-success">{{ number_format((float) ($chartSummary['priliv_rsd_equiv'] ?? 0), 0, ',', '.') }} RSD</div>
                                     </div>
                                 </div>
                                 <div class="col-6 col-md-3">
                                     <div class="p-2 rounded border border-warning border-opacity-25 h-100">
-                                        <div class="small text-muted">Rashod (ispl + nabavke)</div>
+                                        <div class="small text-muted">Rashod (ispl + nabavke)
+                                            <i class="bi bi-info-circle text-muted ms-1" style="cursor:help;" data-bs-toggle="tooltip"
+                                               title="Odliv u RSD = isplate kooperantima (PS.IT konto 53*) + nabavke gradilišta. Izvor: PS.IT finansijski promet po projektu."></i>
+                                        </div>
                                         <div class="fw-bold text-warning">{{ number_format((float) ($chartSummary['odliv_rsd'] ?? 0), 0, ',', '.') }} RSD</div>
                                     </div>
                                 </div>
                                 <div class="col-6 col-md-3">
                                     <div class="p-2 rounded border border-primary border-opacity-25 h-100">
-                                        <div class="small text-muted">Preostalo za isplatu (RSD PU)</div>
+                                        <div class="small text-muted">Preostalo za isplatu (RSD PU)
+                                            <i class="bi bi-info-circle text-muted ms-1" style="cursor:help;" data-bs-toggle="tooltip"
+                                               title="Ugovoreno podizvođačima (RSD ugovori) − Isplaćeno (PS.IT konto 53*). Računa se samo za RSD ugovore podizvođača; procenat je isplaćeno u odnosu na RSD ugovorenu vrednost."></i>
+                                        </div>
                                         <div class="fw-bold text-primary">{{ number_format((float) ($chartSummary['preostalo_ispl_rsd'] ?? 0), 0, ',', '.') }} RSD</div>
                                         <div class="small text-muted">Isplaćeno {{ number_format((float) ($chartSub['ispl_pct'] ?? 0), 1, ',', '.') }}% od RSD ugovora</div>
                                     </div>
@@ -1059,7 +1080,10 @@
                             @endif
                             <div class="col-6 col-md-3">
                                 <div class="p-2 rounded border border-danger border-opacity-25 h-100">
-                                    <div class="small text-muted">Neugovoreno (dinamika)</div>
+                                    <div class="small text-muted">Neugovoreno (dinamika)
+                                        <i class="bi bi-info-circle text-muted ms-1" style="cursor:help;" data-bs-toggle="tooltip"
+                                           title="Udeo stavki iz dinamike izvođenja koje još nisu pokrivene ugovorom sa podizvođačem. Prikaz: broj neugovorenih / ukupan broj stavki dinamike."></i>
+                                    </div>
                                     <div class="fw-bold text-danger">{{ number_format((float) ($chartDin['neugovorene_pct'] ?? 0), 1, ',', '.') }}%</div>
                                     <div class="small text-muted">{{ (int) ($chartDin['values'][1] ?? 0) }} / {{ (int) ($chartDin['ukupno'] ?? 0) }} stavki</div>
                                 </div>
@@ -1070,7 +1094,10 @@
                                 @if(!empty($chartInv['has_ugovor']))
                                     <div class="col-12">
                                         <div class="p-2 rounded border border-success border-opacity-25">
-                                            <div class="fw-semibold small mb-2">Investitor — ugovoreno vs naplaćeno vs preostalo ({{ $chartInv['valuta'] ?? 'RSD' }})</div>
+                                            <div class="fw-semibold small mb-2">Investitor — ugovoreno vs naplaćeno vs preostalo ({{ $chartInv['valuta'] ?? 'RSD' }})
+                                                <i class="bi bi-info-circle text-muted ms-1" style="cursor:help;" data-bs-toggle="tooltip"
+                                                   title="Poređenje ugovorene vrednosti prema investitoru (ugovor + aneksi), stvarno naplaćenog (PS.IT) i preostalog za naplatu. Iznosi u originalnoj valuti ugovora ({{ $chartInv['valuta'] ?? 'RSD' }})."></i>
+                                            </div>
                                             <div class="row g-3">
                                                 <div class="col-12 col-lg-7">
                                                     <div style="position:relative; height:220px;">
@@ -1088,7 +1115,10 @@
                                 @endif
                                 <div class="col-12 col-xl-7">
                                     <div class="p-2 rounded border border-dark border-opacity-10 h-100">
-                                        <div class="fw-semibold small mb-2">Prihod i rashod</div>
+                                        <div class="fw-semibold small mb-2">Prihod i rashod
+                                            <i class="bi bi-info-circle text-muted ms-1" style="cursor:help;" data-bs-toggle="tooltip"
+                                               title="Uporedni prikaz priliva (naplata od investitora — PS.IT) i odliva (isplate kooperantima konto 53* + nabavke gradilišta). Naplata u EUR prikazana u originalnoj valuti; KPI prihoda koristi kurs {{ number_format((float) ($chart['eur_rate'] ?? 118), 2, ',', '.') }}."></i>
+                                        </div>
                                         <div style="position:relative; height:280px;">
                                             <canvas id="ganttCashflowChart"></canvas>
                                         </div>
@@ -1103,7 +1133,10 @@
                                 </div>
                                 <div class="col-12 col-xl-5">
                                     <div class="p-2 rounded border border-dark border-opacity-10 mb-3">
-                                        <div class="fw-semibold small mb-2">Podizvođači — isplaćeno vs preostalo (RSD ugovori)</div>
+                                        <div class="fw-semibold small mb-2">Podizvođači — isplaćeno vs preostalo (RSD ugovori)
+                                            <i class="bi bi-info-circle text-muted ms-1" style="cursor:help;" data-bs-toggle="tooltip"
+                                               title="Za RSD ugovore sa podizvođačima: isplaćeno (PS.IT konto 53*) u odnosu na ugovorenu vrednost i preostalo za isplatu. EUR ugovori se ne uključuju u ovaj izračun."></i>
+                                        </div>
                                         <div style="position:relative; height:200px;">
                                             <canvas id="ganttSubcontractorChart"></canvas>
                                         </div>
@@ -1116,7 +1149,10 @@
                             @endif
                             <div class="col-12 {{ $canSeeMoney ? 'col-xl-5' : '' }}">
                                 <div class="p-2 rounded border border-danger border-opacity-25 h-100">
-                                    <div class="fw-semibold small mb-2">Pokrivenost dinamike ugovorima</div>
+                                    <div class="fw-semibold small mb-2">Pokrivenost dinamike ugovorima
+                                        <i class="bi bi-info-circle text-muted ms-1" style="cursor:help;" data-bs-toggle="tooltip"
+                                           title="Koliki deo stavki iz dinamike izvođenja je pokriven ugovorom sa podizvođačem (ugovoreno) naspram onih koje još nisu ugovorene (neugovoreno)."></i>
+                                    </div>
                                     <div style="position:relative; height:{{ $canSeeMoney ? '200px' : '280px' }};">
                                         <canvas id="ganttDinamikaChart"></canvas>
                                     </div>
