@@ -1194,12 +1194,18 @@
                                         @foreach($cfMonths as $cfMonth)
                                             <th class="text-end" style="min-width: 110px;">{{ $cfMonth->format('M Y') }}</th>
                                         @endforeach
-                                        <th class="text-end table-secondary" style="min-width: 120px;">Ukupno</th>
+                                        <th class="text-end table-secondary" style="min-width: 120px;">Ukupno
+                                            <i class="bi bi-info-circle text-muted ms-1" style="cursor:help;" data-bs-toggle="tooltip"
+                                               title="Zbir svih meseci u redu: ukupan priliv, ukupan odliv i ukupan neto tok za ceo period projekta (RSD)."></i>
+                                        </th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     <tr>
-                                        <td class="fw-semibold text-success" style="position: sticky; left: 0; background: #fff; z-index: 1;">Priliv (naplata)</td>
+                                        <td class="fw-semibold text-success" style="position: sticky; left: 0; background: #fff; z-index: 1;">Priliv (naplata)
+                                            <i class="bi bi-info-circle text-muted ms-1" style="cursor:help;" data-bs-toggle="tooltip"
+                                               title="Šta: novac stvarno naplaćen od investitora u datom mesecu. Kako: zbir potražuje (naplata) iz PS.IT knjiženja na kontu 2040, preračunat u RSD, grupisano po mesecu knjiženja. Odakle: PS.IT finansijski promet (stavke naloga za knjiženje) po analitici/OJ projekta."></i>
+                                        </td>
                                         @foreach($cfMonths as $cfMonth)
                                             @php
                                                 $cfKey = $cfMonth->format('Y-m');
@@ -1211,7 +1217,10 @@
                                         <td class="text-end fw-bold text-success table-secondary">{{ number_format($cfPrilivTotal, 0, ',', '.') }}</td>
                                     </tr>
                                     <tr>
-                                        <td class="fw-semibold text-danger" style="position: sticky; left: 0; background: #fff; z-index: 1;">Odliv (isplate 53*)</td>
+                                        <td class="fw-semibold text-danger" style="position: sticky; left: 0; background: #fff; z-index: 1;">Odliv (isplate 53*)
+                                            <i class="bi bi-info-circle text-muted ms-1" style="cursor:help;" data-bs-toggle="tooltip"
+                                               title="Šta: novac isplaćen kooperantima/podizvođačima u datom mesecu. Kako: zbir duguje na uslužnim kontima 53* iz PS.IT knjiženja, po analitici projekta, grupisano po mesecu knjiženja (RSD). Odakle: PS.IT finansijski promet (FIN stavke, konto 53*). Napomena: nabavke gradilišta nisu uključene jer nemaju mesečnu raspodelu."></i>
+                                        </td>
                                         @foreach($cfMonths as $cfMonth)
                                             @php
                                                 $cfKey = $cfMonth->format('Y-m');
@@ -1223,7 +1232,10 @@
                                         <td class="text-end fw-bold text-danger table-secondary">{{ number_format($cfOdlivTotal, 0, ',', '.') }}</td>
                                     </tr>
                                     <tr class="table-warning">
-                                        <td class="fw-bold" style="position: sticky; left: 0; background: #fff3cd; z-index: 1;">Neto tok</td>
+                                        <td class="fw-bold" style="position: sticky; left: 0; background: #fff3cd; z-index: 1;">Neto tok
+                                            <i class="bi bi-info-circle text-muted ms-1" style="cursor:help;" data-bs-toggle="tooltip"
+                                               title="Šta: neto novčani tok projekta u mesecu. Kako: Priliv (naplata) − Odliv (isplate 53*) za taj mesec. Zeleno = pozitivan tok (više naplaćeno nego isplaćeno), crveno = negativan. Odakle: izračunato iz redova Priliv i Odliv iznad."></i>
+                                        </td>
                                         @foreach($cfMonths as $cfMonth)
                                             @php
                                                 $cfKey = $cfMonth->format('Y-m');
@@ -1234,7 +1246,10 @@
                                         <td class="text-end fw-bold {{ ($cfPrilivTotal - $cfOdlivTotal) < 0 ? 'text-danger' : 'text-success' }}">{{ number_format($cfPrilivTotal - $cfOdlivTotal, 0, ',', '.') }}</td>
                                     </tr>
                                     <tr>
-                                        <td class="fw-bold" style="position: sticky; left: 0; background: #fff; z-index: 1;">Kumulativ</td>
+                                        <td class="fw-bold" style="position: sticky; left: 0; background: #fff; z-index: 1;">Kumulativ
+                                            <i class="bi bi-info-circle text-muted ms-1" style="cursor:help;" data-bs-toggle="tooltip"
+                                               title="Šta: kumulativni (zbirni) neto tok od početka projekta do kraja tog meseca. Kako: tekući zbir svih neto tokova (mesec po mesec). Negativna vrednost znači da je do tog trenutka ukupno više isplaćeno nego naplaćeno. Odakle: kumulativ reda Neto tok."></i>
+                                        </td>
                                         @foreach($cfMonths as $cfMonth)
                                             @php
                                                 $cfKey = $cfMonth->format('Y-m');
