@@ -1105,9 +1105,38 @@
                                                         <canvas id="ganttInvestitorBarChart"></canvas>
                                                     </div>
                                                 </div>
-                                                <div class="col-12 col-lg-5">
+                                <div class="col-12 col-lg-5">
                                                     <div style="position:relative; height:220px;">
                                                         <canvas id="ganttInvestitorChart"></canvas>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="row g-2 mt-1">
+                                                <div class="col-12 col-md-4">
+                                                    <div class="d-flex align-items-center gap-2 p-2 rounded" style="background:#eaf1ff;">
+                                                        <span class="d-inline-block rounded" style="width:12px; height:12px; background:#0d6efd;"></span>
+                                                        <div>
+                                                            <div class="small text-muted">Ugovoreno (ugovor + aneksi)</div>
+                                                            <div class="fw-bold text-primary">{{ number_format((float) ($chartInv['ukupno_ugovoreno'] ?? 0), 2, ',', '.') }} {{ $chartInv['valuta'] ?? 'RSD' }}</div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <div class="col-12 col-md-4">
+                                                    <div class="d-flex align-items-center gap-2 p-2 rounded" style="background:#e8f6ee;">
+                                                        <span class="d-inline-block rounded" style="width:12px; height:12px; background:#198754;"></span>
+                                                        <div>
+                                                            <div class="small text-muted">Naplaćeno (PSIT) — {{ number_format((float) ($chartInv['naplaceno_pct'] ?? 0), 1, ',', '.') }}%</div>
+                                                            <div class="fw-bold text-success">{{ number_format((float) ($chartInv['values'][0] ?? 0), 2, ',', '.') }} {{ $chartInv['valuta'] ?? 'RSD' }}</div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <div class="col-12 col-md-4">
+                                                    <div class="d-flex align-items-center gap-2 p-2 rounded" style="background:#fdeaec;">
+                                                        <span class="d-inline-block rounded" style="width:12px; height:12px; background:#dc3545;"></span>
+                                                        <div>
+                                                            <div class="small text-muted">Preostalo za naplatu</div>
+                                                            <div class="fw-bold text-danger">{{ number_format((float) ($chartInv['values'][1] ?? 0), 2, ',', '.') }} {{ $chartInv['valuta'] ?? 'RSD' }}</div>
+                                                        </div>
                                                     </div>
                                                 </div>
                                             </div>
@@ -1964,6 +1993,34 @@
             const invBarEl = document.getElementById('ganttInvestitorBarChart');
             if (invBarEl && chartData.investitor && chartData.investitor.has_ugovor) {
                 const inv = chartData.investitor;
+                const invValueLabels = {
+                    id: 'invValueLabels',
+                    afterDatasetsDraw: function (chart) {
+                        const ctx = chart.ctx;
+                        const valuta = inv.valuta || 'RSD';
+                        const meta = chart.getDatasetMeta(0);
+                        ctx.save();
+                        ctx.font = '700 12px sans-serif';
+                        ctx.textBaseline = 'middle';
+                        meta.data.forEach(function (bar, i) {
+                            const raw = (inv.bar_values || [])[i];
+                            if (raw == null) return;
+                            const text = srFmt(raw) + ' ' + valuta;
+                            const textWidth = ctx.measureText(text).width;
+                            const fitsInside = (bar.x - bar.base) > (textWidth + 12);
+                            if (fitsInside) {
+                                ctx.fillStyle = '#fff';
+                                ctx.textAlign = 'right';
+                                ctx.fillText(text, bar.x - 6, bar.y);
+                            } else {
+                                ctx.fillStyle = '#212529';
+                                ctx.textAlign = 'left';
+                                ctx.fillText(text, bar.x + 6, bar.y);
+                            }
+                        });
+                        ctx.restore();
+                    }
+                };
                 new Chart(invBarEl, {
                     type: 'bar',
                     data: {
@@ -1979,6 +2036,7 @@
                         indexAxis: 'y',
                         responsive: true,
                         maintainAspectRatio: false,
+                        layout: { padding: { right: 90 } },
                         plugins: {
                             legend: { display: false },
                             tooltip: tooltipMoney,
@@ -1989,7 +2047,8 @@
                                 ticks: { callback: function (v) { return srFmt(v); } }
                             }
                         }
-                    }
+                    },
+                    plugins: [invValueLabels]
                 });
             }
 
