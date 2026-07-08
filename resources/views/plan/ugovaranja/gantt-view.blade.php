@@ -683,7 +683,7 @@
                         </div>
                     </div>
 
-                    <!-- Mesec: detalji (stavke + nedeljne sume) -->
+                    {{-- Mesec: detalji (stavke + nedeljne sume) — privremeno isključeno
                     <div class="modal fade" id="monthDetailsModal" tabindex="-1" aria-hidden="true">
                         <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
                             <div class="modal-content">
@@ -717,6 +717,7 @@
                             </div>
                         </div>
                     </div>
+                    --}}
 
                     <!-- Ukupno pre prikaza po mesecima -->
                     <div class="px-3 py-2 border-top bg-white">
@@ -1268,7 +1269,7 @@
                     <!-- Vremenska skala: planirani trošak (PU) po mesecu -->
                     <div class="p-2 border-top bg-light">
                         <div class="small text-muted mb-2 px-1">
-                            Po mesecu: <strong>PU</strong> = planirani trošak (klik na mesec → „Ugovoreno po nedeljama”); <strong>Napl</strong> = stvarno naplaćeno iz PSIT (potražuje), prioritetno po <strong>projekat + analitika</strong>; <strong>Ispl</strong> = FIN <strong>duguje</strong> na uslužnim kontima <strong>53*</strong> po analitici projekta (klik na bedž → sve stavke); <strong>Za napl.</strong> = projektovana vrednost iz ugovora investitora.
+                            Po mesecu: <strong>PU</strong> = planirani trošak; <strong>Napl</strong> = stvarno naplaćeno iz PSIT (potražuje), prioritetno po <strong>projekat + analitika</strong>; <strong>Ispl</strong> = FIN <strong>duguje</strong> na uslužnim kontima <strong>53*</strong> po analitici projekta (klik na bedž → sve stavke); <strong>Za napl.</strong> = projektovana vrednost iz ugovora investitora.
                             <span class="text-muted">Plan/real % ostaju kao pomoćne informacije.</span>
                         </div>
                         <div style="overflow-x:auto; -webkit-overflow-scrolling:touch;">
@@ -1298,11 +1299,8 @@
                                     $planAvans = (float) (($ganttPlanAvansByMonth[$monthKey] ?? 0) ?: 0);
                                 @endphp
                                 <div class="border rounded bg-white p-1"
-                                     style="min-width: 190px; text-align: center; vertical-align: top; cursor: pointer;"
-                                     data-month-key="{{ $monthKey }}"
-                                     data-bs-toggle="modal"
-                                     data-bs-target="#monthDetailsModal"
-                                     title="Klikni za detalje po nedeljama">
+                                     style="min-width: 190px; text-align: center; vertical-align: top;"
+                                     data-month-key="{{ $monthKey }}">
                                     <strong>{{ $month->format('M Y') }}</strong>
                                     @if($mm !== null)
                                         <div class="mt-1 d-flex flex-column align-items-center gap-1" style="row-gap:4px;">
@@ -1871,7 +1869,7 @@
             });
         });
 
-        // Mesec -> modal sa nedeljnim sumama + stavkama
+        /* Mesec -> modal sa nedeljnim sumama + stavkama — privremeno isključeno
         const monthModalEl = document.getElementById('monthDetailsModal');
         if (monthModalEl) {
             monthModalEl.addEventListener('show.bs.modal', function (event) {
@@ -1939,6 +1937,7 @@
                 }
             });
         }
+        */
 
         // Finansijski grafikoni
         const chartData = window.__ganttFinanceChart || {};
