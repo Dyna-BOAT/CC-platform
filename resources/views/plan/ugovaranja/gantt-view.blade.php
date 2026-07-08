@@ -1164,7 +1164,92 @@
                             </div>
                         </div>
                     </div>
-                    
+
+                    @if($canSeeMoney)
+                    <!-- Cash flow tabela (mesečno): Priliv / Odliv / Neto / Kumulativ -->
+                    <div class="p-3 border-top bg-white">
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                            <div class="fw-bold">Cash flow (mesečno)
+                                <i class="bi bi-info-circle text-muted ms-1" style="cursor:help;" data-bs-toggle="tooltip"
+                                   title="Priliv = naplaćeno od investitora (PS.IT). Odliv = isplate kooperantima (PS.IT konto 53*). Neto = Priliv − Odliv. Kumulativ = zbir neto tokova od početka. Svi iznosi u RSD."></i>
+                            </div>
+                            <div class="small text-muted">Priliv (naplata) i odliv (isplate 53*) po mesecu, sa neto i kumulativnim tokom (RSD).</div>
+                        </div>
+                        @php
+                            $cfMonths = [];
+                            $cfCursor = $minDate->copy()->startOfMonth();
+                            while ($cfCursor <= $maxDate) {
+                                $cfMonths[] = $cfCursor->copy();
+                                $cfCursor->addMonth();
+                            }
+                            $cfPrilivTotal = 0.0;
+                            $cfOdlivTotal = 0.0;
+                            $cfKumulativ = 0.0;
+                        @endphp
+                        <div class="table-responsive">
+                            <table class="table table-bordered table-sm align-middle mb-0" style="font-size: 12px;">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th style="min-width: 160px; position: sticky; left: 0; background: #f8f9fa; z-index: 1;">Stavka</th>
+                                        @foreach($cfMonths as $cfMonth)
+                                            <th class="text-end" style="min-width: 110px;">{{ $cfMonth->format('M Y') }}</th>
+                                        @endforeach
+                                        <th class="text-end table-secondary" style="min-width: 120px;">Ukupno</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td class="fw-semibold text-success" style="position: sticky; left: 0; background: #fff; z-index: 1;">Priliv (naplata)</td>
+                                        @foreach($cfMonths as $cfMonth)
+                                            @php
+                                                $cfKey = $cfMonth->format('Y-m');
+                                                $cfPriliv = (float) ($ganttNaplacenoRsdByMonth[$cfKey] ?? 0);
+                                                $cfPrilivTotal += $cfPriliv;
+                                            @endphp
+                                            <td class="text-end text-success">{{ $cfPriliv != 0.0 ? number_format($cfPriliv, 0, ',', '.') : '—' }}</td>
+                                        @endforeach
+                                        <td class="text-end fw-bold text-success table-secondary">{{ number_format($cfPrilivTotal, 0, ',', '.') }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="fw-semibold text-danger" style="position: sticky; left: 0; background: #fff; z-index: 1;">Odliv (isplate 53*)</td>
+                                        @foreach($cfMonths as $cfMonth)
+                                            @php
+                                                $cfKey = $cfMonth->format('Y-m');
+                                                $cfOdliv = (float) ($ganttIsplacenoByMonth[$cfKey] ?? 0);
+                                                $cfOdlivTotal += $cfOdliv;
+                                            @endphp
+                                            <td class="text-end text-danger">{{ $cfOdliv != 0.0 ? number_format($cfOdliv, 0, ',', '.') : '—' }}</td>
+                                        @endforeach
+                                        <td class="text-end fw-bold text-danger table-secondary">{{ number_format($cfOdlivTotal, 0, ',', '.') }}</td>
+                                    </tr>
+                                    <tr class="table-warning">
+                                        <td class="fw-bold" style="position: sticky; left: 0; background: #fff3cd; z-index: 1;">Neto tok</td>
+                                        @foreach($cfMonths as $cfMonth)
+                                            @php
+                                                $cfKey = $cfMonth->format('Y-m');
+                                                $cfNeto = (float) ($ganttNaplacenoRsdByMonth[$cfKey] ?? 0) - (float) ($ganttIsplacenoByMonth[$cfKey] ?? 0);
+                                            @endphp
+                                            <td class="text-end fw-semibold {{ $cfNeto < 0 ? 'text-danger' : ($cfNeto > 0 ? 'text-success' : '') }}">{{ $cfNeto != 0.0 ? number_format($cfNeto, 0, ',', '.') : '—' }}</td>
+                                        @endforeach
+                                        <td class="text-end fw-bold {{ ($cfPrilivTotal - $cfOdlivTotal) < 0 ? 'text-danger' : 'text-success' }}">{{ number_format($cfPrilivTotal - $cfOdlivTotal, 0, ',', '.') }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="fw-bold" style="position: sticky; left: 0; background: #fff; z-index: 1;">Kumulativ</td>
+                                        @foreach($cfMonths as $cfMonth)
+                                            @php
+                                                $cfKey = $cfMonth->format('Y-m');
+                                                $cfKumulativ += (float) ($ganttNaplacenoRsdByMonth[$cfKey] ?? 0) - (float) ($ganttIsplacenoByMonth[$cfKey] ?? 0);
+                                            @endphp
+                                            <td class="text-end fw-semibold {{ $cfKumulativ < 0 ? 'text-danger' : ($cfKumulativ > 0 ? 'text-success' : '') }}">{{ number_format($cfKumulativ, 0, ',', '.') }}</td>
+                                        @endforeach
+                                        <td class="text-end fw-bold table-secondary {{ ($cfPrilivTotal - $cfOdlivTotal) < 0 ? 'text-danger' : 'text-success' }}">{{ number_format($cfPrilivTotal - $cfOdlivTotal, 0, ',', '.') }}</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    @endif
+
                     <!-- Vremenska skala: planirani trošak (PU) po mesecu -->
                     <div class="p-2 border-top bg-light">
                         <div class="small text-muted mb-2 px-1">
