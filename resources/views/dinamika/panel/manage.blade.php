@@ -280,6 +280,7 @@
     <div class="card shadow-sm">
         <div class="card-body">
             @if($dinamikaStavke->count() > 0)
+            @include('dinamika.panel.partials.status-badges-legend')
             <div class="table-responsive">
                 <table class="table table-sm table-bordered table-hover">
                     <thead class="table-light">
