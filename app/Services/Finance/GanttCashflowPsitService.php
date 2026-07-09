@@ -10,39 +10,89 @@ use Illuminate\Support\Facades\Log;
 class GanttCashflowPsitService
 {
     /**
-     * Ispl po mesecu iz FIN-a: uslužna konta (53*) po analitici projekta.
+     * Grupe isplata kooperantima (odvojeno od ostalih 53* konta).
+     *
+     * @var array<string, array{label: string, description: string, prefix: string}>
+     */
+    public const ISPL_KONTO_GROUPS = [
+        '5300' => [
+            'label' => 'Podizvođači',
+            'description' => 'Troškovi proizvodnih usluga',
+            'prefix' => '5300',
+        ],
+        '5310' => [
+            'label' => 'Prevoz',
+            'description' => 'Troškovi prevoza',
+            'prefix' => '5310',
+        ],
+        '5334' => [
+            'label' => 'Zakupnina opreme',
+            'description' => 'Zakupnina opreme od pravnih lica i preduzetnika',
+            'prefix' => '5334',
+        ],
+    ];
+
+    /**
+     * @return array<string, array{label: string, description: string, prefix: string}>
+     */
+    public static function isplKontoGroupDefinitions(): array
+    {
+        return self::ISPL_KONTO_GROUPS;
+    }
+
+    /**
+     * Ispl po mesecu iz FIN-a: konta 5300, 5310 i 5334 po analitici projekta.
      *
      * @return array<string, float> Y-m => iznos u DIN/RSD
      */
     public function isplByMonth(Project $project, ?Carbon $from = null, ?Carbon $to = null): array
     {
-        $out = [];
+        return $this->isplGroupedByMonth($project, $from, $to)['by_month'];
+    }
+
+    /**
+     * @return array{
+     *   by_month: array<string, float>,
+     *   by_month_by_group: array<string, array<string, float>>,
+     *   totals_by_group: array<string, float>
+     * }
+     */
+    public function isplGroupedByMonth(Project $project, ?Carbon $from = null, ?Carbon $to = null): array
+    {
+        $byMonth = [];
+        $byMonthByGroup = [];
+        $totalsByGroup = [];
+        foreach (array_keys(self::ISPL_KONTO_GROUPS) as $groupKey) {
+            $byMonthByGroup[$groupKey] = [];
+            $totalsByGroup[$groupKey] = 0.0;
+        }
+
         foreach ($this->fetchServiceCostRows($project, $from, $to) as $row) {
+            $groupKey = $this->resolveIsplKontoGroup((string) ($row->konto_broj ?? ''));
+            if ($groupKey === null) {
+                continue;
+            }
+
             $monthKey = $this->monthKeyFromDate($row->datum_promene ?? null);
             if ($monthKey === null) {
                 continue;
             }
 
-            $amount = (float) ($row->duguje ?? 0);
-            if ($amount <= 0) {
-                $amount = (float) ($row->dduguje ?? 0);
-            }
+            $amount = $this->rowIsplAmountRsd($row);
             if ($amount <= 0) {
                 continue;
             }
 
-            if ($this->isEurValuta($row->valuta ?? null)) {
-                $kurs = (float) ($row->kurs ?? 0);
-                if ($kurs <= 0) {
-                    $kurs = (float) env('DB_FIN_GANTT_EUR_TO_RSD_RATE', 118);
-                }
-                $amount *= $kurs;
-            }
-
-            $out[$monthKey] = ($out[$monthKey] ?? 0) + $amount;
+            $byMonth[$monthKey] = ($byMonth[$monthKey] ?? 0) + $amount;
+            $byMonthByGroup[$groupKey][$monthKey] = ($byMonthByGroup[$groupKey][$monthKey] ?? 0) + $amount;
+            $totalsByGroup[$groupKey] += $amount;
         }
 
-        return $out;
+        return [
+            'by_month' => $byMonth,
+            'by_month_by_group' => $byMonthByGroup,
+            'totals_by_group' => $totalsByGroup,
+        ];
     }
 
     /**
@@ -249,6 +299,12 @@ class GanttCashflowPsitService
     {
         $rows = [];
         foreach ($this->fetchIsplDetailRows($project, $from, $to) as $row) {
+            $kontoBroj = trim((string) ($row->konto_broj ?? '')) ?: '—';
+            $groupKey = $this->resolveIsplKontoGroup($kontoBroj);
+            if ($groupKey === null) {
+                continue;
+            }
+
             $amount = (float) ($row->duguje ?? 0);
             if ($amount <= 0) {
                 $amount = (float) ($row->dduguje ?? 0);
@@ -262,14 +318,7 @@ class GanttCashflowPsitService
                 $valuta = 'RSD';
             }
 
-            $iznosRsd = $amount;
-            if ($this->isEurValuta($valuta)) {
-                $kurs = (float) ($row->kurs ?? 0);
-                if ($kurs <= 0) {
-                    $kurs = (float) env('DB_FIN_GANTT_EUR_TO_RSD_RATE', 118);
-                }
-                $iznosRsd = $amount * $kurs;
-            }
+            $iznosRsd = $this->convertIsplAmountToRsd($amount, $valuta, (float) ($row->kurs ?? 0));
 
             $datum = null;
             try {
@@ -278,7 +327,7 @@ class GanttCashflowPsitService
                 $datum = null;
             }
 
-            $kontoBroj = trim((string) ($row->konto_broj ?? '')) ?: '—';
+            $groupDef = self::ISPL_KONTO_GROUPS[$groupKey];
 
             $rows[] = [
                 'datum' => $datum,
@@ -286,6 +335,8 @@ class GanttCashflowPsitService
                 'broj_naloga' => trim((string) ($row->broj_naloga ?? '')) ?: '—',
                 'partner' => trim((string) ($row->partner_naziv ?? '')) ?: '—',
                 'konto_broj' => $kontoBroj,
+                'konto_grupa' => $groupKey,
+                'konto_grupa_label' => $groupDef['label'],
                 'konto_familija' => $this->kontoFamilija($kontoBroj),
                 'konto_naziv' => trim((string) ($row->konto_naziv ?? '')) ?: '—',
                 'valuta' => $valuta,
@@ -299,7 +350,14 @@ class GanttCashflowPsitService
             ];
         }
 
-        usort($rows, fn (array $a, array $b) => $this->compareByKontoFamilija($a, $b));
+        usort($rows, function (array $a, array $b): int {
+            $groupCmp = strcmp((string) ($a['konto_grupa'] ?? ''), (string) ($b['konto_grupa'] ?? ''));
+            if ($groupCmp !== 0) {
+                return $groupCmp;
+            }
+
+            return $this->compareByKontoFamilija($a, $b);
+        });
 
         return $rows;
     }
@@ -376,7 +434,7 @@ class GanttCashflowPsitService
             WHERE n.cp_preduzece_id = ?
               AND s.datum_promene >= ?
               AND s.datum_promene <= ?
-              AND k.broj LIKE '53%'
+              AND {$this->isplKontoSqlFilter('k.broj')}
               AND LOWER(COALESCE(va.naziv, '')) LIKE N'%projekat%'
               AND ({$termSql})
               AND (COALESCE(s.duguje, 0) > 0 OR COALESCE(s.dduguje, 0) > 0)
@@ -603,7 +661,8 @@ class GanttCashflowPsitService
                 s.duguje,
                 s.dduguje,
                 s.valuta,
-                s.kurs
+                s.kurs,
+                COALESCE(NULLIF(LTRIM(RTRIM(k.broj)), ''), '') AS konto_broj
             FROM {$schema}fk_nk_stavka_naloga_za_knjizenje s
             INNER JOIN {$schema}fk_nk_nalog_za_knjizenje n
                 ON n.fk_nk_nalog_za_knjizenje_id = s.fk_nk_nalog_za_knjizenje_id
@@ -618,7 +677,7 @@ class GanttCashflowPsitService
             WHERE n.cp_preduzece_id = ?
               AND s.datum_promene >= ?
               AND s.datum_promene <= ?
-              AND k.broj LIKE '53%'
+              AND {$this->isplKontoSqlFilter('k.broj')}
               AND LOWER(COALESCE(va.naziv, '')) LIKE N'%projekat%'
               AND ({$termSql})
               AND (COALESCE(s.duguje, 0) > 0 OR COALESCE(s.dduguje, 0) > 0)
@@ -790,6 +849,62 @@ class GanttCashflowPsitService
         $valuta = strtoupper(trim((string) ($valuta ?? '')));
 
         return in_array($valuta, ['EUR', 'EURO', 'EVRO', '€'], true);
+    }
+
+    private function rowIsplAmountRsd(object $row): float
+    {
+        $amount = (float) ($row->duguje ?? 0);
+        if ($amount <= 0) {
+            $amount = (float) ($row->dduguje ?? 0);
+        }
+        if ($amount <= 0) {
+            return 0.0;
+        }
+
+        $valuta = strtoupper(trim((string) ($row->valuta ?? 'RSD')));
+
+        return $this->convertIsplAmountToRsd($amount, $valuta, (float) ($row->kurs ?? 0));
+    }
+
+    private function convertIsplAmountToRsd(float $amount, string $valuta, float $kurs): float
+    {
+        if (! $this->isEurValuta($valuta)) {
+            return $amount;
+        }
+
+        if ($kurs <= 0) {
+            $kurs = (float) env('DB_FIN_GANTT_EUR_TO_RSD_RATE', 118);
+        }
+
+        return $amount * $kurs;
+    }
+
+    private function resolveIsplKontoGroup(string $kontoBroj): ?string
+    {
+        $digits = preg_replace('/\D+/', '', $kontoBroj) ?? '';
+        if ($digits === '') {
+            return null;
+        }
+
+        foreach (self::ISPL_KONTO_GROUPS as $groupKey => $def) {
+            $prefix = (string) ($def['prefix'] ?? $groupKey);
+            if (str_starts_with($digits, $prefix)) {
+                return $groupKey;
+            }
+        }
+
+        return null;
+    }
+
+    private function isplKontoSqlFilter(string $column): string
+    {
+        $parts = [];
+        foreach (self::ISPL_KONTO_GROUPS as $def) {
+            $prefix = str_replace("'", "''", (string) ($def['prefix'] ?? ''));
+            $parts[] = "{$column} LIKE '{$prefix}%'";
+        }
+
+        return '(' . implode(' OR ', $parts) . ')';
     }
 
     /**

@@ -27,6 +27,7 @@
                 window.__ganttDinamikaManageBase = @json(route('dinamika.manage', ['project' => $project->id]));
                 window.__ganttCanSeeMoney = @json($canSeeMoney);
                 window.__ganttIsplDetailRows = @json($ganttIsplDetailRows ?? []);
+                window.__ganttIsplKontoGroups = @json(\App\Services\Finance\GanttCashflowPsitService::isplKontoGroupDefinitions());
                 window.__ganttFinanceChart = @json($ganttFinanceChart ?? []);
             </script>
 
@@ -574,15 +575,15 @@
                         <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
                             <div class="modal-content">
                                 <div class="modal-header">
-                                    <h5 class="modal-title" id="isplDetailsTitle">Isplaćeno kooperantima — FIN stavke</h5>
+                                    <h5 class="modal-title" id="isplDetailsTitle">Odliv — FIN stavke (5300 / 5310 / 5334)</h5>
                                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                                 </div>
                                 <div class="modal-body">
                                     <div class="small text-muted mb-2" id="isplDetailsSubtitle">
-                                        Konta <code>53*</code>, analitika projekta, iznos u RSD (devizno po kursu iz PS.IT). Sortirano po familiji konta (530, 531, …).
+                                        Konta <code>5300</code> (podizvođači), <code>5310</code> (prevoz) i <code>5334</code> (zakupnina opreme), analitika projekta, iznos u RSD.
                                     </div>
                                     <div class="alert alert-light border small py-2 mb-2" id="isplDetailsFilters">
-                                        <strong>Prikaz u ovom modalu:</strong> FIN stavke na uslužnim kontima <code>53*</code> za analitiku projekta
+                                        <strong>Prikaz u ovom modalu:</strong> FIN stavke na kontima 5300, 5310 i 5334 za analitiku projekta
                                         <code>{{ $project->name }}</code>, period
                                         {{ $minDate ? $minDate->format('d.m.Y') : '—' }} – {{ $maxDate ? $maxDate->format('d.m.Y') : '—' }}.
                                     </div>
@@ -620,7 +621,7 @@
                                     @php
                                         $canOpenKontoStavke = auth()->check() && auth()->user()->hasAnyRole(['admin', 'superadmin', 'Direktor', 'direktor']);
                                         $ganttIsplKontoStavkeUrl = route('finances.kontoStavke', array_filter([
-                                            'konta' => '53',
+                                            'konta' => '5300,5310,5334',
                                             'vrsta_analitike' => 'projekat',
                                             'subanalitika' => $project->name,
                                             'datum_od' => $minDate ? $minDate->copy()->startOfMonth()->toDateString() : null,
@@ -631,13 +632,13 @@
                                     @if($canOpenKontoStavke)
                                         <div class="me-auto small text-muted text-start" id="isplDetailsKontoHint">
                                             Link <strong>Finansije → stavke naloga</strong> otvara isti skup sa filterima:
-                                            konto <code>53*</code>,
+                                            konto <code>5300, 5310, 5334</code>,
                                             vrsta analitike <code>projekat</code>,
                                             subanalitika <code>{{ $project->name }}</code>,
                                             period <span id="isplDetailsKontoPeriod">{{ $minDate ? $minDate->format('d.m.Y') : '—' }} – {{ $maxDate ? $maxDate->format('d.m.Y') : '—' }}</span>.
                                         </div>
                                         <a href="{{ $ganttIsplKontoStavkeUrl }}" class="btn btn-outline-primary btn-sm" target="_blank" rel="noopener" id="isplDetailsKontoLink"
-                                           title="Finansije – stavke naloga: konto 53*, analitika projekat, subanalitika {{ $project->name }}">
+                                           title="Finansije – stavke naloga: konta 5300, 5310, 5334, analitika projekat, subanalitika {{ $project->name }}">
                                             Otvori u Finansijama (konto stavke) ↗
                                         </a>
                                     @endif
@@ -775,29 +776,48 @@
                             </div>
                             <div class="col-12 mt-2">
                                 <div class="p-2 rounded border border-dark border-opacity-10" style="background: #fafafa;">
-                                    <div class="fw-bold mb-2">Prostor za finansijske sekcije (sledeca faza)</div>
+                                    <div class="fw-bold mb-2">Finansijske sekcije — isplate (FIN)</div>
                                     <div class="row g-2">
-                                        <div class="col-12 col-xl-4">
-                                            <div class="p-2 rounded border border-dark border-opacity-10 bg-white js-ispl-open"
-                                                 style="cursor: pointer;"
-                                                 title="Klikni za sve FIN stavke isplate (53*)">
-                                                <div class="fw-semibold">1) Isplaceno kooperantima</div>
-                                                <div class="small text-muted">
-                                                    Izvor: FIN knjiženja na uslužnim kontima (<code>53*</code>), po analitici projekta; sabira se <code>duguje</code> po mesecu.
-                                                    <span class="d-block text-primary">Klikni za detalje.</span>
-                                                </div>
-                                                @if($canSeeMoney)
-                                                    <div class="mt-1">
-                                                        <span class="fw-bold">
-                                                            {{ ($ganttIsplacenoTotal ?? 0) > 0 ? number_format((float)($ganttIsplacenoTotal ?? 0), 2, ',', '.') : '—' }}
-                                                        </span>
-                                                        <span class="text-muted">RSD</span>
+                                        @php
+                                            $ganttIsplGroups = \App\Services\Finance\GanttCashflowPsitService::isplKontoGroupDefinitions();
+                                        @endphp
+                                        @foreach($ganttIsplGroups as $groupKey => $groupDef)
+                                            @php
+                                                $groupTotal = (float) ($ganttIsplacenoTotalsByGroup[$groupKey] ?? 0);
+                                            @endphp
+                                            <div class="col-12 col-xl-4">
+                                                <div class="p-2 rounded border border-dark border-opacity-10 bg-white js-ispl-open h-100"
+                                                     style="cursor: pointer;"
+                                                     data-konto-grupa="{{ $groupKey }}"
+                                                     title="Klikni za FIN stavke — konto {{ $groupKey }}">
+                                                    <div class="fw-semibold">{{ $groupKey }} — {{ $groupDef['label'] }}</div>
+                                                    <div class="small text-muted">
+                                                        {{ $groupDef['description'] }}.
+                                                        <span class="d-block text-primary">Klikni za detalje.</span>
                                                     </div>
-                                                @else
-                                                    <div class="small text-muted">—</div>
-                                                @endif
+                                                    @if($canSeeMoney)
+                                                        <div class="mt-1">
+                                                            <span class="fw-bold">
+                                                                {{ $groupTotal > 0 ? number_format($groupTotal, 2, ',', '.') : '—' }}
+                                                            </span>
+                                                            <span class="text-muted">RSD</span>
+                                                        </div>
+                                                    @else
+                                                        <div class="small text-muted">—</div>
+                                                    @endif
+                                                </div>
                                             </div>
-                                        </div>
+                                        @endforeach
+                                    </div>
+                                    <div class="small text-muted mt-2">
+                                        Ukupno isplaćeno (5300 + 5310 + 5334):
+                                        @if($canSeeMoney)
+                                            <strong>{{ ($ganttIsplacenoTotal ?? 0) > 0 ? number_format((float)($ganttIsplacenoTotal ?? 0), 2, ',', '.') : '—' }} RSD</strong>
+                                        @else
+                                            —
+                                        @endif
+                                    </div>
+                                    <div class="row g-2 mt-2">
                                         <div class="col-12 col-xl-4">
                                             <div class="p-2 rounded border border-success border-opacity-25 bg-white">
                                                 @php
@@ -1011,9 +1031,9 @@
                         <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
                             <div class="fw-bold">Finansijski pregled projekta
                                 <i class="bi bi-info-circle text-muted ms-1" style="cursor:help;" data-bs-toggle="tooltip"
-                                   title="Zbirni finansijski pokazatelji projekta. Prihodna strana (ugovoreno i naplaćeno od investitora) dolazi iz ugovora investitora i PS.IT prometa; rashodna strana (isplate 53* i nabavke) iz PS.IT prometa; pokrivenost dinamike iz plana ugovaranja/dinamike izvođenja."></i>
+                                   title="Zbirni finansijski pokazatelji projekta. Prihodna strana (ugovoreno i naplaćeno od investitora) dolazi iz ugovora investitora i PS.IT prometa; odlivna strana (isplate 5300/5310/5334 i nabavke) iz PS.IT prometa; pokrivenost dinamike iz plana ugovaranja/dinamike izvođenja."></i>
                             </div>
-                            <div class="small text-muted">Prihod od investitora (ugovor + aneksi), rashodi, preostalo za naplatu/isplatu i % neugovorenih stavki.</div>
+                            <div class="small text-muted">Prihod od investitora (ugovor + aneksi), odlivi, preostalo za naplatu/isplatu i % neugovorenih stavki.</div>
                         </div>
                         @if($canSeeMoney && !empty($invNapl['has_ugovor']))
                             <div class="row g-2 mb-3">
@@ -1061,9 +1081,9 @@
                                 </div>
                                 <div class="col-6 col-md-3">
                                     <div class="p-2 rounded border border-warning border-opacity-25 h-100">
-                                        <div class="small text-muted">Rashod (ispl + nabavke)
+                                        <div class="small text-muted">Odliv (5300 + 5310 + 5334 + nabavke)
                                             <i class="bi bi-info-circle text-muted ms-1" style="cursor:help;" data-bs-toggle="tooltip"
-                                               title="Odliv u RSD = isplate kooperantima (PS.IT konto 53*) + nabavke gradilišta. Izvor: PS.IT finansijski promet po projektu."></i>
+                                               title="Odliv u RSD = podizvođači (5300) + prevoz (5310) + zakupnina opreme (5334) + nabavke gradilišta. Izvor: PS.IT finansijski promet po projektu."></i>
                                         </div>
                                         <div class="fw-bold text-warning">{{ number_format((float) ($chartSummary['odliv_rsd'] ?? 0), 0, ',', '.') }} RSD</div>
                                     </div>
@@ -1072,7 +1092,7 @@
                                     <div class="p-2 rounded border border-primary border-opacity-25 h-100">
                                         <div class="small text-muted">Preostalo za isplatu (RSD PU)
                                             <i class="bi bi-info-circle text-muted ms-1" style="cursor:help;" data-bs-toggle="tooltip"
-                                               title="Ugovoreno podizvođačima (RSD ugovori) − Isplaćeno (PS.IT konto 53*). Računa se samo za RSD ugovore podizvođača; procenat je isplaćeno u odnosu na RSD ugovorenu vrednost."></i>
+                                               title="Ugovoreno podizvođačima (RSD ugovori) − Isplaćeno (5300 + 5310 + 5334). Računa se samo za RSD ugovore podizvođača; procenat je isplaćeno u odnosu na RSD ugovorenu vrednost."></i>
                                         </div>
                                         <div class="fw-bold text-primary">{{ number_format((float) ($chartSummary['preostalo_ispl_rsd'] ?? 0), 0, ',', '.') }} RSD</div>
                                         <div class="small text-muted">Isplaćeno {{ number_format((float) ($chartSub['ispl_pct'] ?? 0), 1, ',', '.') }}% od RSD ugovora</div>
@@ -1145,15 +1165,15 @@
                                 @endif
                                 <div class="col-12 col-xl-7">
                                     <div class="p-2 rounded border border-dark border-opacity-10 h-100">
-                                        <div class="fw-semibold small mb-2">Prihod i rashod
+                                        <div class="fw-semibold small mb-2">Priliv i odliv
                                             <i class="bi bi-info-circle text-muted ms-1" style="cursor:help;" data-bs-toggle="tooltip"
-                                               title="Uporedni prikaz priliva (naplata od investitora — PS.IT) i odliva (isplate kooperantima konto 53* + nabavke gradilišta). Naplata u EUR prikazana u originalnoj valuti; KPI prihoda koristi kurs {{ number_format((float) ($chart['eur_rate'] ?? 118), 2, ',', '.') }}."></i>
+                                               title="Uporedni prikaz priliva (naplata od investitora — PS.IT) i odliva (5300 podizvođači, 5310 prevoz, 5334 zakupnina opreme + nabavke gradilišta). Naplata u EUR prikazana u originalnoj valuti; KPI prihoda koristi kurs {{ number_format((float) ($chart['eur_rate'] ?? 118), 2, ',', '.') }}."></i>
                                         </div>
                                         <div style="position:relative; height:280px;">
                                             <canvas id="ganttCashflowChart"></canvas>
                                         </div>
                                         <div class="small text-muted mt-1">
-                                            <strong>Prihod</strong> = naplaćeno od investitora (PSIT). <strong>Rashod</strong> = isplate kooperantima + nabavke gradilišta.
+                                            <strong>Priliv</strong> = naplaćeno od investitora (PSIT). <strong>Odliv</strong> = 5300 podizvođači + 5310 prevoz + 5334 zakupnina opreme + nabavke gradilišta.
                                             EUR naplata na grafikonu u originalnoj valuti; KPI prihoda koristi kurs {{ number_format((float) ($chart['eur_rate'] ?? 118), 2, ',', '.') }}.
                                             @if(($chartSub['ugovoreno_eur'] ?? 0) > 0)
                                                 Ugovoreno PU u EUR: {{ number_format((float) $chartSub['ugovoreno_eur'], 2, ',', '.') }} EUR (preostalo za isplatu računato samo za RSD ugovore).
@@ -1165,14 +1185,14 @@
                                     <div class="p-2 rounded border border-dark border-opacity-10 mb-3">
                                         <div class="fw-semibold small mb-2">Podizvođači — isplaćeno vs preostalo (RSD ugovori)
                                             <i class="bi bi-info-circle text-muted ms-1" style="cursor:help;" data-bs-toggle="tooltip"
-                                               title="Za RSD ugovore sa podizvođačima: isplaćeno (PS.IT konto 53*) u odnosu na ugovorenu vrednost i preostalo za isplatu. EUR ugovori se ne uključuju u ovaj izračun."></i>
+                                               title="Za RSD ugovore sa podizvođačima: isplaćeno (5300 + 5310 + 5334) u odnosu na ugovorenu vrednost i preostalo za isplatu. EUR ugovori se ne uključuju u ovaj izračun."></i>
                                         </div>
                                         <div style="position:relative; height:200px;">
                                             <canvas id="ganttSubcontractorChart"></canvas>
                                         </div>
                                         <div class="small text-muted mt-1">
                                             Ugovoreno PU (RSD): {{ number_format((float) ($chartSub['ugovoreno_rsd'] ?? 0), 2, ',', '.') }} ·
-                                            Isplaćeno (PSIT 53*): {{ number_format((float) ($chartSub['values'][0] ?? 0), 2, ',', '.') }}
+                                            Isplaćeno (5300+5310+5334): {{ number_format((float) ($chartSub['values'][0] ?? 0), 2, ',', '.') }}
                                         </div>
                                     </div>
                                 </div>
@@ -1201,9 +1221,9 @@
                         <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
                             <div class="fw-bold">Cash flow (mesečno)
                                 <i class="bi bi-info-circle text-muted ms-1" style="cursor:help;" data-bs-toggle="tooltip"
-                                   title="Priliv = naplaćeno od investitora (PS.IT). Odliv = isplate kooperantima (PS.IT konto 53*). Neto = Priliv − Odliv. Kumulativ = zbir neto tokova od početka. Svi iznosi u RSD."></i>
+                                   title="Priliv = naplaćeno od investitora (PS.IT). Odliv = 5300 + 5310 + 5334 + nabavke. Neto = Priliv − Odliv. Kumulativ = zbir neto tokova od početka. Svi iznosi u RSD."></i>
                             </div>
-                            <div class="small text-muted">Priliv (naplata) i odliv (isplate 53*) po mesecu, sa neto i kumulativnim tokom (RSD).</div>
+                            <div class="small text-muted">Priliv (naplata), odliv po kontu (5300/5310/5334) sa zbirnim redom — klik na ćeliju ili <i class="bi bi-info-circle"></i> za popup sa razbijanjem.</div>
                         </div>
                         @php
                             $cfMonths = [];
@@ -1246,25 +1266,98 @@
                                         @endforeach
                                         <td class="text-end fw-bold text-success table-secondary">{{ number_format($cfPrilivTotal, 0, ',', '.') }}</td>
                                     </tr>
-                                    <tr>
-                                        <td class="fw-semibold text-danger" style="position: sticky; left: 0; background: #fff; z-index: 1;">Odliv (isplate 53*)
-                                            <i class="bi bi-info-circle text-muted ms-1" style="cursor:help;" data-bs-toggle="tooltip"
-                                               title="Šta: novac isplaćen kooperantima/podizvođačima u datom mesecu. Kako: zbir duguje na uslužnim kontima 53* iz PS.IT knjiženja, po analitici projekta, grupisano po mesecu knjiženja (RSD). Odakle: PS.IT finansijski promet (FIN stavke, konto 53*). Napomena: nabavke gradilišta nisu uključene jer nemaju mesečnu raspodelu."></i>
+                                    @php
+                                        $ganttIsplGroupsCf = \App\Services\Finance\GanttCashflowPsitService::isplKontoGroupDefinitions();
+                                        $cfFmtRsd = static function (float $v): string {
+                                            return $v != 0.0 ? number_format($v, 0, ',', '.') : '—';
+                                        };
+                                        $cfOdlivBreakdownBody = static function (?string $monthKey = null) use ($ganttIsplGroupsCf, $ganttIsplacenoByMonthByGroup, $cfFmtRsd): string {
+                                            $lines = [];
+                                            $total = 0.0;
+                                            foreach ($ganttIsplGroupsCf as $groupKey => $groupDef) {
+                                                if ($monthKey !== null) {
+                                                    $val = (float) (($ganttIsplacenoByMonthByGroup[$groupKey][$monthKey] ?? 0) ?: 0);
+                                                } else {
+                                                    $val = (float) array_sum($ganttIsplacenoByMonthByGroup[$groupKey] ?? []);
+                                                }
+                                                $total += $val;
+                                                $lines[] = $groupKey . ' — ' . ($groupDef['label'] ?? '') . ': ' . $cfFmtRsd($val) . ' RSD';
+                                                if (!empty($groupDef['description'])) {
+                                                    $lines[] = '  (' . $groupDef['description'] . ')';
+                                                }
+                                            }
+                                            $lines[] = '';
+                                            $lines[] = 'Ukupno odliv: ' . $cfFmtRsd($total) . ' RSD';
+
+                                            return implode("\n", $lines);
+                                        };
+                                        $cfOdlivPeriodTooltip = collect($ganttIsplGroupsCf)->map(function ($groupDef, $groupKey) use ($ganttIsplacenoByMonthByGroup, $cfFmtRsd) {
+                                            $val = (float) array_sum($ganttIsplacenoByMonthByGroup[$groupKey] ?? []);
+
+                                            return $groupKey . ': ' . $cfFmtRsd($val);
+                                        })->implode(' · ');
+                                    @endphp
+                                    @foreach($ganttIsplGroupsCf as $groupKey => $groupDef)
+                                    <tr class="cf-odliv-detail-row">
+                                        <td class="text-danger ps-4 small" style="position: sticky; left: 0; background: #fff; z-index: 1;">
+                                            <span class="text-muted">↳</span> {{ $groupKey }} — {{ $groupDef['label'] }}
+                                            <i class="bi bi-info-circle text-muted ms-1 js-cashflow-info" style="cursor:pointer;"
+                                               data-cf-title="Odliv — {{ $groupKey }} {{ $groupDef['label'] }}"
+                                               data-cf-body="{{ e('Konto ' . $groupKey . ': ' . ($groupDef['description'] ?? '') . "\n\nKlikni na zbirni red „Odliv (ukupno)” za pregled svih konta u mesecu.") }}"></i>
+                                        </td>
+                                        @php $groupRowTotal = 0.0; @endphp
+                                        @foreach($cfMonths as $cfMonth)
+                                            @php
+                                                $cfKey = $cfMonth->format('Y-m');
+                                                $cfGroupVal = (float) (($ganttIsplacenoByMonthByGroup[$groupKey][$cfKey] ?? 0) ?: 0);
+                                                $groupRowTotal += $cfGroupVal;
+                                            @endphp
+                                            <td class="text-end text-danger small">{{ $cfFmtRsd($cfGroupVal) }}</td>
+                                        @endforeach
+                                        @php $cfOdlivTotal += $groupRowTotal; @endphp
+                                        <td class="text-end fw-semibold text-danger table-secondary small">{{ $cfFmtRsd($groupRowTotal) }}</td>
+                                    </tr>
+                                    @endforeach
+                                    <tr class="table-danger table-danger-subtle">
+                                        <td class="fw-bold text-danger" style="position: sticky; left: 0; background: #f8d7da; z-index: 1;">
+                                            Odliv (ukupno)
+                                            <button type="button" class="btn btn-link btn-sm p-0 ms-1 align-baseline text-danger js-cf-odliv-toggle" aria-expanded="true" title="Prikaži/sakrij po kontu">▼</button>
+                                            <i class="bi bi-info-circle text-muted ms-1 js-cashflow-info" style="cursor:pointer;"
+                                               data-cf-title="Odliv (ukupno) — razbijanje po kontu"
+                                               data-cf-body="{{ e($cfOdlivBreakdownBody(null)) }}"></i>
+                                            <span class="d-none d-md-inline small text-muted ms-1" data-bs-toggle="tooltip" data-bs-html="false"
+                                                  title="{{ $cfOdlivPeriodTooltip }}">({{ $cfOdlivPeriodTooltip }})</span>
                                         </td>
                                         @foreach($cfMonths as $cfMonth)
                                             @php
                                                 $cfKey = $cfMonth->format('Y-m');
-                                                $cfOdliv = (float) ($ganttIsplacenoByMonth[$cfKey] ?? 0);
-                                                $cfOdlivTotal += $cfOdliv;
+                                                $cfOdlivMonth = (float) ($ganttIsplacenoByMonth[$cfKey] ?? 0);
+                                                $cfMonthTooltip = collect($ganttIsplGroupsCf)->map(function ($groupDef, $gk) use ($ganttIsplacenoByMonthByGroup, $cfKey, $cfFmtRsd) {
+                                                    $v = (float) (($ganttIsplacenoByMonthByGroup[$gk][$cfKey] ?? 0) ?: 0);
+
+                                                    return $gk . ': ' . $cfFmtRsd($v);
+                                                })->implode(' · ');
                                             @endphp
-                                            <td class="text-end text-danger">{{ $cfOdliv != 0.0 ? number_format($cfOdliv, 0, ',', '.') : '—' }}</td>
+                                            <td class="text-end fw-bold text-danger js-cf-odliv-breakdown"
+                                                style="cursor: pointer;"
+                                                title="{{ $cfMonthTooltip }}"
+                                                data-cf-title="Odliv — {{ $cfMonth->format('M Y') }}"
+                                                data-cf-body="{{ e($cfOdlivBreakdownBody($cfKey)) }}">
+                                                {{ $cfFmtRsd($cfOdlivMonth) }}
+                                            </td>
                                         @endforeach
-                                        <td class="text-end fw-bold text-danger table-secondary">{{ number_format($cfOdlivTotal, 0, ',', '.') }}</td>
+                                        <td class="text-end fw-bold text-danger table-secondary js-cf-odliv-breakdown"
+                                            style="cursor: pointer;"
+                                            title="{{ $cfOdlivPeriodTooltip }}"
+                                            data-cf-title="Odliv (ukupno) — ceo period"
+                                            data-cf-body="{{ e($cfOdlivBreakdownBody(null)) }}">
+                                            {{ $cfFmtRsd($cfOdlivTotal) }}
+                                        </td>
                                     </tr>
                                     <tr class="table-warning">
                                         <td class="fw-bold" style="position: sticky; left: 0; background: #fff3cd; z-index: 1;">Neto tok
                                             <i class="bi bi-info-circle text-muted ms-1" style="cursor:help;" data-bs-toggle="tooltip"
-                                               title="Šta: neto novčani tok projekta u mesecu. Kako: Priliv (naplata) − Odliv (isplate 53*) za taj mesec. Zeleno = pozitivan tok (više naplaćeno nego isplaćeno), crveno = negativan. Odakle: izračunato iz redova Priliv i Odliv iznad."></i>
+                                               title="Šta: neto novčani tok projekta u mesecu. Kako: Priliv (naplata) − Odliv (5300 + 5310 + 5334) za taj mesec. Zeleno = pozitivan tok, crveno = negativan."></i>
                                         </td>
                                         @foreach($cfMonths as $cfMonth)
                                             @php
@@ -1298,7 +1391,7 @@
                     <!-- Vremenska skala: planirani trošak (PU) po mesecu -->
                     <div class="p-2 border-top bg-light">
                         <div class="small text-muted mb-2 px-1">
-                            Po mesecu: <strong>PU</strong> = planirani trošak; <strong>Napl</strong> = stvarno naplaćeno iz PSIT (potražuje), prioritetno po <strong>projekat + analitika</strong>; <strong>Ispl</strong> = FIN <strong>duguje</strong> na uslužnim kontima <strong>53*</strong> po analitici projekta (klik na bedž → sve stavke); <strong>Za napl.</strong> = projektovana vrednost iz ugovora investitora.
+                            Po mesecu: <strong>PU</strong> = planirani trošak; <strong>Napl</strong> = stvarno naplaćeno iz PSIT; <strong>5300/5310/5334</strong> = FIN isplate po kontu (klik → stavke); <strong>Za napl.</strong> = projektovana vrednost iz ugovora investitora.
                             <span class="text-muted">Plan/real % ostaju kao pomoćne informacije.</span>
                         </div>
                         <div style="overflow-x:auto; -webkit-overflow-scrolling:touch;">
@@ -1389,21 +1482,24 @@
                                                 {{ $projNaplValuta }}
                                             </span>
 
-                                            <span class="badge bg-warning text-dark js-ispl-open"
-                                                  style="font-size: 9px; font-weight: 700; max-width: 100%; white-space: normal; line-height: 1.2; cursor:pointer;"
-                                                  data-month-key="{{ $monthKey }}"
-                                                  title="Klikni za FIN stavke isplate u ovom mesecu">
-                                                Ispl
-                                                <span class="js-cashflow-info ms-1" style="font-weight: 900; font-size: 10px; line-height: 1;"
-                                                      data-cf-title="Ispl"
-                                                      data-cf-body="Ispl (trošak usluga po podizvođačima)\n\nŠta znači: zbir FIN knjiženja na uslužnim kontima 53* u ovom mesecu za projektnu analitiku.\n\nKako se računa: sabira se kolona duguje (a ako je valuta devizna, rezervno dduguje se prevodi u RSD po kursu).\n\nFilter: analitika vrste projekat po nazivu/zavodnom broju projekta, k.broj LIKE 53%, datum_promene u mesecu.\n\nIzvor: fk_nk_stavka_naloga_za_knjizenje (+ nalog, konto, analitika).\n\nKlik na bedž otvara sve stavke.">i</span>
-                                                @if($canSeeMoney)
-                                                    {{ $isplaceno > 0 ? number_format($isplaceno, 0, ',', '.') : '—' }}
-                                                @else
-                                                    —
-                                                @endif
-                                                RSD
-                                            </span>
+                                            @foreach(\App\Services\Finance\GanttCashflowPsitService::isplKontoGroupDefinitions() as $isplGroupKey => $isplGroupDef)
+                                                @php
+                                                    $isplGroupMonth = (float) (($ganttIsplacenoByMonthByGroup[$isplGroupKey][$monthKey] ?? 0) ?: 0);
+                                                @endphp
+                                                <span class="badge bg-warning text-dark js-ispl-open"
+                                                      style="font-size: 9px; font-weight: 700; max-width: 100%; white-space: normal; line-height: 1.2; cursor:pointer;"
+                                                      data-month-key="{{ $monthKey }}"
+                                                      data-konto-grupa="{{ $isplGroupKey }}"
+                                                      title="Klikni za FIN stavke — konto {{ $isplGroupKey }} u ovom mesecu">
+                                                    {{ $isplGroupKey }}
+                                                    @if($canSeeMoney)
+                                                        {{ $isplGroupMonth > 0 ? number_format($isplGroupMonth, 0, ',', '.') : '—' }}
+                                                    @else
+                                                        —
+                                                    @endif
+                                                    RSD
+                                                </span>
+                                            @endforeach
 
                                             <span class="badge bg-danger js-cashflow-info"
                                                   style="font-size: 9px; font-weight: 700; max-width: 100%; white-space: normal; line-height: 1.2; cursor:pointer;"
@@ -1760,10 +1856,37 @@
             });
         });
 
+        document.querySelectorAll('.js-cf-odliv-breakdown').forEach(function (el) {
+            el.addEventListener('click', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                if (!cfModal) return;
+                setText('cf_modal_title', this.getAttribute('data-cf-title') || 'Odliv');
+                setText('cf_modal_body', this.getAttribute('data-cf-body') || '—');
+                cfModal.show();
+            });
+        });
+
+        const cfOdlivToggle = document.querySelector('.js-cf-odliv-toggle');
+        if (cfOdlivToggle) {
+            cfOdlivToggle.addEventListener('click', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                const expanded = this.getAttribute('aria-expanded') !== 'false';
+                const next = !expanded;
+                this.setAttribute('aria-expanded', next ? 'true' : 'false');
+                this.textContent = next ? '▼' : '▶';
+                document.querySelectorAll('.cf-odliv-detail-row').forEach(function (row) {
+                    row.classList.toggle('d-none', !next);
+                });
+            });
+        }
+
         // Ispl -> detaljne FIN stavke
         const isplModalEl = document.getElementById('isplDetailsModal');
         const isplModal = isplModalEl ? new bootstrap.Modal(isplModalEl) : null;
         const isplRowsAll = Array.isArray(window.__ganttIsplDetailRows) ? window.__ganttIsplDetailRows : [];
+        const isplKontoGroups = window.__ganttIsplKontoGroups || {};
 
         function fmtIsplDate(iso) {
             if (!iso) return '—';
@@ -1792,11 +1915,14 @@
             });
         }
 
-        function openIsplDetails(monthKey) {
+        function openIsplDetails(monthKey, kontoGrupa) {
             if (!isplModal) return;
-            const filtered = monthKey
+            let filtered = monthKey
                 ? isplRowsAll.filter(function (r) { return String(r.month_key || '') === String(monthKey); })
                 : isplRowsAll.slice();
+            if (kontoGrupa) {
+                filtered = filtered.filter(function (r) { return String(r.konto_grupa || '') === String(kontoGrupa); });
+            }
             const rows = sortIsplRows(filtered);
 
             const titleEl = document.getElementById('isplDetailsTitle');
@@ -1806,39 +1932,50 @@
             const kontoLinkEl = document.getElementById('isplDetailsKontoLink');
             const kontoPeriodEl = document.getElementById('isplDetailsKontoPeriod');
             const filtersEl = document.getElementById('isplDetailsFilters');
+            const groupDef = kontoGrupa && isplKontoGroups[kontoGrupa] ? isplKontoGroups[kontoGrupa] : null;
+            const groupLabel = groupDef ? (kontoGrupa + ' — ' + (groupDef.label || '')) : '5300 + 5310 + 5334';
 
             if (titleEl) {
                 titleEl.textContent = monthKey
-                    ? ('Isplaćeno kooperantima — ' + monthKey)
-                    : 'Isplaćeno kooperantima — FIN stavke';
+                    ? ('Odliv — ' + groupLabel + ' — ' + monthKey)
+                    : ('Odliv — ' + groupLabel + ' — FIN stavke');
             }
             if (subtitleEl) {
                 subtitleEl.textContent = monthKey
-                    ? ('Prikaz samo za mesec ' + monthKey + '. Konta 53*, sortirano po familiji (530, 531, …), iznos u RSD.')
-                    : 'Konta 53*, sortirano po familiji konta (530, 531, …), iznos u RSD (devizno po kursu iz PS.IT).';
+                    ? ('Prikaz samo za mesec ' + monthKey + ', konto ' + groupLabel + ', iznos u RSD.')
+                    : 'Konta 5300 (podizvođači), 5310 (prevoz) i 5334 (zakupnina opreme), iznos u RSD (devizno po kursu iz PS.IT).';
             }
             if (filtersEl) {
                 filtersEl.innerHTML = monthKey
-                    ? ('<strong>Prikaz u ovom modalu:</strong> FIN stavke na uslužnim kontima <code>53*</code> za analitiku projekta u mesecu <code>' + escapeHtml(monthKey) + '</code>.')
+                    ? ('<strong>Prikaz u ovom modalu:</strong> FIN stavke za <code>' + escapeHtml(groupLabel) + '</code> u mesecu <code>' + escapeHtml(monthKey) + '</code>.')
                     : filtersEl.getAttribute('data-default-html') || filtersEl.innerHTML;
             }
-            if (kontoLinkEl && monthKey) {
+            if (kontoLinkEl) {
                 try {
                     const url = new URL(kontoLinkEl.href, window.location.origin);
-                    const ym = String(monthKey).split('-');
-                    if (ym.length === 2) {
-                        const y = Number(ym[0]);
-                        const m = Number(ym[1]);
-                        if (!Number.isNaN(y) && !Number.isNaN(m)) {
-                            const lastDay = new Date(y, m, 0).getDate();
-                            const pad = function (n) { return String(n).padStart(2, '0'); };
-                            url.searchParams.set('datum_od', y + '-' + pad(m) + '-01');
-                            url.searchParams.set('datum_do', y + '-' + pad(m) + '-' + pad(lastDay));
-                            kontoLinkEl.href = url.toString();
-                            if (kontoPeriodEl) {
-                                kontoPeriodEl.textContent = '01.' + pad(m) + '.' + y + ' – ' + pad(lastDay) + '.' + pad(m) + '.' + y;
+                    if (kontoGrupa) {
+                        url.searchParams.set('konta', String(kontoGrupa));
+                    } else {
+                        url.searchParams.set('konta', '5300,5310,5334');
+                    }
+                    if (monthKey) {
+                        const ym = String(monthKey).split('-');
+                        if (ym.length === 2) {
+                            const y = Number(ym[0]);
+                            const m = Number(ym[1]);
+                            if (!Number.isNaN(y) && !Number.isNaN(m)) {
+                                const lastDay = new Date(y, m, 0).getDate();
+                                const pad = function (n) { return String(n).padStart(2, '0'); };
+                                url.searchParams.set('datum_od', y + '-' + pad(m) + '-01');
+                                url.searchParams.set('datum_do', y + '-' + pad(m) + '-' + pad(lastDay));
+                                kontoLinkEl.href = url.toString();
+                                if (kontoPeriodEl) {
+                                    kontoPeriodEl.textContent = '01.' + pad(m) + '.' + y + ' – ' + pad(lastDay) + '.' + pad(m) + '.' + y;
+                                }
                             }
                         }
+                    } else {
+                        kontoLinkEl.href = url.toString();
                     }
                 } catch (e) { /* ignore */ }
             } else if (kontoPeriodEl) {
@@ -1851,13 +1988,15 @@
                     tbodyEl.innerHTML = '<tr><td colspan="11" class="text-muted">Nema FIN stavki za izabrani period.</td></tr>';
                 } else {
                     let html = '';
-                    let lastFamilija = null;
+                    let lastGroup = null;
                     rows.forEach(function (r) {
                         totalRsd += Number(r.iznos_rsd || 0);
-                        const familija = String(r.konto_familija || kontoFamilijaKey(r.konto_broj));
-                        if (familija !== lastFamilija) {
-                            lastFamilija = familija;
-                            html += '<tr class="table-secondary"><td colspan="11" class="fw-semibold small">Familija konta <span class="font-monospace">' + escapeHtml(familija) + '</span></td></tr>';
+                        const groupKey = String(r.konto_grupa || '');
+                        if (groupKey && groupKey !== lastGroup) {
+                            lastGroup = groupKey;
+                            const gDef = isplKontoGroups[groupKey] || {};
+                            const gTitle = groupKey + (gDef.label ? (' — ' + gDef.label) : '');
+                            html += '<tr class="table-secondary"><td colspan="11" class="fw-semibold small">Konto <span class="font-monospace">' + escapeHtml(gTitle) + '</span></td></tr>';
                         }
                         const dduguje = Number(r.dduguje || 0);
                         const duguje = Number(r.duguje || 0);
@@ -1894,7 +2033,7 @@
                 if (filtersEl && !filtersEl.getAttribute('data-default-html')) {
                     filtersEl.setAttribute('data-default-html', filtersEl.innerHTML);
                 }
-                openIsplDetails(this.getAttribute('data-month-key') || '');
+                openIsplDetails(this.getAttribute('data-month-key') || '', this.getAttribute('data-konto-grupa') || '');
             });
         });
 

@@ -1897,13 +1897,17 @@ class PlanUgovaranjaController extends Controller
         $ganttCashflowFrom = $minDate ? Carbon::parse($minDate)->startOfMonth() : null;
         $ganttCashflowTo = $maxDate ? Carbon::parse($maxDate)->endOfMonth() : null;
 
-        // Ispl po mesecu: FIN knjiženja na uslužnim kontima (53*) po analitici projekta.
+        // Ispl po mesecu: FIN knjiženja na kontima 5300, 5310 i 5334 po analitici projekta.
         $ganttIsplacenoByMonth = [];
+        $ganttIsplacenoByMonthByGroup = [];
+        $ganttIsplacenoTotalsByGroup = [];
         $ganttIsplDetailRows = [];
         try {
             $psitIsplService = app(GanttCashflowPsitService::class);
-            $ganttIsplacenoByMonth = $psitIsplService
-                ->isplByMonth($project, $ganttCashflowFrom, $ganttCashflowTo);
+            $isplGrouped = $psitIsplService->isplGroupedByMonth($project, $ganttCashflowFrom, $ganttCashflowTo);
+            $ganttIsplacenoByMonth = $isplGrouped['by_month'];
+            $ganttIsplacenoByMonthByGroup = $isplGrouped['by_month_by_group'];
+            $ganttIsplacenoTotalsByGroup = $isplGrouped['totals_by_group'];
             $ganttIsplDetailRows = $psitIsplService
                 ->isplDetailRows($project, $ganttCashflowFrom, $ganttCashflowTo);
         } catch (\Throwable $e) {
@@ -2047,6 +2051,7 @@ class PlanUgovaranjaController extends Controller
             naplRsd: (float) $ganttNaplacenoTotalRsd,
             naplEur: (float) $ganttNaplacenoTotalEur,
             isplRsd: (float) $ganttIsplacenoTotal,
+            isplTotalsByGroup: $ganttIsplacenoTotalsByGroup,
             nabavkeRsd: (float) $ganttNaloziTotalRacuni,
             puByCurrency: $ganttTotalPuByCurrency,
             neugovorenePct: (float) $ganttDinamikaNeugovorenePct,
@@ -2066,6 +2071,8 @@ class PlanUgovaranjaController extends Controller
             'ganttMonthlyMetrics',
             'ganttMonthlyWeekDetails',
             'ganttIsplacenoByMonth',
+            'ganttIsplacenoByMonthByGroup',
+            'ganttIsplacenoTotalsByGroup',
             'ganttIsplacenoTotal',
             'ganttIsplDetailRows',
             'ganttFinTroskoviRows',
@@ -2156,6 +2163,7 @@ class PlanUgovaranjaController extends Controller
         float $naplRsd,
         float $naplEur,
         float $isplRsd,
+        array $isplTotalsByGroup,
         float $nabavkeRsd,
         $puByCurrency,
         float $neugovorenePct,
@@ -2165,6 +2173,10 @@ class PlanUgovaranjaController extends Controller
         array $investitorNaplata,
     ): array {
         $eurRate = (float) env('DB_FIN_GANTT_EUR_TO_RSD_RATE', 118);
+        $isplGroupDefs = GanttCashflowPsitService::isplKontoGroupDefinitions();
+        $ispl5300 = (float) ($isplTotalsByGroup['5300'] ?? 0);
+        $ispl5310 = (float) ($isplTotalsByGroup['5310'] ?? 0);
+        $ispl5334 = (float) ($isplTotalsByGroup['5334'] ?? 0);
 
         $puRsd = 0.0;
         $puEur = 0.0;
@@ -2219,19 +2231,23 @@ class PlanUgovaranjaController extends Controller
             ],
             'cashflow' => [
                 'labels' => [
-                    'Prihod — Napl. investitor (RSD)',
-                    'Prihod — Napl. investitor (EUR)',
-                    'Rashod — Ispl. kooperanti (RSD)',
-                    'Rashod — Nabavke gradilište (RSD)',
+                    'Priliv — Napl. investitor (RSD)',
+                    'Priliv — Napl. investitor (EUR)',
+                    'Odliv — ' . ($isplGroupDefs['5300']['label'] ?? 'Podizvođači') . ' 5300 (RSD)',
+                    'Odliv — ' . ($isplGroupDefs['5310']['label'] ?? 'Prevoz') . ' 5310 (RSD)',
+                    'Odliv — ' . ($isplGroupDefs['5334']['label'] ?? 'Zakupnina opreme') . ' 5334 (RSD)',
+                    'Odliv — Nabavke gradilište (RSD)',
                 ],
                 'values' => [
                     round($naplRsd, 2),
                     round($naplEur, 2),
-                    round($isplRsd, 2),
+                    round($ispl5300, 2),
+                    round($ispl5310, 2),
+                    round($ispl5334, 2),
                     round($nabavkeRsd, 2),
                 ],
-                'types' => ['priliv', 'priliv', 'odliv', 'odliv'],
-                'colors' => ['#198754', '#20c997', '#ffc107', '#dc3545'],
+                'types' => ['priliv', 'priliv', 'odliv', 'odliv', 'odliv', 'odliv'],
+                'colors' => ['#198754', '#20c997', '#fd7e14', '#ffc107', '#e67e22', '#dc3545'],
             ],
             'subcontractor' => [
                 'labels' => ['Isplaćeno (RSD)', 'Preostalo za isplatu (RSD)'],
