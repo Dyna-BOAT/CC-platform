@@ -211,53 +211,12 @@
                     @endif
                 </td>
                 <td>
-                    <a href="#" class="btn btn-outline-dark btn-sm" data-bs-toggle="modal" data-bs-target="#uploadModal"
+                    <a href="#" class="btn btn-outline-dark btn-sm js-upload-ponuda-btn" data-bs-toggle="modal" data-bs-target="#uploadModal"
                        data-id="{{ $ponuda->id }}"
-                       data-project-id="{{ $ponuda->project_id ?? ($project->id ?? '') }}">Dodaj ponudu</a>
-                    <!-- Modal za upload fajlova -->
-                    <div class="modal fade" id="uploadModal" tabindex="-1" aria-labelledby="uploadModalLabel{{ $ponuda->id }}" aria-hidden="true">
-                        <div class="modal-dialog">
-                            <form method="POST" action="{{ route('ponude.upload') }}" enctype="multipart/form-data" class="modal-content">
-                                @csrf
-                                <input type="text" name="tender_name" value="{{ $tender->naziv }}" hidden />
-                                <div class="modal-header">
-                                    <h5 class="modal-title" id="uploadModalLabel">Dodaj dokument ponude</h5>
-                                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                                </div>
-
-                                <div class="modal-body">
-                                    <label for="poslovni_partner_id_{{ $ponuda->id }}" class="form-label">Poslovni partner </label>
-                                    <div class="form-control">{{ $ponuda->poslovniPartner?->naziv }}</div>
-                                    <input type="hidden" name="poslovni_partner_id" value="{{ $ponuda->poslovni_partner_id }}">
-                                    <input type="hidden" name="lista_ponuda_id" id="listaPonudaId">
-                                    <input type="hidden" name="project_id" id="uploadProjectId" value="{{ $project->id ?? '' }}">
-                                    <input type="hidden" name="tender_id" value="{{ $tender->id }}">
-                                    <div class="mb-3">
-                                        <label for="vrednost_radova" class="form-label">Vrednost ponude</label>
-                                        <input type="text" name="vrednost_radova" class="form-control" placeholder="npr. 1.250.000,00">
-                                    </div>
-                                    <div class="mb-3">
-                                        <label for="valuta_placanja" class="form-label">Valuta</label>
-                                        <select name="valuta_placanja" class="form-select">
-                                            <option value="EUR">EUR</option>
-                                            <option value="RSD">RSD</option>
-                                        </select>
-                                    </div>
-                                    <div class="mb-3">
-                                        <label for="files" class="form-label">Izaberi dokumente</label>
-                                        <input type="file" name="files[]" id="files" class="form-control files-input" multiple required>
-                                        <small class="text-muted">Možeš izabrati više fajlova odjednom.</small>
-                                        <div class="selected-files-preview mt-2 small text-muted"></div>
-                                    </div>
-                                </div>
-
-                                <div class="modal-footer">
-                                    <button type="submit" class="btn btn-outline-dark btn-sm">Upload</button>
-                                    <button type="button" class="btn btn-outline-dark btn-sm" data-bs-dismiss="modal">Otkaži</button>
-                                </div>
-                            </form>
-                        </div>
-                    </div>
+                       data-project-id="{{ $ponuda->project_id ?? ($project->id ?? '') }}"
+                       data-partner-id="{{ $ponuda->poslovni_partner_id }}"
+                       data-partner-name="{{ $ponuda->poslovniPartner?->naziv }}"
+                       data-vrednost="{{ $ponuda->vrednost_radova }}">Dodaj ponudu</a>
                     <!-- <a href="#" class="btn btn-outline-dark btn-sm" data-bs-toggle="modal" data-bs-target="#editPonudaModal{{ $ponuda->id }}">Uredi</a> -->
                     <!-- <form action="#" method="POST" class="d-inline">
                         @csrf
@@ -276,6 +235,53 @@
     Trenutno nema unetih ponuda.
 </div>
 @endif
+
+<!-- Modal za upload fajlova (jedan za sve redove; partner se puni iz klika na red) -->
+<div class="modal fade" id="uploadModal" tabindex="-1" aria-labelledby="uploadModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <form method="POST" action="{{ route('ponude.upload') }}" enctype="multipart/form-data" class="modal-content">
+            @csrf
+            <input type="text" name="tender_name" value="{{ $tender->naziv }}" hidden />
+            <div class="modal-header">
+                <h5 class="modal-title" id="uploadModalLabel">Dodaj dokument ponude</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+
+            <div class="modal-body">
+                <label class="form-label">Poslovni partner</label>
+                <div class="form-control bg-light" id="uploadPartnerName">—</div>
+                <input type="hidden" name="poslovni_partner_id" id="uploadPartnerId" value="">
+                <input type="hidden" name="poslovni_partner_name" id="uploadPartnerNameHidden" value="">
+                <input type="hidden" name="lista_ponuda_id" id="listaPonudaId" value="">
+                <input type="hidden" name="project_id" id="uploadProjectId" value="{{ $project->id ?? '' }}">
+                <input type="hidden" name="tender_id" value="{{ $tender->id }}">
+                <div class="mb-3 mt-3">
+                    <label for="uploadVrednost" class="form-label">Vrednost ponude</label>
+                    <input type="text" name="vrednost_radova" id="uploadVrednost" class="form-control" placeholder="npr. 1.250.000,00">
+                </div>
+                <div class="mb-3">
+                    <label for="uploadValuta" class="form-label">Valuta</label>
+                    <select name="valuta_placanja" id="uploadValuta" class="form-select">
+                        <option value="EUR">EUR</option>
+                        <option value="RSD">RSD</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label for="uploadFiles" class="form-label">Izaberi dokumente</label>
+                    <input type="file" name="files[]" id="uploadFiles" class="form-control files-input" multiple required>
+                    <small class="text-muted">Možeš izabrati više fajlova odjednom.</small>
+                    <div class="selected-files-preview mt-2 small text-muted"></div>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="submit" class="btn btn-outline-dark btn-sm">Upload</button>
+                <button type="button" class="btn btn-outline-dark btn-sm" data-bs-dismiss="modal">Otkaži</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <!-- Modal za izmenu ponude -->
 @if($ponude->count())
     @include('ponuda.modals.izmenaPonude')
@@ -351,14 +357,28 @@
 
     document.addEventListener('DOMContentLoaded', function() {
         const uploadModal = document.getElementById('uploadModal');
+        if (!uploadModal) return;
+
         uploadModal.addEventListener('show.bs.modal', function(event) {
             const button = event.relatedTarget;
+            if (!button) return;
+
+            const partnerId = button.getAttribute('data-partner-id') || '';
+            const partnerName = button.getAttribute('data-partner-name') || '—';
+
             document.getElementById('listaPonudaId').value = button.getAttribute('data-id') || '';
             document.getElementById('uploadProjectId').value = button.getAttribute('data-project-id') || '';
-            document.getElementById('uploadPartnerId').value = button.getAttribute('data-partner-id') || '';
-            document.getElementById('uploadPartnerName').textContent = button.getAttribute('data-partner-name') || '-';
-            var vr = button.getAttribute('data-vrednost') || '';
+            document.getElementById('uploadPartnerId').value = partnerId;
+            document.getElementById('uploadPartnerName').textContent = partnerName;
+            document.getElementById('uploadPartnerNameHidden').value = partnerName !== '—' ? partnerName : '';
+
+            const vr = button.getAttribute('data-vrednost') || '';
             document.getElementById('uploadVrednost').value = (vr && vr !== '0.00') ? vr : '';
+
+            const filesInput = document.getElementById('uploadFiles');
+            if (filesInput) filesInput.value = '';
+            const preview = uploadModal.querySelector('.selected-files-preview');
+            if (preview) preview.textContent = '';
         });
     });
 

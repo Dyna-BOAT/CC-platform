@@ -214,7 +214,7 @@ class ListaPonudaController extends Controller
         $userId = Auth::id();
         $ponudaId = $request->lista_ponuda_id;
         $files = $request->file('files');
-        $ponuda = $ponudaId ? ListaPonuda::query()->with('project')->find($ponudaId) : null;
+        $ponuda = $ponudaId ? ListaPonuda::query()->with(['project', 'poslovniPartner'])->find($ponudaId) : null;
 
         if (! $ponuda) {
             return back()->with('error', 'Ponuda nije pronađena.');
@@ -237,8 +237,10 @@ class ListaPonudaController extends Controller
                 'filename' => $file['name'],
                 'google_file_id' => $file['file_id'],
                 'path' => $file['file_id'],
-                'poslovni_partner_name' => $request->poslovni_partner_name ?? '1',
-                'poslovni_partner_id' => $request->poslovni_partner_id ?? '1',
+                'poslovni_partner_name' => $request->poslovni_partner_name
+                    ?? $ponuda->poslovniPartner?->naziv,
+                'poslovni_partner_id' => $request->poslovni_partner_id
+                    ?? $ponuda->poslovni_partner_id,
                 'tender_id' => $request->tender_id,
             ]);
         }
