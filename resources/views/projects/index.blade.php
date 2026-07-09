@@ -7,7 +7,7 @@
     $rolesTopExec = array_merge(['admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Izvrsni direktor', 'Operativni direktor', 'Operativni'], $rolesTehDir);
 @endphp
 <div class="container mt-4">
-<h4 class="mb-4">Lista projekata</h4>
+<h4 class="mb-4">Lista projekata <span class="text-muted fs-6">({{ $projects->count() }})</span></h4>
     <!-- Filter projekata po statusu -->
     <div class="mb-4 d-flex gap-2 align-items-center">
         <form method="GET" action="{{ route('projects.index') }}">

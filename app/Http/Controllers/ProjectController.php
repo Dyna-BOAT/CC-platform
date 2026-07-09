@@ -26,6 +26,7 @@ use App\Services\Project\MesecnoPracenjeTeamSummaryBuilder;
 use App\Support\FolderConfigAccessResolver;
 use App\Support\ProjectFolderCache;
 use App\Support\CommunicationMatrixAccess;
+use App\Support\ProjectListAccess;
 use App\Support\TechnicalDirectorRoles;
 use App\Support\TenderSektori;
 use App\Support\TenderTeamAccess;
@@ -101,17 +102,9 @@ class ProjectController extends Controller
         if (TechnicalDirectorRoles::seesAllTendersAndProjects($user)) {
             return true;
         }
-        $rolesWithFullAccess = array_values(array_unique(array_merge([
-            'admin', 'superadmin',
-            'izvrsni direktor', 'tehnicki direktor', 'direktor',
-            'Direktor', 'Izvršni direktor', 'Izvrsni direktor',
-            'Istraživanje i razvoj', 'Istrazivanje i razvoj',
-            'Rukovodilac projektnog biroa',
-            'Rukovodilac službe nabavke',
-            'Rukovodilac sluzbe nabavke',
-            'Referent službe nabavke',
-            'Referent sluzbe nabavke',
-        ], TechnicalDirectorRoles::NAMES)));
+        $rolesWithFullAccess = array_values(array_unique(array_merge(
+            ProjectListAccess::allProjectsRoleNames(),
+        )));
         if ($user->hasAnyRole($rolesWithFullAccess)) {
             return true;
         }
@@ -256,74 +249,35 @@ class ProjectController extends Controller
      */
     public function index(Request $request)
     {
-        $query = Project::query();
+        $user = auth()->user();
 
-        if ($request->filled('tenderId')) {
+        $query = Project::query()->with('communicationPlan');
+
+        if ($request->filled('projectId')) {
             $query->where('id', $request->projectId);
         }
 
-        $query->orderBy('created_at', 'desc')->with('communicationPlan');
-
-        // $statusFilter= $request->input('tenderId', '');
-        $user = auth()->user();
-
-        // Osnovna query sa eager loading za communicationPlan
-        $query = Project::with('communicationPlan');
-        // dd($query);
-
-        // Pravilo: Project Manager i Menadžer gradilišne dokumentacije vide samo projekte gde su u matrici komunikacije
-        // (čak i ako imaju još neku ulogu), osim admin/superadmin.
-        $restrictedToMatrixRoles = [
-            'Project Manager',
-            'Menadžer gradilišne dokumentacije',
-            'Menadzer projekta',
-        ];
-
-        // Lista uloga koje vide SVE projekte:
-        $rolesWithFullAccess = array_values(array_unique(array_merge([
-            'admin',
-            'superadmin',
-            'izvrsni direktor',
-            'direktor',
-            'Direktor',
-            'Izvršni direktor',
-            'Izvrsni direktor',
-            'Istraživanje i razvoj',
-            'Rukovodilac projektnog biroa',
-            'Rukovodilac službe nabavke',
-            'Rukovodilac sluzbe nabavke',
-            'Referent službe nabavke',
-            'Referent sluzbe nabavke',
-        ], TechnicalDirectorRoles::NAMES)));
-
-        // Tehnički direktor — svi projekti, bez matrice.
-        if (!TechnicalDirectorRoles::seesAllTendersAndProjects($user)) {
-            $forceMatrixOnly = $user && $user->hasAnyRole($restrictedToMatrixRoles) && ! $user->hasAnyRole(['admin', 'superadmin']);
+        if (ProjectListAccess::mustFilterByCommunicationMatrix($user)) {
             $managedSector = CommunicationMatrixAccess::managedSector($user);
-            if ($forceMatrixOnly || ($user && ! $user->hasAnyRole($rolesWithFullAccess))) {
-                $query->where(function ($q) use ($user, $managedSector) {
-                    $q->whereHas('communicationPlan', function ($cp) use ($user) {
-                        $cp->where('user_id', $user->id)
-                          ->orWhere('email', $user->email);
-                    });
-                    if ($managedSector !== null) {
-                        $q->orWhereHas('tender', function ($tq) use ($managedSector) {
-                            TenderSektori::scopeTenderMatchesUserSektor($tq, $managedSector);
-                        });
-                    }
+            $query->where(function ($q) use ($user, $managedSector) {
+                $q->whereHas('communicationPlan', function ($cp) use ($user) {
+                    $cp->where('user_id', $user->id)
+                        ->orWhere('email', $user->email);
                 });
-            }
+                if ($managedSector !== null) {
+                    $q->orWhereHas('tender', function ($tq) use ($managedSector) {
+                        TenderSektori::scopeTenderMatchesUserSektor($tq, $managedSector);
+                    });
+                }
+            });
         }
 
-        // Filter po statusu ako je prosleđen
-        if ($request->filled('status') && in_array($request->status, ['aktivan', 'zavrsen'])) {
+        if ($request->filled('status') && in_array($request->status, ['aktivan', 'zavrsen'], true)) {
             $query->where('status', $request->status);
         }
 
-        // Dohvati rezultate sa paginacijom
-        $projects = $query->orderBy('created_at', 'desc')->paginate(10);
+        $projects = $query->orderBy('name')->get();
 
-        // dd($projects);
         return view('projects.index', compact('projects'));
     }
 

@@ -214,8 +214,8 @@
         <div class="accordion-item mb-3">
             <h2 class="accordion-header" id="heading{{ $tender->id }}">
                 <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapse{{ $tender->id }}" aria-expanded="false">
-                    <span class="d-flex flex-wrap align-items-center gap-2 w-100 me-2">
-                        <span>{{ $tender->name }}</span>
+                    <span class="d-flex flex-column align-items-start gap-1 w-100 me-2">
+                        <span class="fw-semibold">{{ $tender->name }}</span>
                         @php
                             $prioritet = trim((string) ($tender->prioritet_tendera ?? ''));
                             $prioritetLower = mb_strtolower($prioritet);
@@ -243,15 +243,17 @@
                                 $statusClass = 'bg-secondary';
                             }
                         @endphp
-                        @if($prioritet !== '')
-                            <span class="badge {{ $prioritetClass }}">{{ $prioritet }}</span>
-                        @endif
-                        @if($statusValue !== '')
-                            <span class="badge {{ $statusClass }}">{{ $statusValue }}</span>
-                        @endif
-                        @if($tender->rok_za_predaju)
-                            <span class="badge bg-light text-dark border">{{ $tender->rok_za_predaju->format('d.m.Y') }}</span>
-                        @endif
+                        <span class="d-flex flex-wrap align-items-center gap-2">
+                            @if($prioritet !== '')
+                                <span class="badge {{ $prioritetClass }}">{{ $prioritet }}</span>
+                            @endif
+                            @if($statusValue !== '')
+                                <span class="badge {{ $statusClass }}">{{ $statusValue }}</span>
+                            @endif
+                            @if($tender->rok_za_predaju)
+                                <span class="badge bg-light text-dark border">{{ $tender->rok_za_predaju->format('d.m.Y') }}</span>
+                            @endif
+                        </span>
                     </span>
                 </button>
             </h2>
