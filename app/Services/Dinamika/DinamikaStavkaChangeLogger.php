@@ -201,6 +201,72 @@ class DinamikaStavkaChangeLogger
         return $rows;
     }
 
+    /**
+     * Osnovni zapisi kada nema audit loga (stavke izmenjene pre uvođenja detaljnog praćenja).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function buildLegacyFallbackEntries(DinamikaIzvodjenja $stavka): array
+    {
+        $snapshot = $this->buildSnapshot($stavka);
+        $entries = [];
+
+        if ($stavka->created_at) {
+            $entries[] = [
+                'id' => null,
+                'action' => 'created',
+                'action_label' => 'Kreirana stavka',
+                'user' => $stavka->user?->name,
+                'at' => $stavka->created_at->format('d.m.Y H:i'),
+                'at_iso' => $stavka->created_at->toIso8601String(),
+                'verzija_br' => $stavka->verzija_br,
+                'changes' => [],
+                'snapshot' => $snapshot,
+                'meta' => ['synthetic' => true, 'source' => 'created_at'],
+            ];
+        }
+
+        $wasUpdated = $stavka->updated_at
+            && $stavka->created_at
+            && $stavka->updated_at->ne($stavka->created_at);
+
+        if ($wasUpdated) {
+            $entries[] = [
+                'id' => null,
+                'action' => 'updated',
+                'action_label' => 'Poslednja izmena',
+                'user' => $stavka->updatedBy?->name ?? $stavka->user?->name,
+                'at' => $stavka->updated_at->format('d.m.Y H:i'),
+                'at_iso' => $stavka->updated_at->toIso8601String(),
+                'verzija_br' => $stavka->verzija_br,
+                'changes' => [],
+                'snapshot' => $snapshot,
+                'meta' => ['synthetic' => true, 'source' => 'updated_at'],
+            ];
+        }
+
+        if ($stavka->potvrdjena_verzija_at) {
+            $entries[] = [
+                'id' => null,
+                'action' => 'version_confirmed',
+                'action_label' => 'Potvrda verzije',
+                'user' => $stavka->potvrdioUser?->name,
+                'at' => $stavka->potvrdjena_verzija_at->format('d.m.Y H:i'),
+                'at_iso' => $stavka->potvrdjena_verzija_at->toIso8601String(),
+                'verzija_br' => $stavka->verzija_br,
+                'changes' => [],
+                'snapshot' => $snapshot,
+                'meta' => ['synthetic' => true, 'source' => 'potvrdjena_verzija_at'],
+            ];
+        }
+
+        usort($entries, static function (array $a, array $b): int {
+            return strcmp($b['at_iso'] ?? '', $a['at_iso'] ?? '');
+        });
+
+        return $entries;
+    }
+
     private function valuesEqual(string $attr, mixed $old, mixed $new): bool
     {
         if (in_array($attr, ['pocetak_ir', 'kraj_ir', 'potpisivanje_ugovora', 'realni_pocetak', 'realni_kraj'], true)) {

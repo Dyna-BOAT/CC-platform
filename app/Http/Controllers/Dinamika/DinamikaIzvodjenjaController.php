@@ -1220,16 +1220,29 @@ class DinamikaIzvodjenjaController extends Controller
 
         $stavka = DinamikaIzvodjenja::where('project_id', $projectId)
             ->where('id', $dinamikaId)
-            ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova'])
+            ->with(['grupaRadova', 'vrstaRadova', 'user', 'updatedBy', 'potvrdioUser'])
             ->firstOrFail();
 
         $logger = $this->changeLogger();
-        $entries = DinamikaStavkaChange::where('dinamika_izvodjenja_id', $stavka->id)
+        $relatedIds = array_values(array_unique(array_merge([$stavka->id], $stavka->copiedFromAncestorIds())));
+
+        $rows = DinamikaStavkaChange::whereIn('dinamika_izvodjenja_id', $relatedIds)
             ->with('user')
             ->orderByDesc('created_at')
             ->limit(200)
-            ->get()
-            ->map(function (DinamikaStavkaChange $row) use ($logger) {
+            ->get();
+
+        $legacyFallback = false;
+        if ($rows->isEmpty()) {
+            $legacyFallback = true;
+            $entries = collect($logger->buildLegacyFallbackEntries($stavka));
+        } else {
+            $entries = $rows->map(function (DinamikaStavkaChange $row) use ($logger, $stavka) {
+                $meta = $row->meta ?? [];
+                if ((int) $row->dinamika_izvodjenja_id !== (int) $stavka->id) {
+                    $meta['from_predecessor_id'] = (int) $row->dinamika_izvodjenja_id;
+                }
+
                 return [
                     'id' => $row->id,
                     'action' => $row->action,
@@ -1240,12 +1253,14 @@ class DinamikaIzvodjenjaController extends Controller
                     'verzija_br' => $row->verzija_br,
                     'changes' => $logger->formatChangesForDisplay($row->changes ?? []),
                     'snapshot' => $row->snapshot,
-                    'meta' => $row->meta,
+                    'meta' => $meta,
                 ];
             });
+        }
 
         return response()->json([
             'ok' => true,
+            'legacy_fallback' => $legacyFallback,
             'stavka' => [
                 'id' => $stavka->id,
                 'sifra' => $stavka->sifra,

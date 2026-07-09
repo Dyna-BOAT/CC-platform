@@ -784,7 +784,7 @@
 </div>
 
 <!-- Add Stavka Modal -->
-<div class="modal fade" id="addStavkaModal" tabindex="-1">
+<div class="modal fade" id="addStavkaModal" tabindex="-1" data-bs-focus="false">
     <div class="modal-dialog modal-lg">
         <form method="POST" action="{{ route('dinamika.store', $project->id) }}" enctype="multipart/form-data">
             @csrf
@@ -933,14 +933,49 @@
             });
         }
 
+        let dinamikaKategorijaCascadeLock = false;
+
         function applyKategorijaSelection(prefix, item) {
+            if (!item) return;
+
             const grupaEl = document.getElementById(prefix + 'grupa_radova_id');
-            if (grupaEl && item.grupa_radova_id) {
-                grupaEl.value = String(item.grupa_radova_id);
+            const vrstaEl = document.getElementById(prefix + 'vrsta_radova_id');
+            const pozicijaEl = document.getElementById(prefix + 'pozicija_radova_id');
+            const podpozicijaEl = document.getElementById(prefix + 'podpozicija_radova_id');
+            if (!grupaEl) return;
+
+            dinamikaKategorijaCascadeLock = true;
+            try {
+                if (item.grupa_radova_id) {
+                    grupaEl.value = String(item.grupa_radova_id);
+                }
+
+                populateVrste(prefix, item.vrsta_radova_id || null, false);
+                if (vrstaEl) {
+                    vrstaEl.disabled = !grupaEl.value;
+                    if (item.vrsta_radova_id) {
+                        vrstaEl.value = String(item.vrsta_radova_id);
+                    }
+                }
+
+                populatePozicije(prefix, item.pozicija_radova_id || null, false);
+                if (pozicijaEl) {
+                    pozicijaEl.disabled = !(vrstaEl && vrstaEl.value);
+                    if (item.pozicija_radova_id) {
+                        pozicijaEl.value = String(item.pozicija_radova_id);
+                    }
+                }
+
+                populatePodpozicije(prefix, item.podpozicija_radova_id || null);
+                if (podpozicijaEl) {
+                    podpozicijaEl.disabled = !(pozicijaEl && pozicijaEl.value);
+                    if (item.podpozicija_radova_id) {
+                        podpozicijaEl.value = String(item.podpozicija_radova_id);
+                    }
+                }
+            } finally {
+                dinamikaKategorijaCascadeLock = false;
             }
-            populateVrste(prefix, item.vrsta_radova_id || null, false);
-            populatePozicije(prefix, item.pozicija_radova_id || null, false);
-            populatePodpozicije(prefix, item.podpozicija_radova_id || null);
         }
 
         function initDinamikaKategorijaSearch(input) {
@@ -953,6 +988,26 @@
 
             let timer = null;
             const searchUrl = @json(route('ajax.search-kategorije'));
+
+            if (resultsEl.dataset.kategorijaResultsBound !== '1') {
+                resultsEl.dataset.kategorijaResultsBound = '1';
+                resultsEl.addEventListener('mousedown', function(e) {
+                    const li = e.target.closest('li[data-kategorija-payload]');
+                    if (!li) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const searchInput = document.getElementById(resultsEl.id.replace(/kategorija_results$/, 'kategorija_search'));
+                    const itemPrefix = searchInput ? (searchInput.dataset.prefix || '') : prefix;
+                    try {
+                        const item = JSON.parse(decodeURIComponent(li.dataset.kategorijaPayload));
+                        applyKategorijaSelection(itemPrefix, item);
+                        if (searchInput) searchInput.value = item.label || '';
+                        resultsEl.innerHTML = '';
+                    } catch (err) {
+                        console.error('Kategorija selection error', err);
+                    }
+                });
+            }
 
             input.addEventListener('input', function() {
                 const q = this.value.trim();
@@ -974,13 +1029,10 @@
                             data.forEach(function(item) {
                                 const li = document.createElement('li');
                                 li.className = 'list-group-item list-group-item-action';
+                                li.style.cursor = 'pointer';
+                                li.dataset.kategorijaPayload = encodeURIComponent(JSON.stringify(item));
                                 const typeLabel = item.type ? String(item.type).charAt(0).toUpperCase() + String(item.type).slice(1) : '';
                                 li.innerHTML = '<span class="badge bg-secondary me-2">' + typeLabel + '</span>' + (item.label || '');
-                                li.addEventListener('click', function() {
-                                    applyKategorijaSelection(prefix, item);
-                                    input.value = item.label || '';
-                                    resultsEl.innerHTML = '';
-                                });
                                 resultsEl.appendChild(li);
                             });
                         })
@@ -989,11 +1041,17 @@
                         });
                 }, 250);
             });
+        }
 
-            document.addEventListener('click', function(e) {
-                if (!e.target.closest('#' + prefix + 'kategorija_search') && !e.target.closest('#' + prefix + 'kategorija_results')) {
-                    resultsEl.innerHTML = '';
+        if (!window.__dinamikaKategorijaOutsideBound) {
+            window.__dinamikaKategorijaOutsideBound = true;
+            document.addEventListener('mousedown', function(e) {
+                if (e.target.closest('.dinamika-kategorija-search') || e.target.closest('.dinamika-kategorija-results')) {
+                    return;
                 }
+                document.querySelectorAll('.dinamika-kategorija-results').forEach(function(el) {
+                    el.innerHTML = '';
+                });
             });
         }
 
@@ -1015,18 +1073,21 @@
         const addGrupa = document.getElementById(addPrefix + 'grupa_radova_id');
         if (addGrupa) {
             addGrupa.addEventListener('change', function() {
+                if (dinamikaKategorijaCascadeLock) return;
                 populateVrste(addPrefix, null);
             });
         }
         const addVrsta = document.getElementById(addPrefix + 'vrsta_radova_id');
         if (addVrsta) {
             addVrsta.addEventListener('change', function() {
+                if (dinamikaKategorijaCascadeLock) return;
                 populatePozicije(addPrefix, null);
             });
         }
         const addPozicija = document.getElementById(addPrefix + 'pozicija_radova_id');
         if (addPozicija) {
             addPozicija.addEventListener('change', function() {
+                if (dinamikaKategorijaCascadeLock) return;
                 populatePodpozicije(addPrefix, null);
             });
         }
@@ -1465,30 +1526,46 @@
 
             const entries = Array.isArray(data.entries) ? data.entries : [];
             if (entries.length === 0) {
-                list.innerHTML = '<p class="text-muted mb-0">Nema zabeleženih izmena (stavka je kreirana pre uvođenja audit loga ili nije menjana).</p>';
+                list.innerHTML = '<p class="text-muted mb-0">Nema zabeleženih izmena.</p>';
                 return;
             }
 
-            list.innerHTML = entries.map(function(entry) {
+            const legacyBanner = data.legacy_fallback
+                ? '<div class="alert alert-info small py-2">Detaljna istorija polja (staro/novo) vodi se od uvođenja audit loga. Ispod su osnovni podaci iz zapisa stavke (ko je kreirao/izmenio i kada).</div>'
+                : '';
+
+            list.innerHTML = legacyBanner + entries.map(function(entry) {
+                const entryMeta = entry.meta || {};
+                const isSynthetic = !!entryMeta.synthetic;
                 const changes = Array.isArray(entry.changes) ? entry.changes : [];
-                const changesHtml = changes.length === 0
-                    ? '<div class="small text-muted">Bez detalja polja (npr. kopija verzije).</div>'
-                    : `<table class="table table-sm table-bordered mb-0 mt-2">
+                let changesHtml;
+                if (changes.length > 0) {
+                    changesHtml = `<table class="table table-sm table-bordered mb-0 mt-2">
                         <thead><tr><th>Polje</th><th>Staro</th><th>Novo</th></tr></thead>
                         <tbody>${changes.map(c => `<tr>
                             <td>${escapeHtml(c.label || c.field || '')}</td>
                             <td>${formatHistoryValue(c.old)}</td>
                             <td>${formatHistoryValue(c.new)}</td>
                         </tr>`).join('')}</tbody></table>`;
+                } else if (isSynthetic) {
+                    changesHtml = '<div class="small text-muted mt-1">Osnovni zapis — detalji izmena po poljima nisu bili praćeni u tom trenutku.</div>';
+                } else {
+                    changesHtml = '<div class="small text-muted">Bez detalja polja (npr. kopija verzije).</div>';
+                }
 
                 const snap = entry.snapshot || {};
                 const snapParts = [];
                 if (snap.label) snapParts.push('Label: ' + snap.label);
+                if (snap.status_aktivnosti) snapParts.push('Status: ' + snap.status_aktivnosti);
                 if (snap.pocetak_ir) snapParts.push('Plan početak: ' + snap.pocetak_ir);
                 if (snap.kraj_ir) snapParts.push('Plan kraj: ' + snap.kraj_ir);
                 if (snap.realni_pocetak) snapParts.push('Realni početak: ' + snap.realni_pocetak);
                 if (snap.realni_kraj) snapParts.push('Realni kraj: ' + snap.realni_kraj);
                 const snapDates = snapParts.join(' · ');
+
+                const predecessorNote = entryMeta.from_predecessor_id
+                    ? `<div class="small text-muted">Iz prethodne verzije stavke (#${escapeHtml(String(entryMeta.from_predecessor_id))})</div>`
+                    : '';
 
                 return `<div class="border rounded p-2 mb-2">
                     <div class="d-flex justify-content-between flex-wrap gap-1">
@@ -1496,7 +1573,8 @@
                         <span class="small text-muted">${escapeHtml(entry.at || '')}</span>
                     </div>
                     <div class="small mt-1"><strong>${escapeHtml(entry.user || 'Sistem')}</strong></div>
-                    ${snapDates ? `<div class="small text-muted mt-1">Snapshot: ${escapeHtml(snapDates)}</div>` : ''}
+                    ${predecessorNote}
+                    ${snapDates ? `<div class="small text-muted mt-1">Stanje: ${escapeHtml(snapDates)}</div>` : ''}
                     ${changesHtml}
                 </div>`;
             }).join('');

@@ -158,6 +158,26 @@ class DinamikaIzvodjenja extends Model
         return $this->hasMany(DinamikaStavkaChange::class, 'dinamika_izvodjenja_id')->orderByDesc('created_at');
     }
 
+    /**
+     * ID-jevi prethodnih stavki u lancu kopiranja verzija (copied_from_id).
+     *
+     * @return list<int>
+     */
+    public function copiedFromAncestorIds(): array
+    {
+        $ids = [];
+        $seen = [$this->id];
+        $copiedFromId = (int) ($this->copied_from_id ?? 0);
+
+        while ($copiedFromId > 0 && !in_array($copiedFromId, $seen, true)) {
+            $ids[] = $copiedFromId;
+            $seen[] = $copiedFromId;
+            $copiedFromId = (int) (static::query()->whereKey($copiedFromId)->value('copied_from_id') ?: 0);
+        }
+
+        return $ids;
+    }
+
     public function isDraft()
     {
         return $this->status_verzije === 'draft';
