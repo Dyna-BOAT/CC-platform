@@ -85,6 +85,12 @@ class TenderController extends Controller
         'Rukovodilac pravne sluzbe',
     ];
 
+    private const TENDER_SORT_FIELDS = ['rok_za_predaju', 'prioritet', 'status', 'name'];
+
+    private const TENDER_PRIORITET_ORDER_DESC = ['Visok', 'Srednji', 'Nizak'];
+
+    private const TENDER_STATUS_ORDER_DESC = ['Aktivan', 'Zamrznut', 'Dobijen', 'Odbijen', 'Odustali', 'Otkazan'];
+
     /** @return list<string> */
     private function rolesIncludingTechnicalDirector(array $roles): array
     {
@@ -346,11 +352,63 @@ class TenderController extends Controller
         if ($request->filled('statusFilter')) {
             $query->where('status', $request->statusFilter);
         }
-        $tenders = $query->orderBy('rok_za_predaju', 'desc')->with(['teamMembers', 'creator', 'tep0UpdatedBy'])->get();
+
+        $sortBy = $request->input('sortBy', 'rok_za_predaju');
+        $sortDir = $request->input('sortDir', 'desc');
+        $this->applyTenderListSorting($query, $sortBy, $sortDir);
+
+        $tenders = $query->with(['teamMembers', 'creator', 'tep0UpdatedBy'])->get();
         $config = Tender::where('name', 'CONFIG')->first();
         $statusFilter = $request->input('statusFilter', '');
 
-        return view('tenders.index', compact('tenders', 'config', 'statusFilter'));
+        return view('tenders.index', compact('tenders', 'config', 'statusFilter', 'sortBy', 'sortDir'));
+    }
+
+    private function applyTenderListSorting($query, string $sortBy, string $sortDir): void
+    {
+        if (! in_array($sortBy, self::TENDER_SORT_FIELDS, true)) {
+            $sortBy = 'rok_za_predaju';
+        }
+
+        $sortDir = strtolower($sortDir) === 'asc' ? 'asc' : 'desc';
+
+        if ($sortBy === 'prioritet') {
+            $order = $sortDir === 'desc'
+                ? self::TENDER_PRIORITET_ORDER_DESC
+                : array_reverse(self::TENDER_PRIORITET_ORDER_DESC);
+            $query->orderByRaw($this->tenderFieldOrderSql('prioritet_tendera', $order));
+            $query->orderByDesc('rok_za_predaju');
+
+            return;
+        }
+
+        if ($sortBy === 'status') {
+            $order = $sortDir === 'desc'
+                ? self::TENDER_STATUS_ORDER_DESC
+                : array_reverse(self::TENDER_STATUS_ORDER_DESC);
+            $query->orderByRaw($this->tenderFieldOrderSql('status', $order));
+            $query->orderByRaw($this->tenderFieldOrderSql('prioritet_tendera', self::TENDER_PRIORITET_ORDER_DESC));
+            $query->orderByDesc('rok_za_predaju');
+
+            return;
+        }
+
+        $query->orderBy($sortBy, $sortDir);
+        $query->orderBy('name', 'asc');
+    }
+
+    private function tenderFieldOrderSql(string $column, array $values): string
+    {
+        $allowedColumns = ['prioritet_tendera', 'status'];
+        if (! in_array($column, $allowedColumns, true)) {
+            throw new \InvalidArgumentException('Nepoznata kolona za sortiranje tendera.');
+        }
+
+        $escaped = collect($values)
+            ->map(fn ($value) => "'" . str_replace("'", "''", (string) $value) . "'")
+            ->implode(', ');
+
+        return "CASE WHEN {$column} IS NULL OR {$column} = '' THEN 1 ELSE 0 END, FIELD({$column}, {$escaped})";
     }
 
     public function uploadTenderskaPonuda($tenderId)

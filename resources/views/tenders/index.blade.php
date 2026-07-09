@@ -181,15 +181,30 @@
             @endif
         </div>
         <div class="col-auto ms-auto">
-            <form method="GET" action="{{ route('tenders.index') }}" class="d-flex align-items-center gap-2 mb-0">
+            <form method="GET" action="{{ route('tenders.index') }}" class="d-flex flex-wrap align-items-center justify-content-end gap-2 mb-0">
                 <label for="statusFilter" class="form-label mb-0">Status:</label>
-                <select name="statusFilter" id="statusFilter" class="form-select" style="width: 150px; padding:2px; font-size:small">
+                <select name="statusFilter" id="statusFilter" class="form-select form-select-sm" style="width: 150px;">
                     <option value="">-- Svi tenderi --</option>
                     @foreach(['Aktivan','Odustali','Dobijen','Odbijen','Otkazan','Zamrznut'] as $status)
-                    <option value="{{ $status }}" {{ $statusFilter == $status ? 'selected' : '' }}>{{ $status }}</option>
+                    <option value="{{ $status }}" {{ ($statusFilter ?? '') == $status ? 'selected' : '' }}>{{ $status }}</option>
                     @endforeach
                 </select>
-                <button type="submit" class="btn btn-warning btn-outline-dark btn-sm"><small>Filtriraj</small></button>
+                <label for="sortBy" class="form-label mb-0">Sortiraj:</label>
+                <select name="sortBy" id="sortBy" class="form-select form-select-sm" style="width: 150px;">
+                    @php
+                        $sortBy = $sortBy ?? 'rok_za_predaju';
+                        $sortDir = $sortDir ?? 'desc';
+                    @endphp
+                    <option value="rok_za_predaju" {{ $sortBy === 'rok_za_predaju' ? 'selected' : '' }}>Rok za predaju</option>
+                    <option value="prioritet" {{ $sortBy === 'prioritet' ? 'selected' : '' }}>Prioritet</option>
+                    <option value="status" {{ $sortBy === 'status' ? 'selected' : '' }}>Status</option>
+                    <option value="name" {{ $sortBy === 'name' ? 'selected' : '' }}>Naziv</option>
+                </select>
+                <select name="sortDir" id="sortDir" class="form-select form-select-sm" style="width: 130px;">
+                    <option value="desc" {{ $sortDir === 'desc' ? 'selected' : '' }}>Opadajuće</option>
+                    <option value="asc" {{ $sortDir === 'asc' ? 'selected' : '' }}>Rastuće</option>
+                </select>
+                <button type="submit" class="btn btn-warning btn-outline-dark btn-sm"><small>Primeni</small></button>
             </form>
         </div>
     </div>
@@ -199,7 +214,45 @@
         <div class="accordion-item mb-3">
             <h2 class="accordion-header" id="heading{{ $tender->id }}">
                 <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapse{{ $tender->id }}" aria-expanded="false">
-                    {{ $tender->name }}
+                    <span class="d-flex flex-wrap align-items-center gap-2 w-100 me-2">
+                        <span>{{ $tender->name }}</span>
+                        @php
+                            $prioritet = trim((string) ($tender->prioritet_tendera ?? ''));
+                            $prioritetLower = mb_strtolower($prioritet);
+                            $prioritetClass = 'bg-secondary';
+                            if ($prioritetLower === 'visok') {
+                                $prioritetClass = 'bg-danger';
+                            } elseif ($prioritetLower === 'srednji') {
+                                $prioritetClass = 'bg-warning text-dark';
+                            } elseif ($prioritetLower === 'nizak') {
+                                $prioritetClass = 'bg-success';
+                            }
+                            $statusValue = trim((string) ($tender->status ?? ''));
+                            $statusClass = 'bg-secondary';
+                            if ($statusValue === 'Aktivan') {
+                                $statusClass = 'bg-primary';
+                            } elseif ($statusValue === 'Zamrznut') {
+                                $statusClass = 'bg-dark';
+                            } elseif ($statusValue === 'Dobijen') {
+                                $statusClass = 'bg-success';
+                            } elseif ($statusValue === 'Odbijen') {
+                                $statusClass = 'bg-danger';
+                            } elseif ($statusValue === 'Otkazan') {
+                                $statusClass = 'bg-warning text-dark';
+                            } elseif ($statusValue === 'Odustali') {
+                                $statusClass = 'bg-secondary';
+                            }
+                        @endphp
+                        @if($prioritet !== '')
+                            <span class="badge {{ $prioritetClass }}">{{ $prioritet }}</span>
+                        @endif
+                        @if($statusValue !== '')
+                            <span class="badge {{ $statusClass }}">{{ $statusValue }}</span>
+                        @endif
+                        @if($tender->rok_za_predaju)
+                            <span class="badge bg-light text-dark border">{{ $tender->rok_za_predaju->format('d.m.Y') }}</span>
+                        @endif
+                    </span>
                 </button>
             </h2>
             <div id="collapse{{ $tender->id }}" class="accordion-collapse collapse" aria-labelledby="heading{{ $tender->id }}" data-bs-parent="#accordionTender">
