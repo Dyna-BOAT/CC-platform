@@ -42,6 +42,7 @@ class DinamikaIzvodjenjaExport implements FromCollection, WithHeadings, WithMapp
     {
         return [
             'sifra_ugovaranja',
+            'wbs_kod',
             'sifra',
             'pozicija_predmera',
             'opis_aktivnosti',
@@ -66,6 +67,8 @@ class DinamikaIzvodjenjaExport implements FromCollection, WithHeadings, WithMapp
         return [
             // sifra_ugovaranja
             $dinamika->sifra_ugovaranja,
+            // wbs_kod
+            $dinamika->wbs_kod ?? '',
             // sifra
             $dinamika->sifra ?? '',
             // pozicija_predmera (POZ. iz predmera)

@@ -158,6 +158,19 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow, WithCustomCsv
             if ($sifra_ugovaranja === '') $sifra_ugovaranja = null;
         }
 
+        $wbsKod = $getCell($row, ['wbs_kod', 'wbs kod', 'wbs', 'wbs code']);
+        if (is_string($wbsKod)) {
+            $wbsKod = trim($wbsKod);
+            if ($wbsKod === '') {
+                $wbsKod = null;
+            }
+        } elseif ($wbsKod !== null) {
+            $wbsKod = trim((string) $wbsKod);
+            if ($wbsKod === '') {
+                $wbsKod = null;
+            }
+        }
+
         // We'll create/update PlanUgovaranja later after we compute categories/dates/price
         $createdPlan = null;
 
@@ -432,6 +445,7 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow, WithCustomCsv
                     // Compare key fields to decide "is_changed"
                     $same =
                         (string)($prev->sifra_ugovaranja ?? '') === (string)($sifra_ugovaranja ?? '') &&
+                        (string)($prev->wbs_kod ?? '') === (string)($wbsKod ?? '') &&
                         (string)($prev->grupa_radova_id ?? '') === (string)($grupa_id ?? '') &&
                         (string)($prev->vrsta_radova_id ?? '') === (string)($vrsta_id ?? '') &&
                         (string)($prev->pozicija_radova_id ?? '') === (string)($pozicija_id ?? '') &&
@@ -497,6 +511,7 @@ class DinamikaIzvodjenjaImport implements ToModel, WithHeadingRow, WithCustomCsv
             'plan_ugovaranja_id' => $planUgovaranjaId,
             'sifra' => $sifraNormalized ?? ($row['sifra'] ?? null),
             'sifra_ugovaranja' => $sifra_ugovaranja,
+            ...(Schema::hasColumn('dinamika_izvodjenjas', 'wbs_kod') ? ['wbs_kod' => $wbsKod] : []),
             ...(Schema::hasColumn('dinamika_izvodjenjas', 'pozicija_predmera')
                 ? ['pozicija_predmera' => $pozicijaPredmera]
                 : []),

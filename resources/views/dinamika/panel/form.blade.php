@@ -13,6 +13,15 @@
     </div>
 
     <div class="col-md-6">
+        <label for="{{ $stavka_id }}wbs_kod" class="form-label">WBS kod</label>
+        <input type="text"
+               class="form-control"
+               id="{{ $stavka_id }}wbs_kod"
+               name="wbs_kod"
+               placeholder="npr. 1.2.3">
+    </div>
+
+    <div class="col-md-6">
         <label for="{{ $stavka_id }}status_aktivnosti" class="form-label">Status aktivnosti</label>
         <select class="form-select" id="{{ $stavka_id }}status_aktivnosti" name="status_aktivnosti">
             <option value="">Izaberi...</option>

@@ -242,6 +242,7 @@ class DinamikaIzvodjenjaController extends Controller
                 $like = '%'.addcslashes($filterPretraga, '%_\\').'%';
                 $dinamikaQuery->where(function ($q) use ($like) {
                     $q->where('opis_radova', 'like', $like)
+                        ->orWhere('wbs_kod', 'like', $like)
                         ->orWhereHas('grupaRadova', function ($gq) use ($like) {
                             $gq->where('sifra', 'like', $like)->orWhere('naziv', 'like', $like);
                         })
@@ -345,6 +346,7 @@ class DinamikaIzvodjenjaController extends Controller
 
         $request->validate([
             'sifra_ugovaranja' => 'nullable|string|max:255',
+            'wbs_kod' => 'nullable|string|max:100',
             'grupa_radova_id' => 'required|exists:grupa_radovas,id',
             'vrsta_radova_id' => 'nullable|exists:vrsta_radovas,id',
             'pozicija_radova_id' => 'nullable|exists:pozicija_radovas,id',
@@ -395,6 +397,7 @@ class DinamikaIzvodjenjaController extends Controller
 
         $dinamika->update([
             'sifra_ugovaranja' => $request->sifra_ugovaranja,
+            'wbs_kod' => $request->wbs_kod,
             'plan_ugovaranja_id' => $planUgovaranjaId,
             'grupa_radova_id' => $request->grupa_radova_id,
             'vrsta_radova_id' => $request->vrsta_radova_id,
@@ -458,6 +461,7 @@ class DinamikaIzvodjenjaController extends Controller
 
         $request->validate([
             'sifra_ugovaranja' => 'nullable|string|max:255',
+            'wbs_kod' => 'nullable|string|max:100',
             'grupa_radova_id' => 'required|exists:grupa_radovas,id',
             'vrsta_radova_id' => 'nullable|exists:vrsta_radovas,id',
             'pozicija_radova_id' => 'nullable|exists:pozicija_radovas,id',
@@ -496,6 +500,7 @@ class DinamikaIzvodjenjaController extends Controller
             'user_id' => auth()->id(),
             'updated_by' => auth()->id(),
             'sifra_ugovaranja' => $request->sifra_ugovaranja,
+            'wbs_kod' => $request->wbs_kod,
             'plan_ugovaranja_id' => $planUgovaranjaId,
             'grupa_radova_id' => $request->grupa_radova_id,
             'vrsta_radova_id' => $request->vrsta_radova_id,
@@ -599,6 +604,7 @@ class DinamikaIzvodjenjaController extends Controller
 
         $fields = [
             'sifra_ugovaranja' => 'Šifra ugovaranja',
+            'wbs_kod' => 'WBS kod',
             'grupa' => 'Grupa radova',
             'vrsta' => 'Vrsta radova',
             'pozicija' => 'Pozicija radova',
@@ -625,6 +631,7 @@ class DinamikaIzvodjenjaController extends Controller
                 'id' => $x->id,
                 'verzija_br' => $x->verzija_br,
                 'sifra_ugovaranja' => $x->sifra_ugovaranja,
+                'wbs_kod' => $x->wbs_kod,
                 'grupa' => $x->grupaRadova ? ($x->grupaRadova->sifra . ' - ' . $x->grupaRadova->naziv) : null,
                 'vrsta' => $x->vrstaRadova ? ($x->vrstaRadova->sifra . ' - ' . $x->vrstaRadova->naziv) : null,
                 'pozicija' => $x->pozicijaRadova ? ($x->pozicijaRadova->sifra . ' - ' . $x->pozicijaRadova->naziv) : null,
@@ -711,6 +718,7 @@ class DinamikaIzvodjenjaController extends Controller
                 'user_id' => $userId,
                 'updated_by' => $userId,
                 'sifra_ugovaranja' => $stavka->sifra_ugovaranja,
+                'wbs_kod' => $stavka->wbs_kod,
                 'plan_ugovaranja_id' => $stavka->plan_ugovaranja_id,
                 'grupa_radova_id' => $stavka->grupa_radova_id,
                 'vrsta_radova_id' => $stavka->vrsta_radova_id,

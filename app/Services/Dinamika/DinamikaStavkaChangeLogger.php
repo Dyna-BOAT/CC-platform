@@ -16,6 +16,7 @@ class DinamikaStavkaChangeLogger
     /** Polja koja pratimo za istoriju i prediktivnu analitiku. */
     public const TRACKED_ATTRIBUTES = [
         'sifra_ugovaranja',
+        'wbs_kod',
         'sifra',
         'grupa_radova_id',
         'vrsta_radova_id',
@@ -45,6 +46,7 @@ class DinamikaStavkaChangeLogger
 
     public const FIELD_LABELS = [
         'sifra_ugovaranja' => 'Šifra ugovaranja',
+        'wbs_kod' => 'WBS kod',
         'sifra' => 'Šifra',
         'grupa_radova_id' => 'Grupa radova',
         'vrsta_radova_id' => 'Vrsta radova',

@@ -227,7 +227,7 @@
                         name="pretraga"
                         id="filter_pretraga"
                         value="{{ $filterPretraga ?? '' }}"
-                        placeholder="Tekst iz opisa radova ili iz kategorija (šifra / naziv grupe, vrste, pozicije, podpozicije)…"
+                        placeholder="Tekst iz opisa, WBS koda ili kategorija (šifra / naziv grupe, vrste, pozicije, podpozicije)…"
                         autocomplete="off">
                 </div>
 
@@ -289,6 +289,7 @@
                                 <input type="checkbox" class="form-check-input m-0" id="js-mail-pick-din-all" aria-label="Označi sve stavke za mail">
                             </th>
                             <th>Kategorije</th>
+                            <th>WBS kod</th>
                             <th>Ugovoreni izvođač</th>
                             <th>Opis radova</th>
                             <th>Napomena</th>
@@ -321,6 +322,9 @@
                                     ]));
                                 @endphp
                                 {!! $kategorije ? e($kategorije) : '<span class="text-muted">-</span>' !!}
+                            </td>
+                            <td class="small text-nowrap">
+                                {{ $stavka->wbs_kod ?: '—' }}
                             </td>
                             <td class="small">
                                 <div class="mb-1">@include('dinamika.panel.partials.dopunska-ponuda-badge', ['stavka' => $stavka, 'compact' => true])</div>
@@ -559,6 +563,15 @@
                                             class="form-control form-control-sm"
                                             id="{{ $stavka_id }}sifra_ugovaranja"
                                             name="sifra_ugovaranja">
+                                    </div>
+
+                                    <div class="col-12 col-md-6">
+                                        <label for="{{ $stavka_id }}wbs_kod" class="form-label small mb-1">WBS kod</label>
+                                        <input type="text"
+                                            class="form-control form-control-sm"
+                                            id="{{ $stavka_id }}wbs_kod"
+                                            name="wbs_kod"
+                                            placeholder="npr. 1.2.3">
                                     </div>
 
                                     <div class="col-12 col-md-6">
@@ -1315,6 +1328,7 @@
 
             // Set simple fields
             const sifraEl = findField('sifra_ugovaranja'); if (sifraEl) sifraEl.value = data?.sifra_ugovaranja ?? '';
+            const wbsEl = findField('wbs_kod'); if (wbsEl) wbsEl.value = data?.wbs_kod ?? '';
             const statusEl = findField('status_aktivnosti');
             if (statusEl) {
                 const desired = data?.status_aktivnosti ?? '';
