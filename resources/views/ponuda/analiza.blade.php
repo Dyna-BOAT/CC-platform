@@ -154,6 +154,41 @@
                                         || $ponuda->vrstaRadova->isNotEmpty()
                                         || ($ponuda->pozicijaRadova && $ponuda->pozicijaRadova->isNotEmpty())
                                         || $ponuda->materijali->isNotEmpty();
+                                    $buttonGrupe = ($ponuda->grupeRadova?->count()
+                                        ? $ponuda->grupeRadova
+                                        : ($ponuda->grupaRadova ? collect([$ponuda->grupaRadova]) : collect([])))
+                                        ->map(function ($g) {
+                                            return ['id' => $g->id, 'sifra' => $g->sifra, 'naziv' => $g->naziv];
+                                        })
+                                        ->values();
+                                    $buttonVrste = $ponuda->vrstaRadova
+                                        ->map(function ($v) {
+                                            return [
+                                                'id' => $v->id,
+                                                'sifra' => $v->sifra,
+                                                'naziv' => $v->naziv,
+                                                'grupa_radova_id' => $v->grupa_radova_id,
+                                            ];
+                                        })
+                                        ->values();
+                                    $buttonPozicije = ($ponuda->pozicijaRadova ?? collect([]))
+                                        ->map(function ($p) {
+                                            return [
+                                                'id' => $p->id,
+                                                'sifra' => $p->sifra,
+                                                'naziv' => $p->naziv,
+                                                'vrsta_radova_id' => $p->vrsta_radova_id,
+                                            ];
+                                        })
+                                        ->values();
+                                    $buttonMaterijali = $ponuda->materijali
+                                        ->map(function ($m) {
+                                            return [
+                                                'naziv' => $m->naziv,
+                                                'plan_nabavka_id' => $m->plan_nabavka_id,
+                                            ];
+                                        })
+                                        ->values();
                                 @endphp
                                 @if($hasKat)
                                 <div class="small mb-1">
@@ -177,10 +212,10 @@
                                     data-tip-angazovanja="{{ $trenutniTipKat }}"
                                     data-project-id="{{ $ponuda->project_id ?? ($tender->project?->id ?? '') }}"
                                     data-grupa-id="{{ $ponuda->grupa_radova_id ?? '' }}"
-                                    data-grupe='@json(($ponuda->grupeRadova?->count() ? $ponuda->grupeRadova : ($ponuda->grupaRadova ? collect([$ponuda->grupaRadova]) : collect([])))->map(fn($g) => ["id"=>$g->id, "sifra"=>$g->sifra, "naziv"=>$g->naziv])->values())'
-                                    data-vrste='@json($ponuda->vrstaRadova->map(fn($v) => ["id"=>$v->id, "sifra"=>$v->sifra, "naziv"=>$v->naziv, "grupa_radova_id"=>$v->grupa_radova_id])->values())'
-                                    data-pozicije='@json(($ponuda->pozicijaRadova ?? collect([]))->map(fn($p) => ["id"=>$p->id, "sifra"=>$p->sifra, "naziv"=>$p->naziv, "vrsta_radova_id"=>$p->vrsta_radova_id])->values())'
-                                    data-materijali='@json($ponuda->materijali->map(fn($m) => ["naziv"=>$m->naziv, "plan_nabavka_id"=>$m->plan_nabavka_id])->values())'
+                                    data-grupe='@json($buttonGrupe)'
+                                    data-vrste='@json($buttonVrste)'
+                                    data-pozicije='@json($buttonPozicije)'
+                                    data-materijali='@json($buttonMaterijali)'
                                     data-vrsta-ids="{{ $ponuda->vrstaRadova->pluck('id')->implode(',') }}"
                                     data-pozicija-ids="{{ $ponuda->pozicijaRadova ? $ponuda->pozicijaRadova->pluck('id')->implode(',') : '' }}">
                                     ✎
