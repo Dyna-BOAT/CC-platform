@@ -312,19 +312,21 @@
                             </th>
                             <th>Kategorije</th>
                             @if(!empty($hasWbsKodColumn))
-                            <th style="min-width: 8.5rem;">
-                                <div class="d-flex align-items-center justify-content-between gap-1">
-                                    <span>WBS kod</span>
-                                    <div class="btn-group btn-group-sm" role="group" aria-label="Sortiranje po WBS kodu">
+                            <th style="min-width: 9.5rem;">
+                                <div class="d-flex align-items-center justify-content-between gap-2">
+                                    <span class="text-nowrap">WBS kod</span>
+                                    <div class="btn-group btn-group-sm flex-shrink-0" role="group" aria-label="Sortiranje po WBS kodu">
                                         <a href="{{ route('dinamika.manage', array_merge(['project' => $project->id], $wbsSortBaseQuery, ['sort_wbs' => 'asc'])) }}"
-                                           class="btn btn-outline-secondary py-0 px-1 {{ ($sortWbs ?? '') === 'asc' ? 'active' : '' }}"
-                                           title="Sortiraj WBS rastuće (A→Z, 1→9)">
-                                            <i class="bi bi-sort-alpha-up"></i>
+                                           class="btn btn-outline-dark px-2 py-1 lh-1 {{ ($sortWbs ?? '') === 'asc' ? 'active' : '' }}"
+                                           title="Sortiraj WBS rastuće (A→Z, 1→9)"
+                                           aria-label="Sortiraj WBS rastuće">
+                                            <span class="fw-bold" style="font-size: 1rem; line-height: 1;">↑</span>
                                         </a>
                                         <a href="{{ route('dinamika.manage', array_merge(['project' => $project->id], $wbsSortBaseQuery, ['sort_wbs' => 'desc'])) }}"
-                                           class="btn btn-outline-secondary py-0 px-1 {{ ($sortWbs ?? '') === 'desc' ? 'active' : '' }}"
-                                           title="Sortiraj WBS opadajuće (Z→A, 9→1)">
-                                            <i class="bi bi-sort-alpha-down"></i>
+                                           class="btn btn-outline-dark px-2 py-1 lh-1 {{ ($sortWbs ?? '') === 'desc' ? 'active' : '' }}"
+                                           title="Sortiraj WBS opadajuće (Z→A, 9→1)"
+                                           aria-label="Sortiraj WBS opadajuće">
+                                            <span class="fw-bold" style="font-size: 1rem; line-height: 1;">↓</span>
                                         </a>
                                     </div>
                                 </div>
