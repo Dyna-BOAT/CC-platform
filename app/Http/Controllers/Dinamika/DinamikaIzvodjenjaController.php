@@ -16,6 +16,7 @@ use App\Models\Kategorije\VrstaRadova;
 use App\Models\Project;
 use App\Models\Tender;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Maatwebsite\Excel\Facades\Excel;
 
@@ -24,6 +25,16 @@ class DinamikaIzvodjenjaController extends Controller
     private function changeLogger(): DinamikaStavkaChangeLogger
     {
         return app(DinamikaStavkaChangeLogger::class);
+    }
+
+    private function hasWbsKodColumn(): bool
+    {
+        static $hasColumn = null;
+        if ($hasColumn === null) {
+            $hasColumn = Schema::hasColumn('dinamika_izvodjenjas', 'wbs_kod');
+        }
+
+        return $hasColumn;
     }
 
     /**
@@ -167,9 +178,10 @@ class DinamikaIzvodjenjaController extends Controller
         $filterPlanDo = $request->query('plan_do'); // YYYY-MM-DD
         $filterPretraga = trim((string) $request->query('pretraga', ''));
         $sortWbs = strtolower((string) $request->query('sort_wbs', ''));
-        if (!in_array($sortWbs, ['asc', 'desc'], true)) {
+        if (!in_array($sortWbs, ['asc', 'desc'], true) || !$this->hasWbsKodColumn()) {
             $sortWbs = '';
         }
+        $hasWbsKodColumn = $this->hasWbsKodColumn();
 
         // If user requested to create the first version via ?verzija=1&create=true
         if ($verzija === 1 && $request->query('create') == 'true') {
@@ -245,10 +257,12 @@ class DinamikaIzvodjenjaController extends Controller
 
             if ($filterPretraga !== '') {
                 $like = '%'.addcslashes($filterPretraga, '%_\\').'%';
-                $dinamikaQuery->where(function ($q) use ($like) {
-                    $q->where('opis_radova', 'like', $like)
-                        ->orWhere('wbs_kod', 'like', $like)
-                        ->orWhereHas('grupaRadova', function ($gq) use ($like) {
+                $dinamikaQuery->where(function ($q) use ($like, $hasWbsKodColumn) {
+                    $q->where('opis_radova', 'like', $like);
+                    if ($hasWbsKodColumn) {
+                        $q->orWhere('wbs_kod', 'like', $like);
+                    }
+                    $q->orWhereHas('grupaRadova', function ($gq) use ($like) {
                             $gq->where('sifra', 'like', $like)->orWhere('naziv', 'like', $like);
                         })
                         ->orWhereHas('vrstaRadova', function ($vq) use ($like) {
@@ -263,7 +277,7 @@ class DinamikaIzvodjenjaController extends Controller
                 });
             }
 
-            if ($sortWbs !== '') {
+            if ($sortWbs !== '' && $hasWbsKodColumn) {
                 $dinamikaQuery
                     ->orderByRaw("CASE WHEN wbs_kod IS NULL OR TRIM(wbs_kod) = '' THEN 1 ELSE 0 END")
                     ->orderBy('wbs_kod', $sortWbs);
@@ -287,7 +301,7 @@ class DinamikaIzvodjenjaController extends Controller
         return view('dinamika.panel.manage', compact(
             'project', 'versions', 'verzija', 'latestVersion', 'versionInfo', 'dinamikaStavke', 'canEdit', 'isDraft',
             'grupe', 'vrste', 'pozicije', 'podpozicije', 'planFiles', 'canSetPin',
-            'filterGrupa', 'filterVrsta', 'filterPlanOd', 'filterPlanDo', 'filterPretraga', 'highlightDinamikaId', 'sortWbs'
+            'filterGrupa', 'filterVrsta', 'filterPlanOd', 'filterPlanDo', 'filterPretraga', 'highlightDinamikaId', 'sortWbs', 'hasWbsKodColumn'
         ));
     }
 
@@ -355,9 +369,8 @@ class DinamikaIzvodjenjaController extends Controller
             $request->merge(['kolicina' => $k]);
         }
 
-        $request->validate([
+        $request->validate(array_merge([
             'sifra_ugovaranja' => 'nullable|string|max:255',
-            'wbs_kod' => 'nullable|string|max:100',
             'grupa_radova_id' => 'required|exists:grupa_radovas,id',
             'vrsta_radova_id' => 'nullable|exists:vrsta_radovas,id',
             'pozicija_radova_id' => 'nullable|exists:pozicija_radovas,id',
@@ -380,7 +393,7 @@ class DinamikaIzvodjenjaController extends Controller
             'jedinica_mere' => 'nullable|string|max:50',
             'kolicina' => 'nullable|numeric',
             'dopunska_ponuda' => 'nullable|boolean',
-        ]);
+        ], $this->hasWbsKodColumn() ? ['wbs_kod' => 'nullable|string|max:100'] : []));
 
         // NOVO PRAVILO: dinamika se ne uparuje automatski na PlanUgovaranja.
         // Uparivanje se radi ručno kroz "Plan podugovaranja po fazama".
@@ -406,9 +419,8 @@ class DinamikaIzvodjenjaController extends Controller
 
         $beforeAttributes = $this->changeLogger()->captureAttributes($dinamika);
 
-        $dinamika->update([
+        $dinamika->update(array_merge([
             'sifra_ugovaranja' => $request->sifra_ugovaranja,
-            'wbs_kod' => $request->wbs_kod,
             'plan_ugovaranja_id' => $planUgovaranjaId,
             'grupa_radova_id' => $request->grupa_radova_id,
             'vrsta_radova_id' => $request->vrsta_radova_id,
@@ -434,7 +446,7 @@ class DinamikaIzvodjenjaController extends Controller
             'updated_by' => auth()->id(),
             'odobrena_lista_ponuda_id' => $odobrenaListaPonudaId,
             'is_changed' => true,
-        ]);
+        ], $this->hasWbsKodColumn() ? ['wbs_kod' => $request->wbs_kod] : []));
 
         $dinamika->refresh();
         $this->changeLogger()->logUpdated($dinamika, $beforeAttributes, auth()->id());
@@ -470,9 +482,8 @@ class DinamikaIzvodjenjaController extends Controller
             $request->merge(['planirana_vrednost_radova' => $v]);
         }
 
-        $request->validate([
+        $request->validate(array_merge([
             'sifra_ugovaranja' => 'nullable|string|max:255',
-            'wbs_kod' => 'nullable|string|max:100',
             'grupa_radova_id' => 'required|exists:grupa_radovas,id',
             'vrsta_radova_id' => 'nullable|exists:vrsta_radovas,id',
             'pozicija_radova_id' => 'nullable|exists:pozicija_radovas,id',
@@ -494,7 +505,7 @@ class DinamikaIzvodjenjaController extends Controller
             'kolicina' => 'nullable|numeric',
             'dopunska_ponuda' => 'nullable|boolean',
             'verzija_br' => 'required|integer|min:1'
-        ]);
+        ], $this->hasWbsKodColumn() ? ['wbs_kod' => 'nullable|string|max:100'] : []));
 
         // NOVO PRAVILO: dinamika se ne uparuje automatski na PlanUgovaranja.
         $planUgovaranjaId = null;
@@ -506,12 +517,11 @@ class DinamikaIzvodjenjaController extends Controller
             $lokacijaSlika = Storage::disk('public')->url($path);
         }
 
-        $din = DinamikaIzvodjenja::create([
+        $din = DinamikaIzvodjenja::create(array_merge([
             'project_id' => $projectId,
             'user_id' => auth()->id(),
             'updated_by' => auth()->id(),
             'sifra_ugovaranja' => $request->sifra_ugovaranja,
-            'wbs_kod' => $request->wbs_kod,
             'plan_ugovaranja_id' => $planUgovaranjaId,
             'grupa_radova_id' => $request->grupa_radova_id,
             'vrsta_radova_id' => $request->vrsta_radova_id,
@@ -537,7 +547,7 @@ class DinamikaIzvodjenjaController extends Controller
             'tip_verzije' => 'manual',
             'odobrena_lista_ponuda_id' => $odobrenaListaPonudaId,
             'is_changed' => true,
-        ]);
+        ], $this->hasWbsKodColumn() ? ['wbs_kod' => $request->wbs_kod] : []));
 
         $this->changeLogger()->logCreated($din, 'created', auth()->id());
 
@@ -723,13 +733,12 @@ class DinamikaIzvodjenjaController extends Controller
         $userId = auth()->id();
         $rows = [];
         foreach ($stavke as $stavka) {
-            $rows[] = [
+            $rows[] = array_merge([
                 'project_id' => $stavka->project_id,
                 'tender_id' => $stavka->tender_id ?: null,
                 'user_id' => $userId,
                 'updated_by' => $userId,
                 'sifra_ugovaranja' => $stavka->sifra_ugovaranja,
-                'wbs_kod' => $stavka->wbs_kod,
                 'plan_ugovaranja_id' => $stavka->plan_ugovaranja_id,
                 'grupa_radova_id' => $stavka->grupa_radova_id,
                 'vrsta_radova_id' => $stavka->vrsta_radova_id,
@@ -756,7 +765,7 @@ class DinamikaIzvodjenjaController extends Controller
                 'is_changed' => false,
                 'created_at' => $now,
                 'updated_at' => $now,
-            ];
+            ], $this->hasWbsKodColumn() ? ['wbs_kod' => $stavka->wbs_kod] : []);
         }
         // Bulk insert for speed (avoid 1 insert per row)
         foreach (array_chunk($rows, 500) as $chunk) {

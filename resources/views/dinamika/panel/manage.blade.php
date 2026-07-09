@@ -60,6 +60,15 @@
     </div>
     @endif
 
+    @if(empty($hasWbsKodColumn))
+    <div class="alert alert-warning">
+        <i class="bi bi-exclamation-triangle"></i>
+        Kolona <strong>WBS kod</strong> još nije u bazi. Pokrenite migraciju:
+        <code>php artisan migrate</code>
+        (fajl <code>2026_07_09_000001_add_wbs_kod_to_dinamika_izvodjenjas.php</code>).
+    </div>
+    @endif
+
     @if(!$canEdit)
     <div class="alert alert-warning">
         <i class="bi bi-eye"></i> <strong>Režim pregleda:</strong> Imate dozvolu samo za pregled dinamike. Izmene mogu vršiti Admin, Koordinator projekta, Plan i analiza, Rukovodilac radova na gradilištu AG ili Menadžer gradilišne dokumentacije.
@@ -302,6 +311,7 @@
                                 <input type="checkbox" class="form-check-input m-0" id="js-mail-pick-din-all" aria-label="Označi sve stavke za mail">
                             </th>
                             <th>Kategorije</th>
+                            @if(!empty($hasWbsKodColumn))
                             <th style="min-width: 8.5rem;">
                                 <div class="d-flex align-items-center justify-content-between gap-1">
                                     <span>WBS kod</span>
@@ -319,6 +329,7 @@
                                     </div>
                                 </div>
                             </th>
+                            @endif
                             <th>Ugovoreni izvođač</th>
                             <th>Opis radova</th>
                             <th>Napomena</th>
@@ -352,9 +363,11 @@
                                 @endphp
                                 {!! $kategorije ? e($kategorije) : '<span class="text-muted">-</span>' !!}
                             </td>
+                            @if(!empty($hasWbsKodColumn))
                             <td class="small text-nowrap">
                                 {{ $stavka->wbs_kod ?: '—' }}
                             </td>
+                            @endif
                             <td class="small">
                                 <div class="mb-1">@include('dinamika.panel.partials.dopunska-ponuda-badge', ['stavka' => $stavka, 'compact' => true])</div>
                                 @php
@@ -594,6 +607,7 @@
                                             name="sifra_ugovaranja">
                                     </div>
 
+                                    @if(!empty($hasWbsKodColumn))
                                     <div class="col-12 col-md-6">
                                         <label for="{{ $stavka_id }}wbs_kod" class="form-label small mb-1">WBS kod</label>
                                         <input type="text"
@@ -602,6 +616,7 @@
                                             name="wbs_kod"
                                             placeholder="npr. 1.2.3">
                                     </div>
+                                    @endif
 
                                     <div class="col-12 col-md-6">
                                         <label for="{{ $stavka_id }}status_aktivnosti" class="form-label small mb-1">Status aktivnosti</label>
@@ -838,7 +853,7 @@
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
-                    @include('dinamika.panel.form')
+                    @include('dinamika.panel.form', ['hasWbsKodColumn' => $hasWbsKodColumn ?? false])
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>

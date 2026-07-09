@@ -1,6 +1,7 @@
 @php
     // Jedinstveni prefix za ID-jeve input polja (kod dodavanja koristimo "new_", kod editovanja se prosleđuje $stavka_id)
     $stavka_id = $stavka_id ?? 'new_';
+    $hasWbsKodColumn = $hasWbsKodColumn ?? false;
 @endphp
 
 <div class="row g-3">
@@ -12,6 +13,7 @@
                name="sifra_ugovaranja">
     </div>
 
+    @if($hasWbsKodColumn)
     <div class="col-md-6">
         <label for="{{ $stavka_id }}wbs_kod" class="form-label">WBS kod</label>
         <input type="text"
@@ -20,6 +22,7 @@
                name="wbs_kod"
                placeholder="npr. 1.2.3">
     </div>
+    @endif
 
     <div class="col-md-6">
         <label for="{{ $stavka_id }}status_aktivnosti" class="form-label">Status aktivnosti</label>
