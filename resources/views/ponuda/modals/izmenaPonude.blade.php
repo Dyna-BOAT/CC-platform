@@ -1,4 +1,4 @@
-@foreach($ponudes as $ponuda)
+@foreach($ponude as $ponuda)
 <div class="modal fade" id="editPonudaModal{{ $ponuda->id }}" tabindex="-1" aria-labelledby="editPonudaModalLabel{{ $ponuda->id }}" aria-hidden="true">
     <div class="modal-dialog modal-lg">
         <form action="{{ route('ponude.update', $ponuda->id) }}" method="POST" class="modal-content">
