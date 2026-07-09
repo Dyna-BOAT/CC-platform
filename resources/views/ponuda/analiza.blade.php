@@ -144,7 +144,16 @@
                             </td>
                             <td>
                                 @php
-                                    $hasKat = $ponuda->grupaRadova || $ponuda->vrstaRadova->isNotEmpty() || ($ponuda->pozicijaRadova && $ponuda->pozicijaRadova->isNotEmpty());
+                                    $trenutniTipKat = 'rad';
+                                    if ($ponuda->radimaterijal) {
+                                        $trenutniTipKat = 'radimaterijal';
+                                    } elseif ($ponuda->materijal) {
+                                        $trenutniTipKat = 'materijal';
+                                    }
+                                    $hasKat = $ponuda->grupaRadova
+                                        || $ponuda->vrstaRadova->isNotEmpty()
+                                        || ($ponuda->pozicijaRadova && $ponuda->pozicijaRadova->isNotEmpty())
+                                        || $ponuda->materijali->isNotEmpty();
                                 @endphp
                                 @if($hasKat)
                                 <div class="small mb-1">
@@ -157,15 +166,21 @@
                                     @foreach($ponuda->pozicijaRadova ?? [] as $p)
                                     <span class="badge bg-warning text-dark">{{ $p->sifra }} {{ $p->naziv }}</span>
                                     @endforeach
+                                    @foreach($ponuda->materijali as $mat)
+                                    <span class="badge bg-primary">{{ $mat->naziv }}</span>
+                                    @endforeach
                                 </div>
                                 @endif
                                 <button type="button"
                                     class="btn btn-sm {{ $hasKat ? 'btn-outline-secondary' : 'btn-outline-dark' }} btn-edit-kategorije icon-btn"
                                     data-ponuda-id="{{ $ponuda->id }}"
+                                    data-tip-angazovanja="{{ $trenutniTipKat }}"
+                                    data-project-id="{{ $ponuda->project_id ?? ($tender->project?->id ?? '') }}"
                                     data-grupa-id="{{ $ponuda->grupa_radova_id ?? '' }}"
                                     data-grupe='@json(($ponuda->grupeRadova?->count() ? $ponuda->grupeRadova : ($ponuda->grupaRadova ? collect([$ponuda->grupaRadova]) : collect([])))->map(fn($g) => ["id"=>$g->id, "sifra"=>$g->sifra, "naziv"=>$g->naziv])->values())'
-                                    data-vrste='@json($ponuda->vrstaRadova->map(fn($v) => ["id"=>$v->id, "sifra"=>$v->sifra, "naziv"=>$v->naziv])->values())'
-                                    data-pozicije='@json(($ponuda->pozicijaRadova ?? collect([]))->map(fn($p) => ["id"=>$p->id, "sifra"=>$p->sifra, "naziv"=>$p->naziv])->values())'
+                                    data-vrste='@json($ponuda->vrstaRadova->map(fn($v) => ["id"=>$v->id, "sifra"=>$v->sifra, "naziv"=>$v->naziv, "grupa_radova_id"=>$v->grupa_radova_id])->values())'
+                                    data-pozicije='@json(($ponuda->pozicijaRadova ?? collect([]))->map(fn($p) => ["id"=>$p->id, "sifra"=>$p->sifra, "naziv"=>$p->naziv, "vrsta_radova_id"=>$p->vrsta_radova_id])->values())'
+                                    data-materijali='@json($ponuda->materijali->map(fn($m) => ["naziv"=>$m->naziv, "plan_nabavka_id"=>$m->plan_nabavka_id])->values())'
                                     data-vrsta-ids="{{ $ponuda->vrstaRadova->pluck('id')->implode(',') }}"
                                     data-pozicija-ids="{{ $ponuda->pozicijaRadova ? $ponuda->pozicijaRadova->pluck('id')->implode(',') : '' }}">
                                     ✎
@@ -483,27 +498,39 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
-                <div class="mb-3">
-                    <label class="form-label">Grupa radova</label>
-                    <input type="hidden" name="grupa_radova_id" id="katPrimaryGrupaId">
-                    <input type="text" id="katGrupaSearch" class="form-control" autocomplete="off" placeholder="Pretraži grupu radova">
-                    <ul id="katGrupaResults" class="list-group position-absolute mt-1 w-100" style="z-index: 1056;"></ul>
-                    <div id="katSelectedGrupe" class="mt-2 d-flex flex-wrap gap-2"></div>
-                    <div id="katGrupeHiddenWrapper"></div>
+                <div id="katRadoviBlock">
+                    <div class="mb-3">
+                        <label class="form-label">Grupa radova</label>
+                        <input type="hidden" name="grupa_radova_id" id="katPrimaryGrupaId">
+                        <input type="text" id="katGrupaSearch" class="form-control" autocomplete="off" placeholder="Pretraži grupu radova">
+                        <ul id="katGrupaResults" class="list-group position-absolute mt-1 w-100" style="z-index: 1056;"></ul>
+                        <div id="katSelectedGrupe" class="mt-2 d-flex flex-wrap gap-2"></div>
+                        <div id="katGrupeHiddenWrapper"></div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Vrste radova</label>
+                        <input type="text" id="katVrstaSearch" class="form-control" autocomplete="off" placeholder="Pretraži vrstu radova" disabled>
+                        <ul id="katVrstaResults" class="list-group position-absolute mt-1 w-100" style="z-index: 1056;"></ul>
+                        <div id="katSelectedVrste" class="mt-2 d-flex flex-wrap gap-2"></div>
+                        <div id="katVrsteHiddenWrapper"></div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Pozicije radova</label>
+                        <input type="text" id="katPozicijaSearch" class="form-control" autocomplete="off" placeholder="Pretraži poziciju radova" disabled>
+                        <ul id="katPozicijaResults" class="list-group position-absolute mt-1 w-100" style="z-index: 1056;"></ul>
+                        <div id="katSelectedPozicije" class="mt-2 d-flex flex-wrap gap-2"></div>
+                        <div id="katPozicijeHiddenWrapper"></div>
+                    </div>
                 </div>
-                <div class="mb-3">
-                    <label class="form-label">Vrste radova</label>
-                    <input type="text" id="katVrstaSearch" class="form-control" autocomplete="off" placeholder="Pretraži vrstu radova" disabled>
-                    <ul id="katVrstaResults" class="list-group position-absolute mt-1 w-100" style="z-index: 1056;"></ul>
-                    <div id="katSelectedVrste" class="mt-2 d-flex flex-wrap gap-2"></div>
-                    <div id="katVrsteHiddenWrapper"></div>
-                </div>
-                <div class="mb-3">
-                    <label class="form-label">Pozicije radova</label>
-                    <input type="text" id="katPozicijaSearch" class="form-control" autocomplete="off" placeholder="Pretraži poziciju radova" disabled>
-                    <ul id="katPozicijaResults" class="list-group position-absolute mt-1 w-100" style="z-index: 1056;"></ul>
-                    <div id="katSelectedPozicije" class="mt-2 d-flex flex-wrap gap-2"></div>
-                    <div id="katPozicijeHiddenWrapper"></div>
+                <div id="katMaterijaliBlock" class="d-none" data-project-id="">
+                    <div class="mb-3 position-relative">
+                        <label for="katMaterijalSearch" class="form-label">Materijal (pretraga po nazivu)</label>
+                        <input type="text" id="katMaterijalSearch" class="form-control" placeholder="Unesite naziv materijala..." autocomplete="off">
+                        <ul id="katMaterijalResults" class="list-group position-absolute mt-1 w-100" style="z-index: 1056; max-height: 260px; overflow-y: auto;"></ul>
+                        <div class="form-text">Pretraga po planu nabavke projekta i ranije unetim materijalima. Enter dodaje slobodan naziv.</div>
+                        <div id="katSelectedMaterijali" class="mt-2 d-flex flex-wrap gap-2"></div>
+                        <div id="katMaterijaliHiddenWrapper"></div>
+                    </div>
                 </div>
             </div>
             <div class="modal-footer">
@@ -766,39 +793,70 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     var katBaseUrl = '{{ url("analiza-ponuda/update-kategorije") }}';
+    var katMaterijalSearchUrl = @json(route('ajax.search-materijal'));
 
     document.querySelectorAll('.btn-edit-kategorije').forEach(function(btn) {
         btn.addEventListener('click', function(e) {
             e.preventDefault();
             var ponudaId = this.getAttribute('data-ponuda-id');
+            var tip = this.getAttribute('data-tip-angazovanja') || 'rad';
             var grupe = [];
             var vrste = [];
             var pozicije = [];
-            try { grupe = JSON.parse(this.getAttribute('data-grupe') || '[]'); } catch(e) { grupe = []; }
-            try { vrste = JSON.parse(this.getAttribute('data-vrste') || '[]'); } catch(e) { vrste = []; }
-            try { pozicije = JSON.parse(this.getAttribute('data-pozicije') || '[]'); } catch(e) { pozicije = []; }
-            var hasKat = (grupe && grupe.length) || (vrste && vrste.length) || (pozicije && pozicije.length);
+            var materijali = [];
+            try { grupe = JSON.parse(this.getAttribute('data-grupe') || '[]'); } catch(err) { grupe = []; }
+            try { vrste = JSON.parse(this.getAttribute('data-vrste') || '[]'); } catch(err) { vrste = []; }
+            try { pozicije = JSON.parse(this.getAttribute('data-pozicije') || '[]'); } catch(err) { pozicije = []; }
+            try { materijali = JSON.parse(this.getAttribute('data-materijali') || '[]'); } catch(err) { materijali = []; }
+            var hasKat = (grupe && grupe.length) || (vrste && vrste.length) || (pozicije && pozicije.length) || (materijali && materijali.length);
 
+            katCurrentTip = tip;
             document.getElementById('katPonudaId').value = ponudaId;
             document.getElementById('formEditKategorije').action = katBaseUrl + '/' + ponudaId;
-            document.getElementById('katModalTitle').textContent = hasKat ? 'Izmeni kategorije radova' : 'Dodaj kategorije radova';
+            document.getElementById('katMaterijaliBlock').dataset.projectId = this.getAttribute('data-project-id') || '';
 
-            // seed state from button data
-            katState.selectedGrupe = (grupe || []).map(g => ({ id: String(g.id), label: ((g.sifra ? (g.sifra + ' - ') : '') + g.naziv) }));
-            katState.selectedVrste = (vrste || []).map(v => ({ id: String(v.id), label: ((v.sifra ? (v.sifra + ' - ') : '') + v.naziv), grupaId: v.grupa_radova_id ? String(v.grupa_radova_id) : null }));
-            katState.selectedPozicije = (pozicije || []).map(p => ({ id: String(p.id), label: ((p.sifra ? (p.sifra + ' - ') : '') + p.naziv), vrstaId: p.vrsta_radova_id ? String(p.vrsta_radova_id) : null }));
+            if (tip === 'materijal') {
+                katState.selectedGrupe = [];
+                katState.selectedVrste = [];
+                katState.selectedPozicije = [];
+                katState.selectedMaterijali = (materijali || []).map(function(m) {
+                    return { naziv: m.naziv || '', plan_nabavka_id: m.plan_nabavka_id || null };
+                });
+            } else if (tip === 'rad') {
+                katState.selectedMaterijali = [];
+                katState.selectedGrupe = (grupe || []).map(function(g) { return { id: String(g.id), label: ((g.sifra ? (g.sifra + ' - ') : '') + g.naziv) }; });
+                katState.selectedVrste = (vrste || []).map(function(v) { return { id: String(v.id), label: ((v.sifra ? (v.sifra + ' - ') : '') + v.naziv), grupaId: v.grupa_radova_id ? String(v.grupa_radova_id) : null }; });
+                katState.selectedPozicije = (pozicije || []).map(function(p) { return { id: String(p.id), label: ((p.sifra ? (p.sifra + ' - ') : '') + p.naziv), vrstaId: p.vrsta_radova_id ? String(p.vrsta_radova_id) : null }; });
+            } else {
+                katState.selectedGrupe = (grupe || []).map(function(g) { return { id: String(g.id), label: ((g.sifra ? (g.sifra + ' - ') : '') + g.naziv) }; });
+                katState.selectedVrste = (vrste || []).map(function(v) { return { id: String(v.id), label: ((v.sifra ? (v.sifra + ' - ') : '') + v.naziv), grupaId: v.grupa_radova_id ? String(v.grupa_radova_id) : null }; });
+                katState.selectedPozicije = (pozicije || []).map(function(p) { return { id: String(p.id), label: ((p.sifra ? (p.sifra + ' - ') : '') + p.naziv), vrstaId: p.vrsta_radova_id ? String(p.vrsta_radova_id) : null }; });
+                katState.selectedMaterijali = (materijali || []).map(function(m) {
+                    return { naziv: m.naziv || '', plan_nabavka_id: m.plan_nabavka_id || null };
+                });
+            }
+
+            katSyncTipBlocks(tip);
             katRenderAll();
+            katRenderMaterijali();
+
+            var title = hasKat ? 'Izmeni kategorije' : 'Dodaj kategorije';
+            if (tip === 'materijal') title += ' — materijal';
+            else if (tip === 'radimaterijal') title += ' — rad i materijal';
+            document.getElementById('katModalTitle').textContent = title;
 
             var modal = new bootstrap.Modal(document.getElementById('editKategorijeModal'));
             modal.show();
         });
     });
 
-    // ===== Kategorije modal state + autocomplete (multi grupa / multi vrste / multi pozicije) =====
+    // ===== Kategorije modal state + autocomplete (multi grupa / multi vrste / multi pozicije / materijali) =====
+    var katCurrentTip = 'rad';
     var katState = {
         selectedGrupe: [],
         selectedVrste: [],
-        selectedPozicije: []
+        selectedPozicije: [],
+        selectedMaterijali: []
     };
 
     var katPrimaryGrupaId = document.getElementById('katPrimaryGrupaId');
@@ -817,7 +875,75 @@ document.addEventListener('DOMContentLoaded', function() {
     var katSelectedPoz = document.getElementById('katSelectedPozicije');
     var katPozHiddenWrapper = document.getElementById('katPozicijeHiddenWrapper');
 
-    var tKatGrupa = null, tKatVrsta = null, tKatPoz = null;
+    var katMaterijaliBlock = document.getElementById('katMaterijaliBlock');
+    var katMaterijalSearch = document.getElementById('katMaterijalSearch');
+    var katMaterijalResults = document.getElementById('katMaterijalResults');
+    var katSelectedMaterijali = document.getElementById('katSelectedMaterijali');
+    var katMaterijaliHiddenWrapper = document.getElementById('katMaterijaliHiddenWrapper');
+    var katRadoviBlock = document.getElementById('katRadoviBlock');
+
+    var tKatGrupa = null, tKatVrsta = null, tKatPoz = null, tKatMaterijal = null;
+
+    function katSyncTipBlocks(tip) {
+        var showRadovi = tip === 'rad' || tip === 'radimaterijal';
+        var showMaterijali = tip === 'materijal' || tip === 'radimaterijal';
+        if (katRadoviBlock) katRadoviBlock.classList.toggle('d-none', !showRadovi);
+        if (katMaterijaliBlock) katMaterijaliBlock.classList.toggle('d-none', !showMaterijali);
+    }
+
+    function katRenderMaterijali() {
+        if (!katSelectedMaterijali || !katMaterijaliHiddenWrapper) return;
+
+        katSelectedMaterijali.innerHTML = '';
+        katState.selectedMaterijali.forEach(function(item) {
+            var tag = document.createElement('span');
+            tag.className = 'badge bg-primary d-inline-flex align-items-center gap-2';
+            tag.style.padding = '0.6em 0.75em';
+            var label = document.createElement('span');
+            label.textContent = item.naziv;
+            tag.appendChild(label);
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'btn-close btn-close-white btn-sm';
+            btn.addEventListener('click', function() {
+                katState.selectedMaterijali = katState.selectedMaterijali.filter(function(x) {
+                    return x.naziv !== item.naziv;
+                });
+                katRenderMaterijali();
+            });
+            tag.appendChild(btn);
+            katSelectedMaterijali.appendChild(tag);
+        });
+
+        katMaterijaliHiddenWrapper.innerHTML = '';
+        katState.selectedMaterijali.forEach(function(item) {
+            var nameInput = document.createElement('input');
+            nameInput.type = 'hidden';
+            nameInput.name = 'materijali_nazivi[]';
+            nameInput.value = item.naziv;
+            katMaterijaliHiddenWrapper.appendChild(nameInput);
+
+            var planInput = document.createElement('input');
+            planInput.type = 'hidden';
+            planInput.name = 'materijali_plan_nabavka_id[]';
+            planInput.value = item.plan_nabavka_id ? String(item.plan_nabavka_id) : '';
+            katMaterijaliHiddenWrapper.appendChild(planInput);
+        });
+    }
+
+    function katAddMaterijal(item) {
+        var naziv = (item.naziv || '').trim();
+        if (!naziv) return;
+        if (katState.selectedMaterijali.some(function(s) { return s.naziv.toLowerCase() === naziv.toLowerCase(); })) return;
+
+        katState.selectedMaterijali.push({
+            naziv: naziv,
+            plan_nabavka_id: item.plan_nabavka_id || null
+        });
+        katRenderMaterijali();
+        if (katMaterijalSearch) katMaterijalSearch.value = '';
+        if (katMaterijalResults) katMaterijalResults.innerHTML = '';
+    }
 
     function katTag(label, onRemove) {
         var el = document.createElement('span');
@@ -882,15 +1008,21 @@ document.addEventListener('DOMContentLoaded', function() {
         });
 
         // render hidden inputs
-        katGrupeHiddenWrapper.innerHTML = katState.selectedGrupe.map(function(g) {
-            return '<input type="hidden" name="grupe_radova_ids[]" value="' + g.id + '">';
-        }).join('');
-        katVrsteHiddenWrapper.innerHTML = katState.selectedVrste.map(function(v) {
-            return '<input type="hidden" name="vrsta_radova_ids[]" value="' + v.id + '">';
-        }).join('');
-        katPozHiddenWrapper.innerHTML = katState.selectedPozicije.map(function(p) {
-            return '<input type="hidden" name="pozicija_radova_ids[]" value="' + p.id + '">';
-        }).join('');
+        if (katCurrentTip === 'rad' || katCurrentTip === 'radimaterijal') {
+            katGrupeHiddenWrapper.innerHTML = katState.selectedGrupe.map(function(g) {
+                return '<input type="hidden" name="grupe_radova_ids[]" value="' + g.id + '">';
+            }).join('');
+            katVrsteHiddenWrapper.innerHTML = katState.selectedVrste.map(function(v) {
+                return '<input type="hidden" name="vrsta_radova_ids[]" value="' + v.id + '">';
+            }).join('');
+            katPozHiddenWrapper.innerHTML = katState.selectedPozicije.map(function(p) {
+                return '<input type="hidden" name="pozicija_radova_ids[]" value="' + p.id + '">';
+            }).join('');
+        } else {
+            katGrupeHiddenWrapper.innerHTML = '';
+            katVrsteHiddenWrapper.innerHTML = '';
+            katPozHiddenWrapper.innerHTML = '';
+        }
     }
 
     katGrupaSearch.addEventListener('input', function() {
@@ -1013,20 +1145,67 @@ document.addEventListener('DOMContentLoaded', function() {
         if (!e.target.closest('#katGrupaSearch')) katGrupaResults.innerHTML = '';
         if (!e.target.closest('#katVrstaSearch')) katVrstaResults.innerHTML = '';
         if (!e.target.closest('#katPozicijaSearch')) katPozResults.innerHTML = '';
+        if (!e.target.closest('#katMaterijalSearch') && !e.target.closest('#katMaterijalResults')) {
+            if (katMaterijalResults) katMaterijalResults.innerHTML = '';
+        }
     });
+
+    if (katMaterijalSearch) {
+        katMaterijalSearch.addEventListener('input', function() {
+            var q = this.value.trim();
+            clearTimeout(tKatMaterijal);
+            katMaterijalResults.innerHTML = '';
+            if (q.length < 1) return;
+
+            var projectId = katMaterijaliBlock ? (katMaterijaliBlock.dataset.projectId || '') : '';
+            tKatMaterijal = setTimeout(function() {
+                var url = katMaterijalSearchUrl + '?q=' + encodeURIComponent(q)
+                    + (projectId ? '&project_id=' + encodeURIComponent(projectId) : '');
+                fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } })
+                    .then(function(r) { return r.json(); })
+                    .then(function(data) {
+                        katMaterijalResults.innerHTML = '';
+                        (data || []).forEach(function(item) {
+                            var li = document.createElement('li');
+                            li.className = 'list-group-item list-group-item-action';
+                            li.textContent = item.label || item.naziv;
+                            li.addEventListener('click', function() { katAddMaterijal(item); });
+                            katMaterijalResults.appendChild(li);
+                        });
+                        if (!data || !data.length) {
+                            katMaterijalResults.innerHTML = '<li class="list-group-item text-muted small">Nema rezultata — Enter za slobodan unos</li>';
+                        }
+                    });
+            }, 250);
+        });
+
+        katMaterijalSearch.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                var q = this.value.trim();
+                if (q) katAddMaterijal({ naziv: q, plan_nabavka_id: null });
+            }
+        });
+    }
 
     // reset after modal closes (so "edit" can prefill existing categories)
     document.getElementById('editKategorijeModal').addEventListener('hidden.bs.modal', function() {
+        katCurrentTip = 'rad';
         katState.selectedGrupe = [];
         katState.selectedVrste = [];
         katState.selectedPozicije = [];
+        katState.selectedMaterijali = [];
         katGrupaSearch.value = '';
         katVrstaSearch.value = '';
         katPozSearch.value = '';
+        if (katMaterijalSearch) katMaterijalSearch.value = '';
         katGrupaResults.innerHTML = '';
         katVrstaResults.innerHTML = '';
         katPozResults.innerHTML = '';
+        if (katMaterijalResults) katMaterijalResults.innerHTML = '';
+        katSyncTipBlocks('rad');
         katRenderAll();
+        katRenderMaterijali();
     });
 
     // Ponudjac search autocomplete

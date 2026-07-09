@@ -203,6 +203,7 @@
                         data-bs-toggle="modal"
                         data-bs-target="#finalnaPonudaModal"
                         data-ponuda-id="{{ $ponuda->id }}"
+                        data-partner-name="{{ $ponuda->poslovniPartner?->naziv ?? $ponuda->poslovni_partner_name }}"
                         data-documents='@json($ponuda->documents)'>
                         Vidi dokumente
                     </button>
@@ -217,7 +218,7 @@
                        data-partner-id="{{ $ponuda->poslovni_partner_id }}"
                        data-partner-name="{{ $ponuda->poslovniPartner?->naziv }}"
                        data-vrednost="{{ $ponuda->vrednost_radova }}">Dodaj ponudu</a>
-                    <!-- <a href="#" class="btn btn-outline-dark btn-sm" data-bs-toggle="modal" data-bs-target="#editPonudaModal{{ $ponuda->id }}">Uredi</a> -->
+                    <a href="#" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#editPonudaModal{{ $ponuda->id }}">Izmeni</a>
                     <!-- <form action="#" method="POST" class="d-inline">
                         @csrf
                         @method('DELETE')
@@ -282,6 +283,49 @@
     </div>
 </div>
 
+<!-- Modal za izmenu dokumenta ponude -->
+<div class="modal fade" id="editDokumentModal" tabindex="-1" aria-labelledby="editDokumentModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <form method="POST" action="" enctype="multipart/form-data" class="modal-content" id="editDokumentForm">
+            @csrf
+            @method('PUT')
+            <div class="modal-header">
+                <h5 class="modal-title" id="editDokumentModalLabel">Izmeni dokument ponude</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">Trenutni fajl</label>
+                    <div class="form-control bg-light" id="editDokumentFilename">—</div>
+                </div>
+                <div class="mb-3">
+                    <label for="editDokumentPartnerId" class="form-label">Poslovni partner</label>
+                    <select name="poslovni_partner_id" id="editDokumentPartnerId" class="form-select" required>
+                        @foreach($poslovniPartneri as $partner)
+                            <option value="{{ $partner->id }}">{{ $partner->naziv }}</option>
+                        @endforeach
+                    </select>
+                    <div class="form-check mt-2">
+                        <input class="form-check-input" type="checkbox" name="sync_lista_ponuda" value="1" id="editDokumentSyncLista">
+                        <label class="form-check-label small" for="editDokumentSyncLista">
+                            Ispravi partnera i na stavci liste ponuda
+                        </label>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label for="editDokumentFile" class="form-label">Zameni fajl (opciono)</label>
+                    <input type="file" name="file" id="editDokumentFile" class="form-control">
+                    <small class="text-muted">Ako izabereš novi fajl, stari ostaje na Drive-u; u bazi se vezuje novi.</small>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="submit" class="btn btn-outline-dark btn-sm">Sačuvaj</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Otkaži</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <!-- Modal za izmenu ponude -->
 @if($ponude->count())
     @include('ponuda.modals.izmenaPonude')
@@ -329,33 +373,6 @@
     });
 
     document.addEventListener('DOMContentLoaded', function() {
-        const modal = document.getElementById('finalnaPonudaModal');
-        modal.addEventListener('show.bs.modal', function(event) {
-            const button = event.relatedTarget;
-            const ponudaId = button.getAttribute('data-ponuda-id');
-            const ponudaNaziv = button.getAttribute('data-ponuda-naziv');
-            const ponudaDocs = JSON.parse(button.getAttribute('data-ponuda-docs'));
-
-            // Podesi hidden input
-            modal.querySelector('#finalnaPonudaId').value = ponudaId;
-
-            // Generiši HTML sa dokumentima
-            let html = `<h6>Dokumenti za: ${ponudaNaziv}</h6><ul>`;
-            ponudaDocs.forEach(doc => {
-                const fileId = doc.google_file_id || doc.path;
-                html += `<li><a href="https://drive.google.com/file/d/${fileId}/view" target="_blank">${doc.filename}</a></li>`;
-            });
-            html += `</ul>`;
-            html += `<div class="form-check mt-2">
-                            <input class="form-check-input" type="radio" name="finalna_ponuda_id" value="${ponudaId}" checked>
-                            <label class="form-check-label">Označi kao finalnu ponudu</label>
-                        </div>`;
-
-            modal.querySelector('#finalnaPonudaBody').innerHTML = html;
-        });
-    });
-
-    document.addEventListener('DOMContentLoaded', function() {
         const uploadModal = document.getElementById('uploadModal');
         if (!uploadModal) return;
 
@@ -385,14 +402,42 @@
     document.addEventListener('DOMContentLoaded', function() {
         const modal = document.getElementById('finalnaPonudaModal');
         const modalBody = document.getElementById('finalnaPonudaBody');
+        const modalTitle = document.getElementById('finalnaPonudaModalLabel');
         const inputPonudaId = document.getElementById('finalnaPonudaId');
+        const editDokumentModal = document.getElementById('editDokumentModal');
+        const editDokumentForm = document.getElementById('editDokumentForm');
+        const editDokumentFilename = document.getElementById('editDokumentFilename');
+        const editDokumentPartnerId = document.getElementById('editDokumentPartnerId');
+        const editDokumentFile = document.getElementById('editDokumentFile');
+        const editDokumentSyncLista = document.getElementById('editDokumentSyncLista');
+        const updateDokumentUrlBase = @json(url('/ponude/dokumenti'));
+
+        if (!modal || !modalBody) return;
+
+        function escHtml(value) {
+            return String(value ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
 
         modal.addEventListener('show.bs.modal', function(event) {
             const button = event.relatedTarget;
-            const ponudaId = button.getAttribute('data-ponuda-id');
-            const documents = JSON.parse(button.getAttribute('data-documents'));
+            if (!button) return;
 
-            inputPonudaId.value = ponudaId;
+            const ponudaId = button.getAttribute('data-ponuda-id');
+            const partnerName = button.getAttribute('data-partner-name') || '—';
+            let documents = [];
+
+            try {
+                documents = JSON.parse(button.getAttribute('data-documents') || '[]');
+            } catch (e) {
+                documents = [];
+            }
+
+            if (inputPonudaId) inputPonudaId.value = ponudaId || '';
+            if (modalTitle) modalTitle.textContent = 'Dokumenti ponude — ' + partnerName;
 
             if (!documents.length) {
                 modalBody.innerHTML = '<p class="text-muted">Nema dokumenata za ovu ponudu.</p>';
@@ -400,28 +445,62 @@
             }
 
             let html = `
-            <table class="table table-bordered align-middle">
+            <table class="table table-bordered align-middle table-sm">
                 <thead class="table-dark">
                     <tr>
                         <th>Naziv fajla</th>
-                        <th>Pregled</th>
+                        <th>Poslovni partner</th>
+                        <th class="text-nowrap">Pregled</th>
+                        <th class="text-nowrap">Akcije</th>
                     </tr>
                 </thead>
                 <tbody>
-        `;
+            `;
 
-            documents.forEach((doc, index) => {
+            documents.forEach(function (doc) {
                 const fileId = doc.google_file_id || doc.path;
+                const partnerLabel = (doc.poslovni_partner && doc.poslovni_partner.naziv)
+                    ? doc.poslovni_partner.naziv
+                    : (doc.poslovni_partner_name || '—');
+                const partnerId = doc.poslovni_partner_id || '';
+
                 html += `
                 <tr>
-                    <td>${doc.filename}</td>
-                    <td><a href="https://drive.google.com/file/d/${fileId}/view" target="_blank" class="btn btn-sm btn-outline-secondary">Otvori</a></td>
+                    <td>${escHtml(doc.filename)}</td>
+                    <td>${escHtml(partnerLabel)}</td>
+                    <td><a href="https://drive.google.com/file/d/${escHtml(fileId)}/view" target="_blank" class="btn btn-sm btn-outline-secondary">Otvori</a></td>
+                    <td>
+                        <button type="button"
+                                class="btn btn-sm btn-outline-primary js-edit-dokument-btn"
+                                data-doc-id="${escHtml(doc.id)}"
+                                data-doc-filename="${escHtml(doc.filename)}"
+                                data-partner-id="${escHtml(partnerId)}">
+                            Izmeni
+                        </button>
+                    </td>
                 </tr>
-            `;
+                `;
             });
 
             html += '</tbody></table>';
             modalBody.innerHTML = html;
+        });
+
+        modalBody.addEventListener('click', function (event) {
+            const btn = event.target.closest('.js-edit-dokument-btn');
+            if (!btn || !editDokumentModal || !editDokumentForm) return;
+
+            const docId = btn.getAttribute('data-doc-id');
+            const filename = btn.getAttribute('data-doc-filename') || '—';
+            const partnerId = btn.getAttribute('data-partner-id') || '';
+
+            editDokumentForm.action = updateDokumentUrlBase + '/' + docId;
+            if (editDokumentFilename) editDokumentFilename.textContent = filename;
+            if (editDokumentPartnerId) editDokumentPartnerId.value = partnerId;
+            if (editDokumentFile) editDokumentFile.value = '';
+            if (editDokumentSyncLista) editDokumentSyncLista.checked = true;
+
+            bootstrap.Modal.getOrCreateInstance(editDokumentModal).show();
         });
     });
 </script>

@@ -1,4 +1,4 @@
-
+@foreach($ponudes as $ponuda)
 <div class="modal fade" id="editPonudaModal{{ $ponuda->id }}" tabindex="-1" aria-labelledby="editPonudaModalLabel{{ $ponuda->id }}" aria-hidden="true">
     <div class="modal-dialog modal-lg">
         <form action="{{ route('ponude.update', $ponuda->id) }}" method="POST" class="modal-content">
@@ -20,6 +20,12 @@
                             <option value="{{ $partner->id }}" @if($ponuda->poslovni_partner_id == $partner->id) selected @endif>{{ $partner->naziv }}</option>
                             @endforeach
                         </select>
+                        <div class="form-check mt-2">
+                            <input class="form-check-input" type="checkbox" name="sync_dokumenti_partner" value="1" id="syncDokumentiPartner{{ $ponuda->id }}">
+                            <label class="form-check-label small" for="syncDokumentiPartner{{ $ponuda->id }}">
+                                Ispravi partnera i na svim dokumentima ove ponude
+                            </label>
+                        </div>
                     </div>
 
                     <div class="col-md-6">
@@ -27,40 +33,15 @@
                         <input type="text" name="grupa_radova" id="grupa_radova_{{ $ponuda->id }}" class="form-control" value="{{ $ponuda->grupa_radova }}">
                     </div>
 
-                    <!-- <div class="col-md-6">
-                        <label for="valuta_placanja_{{ $ponuda->id }}" class="form-label">Valuta plaćanja</label>
-                        <select name="valuta_placanja" id="valuta_placanja_{{ $ponuda->id }}" class="form-select">
-                            <option value="RSD" @if($ponuda->valuta_placanja == 'RSD') selected @endif>RSD</option>
-                            <option value="EUR" @if($ponuda->valuta_placanja == 'EUR') selected @endif>EUR</option>
-                            <option value="USD" @if($ponuda->valuta_placanja == 'USD') selected @endif>USD</option>
-                        </select>
-                    </div> -->
-
                     <div class="col-md-6">
                         <label for="datum_slanja_ponude_{{ $ponuda->id }}" class="form-label">Datum slanja upita</label>
-                        <input type="date" name="datum_slanja_ponude" id="datum_slanja_ponude_{{ $ponuda->id }}" class="form-control" value="{{ $ponuda->created_at }}">
+                        <input type="date" name="datum_slanja_ponude" id="datum_slanja_ponude_{{ $ponuda->id }}" class="form-control" value="{{ optional($ponuda->created_at)->format('Y-m-d') }}">
                     </div>
 
                     <div class="col-md-6">
                         <label for="vrednost_radova_{{ $ponuda->id }}" class="form-label">Vrednost radova</label>
-                        <input type="number" name="vrednost_radova" id="vrednost_radova_{{ $ponuda->id }}" class="form-control" value="{{ $ponuda->vrednost_radova }}">
+                        <input type="text" name="vrednost_radova" id="vrednost_radova_{{ $ponuda->id }}" class="form-control" value="{{ $ponuda->vrednost_radova }}">
                     </div>
-
-                    <!-- <div class="col-md-6">
-                        <label for="ponuda_odbijena_{{ $ponuda->id }}" class="form-label">Ponuda odbijena</label>
-                        <select name="ponuda_odbijena" id="ponuda_odbijena_{{ $ponuda->id }}" class="form-select">
-                            <option value="ne" @if($ponuda->ponuda_odbijena == 'ne') selected @endif>Ne</option>
-                            <option value="da" @if($ponuda->ponuda_odbijena == 'da') selected @endif>Da</option>
-                        </select>
-                    </div> -->
-
-                    <!-- <div class="col-md-6">
-                        <label for="finalna_{{ $ponuda->id }}" class="form-label">Finalna ponuda</label>
-                        <select name="finalna" id="finalna_{{ $ponuda->id }}" class="form-select">
-                            <option value="ne" @if($ponuda->finalna == 'ne') selected @endif>Ne</option>
-                            <option value="yes" @if($ponuda->finalna == 'yes') selected @endif>Yes</option>
-                        </select>
-                    </div> -->
 
                     <div class="col-md-6">
                         <label for="datum_ponude_{{ $ponuda->id }}" class="form-label">Datum ponude</label>
@@ -73,7 +54,7 @@
                     </div>
                     <div class="col-6">
                         <label for="dinamika_placanja_{{ $ponuda->id }}" class="form-label">Dinamika placanja</label>
-                        <textarea name="dinamika_placanja" id="dinamika_placanja_{{ $ponuda->id }}" class="form-control" rows="2">{{ $ponuda->razlog_odbijanja }}</textarea>
+                        <textarea name="dinamika_placanja" id="dinamika_placanja_{{ $ponuda->id }}" class="form-control" rows="2">{{ $ponuda->dinamika_placanja ?? '' }}</textarea>
                     </div>
                 </div>
             </div>
@@ -85,3 +66,4 @@
         </form>
     </div>
 </div>
+@endforeach

@@ -5,7 +5,7 @@
             @csrf
             <input type="hidden" name="finalna_ponuda_id" id="finalnaPonudaId">
             <div class="modal-header">
-                <h5 class="modal-title" id="finalnaPonudaModalLabel">Vidi ponude od:<br /> {{ $ponuda->poslovniPartner?->naziv}}</h5>
+                <h5 class="modal-title" id="finalnaPonudaModalLabel">Dokumenti ponude</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body" id="finalnaPonudaBody">

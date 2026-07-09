@@ -23,7 +23,7 @@ class AnalizaPonudaController extends Controller
         $poslovniPartneri = PoslovniPartner::all();
         // dd($poslovniPartneri);
         $query = ListaPonuda::where('tender_id', $tenderId)
-            ->with('project', 'poslovniPartner', 'user', 'planUgovaranja', 'documents', 'odobrioUser', 'analizaFiles', 'grupaRadova', 'vrstaRadova', 'pozicijaRadova')
+            ->with('project', 'poslovniPartner', 'user', 'planUgovaranja', 'documents', 'odobrioUser', 'analizaFiles', 'grupaRadova', 'grupeRadova', 'vrstaRadova', 'pozicijaRadova', 'materijali')
             ->orderBy('created_at', 'desc');
 
         if ($request->has('grupa') && $request->grupa != '') {
@@ -216,22 +216,54 @@ class AnalizaPonudaController extends Controller
     {
         $ponuda = ListaPonuda::findOrFail($ponudaId);
 
-        $grupeIds = array_filter((array) $request->input('grupe_radova_ids', []), fn($v) => !empty($v));
-        // backward-compatible single grupa_radova_id (first)
-        $ponuda->grupa_radova_id = $grupeIds[0] ?? ($request->input('grupa_radova_id') ?: null);
-        $ponuda->save();
+        $isRad = (bool) $ponuda->rad || (bool) $ponuda->radimaterijal;
+        $isMaterijal = (bool) $ponuda->materijal || (bool) $ponuda->radimaterijal;
 
-        $vrstaIds = array_filter($request->input('vrsta_radova_ids', []), fn($v) => !empty($v));
-        $ponuda->vrstaRadova()->sync($vrstaIds);
+        if ($isRad) {
+            $grupeIds = array_filter((array) $request->input('grupe_radova_ids', []), fn ($v) => ! empty($v));
+            $ponuda->grupa_radova_id = $grupeIds[0] ?? ($request->input('grupa_radova_id') ?: null);
+            $ponuda->save();
 
-        $pozicijaIds = array_filter($request->input('pozicija_radova_ids', []), fn($v) => !empty($v));
-        $ponuda->pozicijaRadova()->sync($pozicijaIds);
+            $vrstaIds = array_filter($request->input('vrsta_radova_ids', []), fn ($v) => ! empty($v));
+            $ponuda->vrstaRadova()->sync($vrstaIds);
 
-        if (method_exists($ponuda, 'grupeRadova')) {
-            $ponuda->grupeRadova()->sync($grupeIds);
+            $pozicijaIds = array_filter($request->input('pozicija_radova_ids', []), fn ($v) => ! empty($v));
+            $ponuda->pozicijaRadova()->sync($pozicijaIds);
+
+            if (method_exists($ponuda, 'grupeRadova')) {
+                $ponuda->grupeRadova()->sync($grupeIds);
+            }
+        }
+
+        if ($isMaterijal) {
+            $this->syncMaterijali($ponuda, $request);
+        } elseif ($ponuda->materijali()->exists()) {
+            $ponuda->materijali()->delete();
         }
 
         return back()->with('success', 'Kategorije radova ažurirane za ponudu.');
+    }
+
+    private function syncMaterijali(ListaPonuda $ponuda, Request $request): void
+    {
+        $nazivi = (array) $request->input('materijali_nazivi', []);
+        $planIds = (array) $request->input('materijali_plan_nabavka_id', []);
+
+        $ponuda->materijali()->delete();
+
+        foreach ($nazivi as $i => $naziv) {
+            $naziv = trim((string) $naziv);
+            if ($naziv === '') {
+                continue;
+            }
+
+            $planId = ! empty($planIds[$i]) ? (int) $planIds[$i] : null;
+
+            $ponuda->materijali()->create([
+                'naziv' => $naziv,
+                'plan_nabavka_id' => $planId ?: null,
+            ]);
+        }
     }
 
     public function setRevidovanje(Request $request, ListaPonuda $ponuda)

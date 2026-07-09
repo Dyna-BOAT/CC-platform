@@ -42,7 +42,7 @@ class ListaPonudaController extends Controller
         $grupeRadova = GrupaRadova::all();
         // dd($poslovniPartneri);
         $ponude = ListaPonuda::where('tender_id', $tenderId)
-            ->with('project', 'poslovniPartner', 'user', 'planUgovaranja')
+            ->with(['project', 'poslovniPartner', 'user', 'planUgovaranja', 'documents.poslovniPartner'])
             // ->with('project', 'poslovniPartner', 'user', 'planUgovaranja', 'evoluacije', 'dinamikaIzvodjenja')
             ->orderBy('created_at', 'desc') // sortiranje od najnovijih
             ->paginate(10);
@@ -291,22 +291,86 @@ class ListaPonudaController extends Controller
 
     public function update(Request $request, ListaPonuda $ponuda)
     {
-        // Validacija unosa
-        $request->validate([
+        $data = $request->validate([
             'poslovni_partner_id' => 'required|exists:poslovni_partners,id',
             'grupa_radova' => 'nullable|string|max:255',
             'datum_slanja_ponude' => 'nullable|date',
-            'vrednost_radova' => 'nullable|numeric',
+            'vrednost_radova' => 'nullable',
             'ponuda_odbijena' => 'nullable|in:da,ne',
-            'finalna' => 'nullable|in:da,ne',
+            'finalna' => 'nullable|in:da,ne,yes',
             'razlog_odbijanja' => 'nullable|string|max:1000',
-            'valuta_placanja' => 'nullable|string|max:10', // ako dodajemo novo polje
+            'dinamika_placanja' => 'nullable|string|max:1000',
+            'datum_ponude' => 'nullable|date',
+            'valuta_placanja' => 'nullable|string|max:10',
+            'sync_dokumenti_partner' => 'nullable|boolean',
         ]);
 
-        // Update podataka
-        $ponuda->update([$request->all()]);
+        $partner = PoslovniPartner::findOrFail($data['poslovni_partner_id']);
+
+        $ponuda->update([
+            'poslovni_partner_id' => $partner->id,
+            'poslovni_partner_name' => $partner->naziv,
+            'grupa_radova' => $data['grupa_radova'] ?? $ponuda->grupa_radova,
+            'vrednost_radova' => array_key_exists('vrednost_radova', $data) ? $data['vrednost_radova'] : $ponuda->vrednost_radova,
+            'razlog_odbijanja' => $data['razlog_odbijanja'] ?? $ponuda->razlog_odbijanja,
+        ]);
+
+        if ($request->boolean('sync_dokumenti_partner')) {
+            PonudaDokument::query()
+                ->where('lista_ponuda_id', $ponuda->id)
+                ->update([
+                    'poslovni_partner_id' => $partner->id,
+                    'poslovni_partner_name' => $partner->naziv,
+                ]);
+        }
 
         return redirect()->back()->with('success', 'Ponuda uspešno ažurirana.');
+    }
+
+    public function updateDokument(Request $request, PonudaDokument $ponudaDokument)
+    {
+        $data = $request->validate([
+            'poslovni_partner_id' => 'required|exists:poslovni_partners,id',
+            'sync_lista_ponuda' => 'nullable|boolean',
+            'file' => 'nullable|file|max:51200',
+        ]);
+
+        $partner = PoslovniPartner::findOrFail($data['poslovni_partner_id']);
+        $ponudaDokument->poslovni_partner_id = $partner->id;
+        $ponudaDokument->poslovni_partner_name = $partner->naziv;
+
+        if ($request->hasFile('file')) {
+            $ponuda = $ponudaDokument->ponuda()->with('project')->first();
+            if (! $ponuda) {
+                return back()->with('error', 'Povezana ponuda nije pronađena.');
+            }
+
+            $project = $ponuda->project;
+            $uploadedFiles = app(ListaPonudaDocumentUploader::class)->upload(
+                [$request->file('file')],
+                $ponuda,
+                $project
+            );
+
+            if (! empty($uploadedFiles[0])) {
+                $ponudaDokument->filename = $uploadedFiles[0]['name'];
+                $ponudaDokument->google_file_id = $uploadedFiles[0]['file_id'];
+                $ponudaDokument->path = $uploadedFiles[0]['file_id'];
+            }
+        }
+
+        $ponudaDokument->save();
+
+        if ($request->boolean('sync_lista_ponuda') && $ponudaDokument->lista_ponuda_id) {
+            ListaPonuda::query()
+                ->where('id', $ponudaDokument->lista_ponuda_id)
+                ->update([
+                    'poslovni_partner_id' => $partner->id,
+                    'poslovni_partner_name' => $partner->naziv,
+                ]);
+        }
+
+        return back()->with('success', 'Dokument ponude je ažuriran.');
     }
 
     /**
