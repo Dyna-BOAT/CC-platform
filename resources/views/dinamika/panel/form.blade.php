@@ -24,7 +24,7 @@
     </div>
 
     <div class="col-12 position-relative">
-        <label for="{{ $stavka_id }}kategorija_search" class="form-label">Pretraga kategorija</label>
+        <label for="{{ $stavka_id }}kategorija_search" class="form-label">Napredna pretraga kategorija</label>
         <input type="text"
                class="form-control dinamika-kategorija-search"
                id="{{ $stavka_id }}kategorija_search"
@@ -93,56 +93,6 @@
                   rows="2"></textarea>
     </div>
 
-    <div class="col-12">
-        <label for="{{ $stavka_id }}lokacija_na_objektu_opis" class="form-label">Lokacija na objektu - opis</label>
-        <textarea class="form-control"
-                  id="{{ $stavka_id }}lokacija_na_objektu_opis"
-                  name="lokacija_na_objektu_opis"
-                  rows="2"></textarea>
-    </div>
-
-    <div class="col-md-12">
-        <label for="{{ $stavka_id }}lokacija_na_objektu_slika" class="form-label">Lokacija na objektu - slika/planski link</label>
-        <input type="text"
-               class="form-control"
-               id="{{ $stavka_id }}lokacija_na_objektu_slika"
-               name="lokacija_na_objektu_slika"
-               placeholder="URL ili putanja do slike/plana">
-        @isset($project)
-            <div class="form-text">
-                Ako nemaš link, dodaj fajl na strani
-                <a href="{{ route('dinamika.plan-files', ['project' => $project->id]) }}" target="_blank">Planovi objekta (PDF/JPG)</a>.
-            </div>
-        @endisset
-    </div>
-
-    <div class="col-md-12">
-        <label for="{{ $stavka_id }}lokacija_plan_file" class="form-label">Upload plana (PDF/JPG/PNG, opciono)</label>
-        <input type="file"
-               class="form-control"
-               id="{{ $stavka_id }}lokacija_plan_file"
-               name="lokacija_plan_file"
-               accept=".pdf,.jpg,.jpeg,.png">
-    </div>
-
-    <div class="col-md-6">
-        <label for="{{ $stavka_id }}lokacija_pin_x" class="form-label">Pin koordinata X (opciono)</label>
-        <input type="number"
-               step="0.0001"
-               class="form-control"
-               id="{{ $stavka_id }}lokacija_pin_x"
-               name="lokacija_pin_x">
-    </div>
-
-    <div class="col-md-6">
-        <label for="{{ $stavka_id }}lokacija_pin_y" class="form-label">Pin koordinata Y (opciono)</label>
-        <input type="number"
-               step="0.0001"
-               class="form-control"
-               id="{{ $stavka_id }}lokacija_pin_y"
-               name="lokacija_pin_y">
-    </div>
-
     <div class="col-md-6">
         <label for="{{ $stavka_id }}pocetak_ir" class="form-label">Početak IR</label>
         <input type="date" 
@@ -199,5 +149,55 @@
                 Označi ako je nova stavka dodatni/dopunski rad i treba pokrenuti slanje ponude investitoru.
             </div>
         </div>
+    </div>
+
+    <div class="col-12">
+        <label for="{{ $stavka_id }}lokacija_na_objektu_opis" class="form-label">Lokacija na objektu - opis</label>
+        <textarea class="form-control"
+                  id="{{ $stavka_id }}lokacija_na_objektu_opis"
+                  name="lokacija_na_objektu_opis"
+                  rows="2"></textarea>
+    </div>
+
+    <div class="col-md-12">
+        <label for="{{ $stavka_id }}lokacija_na_objektu_slika" class="form-label">Lokacija na objektu - slika/planski link</label>
+        <input type="text"
+               class="form-control"
+               id="{{ $stavka_id }}lokacija_na_objektu_slika"
+               name="lokacija_na_objektu_slika"
+               placeholder="URL ili putanja do slike/plana">
+        @isset($project)
+            <div class="form-text">
+                Ako nemaš link, dodaj fajl na strani
+                <a href="{{ route('dinamika.plan-files', ['project' => $project->id]) }}" target="_blank">Planovi objekta (PDF/JPG)</a>.
+            </div>
+        @endisset
+    </div>
+
+    <div class="col-md-12">
+        <label for="{{ $stavka_id }}lokacija_plan_file" class="form-label">Upload plana (PDF/JPG/PNG, opciono)</label>
+        <input type="file"
+               class="form-control"
+               id="{{ $stavka_id }}lokacija_plan_file"
+               name="lokacija_plan_file"
+               accept=".pdf,.jpg,.jpeg,.png">
+    </div>
+
+    <div class="col-md-6">
+        <label for="{{ $stavka_id }}lokacija_pin_x" class="form-label">Pin koordinata X (opciono)</label>
+        <input type="number"
+               step="0.0001"
+               class="form-control"
+               id="{{ $stavka_id }}lokacija_pin_x"
+               name="lokacija_pin_x">
+    </div>
+
+    <div class="col-md-6">
+        <label for="{{ $stavka_id }}lokacija_pin_y" class="form-label">Pin koordinata Y (opciono)</label>
+        <input type="number"
+               step="0.0001"
+               class="form-control"
+               id="{{ $stavka_id }}lokacija_pin_y"
+               name="lokacija_pin_y">
     </div>
 

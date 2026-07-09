@@ -608,7 +608,22 @@
                                             value="{{ $stavka->podpozicijaRadova ? ($stavka->podpozicijaRadova->sifra . ' - ' . $stavka->podpozicijaRadova->naziv) : '' }}">
                                     </div>
 
-                                    {{-- Datumi odmah ispod kategorija (bolje za pregled i mobilni) --}}
+                                    <div class="col-12">
+                                        <label for="{{ $stavka_id }}opis_radova" class="form-label small mb-1">Opis radova</label>
+                                        <textarea class="form-control form-control-sm"
+                                            id="{{ $stavka_id }}opis_radova"
+                                            name="opis_radova"
+                                            rows="3"></textarea>
+                                    </div>
+
+                                    <div class="col-12">
+                                        <label for="{{ $stavka_id }}napomene" class="form-label small mb-1">Napomene</label>
+                                        <textarea class="form-control form-control-sm"
+                                            id="{{ $stavka_id }}napomene"
+                                            name="napomene"
+                                            rows="2"></textarea>
+                                    </div>
+
                                     <div class="col-12 col-md-6">
                                         <label for="{{ $stavka_id }}pocetak_ir" class="form-label small mb-1">Početak IR</label>
                                         <input type="date"
@@ -643,22 +658,6 @@
                                             id="{{ $stavka_id }}realni_kraj"
                                             name="realni_kraj"
                                             value="{{ $stavka->realni_kraj ? $stavka->realni_kraj->format('Y-m-d') : '' }}">
-                                    </div>
-
-                                    <div class="col-12">
-                                        <label for="{{ $stavka_id }}opis_radova" class="form-label small mb-1">Opis radova</label>
-                                        <textarea class="form-control form-control-sm"
-                                            id="{{ $stavka_id }}opis_radova"
-                                            name="opis_radova"
-                                            rows="3"></textarea>
-                                    </div>
-
-                                    <div class="col-12">
-                                        <label for="{{ $stavka_id }}napomene" class="form-label small mb-1">Napomene</label>
-                                        <textarea class="form-control form-control-sm"
-                                            id="{{ $stavka_id }}napomene"
-                                            name="napomene"
-                                            rows="2"></textarea>
                                     </div>
 
                                     {{-- Lokacija na objektu (privremeno isključeno) --}}
