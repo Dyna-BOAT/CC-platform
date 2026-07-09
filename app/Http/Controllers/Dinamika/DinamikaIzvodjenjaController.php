@@ -149,6 +149,7 @@ class DinamikaIzvodjenjaController extends Controller
                     'plan_od' => $request->query('plan_od'),
                     'plan_do' => $request->query('plan_do'),
                     'pretraga' => $request->query('pretraga'),
+                    'sort_wbs' => $request->query('sort_wbs'),
                 ], fn ($v) => $v !== null && $v !== '');
 
                 return redirect()->route('dinamika.manage', array_merge([
@@ -165,6 +166,10 @@ class DinamikaIzvodjenjaController extends Controller
         $filterPlanOd = $request->query('plan_od'); // YYYY-MM-DD
         $filterPlanDo = $request->query('plan_do'); // YYYY-MM-DD
         $filterPretraga = trim((string) $request->query('pretraga', ''));
+        $sortWbs = strtolower((string) $request->query('sort_wbs', ''));
+        if (!in_array($sortWbs, ['asc', 'desc'], true)) {
+            $sortWbs = '';
+        }
 
         // If user requested to create the first version via ?verzija=1&create=true
         if ($verzija === 1 && $request->query('create') == 'true') {
@@ -258,6 +263,12 @@ class DinamikaIzvodjenjaController extends Controller
                 });
             }
 
+            if ($sortWbs !== '') {
+                $dinamikaQuery
+                    ->orderByRaw("CASE WHEN wbs_kod IS NULL OR TRIM(wbs_kod) = '' THEN 1 ELSE 0 END")
+                    ->orderBy('wbs_kod', $sortWbs);
+            }
+
             $dinamikaStavke = $dinamikaQuery
                 ->orderBy('pocetak_ir')
                 ->get();
@@ -276,7 +287,7 @@ class DinamikaIzvodjenjaController extends Controller
         return view('dinamika.panel.manage', compact(
             'project', 'versions', 'verzija', 'latestVersion', 'versionInfo', 'dinamikaStavke', 'canEdit', 'isDraft',
             'grupe', 'vrste', 'pozicije', 'podpozicije', 'planFiles', 'canSetPin',
-            'filterGrupa', 'filterVrsta', 'filterPlanOd', 'filterPlanDo', 'filterPretraga', 'highlightDinamikaId'
+            'filterGrupa', 'filterVrsta', 'filterPlanOd', 'filterPlanDo', 'filterPretraga', 'highlightDinamikaId', 'sortWbs'
         ));
     }
 

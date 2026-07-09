@@ -219,6 +219,9 @@
         <div class="card-body">
             <form method="GET" action="{{ route('dinamika.manage', $project->id) }}" class="row g-2 align-items-end">
                 <input type="hidden" name="verzija" value="{{ $verzija }}">
+                @if(!empty($sortWbs))
+                    <input type="hidden" name="sort_wbs" value="{{ $sortWbs }}">
+                @endif
 
                 <div class="col-12">
                     <label class="form-label mb-1" for="filter_pretraga">Pretraga po tekstu</label>
@@ -281,6 +284,16 @@
         <div class="card-body">
             @if($dinamikaStavke->count() > 0)
             @include('dinamika.panel.partials.status-badges-legend')
+            @php
+                $wbsSortBaseQuery = array_filter([
+                    'verzija' => $verzija,
+                    'grupa_radova_id' => $filterGrupa ?? null,
+                    'vrsta_radova_id' => $filterVrsta ?? null,
+                    'plan_od' => $filterPlanOd ?? null,
+                    'plan_do' => $filterPlanDo ?? null,
+                    'pretraga' => $filterPretraga ?? null,
+                ], fn ($v) => $v !== null && $v !== '');
+            @endphp
             <div class="table-responsive">
                 <table class="table table-sm table-bordered table-hover">
                     <thead class="table-light">
@@ -289,7 +302,23 @@
                                 <input type="checkbox" class="form-check-input m-0" id="js-mail-pick-din-all" aria-label="Označi sve stavke za mail">
                             </th>
                             <th>Kategorije</th>
-                            <th>WBS kod</th>
+                            <th style="min-width: 8.5rem;">
+                                <div class="d-flex align-items-center justify-content-between gap-1">
+                                    <span>WBS kod</span>
+                                    <div class="btn-group btn-group-sm" role="group" aria-label="Sortiranje po WBS kodu">
+                                        <a href="{{ route('dinamika.manage', array_merge(['project' => $project->id], $wbsSortBaseQuery, ['sort_wbs' => 'asc'])) }}"
+                                           class="btn btn-outline-secondary py-0 px-1 {{ ($sortWbs ?? '') === 'asc' ? 'active' : '' }}"
+                                           title="Sortiraj WBS rastuće (A→Z, 1→9)">
+                                            <i class="bi bi-sort-alpha-up"></i>
+                                        </a>
+                                        <a href="{{ route('dinamika.manage', array_merge(['project' => $project->id], $wbsSortBaseQuery, ['sort_wbs' => 'desc'])) }}"
+                                           class="btn btn-outline-secondary py-0 px-1 {{ ($sortWbs ?? '') === 'desc' ? 'active' : '' }}"
+                                           title="Sortiraj WBS opadajuće (Z→A, 9→1)">
+                                            <i class="bi bi-sort-alpha-down"></i>
+                                        </a>
+                                    </div>
+                                </div>
+                            </th>
                             <th>Ugovoreni izvođač</th>
                             <th>Opis radova</th>
                             <th>Napomena</th>
