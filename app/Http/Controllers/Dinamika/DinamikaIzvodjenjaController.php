@@ -35,6 +35,8 @@ class DinamikaIzvodjenjaController extends Controller
             'admin',
             'superadmin',
             'Koordinator projekta',
+            'Plan i analiza',
+            'Plan i anlaiza',
             'Rukovodilac radova na gradilištu AG',
             'Rukovodilac radova na gradilistu AG',
             'Menadžer gradilišne dokumentacije',
@@ -102,6 +104,7 @@ class DinamikaIzvodjenjaController extends Controller
             'Menadžer gradilišne dokumentacije',
             'Menadzer gradilisne dokumentacije',
             'Plan i analiza',
+            'Plan i anlaiza',
         ]);
     }
 

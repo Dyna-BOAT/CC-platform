@@ -62,7 +62,7 @@
 
     @if(!$canEdit)
     <div class="alert alert-warning">
-        <i class="bi bi-eye"></i> <strong>Režim pregleda:</strong> Imate dozvolu samo za pregled dinamike. Izmene mogu vršiti Admin, Koordinator projekta, Rukovodilac radova na gradilištu AG ili Menadžer gradilišne dokumentacije.
+        <i class="bi bi-eye"></i> <strong>Režim pregleda:</strong> Imate dozvolu samo za pregled dinamike. Izmene mogu vršiti Admin, Koordinator projekta, Plan i analiza, Rukovodilac radova na gradilištu AG ili Menadžer gradilišne dokumentacije.
     </div>
     @endif
 
@@ -870,7 +870,8 @@
             });
         });
 
-        function populateVrste(prefix, selectedId) {
+        function populateVrste(prefix, selectedId, triggerCascade) {
+            if (triggerCascade === undefined) triggerCascade = true;
             const sel = document.getElementById(prefix + 'vrsta_radova_id');
             const grupaEl = document.getElementById(prefix + 'grupa_radova_id');
             const grupaId = grupaEl ? (grupaEl.value || '') : '';
@@ -886,12 +887,14 @@
                     sel.appendChild(opt);
                 }
             });
-            // trigger change to populate pozicije
-            const evt = new Event('change');
-            sel.dispatchEvent(evt);
+            if (triggerCascade) {
+                const evt = new Event('change');
+                sel.dispatchEvent(evt);
+            }
         }
 
-        function populatePozicije(prefix, selectedId) {
+        function populatePozicije(prefix, selectedId, triggerCascade) {
+            if (triggerCascade === undefined) triggerCascade = true;
             const sel = document.getElementById(prefix + 'pozicija_radova_id');
             const vrstaEl = document.getElementById(prefix + 'vrsta_radova_id');
             const vrstaId = vrstaEl ? (vrstaEl.value || '') : '';
@@ -907,8 +910,10 @@
                     sel.appendChild(opt);
                 }
             });
-            const evt = new Event('change');
-            sel.dispatchEvent(evt);
+            if (triggerCascade) {
+                const evt = new Event('change');
+                sel.dispatchEvent(evt);
+            }
         }
 
         function populatePodpozicije(prefix, selectedId) {
@@ -926,6 +931,83 @@
                     if (selectedId && String(selectedId) === String(p.id)) opt.selected = true;
                     sel.appendChild(opt);
                 }
+            });
+        }
+
+        function applyKategorijaSelection(prefix, item) {
+            const grupaEl = document.getElementById(prefix + 'grupa_radova_id');
+            if (grupaEl && item.grupa_radova_id) {
+                grupaEl.value = String(item.grupa_radova_id);
+            }
+            populateVrste(prefix, item.vrsta_radova_id || null, false);
+            populatePozicije(prefix, item.pozicija_radova_id || null, false);
+            populatePodpozicije(prefix, item.podpozicija_radova_id || null);
+        }
+
+        function initDinamikaKategorijaSearch(input) {
+            if (!input || input.dataset.kategorijaSearchBound === '1') return;
+            input.dataset.kategorijaSearchBound = '1';
+
+            const prefix = input.dataset.prefix || '';
+            const resultsEl = document.getElementById(prefix + 'kategorija_results');
+            if (!resultsEl) return;
+
+            let timer = null;
+            const searchUrl = @json(route('ajax.search-kategorije'));
+
+            input.addEventListener('input', function() {
+                const q = this.value.trim();
+                clearTimeout(timer);
+                resultsEl.innerHTML = '';
+                if (q.length < 1) return;
+
+                timer = setTimeout(function() {
+                    fetch(searchUrl + '?q=' + encodeURIComponent(q), {
+                        headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+                    })
+                        .then(function(r) { return r.json(); })
+                        .then(function(data) {
+                            resultsEl.innerHTML = '';
+                            if (!data || !data.length) {
+                                resultsEl.innerHTML = '<li class="list-group-item text-muted small">Nema rezultata</li>';
+                                return;
+                            }
+                            data.forEach(function(item) {
+                                const li = document.createElement('li');
+                                li.className = 'list-group-item list-group-item-action';
+                                const typeLabel = item.type ? String(item.type).charAt(0).toUpperCase() + String(item.type).slice(1) : '';
+                                li.innerHTML = '<span class="badge bg-secondary me-2">' + typeLabel + '</span>' + (item.label || '');
+                                li.addEventListener('click', function() {
+                                    applyKategorijaSelection(prefix, item);
+                                    input.value = item.label || '';
+                                    resultsEl.innerHTML = '';
+                                });
+                                resultsEl.appendChild(li);
+                            });
+                        })
+                        .catch(function() {
+                            resultsEl.innerHTML = '<li class="list-group-item text-danger small">Greška pri pretrazi</li>';
+                        });
+                }, 250);
+            });
+
+            document.addEventListener('click', function(e) {
+                if (!e.target.closest('#' + prefix + 'kategorija_search') && !e.target.closest('#' + prefix + 'kategorija_results')) {
+                    resultsEl.innerHTML = '';
+                }
+            });
+        }
+
+        document.querySelectorAll('.dinamika-kategorija-search').forEach(function(input) {
+            initDinamikaKategorijaSearch(input);
+        });
+
+        const addStavkaModal = document.getElementById('addStavkaModal');
+        if (addStavkaModal) {
+            addStavkaModal.addEventListener('shown.bs.modal', function() {
+                document.querySelectorAll('#addStavkaModal .dinamika-kategorija-search').forEach(function(input) {
+                    initDinamikaKategorijaSearch(input);
+                });
             });
         }
 

@@ -763,6 +763,8 @@ Route::post('/tender/{tender}/grupa/{grupa}/odobri', [AnalizaPonudaController::c
 Route::post('/plan/set-odobrena', [PlanUgovaranjaController::class, 'setOdobrena']);
 
 Route::get('/ajax/search-grupa', [KategorijeRadovaController::class, 'searchGrupa']);
+Route::get('/ajax/search-kategorije', [KategorijeRadovaController::class, 'searchKategorije'])
+    ->name('ajax.search-kategorije');
 Route::get('/ajax/vrste-radova/{grupaId}', [KategorijeRadovaController::class, 'searchVrsteByGrupa']);
 Route::get('/ajax/pozicije-radova/{vrstaId}', [KategorijeRadovaController::class, 'searchPozicije']);
 Route::get('/ajax/podpozicije-radova/{pozicijaId}', [KategorijeRadovaController::class, 'searchPodpozicije']);

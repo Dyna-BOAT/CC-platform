@@ -23,6 +23,20 @@
         </select>
     </div>
 
+    <div class="col-12 position-relative">
+        <label for="{{ $stavka_id }}kategorija_search" class="form-label">Pretraga kategorija</label>
+        <input type="text"
+               class="form-control dinamika-kategorija-search"
+               id="{{ $stavka_id }}kategorija_search"
+               data-prefix="{{ $stavka_id }}"
+               autocomplete="off"
+               placeholder="Unesite šifru ili naziv (grupa, vrsta, pozicija, podpozicija)...">
+        <ul id="{{ $stavka_id }}kategorija_results"
+            class="list-group position-absolute mt-1 w-100 dinamika-kategorija-results"
+            style="z-index: 1060; max-height: 280px; overflow-y: auto;"></ul>
+        <div class="form-text">Izaberite rezultat da se automatski popune kategorije ispod.</div>
+    </div>
+
     <div class="col-md-6">
         <label for="{{ $stavka_id }}grupa_radova_id" class="form-label">Grupa radova <span class="text-danger">*</span></label>
         <select class="form-select" id="{{ $stavka_id }}grupa_radova_id" name="grupa_radova_id" required>
