@@ -30,12 +30,17 @@ class UgovorInvestitorAccess
      */
     public static function canDelete(?User $user, $ugovor): bool
     {
-        if (! self::canAccess($user)) {
+        if ($user === null) {
             return false;
         }
 
+        // Admin uvek može da obriše (i tuđi ugovor).
         if ($user->hasAnyRole(['admin', 'superadmin'])) {
             return true;
+        }
+
+        if (! self::canAccess($user)) {
+            return false;
         }
 
         $createdBy = (int) ($ugovor->created_by ?? 0);
