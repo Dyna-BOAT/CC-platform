@@ -26,12 +26,12 @@
                         <span class="badge bg-light text-dark border" id="selectedKooperantBadge">Kooperant: —</span>
                     </div>
                     <div class="alert alert-info py-2">
-                        Ova forma služi za <strong>dodavanje ugovora</strong> uz <strong>odobrenu ponudu</strong>.
-                        <br>
-                        Ako <strong>nema stavke plana</strong>, izaberite odobrenu ponudu sa liste — plan se kreira automatski, a stavke dinamike možete dodati kasnije na strani
+                        Izaberite <strong>odobrenu ponudu</strong> i priložite ugovor.
+                        Stavka plana je <strong>opciona</strong> — ako nije izabrana, kreira se nova.
+                        Stavke dinamike možete dodati kasnije na
                         <a href="{{ route('plan.odobrena-ponuda.index', $project->id) }}">Odobrena ponuda i dinamika</a>.
                         <br>
-                        <span class="text-muted">Aneks se dodaje kroz posebnu formu (dugme <strong>Dodaj aneks</strong> na listi ugovora).</span>
+                        <span class="text-muted">Aneks se dodaje kroz dugme <strong>Dodaj aneks</strong> na listi ugovora.</span>
                     </div>
                     <form id="uploadForm" method="POST" action="{{ route('plan.podugovaranja.upload', $project->id) }}" enctype="multipart/form-data">
                         @csrf
@@ -41,37 +41,31 @@
                         <div class="mb-2">
                             <div class="small text-muted">Tip dokumenta: <strong>Ugovor</strong></div>
                         </div>
-                        @php
-                            $imaStavkePlanaSaOdobrenom = isset($planStavkeSaOdobrenom) && $planStavkeSaOdobrenom->count() > 0;
-                            $imaOdobreneZaBezPlana = (isset($odobrenePonudeSaSaglasnoscu) && $odobrenePonudeSaSaglasnoscu->count() > 0)
-                                || (isset($odobrenePonudeSaPlana) && $odobrenePonudeSaPlana->count() > 0);
-                            $defaultBezPlana = !$imaStavkePlanaSaOdobrenom && $imaOdobreneZaBezPlana;
-                        @endphp
-                        <div class="mb-3">
-                            <label class="form-label">Način dodavanja ugovora</label>
-                            <div class="btn-group w-100 flex-wrap" role="group" aria-label="Način dodavanja ugovora">
-                                <input type="radio" class="btn-check" name="ugovor_source_mode" id="mode_sa_planom" value="plan" @checked(!$defaultBezPlana) @disabled(!$imaStavkePlanaSaOdobrenom)>
-                                <label class="btn btn-outline-primary @if(!$imaStavkePlanaSaOdobrenom) disabled @endif" for="mode_sa_planom">Sa stavkom plana</label>
-                                <input type="radio" class="btn-check" name="ugovor_source_mode" id="mode_bez_plana" value="bez_plana" @checked($defaultBezPlana) @disabled(!$imaOdobreneZaBezPlana)>
-                                <label class="btn btn-outline-primary @if(!$imaOdobreneZaBezPlana) disabled @endif" for="mode_bez_plana">Bez stavke plana (odobrena ponuda)</label>
-                            </div>
-                            @if(!$imaStavkePlanaSaOdobrenom && $imaOdobreneZaBezPlana)
-                                <small class="text-muted d-block mt-1">Nema stavki plana sa odobrenom ponudom — birajte direktno sa liste odobrenih ponuda.</small>
-                            @endif
-                        </div>
-                        <div id="bez_plana_block" class="mb-2 @if(!$defaultBezPlana) d-none @endif">
+                        <div id="bez_plana_block" class="mb-2">
                             <label class="form-label">Odobrena ponuda <span class="text-danger">*</span></label>
                             <input type="search" id="bez_plana_search" class="form-control mb-2" placeholder="Pretraži po partneru, kategoriji, PD #..." autocomplete="off">
+                            @php
+                                $imaOdobreneListe = (isset($odobrenePonudeSaSaglasnoscu) && $odobrenePonudeSaSaglasnoscu->count() > 0)
+                                    || (isset($odobrenePonudeSaPlana) && $odobrenePonudeSaPlana->count() > 0);
+                            @endphp
+                            @if(!$imaOdobreneListe)
+                                <div class="alert alert-warning py-2 small mb-2">
+                                    Nema odobrenih ponuda za ovaj projekat u listi.
+                                    Proverite da li je u <strong>Analizi ponuda</strong> označena odobrena ponuda
+                                    (ili <code>finalna</code> na listi ponuda).
+                                </div>
+                            @endif
                             <select id="bez_plana_odobrena_select" class="form-select" size="8" aria-label="Lista odobrenih ponuda">
                                 <option value="">— Izaberite odobrenu ponudu —</option>
                                 @if(isset($odobrenePonudeSaSaglasnoscu) && $odobrenePonudeSaSaglasnoscu->count())
-                                    <optgroup label="Analiza ponuda (sa saglasnošću)">
+                                    <optgroup label="Analiza ponuda (odobrene)">
                                         @foreach($odobrenePonudeSaSaglasnoscu as $doc)
                                             @php
                                                 $partner = $doc->ponuda?->poslovniPartner?->naziv ?? $doc->ponuda?->naziv_ponudjaca ?? $doc->poslovni_partner_name ?? '';
                                                 $vred = $doc->ponuda?->vrednost_radova;
                                                 $valuta = $doc->ponuda?->valuta_placanja ?? '';
                                                 $partnerId = $doc->ponuda?->poslovni_partner_id ?? '';
+                                                $imaSaglasnost = !empty($doc->saglasnost_google_file_id);
                                                 $grupe = $doc->ponuda?->grupeRadova?->pluck('naziv')?->filter()?->values()?->all() ?? [];
                                                 if (empty($grupe) && $doc->ponuda?->grupaRadova) {
                                                     $grupe = [$doc->ponuda->grupaRadova->naziv];
@@ -97,7 +91,8 @@
                                             >
                                                 PD #{{ $doc->id }} — {{ $partner ?: 'Partner N/A' }}
                                                 @if($vred) — {{ number_format((float) $vred, 2, ',', '.') }} @endif
-                                                @if($kat) — {{ \Illuminate\Support\Str::limit($kat, 100) }} @endif
+                                                @if($imaSaglasnost) — saglasnost @else — bez saglasnosti @endif
+                                                @if($kat) — {{ \Illuminate\Support\Str::limit($kat, 80) }} @endif
                                             </option>
                                         @endforeach
                                     </optgroup>
@@ -142,14 +137,18 @@
                                     </optgroup>
                                 @endif
                             </select>
-                            <small class="text-muted">„PD“ = ponuda iz analize sa saglasnošću. Stavka plana se kreira automatski pri čuvanju ugovora. Dinamiku dodajete kasnije.</small>
+                            <small class="text-muted">„PD“ = odobrena ponuda iz analize. Ako ne izaberete stavku plana ispod, kreira se nova.</small>
                         </div>
-                        <div id="sa_planom_block" class="@if($defaultBezPlana) d-none @endif">
+                        <div id="sa_planom_block">
                         <div class="mb-2">
-                            <label class="form-label">Stavka plana ugovaranja <span class="text-danger">*</span></label>
+                            <label class="form-label">Stavka plana ugovaranja <span class="text-muted">(opciono)</span></label>
                             <input type="search" id="plan_search" class="form-control mb-2" placeholder="Pretraži stavke plana (šifra/kategorija/partner)..." autocomplete="off">
 
-                            <div class="border rounded p-2" style="max-height: 320px; overflow-y: auto;">
+                            <div class="border rounded p-2" style="max-height: 220px; overflow-y: auto;">
+                                <button type="button" class="btn btn-outline-dark w-100 text-start mb-2 plan-pick" data-plan-id="" id="plan_pick_none">
+                                    <div class="fw-semibold">Bez stavke plana — kreira se nova</div>
+                                    <div class="small text-muted">Podaci se preuzimaju sa odabrane odobrene ponude.</div>
+                                </button>
                                 @isset($planStavkeSaOdobrenom)
                                     @forelse($planStavkeSaOdobrenom as $ps)
                                         @php
@@ -192,14 +191,14 @@
                                             </div>
                                         </button>
                                     @empty
-                                        <div class="text-muted small">Nema stavki plana sa odobrenom ponudom.</div>
+                                        <div class="text-muted small">Nema postojećih stavki plana sa odobrenom ponudom.</div>
                                     @endforelse
                                 @endisset
                             </div>
 
                             {{-- Hidden select stays as the canonical form field + data carrier for autofill --}}
                             <select name="plan_id" id="plan_id" class="form-select d-none">
-                                <option value="">— Izaberite stavku plana —</option>
+                                <option value="">— Bez stavke plana (kreira se nova) —</option>
                                 @isset($planStavkeSaOdobrenom)
                                     @foreach($planStavkeSaOdobrenom as $ps)
                                         @php
@@ -235,11 +234,9 @@
                                     @endforeach
                                 @endisset
                             </select>
-                            <small class="text-muted">Prikazuju se samo stavke plana koje imaju odobrenu ponudu.</small>
+                            <small class="text-muted">Opciono. Ako nije izabrana, pri čuvanju se kreira nova stavka plana iz odobrene ponude.</small>
                         </div>
-                        <div class="mb-2" id="odobrena_ponuda_block">
-                            <label class="form-label">Odobrena ponuda (1:1 sa ugovorom) <span class="text-danger">*</span></label>
-                            <div id="odobrena_auto_label" class="alert alert-success py-2 small d-none mb-2" role="status"></div>
+                        <div class="mb-2 d-none" id="odobrena_ponuda_block" aria-hidden="true">
                             <select name="odobrena_ponuda_file_id" id="odobrena_ponuda_file_id" class="form-select">
                                 <option value="">— Izaberite odobrenu ponudu —</option>
                                 @isset($odobrenaPonudaFiles)
@@ -261,9 +258,10 @@
                                     @endforeach
                                 @endisset
                             </select>
-                            <small id="odobrena_ponuda_hint" class="text-muted">Automatski se bira odobrena ponuda sa saglasnošću koja odgovara kategorijama radova na izabranoj stavci plana (ako je jedina).</small>
+                            <div id="odobrena_auto_label" class="d-none"></div>
+                            <small id="odobrena_ponuda_hint" class="d-none"></small>
                         </div>
-                        </div>{{-- /sa_planom_block --}}
+                        </div>
                         <div class="mb-2">
                             <label class="form-label">Kooperant / Dobavljač (opciono)</label>
                             <input type="hidden" name="supplier_id" id="supplier_id" value="" />
@@ -369,57 +367,43 @@
                             var msg = document.getElementById('uploadMsg');
                             if (!btn || !form || btn.dataset.uploadBound === '1') return;
                             btn.dataset.uploadBound = '1';
-                            function isBezPlanaMode() {
-                                var r = document.querySelector('input[name="ugovor_source_mode"]:checked');
-                                return r && r.value === 'bez_plana';
-                            }
-                            function resolveOdobrenaBeforeUpload() {
-                                if (isBezPlanaMode()) return 'bez_plana';
-                                var sel = document.getElementById('odobrena_ponuda_file_id');
+                            function resolveOdobrenaSelection() {
+                                var hidPd = document.getElementById('ponuda_dokument_id');
+                                var hidPf = document.getElementById('plan_odobrena_file_id');
+                                var bezSel = document.getElementById('bez_plana_odobrena_select');
+                                if (hidPd) hidPd.value = '';
+                                if (hidPf) hidPf.value = '';
+                                if (bezSel && bezSel.value) {
+                                    var opt = bezSel.options[bezSel.selectedIndex];
+                                    if (opt && opt.getAttribute('data-kind') === 'pd' && hidPd) {
+                                        hidPd.value = opt.getAttribute('data-doc-id') || '';
+                                    } else if (opt && opt.getAttribute('data-kind') === 'pf' && hidPf) {
+                                        hidPf.value = opt.getAttribute('data-file-id') || '';
+                                    }
+                                }
+                                if ((hidPd && hidPd.value) || (hidPf && hidPf.value)) return true;
                                 var planId = (document.getElementById('plan_id') || {}).value || '';
-                                if (!sel || !planId) return '';
-                                if (sel.value) return sel.value;
+                                var sel = document.getElementById('odobrena_ponuda_file_id');
+                                if (!sel || !planId) return false;
+                                if (sel.value) return true;
                                 var autoMap = window.__autoOdobrenaByPlanId || {};
                                 var autoId = autoMap[planId] || autoMap[String(planId)];
                                 if (autoId) {
                                     sel.value = String(autoId);
-                                    return String(autoId);
+                                    return true;
                                 }
                                 if (typeof filterOdobrenaOptions === 'function') {
                                     try { filterOdobrenaOptions(); } catch (e) {}
                                 }
-                                return sel.value || '';
-                            }
-                            function resolveBezPlanaSelection() {
-                                var sel = document.getElementById('bez_plana_odobrena_select');
-                                if (!sel || !sel.value) return false;
-                                var opt = sel.options[sel.selectedIndex];
-                                if (!opt || !opt.value) return false;
-                                var hidPd = document.getElementById('ponuda_dokument_id');
-                                var hidPf = document.getElementById('plan_odobrena_file_id');
-                                if (hidPd) hidPd.value = '';
-                                if (hidPf) hidPf.value = '';
-                                if (opt.getAttribute('data-kind') === 'pd') {
-                                    if (hidPd) hidPd.value = opt.getAttribute('data-doc-id') || '';
-                                } else if (opt.getAttribute('data-kind') === 'pf') {
-                                    if (hidPf) hidPf.value = opt.getAttribute('data-file-id') || '';
-                                }
-                                return !!(hidPd && hidPd.value) || !!(hidPf && hidPf.value);
+                                return !!(sel.value);
                             }
 
                             btn.addEventListener('click', function () {
-                                var bezPlana = isBezPlanaMode();
-                                var planId = bezPlana ? '' : ((document.getElementById('plan_id') || {}).value || '');
-                                var odobrena = resolveOdobrenaBeforeUpload();
+                                var hasOdobrena = resolveOdobrenaSelection();
                                 var fileEl = form.querySelector('input[type="file"][name="file"]');
                                 var hasFile = fileEl && fileEl.files && fileEl.files.length > 0;
                                 var missing = [];
-                                if (bezPlana) {
-                                    if (!resolveBezPlanaSelection()) missing.push('odobrenu ponudu sa liste');
-                                } else {
-                                    if (!planId) missing.push('stavku plana (klik na stavku levo)');
-                                    if (!odobrena) missing.push('odobrenu ponudu sa saglasnošću za kategorije stavke');
-                                }
+                                if (!hasOdobrena) missing.push('odobrenu ponudu');
                                 if (!hasFile) missing.push('datoteku ugovora');
                                 if (missing.length) {
                                     var txt = 'Popunite: ' + missing.join(', ') + '.';
@@ -917,35 +901,11 @@ function initAzuUgovaranjaPage(){
 
     let selectedOdobrenaFileId = null;
 
-    const bezPlanaBlock = document.getElementById('bez_plana_block');
-    const saPlanomBlock = document.getElementById('sa_planom_block');
-    const modeRadios = Array.from(document.querySelectorAll('input[name="ugovor_source_mode"]'));
     const bezPlanaSelect = document.getElementById('bez_plana_odobrena_select');
     const bezPlanaSearch = document.getElementById('bez_plana_search');
     const hidPonudaDokumentId = document.getElementById('ponuda_dokument_id');
     const hidPlanOdobrenaFileId = document.getElementById('plan_odobrena_file_id');
-
-    function isBezPlanaMode() {
-        const r = document.querySelector('input[name="ugovor_source_mode"]:checked');
-        return !!(r && r.value === 'bez_plana');
-    }
-
-    function setUgovorSourceMode(mode) {
-        const bez = mode === 'bez_plana';
-        if (bezPlanaBlock) bezPlanaBlock.classList.toggle('d-none', !bez);
-        if (saPlanomBlock) saPlanomBlock.classList.toggle('d-none', bez);
-        if (bez) {
-            if (planSelect) planSelect.value = '';
-            setPickedPlanVisual('');
-            const odSel = document.getElementById('odobrena_ponuda_file_id');
-            if (odSel) odSel.value = '';
-        } else {
-            if (hidPonudaDokumentId) hidPonudaDokumentId.value = '';
-            if (hidPlanOdobrenaFileId) hidPlanOdobrenaFileId.value = '';
-            if (bezPlanaSelect) bezPlanaSelect.selectedIndex = 0;
-        }
-        syncHeaderBadges();
-    }
+    const odobrenaPlanBlock = document.getElementById('odobrena_ponuda_block');
 
     function syncBezPlanaHiddenFields() {
         if (!bezPlanaSelect) return false;
@@ -967,8 +927,20 @@ function initAzuUgovaranjaPage(){
     function fillFromBezPlanaOdobrena() {
         if (!bezPlanaSelect) return;
         const opt = bezPlanaSelect.options[bezPlanaSelect.selectedIndex];
-        if (!opt || !bezPlanaSelect.value) return;
+        if (!opt || !bezPlanaSelect.value) {
+            syncBezPlanaHiddenFields();
+            syncHeaderBadges();
+            return;
+        }
         syncBezPlanaHiddenFields();
+
+        // Ako je izabran PF koji već ima plan, opciono ga označi
+        const linkedPlanId = opt.getAttribute('data-plan-id') || '';
+        const planSelEl = document.getElementById('plan_id');
+        if (linkedPlanId && planSelEl && !planSelEl.value) {
+            planSelEl.value = linkedPlanId;
+            if (typeof setPickedPlanVisual === 'function') setPickedPlanVisual(linkedPlanId);
+        }
 
         const vrednost = opt.getAttribute('data-vrednost') || '';
         const valuta = (opt.getAttribute('data-valuta') || '').toString().trim().toUpperCase();
@@ -998,11 +970,6 @@ function initAzuUgovaranjaPage(){
         if (typeof syncUploadDerivedPreview === 'function') syncUploadDerivedPreview();
     }
 
-    modeRadios.forEach(function (radio) {
-        radio.addEventListener('change', function () {
-            setUgovorSourceMode(this.value);
-        });
-    });
     if (bezPlanaSelect) {
         bezPlanaSelect.addEventListener('change', fillFromBezPlanaOdobrena);
     }
@@ -1029,43 +996,45 @@ function initAzuUgovaranjaPage(){
     const uploadMsg = document.getElementById('uploadMsg');
 
     function syncHeaderBadges() {
-        const bezPlana = isBezPlanaMode();
-        const pid = (!bezPlana && planSelect) ? (planSelect.value || '') : '';
-        const planOpt = (!bezPlana && planSelect && planSelect.selectedIndex >= 0) ? planSelect.options[planSelect.selectedIndex] : null;
+        const pid = planSelect ? (planSelect.value || '') : '';
+        const planOpt = (planSelect && planSelect.selectedIndex >= 0) ? planSelect.options[planSelect.selectedIndex] : null;
         const planText = planOpt ? (planOpt.textContent || '').trim() : '';
 
-        const odSel = document.getElementById('odobrena_ponuda_file_id');
-        const odOpt = (!bezPlana && odSel && odSel.selectedIndex >= 0) ? odSel.options[odSel.selectedIndex] : null;
-        let odText = (!bezPlana && odOpt && (odSel.value || '')) ? (odOpt.textContent || '').trim() : '';
-        if (bezPlana && bezPlanaSelect && bezPlanaSelect.value) {
+        let odText = '';
+        if (bezPlanaSelect && bezPlanaSelect.value) {
             const bopt = bezPlanaSelect.options[bezPlanaSelect.selectedIndex];
             odText = bopt ? (bopt.textContent || '').trim() : '';
+        } else {
+            const odSel = document.getElementById('odobrena_ponuda_file_id');
+            const odOpt = (odSel && odSel.selectedIndex >= 0) ? odSel.options[odSel.selectedIndex] : null;
+            odText = odOpt && (odSel.value || '') ? (odOpt.textContent || '').trim() : '';
         }
 
         const kooperantInput = document.getElementById('kooperant_search');
         const kooperantText = (kooperantInput && kooperantInput.value) ? kooperantInput.value.trim() : '';
 
-        const type = 'ugovor';
         if (modeBadge) {
-            modeBadge.textContent = bezPlana ? 'Režim: Ugovor (bez stavke plana)' : 'Režim: Ugovor';
-            modeBadge.className = bezPlana ? 'badge bg-info text-dark' : 'badge bg-secondary';
+            modeBadge.textContent = pid ? 'Režim: Ugovor' : 'Režim: Ugovor (nova stavka plana)';
+            modeBadge.className = pid ? 'badge bg-secondary' : 'badge bg-info text-dark';
         }
         if (selectedPlanBadge) {
-            selectedPlanBadge.textContent = bezPlana
-                ? 'Stavka plana: (kreira se automatski)'
-                : ('Stavka plana: ' + (pid ? planText : '—'));
+            selectedPlanBadge.textContent = pid
+                ? ('Stavka plana: ' + planText)
+                : 'Stavka plana: (kreira se nova)';
         }
         if (selectedOdobrenaBadge) selectedOdobrenaBadge.textContent = 'Odobrena ponuda: ' + (odText || '—');
         if (selectedKooperantBadge) selectedKooperantBadge.textContent = 'Kooperant: ' + (kooperantText || '—');
 
-        // Enable Upload only when required fields are present
+        if (odobrenaPlanBlock) {
+            // Uvek sakriven — odobrena se bira iz glavne liste (PD/PF)
+            odobrenaPlanBlock.classList.add('d-none');
+        }
+
         const fileInput = document.querySelector('#uploadForm input[type="file"][name="file"]');
         const hasFile = !!(fileInput && fileInput.files && fileInput.files.length > 0);
-        const hasPlan = bezPlana || !!pid;
-        const hasOdobrena = bezPlana
-            ? !!(bezPlanaSelect && bezPlanaSelect.value)
-            : !!(odSel && odSel.value);
-        const canUpload = hasPlan && hasFile && hasOdobrena;
+        const hasOdobrena = !!(bezPlanaSelect && bezPlanaSelect.value)
+            || !!(pid && document.getElementById('odobrena_ponuda_file_id') && document.getElementById('odobrena_ponuda_file_id').value);
+        const canUpload = hasFile && hasOdobrena;
         if (uploadBtn) {
             uploadBtn.classList.toggle('btn-primary', canUpload);
             uploadBtn.classList.toggle('btn-outline-secondary', !canUpload);
@@ -1073,8 +1042,7 @@ function initAzuUgovaranjaPage(){
         }
         if (uploadMsg && !canUpload) {
             const parts = [];
-            if (!bezPlana && !pid) parts.push('stavku plana');
-            if (!hasOdobrena) parts.push(bezPlana ? 'odobrenu ponudu sa liste' : 'odobrenu ponudu (saglasnost/kategorije)');
+            if (!hasOdobrena) parts.push('odobrenu ponudu');
             if (!hasFile) parts.push('datoteku');
             if (parts.length && !(uploadMsg.dataset.userBusy === '1')) {
                 uploadMsg.textContent = 'Još treba: ' + parts.join(', ') + '.';
@@ -1086,6 +1054,14 @@ function initAzuUgovaranjaPage(){
         if (!planSelect) return;
         const opt = planSelect.options[planSelect.selectedIndex];
         if (!opt) return;
+        // Ako nije izabrana stavka plana, zadrži podatke sa odobrene ponude
+        if (!planSelect.value) {
+            if (bezPlanaSelect && bezPlanaSelect.value) {
+                fillFromBezPlanaOdobrena();
+            }
+            syncHeaderBadges();
+            return;
+        }
         const vrednost = opt.getAttribute('data-vrednost') || '';
         const valuta = opt.getAttribute('data-valuta') || '';
         const pocetak = opt.getAttribute('data-pocetak') || '';
@@ -1153,8 +1129,10 @@ function initAzuUgovaranjaPage(){
     const planPickButtons = Array.from(document.querySelectorAll('.plan-pick'));
     function setPickedPlanVisual(planId) {
         planPickButtons.forEach(function (b) {
-            const isActive = (b.getAttribute('data-plan-id') || '') === String(planId || '');
-            b.classList.toggle('btn-outline-secondary', !isActive);
+            const btnPlanId = b.getAttribute('data-plan-id') || '';
+            const isActive = btnPlanId === String(planId || '');
+            b.classList.toggle('btn-outline-secondary', !isActive && btnPlanId !== '');
+            b.classList.toggle('btn-outline-dark', !isActive && btnPlanId === '');
             b.classList.toggle('btn-primary', isActive);
         });
     }
@@ -1186,6 +1164,11 @@ function initAzuUgovaranjaPage(){
         planSearch.addEventListener('input', function () {
             const q = (this.value || '').trim().toLowerCase();
             planPickButtons.forEach(function (b) {
+                const planId = b.getAttribute('data-plan-id') || '';
+                if (planId === '') {
+                    b.style.display = '';
+                    return;
+                }
                 const blob = (b.getAttribute('data-search') || '').toLowerCase();
                 b.style.display = (!q || blob.includes(q)) ? '' : 'none';
             });
@@ -1193,8 +1176,10 @@ function initAzuUgovaranjaPage(){
     }
 
     // If there is already a selected plan (e.g. browser restores state), sync highlight
-    if (planSelect && planSelect.value) {
-        setPickedPlanVisual(planSelect.value);
+    if (planSelect) {
+        setPickedPlanVisual(planSelect.value || '');
+    } else {
+        setPickedPlanVisual('');
     }
 
     // Aneks modal: populate hidden inputs from clicked button
@@ -1358,17 +1343,11 @@ function initAzuUgovaranjaPage(){
 
     function uploadMissingFields() {
         const missing = [];
-        const bezPlana = isBezPlanaMode();
-        const pid = (!bezPlana && planSelect) ? (planSelect.value || '') : '';
-        const odSel = document.getElementById('odobrena_ponuda_file_id');
         const fileInput = document.querySelector('#uploadForm input[type="file"][name="file"]');
         const hasFile = !!(fileInput && fileInput.files && fileInput.files.length > 0);
-        if (bezPlana) {
-            if (!(bezPlanaSelect && bezPlanaSelect.value)) missing.push('odobrenu ponudu sa liste');
-        } else {
-            if (!pid) missing.push('stavku plana (klik levo)');
-            if (!(odSel && odSel.value)) missing.push('odobrenu ponudu sa saglasnošću za kategorije stavke');
-        }
+        const hasOdobrena = !!(bezPlanaSelect && bezPlanaSelect.value)
+            || !!(planSelect && planSelect.value && document.getElementById('odobrena_ponuda_file_id') && document.getElementById('odobrena_ponuda_file_id').value);
+        if (!hasOdobrena) missing.push('odobrenu ponudu');
         if (!hasFile) missing.push('datoteku ugovora');
         return missing;
     }
@@ -1392,9 +1371,7 @@ function initAzuUgovaranjaPage(){
             if (typeof filterOdobrenaOptions === 'function') {
                 try { filterOdobrenaOptions(); } catch (e) {}
             }
-            if (isBezPlanaMode()) {
-                syncBezPlanaHiddenFields();
-            }
+            syncBezPlanaHiddenFields();
 
             const missing = uploadMissingFields();
             if (missing.length > 0) {
