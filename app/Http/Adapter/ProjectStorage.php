@@ -79,6 +79,7 @@ class ProjectStorage
         $client = new GoogleClient();
         $client->setClientId($project->google_client_id);
         $client->setClientSecret($project->google_client_secret);
+        $client->setAccessType('offline');
 
         if (!$project->google_refresh_token) {
             throw new \LogicException('Google refresh token nije postavljen za ovaj projekat.');
@@ -93,7 +94,29 @@ class ProjectStorage
         // Ako je access token istekao, osveži ga
         if ($client->isAccessTokenExpired()) {
             $newToken = $client->fetchAccessTokenWithRefreshToken($project->google_refresh_token);
-            $project->google_access_token = $newToken['access_token'] ?? $project->google_access_token;
+
+            if (! is_array($newToken)
+                || ! empty($newToken['error'])
+                || empty($newToken['access_token'])
+            ) {
+                $detail = is_array($newToken)
+                    ? ($newToken['error_description'] ?? $newToken['error'] ?? 'nema access_token')
+                    : 'neočekivan odgovor';
+
+                throw new \RuntimeException(
+                    'Google Drive token nije moguće osvežiti. Ponovo poveži Google nalog za projekat. (' . $detail . ')'
+                );
+            }
+
+            // Google često ne vrati refresh_token pri refresh-u — zadrži postojeći.
+            if (empty($newToken['refresh_token'])) {
+                $newToken['refresh_token'] = $project->google_refresh_token;
+            }
+
+            $project->google_access_token = $newToken['access_token'];
+            if (! empty($newToken['refresh_token'])) {
+                $project->google_refresh_token = $newToken['refresh_token'];
+            }
             $project->save();
             $client->setAccessToken($newToken);
         }
