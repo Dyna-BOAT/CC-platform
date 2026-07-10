@@ -50,15 +50,15 @@
                             @endphp
                             @if(!$imaOdobreneListe)
                                 <div class="alert alert-warning py-2 small mb-2">
-                                    Nema odobrenih ponuda za ovaj projekat u listi.
-                                    Proverite da li je u <strong>Analizi ponuda</strong> označena odobrena ponuda
+                                    Nema ponuda sa dokumentom za ovaj projekat u listi.
+                                    Dodajte dokument na ponudu (lista/analiza) ili označite odobrenu u <strong>Analizi ponuda</strong>.
                                     (ili <code>finalna</code> na listi ponuda).
                                 </div>
                             @endif
                             <select id="bez_plana_odobrena_select" class="form-select" size="8" aria-label="Lista odobrenih ponuda">
                                 <option value="">— Izaberite odobrenu ponudu —</option>
                                 @if(isset($odobrenePonudeSaSaglasnoscu) && $odobrenePonudeSaSaglasnoscu->count())
-                                    <optgroup label="Analiza ponuda (odobrene)">
+                                    <optgroup label="Ponude sa dokumentom (analiza / lista)">
                                         @foreach($odobrenePonudeSaSaglasnoscu as $doc)
                                             @php
                                                 $partner = trim((string) (

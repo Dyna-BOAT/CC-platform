@@ -441,9 +441,9 @@ class PlanPodugovaranjaController extends Controller
     }
 
     /**
-     * Odobrene ponude (analiza) za projekat/tender — za listu na ažuriranju ugovaranja.
-     * Uključuje approved dokumente; saglasnost nije obavezna za prikaz (označava se u UI).
-     * Takođe uključuje dokumente sa ListaPonuda.finalna i one već vezane na stavke plana.
+     * Ponude sa dokumentom za projekat/tender — za listu na ažuriranju ugovaranja / odobrene ponude.
+     * Uključuje sve dokumente koji imaju fajl (Drive ili lokalni naziv), plus već approved/finalna/vezane na plan.
+     * Saglasnost nije obavezna.
      */
     private function fetchOdobrenePonudeSaSaglasnoscuForProject(int $projectId, ?int $tenderId): Collection
     {
@@ -455,6 +455,18 @@ class PlanPodugovaranjaController extends Controller
                 }
             });
         };
+
+        // Sve ponude koje imaju dodat dokument (fajl) — mogu biti odobrene / uparene.
+        $byDokument = PonudaDokument::query()
+            ->where(function ($q) {
+                $q->where(function ($q2) {
+                    $q2->whereNotNull('google_file_id')->where('google_file_id', '<>', '');
+                })->orWhere(function ($q2) {
+                    $q2->whereNotNull('filename')->where('filename', '<>', '');
+                });
+            })
+            ->whereHas('ponuda', $scopePonuda)
+            ->pluck('id');
 
         $byApproved = PonudaDokument::query()
             ->where('approved', true)
@@ -477,7 +489,7 @@ class PlanPodugovaranjaController extends Controller
             ->whereNotNull('odobrena_document_id')
             ->pluck('odobrena_document_id');
 
-        $ids = $byApproved->merge($byFinalna)->merge($byPlan)->unique()->filter()->values()->all();
+        $ids = $byDokument->merge($byApproved)->merge($byFinalna)->merge($byPlan)->unique()->filter()->values()->all();
 
         if (empty($ids)) {
             return collect();
@@ -566,13 +578,19 @@ class PlanPodugovaranjaController extends Controller
                                 ->orWhere('finalna', 'da')
                                 ->orWhere('finalna', 1)
                                 ->orWhere('finalna', '1');
+                        })
+                        ->orWhere(function ($q2) {
+                            $q2->whereNotNull('google_file_id')->where('google_file_id', '<>', '');
+                        })
+                        ->orWhere(function ($q2) {
+                            $q2->whereNotNull('filename')->where('filename', '<>', '');
                         });
                 })
                 ->with(['ponuda.poslovniPartner', 'ponuda.grupeRadova', 'ponuda.vrstaRadova', 'ponuda.pozicijaRadova'])
                 ->first();
 
             if (!$doc || !$doc->ponuda) {
-                throw new \InvalidArgumentException('Odobrena ponuda nije pronađena.');
+                throw new \InvalidArgumentException('Ponuda sa dokumentom nije pronađena.');
             }
 
             $inProject = ((int) ($doc->ponuda->project_id ?? 0) === $projectId)
@@ -580,6 +598,17 @@ class PlanPodugovaranjaController extends Controller
 
             if (!$inProject) {
                 throw new \InvalidArgumentException('Ponuda nije u ovom projektu/tenderu.');
+            }
+
+            if (! $doc->approved) {
+                $doc->approved = true;
+                $doc->save();
+            }
+            if (!empty($doc->lista_ponuda_id)) {
+                ListaPonuda::where('id', $doc->lista_ponuda_id)->update([
+                    'finalna' => 'yes',
+                    'odobrio_user_id' => auth()->id(),
+                ]);
             }
 
             $existingPlan = PlanUgovaranja::where('project_id', $projectId)
@@ -1288,10 +1317,27 @@ class PlanPodugovaranjaController extends Controller
                                             ->orWhere('finalna', 'da')
                                             ->orWhere('finalna', 1)
                                             ->orWhere('finalna', '1');
+                                    })
+                                    ->orWhere(function ($q2) {
+                                        $q2->whereNotNull('google_file_id')->where('google_file_id', '<>', '');
+                                    })
+                                    ->orWhere(function ($q2) {
+                                        $q2->whereNotNull('filename')->where('filename', '<>', '');
                                     });
                             })
                             ->with(['ponuda.poslovniPartner', 'ponuda.grupeRadova', 'ponuda.vrstaRadova', 'ponuda.pozicijaRadova'])
                             ->firstOrFail();
+
+                        if (! $doc->approved) {
+                            $doc->approved = true;
+                            $doc->save();
+                        }
+                        if (!empty($doc->lista_ponuda_id)) {
+                            ListaPonuda::where('id', $doc->lista_ponuda_id)->update([
+                                'finalna' => 'yes',
+                                'odobrio_user_id' => auth()->id(),
+                            ]);
+                        }
 
                         $plan->odobrena_document_id = $doc->id;
                         if (!empty($doc->lista_ponuda_id)) {
@@ -1812,28 +1858,10 @@ class PlanPodugovaranjaController extends Controller
             return empty($d->plan_ugovaranja_id);
         })->values();
 
-        // Odobrene ponude koje imaju saglasnost (biraju se na analiza-ponuda)
+        // Ponude sa dokumentom (saglasnost nije obavezna) — biraju se i na analizi i ovde
         $tenderId = $project->tender_id;
 
-        $odobrenePonudeSaSaglasnoscu = PonudaDokument::where('approved', true)
-            ->whereNotNull('saglasnost_google_file_id')
-            ->whereHas('ponuda', function ($q) use ($projectId, $tenderId) {
-                $q->where(function ($q2) use ($projectId, $tenderId) {
-                    $q2->where('project_id', $projectId);
-                    if ($tenderId) {
-                        $q2->orWhere('tender_id', $tenderId);
-                    }
-                });
-            })
-            ->with([
-                'ponuda.poslovniPartner',
-                'ponuda.grupaRadova',
-                'ponuda.vrstaRadova',
-                'ponuda.pozicijaRadova',
-                'ponuda.grupeRadova',
-            ])
-            ->orderByDesc('id')
-            ->get();
+        $odobrenePonudeSaSaglasnoscu = $this->fetchOdobrenePonudeSaSaglasnoscuForProject((int) $projectId, $tenderId);
 
         // Isti Google fajl ne prikazujemo duplo (već je u listi iz analize ponuda)
         $googleIdsIzAnalize = $odobrenePonudeSaSaglasnoscu->pluck('google_file_id')->filter()->unique()->values()->all();
@@ -1933,8 +1961,13 @@ class PlanPodugovaranjaController extends Controller
         try {
             if ($pid > 0) {
                 $doc = PonudaDokument::where('id', $pid)
-                    ->where('approved', true)
-                    ->whereNotNull('saglasnost_google_file_id')
+                    ->where(function ($q) {
+                        $q->where(function ($q2) {
+                            $q2->whereNotNull('google_file_id')->where('google_file_id', '<>', '');
+                        })->orWhere(function ($q2) {
+                            $q2->whereNotNull('filename')->where('filename', '<>', '');
+                        })->orWhere('approved', true);
+                    })
                     ->with(['ponuda.poslovniPartner'])
                     ->firstOrFail();
 
@@ -1953,19 +1986,31 @@ class PlanPodugovaranjaController extends Controller
 
                 $listaPonudaId = (int) ($doc->lista_ponuda_id ?? 0);
 
-                DB::transaction(function () use ($plan, $doc, $listaPonudaId) {
+                DB::transaction(function () use ($plan, $doc, $listaPonudaId, $ponuda) {
+                    // Uparivanjem se dokument tretira kao odobren (ako već nije).
+                    if (! $doc->approved) {
+                        $doc->approved = true;
+                        $doc->save();
+                    }
+                    if ($listaPonudaId > 0) {
+                        ListaPonuda::where('id', $listaPonudaId)->update([
+                            'finalna' => 'yes',
+                            'odobrio_user_id' => auth()->id(),
+                        ]);
+                    }
+
                     $plan->status = 'u toku ugovaranja';
                     $plan->odobrena_document_id = $doc->id;
                     $plan->odobrena_lista_ponuda_id = $listaPonudaId ?: null;
 
-                    if (!empty($doc->ponuda?->vrednost_radova) && (float) $doc->ponuda->vrednost_radova > 0) {
-                        $plan->vrednost_radova = $doc->ponuda->vrednost_radova;
+                    if (!empty($ponuda->vrednost_radova) && (float) $ponuda->vrednost_radova > 0) {
+                        $plan->vrednost_radova = $ponuda->vrednost_radova;
                     }
-                    if (!empty($doc->ponuda?->poslovni_partner_id)) {
-                        $plan->poslovni_partner_id = $doc->ponuda->poslovni_partner_id;
+                    if (!empty($ponuda->poslovni_partner_id)) {
+                        $plan->poslovni_partner_id = $ponuda->poslovni_partner_id;
                     }
                     if (empty($plan->kooperant)) {
-                        $plan->kooperant = $doc->ponuda?->poslovniPartner?->naziv ?? $doc->ponuda?->naziv_ponudjaca;
+                        $plan->kooperant = $ponuda->poslovniPartner?->naziv ?? $ponuda->naziv_ponudjaca;
                     }
                     if (empty($plan->opis)) {
                         $plan->opis = $doc->filename ? ('Odobrena ponuda: ' . $doc->filename) : 'Odobrena ponuda';

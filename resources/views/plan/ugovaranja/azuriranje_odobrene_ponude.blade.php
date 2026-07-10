@@ -11,7 +11,7 @@
         </div>
     </div>
     <p class="text-muted small mb-3">
-        U padajućoj listi su: (1) odobrene ponude iz <strong>analize ponuda</strong> koje imaju <strong>saglasnost</strong>, i (2) dokumenti sa <strong>plana podugovaranja</strong> ili plana ugovaranja (Drive ili lokalni upload), ako nisu već isti fajl kao u analizi.
+        U padajućoj listi su: (1) sve ponude iz <strong>analize / liste ponuda</strong> koje imaju <strong>dodat dokument</strong> (saglasnost nije obavezna), i (2) dokumenti sa <strong>plana podugovaranja</strong> ili plana ugovaranja (Drive ili lokalni upload), ako nisu već isti fajl kao u analizi.
         Izaberite ponudu i <strong>stavku plana</strong> na koju je želite da vežete — možete prebaciti ponudu sa jedne stavke plana na drugu.
     </p>
 
@@ -51,7 +51,7 @@
                             <select id="odobrenaDocSelect" class="form-select" required>
                                 <option value="">— Izaberite dokument —</option>
                                 @if($odobrenePonudeSaSaglasnoscu->count())
-                                    <optgroup label="Analiza ponuda (sa saglasnošću)">
+                                    <optgroup label="Ponude sa dokumentom (analiza / lista)">
                                         @foreach($odobrenePonudeSaSaglasnoscu as $doc)
                                             @php
                                                 $partner = $doc->ponuda?->poslovniPartner?->naziv ?? $doc->ponuda?->naziv_ponudjaca ?? $doc->poslovni_partner_name ?? '';
@@ -67,11 +67,20 @@
                                                     !empty($vrste) ? ('Vrsta: ' . implode(', ', $vrste)) : null,
                                                     !empty($poz) ? ('Pozicija: ' . implode(', ', $poz)) : null,
                                                 ]));
+                                                $statusBits = [];
+                                                if ($doc->approved) {
+                                                    $statusBits[] = 'odobrena';
+                                                }
+                                                if (!empty($doc->saglasnost_google_file_id)) {
+                                                    $statusBits[] = 'saglasnost';
+                                                }
+                                                $statusLabel = $statusBits ? (' — ' . implode(', ', $statusBits)) : ' — sa dokumentom';
                                             @endphp
                                             <option value="pd:{{ $doc->id }}">
                                                 PD #{{ $doc->id }} — {{ $partner ?: 'Partner N/A' }}
                                                 @if($vred) — {{ number_format($vred, 2, ',', '.') }} @endif
                                                 @if($kat) — {{ \Illuminate\Support\Str::limit($kat, 120) }} @endif
+                                                {{ $statusLabel }}
                                             </option>
                                         @endforeach
                                     </optgroup>
