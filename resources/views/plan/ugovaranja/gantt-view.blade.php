@@ -868,10 +868,19 @@
                                                             <span class="text-muted">Naplaćeno (PSIT)</span>
                                                             <span class="fw-semibold text-success text-nowrap">{{ number_format((float) ($invNapl['naplaceno_primarno'] ?? 0), 2, ',', '.') }} {{ $invNapl['valuta'] ?? 'RSD' }}</span>
                                                         </div>
-                                                        @if(!($invNapl['is_eur_contract'] ?? false) && ($invNapl['naplaceno_eur'] ?? 0) > 0)
-                                                            <div class="text-muted ps-2">+ {{ number_format((float) $invNapl['naplaceno_eur'], 2, ',', '.') }} EUR (van valute ugovora)</div>
-                                                        @elseif(($invNapl['is_eur_contract'] ?? false) && ($invNapl['naplaceno_rsd'] ?? 0) > 0)
-                                                            <div class="text-muted ps-2">+ {{ number_format((float) $invNapl['naplaceno_rsd'], 2, ',', '.') }} RSD (van valute ugovora)</div>
+                                                        @php
+                                                            $naplRsdRaw = (float) ($invNapl['naplaceno_rsd'] ?? 0);
+                                                            $naplEurRaw = (float) ($invNapl['naplaceno_eur'] ?? 0);
+                                                            $psitParts = [];
+                                                            if ($naplEurRaw > 0) {
+                                                                $psitParts[] = number_format($naplEurRaw, 2, ',', '.') . ' EUR';
+                                                            }
+                                                            if ($naplRsdRaw > 0) {
+                                                                $psitParts[] = number_format($naplRsdRaw, 2, ',', '.') . ' RSD';
+                                                            }
+                                                        @endphp
+                                                        @if(count($psitParts) > 0)
+                                                            <div class="text-muted ps-2">PSIT: {{ implode(' + ', $psitParts) }}@if(($invNapl['is_eur_contract'] ?? false) && $naplRsdRaw > 0) → EUR po kursu {{ number_format((float) ($invNapl['eur_rate'] ?? 118), 2, ',', '.') }}@elseif(!($invNapl['is_eur_contract'] ?? false) && $naplEurRaw > 0) → RSD po kursu {{ number_format((float) ($invNapl['eur_rate'] ?? 118), 2, ',', '.') }}@endif</div>
                                                         @endif
                                                         <div class="d-flex justify-content-between gap-2 mt-1 p-1 rounded bg-success bg-opacity-10">
                                                             <span class="fw-semibold text-success">Preostalo za naplatu</span>
@@ -1040,7 +1049,7 @@
                                     <div class="p-2 rounded border border-success border-opacity-25 h-100">
                                         <div class="small text-muted">Naplaćeno (PSIT)
                                             <i class="bi bi-info-circle text-muted ms-1" style="cursor:help;" data-bs-toggle="tooltip"
-                                               title="Ukupan priliv po projektu iz PSIT-a (naplata od investitora). Procenat je u odnosu na ukupno ugovoreno (ugovor + aneksi)."></i>
+                                               title="Ukupan priliv od investitora iz PSIT-a, preračunat u valutu ugovora (RSD↔EUR po kursu {{ number_format((float) ($invNapl['eur_rate'] ?? $chart['eur_rate'] ?? 118), 2, ',', '.') }}). Isti izvor kao Prihod (PSIT)."></i>
                                         </div>
                                         <div class="fw-bold text-success">{{ number_format((float) ($invNapl['naplaceno_primarno'] ?? 0), 0, ',', '.') }} {{ $invNapl['valuta'] ?? 'RSD' }}</div>
                                         <div class="small text-muted">{{ number_format((float) ($invNapl['naplaceno_pct'] ?? 0), 1, ',', '.') }}% od ugovorene sume</div>

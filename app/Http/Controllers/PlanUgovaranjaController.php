@@ -2127,8 +2127,15 @@ class PlanUgovaranjaController extends Controller
         $ukupno = app(IzlaznaSituacijaObracunService::class)->ugovorenaVrednost($ugovor);
         $valuta = $ugovor->valutaKod();
         $isEur = $valuta === 'EUR';
+        $eurRate = (float) env('DB_FIN_GANTT_EUR_TO_RSD_RATE', 118);
+        if ($eurRate <= 0) {
+            $eurRate = 118.0;
+        }
 
-        $naplacenoPrimarno = round($isEur ? $naplEur : $naplRsd, 2);
+        // PSIT priliv može biti u RSD i/ili EUR — sve pretvori u valutu ugovora.
+        $naplacenoPrimarno = $isEur
+            ? round($naplEur + ($naplRsd / $eurRate), 2)
+            : round($naplRsd + ($naplEur * $eurRate), 2);
         $preostalo = max(0, round($ukupno - $naplacenoPrimarno, 2));
         $naplacenoPct = $ukupno > 0
             ? round(min(100, ($naplacenoPrimarno / $ukupno) * 100), 1)
@@ -2155,6 +2162,7 @@ class PlanUgovaranjaController extends Controller
             'preostalo_za_naplatu' => $preostalo,
             'naplaceno_pct' => $naplacenoPct,
             'is_eur_contract' => $isEur,
+            'eur_rate' => $eurRate,
         ];
     }
 
