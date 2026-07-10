@@ -1887,7 +1887,7 @@ class PlanUgovaranjaController extends Controller
             ?? 'RSD';
         $ganttIsEurTimeline = strtoupper((string) $ganttTimelineValuta) === 'EUR';
 
-        // Priliv / Napl po mesecu: PSIT (konto 2040) — Cash flow mesečno + badge Napl.
+        // Priliv / Napl po mesecu: PSIT (konto 2040) — Cash flow mesečno + badge Napl + KPI naplate.
         $ganttNaplacenoByMonth = [];
         $ganttNaplacenoEurByMonth = [];
         $ganttNaplacenoRsdByMonth = [];
@@ -1895,9 +1895,6 @@ class PlanUgovaranjaController extends Controller
         $ganttNaplacenoTotalRsd = 0.0;
         $ganttNaplacenoTotalEur = 0.0;
         $ganttPsitNaplacenoContext = ['connected' => false, 'partner' => null, 'oj_sifre' => [], 'row_count' => 0, 'strategy' => 'partner_oj_only', 'analitika_terms' => []];
-        // KPI „Naplaćeno (situacije)” — izlazne situacije ka investitoru (odvojeno od PSIT priliva).
-        $ganttSituacijeNaplacenoTotalRsd = 0.0;
-        $ganttSituacijeNaplacenoTotalEur = 0.0;
         $ganttFinTroskoviRows = [];
         $ganttCashflowFrom = $minDate ? Carbon::parse($minDate)->startOfMonth() : null;
         $ganttCashflowTo = $maxDate ? Carbon::parse($maxDate)->endOfMonth() : null;
@@ -1923,27 +1920,20 @@ class PlanUgovaranjaController extends Controller
         try {
             $psitService = app(GanttCashflowPsitService::class);
             $naplacenoGrouped = $psitService->naplacenoGroupedByMonth($project, $ganttCashflowFrom, $ganttCashflowTo);
+            // Mesečni CF ostaje u opsegu Gantt-a; KPI „Naplaćeno” = ukupan priliv projekta iz PSIT-a.
             $ganttNaplacenoByMonth = $naplacenoGrouped['din'];
             $ganttNaplacenoEurByMonth = $naplacenoGrouped['eur'];
             $ganttNaplacenoRsdByMonth = $naplacenoGrouped['rsd'];
             $ganttNaplacenoDisplayByMonth = $psitService->naplacenoDisplayByMonth($project, $ganttCashflowFrom, $ganttCashflowTo);
-            $ganttNaplacenoTotalEur = array_sum($ganttNaplacenoEurByMonth);
-            $ganttNaplacenoTotalRsd = array_sum($ganttNaplacenoRsdByMonth);
+            $psitTotalsAll = $psitService->naplacenoTotalsByCurrency($project, null, null);
+            $ganttNaplacenoTotalEur = (float) ($psitTotalsAll['EUR'] ?? 0);
+            $ganttNaplacenoTotalRsd = (float) ($psitTotalsAll['RSD'] ?? 0);
             $ganttPsitNaplacenoContext = $psitService->naplacenoFetchContext($project, $ganttCashflowFrom, $ganttCashflowTo);
             $ganttFinTroskoviRows = $psitService->troskoviByPartnerKonto($project, $ganttCashflowFrom, $ganttCashflowTo);
         } catch (\Throwable $e) {
             Log::warning('Gantt PSIT naplaceno nije učitano: ' . $e->getMessage());
             $ganttPsitNaplacenoContext = ['connected' => false, 'partner' => null, 'oj_sifre' => [], 'row_count' => 0, 'strategy' => 'partner_oj_only', 'analitika_terms' => []];
             $ganttFinTroskoviRows = [];
-        }
-
-        try {
-            $sitGrouped = app(IzlaznaSituacijaObracunService::class)
-                ->naplacenoGroupedByMonth($project, $ganttCashflowFrom, $ganttCashflowTo);
-            $ganttSituacijeNaplacenoTotalEur = array_sum($sitGrouped['eur'] ?? []);
-            $ganttSituacijeNaplacenoTotalRsd = array_sum($sitGrouped['rsd'] ?? []);
-        } catch (\Throwable $e) {
-            Log::warning('Gantt situacije naplaceno nije učitano: ' . $e->getMessage());
         }
 
         // Projektovana vrednost za naplatu: vrednost_ugovora investitora raspoređena po mesecima.
@@ -2057,8 +2047,8 @@ class PlanUgovaranjaController extends Controller
 
         $ganttInvestitorNaplata = $this->buildGanttInvestitorNaplataContext(
             $ugovor,
-            (float) $ganttSituacijeNaplacenoTotalRsd,
-            (float) $ganttSituacijeNaplacenoTotalEur,
+            (float) $ganttNaplacenoTotalRsd,
+            (float) $ganttNaplacenoTotalEur,
         );
 
         $ganttFinanceChart = $this->buildGanttFinanceChartData(
@@ -2094,8 +2084,6 @@ class PlanUgovaranjaController extends Controller
             'ganttNaplacenoEurByMonth',
             'ganttNaplacenoRsdByMonth',
             'ganttNaplacenoDisplayByMonth',
-            'ganttSituacijeNaplacenoTotalRsd',
-            'ganttSituacijeNaplacenoTotalEur',
             'ganttPsitNaplacenoContext',
             'ganttNaplacenoTotalRsd',
             'ganttNaplacenoTotalEur',
@@ -2246,12 +2234,12 @@ class PlanUgovaranjaController extends Controller
         return [
             'eur_rate' => $eurRate,
             'investitor' => [
-                'labels' => ['Naplaćeno (situacije)', 'Preostalo za naplatu'],
+                'labels' => ['Naplaćeno (PSIT)', 'Preostalo za naplatu'],
                 'values' => [round($invNaplaceno, 2), round($invPreostalo, 2)],
                 'colors' => ['#198754', '#f8d7da'],
                 'bar_labels' => [
                     'Ugovoreno (ugovor + aneksi)',
-                    'Naplaćeno (situacije)',
+                    'Naplaćeno (PSIT)',
                     'Preostalo za naplatu',
                 ],
                 'bar_values' => [

@@ -828,11 +828,11 @@
                                                     @if($canSeeMoney)
                                                         @php
                                                             $naplLabelParts = [];
-                                                            if (($ganttSituacijeNaplacenoTotalEur ?? 0) > 0) {
-                                                                $naplLabelParts[] = number_format((float) $ganttSituacijeNaplacenoTotalEur, 2, ',', '.') . ' EUR';
+                                                            if (($ganttNaplacenoTotalEur ?? 0) > 0) {
+                                                                $naplLabelParts[] = number_format((float) $ganttNaplacenoTotalEur, 2, ',', '.') . ' EUR';
                                                             }
-                                                            if (($ganttSituacijeNaplacenoTotalRsd ?? 0) > 0) {
-                                                                $naplLabelParts[] = number_format((float) $ganttSituacijeNaplacenoTotalRsd, 2, ',', '.') . ' RSD';
+                                                            if (($ganttNaplacenoTotalRsd ?? 0) > 0) {
+                                                                $naplLabelParts[] = number_format((float) $ganttNaplacenoTotalRsd, 2, ',', '.') . ' RSD';
                                                             }
                                                         @endphp
                                                         @if(!empty($naplLabelParts))
@@ -865,7 +865,7 @@
                                                             <span class="fw-bold text-nowrap">{{ number_format((float) ($invNapl['ukupno_ugovoreno'] ?? 0), 2, ',', '.') }} {{ $invNapl['valuta'] ?? 'RSD' }}</span>
                                                         </div>
                                                         <div class="d-flex justify-content-between gap-2">
-                                                            <span class="text-muted">Naplaćeno (situacije)</span>
+                                                            <span class="text-muted">Naplaćeno (PSIT)</span>
                                                             <span class="fw-semibold text-success text-nowrap">{{ number_format((float) ($invNapl['naplaceno_primarno'] ?? 0), 2, ',', '.') }} {{ $invNapl['valuta'] ?? 'RSD' }}</span>
                                                         </div>
                                                         @if(!($invNapl['is_eur_contract'] ?? false) && ($invNapl['naplaceno_eur'] ?? 0) > 0)
@@ -881,9 +881,9 @@
                                                     </div>
                                                 @endif
                                                 <div class="small text-muted mt-1">
-                                                    Izvor naplate (KPI): izlazne situacije. Cash flow Priliv / Napl badge: PSIT. Ugovoreno = <code>vrednost_ugovora</code> + zbir aneksa.
-                                                    @if($canSeeMoney && ($ganttSituacijeNaplacenoTotalRsd ?? 0) <= 0 && ($ganttSituacijeNaplacenoTotalEur ?? 0) <= 0)
-                                                        <span class="text-danger d-block">Nema izlaznih situacija sa vrednošću u periodu Gantt-a.</span>
+                                                    Izvor naplate (KPI): ukupan priliv projekta iz PSIT-a. Cash flow Priliv / Napl badge: PSIT po mesecu. Ugovoreno = <code>vrednost_ugovora</code> + zbir aneksa.
+                                                    @if($canSeeMoney && ($ganttNaplacenoTotalRsd ?? 0) <= 0 && ($ganttNaplacenoTotalEur ?? 0) <= 0)
+                                                        <span class="text-danger d-block">Nema PSIT priliva za ovaj projekat.</span>
                                                     @endif
                                                 </div>
                                                 @if(!$canSeeMoney)
@@ -902,7 +902,7 @@
                                                     @endif
                                                 </div>
                                                 <div class="small text-muted">
-                                                    Izvor: ugovor investitora (<code>vrednost_ugovora</code> po danima). Nije isto što i Napl (PSIT) ni situacije.
+                                                    Izvor: ugovor investitora (<code>vrednost_ugovora</code> po danima). Nije isto što i Naplaćeno (PSIT).
                                                 </div>
                                                 @if(!$canSeeMoney)
                                                     <div class="small text-muted">—</div>
@@ -1038,9 +1038,9 @@
                                 </div>
                                 <div class="col-6 col-md-3">
                                     <div class="p-2 rounded border border-success border-opacity-25 h-100">
-                                        <div class="small text-muted">Naplaćeno (situacije)
+                                        <div class="small text-muted">Naplaćeno (PSIT)
                                             <i class="bi bi-info-circle text-muted ms-1" style="cursor:help;" data-bs-toggle="tooltip"
-                                               title="Zbir vrednosti izlaznih situacija ka investitoru (avans, privremena, konačna) — za_naplatu / vrednost. Procenat je u odnosu na ukupno ugovoreno (ugovor + aneksi)."></i>
+                                               title="Ukupan priliv po projektu iz PSIT-a (naplata od investitora). Procenat je u odnosu na ukupno ugovoreno (ugovor + aneksi)."></i>
                                         </div>
                                         <div class="fw-bold text-success">{{ number_format((float) ($invNapl['naplaceno_primarno'] ?? 0), 0, ',', '.') }} {{ $invNapl['valuta'] ?? 'RSD' }}</div>
                                         <div class="small text-muted">{{ number_format((float) ($invNapl['naplaceno_pct'] ?? 0), 1, ',', '.') }}% od ugovorene sume</div>
@@ -1050,7 +1050,7 @@
                                     <div class="p-2 rounded border border-success border-opacity-50 h-100" style="background:#f3fff8;">
                                         <div class="small text-muted">Preostalo za naplatu
                                             <i class="bi bi-info-circle text-muted ms-1" style="cursor:help;" data-bs-toggle="tooltip"
-                                               title="Ugovoreno investitoru (ugovor + aneksi) − Naplaćeno (situacije). Koliko još treba naplatiti od investitora."></i>
+                                               title="Ugovoreno investitoru (ugovor + aneksi) − Naplaćeno (PSIT). Koliko još treba naplatiti od investitora."></i>
                                         </div>
                                         <div class="fw-bold text-success">{{ number_format((float) ($invNapl['preostalo_za_naplatu'] ?? 0), 0, ',', '.') }} {{ $invNapl['valuta'] ?? 'RSD' }}</div>
                                     </div>
@@ -1134,7 +1134,7 @@
                                                     <div class="d-flex align-items-center gap-2 p-2 rounded" style="background:#e8f6ee;">
                                                         <span class="d-inline-block rounded" style="width:12px; height:12px; background:#198754;"></span>
                                                         <div>
-                                                            <div class="small text-muted">Naplaćeno (situacije) — {{ number_format((float) ($chartInv['naplaceno_pct'] ?? 0), 1, ',', '.') }}%</div>
+                                                            <div class="small text-muted">Naplaćeno (PSIT) — {{ number_format((float) ($chartInv['naplaceno_pct'] ?? 0), 1, ',', '.') }}%</div>
                                                             <div class="fw-bold text-success">{{ number_format((float) ($chartInv['values'][0] ?? 0), 2, ',', '.') }} {{ $chartInv['valuta'] ?? 'RSD' }}</div>
                                                         </div>
                                                     </div>
