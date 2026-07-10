@@ -575,15 +575,15 @@
                         <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
                             <div class="modal-content">
                                 <div class="modal-header">
-                                    <h5 class="modal-title" id="isplDetailsTitle">Odliv — FIN stavke (5300 / 5310 / 5334)</h5>
+                                    <h5 class="modal-title" id="isplDetailsTitle">Odliv — FIN stavke ({{ \App\Services\Finance\GanttCashflowPsitService::isplKontaLabel() }})</h5>
                                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                                 </div>
                                 <div class="modal-body">
                                     <div class="small text-muted mb-2" id="isplDetailsSubtitle">
-                                        Konta <code>5300</code> (podizvođači), <code>5310</code> (prevoz) i <code>5334</code> (zakupnina opreme), analitika projekta, iznos u RSD.
+                                        Konta <code>5300</code> (podizvođači), <code>5310</code> (prevoz), <code>5334</code> (zakupnina opreme), <code>5110</code>/<code>5111</code> (materijal), analitika projekta, iznos u RSD.
                                     </div>
                                     <div class="alert alert-light border small py-2 mb-2" id="isplDetailsFilters">
-                                        <strong>Prikaz u ovom modalu:</strong> FIN stavke na kontima 5300, 5310 i 5334 za analitiku projekta
+                                        <strong>Prikaz u ovom modalu:</strong> FIN stavke na kontima {{ \App\Services\Finance\GanttCashflowPsitService::isplKontaLabel() }} za analitiku projekta
                                         <code>{{ $project->name }}</code>, period
                                         {{ $minDate ? $minDate->format('d.m.Y') : '—' }} – {{ $maxDate ? $maxDate->format('d.m.Y') : '—' }}.
                                     </div>
@@ -621,7 +621,7 @@
                                     @php
                                         $canOpenKontoStavke = auth()->check() && auth()->user()->hasAnyRole(['admin', 'superadmin', 'Direktor', 'direktor']);
                                         $ganttIsplKontoStavkeUrl = route('finances.kontoStavke', array_filter([
-                                            'konta' => '5300,5310,5334',
+                                            'konta' => \App\Services\Finance\GanttCashflowPsitService::isplKontaCsv(),
                                             'vrsta_analitike' => 'projekat',
                                             'subanalitika' => $project->name,
                                             'datum_od' => $minDate ? $minDate->copy()->startOfMonth()->toDateString() : null,
@@ -632,13 +632,13 @@
                                     @if($canOpenKontoStavke)
                                         <div class="me-auto small text-muted text-start" id="isplDetailsKontoHint">
                                             Link <strong>Finansije → stavke naloga</strong> otvara isti skup sa filterima:
-                                            konto <code>5300, 5310, 5334</code>,
+                                            konto <code>{{ \App\Services\Finance\GanttCashflowPsitService::isplKontaLabel() }}</code>,
                                             vrsta analitike <code>projekat</code>,
                                             subanalitika <code>{{ $project->name }}</code>,
                                             period <span id="isplDetailsKontoPeriod">{{ $minDate ? $minDate->format('d.m.Y') : '—' }} – {{ $maxDate ? $maxDate->format('d.m.Y') : '—' }}</span>.
                                         </div>
                                         <a href="{{ $ganttIsplKontoStavkeUrl }}" class="btn btn-outline-primary btn-sm" target="_blank" rel="noopener" id="isplDetailsKontoLink"
-                                           title="Finansije – stavke naloga: konta 5300, 5310, 5334, analitika projekat, subanalitika {{ $project->name }}">
+                                           title="Finansije – stavke naloga: konta {{ \App\Services\Finance\GanttCashflowPsitService::isplKontaLabel() }}, analitika projekat, subanalitika {{ $project->name }}">
                                             Otvori u Finansijama (konto stavke) ↗
                                         </a>
                                     @endif
@@ -810,7 +810,7 @@
                                         @endforeach
                                     </div>
                                     <div class="small text-muted mt-2">
-                                        Ukupno isplaćeno (5300 + 5310 + 5334):
+                                        Ukupno isplaćeno ({{ \App\Services\Finance\GanttCashflowPsitService::isplKontaLabel() }}):
                                         @if($canSeeMoney)
                                             <strong>{{ ($ganttIsplacenoTotal ?? 0) > 0 ? number_format((float)($ganttIsplacenoTotal ?? 0), 2, ',', '.') : '—' }} RSD</strong>
                                         @else
@@ -1031,7 +1031,7 @@
                         <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
                             <div class="fw-bold">Finansijski pregled projekta
                                 <i class="bi bi-info-circle text-muted ms-1" style="cursor:help;" data-bs-toggle="tooltip"
-                                   title="Zbirni finansijski pokazatelji projekta. Prihodna strana (ugovoreno i naplaćeno od investitora) dolazi iz ugovora investitora i PS.IT prometa; odlivna strana (isplate 5300/5310/5334 i nabavke) iz PS.IT prometa; pokrivenost dinamike iz plana ugovaranja/dinamike izvođenja."></i>
+                                   title="Zbirni finansijski pokazatelji projekta. Prihodna strana (ugovoreno i naplaćeno od investitora) dolazi iz ugovora investitora i PS.IT prometa; odlivna strana (isplate {{ \App\Services\Finance\GanttCashflowPsitService::isplKontaLabel() }} i nabavke) iz PS.IT prometa; pokrivenost dinamike iz plana ugovaranja/dinamike izvođenja."></i>
                             </div>
                             <div class="small text-muted">Prihod od investitora (ugovor + aneksi), odlivi, preostalo za naplatu/isplatu i % neugovorenih stavki.</div>
                         </div>
@@ -1081,9 +1081,9 @@
                                 </div>
                                 <div class="col-6 col-md-3">
                                     <div class="p-2 rounded border border-warning border-opacity-25 h-100">
-                                        <div class="small text-muted">Odliv (5300 + 5310 + 5334 + nabavke)
+                                        <div class="small text-muted">Odliv ({{ \App\Services\Finance\GanttCashflowPsitService::isplKontaLabel() }} + nabavke)
                                             <i class="bi bi-info-circle text-muted ms-1" style="cursor:help;" data-bs-toggle="tooltip"
-                                               title="Odliv u RSD = podizvođači (5300) + prevoz (5310) + zakupnina opreme (5334) + nabavke gradilišta. Izvor: PS.IT finansijski promet po projektu."></i>
+                                               title="Odliv u RSD = podizvođači (5300) + prevoz (5310) + zakupnina opreme (5334) + materijal (5110/5111) + nabavke gradilišta. Izvor: PS.IT finansijski promet po projektu."></i>
                                         </div>
                                         <div class="fw-bold text-warning">{{ number_format((float) ($chartSummary['odliv_rsd'] ?? 0), 0, ',', '.') }} RSD</div>
                                     </div>
@@ -1092,7 +1092,7 @@
                                     <div class="p-2 rounded border border-primary border-opacity-25 h-100">
                                         <div class="small text-muted">Preostalo za isplatu (RSD PU)
                                             <i class="bi bi-info-circle text-muted ms-1" style="cursor:help;" data-bs-toggle="tooltip"
-                                               title="Ugovoreno podizvođačima (RSD ugovori) − Isplaćeno (5300 + 5310 + 5334). Računa se samo za RSD ugovore podizvođača; procenat je isplaćeno u odnosu na RSD ugovorenu vrednost."></i>
+                                               title="Ugovoreno podizvođačima (RSD ugovori) − Isplaćeno ({{ \App\Services\Finance\GanttCashflowPsitService::isplKontaLabel() }}). Računa se samo za RSD ugovore podizvođača; procenat je isplaćeno u odnosu na RSD ugovorenu vrednost."></i>
                                         </div>
                                         <div class="fw-bold text-primary">{{ number_format((float) ($chartSummary['preostalo_ispl_rsd'] ?? 0), 0, ',', '.') }} RSD</div>
                                         <div class="small text-muted">Isplaćeno {{ number_format((float) ($chartSub['ispl_pct'] ?? 0), 1, ',', '.') }}% od RSD ugovora</div>
@@ -1167,13 +1167,13 @@
                                     <div class="p-2 rounded border border-dark border-opacity-10 h-100">
                                         <div class="fw-semibold small mb-2">Priliv i odliv
                                             <i class="bi bi-info-circle text-muted ms-1" style="cursor:help;" data-bs-toggle="tooltip"
-                                               title="Uporedni prikaz priliva (naplata od investitora — PS.IT) i odliva (5300 podizvođači, 5310 prevoz, 5334 zakupnina opreme + nabavke gradilišta). Naplata u EUR prikazana u originalnoj valuti; KPI prihoda koristi kurs {{ number_format((float) ($chart['eur_rate'] ?? 118), 2, ',', '.') }}."></i>
+                                               title="Uporedni prikaz priliva (naplata od investitora — PS.IT) i odliva ({{ \App\Services\Finance\GanttCashflowPsitService::isplKontaLabel() }} + nabavke gradilišta). Naplata u EUR prikazana u originalnoj valuti; KPI prihoda koristi kurs {{ number_format((float) ($chart['eur_rate'] ?? 118), 2, ',', '.') }}."></i>
                                         </div>
                                         <div style="position:relative; height:280px;">
                                             <canvas id="ganttCashflowChart"></canvas>
                                         </div>
                                         <div class="small text-muted mt-1">
-                                            <strong>Priliv</strong> = naplaćeno od investitora (PSIT). <strong>Odliv</strong> = 5300 podizvođači + 5310 prevoz + 5334 zakupnina opreme + nabavke gradilišta.
+                                            <strong>Priliv</strong> = naplaćeno od investitora (PSIT). <strong>Odliv</strong> = {{ \App\Services\Finance\GanttCashflowPsitService::isplKontaLabel() }} + nabavke gradilišta.
                                             EUR naplata na grafikonu u originalnoj valuti; KPI prihoda koristi kurs {{ number_format((float) ($chart['eur_rate'] ?? 118), 2, ',', '.') }}.
                                             @if(($chartSub['ugovoreno_eur'] ?? 0) > 0)
                                                 Ugovoreno PU u EUR: {{ number_format((float) $chartSub['ugovoreno_eur'], 2, ',', '.') }} EUR (preostalo za isplatu računato samo za RSD ugovore).
@@ -1185,14 +1185,14 @@
                                     <div class="p-2 rounded border border-dark border-opacity-10 mb-3">
                                         <div class="fw-semibold small mb-2">Podizvođači — isplaćeno vs preostalo (RSD ugovori)
                                             <i class="bi bi-info-circle text-muted ms-1" style="cursor:help;" data-bs-toggle="tooltip"
-                                               title="Za RSD ugovore sa podizvođačima: isplaćeno (5300 + 5310 + 5334) u odnosu na ugovorenu vrednost i preostalo za isplatu. EUR ugovori se ne uključuju u ovaj izračun."></i>
+                                               title="Za RSD ugovore sa podizvođačima: isplaćeno ({{ \App\Services\Finance\GanttCashflowPsitService::isplKontaLabel() }}) u odnosu na ugovorenu vrednost i preostalo za isplatu. EUR ugovori se ne uključuju u ovaj izračun."></i>
                                         </div>
                                         <div style="position:relative; height:200px;">
                                             <canvas id="ganttSubcontractorChart"></canvas>
                                         </div>
                                         <div class="small text-muted mt-1">
                                             Ugovoreno PU (RSD): {{ number_format((float) ($chartSub['ugovoreno_rsd'] ?? 0), 2, ',', '.') }} ·
-                                            Isplaćeno (5300+5310+5334): {{ number_format((float) ($chartSub['values'][0] ?? 0), 2, ',', '.') }}
+                                            Isplaćeno ({{ \App\Services\Finance\GanttCashflowPsitService::isplKontaLabel() }}): {{ number_format((float) ($chartSub['values'][0] ?? 0), 2, ',', '.') }}
                                         </div>
                                     </div>
                                 </div>
@@ -1221,9 +1221,9 @@
                         <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
                             <div class="fw-bold">Cash flow (mesečno)
                                 <i class="bi bi-info-circle text-muted ms-1" style="cursor:help;" data-bs-toggle="tooltip"
-                                   title="Priliv = naplaćeno od investitora (PS.IT). Odliv = 5300 + 5310 + 5334 + nabavke. Neto = Priliv − Odliv. Kumulativ = zbir neto tokova od početka. Svi iznosi u RSD."></i>
+                                   title="Priliv = naplaćeno od investitora (PS.IT). Odliv = {{ \App\Services\Finance\GanttCashflowPsitService::isplKontaLabel() }} + nabavke. Neto = Priliv − Odliv. Kumulativ = zbir neto tokova od početka. Svi iznosi u RSD."></i>
                             </div>
-                            <div class="small text-muted">Priliv (naplata), odliv po kontu (5300/5310/5334) sa zbirnim redom — klik na ćeliju ili <i class="bi bi-info-circle"></i> za popup sa razbijanjem.</div>
+                            <div class="small text-muted">Priliv (naplata), odliv po kontu ({{ \App\Services\Finance\GanttCashflowPsitService::isplKontaLabel() }}) sa zbirnim redom — klik na ćeliju ili <i class="bi bi-info-circle"></i> za popup sa razbijanjem.</div>
                         </div>
                         @php
                             $cfMonths = [];
@@ -1357,7 +1357,7 @@
                                     <tr class="table-warning">
                                         <td class="fw-bold" style="position: sticky; left: 0; background: #fff3cd; z-index: 1;">Neto tok
                                             <i class="bi bi-info-circle text-muted ms-1" style="cursor:help;" data-bs-toggle="tooltip"
-                                               title="Šta: neto novčani tok projekta u mesecu. Kako: Priliv (naplata) − Odliv (5300 + 5310 + 5334) za taj mesec. Zeleno = pozitivan tok, crveno = negativan."></i>
+                                               title="Šta: neto novčani tok projekta u mesecu. Kako: Priliv (naplata) − Odliv ({{ \App\Services\Finance\GanttCashflowPsitService::isplKontaLabel() }}) za taj mesec. Zeleno = pozitivan tok, crveno = negativan."></i>
                                         </td>
                                         @foreach($cfMonths as $cfMonth)
                                             @php
@@ -1391,7 +1391,7 @@
                     <!-- Vremenska skala: planirani trošak (PU) po mesecu -->
                     <div class="p-2 border-top bg-light">
                         <div class="small text-muted mb-2 px-1">
-                            Po mesecu: <strong>PU</strong> = planirani trošak; <strong>Napl</strong> = stvarno naplaćeno iz PSIT; <strong>5300/5310/5334</strong> = FIN isplate po kontu (klik → stavke); <strong>Za napl.</strong> = projektovana vrednost iz ugovora investitora.
+                            Po mesecu: <strong>PU</strong> = planirani trošak; <strong>Napl</strong> = stvarno naplaćeno iz PSIT; <strong>{{ \App\Services\Finance\GanttCashflowPsitService::isplKontaLabel() }}</strong> = FIN isplate/materijal po kontu (klik → stavke); <strong>Za napl.</strong> = projektovana vrednost iz ugovora investitora.
                             <span class="text-muted">Plan/real % ostaju kao pomoćne informacije.</span>
                         </div>
                         <div style="overflow-x:auto; -webkit-overflow-scrolling:touch;">
@@ -1887,6 +1887,13 @@
         const isplModal = isplModalEl ? new bootstrap.Modal(isplModalEl) : null;
         const isplRowsAll = Array.isArray(window.__ganttIsplDetailRows) ? window.__ganttIsplDetailRows : [];
         const isplKontoGroups = window.__ganttIsplKontoGroups || {};
+        const isplKontaKeys = Object.keys(isplKontoGroups);
+        const isplKontaCsv = isplKontaKeys.join(',');
+        const isplKontaLabel = isplKontaKeys.join(' + ') || '5300 + 5310 + 5334 + 5110 + 5111';
+        const isplKontaDesc = isplKontaKeys.map(function (k) {
+            const d = isplKontoGroups[k] || {};
+            return k + (d.label ? (' (' + d.label + ')') : '');
+        }).join(', ');
 
         function fmtIsplDate(iso) {
             if (!iso) return '—';
@@ -1933,7 +1940,7 @@
             const kontoPeriodEl = document.getElementById('isplDetailsKontoPeriod');
             const filtersEl = document.getElementById('isplDetailsFilters');
             const groupDef = kontoGrupa && isplKontoGroups[kontoGrupa] ? isplKontoGroups[kontoGrupa] : null;
-            const groupLabel = groupDef ? (kontoGrupa + ' — ' + (groupDef.label || '')) : '5300 + 5310 + 5334';
+            const groupLabel = groupDef ? (kontoGrupa + ' — ' + (groupDef.label || '')) : isplKontaLabel;
 
             if (titleEl) {
                 titleEl.textContent = monthKey
@@ -1943,7 +1950,7 @@
             if (subtitleEl) {
                 subtitleEl.textContent = monthKey
                     ? ('Prikaz samo za mesec ' + monthKey + ', konto ' + groupLabel + ', iznos u RSD.')
-                    : 'Konta 5300 (podizvođači), 5310 (prevoz) i 5334 (zakupnina opreme), iznos u RSD (devizno po kursu iz PS.IT).';
+                    : ('Konta ' + (isplKontaDesc || isplKontaLabel) + ', iznos u RSD (devizno po kursu iz PS.IT).');
             }
             if (filtersEl) {
                 filtersEl.innerHTML = monthKey
@@ -1956,7 +1963,7 @@
                     if (kontoGrupa) {
                         url.searchParams.set('konta', String(kontoGrupa));
                     } else {
-                        url.searchParams.set('konta', '5300,5310,5334');
+                        url.searchParams.set('konta', isplKontaCsv || '5300,5310,5334,5110,5111');
                     }
                     if (monthKey) {
                         const ym = String(monthKey).split('-');

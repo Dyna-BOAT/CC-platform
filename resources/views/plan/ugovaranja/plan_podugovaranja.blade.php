@@ -114,13 +114,15 @@
                                 value="{{ $plan->id }}"
                                 data-jedinica-mere="{{ e($plan->jedinica_mere ?? '') }}"
                                 data-kolicina="{{ $kolicinaText }}"
+                                @selected(!empty($focusPlanId) && (int) $focusPlanId === (int) $plan->id)
                             >
                                 {{ $plan->sifra_ugovaranja ?: ('Plan #' . $plan->id) }} — {{ $kat ?: ($plan->opis ?: 'Bez opisa') }}
                             </option>
                         @endforeach
                     </select>
                     <div class="form-text">
-                        Ako ne izaberete stavku plana, klik na <strong>Dodaj na plan</strong> će automatski kreirati novu stavku plana i dodeliti selektovane stavke dinamike.
+                        Izaberite postojeću stavku plana da vidite već vezane stavke (čekirane) i da ih naknadno izmenite.
+                        Ako ne izaberete plan, <strong>Dodaj na plan</strong> kreira novu stavku plana.
                     </div>
                 </div>
                 <div class="col-lg-3">
@@ -148,7 +150,7 @@
         <div class="modal-dialog modal-lg">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title">Dodaj na plan podugovaranja</h5>
+                    <h5 class="modal-title" id="assignModalTitle">Dodaj na plan podugovaranja</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
@@ -203,7 +205,7 @@
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
-                    <button type="button" class="btn btn-primary" id="assignModalConfirm">Potvrdi dodavanje</button>
+                    <button type="button" class="btn btn-primary" id="assignModalConfirm">Potvrdi</button>
                 </div>
             </div>
         </div>
@@ -326,6 +328,7 @@
                                             value="{{ $stavka->id }}"
                                             data-faza="{{ $fazaKey }}"
                                             data-grupa="{{ (string) ($stavka->grupa_radova_id ?? 0) }}"
+                                            data-plan-ids="{{ implode(',', $stavka->assigned_plan_ids ?? []) }}"
                                         >
                                     </td>
                                     <td>{{ $stavka->sifra_ugovaranja ?? $stavka->sifra ?? '-' }}</td>
@@ -440,6 +443,10 @@ document.addEventListener('DOMContentLoaded', function () {
     const assignKrajnjiEl = document.getElementById('assign_krajnji_datum');
     const assignDopunskaEl = document.getElementById('assign_dopunska_ponuda');
 
+    const assignModalTitle = document.getElementById('assignModalTitle');
+    const dinamikaIdsByPlan = @json($dinamikaIdsByPlan ?? new \stdClass());
+    const focusPlanIdInit = @json($focusPlanId ?? null);
+
     let assignModal = null;
     if (assignModalEl && window.bootstrap) {
         assignModal = new bootstrap.Modal(assignModalEl);
@@ -474,6 +481,32 @@ document.addEventListener('DOMContentLoaded', function () {
         return Array.from(document.querySelectorAll('.dinamika-select:checked'));
     }
 
+    function getSelectedPlanId() {
+        return planSelectEl ? String(planSelectEl.value || '') : '';
+    }
+
+    function linkedIdsForPlan(planId) {
+        if (!planId) return [];
+        const raw = dinamikaIdsByPlan[planId] || dinamikaIdsByPlan[String(planId)] || [];
+        return raw.map(function (id) { return String(id); });
+    }
+
+    function updateAssignButtonLabel() {
+        const planId = getSelectedPlanId();
+        const editing = !!planId;
+        if (assignBtn) {
+            assignBtn.textContent = editing ? 'Sačuvaj vezu sa planom' : 'Dodaj na plan';
+        }
+        if (assignModalTitle) {
+            assignModalTitle.textContent = editing
+                ? 'Izmena veze stavki dinamike sa planom'
+                : 'Dodaj na plan podugovaranja';
+        }
+        if (assignModalConfirm) {
+            assignModalConfirm.textContent = editing ? 'Sačuvaj izmene' : 'Potvrdi dodavanje';
+        }
+    }
+
     function updateSelectionSummary() {
         const selected = getSelectedCheckboxes();
         const count = selected.length;
@@ -483,8 +516,50 @@ document.addEventListener('DOMContentLoaded', function () {
         }, 0);
         if (selectedCountEl) selectedCountEl.textContent = String(count);
         if (selectedValueEl) selectedValueEl.textContent = formatRs(total);
-        // Ako plan nije izabran, kreiramo novi plan na backendu prilikom klika "Dodaj na plan"
-        if (assignBtn) assignBtn.disabled = (count < 1);
+        const planId = getSelectedPlanId();
+        // Nova stavka: treba bar 1; izmena postojećeg plana: dozvoli i 0 (skidanje svih)
+        if (assignBtn) assignBtn.disabled = planId ? false : (count < 1);
+        updateAssignButtonLabel();
+    }
+
+    function applyPlanLinkedSelection(planId, opts) {
+        const options = opts || {};
+        const linked = linkedIdsForPlan(planId);
+        const linkedSet = new Set(linked);
+
+        // Odčekiraj sve, pa čekiraj vezane za izabrani plan
+        document.querySelectorAll('.dinamika-select').forEach(function (cb) {
+            cb.checked = linkedSet.has(String(cb.value));
+        });
+
+        // Ako neke vezane stavke nisu u DOM-u (sakrivene filterom), učitaj ih
+        if (planId && linked.length > 0 && !options.skipReload) {
+            const missing = linked.filter(function (id) {
+                return !document.querySelector('.dinamika-select[value="' + id + '"]');
+            });
+            if (missing.length > 0) {
+                const params = new URLSearchParams(window.location.search);
+                params.set('plan_id', planId);
+                // prikaži sve dodeljene da bi korisnik video i ostale, ili bar focus plan items
+                params.set('prikazi_dodeljene', '1');
+                window.location.search = params.toString();
+                return false;
+            }
+        }
+
+        updateSelectionSummary();
+        if (assignMsg) {
+            if (!planId) {
+                assignMsg.textContent = '';
+            } else if (linked.length > 0) {
+                assignMsg.textContent = 'Čekirano ' + linked.length + ' već vezanih stavki. Možete dodati nove ili odčekirati postojeće, pa sačuvati.';
+                assignMsg.className = 'small text-primary mt-2';
+            } else {
+                assignMsg.textContent = 'Ova stavka plana još nema vezanih stavki dinamike — čekirajte stavke i sačuvajte.';
+                assignMsg.className = 'small text-muted mt-2';
+            }
+        }
+        return true;
     }
 
     function renderAssignModalList() {
@@ -496,7 +571,9 @@ document.addEventListener('DOMContentLoaded', function () {
         if (selected.length < 1) {
             const li = document.createElement('li');
             li.className = 'list-group-item text-muted small';
-            li.textContent = 'Nema selektovanih stavki.';
+            li.textContent = getSelectedPlanId()
+                ? 'Nema selektovanih stavki — čuvanjem ćete skinuti sve veze sa ovog plana.'
+                : 'Nema selektovanih stavki.';
             assignModalList.appendChild(li);
             return;
         }
@@ -540,6 +617,9 @@ document.addEventListener('DOMContentLoaded', function () {
             const params = new URLSearchParams(window.location.search);
             if (this.checked) params.set('prikazi_dodeljene', '1');
             else params.delete('prikazi_dodeljene');
+            const planId = getSelectedPlanId();
+            if (planId) params.set('plan_id', planId);
+            else params.delete('plan_id');
             window.location.search = params.toString();
         });
     }
@@ -611,22 +691,34 @@ document.addEventListener('DOMContentLoaded', function () {
             localStorage.setItem('planPodugovaranjaAutoSuggest', this.checked ? '1' : '0');
         });
 
-        if (autoEnabled) {
+        // Auto-predlog samo kad nije u režimu izmene postojećeg plana
+        if (autoEnabled && !focusPlanIdInit && !getSelectedPlanId()) {
             runAutoSuggestSelection();
         }
     }
 
     if (planSelectEl) {
         planSelectEl.addEventListener('change', function () {
-            updateSelectionSummary();
-
+            const planId = getSelectedPlanId();
             const selectedOption = planSelectEl.options[planSelectEl.selectedIndex];
-            if (selectedOption && assignJedinicaMereEl && !assignJedinicaMereEl.value) {
+            if (selectedOption && assignJedinicaMereEl) {
                 assignJedinicaMereEl.value = selectedOption.dataset.jedinicaMere || '';
             }
-            if (selectedOption && assignKolicinaEl && !assignKolicinaEl.value) {
+            if (selectedOption && assignKolicinaEl) {
                 assignKolicinaEl.value = selectedOption.dataset.kolicina || '';
             }
+
+            if (!planId) {
+                document.querySelectorAll('.dinamika-select').forEach(function (cb) { cb.checked = false; });
+                if (assignMsg) {
+                    assignMsg.textContent = '';
+                    assignMsg.className = 'small text-muted mt-2';
+                }
+                updateSelectionSummary();
+                return;
+            }
+
+            applyPlanLinkedSelection(planId);
         });
     }
 
@@ -643,8 +735,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
     if (assignBtn) {
         assignBtn.addEventListener('click', function () {
+            const planId = getSelectedPlanId();
             const count = getSelectedCheckboxes().length;
-            if (count < 1) {
+            if (!planId && count < 1) {
                 if (assignMsg) assignMsg.textContent = 'Izaberite bar jednu stavku dinamike.';
                 return;
             }
@@ -664,8 +757,8 @@ document.addEventListener('DOMContentLoaded', function () {
     if (assignModalConfirm) {
         assignModalConfirm.addEventListener('click', async function () {
             const selected = getSelectedCheckboxes().map(cb => cb.value);
-            const planId = planSelectEl ? planSelectEl.value : '';
-            if (selected.length < 1) {
+            const planId = getSelectedPlanId();
+            if (!planId && selected.length < 1) {
                 renderAssignModalList();
                 return;
             }
@@ -693,7 +786,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
             try {
                 assignModalConfirm.disabled = true;
-                if (assignMsg) assignMsg.textContent = 'Dodavanje stavki na plan...';
+                if (assignMsg) assignMsg.textContent = planId ? 'Čuvanje veze sa planom...' : 'Dodavanje stavki na plan...';
                 const res = await fetch('{{ route("plan.podugovaranja.assign-dinamika", $project->id) }}', {
                     method: 'POST',
                     body: fd,
@@ -708,9 +801,15 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
                 if (assignModal) assignModal.hide();
                 if (assignMsg) assignMsg.textContent = planId
-                    ? 'Stavke su uspešno dodeljene na plan.'
+                    ? 'Veza stavki dinamike sa planom je sačuvana.'
                     : 'Kreirana je nova stavka plana i stavke su dodeljene.';
-                setTimeout(function () { window.location.reload(); }, 700);
+                const savedPlanId = (json && json.plan_id) ? String(json.plan_id) : planId;
+                setTimeout(function () {
+                    const params = new URLSearchParams(window.location.search);
+                    if (savedPlanId) params.set('plan_id', savedPlanId);
+                    params.set('prikazi_dodeljene', '1');
+                    window.location.search = params.toString();
+                }, 500);
             } catch (e) {
                 if (assignMsg) assignMsg.textContent = 'Greška: ' + (e && e.message ? e.message : 'nepoznato');
                 assignModalConfirm.disabled = false;
@@ -758,7 +857,12 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 
-    updateSelectionSummary();
+    // Inicijalno: ako je plan već izabran (URL ili selected), čekiraj vezane stavke
+    if (getSelectedPlanId()) {
+        applyPlanLinkedSelection(getSelectedPlanId(), { skipReload: true });
+    } else {
+        updateSelectionSummary();
+    }
 });
 </script>
 @endif

@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Log;
 class GanttCashflowPsitService
 {
     /**
-     * Grupe isplata kooperantima (odvojeno od ostalih 53* konta).
+     * Grupe odliva (isplate kooperantima + materijal).
      *
      * @var array<string, array{label: string, description: string, prefix: string}>
      */
@@ -30,6 +30,16 @@ class GanttCashflowPsitService
             'description' => 'Zakupnina opreme od pravnih lica i preduzetnika',
             'prefix' => '5334',
         ],
+        '5110' => [
+            'label' => 'Materijal',
+            'description' => 'Troškovi materijala',
+            'prefix' => '5110',
+        ],
+        '5111' => [
+            'label' => 'Materijal (5111)',
+            'description' => 'Troškovi materijala — konto 5111',
+            'prefix' => '5111',
+        ],
     ];
 
     /**
@@ -41,7 +51,23 @@ class GanttCashflowPsitService
     }
 
     /**
-     * Ispl po mesecu iz FIN-a: konta 5300, 5310 i 5334 po analitici projekta.
+     * CSV lista konta za filtere / linkove (npr. 5300,5310,5334,5110,5111).
+     */
+    public static function isplKontaCsv(): string
+    {
+        return implode(',', array_keys(self::ISPL_KONTO_GROUPS));
+    }
+
+    /**
+     * Kratak prikaz konta za UI tekstove (npr. 5300 + 5310 + 5334 + 5110 + 5111).
+     */
+    public static function isplKontaLabel(): string
+    {
+        return implode(' + ', array_keys(self::ISPL_KONTO_GROUPS));
+    }
+
+    /**
+     * Ispl/odliv po mesecu iz FIN-a: konta 5300, 5310, 5334, 5110 i 5111 po analitici projekta.
      *
      * @return array<string, float> Y-m => iznos u DIN/RSD
      */

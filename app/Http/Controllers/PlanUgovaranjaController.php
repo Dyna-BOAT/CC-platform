@@ -1897,7 +1897,7 @@ class PlanUgovaranjaController extends Controller
         $ganttCashflowFrom = $minDate ? Carbon::parse($minDate)->startOfMonth() : null;
         $ganttCashflowTo = $maxDate ? Carbon::parse($maxDate)->endOfMonth() : null;
 
-        // Ispl po mesecu: FIN knjiženja na kontima 5300, 5310 i 5334 po analitici projekta.
+        // Ispl / odliv po mesecu: FIN knjiženja na kontima iz GanttCashflowPsitService::ISPL_KONTO_GROUPS (5300/5310/5334/5110/5111) po analitici projekta.
         $ganttIsplacenoByMonth = [];
         $ganttIsplacenoByMonthByGroup = [];
         $ganttIsplacenoTotalsByGroup = [];
@@ -2174,9 +2174,31 @@ class PlanUgovaranjaController extends Controller
     ): array {
         $eurRate = (float) env('DB_FIN_GANTT_EUR_TO_RSD_RATE', 118);
         $isplGroupDefs = GanttCashflowPsitService::isplKontoGroupDefinitions();
-        $ispl5300 = (float) ($isplTotalsByGroup['5300'] ?? 0);
-        $ispl5310 = (float) ($isplTotalsByGroup['5310'] ?? 0);
-        $ispl5334 = (float) ($isplTotalsByGroup['5334'] ?? 0);
+        $isplKontaLabel = GanttCashflowPsitService::isplKontaLabel();
+
+        $cashflowLabels = [
+            'Priliv — Napl. investitor (RSD)',
+            'Priliv — Napl. investitor (EUR)',
+        ];
+        $cashflowValues = [
+            round($naplRsd, 2),
+            round($naplEur, 2),
+        ];
+        $cashflowTypes = ['priliv', 'priliv'];
+        $cashflowColors = ['#198754', '#20c997'];
+        $odlivColors = ['#fd7e14', '#ffc107', '#e67e22', '#d35400', '#c0392b', '#dc3545'];
+        $colorIdx = 0;
+        foreach ($isplGroupDefs as $groupKey => $groupDef) {
+            $cashflowLabels[] = 'Odliv — ' . ($groupDef['label'] ?? $groupKey) . ' ' . $groupKey . ' (RSD)';
+            $cashflowValues[] = round((float) ($isplTotalsByGroup[$groupKey] ?? 0), 2);
+            $cashflowTypes[] = 'odliv';
+            $cashflowColors[] = $odlivColors[$colorIdx % count($odlivColors)];
+            $colorIdx++;
+        }
+        $cashflowLabels[] = 'Odliv — Nabavke gradilište (RSD)';
+        $cashflowValues[] = round($nabavkeRsd, 2);
+        $cashflowTypes[] = 'odliv';
+        $cashflowColors[] = '#dc3545';
 
         $puRsd = 0.0;
         $puEur = 0.0;
@@ -2230,24 +2252,10 @@ class PlanUgovaranjaController extends Controller
                 'has_ugovor' => (bool) ($investitorNaplata['has_ugovor'] ?? false),
             ],
             'cashflow' => [
-                'labels' => [
-                    'Priliv — Napl. investitor (RSD)',
-                    'Priliv — Napl. investitor (EUR)',
-                    'Odliv — ' . ($isplGroupDefs['5300']['label'] ?? 'Podizvođači') . ' 5300 (RSD)',
-                    'Odliv — ' . ($isplGroupDefs['5310']['label'] ?? 'Prevoz') . ' 5310 (RSD)',
-                    'Odliv — ' . ($isplGroupDefs['5334']['label'] ?? 'Zakupnina opreme') . ' 5334 (RSD)',
-                    'Odliv — Nabavke gradilište (RSD)',
-                ],
-                'values' => [
-                    round($naplRsd, 2),
-                    round($naplEur, 2),
-                    round($ispl5300, 2),
-                    round($ispl5310, 2),
-                    round($ispl5334, 2),
-                    round($nabavkeRsd, 2),
-                ],
-                'types' => ['priliv', 'priliv', 'odliv', 'odliv', 'odliv', 'odliv'],
-                'colors' => ['#198754', '#20c997', '#fd7e14', '#ffc107', '#e67e22', '#dc3545'],
+                'labels' => $cashflowLabels,
+                'values' => $cashflowValues,
+                'types' => $cashflowTypes,
+                'colors' => $cashflowColors,
             ],
             'subcontractor' => [
                 'labels' => ['Isplaćeno (RSD)', 'Preostalo za isplatu (RSD)'],
@@ -2275,6 +2283,7 @@ class PlanUgovaranjaController extends Controller
                 'preostalo_naplata_valuta' => $invValuta,
                 'ugovoreno_investitor' => round($invUkupno, 2),
                 'ugovoreno_investitor_valuta' => $invValuta,
+                'ispl_konta_label' => $isplKontaLabel,
             ],
         ];
     }

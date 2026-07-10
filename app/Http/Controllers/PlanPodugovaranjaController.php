@@ -698,38 +698,82 @@ class PlanPodugovaranjaController extends Controller
         // Mark assignment status using the new pivot links (dinamika_plan_links)
         $dinamikaIds = $dinamikaStavke->pluck('id')->filter()->map(fn ($v) => (int) $v)->all();
         $tipsByDinamika = [];
+        $planIdsByDinamika = [];
+        $dinamikaIdsByPlan = [];
         if (!empty($dinamikaIds) && Schema::hasTable('dinamika_plan_links')) {
             $links = \DB::table('dinamika_plan_links')
                 ->where('project_id', (int) $projectId)
                 ->whereIn('dinamika_id', $dinamikaIds)
-                ->get(['dinamika_id', 'tip_angazovanja']);
+                ->get(['dinamika_id', 'plan_id', 'tip_angazovanja']);
 
             foreach ($links as $lnk) {
                 $did = (int) ($lnk->dinamika_id ?? 0);
-                if ($did <= 0) continue;
+                $pid = (int) ($lnk->plan_id ?? 0);
+                if ($did <= 0) {
+                    continue;
+                }
                 $tip = (string) ($lnk->tip_angazovanja ?? '');
-                if (!isset($tipsByDinamika[$did])) $tipsByDinamika[$did] = [];
+                if (!isset($tipsByDinamika[$did])) {
+                    $tipsByDinamika[$did] = [];
+                }
                 if ($tip !== '' && !in_array($tip, $tipsByDinamika[$did], true)) {
                     $tipsByDinamika[$did][] = $tip;
+                }
+                if ($pid > 0) {
+                    if (!isset($planIdsByDinamika[$did])) {
+                        $planIdsByDinamika[$did] = [];
+                    }
+                    if (!in_array($pid, $planIdsByDinamika[$did], true)) {
+                        $planIdsByDinamika[$did][] = $pid;
+                    }
+                    if (!isset($dinamikaIdsByPlan[$pid])) {
+                        $dinamikaIdsByPlan[$pid] = [];
+                    }
+                    if (!in_array($did, $dinamikaIdsByPlan[$pid], true)) {
+                        $dinamikaIdsByPlan[$pid][] = $did;
+                    }
                 }
             }
         }
 
-        $dinamikaStavke = $dinamikaStavke->map(function ($stavka) use ($tipsByDinamika) {
+        $dinamikaStavke = $dinamikaStavke->map(function ($stavka) use ($tipsByDinamika, &$planIdsByDinamika, &$dinamikaIdsByPlan) {
             $did = (int) ($stavka->id ?? 0);
             $tips = $tipsByDinamika[$did] ?? [];
+            $fkPlanId = (int) ($stavka->plan_ugovaranja_id ?? 0);
+            if ($fkPlanId > 0) {
+                if (!isset($planIdsByDinamika[$did])) {
+                    $planIdsByDinamika[$did] = [];
+                }
+                if (!in_array($fkPlanId, $planIdsByDinamika[$did], true)) {
+                    $planIdsByDinamika[$did][] = $fkPlanId;
+                }
+                if (!isset($dinamikaIdsByPlan[$fkPlanId])) {
+                    $dinamikaIdsByPlan[$fkPlanId] = [];
+                }
+                if (!in_array($did, $dinamikaIdsByPlan[$fkPlanId], true)) {
+                    $dinamikaIdsByPlan[$fkPlanId][] = $did;
+                }
+            }
             $stavka->assigned_tips = $tips;
-            $stavka->assigned_izvodjenje = in_array('rad', $tips, true) || in_array('radimaterijal', $tips, true) || !empty($stavka->plan_ugovaranja_id);
+            $stavka->assigned_plan_ids = $planIdsByDinamika[$did] ?? [];
+            $stavka->assigned_izvodjenje = in_array('rad', $tips, true) || in_array('radimaterijal', $tips, true) || $fkPlanId > 0;
             $stavka->assigned_nabavka = in_array('materijal', $tips, true);
             $stavka->assigned_any = $stavka->assigned_izvodjenje || $stavka->assigned_nabavka;
             return $stavka;
         });
 
         // Default: show only unassigned dinamika items (not yet linked to any plan via pivot)
+        // When editing a specific plan (?plan_id=), always include that plan's linked items.
+        $focusPlanId = (int) $request->input('plan_id', 0);
         if (!$prikaziDodeljene) {
+            $focusIds = $focusPlanId > 0 ? ($dinamikaIdsByPlan[$focusPlanId] ?? []) : [];
             $dinamikaStavke = $dinamikaStavke
-                ->filter(function ($stavka) {
-                    return empty($stavka->assigned_any);
+                ->filter(function ($stavka) use ($focusIds) {
+                    if (!empty($stavka->assigned_any)) {
+                        return in_array((int) $stavka->id, $focusIds, true);
+                    }
+
+                    return true;
                 })
                 ->values();
         }
@@ -762,6 +806,8 @@ class PlanPodugovaranjaController extends Controller
             'planStavke' => $planStavke,
             'prikaziDodeljene' => $prikaziDodeljene,
             'currency' => $currency,
+            'dinamikaIdsByPlan' => (object) $dinamikaIdsByPlan,
+            'focusPlanId' => $focusPlanId > 0 ? $focusPlanId : null,
         ]);
     }
 
@@ -2013,7 +2059,7 @@ class PlanPodugovaranjaController extends Controller
     {
         $request->validate([
             'plan_id' => 'nullable|integer|exists:plan_ugovaranjas,id',
-            'dinamika_ids' => 'required|array|min:1',
+            'dinamika_ids' => 'nullable|array',
             'dinamika_ids.*' => 'integer|exists:dinamika_izvodjenjas,id',
             'tip_angazovanja' => 'nullable|in:rad,materijal,radimaterijal',
             'predmer_rb' => 'nullable|string|max:255',
@@ -2026,17 +2072,24 @@ class PlanPodugovaranjaController extends Controller
         ]);
 
         $dinamikaIds = array_values(array_unique(array_map('intval', (array) $request->input('dinamika_ids', []))));
+        $planId = $request->input('plan_id');
 
-        $dinamike = DinamikaIzvodjenja::where('project_id', $projectId)
-            ->whereIn('id', $dinamikaIds)
-            ->orderBy('id')
-            ->get();
+        // Nova stavka plana zahteva bar jednu dinamiku; postojeća može da se isprazni (naknadna izmena).
+        if (empty($dinamikaIds) && empty($planId)) {
+            return response()->json(['error' => 'Izaberite bar jednu stavku dinamike ili postojeću stavku plana.'], 422);
+        }
 
-        if ($dinamike->isEmpty()) {
+        $dinamike = empty($dinamikaIds)
+            ? collect()
+            : DinamikaIzvodjenja::where('project_id', $projectId)
+                ->whereIn('id', $dinamikaIds)
+                ->orderBy('id')
+                ->get();
+
+        if ($dinamike->isEmpty() && empty($planId)) {
             return response()->json(['error' => 'Nema stavki dinamike.'], 422);
         }
 
-        $planId = $request->input('plan_id');
         $plan = null;
         if (!empty($planId)) {
             $plan = PlanUgovaranja::where('project_id', $projectId)
@@ -2054,6 +2107,9 @@ class PlanPodugovaranjaController extends Controller
             // Ako nije izabrana stavka plana, kreiraj novu i dodeli stavke dinamike na nju
             if (!$plan) {
                 $first = $dinamike->first();
+                if (!$first) {
+                    throw new \InvalidArgumentException('Nema stavki dinamike za kreiranje plana.');
+                }
                 $verzija = (int) ($dinamike->max('verzija_br') ?? 1);
                 $sifra = trim((string) ($first->sifra_ugovaranja ?? $first->sifra ?? ''));
 
@@ -2098,11 +2154,21 @@ class PlanPodugovaranjaController extends Controller
                 $plan = PlanUgovaranja::createIfHasSifra($createData);
             }
 
-            $desiredIds = $dinamike->pluck('id')->all();
+            $desiredIds = $dinamike->pluck('id')->map(fn ($v) => (int) $v)->all();
             $currentlyAssignedIds = DinamikaIzvodjenja::where('project_id', $plan->project_id)
                 ->where('plan_ugovaranja_id', $plan->id)
                 ->pluck('id')
+                ->map(fn ($v) => (int) $v)
                 ->all();
+
+            if (Schema::hasTable('dinamika_plan_links')) {
+                $fromLinks = \DB::table('dinamika_plan_links')
+                    ->where('plan_id', $plan->id)
+                    ->pluck('dinamika_id')
+                    ->map(fn ($v) => (int) $v)
+                    ->all();
+                $currentlyAssignedIds = array_values(array_unique(array_merge($currentlyAssignedIds, $fromLinks)));
+            }
 
             $toAdd = array_values(array_diff($desiredIds, $currentlyAssignedIds));
             $toRemove = array_values(array_diff($currentlyAssignedIds, $desiredIds));
@@ -2142,42 +2208,39 @@ class PlanPodugovaranjaController extends Controller
             }
 
             if (!empty($toRemove)) {
-                // remove link records for this plan + tip
+                // Pri sinhronizaciji skidamo sve tipove veze za te stavke na ovom planu
                 try {
                     \DB::table('dinamika_plan_links')
                         ->where('plan_id', $plan->id)
                         ->whereIn('dinamika_id', $toRemove)
-                        ->where(function ($q) use ($tipAngazovanja) {
-                            if ($tipAngazovanja === null || $tipAngazovanja === '') {
-                                $q->whereNull('tip_angazovanja')->orWhere('tip_angazovanja', '');
-                            } else {
-                                $q->where('tip_angazovanja', $tipAngazovanja);
-                            }
-                        })
                         ->delete();
-                } catch (\Throwable $e) {}
-
-                // skidamo vezu sa plana (nemamo "prethodni plan" pa vraćamo na null)
-                // Backward compatibility: only clear FK for rad/radimaterijal (or empty tip)
-                if (in_array($tipAngazovanja, ['rad', 'radimaterijal'], true) || empty($tipAngazovanja)) {
-                    DinamikaIzvodjenja::where('project_id', $plan->project_id)
-                        ->whereIn('id', $toRemove)
-                        ->update([
-                            'plan_ugovaranja_id' => null,
-                            'odobrena_lista_ponuda_id' => null,
-                            ...(Schema::hasColumn('dinamika_izvodjenjas', 'dopunska_ponuda')
-                                ? ['dopunska_ponuda' => false]
-                                : []),
-                        ]);
+                } catch (\Throwable $e) {
                 }
+
+                DinamikaIzvodjenja::where('project_id', $plan->project_id)
+                    ->whereIn('id', $toRemove)
+                    ->where('plan_ugovaranja_id', $plan->id)
+                    ->update([
+                        'plan_ugovaranja_id' => null,
+                        'odobrena_lista_ponuda_id' => null,
+                        ...(Schema::hasColumn('dinamika_izvodjenjas', 'dopunska_ponuda')
+                            ? ['dopunska_ponuda' => false]
+                            : []),
+                    ]);
             }
 
             // popuni kategorije na planu ako fale (prva izabrana dinamika)
             $first = $dinamike->first();
             if ($first) {
-                if (empty($plan->grupa_radova_id)) $plan->grupa_radova_id = $first->grupa_radova_id;
-                if (empty($plan->vrsta_radova_id)) $plan->vrsta_radova_id = $first->vrsta_radova_id;
-                if (empty($plan->pozicija_radova_id)) $plan->pozicija_radova_id = $first->pozicija_radova_id;
+                if (empty($plan->grupa_radova_id)) {
+                    $plan->grupa_radova_id = $first->grupa_radova_id;
+                }
+                if (empty($plan->vrsta_radova_id)) {
+                    $plan->vrsta_radova_id = $first->vrsta_radova_id;
+                }
+                if (empty($plan->pozicija_radova_id)) {
+                    $plan->pozicija_radova_id = $first->pozicija_radova_id;
+                }
                 if (Schema::hasColumn('plan_ugovaranjas', 'podpozicija_radova_id') && empty($plan->podpozicija_radova_id)) {
                     $plan->podpozicija_radova_id = $first->podpozicija_radova_id;
                 }
