@@ -6,7 +6,9 @@ use App\Models\Kategorije\GrupaRadova;
 use App\Models\Kategorije\VrstaRadova;
 use App\Models\Project;
 use App\Models\UgovorInvestitor;
+use App\Support\UgovorInvestitorAccess;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 
 class UgovorInvestitorController extends Controller
 {
@@ -73,6 +75,9 @@ class UgovorInvestitorController extends Controller
         } else {
             $ugovor = new UgovorInvestitor();
             $ugovor->project_id = $projectId;
+            if (Schema::hasColumn('ugovor_investitors', 'created_by')) {
+                $ugovor->created_by = auth()->id();
+            }
         }
         
         $avansRaw = $request->input('ugovor.avans');
@@ -153,11 +158,18 @@ class UgovorInvestitorController extends Controller
     }
 
     /**
-     * Obriši ugovor
+     * Obriši ugovor (autor ili admin/superadmin).
      */
     public function delete($projectId, $ugovorId)
     {
-        $ugovor = UgovorInvestitor::findOrFail($ugovorId);
+        $ugovor = UgovorInvestitor::where('project_id', $projectId)->findOrFail($ugovorId);
+
+        if (! UgovorInvestitorAccess::canDelete(auth()->user(), $ugovor)) {
+            abort(403, 'Nemate dozvolu da obrišete ovaj ugovor. Može ga obrisati samo korisnik koji ga je dodao (ili admin).');
+        }
+
+        $ugovor->anexi()->delete();
+        $ugovor->grupeRadova()->detach();
         $ugovor->delete();
 
         return redirect()->route('ugovor-investitor.lista', $projectId)->with('success', 'Ugovor uspešno obrisan.');

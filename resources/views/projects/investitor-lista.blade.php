@@ -43,7 +43,8 @@
                                class="btn btn-sm btn-warning">
                                 <i class="bi bi-file-plus"></i> Aneksi ({{ $ugovor->anexi->count() }})
                             </a>
-                            {{-- <form method="POST" action="{{ route('ugovor-investitor.delete', ['projectID' => $project->id, 'ugovorId' => $ugovor->id]) }}" 
+                            @if(\App\Support\UgovorInvestitorAccess::canDelete(auth()->user(), $ugovor))
+                            <form method="POST" action="{{ route('ugovor-investitor.delete', ['projectID' => $project->id, 'ugovorId' => $ugovor->id]) }}" 
                                   style="display:inline;"
                                   onsubmit="return confirm('Da li ste sigurni da želite da obrišete ovaj ugovor?');">
                                 @csrf
@@ -51,7 +52,8 @@
                                 <button type="submit" class="btn btn-sm btn-danger">
                                     <i class="bi bi-trash"></i> Obriši
                                 </button>
-                            </form> --}}
+                            </form>
+                            @endif
                         </div>
                     </div>
                     <div class="card-body">
@@ -78,7 +80,7 @@
                                 <p class="text-muted">{{ Str::limit($ugovor->predmet_ugovora ?? 'N/A', 150) }}</p>
                                 
                                 @if($ugovor->ugovor_dokument_google_file_id)
-                                    <a href="ttps://drive.google.com/file/d{{ $ugovor->ugovor_dokument_google_file_id }}/view" 
+                                    <a href="https://drive.google.com/file/d/{{ $ugovor->ugovor_dokument_google_file_id }}/view" 
                                        target="_blank" class="btn btn-sm btn-outline-primary">
                                         <i class="bi bi-file-pdf"></i> Pogledaj dokument
                                     </a>

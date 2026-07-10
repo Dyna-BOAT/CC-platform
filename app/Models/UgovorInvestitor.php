@@ -14,6 +14,7 @@ class UgovorInvestitor extends Model
 
     protected $fillable = [
         'project_id',
+        'created_by',
         'tender_id',
         'poslovni_partner_id',
         'grupa_radova',
@@ -69,6 +70,11 @@ class UgovorInvestitor extends Model
     public function project()
     {
         return $this->belongsTo(Project::class);
+    }
+
+    public function createdByUser()
+    {
+        return $this->belongsTo(User::class, 'created_by');
     }
 
     public function tender()

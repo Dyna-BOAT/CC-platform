@@ -23,4 +23,26 @@ class UgovorInvestitorAccess
     {
         return $user !== null && $user->hasAnyRole(self::ROLES);
     }
+
+    /**
+     * Brisanje: autor ugovora, ili admin/superadmin.
+     * Stari zapisi bez created_by — svi sa pristupom ugovoru investitora.
+     */
+    public static function canDelete(?User $user, $ugovor): bool
+    {
+        if (! self::canAccess($user)) {
+            return false;
+        }
+
+        if ($user->hasAnyRole(['admin', 'superadmin'])) {
+            return true;
+        }
+
+        $createdBy = (int) ($ugovor->created_by ?? 0);
+        if ($createdBy <= 0) {
+            return true;
+        }
+
+        return $createdBy === (int) $user->id;
+    }
 }
