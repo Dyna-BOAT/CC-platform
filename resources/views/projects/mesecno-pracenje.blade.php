@@ -141,7 +141,11 @@
                                                                 <span class="fw-semibold">{{ $group['position'] }}</span>
                                                                 <span class="text-muted">({{ $group['count'] }})</span>:
                                                                 @foreach($group['members'] as $m)
-                                                                    {{ $m['name'] }}@if(!empty($m['date'])) <span class="text-muted">({{ $m['date'] }})</span>@endif@if(!$loop->last), @endif
+                                                                    {{ $m['name'] }}
+                                                                    @if(!empty($m['date']))
+                                                                        <span class="text-muted">({{ $m['date'] }})</span>
+                                                                    @endif
+                                                                    @if(!$loop->last), @endif
                                                                 @endforeach
                                                             </div>
                                                         @empty
@@ -159,7 +163,11 @@
                                                                 <span class="fw-semibold">{{ $group['position'] }}</span>
                                                                 <span class="text-muted">({{ $group['count'] }})</span>:
                                                                 @foreach($group['members'] as $m)
-                                                                    {{ $m['name'] }}@if(!empty($m['date'])) <span class="text-muted">({{ $m['date'] }})</span>@endif@if(!$loop->last), @endif
+                                                                    {{ $m['name'] }}
+                                                                    @if(!empty($m['date']))
+                                                                        <span class="text-muted">({{ $m['date'] }})</span>
+                                                                    @endif
+                                                                    @if(!$loop->last), @endif
                                                                 @endforeach
                                                             </div>
                                                         @empty
