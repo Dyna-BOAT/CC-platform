@@ -22,6 +22,10 @@ use Illuminate\Support\Carbon;
 
 class PlanPodugovaranjaController extends Controller
 {
+    private const DRIVE_UGOVORI_PODIZVODJACI = '1.0 Administracija/1.04 Ugovori/Podizvođači';
+
+    private const DRIVE_ANEKSI_PODIZVODJACI = '1.0 Administracija/1.04 Ugovori/Podizvođači/Aneksi';
+
     /**
      * Stavke plana koje imaju odobrenu ponudu (Drive, lokalni upload ili odobrena_document_id).
      */
@@ -42,9 +46,48 @@ class PlanPodugovaranjaController extends Controller
         if (!empty($file->google_file_id)) {
             return 'Drive — ' . ($file->filename ?: $file->google_file_id);
         }
-        $name = $file->filename ? basename(str_replace('\\', '/', (string) $file->filename)) : 'fajl';
 
-        return 'Lokalno — ' . $name;
+        return $file->filename ? basename((string) $file->filename) : ('Fajl #' . $file->id);
+    }
+
+    /**
+     * Upload ugovora/aneksa na Drive projekta (isto stablo kao ugovor investitora, folder Podizvođači).
+     *
+     * @return array{id: string, webViewLink: ?string, name: ?string}
+     */
+    private function uploadPodizvodjacDokumentToDrive(Project $project, $uploadedFile, string $drivePath, ?string $fileName = null): array
+    {
+        if (empty($project->google_refresh_token)) {
+            throw new \RuntimeException('Google Drive nije autorizovan za ovaj projekat. Poveži Google nalog pa pokušaj ponovo.');
+        }
+
+        $result = (new GoogleAuthController())->upload(
+            $project,
+            new Request(),
+            $uploadedFile,
+            $fileName ?: $uploadedFile->getClientOriginalName(),
+            null,
+            $drivePath
+        );
+
+        $id = null;
+        if (is_array($result)) {
+            $id = $result['id'] ?? null;
+        } elseif (is_object($result)) {
+            $id = $result->id ?? null;
+        } else {
+            $id = $result;
+        }
+
+        if (! $id) {
+            throw new \RuntimeException('Upload na Google Drive nije vratio file id.');
+        }
+
+        return [
+            'id' => (string) $id,
+            'webViewLink' => is_array($result) ? ($result['webViewLink'] ?? null) : null,
+            'name' => is_array($result) ? ($result['name'] ?? null) : ($fileName ?: $uploadedFile->getClientOriginalName()),
+        ];
     }
 
     /**
@@ -1348,8 +1391,35 @@ class PlanPodugovaranjaController extends Controller
         $request->validate($rules);
 
         $file = $request->file('file');
+        $project = Project::findOrFail($projectId);
+        $originalName = $file->getClientOriginalName();
+        $drivePath = $isAneks ? self::DRIVE_ANEKSI_PODIZVODJACI : self::DRIVE_UGOVORI_PODIZVODJACI;
+        $driveFileId = null;
+        $driveViewLink = null;
         $disk = 'public';
-        $path = $file->store("podugovaranja/{$projectId}", $disk);
+        $path = null;
+
+        try {
+            $driveUpload = $this->uploadPodizvodjacDokumentToDrive($project, $file, $drivePath, $originalName);
+            $driveFileId = $driveUpload['id'];
+            $driveViewLink = $driveUpload['webViewLink']
+                ?? ('https://drive.google.com/file/d/' . $driveFileId . '/view');
+        } catch (\Throwable $e) {
+            if ($request->expectsJson() || $request->boolean('_ajax')) {
+                return response()->json([
+                    'success' => false,
+                    'error' => 'Upload na Drive nije uspeo: ' . $e->getMessage(),
+                ], 422);
+            }
+
+            return redirect()->route('plan.podugovaranja.index', $projectId)
+                ->with('error', 'Upload na Drive nije uspeo: ' . $e->getMessage());
+        }
+
+        // Aneks i dalje drži lokalnu kopiju (nema google_file_id kolonu); ugovor ide na Drive.
+        if ($isAneks) {
+            $path = $file->store("podugovaranja/{$projectId}", $disk);
+        }
 
         $planId = (int) $request->input('plan_id');
 
@@ -1369,7 +1439,7 @@ class PlanPodugovaranjaController extends Controller
 
                     $anex = AnexUgovorPodizvodjac::create([
                         'ugovor_podizvodjac_id' => $ugovor->id,
-                        'original_name' => $file->getClientOriginalName(),
+                        'original_name' => $originalName,
                         'path' => $path,
                         'storage_disk' => $disk,
                         'user_id' => $request->user() ? $request->user()->id : null,
@@ -1393,7 +1463,7 @@ class PlanPodugovaranjaController extends Controller
                         'plan_ugovaranja_id' => $plan->id,
                         'odobrena_ponuda_file_id' => $odobrenaFile->id,
                         'poslovni_partner_id' => $request->input('supplier_id') ?: ($plan->poslovni_partner_id ?? null),
-                        'google_file_id' => null,
+                        'google_file_id' => $driveFileId,
                         'vrednost' => $request->input('vrednost') ?? 0,
                         'valuta' => $request->input('valuta') ?: ($plan->valuta ?? null),
                         'uslovi_placanja' => $request->input('uslovi_placanja') ?: ($plan->dinamika_placanja ?? null),
@@ -1413,15 +1483,15 @@ class PlanPodugovaranjaController extends Controller
 
                     PlanUgovaranjaFile::create([
                         'plan_ugovaranja_id' => $plan->id,
-                        'type' => $type ?? 'ugovor',
-                        'filename' => $path,
-                        'google_file_id' => null,
+                        'type' => $type ?: 'ugovor',
+                        'filename' => $originalName,
+                        'google_file_id' => $driveFileId,
                         'value' => 0,
                         'currency' => null,
                     ]);
 
                     // Cim je ugovor zakacen na stavku plana, status prelazi u "ugovoreno".
-                    if (($type ?? 'ugovor') === 'ugovor') {
+                    if (($type ?: 'ugovor') === 'ugovor') {
                         $plan->status = 'ugovoreno';
                         $plan->save();
                     }
@@ -1438,18 +1508,24 @@ class PlanPodugovaranjaController extends Controller
         }
 
         $docType = $isAneks ? 'anex' : 'ugovor';
+        $responsePath = $driveViewLink
+            ?? ($path ? Storage::disk($disk)->url($path) : null);
 
         if ($request->expectsJson() || $request->boolean('_ajax')) {
             return response()->json([
                 'success' => true,
                 'document_id' => $created->id,
                 'type' => $docType,
-                'path' => Storage::disk($disk)->url($path),
+                'path' => $responsePath,
+                'google_file_id' => $driveFileId,
+                'drive_path' => $drivePath,
             ]);
         }
 
         return redirect()->route('plan.podugovaranja.index', $projectId)
-            ->with('success', $isAneks ? 'Aneks je uspešno sačuvan.' : 'Ugovor je uspešno sačuvan.');
+            ->with('success', $isAneks
+                ? 'Aneks je uspešno sačuvan na Drive (Podizvođači/Aneksi).'
+                : 'Ugovor je uspešno sačuvan na Drive (1.04 Ugovori/Podizvođači).');
     }
 
     /**
@@ -1563,21 +1639,40 @@ class PlanPodugovaranjaController extends Controller
 
         if ($request->hasFile('file')) {
             $file = $request->file('file');
-            $disk = 'public';
-            $path = $file->store("podugovaranja/{$project->id}", $disk);
+            $originalName = $file->getClientOriginalName();
+
+            try {
+                $driveUpload = $this->uploadPodizvodjacDokumentToDrive(
+                    $project,
+                    $file,
+                    self::DRIVE_UGOVORI_PODIZVODJACI,
+                    $originalName
+                );
+            } catch (\Throwable $e) {
+                if ($request->expectsJson() || $request->boolean('_ajax')) {
+                    return response()->json([
+                        'success' => false,
+                        'error' => 'Upload na Drive nije uspeo: ' . $e->getMessage(),
+                    ], 422);
+                }
+
+                return back()->with('error', 'Upload na Drive nije uspeo: ' . $e->getMessage());
+            }
+
+            $driveFileId = $driveUpload['id'];
 
             if ($currentPlanFile) {
                 $currentPlanFile->update([
                     'plan_ugovaranja_id' => $plan->id,
-                    'filename' => $path,
-                    'google_file_id' => null,
+                    'filename' => $originalName,
+                    'google_file_id' => $driveFileId,
                 ]);
             } else {
                 $planFile = PlanUgovaranjaFile::create([
                     'plan_ugovaranja_id' => $plan->id,
                     'type' => 'ugovor',
-                    'filename' => $path,
-                    'google_file_id' => null,
+                    'filename' => $originalName,
+                    'google_file_id' => $driveFileId,
                     'value' => 0,
                     'currency' => null,
                 ]);
@@ -1587,8 +1682,7 @@ class PlanPodugovaranjaController extends Controller
                 }
             }
 
-            // Ako je prethodni ugovor bio Drive fajl, novi lokalni upload treba da postane izvor linka.
-            $update['google_file_id'] = null;
+            $update['google_file_id'] = $driveFileId;
         } elseif ($currentPlanFile && (int) $currentPlanFile->plan_ugovaranja_id !== (int) $plan->id) {
             $currentPlanFile->update(['plan_ugovaranja_id' => $plan->id]);
         }

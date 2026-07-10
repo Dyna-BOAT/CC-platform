@@ -215,7 +215,22 @@ class GoogleAuthController extends Controller
 
         if ($client->isAccessTokenExpired()) {
             $newToken = $client->fetchAccessTokenWithRefreshToken($project->google_refresh_token);
-            $project->google_access_token = $newToken['access_token'] ?? $project->google_access_token;
+            if (! is_array($newToken)
+                || ! empty($newToken['error'])
+                || empty($newToken['access_token'])
+            ) {
+                $detail = is_array($newToken)
+                    ? ($newToken['error_description'] ?? $newToken['error'] ?? 'nema access_token')
+                    : 'neočekivan odgovor';
+                abort(400, 'Google Drive token nije moguće osvežiti. Ponovo poveži Google nalog za projekat. (' . $detail . ')');
+            }
+            if (empty($newToken['refresh_token'])) {
+                $newToken['refresh_token'] = $project->google_refresh_token;
+            }
+            $project->google_access_token = $newToken['access_token'];
+            if (! empty($newToken['refresh_token'])) {
+                $project->google_refresh_token = $newToken['refresh_token'];
+            }
             $project->save();
             $client->setAccessToken($newToken);
         }
@@ -352,7 +367,22 @@ class GoogleAuthController extends Controller
         ]);
         if ($client->isAccessTokenExpired()) {
             $newToken = $client->fetchAccessTokenWithRefreshToken($project->google_refresh_token);
-            $project->google_access_token = $newToken['access_token'] ?? $project->google_access_token;
+            if (! is_array($newToken)
+                || ! empty($newToken['error'])
+                || empty($newToken['access_token'])
+            ) {
+                $detail = is_array($newToken)
+                    ? ($newToken['error_description'] ?? $newToken['error'] ?? 'nema access_token')
+                    : 'neočekivan odgovor';
+                abort(400, 'Google Drive token nije moguće osvežiti. Ponovo poveži Google nalog za projekat. (' . $detail . ')');
+            }
+            if (empty($newToken['refresh_token'])) {
+                $newToken['refresh_token'] = $project->google_refresh_token;
+            }
+            $project->google_access_token = $newToken['access_token'];
+            if (! empty($newToken['refresh_token'])) {
+                $project->google_refresh_token = $newToken['refresh_token'];
+            }
             $project->save();
             $client->setAccessToken($newToken);
         }
