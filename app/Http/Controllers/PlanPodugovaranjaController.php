@@ -447,6 +447,7 @@ class PlanPodugovaranjaController extends Controller
                 'ponuda.grupeRadova',
                 'ponuda.vrstaRadova',
                 'ponuda.pozicijaRadova',
+                'poslovniPartner',
             ])
             ->orderByDesc('id')
             ->get();

@@ -61,10 +61,20 @@
                                     <optgroup label="Analiza ponuda (odobrene)">
                                         @foreach($odobrenePonudeSaSaglasnoscu as $doc)
                                             @php
-                                                $partner = $doc->ponuda?->poslovniPartner?->naziv ?? $doc->ponuda?->naziv_ponudjaca ?? $doc->poslovni_partner_name ?? '';
-                                                $vred = $doc->ponuda?->vrednost_radova;
+                                                $partner = trim((string) (
+                                                    $doc->ponuda?->poslovniPartner?->naziv
+                                                    ?? $doc->poslovniPartner?->naziv
+                                                    ?? $doc->ponuda?->naziv_ponudjaca
+                                                    ?? $doc->ponuda?->poslovni_partner_name
+                                                    ?? $doc->poslovni_partner_name
+                                                    ?? ''
+                                                ));
+                                                $vredRaw = $doc->ponuda?->vrednost_radova;
+                                                $vred = ($vredRaw !== null && $vredRaw !== '') ? (float) $vredRaw : '';
                                                 $valuta = $doc->ponuda?->valuta_placanja ?? '';
-                                                $partnerId = $doc->ponuda?->poslovni_partner_id ?? '';
+                                                $partnerId = $doc->ponuda?->poslovni_partner_id
+                                                    ?? $doc->poslovni_partner_id
+                                                    ?? '';
                                                 $imaSaglasnost = !empty($doc->saglasnost_google_file_id);
                                                 $grupe = $doc->ponuda?->grupeRadova?->pluck('naziv')?->filter()?->values()?->all() ?? [];
                                                 if (empty($grupe) && $doc->ponuda?->grupaRadova) {
@@ -85,12 +95,12 @@
                                                 data-doc-id="{{ $doc->id }}"
                                                 data-partner-id="{{ $partnerId }}"
                                                 data-partner-name="{{ e($partner) }}"
-                                                data-vrednost="{{ $vred ?? '' }}"
+                                                data-vrednost="{{ $vred !== '' ? number_format((float) $vred, 2, '.', '') : '' }}"
                                                 data-valuta="{{ strtoupper(trim((string) $valuta)) }}"
                                                 data-search="{{ e($searchBlob) }}"
                                             >
-                                                PD #{{ $doc->id }} — {{ $partner ?: 'Partner N/A' }}
-                                                @if($vred) — {{ number_format((float) $vred, 2, ',', '.') }} @endif
+                                                PD #{{ $doc->id }} — {{ $partner !== '' ? $partner : 'Partner N/A' }}
+                                                @if($vred !== '') — {{ number_format((float) $vred, 2, ',', '.') }} @endif
                                                 @if($imaSaglasnost) — saglasnost @else — bez saglasnosti @endif
                                                 @if($kat) — {{ \Illuminate\Support\Str::limit($kat, 80) }} @endif
                                             </option>
@@ -104,7 +114,10 @@
                                                 $pl = $pf->plan;
                                                 $partnerP = $pl?->poslovniPartner?->naziv ?? $pl?->kooperant ?? '';
                                                 $partnerIdP = $pl?->poslovni_partner_id ?? '';
-                                                $vredP = $pf->value ?: ($pl?->vrednost_radova ?? '');
+                                                $vredPRaw = $pf->value ?: ($pl?->vrednost_radova ?? '');
+                                                $vredP = ($vredPRaw !== null && $vredPRaw !== '' && (float) $vredPRaw > 0)
+                                                    ? number_format((float) $vredPRaw, 2, '.', '')
+                                                    : '';
                                                 $valutaP = $pf->currency ?: ($pl?->valuta ?? '');
                                                 $katP = $pl
                                                     ? implode(' / ', array_filter([
@@ -131,7 +144,7 @@
                                             >
                                                 PF #{{ $pf->id }} | Plan #{{ $pl?->id ?? '?' }} | {{ $fLabel }}
                                                 @if($partnerP) — {{ $partnerP }} @endif
-                                                @if($vredP) — {{ number_format((float) $vredP, 2, ',', '.') }} @endif
+                                                @if($vredP !== '') — {{ number_format((float) $vredP, 2, ',', '.') }} @endif
                                             </option>
                                         @endforeach
                                     </optgroup>
@@ -263,19 +276,20 @@
                         </div>
                         </div>
                         <div class="mb-2">
-                            <label class="form-label">Kooperant / Dobavljač (opciono)</label>
+                            <label class="form-label">Poslovni partner / Kooperant</label>
                             <input type="hidden" name="supplier_id" id="supplier_id" value="" />
-                            <input type="text" id="kooperant_search" class="form-control" placeholder="Pretraži po nazivu..." autocomplete="off" />
+                            <input type="text" id="kooperant_search" class="form-control" placeholder="Popunjava se iz odobrene ponude..." autocomplete="off" />
                             <div id="kooperant_dropdown" class="list-group position-absolute w-100 shadow-sm" style="z-index: 1050; max-height: 220px; overflow-y: auto; display: none;"></div>
+                            <small class="text-muted">Automatski iz odabrane odobrene ponude; može se i ručno pretražiti.</small>
                         </div>
 
                         <hr class="my-3">
                         <h6 class="mb-2">Podaci ugovora podizvođača</h6>
                         <div class="row g-2">
                             <div class="col-md-6">
-                                <label class="form-label">Vrednost ugovora</label>
+                                <label class="form-label">Vrednost radova / ugovora</label>
                                 <input type="number" step="0.01" name="vrednost" id="ugovor_vrednost" class="form-control" placeholder="0.00">
-                                <small class="text-muted">Ako je prazno, koristi vrednost sa plana.</small>
+                                <small class="text-muted">Automatski iz odobrene ponude.</small>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label">Valuta</label>
@@ -934,7 +948,7 @@ function initAzuUgovaranjaPage(){
         }
         syncBezPlanaHiddenFields();
 
-        // Ako je izabran PF koji već ima plan, opciono ga označi
+        // Ako je izabran PF koji već ima plan, opciono ga označi (bez fillFromPlan — podaci idu sa ponude)
         const linkedPlanId = opt.getAttribute('data-plan-id') || '';
         const planSelEl = document.getElementById('plan_id');
         if (linkedPlanId && planSelEl && !planSelEl.value) {
@@ -942,28 +956,37 @@ function initAzuUgovaranjaPage(){
             if (typeof setPickedPlanVisual === 'function') setPickedPlanVisual(linkedPlanId);
         }
 
-        const vrednost = opt.getAttribute('data-vrednost') || '';
+        const vrednost = (opt.getAttribute('data-vrednost') || '').toString().trim();
         const valuta = (opt.getAttribute('data-valuta') || '').toString().trim().toUpperCase();
-        const partnerId = opt.getAttribute('data-partner-id') || '';
-        const partnerName = opt.getAttribute('data-partner-name') || '';
+        const partnerId = (opt.getAttribute('data-partner-id') || '').toString().trim();
+        const partnerName = (opt.getAttribute('data-partner-name') || '').toString().trim();
 
         const vrednostEl = document.getElementById('ugovor_vrednost');
         const valutaEl = document.getElementById('ugovor_valuta');
         const supEl = document.getElementById('supplier_id');
         const kooperantInput = document.getElementById('kooperant_search');
 
-        if (vrednostEl) { vrednostEl.value = vrednost; vrednostEl.dataset.autofilled = '1'; }
+        // Uvek prepiši partnera i vrednost iz odabrane odobrene ponude
+        if (vrednostEl) {
+            vrednostEl.value = vrednost;
+            vrednostEl.dataset.autofilled = '1';
+            try { vrednostEl.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) {}
+        }
         if (valutaEl) {
             valutaEl.value = (valuta === 'EUR' || valuta === 'RSD') ? valuta : '';
             valutaEl.dataset.autofilled = '1';
+            try { valutaEl.dispatchEvent(new Event('change', { bubbles: true })); } catch (e) {}
         }
         if (supEl) {
-            supEl.value = partnerId || '';
-            if (partnerId) supEl.dataset.autofilled = '1'; else delete supEl.dataset.autofilled;
+            supEl.value = partnerId;
+            if (partnerId) supEl.dataset.autofilled = '1';
+            else delete supEl.dataset.autofilled;
         }
         if (kooperantInput) {
-            kooperantInput.value = partnerName || '';
-            if (partnerName) kooperantInput.dataset.autofilled = '1'; else delete kooperantInput.dataset.autofilled;
+            kooperantInput.value = partnerName;
+            if (partnerName) kooperantInput.dataset.autofilled = '1';
+            else delete kooperantInput.dataset.autofilled;
+            try { kooperantInput.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) {}
         }
 
         syncHeaderBadges();
@@ -972,6 +995,10 @@ function initAzuUgovaranjaPage(){
 
     if (bezPlanaSelect) {
         bezPlanaSelect.addEventListener('change', fillFromBezPlanaOdobrena);
+        // size=8 lista: i klik na već izabranu opciju treba da popuni polja
+        bezPlanaSelect.addEventListener('click', function () {
+            if (bezPlanaSelect.value) fillFromBezPlanaOdobrena();
+        });
     }
     if (bezPlanaSearch && bezPlanaSelect) {
         bezPlanaSearch.addEventListener('input', function () {
@@ -1080,40 +1107,32 @@ function initAzuUgovaranjaPage(){
         const supEl = document.getElementById('supplier_id');
         const kooperantInput = document.getElementById('kooperant_search');
 
-        // On plan pick: always prefill these fields from plan
-        if (vrednostEl) {
+        // On plan pick: prefill from plan only when plan has values (ne briši podatke sa odobrene ponude)
+        if (vrednostEl && vrednost !== '') {
             vrednostEl.value = vrednost;
             vrednostEl.dataset.autofilled = '1';
         }
         if (valutaEl) {
             const v = (valuta || '').toString().trim().toUpperCase();
             // Only allow known values from select, otherwise keep "(preuzmi sa plana)"
-            valutaEl.value = (v === 'EUR' || v === 'RSD') ? v : '';
-            valutaEl.dataset.autofilled = '1';
+            if (v === 'EUR' || v === 'RSD') {
+                valutaEl.value = v;
+                valutaEl.dataset.autofilled = '1';
+            }
         }
-        if (pocEl && (pocEl.value === '' || pocEl.dataset.autofilled === '1')) { pocEl.value = pocetak; pocEl.dataset.autofilled = '1'; }
-        if (krajEl && (krajEl.value === '' || krajEl.dataset.autofilled === '1')) { krajEl.value = kraj; krajEl.dataset.autofilled = '1'; }
-        if (usloviEl && (usloviEl.value === '' || usloviEl.dataset.autofilled === '1')) { usloviEl.value = uslovi; usloviEl.dataset.autofilled = '1'; }
-        if (napEl && (napEl.value === '' || napEl.dataset.autofilled === '1')) { napEl.value = napomene; napEl.dataset.autofilled = '1'; }
+        if (pocEl && pocetak && (pocEl.value === '' || pocEl.dataset.autofilled === '1')) { pocEl.value = pocetak; pocEl.dataset.autofilled = '1'; }
+        if (krajEl && kraj && (krajEl.value === '' || krajEl.dataset.autofilled === '1')) { krajEl.value = kraj; krajEl.dataset.autofilled = '1'; }
+        if (usloviEl && uslovi && (usloviEl.value === '' || usloviEl.dataset.autofilled === '1')) { usloviEl.value = uslovi; usloviEl.dataset.autofilled = '1'; }
+        if (napEl && napomene && (napEl.value === '' || napEl.dataset.autofilled === '1')) { napEl.value = napomene; napEl.dataset.autofilled = '1'; }
 
-        // Kooperant / Dobavljač: preuzmi sa plana ako postoji, u suprotnom ostavi placeholder (omogući ručnu pretragu)
-        if (supEl && (!supEl.value || supEl.dataset.autofilled === '1')) {
-            if (partnerId) {
-                supEl.value = partnerId;
-                supEl.dataset.autofilled = '1';
-            } else if (supEl.dataset.autofilled === '1') {
-                supEl.value = '';
-                delete supEl.dataset.autofilled;
-            }
+        // Kooperant / Dobavljač: preuzmi sa plana samo ako plan ima partnera
+        if (supEl && partnerId && (!supEl.value || supEl.dataset.autofilled === '1')) {
+            supEl.value = partnerId;
+            supEl.dataset.autofilled = '1';
         }
-        if (kooperantInput && (!kooperantInput.value || kooperantInput.dataset.autofilled === '1')) {
-            if (partnerName) {
-                kooperantInput.value = partnerName;
-                kooperantInput.dataset.autofilled = '1';
-            } else if (kooperantInput.dataset.autofilled === '1') {
-                kooperantInput.value = '';
-                delete kooperantInput.dataset.autofilled;
-            }
+        if (kooperantInput && partnerName && (!kooperantInput.value || kooperantInput.dataset.autofilled === '1')) {
+            kooperantInput.value = partnerName;
+            kooperantInput.dataset.autofilled = '1';
         }
 
         syncHeaderBadges();
