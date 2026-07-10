@@ -692,6 +692,7 @@ class ProjectController extends Controller
             'Direktor',
             'Izvršni direktor',
             'Izvrsni direktor',
+            'Pravnik',
         ];
     }
 

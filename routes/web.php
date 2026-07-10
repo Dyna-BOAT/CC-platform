@@ -480,10 +480,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/projects/{project}/assistant/drive-index-status', [ProjectDeadlineAssistantController::class, 'driveIndexStatus'])->name('projects.assistant.drive-index-status');
     Route::get('/projects/{project}/licna-karta', [ProjectController::class, 'licnaKarta'])
         ->name('projects.licna-karta')
-        ->middleware('role:admin|superadmin|Direktor|Izvršni direktor|Izvrsni direktor');
+        ->middleware('role:admin|superadmin|Direktor|Izvršni direktor|Izvrsni direktor|Pravnik');
     Route::put('/projects/{project}/licna-karta', [ProjectController::class, 'saveLicnaKarta'])
         ->name('projects.licna-karta.save')
-        ->middleware('role:admin|superadmin|Direktor|Izvršni direktor|Izvrsni direktor');
+        ->middleware('role:admin|superadmin|Direktor|Izvršni direktor|Izvrsni direktor|Pravnik');
     Route::get('/projects/{project}/mesecno-pracenje', [ProjectController::class, 'mesecnoPracenje'])
         ->name('projects.mesecno-pracenje')
         ->middleware('role:Pravnik|Direktor|admin|superadmin|Direktor razvoja|Rukovodilac službe tehnicke pripreme|Rukovodilac radova na gradilištu AG|Rukovodilac radova na gradilistu AG');
