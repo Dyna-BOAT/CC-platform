@@ -2,9 +2,11 @@
 
 namespace App\Services\Finance;
 
+use App\Models\Project;
 use App\Models\SituacijaIzlazna;
 use App\Models\UgovorInvestitor;
 use App\Support\SituacijaObracunHelper;
+use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
 class IzlaznaSituacijaObracunService
@@ -600,5 +602,160 @@ class IzlaznaSituacijaObracunService
             'za_naplatu' => $vrednost,
             'oslobodjena_retencija' => 0,
         ], 0.0);
+    }
+
+    /**
+     * Naplaćeno / fakturisano ka investitoru iz izlaznih situacija (avans, privremena, konačna).
+     *
+     * @return array{eur: array<string, float>, rsd: array<string, float>, din: array<string, float>, count: int}
+     */
+    public function naplacenoGroupedByMonth(Project $project, ?Carbon $from = null, ?Carbon $to = null): array
+    {
+        $eurByMonth = [];
+        $rsdByMonth = [];
+        $dinByMonth = [];
+        $count = 0;
+        $eurRate = (float) env('DB_FIN_GANTT_EUR_TO_RSD_RATE', 118);
+
+        $ugovor = $project->ugovorInvestitora()->first();
+        $defaultValuta = $ugovor ? $ugovor->valutaKod() : 'RSD';
+
+        $query = SituacijaIzlazna::query()
+            ->where('project_id', $project->id)
+            ->whereIn('tip', ['avans', 'privremena', 'konacna']);
+
+        if ($ugovor) {
+            $query->where(function ($q) use ($ugovor) {
+                $q->where('ugovor_investitor_id', $ugovor->id)
+                    ->orWhereNull('ugovor_investitor_id');
+            });
+        }
+
+        foreach ($query->get() as $situacija) {
+            $monthKey = $this->situacijaMonthKey($situacija);
+            if ($monthKey === null) {
+                continue;
+            }
+
+            if ($from !== null || $to !== null) {
+                try {
+                    $monthStart = Carbon::createFromFormat('Y-m', $monthKey)->startOfMonth();
+                } catch (\Throwable $e) {
+                    continue;
+                }
+                if ($from !== null && $monthStart->lt($from->copy()->startOfMonth())) {
+                    continue;
+                }
+                if ($to !== null && $monthStart->gt($to->copy()->startOfMonth())) {
+                    continue;
+                }
+            }
+
+            $amount = $this->situacijaNaplacenoIznos($situacija);
+            if ($amount <= 0) {
+                continue;
+            }
+
+            $count++;
+            $valuta = $this->normalizeValuta((string) ($situacija->valuta ?? '') ?: $defaultValuta);
+
+            if ($valuta === 'EUR') {
+                $eurByMonth[$monthKey] = ($eurByMonth[$monthKey] ?? 0) + $amount;
+                $dinByMonth[$monthKey] = ($dinByMonth[$monthKey] ?? 0) + ($amount * $eurRate);
+            } else {
+                $rsdByMonth[$monthKey] = ($rsdByMonth[$monthKey] ?? 0) + $amount;
+                $dinByMonth[$monthKey] = ($dinByMonth[$monthKey] ?? 0) + $amount;
+            }
+        }
+
+        return [
+            'eur' => $eurByMonth,
+            'rsd' => $rsdByMonth,
+            'din' => $dinByMonth,
+            'count' => $count,
+        ];
+    }
+
+    /**
+     * @return array<string, array{amount: float, valuta: string, label: string}>
+     */
+    public function naplacenoDisplayByMonth(Project $project, ?Carbon $from = null, ?Carbon $to = null): array
+    {
+        $grouped = $this->naplacenoGroupedByMonth($project, $from, $to);
+        $keys = array_unique(array_merge(
+            array_keys($grouped['eur']),
+            array_keys($grouped['rsd'])
+        ));
+        sort($keys);
+
+        $out = [];
+        foreach ($keys as $monthKey) {
+            $eur = (float) ($grouped['eur'][$monthKey] ?? 0);
+            $rsd = (float) ($grouped['rsd'][$monthKey] ?? 0);
+            $parts = [];
+            if ($eur > 0) {
+                $parts[] = number_format($eur, 0, ',', '.') . ' EUR';
+            }
+            if ($rsd > 0) {
+                $parts[] = number_format($rsd, 0, ',', '.') . ' RSD';
+            }
+            if ($parts === []) {
+                continue;
+            }
+
+            if ($eur > 0 && $rsd <= 0) {
+                $out[$monthKey] = ['amount' => $eur, 'valuta' => 'EUR', 'label' => $parts[0]];
+            } elseif ($rsd > 0 && $eur <= 0) {
+                $out[$monthKey] = ['amount' => $rsd, 'valuta' => 'RSD', 'label' => $parts[0]];
+            } else {
+                $out[$monthKey] = [
+                    'amount' => $rsd,
+                    'valuta' => 'RSD+EUR',
+                    'label' => implode(' + ', $parts),
+                ];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Iznos situacije za naplatu: za avans bruto, inače za_naplatu (fallback vrednost).
+     */
+    public function situacijaNaplacenoIznos(SituacijaIzlazna $s): float
+    {
+        $obr = is_array($s->obracun_json) ? $s->obracun_json : [];
+        $tip = (string) ($s->tip ?? '');
+
+        if ($tip === 'avans') {
+            return round((float) ($obr['bruto'] ?? $obr['za_naplatu'] ?? $s->vrednost ?? 0), 2);
+        }
+
+        return round((float) ($obr['za_naplatu'] ?? $s->vrednost ?? 0), 2);
+    }
+
+    private function situacijaMonthKey(SituacijaIzlazna $s): ?string
+    {
+        try {
+            $d = $s->datum_naplate
+                ?? $s->datum_izdavanja
+                ?? $s->datum_prometa
+                ?? $s->datum;
+
+            return $d ? Carbon::parse($d)->format('Y-m') : null;
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    private function normalizeValuta(string $valuta): string
+    {
+        $v = strtoupper(trim($valuta));
+
+        if (in_array($v, ['EUR', 'EURO', 'EVRO', '€'], true)) {
+            return 'EUR';
+        }
+
+        return 'RSD';
     }
 }
