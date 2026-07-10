@@ -960,6 +960,7 @@ class PlanPodugovaranjaController extends Controller
                 } else {
                     UgovorPodizvodjac::create([
                         'plan_ugovaranja_id' => $plan->id,
+                        'created_by' => auth()->id(),
                         'poslovni_partner_id' => $partnerId,
                         'google_file_id' => null,
                         'vrednost' => ($up['vrednost'] ?? 0) > 0 ? $up['vrednost'] : 0,
@@ -1507,6 +1508,7 @@ class PlanPodugovaranjaController extends Controller
 
                     $ugovor = UgovorPodizvodjac::create([
                         'plan_ugovaranja_id' => $plan->id,
+                        'created_by' => auth()->id(),
                         'odobrena_ponuda_file_id' => $odobrenaFile->id,
                         'poslovni_partner_id' => $request->input('supplier_id') ?: ($plan->poslovni_partner_id ?? null),
                         'google_file_id' => $driveFileId,
@@ -1744,6 +1746,84 @@ class PlanPodugovaranjaController extends Controller
 
         return redirect()->route('plan.podugovaranja.index', $project->id)
             ->with('success', 'Ugovor je uspešno ažuriran.');
+    }
+
+    /**
+     * Obriši ugovor podizvođača (autor ili admin/superadmin).
+     */
+    public function deleteUgovor(Request $request, $projectId, $ugovorId)
+    {
+        $project = Project::findOrFail($projectId);
+
+        $ugovor = UgovorPodizvodjac::where('id', $ugovorId)
+            ->whereHas('planUgovaranja', function ($q) use ($project) {
+                $q->where('project_id', $project->id);
+            })
+            ->with(['aneksi', 'planUgovaranja'])
+            ->first();
+
+        if (! $ugovor) {
+            if ($request->expectsJson() || $request->boolean('_ajax')) {
+                return response()->json(['success' => false, 'error' => 'Ugovor nije pronađen za ovaj projekat.'], 404);
+            }
+
+            return back()->with('error', 'Ugovor nije pronađen za ovaj projekat.');
+        }
+
+        if (! $ugovor->canBeDeletedBy(auth()->user())) {
+            if ($request->expectsJson() || $request->boolean('_ajax')) {
+                return response()->json([
+                    'success' => false,
+                    'error' => 'Nemate dozvolu da obrišete ovaj ugovor. Može ga obrisati samo korisnik koji ga je dodao (ili admin).',
+                ], 403);
+            }
+
+            abort(403, 'Nemate dozvolu da obrišete ovaj ugovor. Može ga obrisati samo korisnik koji ga je dodao (ili admin).');
+        }
+
+        $planId = (int) $ugovor->plan_ugovaranja_id;
+        $googleFileId = $ugovor->google_file_id;
+
+        DB::transaction(function () use ($ugovor, $planId, $googleFileId) {
+            $ugovor->aneksi()->delete();
+
+            if (Schema::hasTable('situacija_ulazna') && Schema::hasColumn('situacija_ulazna', 'ugovor_podizvodjac_id')) {
+                $q = DB::table('situacija_ulazna')->where('ugovor_podizvodjac_id', $ugovor->id);
+                $update = ['ugovor_podizvodjac_id' => null];
+                if (Schema::hasColumn('situacija_ulazna', 'anex_ugovor_podizvodjac_id')) {
+                    $update['anex_ugovor_podizvodjac_id'] = null;
+                }
+                $q->update($update);
+            }
+
+            if (Schema::hasTable('podugovaranja_dinamika')) {
+                DB::table('podugovaranja_dinamika')->where('document_id', $ugovor->id)->delete();
+            }
+
+            if ($googleFileId) {
+                PlanUgovaranjaFile::where('plan_ugovaranja_id', $planId)
+                    ->where('type', 'ugovor')
+                    ->where('google_file_id', $googleFileId)
+                    ->delete();
+            }
+
+            $ugovor->delete();
+
+            if ($planId > 0 && ! UgovorPodizvodjac::where('plan_ugovaranja_id', $planId)->exists()) {
+                $plan = PlanUgovaranja::find($planId);
+                if ($plan && (string) ($plan->status ?? '') === 'ugovoreno') {
+                    $plan->status = 'u toku ugovaranja';
+                    $plan->save();
+                }
+            }
+        });
+
+        if ($request->expectsJson() || $request->boolean('_ajax')) {
+            return response()->json(['success' => true]);
+        }
+
+        return redirect()->route('plan.podugovaranja.index', $project->id)
+            ->with('success', 'Ugovor podizvođača je obrisan.');
     }
 
     public function tag(Request $request, $projectId)

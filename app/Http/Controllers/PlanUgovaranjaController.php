@@ -902,27 +902,29 @@ class PlanUgovaranjaController extends Controller
 
                     // Uvek sačuvaj ugovor za plan, i ako nema jasno prepoznatog partnera.
                     try {
-                        $ugovorRecord = UgovorPodizvodjac::updateOrCreate(
-                            [
-                                'plan_ugovaranja_id' => $plan->id,
-                                'poslovni_partner_id' => $partner?->id,
-                            ],
-                            [
-                                'google_file_id' => $ugovorId,
-                                'vrednost' => self::parseLocalizedDecimal($itemData['vrednost_radova'] ?? null) ?? 0,
-                                'valuta' => !empty($itemData['valuta']) ? strtoupper(trim((string) $itemData['valuta'])) : null,
-                                // Persist presence flags on the ugovor record (nullable if not provided)
-                                'bznr' => $flagSporazum !== null ? $flagSporazum : null,
-                                'otpad' => $flagUputstvo !== null ? $flagUputstvo : null,
-                                // Guarantee/instrument fields
-                                'bankarska_garancija' => $gar_bank !== null ? $gar_bank : null,
-                                'menica' => $gar_menica !== null ? $gar_menica : null,
-                                'avans' => $gar_avans !== null ? $gar_avans : null,
-                                'dobro_izvrsenje_posla' => $gar_dobro !== null ? $gar_dobro : null,
-                                'garancija_garantni_rok' => $gar_garant !== null ? $gar_garant : null,
-                                'depozit' => $gar_depozit !== null ? $gar_depozit : null,
-                            ]
-                        );
+                        $ugovorRecord = UgovorPodizvodjac::firstOrNew([
+                            'plan_ugovaranja_id' => $plan->id,
+                            'poslovni_partner_id' => $partner?->id,
+                        ]);
+                        if (! $ugovorRecord->exists) {
+                            $ugovorRecord->created_by = auth()->id();
+                        }
+                        $ugovorRecord->fill([
+                            'google_file_id' => $ugovorId,
+                            'vrednost' => self::parseLocalizedDecimal($itemData['vrednost_radova'] ?? null) ?? 0,
+                            'valuta' => !empty($itemData['valuta']) ? strtoupper(trim((string) $itemData['valuta'])) : null,
+                            // Persist presence flags on the ugovor record (nullable if not provided)
+                            'bznr' => $flagSporazum !== null ? $flagSporazum : null,
+                            'otpad' => $flagUputstvo !== null ? $flagUputstvo : null,
+                            // Guarantee/instrument fields
+                            'bankarska_garancija' => $gar_bank !== null ? $gar_bank : null,
+                            'menica' => $gar_menica !== null ? $gar_menica : null,
+                            'avans' => $gar_avans !== null ? $gar_avans : null,
+                            'dobro_izvrsenje_posla' => $gar_dobro !== null ? $gar_dobro : null,
+                            'garancija_garantni_rok' => $gar_garant !== null ? $gar_garant : null,
+                            'depozit' => $gar_depozit !== null ? $gar_depozit : null,
+                        ]);
+                        $ugovorRecord->save();
                         Log::info('UgovorPodizvodjac saved', [
                             'plan_ugovaranja_id' => $plan->id,
                             'ugovor_podizvodjac_id' => $ugovorRecord->id,

@@ -14,6 +14,7 @@ class UgovorPodizvodjac extends Model
 
     protected $fillable = [
         'plan_ugovaranja_id',
+        'created_by',
         'odobrena_ponuda_file_id',
         'poslovni_partner_id',
         'google_file_id',
@@ -69,6 +70,33 @@ class UgovorPodizvodjac extends Model
     public function aneksi()
     {
         return $this->hasMany(AnexUgovorPodizvodjac::class, 'ugovor_podizvodjac_id');
+    }
+
+    public function createdByUser()
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /**
+     * Brisanje: autor ugovora ili admin/superadmin.
+     * Stari zapisi bez created_by — dozvoljeno ulogovanom korisniku sa pristupom stranici.
+     */
+    public function canBeDeletedBy(?User $user): bool
+    {
+        if ($user === null) {
+            return false;
+        }
+
+        if ($user->hasAnyRole(['admin', 'superadmin'])) {
+            return true;
+        }
+
+        $createdBy = (int) ($this->created_by ?? 0);
+        if ($createdBy <= 0) {
+            return true;
+        }
+
+        return $createdBy === (int) $user->id;
     }
 
     /** Avans kao procenat (0–100) od ugovorene vrednosti — čuva se u `avans_iznos`. */

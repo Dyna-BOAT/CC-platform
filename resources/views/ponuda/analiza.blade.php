@@ -73,7 +73,7 @@
                             <th>Tip angažovanja</th>
                             <th>Revidovanje</th>
                             <th class="kategorije-radova-col">Kategorije radova</th>
-                            <th>Fajlovi &mdash; levo: uracunato; desno: odobrena (saglasnost)</th>
+                            <th>Fajlovi &mdash; levo: uracunato; desno: odobrena (može više)</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -243,8 +243,8 @@
 
                                         <div class="d-flex align-items-center gap-2">
                                             <input type="checkbox" class="form-check-input odobrena-checkbox"
-                                                name="odobrena_document" value="{{ $doc->id }}"
-                                                {{ $currentOdobrena == $doc->id ? 'checked' : '' }}
+                                                name="odobrena_documents[]" value="{{ $doc->id }}"
+                                                {{ $doc->approved ? 'checked' : '' }}
                                                 id="odobrena_{{ $doc->id }}">
                                             <label class="form-check-label small mb-0" for="odobrena_{{ $doc->id }}">Odobrena</label>
                                             @if($doc->saglasnost_google_file_id)
@@ -813,19 +813,8 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // Checkbox UI, ali single-select ponašanje (kao radio)
-    document.querySelectorAll('form').forEach(function(form) {
-        var checks = form.querySelectorAll('.odobrena-checkbox');
-        if (!checks.length) return;
-        checks.forEach(function(ch) {
-            ch.addEventListener('change', function() {
-                if (!this.checked) return;
-                checks.forEach(function(other) {
-                    if (other !== ch) other.checked = false;
-                });
-            });
-        });
-    });
+    // Više odobrenih ponuda u istoj grupi je dozvoljeno (checkbox, ne radio).
+    // (ranije: single-select ponašanje kao radio)
 
     var katBaseUrl = '{{ url("analiza-ponuda/update-kategorije") }}';
     var katMaterijalSearchUrl = @json(route('ajax.search-materijal'));

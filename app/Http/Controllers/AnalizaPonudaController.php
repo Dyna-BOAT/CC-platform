@@ -79,124 +79,49 @@ class AnalizaPonudaController extends Controller
 
     public function odobriPonude(Request $request, Tender $tender, $grupaId = null)
     {
-        $odobrenaDocumentId = $request->input('odobrena_document');
-        if ($odobrenaDocumentId == 0) {
-            $odobrenaDocumentId = null;
-        }
+        $odobrenaIds = $this->normalizeOdobrenaDocumentIds($request);
+        $grupaKey = $grupaId == 0 ? null : $grupaId;
 
-        // Plan(ovi) za ovu grupu: sve stavke plana iste grupe primaju odobrenu ponudu i status "u toku ugovaranja".
-        $plans = \App\Models\PlanUgovaranja::whereHas('project', fn($q) => $q->where('tender_id', $tender->id))
-            ->where('grupa_radova_id', $grupaId == 0 ? null : $grupaId)
-            ->get();
-
-        $listaPonudaId = null;
-        if ($odobrenaDocumentId) {
-            $doc = \App\Models\PonudaDokument::find($odobrenaDocumentId);
-            $listaPonudaId = $doc?->lista_ponuda_id;
-        }
-
-        foreach ($plans as $plan) {
-            $currentStatus = strtolower(trim((string) ($plan->status ?? '')));
-            $isUgovoren = $currentStatus === 'ugovoreno';
-
-            $newStatus = $plan->status;
-            if ($odobrenaDocumentId) {
-                if (!$isUgovoren) {
-                    $newStatus = 'u toku ugovaranja';
-                }
-            } else {
-                if (!$isUgovoren) {
-                    $newStatus = 'planirano';
-                }
-            }
-
-            $plan->update([
-                'odobrena_document_id' => $odobrenaDocumentId,
-                'odobrena_lista_ponuda_id' => $listaPonudaId,
-                'status' => $newStatus,
-            ]);
-        }
-
-        // Reset finalna for ponude in the grupa
         $ponudeInGrupa = ListaPonuda::where('tender_id', $tender->id)
-            ->where('grupa_radova_id', $grupaId == 0 ? null : $grupaId)
+            ->where('grupa_radova_id', $grupaKey)
             ->pluck('id');
 
         ListaPonuda::whereIn('id', $ponudeInGrupa)->update(['finalna' => 'ne', 'odobrio_user_id' => null]);
 
-        // Reset approved for documents in the grupa
-        \App\Models\PonudaDokument::whereHas('ponuda', function($q) use ($tender, $grupaId) {
+        \App\Models\PonudaDokument::whereHas('ponuda', function ($q) use ($tender, $grupaKey) {
             $q->where('tender_id', $tender->id)
-              ->where('grupa_radova_id', $grupaId == 0 ? null : $grupaId);
+                ->where('grupa_radova_id', $grupaKey);
         })->update(['approved' => false]);
 
-        // Set approved
-        if ($odobrenaDocumentId) {
-            \App\Models\PonudaDokument::where('id', $odobrenaDocumentId)->update(['approved' => true]);
-            $document = \App\Models\PonudaDokument::find($odobrenaDocumentId);
-            if ($document) {
-                ListaPonuda::where('id', $document->lista_ponuda_id)->update(['finalna' => 'yes', 'odobrio_user_id' => auth()->id()]);
+        if ($odobrenaIds !== []) {
+            \App\Models\PonudaDokument::whereIn('id', $odobrenaIds)->update(['approved' => true]);
+
+            $listaIds = \App\Models\PonudaDokument::whereIn('id', $odobrenaIds)
+                ->pluck('lista_ponuda_id')
+                ->filter()
+                ->unique()
+                ->values()
+                ->all();
+
+            if ($listaIds !== []) {
+                ListaPonuda::whereIn('id', $listaIds)->update([
+                    'finalna' => 'yes',
+                    'odobrio_user_id' => auth()->id(),
+                ]);
             }
         }
 
-        return back()->with('success', 'Ponude odobrene.');
-    }
+        // Plan: ako je tačno jedna odobrena, zadrži staro ponašanje (veza na sve stavke grupe).
+        // Ako ih je više, ne prepisuj sve planove jednim dokumentom.
+        if (count($odobrenaIds) === 1) {
+            $odobrenaDocumentId = $odobrenaIds[0];
+            $doc = \App\Models\PonudaDokument::find($odobrenaDocumentId);
+            $listaPonudaId = $doc?->lista_ponuda_id;
 
-    public function linkAnalizaPonuda(Request $request, $tenderId, $grupaRadova = null)
-    {
-        $uracunatoIds = $request->input('uracunato_documents', []);
-        $uracunatoIds = is_array($uracunatoIds) ? array_map('intval', $uracunatoIds) : [];
-
-        $odobrenaDocumentId = $request->input('odobrena_document');
-        if ($odobrenaDocumentId == 0 || $odobrenaDocumentId === '') {
-            $odobrenaDocumentId = null;
-        } else {
-            $odobrenaDocumentId = (int) $odobrenaDocumentId;
-        }
-
-        // Uračunato u izlaznu ponudu: za sve dokumente u ovoj grupi postavi vrednost
-        $documentsInGrupa = \App\Models\PonudaDokument::whereHas('ponuda', function ($q) use ($tenderId, $grupaRadova) {
-            $q->where('tender_id', $tenderId)
-                ->where('grupa_radova_id', $grupaRadova == 0 ? null : $grupaRadova);
-        })->pluck('id');
-
-        \App\Models\PonudaDokument::whereIn('id', $documentsInGrupa)->update(['uracunato_u_izlaznu_ponudu' => false]);
-        if (!empty($uracunatoIds)) {
-            \App\Models\PonudaDokument::whereIn('id', $uracunatoIds)
-                ->whereIn('id', $documentsInGrupa)
-                ->update(['uracunato_u_izlaznu_ponudu' => true]);
-        }
-
-        // Odobrena ponuda (i veza saglasnosti)
-        if ($odobrenaDocumentId) {
-            $ponudeInGrupa = ListaPonuda::where('tender_id', $tenderId)
-                ->where('grupa_radova_id', $grupaRadova == 0 ? null : $grupaRadova)
-                ->pluck('id');
-
-            ListaPonuda::whereIn('id', $ponudeInGrupa)->update(['finalna' => 'ne', 'odobrio_user_id' => null]);
-            \App\Models\PonudaDokument::whereHas('ponuda', function ($q) use ($tenderId, $grupaRadova) {
-                $q->where('tender_id', $tenderId)
-                    ->where('grupa_radova_id', $grupaRadova == 0 ? null : $grupaRadova);
-            })->update(['approved' => false]);
-
-            \App\Models\PonudaDokument::where('id', $odobrenaDocumentId)->update(['approved' => true]);
-            $document = \App\Models\PonudaDokument::with('ponuda.grupaRadova', 'ponuda.vrstaRadova', 'ponuda.pozicijaRadova')
-                ->find($odobrenaDocumentId);
-
-            if ($document) {
-                ListaPonuda::where('id', $document->lista_ponuda_id)
-                    ->update(['finalna' => 'yes', 'odobrio_user_id' => auth()->id()]);
-
-                // Ako ima saglasnost, ponuda je spremna za uparivanje sa stavkama dinamike
-                // (uparivanje i grupisanje se radi ručno selekcijom stavki dinamike)
-            }
-
-            // Ažuriraj vezu na svim stavkama plana iste grupe (status -> u toku ugovaranja).
-            $plans = \App\Models\PlanUgovaranja::whereHas('project', fn($q) => $q->where('tender_id', $tenderId))
-                ->where('grupa_radova_id', $grupaRadova == 0 ? null : $grupaRadova)
+            $plans = \App\Models\PlanUgovaranja::whereHas('project', fn ($q) => $q->where('tender_id', $tender->id))
+                ->where('grupa_radova_id', $grupaKey)
                 ->get();
 
-            $listaPonudaId = $document?->lista_ponuda_id;
             foreach ($plans as $plan) {
                 $currentStatus = strtolower(trim((string) ($plan->status ?? '')));
                 $isUgovoren = $currentStatus === 'ugovoreno';
@@ -209,7 +134,95 @@ class AnalizaPonudaController extends Controller
             }
         }
 
-        return back()->with('success', 'Uračunato i odobrenje sačuvani.');
+        return back()->with('success', 'Odobrene ponude sačuvane (može ih biti više u grupi).');
+    }
+
+    public function linkAnalizaPonuda(Request $request, $tenderId, $grupaRadova = null)
+    {
+        $uracunatoIds = $request->input('uracunato_documents', []);
+        $uracunatoIds = is_array($uracunatoIds) ? array_map('intval', $uracunatoIds) : [];
+
+        $odobrenaIds = $this->normalizeOdobrenaDocumentIds($request);
+        $grupaKey = $grupaRadova == 0 ? null : $grupaRadova;
+
+        // Uračunato u izlaznu ponudu: za sve dokumente u ovoj grupi postavi vrednost
+        $documentsInGrupa = \App\Models\PonudaDokument::whereHas('ponuda', function ($q) use ($tenderId, $grupaKey) {
+            $q->where('tender_id', $tenderId)
+                ->where('grupa_radova_id', $grupaKey);
+        })->pluck('id');
+
+        \App\Models\PonudaDokument::whereIn('id', $documentsInGrupa)->update(['uracunato_u_izlaznu_ponudu' => false]);
+        if (! empty($uracunatoIds)) {
+            \App\Models\PonudaDokument::whereIn('id', $uracunatoIds)
+                ->whereIn('id', $documentsInGrupa)
+                ->update(['uracunato_u_izlaznu_ponudu' => true]);
+        }
+
+        // Odobrene ponude: više dokumenata u istoj grupi je dozvoljeno
+        $odobrenaIds = array_values(array_intersect($odobrenaIds, $documentsInGrupa->map(fn ($id) => (int) $id)->all()));
+
+        ListaPonuda::where('tender_id', $tenderId)
+            ->where('grupa_radova_id', $grupaKey)
+            ->update(['finalna' => 'ne', 'odobrio_user_id' => null]);
+
+        \App\Models\PonudaDokument::whereIn('id', $documentsInGrupa)->update(['approved' => false]);
+
+        if ($odobrenaIds !== []) {
+            \App\Models\PonudaDokument::whereIn('id', $odobrenaIds)->update(['approved' => true]);
+
+            $listaIds = \App\Models\PonudaDokument::whereIn('id', $odobrenaIds)
+                ->pluck('lista_ponuda_id')
+                ->filter()
+                ->unique()
+                ->values()
+                ->all();
+
+            if ($listaIds !== []) {
+                ListaPonuda::whereIn('id', $listaIds)->update([
+                    'finalna' => 'yes',
+                    'odobrio_user_id' => auth()->id(),
+                ]);
+            }
+        }
+
+        // Jedna odobrena → i dalje poveži planove grupe; više odobrenih → uparivanje ide ručno.
+        if (count($odobrenaIds) === 1) {
+            $odobrenaDocumentId = $odobrenaIds[0];
+            $document = \App\Models\PonudaDokument::find($odobrenaDocumentId);
+            $listaPonudaId = $document?->lista_ponuda_id;
+
+            $plans = \App\Models\PlanUgovaranja::whereHas('project', fn ($q) => $q->where('tender_id', $tenderId))
+                ->where('grupa_radova_id', $grupaKey)
+                ->get();
+
+            foreach ($plans as $plan) {
+                $currentStatus = strtolower(trim((string) ($plan->status ?? '')));
+                $isUgovoren = $currentStatus === 'ugovoreno';
+
+                $plan->update([
+                    'odobrena_document_id' => $odobrenaDocumentId,
+                    'odobrena_lista_ponuda_id' => $listaPonudaId,
+                    'status' => $isUgovoren ? $plan->status : 'u toku ugovaranja',
+                ]);
+            }
+        }
+
+        return back()->with('success', 'Uračunato i odobrenje sačuvani (može više odobrenih u grupi).');
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function normalizeOdobrenaDocumentIds(Request $request): array
+    {
+        $raw = $request->input('odobrena_documents', $request->input('odobrena_document'));
+        if ($raw === null || $raw === '' || $raw === 0 || $raw === '0') {
+            return [];
+        }
+
+        $ids = is_array($raw) ? $raw : [$raw];
+
+        return array_values(array_unique(array_filter(array_map('intval', $ids), fn ($id) => $id > 0)));
     }
 
     public function updateKategorije(Request $request, $ponudaId)

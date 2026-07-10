@@ -567,6 +567,18 @@
                                                         title="Izmeni podatke ugovora">
                                                     <i class="bi bi-pencil-square"></i> Izmeni ugovor
                                                 </button>
+                                                @if($d->canBeDeletedBy(auth()->user()))
+                                                <form method="POST"
+                                                      action="{{ route('plan.podugovaranja.ugovor.delete', [$project->id, $d->id]) }}"
+                                                      class="d-inline"
+                                                      onsubmit="return confirm('Da li ste sigurni da želite da obrišete ovaj ugovor podizvođača?');">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Obriši ugovor">
+                                                        <i class="bi bi-trash"></i> Obriši
+                                                    </button>
+                                                </form>
+                                                @endif
                                                 @if($odobrenaPonudaUrl)
                                                     <a href="{{ $odobrenaPonudaUrl }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-info">
                                                         <i class="bi bi-clipboard-check"></i> Odobrena ponuda
