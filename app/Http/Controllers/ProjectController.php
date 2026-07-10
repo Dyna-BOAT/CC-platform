@@ -21,6 +21,7 @@ use Google\Service\Drive\DriveFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use App\Models\ProjectLicnaKarta;
+use App\Models\ProjectMesecnoPracenje;
 use App\Models\Tender;
 use App\Services\Project\MesecnoPracenjeTeamSummaryBuilder;
 use App\Support\FolderConfigAccessResolver;
