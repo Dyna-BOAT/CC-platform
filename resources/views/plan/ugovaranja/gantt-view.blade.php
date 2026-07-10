@@ -828,11 +828,11 @@
                                                     @if($canSeeMoney)
                                                         @php
                                                             $naplLabelParts = [];
-                                                            if (($ganttNaplacenoTotalEur ?? 0) > 0) {
-                                                                $naplLabelParts[] = number_format((float) $ganttNaplacenoTotalEur, 2, ',', '.') . ' EUR';
+                                                            if (($ganttSituacijeNaplacenoTotalEur ?? 0) > 0) {
+                                                                $naplLabelParts[] = number_format((float) $ganttSituacijeNaplacenoTotalEur, 2, ',', '.') . ' EUR';
                                                             }
-                                                            if (($ganttNaplacenoTotalRsd ?? 0) > 0) {
-                                                                $naplLabelParts[] = number_format((float) $ganttNaplacenoTotalRsd, 2, ',', '.') . ' RSD';
+                                                            if (($ganttSituacijeNaplacenoTotalRsd ?? 0) > 0) {
+                                                                $naplLabelParts[] = number_format((float) $ganttSituacijeNaplacenoTotalRsd, 2, ',', '.') . ' RSD';
                                                             }
                                                         @endphp
                                                         @if(!empty($naplLabelParts))
@@ -881,11 +881,9 @@
                                                     </div>
                                                 @endif
                                                 <div class="small text-muted mt-1">
-                                                    Izvor naplate: izlazne situacije (avans / privremena / konačna). Ugovoreno = <code>vrednost_ugovora</code> + zbir aneksa.
-                                                    @if($canSeeMoney && ($ganttNaplacenoTotalRsd ?? 0) <= 0 && ($ganttNaplacenoTotalEur ?? 0) <= 0)
-                                                        @if(($ganttPsitNaplacenoContext['row_count'] ?? 0) <= 0)
-                                                            <span class="text-danger d-block">Nema izlaznih situacija sa vrednošću u periodu Gantt-a.</span>
-                                                        @endif
+                                                    Izvor naplate (KPI): izlazne situacije. Cash flow Priliv / Napl badge: PSIT. Ugovoreno = <code>vrednost_ugovora</code> + zbir aneksa.
+                                                    @if($canSeeMoney && ($ganttSituacijeNaplacenoTotalRsd ?? 0) <= 0 && ($ganttSituacijeNaplacenoTotalEur ?? 0) <= 0)
+                                                        <span class="text-danger d-block">Nema izlaznih situacija sa vrednošću u periodu Gantt-a.</span>
                                                     @endif
                                                 </div>
                                                 @if(!$canSeeMoney)
@@ -904,7 +902,7 @@
                                                     @endif
                                                 </div>
                                                 <div class="small text-muted">
-                                                    Izvor: ugovor investitora (<code>vrednost_ugovora</code> po danima). Nije isto što i Napl (situacije).
+                                                    Izvor: ugovor investitora (<code>vrednost_ugovora</code> po danima). Nije isto što i Napl (PSIT) ni situacije.
                                                 </div>
                                                 @if(!$canSeeMoney)
                                                     <div class="small text-muted">—</div>
@@ -1063,9 +1061,9 @@
                             @if($canSeeMoney)
                                 <div class="col-6 col-md-3">
                                     <div class="p-2 rounded border border-success border-opacity-25 h-100">
-                                        <div class="small text-muted">Prihod (situacije, RSD ekv.)
+                                        <div class="small text-muted">Prihod (PSIT, RSD ekv.)
                                             <i class="bi bi-info-circle text-muted ms-1" style="cursor:help;" data-bs-toggle="tooltip"
-                                               title="Priliv (izlazne situacije ka investitoru), preračunat u RSD ekvivalent (EUR iznosi po kursu {{ number_format((float) ($chart['eur_rate'] ?? 118), 2, ',', '.') }})."></i>
+                                               title="Priliv (naplata od investitora) iz PS.IT prometa, preračunat u RSD ekvivalent (EUR iznosi po kursu {{ number_format((float) ($chart['eur_rate'] ?? 118), 2, ',', '.') }})."></i>
                                         </div>
                                         <div class="fw-bold text-success">{{ number_format((float) ($chartSummary['priliv_rsd_equiv'] ?? 0), 0, ',', '.') }} RSD</div>
                                     </div>
@@ -1158,13 +1156,13 @@
                                     <div class="p-2 rounded border border-dark border-opacity-10 h-100">
                                         <div class="fw-semibold small mb-2">Priliv i odliv
                                             <i class="bi bi-info-circle text-muted ms-1" style="cursor:help;" data-bs-toggle="tooltip"
-                                               title="Uporedni prikaz priliva (izlazne situacije ka investitoru) i odliva ({{ \App\Services\Finance\GanttCashflowPsitService::isplKontaLabel() }} + nabavke gradilišta). Naplata u EUR prikazana u originalnoj valuti; KPI prihoda koristi kurs {{ number_format((float) ($chart['eur_rate'] ?? 118), 2, ',', '.') }}."></i>
+                                               title="Uporedni prikaz priliva (naplata od investitora — PS.IT) i odliva ({{ \App\Services\Finance\GanttCashflowPsitService::isplKontaLabel() }} + nabavke gradilišta). Naplata u EUR prikazana u originalnoj valuti; KPI prihoda koristi kurs {{ number_format((float) ($chart['eur_rate'] ?? 118), 2, ',', '.') }}."></i>
                                         </div>
                                         <div style="position:relative; height:280px;">
                                             <canvas id="ganttCashflowChart"></canvas>
                                         </div>
                                         <div class="small text-muted mt-1">
-                                            <strong>Priliv</strong> = izlazne situacije ka investitoru. <strong>Odliv</strong> = {{ \App\Services\Finance\GanttCashflowPsitService::isplKontaLabel() }} + nabavke gradilišta.
+                                            <strong>Priliv</strong> = naplaćeno od investitora (PSIT). <strong>Odliv</strong> = {{ \App\Services\Finance\GanttCashflowPsitService::isplKontaLabel() }} + nabavke gradilišta.
                                             EUR naplata na grafikonu u originalnoj valuti; KPI prihoda koristi kurs {{ number_format((float) ($chart['eur_rate'] ?? 118), 2, ',', '.') }}.
                                             @if(($chartSub['ugovoreno_eur'] ?? 0) > 0)
                                                 Ugovoreno PU u EUR: {{ number_format((float) $chartSub['ugovoreno_eur'], 2, ',', '.') }} EUR (preostalo za isplatu računato samo za RSD ugovore).
@@ -1212,7 +1210,7 @@
                         <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
                             <div class="fw-bold">Cash flow (mesečno)
                                 <i class="bi bi-info-circle text-muted ms-1" style="cursor:help;" data-bs-toggle="tooltip"
-                                   title="Priliv = izlazne situacije ka investitoru (RSD ekv.). Odliv = {{ \App\Services\Finance\GanttCashflowPsitService::isplKontaLabel() }} + nabavke. Neto = Priliv − Odliv. Kumulativ = zbir neto tokova od početka. Svi iznosi u RSD."></i>
+                                   title="Priliv = naplaćeno od investitora (PS.IT). Odliv = {{ \App\Services\Finance\GanttCashflowPsitService::isplKontaLabel() }} + nabavke. Neto = Priliv − Odliv. Kumulativ = zbir neto tokova od početka. Svi iznosi u RSD."></i>
                             </div>
                             <div class="small text-muted">Priliv (naplata), odliv po kontu ({{ \App\Services\Finance\GanttCashflowPsitService::isplKontaLabel() }}) sa zbirnim redom — klik na ćeliju ili <i class="bi bi-info-circle"></i> za popup sa razbijanjem.</div>
                         </div>
@@ -1382,7 +1380,7 @@
                     <!-- Vremenska skala: planirani trošak (PU) po mesecu -->
                     <div class="p-2 border-top bg-light">
                         <div class="small text-muted mb-2 px-1">
-                            Po mesecu: <strong>PU</strong> = planirani trošak; <strong>Napl</strong> = izlazne situacije ka investitoru; <strong>{{ \App\Services\Finance\GanttCashflowPsitService::isplKontaLabel() }}</strong> = FIN isplate/materijal po kontu (klik → stavke); <strong>Za napl.</strong> = projektovana vrednost iz ugovora investitora.
+                            Po mesecu: <strong>PU</strong> = planirani trošak; <strong>Napl</strong> = stvarno naplaćeno iz PSIT; <strong>{{ \App\Services\Finance\GanttCashflowPsitService::isplKontaLabel() }}</strong> = FIN isplate/materijal po kontu (klik → stavke); <strong>Za napl.</strong> = projektovana vrednost iz ugovora investitora.
                             <span class="text-muted">Plan/real % ostaju kao pomoćne informacije.</span>
                         </div>
                         <div style="overflow-x:auto; -webkit-overflow-scrolling:touch;">
@@ -1450,7 +1448,7 @@
                                             <span class="badge bg-success js-cashflow-info"
                                                   style="font-size: 9px; font-weight: 700; max-width: 100%; white-space: normal; line-height: 1.2; cursor:pointer;"
                                                   data-cf-title="Napl"
-                                                  data-cf-body="Napl (izlazne situacije ka investitoru)\n\nŠta znači: zbir vrednosti izlaznih situacija (avans / privremena / konačna) u ovom mesecu.\n\nKako se računa: za avans uzima se bruto, za ostale za_naplatu (fallback: vrednost situacije). Mesec = datum naplate, pa izdavanja, pa prometa/datuma.\n\nIzvor: situacija_izlazna na projektu. Sekcija „2) Naplaćeno investitoru” = zbir kolone Napl.">
+                                                  data-cf-body="Napl (naplaćeno od investitora — PSIT)\n\nŠta znači: zbir potražuje (stvarno naplaćeno) od investitora u ovom mesecu.\n\nKako se računa: PSIT stavke knjiženja na kontu 2040 — sabira se kolona potražuje po valuti dokumenta.\n\nPrioritet filtera: 1) analitika vrste projekat po nazivu/zavodnom broju projekta, 2) fallback preko investitora sa ugovora i OJ projekta.\n\nIzvor: fk_nk_stavka_naloga_za_knjizenje (+ nalog, konto, partner, analitika, OJ). Cash flow „Priliv (naplata)” = zbir kolone Napl (RSD ekv.).">
                                                 Napl
                                                 @if($canSeeMoney)
                                                     {{ $naplLabel !== '' ? $naplLabel : '—' }}

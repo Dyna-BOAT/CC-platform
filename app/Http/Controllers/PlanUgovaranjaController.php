@@ -1885,14 +1885,17 @@ class PlanUgovaranjaController extends Controller
             ?? 'RSD';
         $ganttIsEurTimeline = strtoupper((string) $ganttTimelineValuta) === 'EUR';
 
-        // Naplaćeno investitoru: izlazne situacije (avans / privremena / konačna).
+        // Priliv / Napl po mesecu: PSIT (konto 2040) — Cash flow mesečno + badge Napl.
         $ganttNaplacenoByMonth = [];
         $ganttNaplacenoEurByMonth = [];
         $ganttNaplacenoRsdByMonth = [];
         $ganttNaplacenoDisplayByMonth = [];
         $ganttNaplacenoTotalRsd = 0.0;
         $ganttNaplacenoTotalEur = 0.0;
-        $ganttPsitNaplacenoContext = ['connected' => true, 'partner' => null, 'oj_sifre' => [], 'row_count' => 0, 'strategy' => 'situacije_izlazne', 'analitika_terms' => []];
+        $ganttPsitNaplacenoContext = ['connected' => false, 'partner' => null, 'oj_sifre' => [], 'row_count' => 0, 'strategy' => 'partner_oj_only', 'analitika_terms' => []];
+        // KPI „Naplaćeno (situacije)” — izlazne situacije ka investitoru (odvojeno od PSIT priliva).
+        $ganttSituacijeNaplacenoTotalRsd = 0.0;
+        $ganttSituacijeNaplacenoTotalEur = 0.0;
         $ganttFinTroskoviRows = [];
         $ganttCashflowFrom = $minDate ? Carbon::parse($minDate)->startOfMonth() : null;
         $ganttCashflowTo = $maxDate ? Carbon::parse($maxDate)->endOfMonth() : null;
@@ -1916,32 +1919,29 @@ class PlanUgovaranjaController extends Controller
         $ganttIsplacenoTotal = array_sum($ganttIsplacenoByMonth);
 
         try {
-            $izlaznaObracun = app(IzlaznaSituacijaObracunService::class);
-            $naplacenoGrouped = $izlaznaObracun->naplacenoGroupedByMonth($project, $ganttCashflowFrom, $ganttCashflowTo);
+            $psitService = app(GanttCashflowPsitService::class);
+            $naplacenoGrouped = $psitService->naplacenoGroupedByMonth($project, $ganttCashflowFrom, $ganttCashflowTo);
             $ganttNaplacenoByMonth = $naplacenoGrouped['din'];
             $ganttNaplacenoEurByMonth = $naplacenoGrouped['eur'];
             $ganttNaplacenoRsdByMonth = $naplacenoGrouped['rsd'];
-            $ganttNaplacenoDisplayByMonth = $izlaznaObracun->naplacenoDisplayByMonth($project, $ganttCashflowFrom, $ganttCashflowTo);
+            $ganttNaplacenoDisplayByMonth = $psitService->naplacenoDisplayByMonth($project, $ganttCashflowFrom, $ganttCashflowTo);
             $ganttNaplacenoTotalEur = array_sum($ganttNaplacenoEurByMonth);
             $ganttNaplacenoTotalRsd = array_sum($ganttNaplacenoRsdByMonth);
-            $ganttPsitNaplacenoContext = [
-                'connected' => true,
-                'partner' => optional($ugovor?->poslovniPartner)->naziv,
-                'oj_sifre' => [],
-                'row_count' => (int) ($naplacenoGrouped['count'] ?? 0),
-                'strategy' => 'situacije_izlazne',
-                'analitika_terms' => [],
-            ];
+            $ganttPsitNaplacenoContext = $psitService->naplacenoFetchContext($project, $ganttCashflowFrom, $ganttCashflowTo);
+            $ganttFinTroskoviRows = $psitService->troskoviByPartnerKonto($project, $ganttCashflowFrom, $ganttCashflowTo);
         } catch (\Throwable $e) {
-            Log::warning('Gantt naplaceno (situacije) nije učitano: ' . $e->getMessage());
-            $ganttPsitNaplacenoContext = ['connected' => true, 'partner' => null, 'oj_sifre' => [], 'row_count' => 0, 'strategy' => 'situacije_izlazne', 'analitika_terms' => []];
+            Log::warning('Gantt PSIT naplaceno nije učitano: ' . $e->getMessage());
+            $ganttPsitNaplacenoContext = ['connected' => false, 'partner' => null, 'oj_sifre' => [], 'row_count' => 0, 'strategy' => 'partner_oj_only', 'analitika_terms' => []];
+            $ganttFinTroskoviRows = [];
         }
 
         try {
-            $ganttFinTroskoviRows = app(GanttCashflowPsitService::class)
-                ->troskoviByPartnerKonto($project, $ganttCashflowFrom, $ganttCashflowTo);
+            $sitGrouped = app(IzlaznaSituacijaObracunService::class)
+                ->naplacenoGroupedByMonth($project, $ganttCashflowFrom, $ganttCashflowTo);
+            $ganttSituacijeNaplacenoTotalEur = array_sum($sitGrouped['eur'] ?? []);
+            $ganttSituacijeNaplacenoTotalRsd = array_sum($sitGrouped['rsd'] ?? []);
         } catch (\Throwable $e) {
-            $ganttFinTroskoviRows = [];
+            Log::warning('Gantt situacije naplaceno nije učitano: ' . $e->getMessage());
         }
 
         // Projektovana vrednost za naplatu: vrednost_ugovora investitora raspoređena po mesecima.
@@ -2055,8 +2055,8 @@ class PlanUgovaranjaController extends Controller
 
         $ganttInvestitorNaplata = $this->buildGanttInvestitorNaplataContext(
             $ugovor,
-            (float) $ganttNaplacenoTotalRsd,
-            (float) $ganttNaplacenoTotalEur,
+            (float) $ganttSituacijeNaplacenoTotalRsd,
+            (float) $ganttSituacijeNaplacenoTotalEur,
         );
 
         $ganttFinanceChart = $this->buildGanttFinanceChartData(
@@ -2092,6 +2092,8 @@ class PlanUgovaranjaController extends Controller
             'ganttNaplacenoEurByMonth',
             'ganttNaplacenoRsdByMonth',
             'ganttNaplacenoDisplayByMonth',
+            'ganttSituacijeNaplacenoTotalRsd',
+            'ganttSituacijeNaplacenoTotalEur',
             'ganttPsitNaplacenoContext',
             'ganttNaplacenoTotalRsd',
             'ganttNaplacenoTotalEur',
@@ -2189,8 +2191,8 @@ class PlanUgovaranjaController extends Controller
         $isplKontaLabel = GanttCashflowPsitService::isplKontaLabel();
 
         $cashflowLabels = [
-            'Priliv — Situacije investitor (RSD)',
-            'Priliv — Situacije investitor (EUR)',
+            'Priliv — Napl. investitor PSIT (RSD)',
+            'Priliv — Napl. investitor PSIT (EUR)',
         ];
         $cashflowValues = [
             round($naplRsd, 2),
