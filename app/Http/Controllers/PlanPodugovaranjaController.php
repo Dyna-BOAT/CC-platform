@@ -1361,7 +1361,7 @@ class PlanPodugovaranjaController extends Controller
         }
 
         $rules = [
-            'file' => 'required|file|max:10240',
+            'file' => 'required|file|max:512000',
             'type' => 'nullable|string',
             'supplier_id' => 'nullable|integer',
             'version' => 'nullable|integer',
@@ -1568,7 +1568,7 @@ class PlanPodugovaranjaController extends Controller
             'garancija_garantni_rok' => 'nullable|boolean',
             'depozit' => 'nullable|boolean',
             'supplier_id' => 'nullable|integer|exists:poslovni_partners,id',
-            'file' => 'nullable|file|max:10240',
+            'file' => 'nullable|file|max:512000',
         ]);
 
         $plan = PlanUgovaranja::where('project_id', $project->id)
@@ -2508,7 +2508,7 @@ class PlanPodugovaranjaController extends Controller
     {
         $request->validate([
             'plan_id' => 'required|integer|exists:plan_ugovaranjas,id',
-            'file' => 'required|file|max:10240',
+            'file' => 'required|file|max:512000',
             'dinamika_ids' => 'required|array|min:1',
             'dinamika_ids.*' => 'integer|exists:dinamika_izvodjenjas,id',
         ]);
