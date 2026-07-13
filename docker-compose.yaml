@@ -84,13 +84,36 @@ services:
       context: .
       dockerfile: Dockerfile
     container_name: laravel-queue
-    restart: always
+    restart: unless-stopped
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
       - .:/var/www/html
-    environment: *laravel_env
-    command: php artisan queue:work --sleep=3 --tries=3 --timeout=360
+    environment:
+      <<: *laravel_env
+      QUEUE_CONNECTION: database
+    # php-fpm image: keep PID1 alive; worker can exit 0 (queue:restart / memory)
+    # without killing the container in a tight Docker restart loop.
+    command:
+      - sh
+      - -c
+      - |
+        cd /var/www/html
+        echo "[queue] boot $$(date -Iseconds) QUEUE_CONNECTION=$$QUEUE_CONNECTION"
+        if ! php artisan --version; then
+          echo "[queue] artisan failed — check volume mount / vendor"
+          sleep 30
+          exit 1
+        fi
+        # Clear stale restart signal that makes workers exit 0 immediately
+        php artisan cache:forget illuminate:queue:restart 2>/dev/null || true
+        while true; do
+          echo "[queue] starting worker $$(date -Iseconds)"
+          php artisan queue:work database --sleep=3 --tries=3 --timeout=360 --memory=512 --verbose
+          code=$$?
+          echo "[queue] worker exited code=$$code — retry in 3s"
+          sleep 3
+        done
     depends_on:
       mysql:
         condition: service_healthy
