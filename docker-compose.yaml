@@ -79,7 +79,12 @@ services:
     networks:
       - app-network
 
+  # Queue worker — opciono (AI async chat). Ne diže se sa običnim `up -d`.
+  # Pokretanje: docker compose --profile queue up -d queue
+  # Za risk izveštaj koristi CLI: php artisan ai:risk-analyze {project_id}
   queue:
+    profiles:
+      - queue
     build:
       context: .
       dockerfile: Dockerfile
@@ -92,8 +97,6 @@ services:
     environment:
       <<: *laravel_env
       QUEUE_CONNECTION: database
-    # php-fpm image: keep PID1 alive; worker can exit 0 (queue:restart / memory)
-    # without killing the container in a tight Docker restart loop.
     command:
       - sh
       - -c
