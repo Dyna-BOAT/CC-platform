@@ -6,13 +6,14 @@ use App\Models\AiDocument;
 use App\Models\AiProcessingLog;
 use App\Models\Project;
 use App\Models\RiskEvent;
-use App\Services\AI\Gateway\AiGateway;
 use App\Services\AI\Qdrant\QdrantCollectionManager;
 use App\Services\AI\Qdrant\QdrantService;
 use App\Support\ProjectAssistantAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class ProjectDeadlineAssistantController extends Controller
@@ -46,7 +47,7 @@ class ProjectDeadlineAssistantController extends Controller
         ]);
     }
 
-    public function chat(Request $request, Project $project, AiGateway $gateway): JsonResponse
+    public function chat(Request $request, Project $project): JsonResponse
     {
         $this->authorizeOpen($project);
 
@@ -56,24 +57,47 @@ class ProjectDeadlineAssistantController extends Controller
         ]);
 
         $force = ($validated['agent'] ?? 'auto') === 'risk' ? 'risk' : null;
+        $jobKey = (string) Str::uuid();
 
-        try {
-            $result = $gateway->chat($project, $validated['message'], $force);
+        // Async — Ollama traje > nginx timeout; UI poll-uje status.
+        \App\Jobs\ProcessProjectAiChatJob::dispatch(
+            $jobKey,
+            (int) $project->id,
+            $validated['message'],
+            $force,
+        );
 
-            return response()->json([
-                'ok' => true,
-                'agent' => $result['agent'] ?? 'general',
-                'answer' => $result['answer'],
-                'sources' => $result['sources'] ?? [],
-                'risks' => $result['risks'] ?? [],
-                'context_used' => $result['context_used'] ?? false,
-            ]);
-        } catch (\Throwable $e) {
+        Cache::put('ai_chat_job:'.$jobKey, [
+            'status' => 'queued',
+            'ok' => true,
+            'queued_at' => now()->toIso8601String(),
+        ], now()->addHour());
+
+        return response()->json([
+            'ok' => true,
+            'async' => true,
+            'job_id' => $jobKey,
+            'status_url' => route('projects.assistant.chat.status', [$project, $jobKey]),
+            'message' => 'Obrada pokrenuta (Ollama može trajati 1–3 min).',
+        ]);
+    }
+
+    public function chatStatus(Project $project, string $jobId): JsonResponse
+    {
+        $this->authorizeOpen($project);
+
+        $payload = Cache::get('ai_chat_job:'.$jobId);
+        if (! is_array($payload)) {
             return response()->json([
                 'ok' => false,
-                'error' => $e->getMessage(),
-            ], 422);
+                'status' => 'missing',
+                'error' => 'Job nije pronađen (istekao ili pogrešan ID).',
+            ], 404);
         }
+
+        return response()->json(array_merge(['ok' => ($payload['ok'] ?? true)], $payload, [
+            'job_id' => $jobId,
+        ]));
     }
 
     public function refresh(Project $project): JsonResponse

@@ -422,6 +422,22 @@ class RiskAgent implements AiAgentInterface
                 continue;
             }
             $type = (string) ($row['risk_type'] ?? 'other');
+            $type = strtolower(str_replace(['/', ' '], ['_', '_'], $type));
+            if (str_contains($type, 'quality') && str_contains($type, 'safety')) {
+                $type = 'quality';
+            } elseif (str_contains($type, 'quality')) {
+                $type = 'quality';
+            } elseif (str_contains($type, 'safety') || str_contains($type, 'bezbed')) {
+                $type = 'safety';
+            } elseif (str_contains($type, 'delay') || str_contains($type, 'kasn')) {
+                $type = 'delay';
+            } elseif (str_contains($type, 'financ')) {
+                $type = 'financial';
+            } elseif (str_contains($type, 'organiz')) {
+                $type = 'organizational';
+            } elseif (str_contains($type, 'contract') || str_contains($type, 'ugovor')) {
+                $type = 'contractual';
+            }
             if (! in_array($type, RiskEvent::TYPES, true)) {
                 $type = 'other';
             }

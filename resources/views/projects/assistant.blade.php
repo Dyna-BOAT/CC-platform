@@ -10,6 +10,7 @@
             <p class="small text-muted mt-1">
                 <strong>Risk Agent</strong> (prvi agent): „Analiziraj rizike“, „Predvidi kašnjenja“, „Nedeljni risk izveštaj“.
                 Ostalo: avansni plan, ugovori, tender — Ollama + Qdrant/MySQL.
+                <span class="d-block text-warning-emphasis">Obrada ide preko queue-a (1–3 min) — ne prekidaj stranicu.</span>
             </p>
         </div>
         <a href="{{ route('projects.overview', $project) }}" class="btn btn-outline-secondary btn-sm">← Overview</a>
@@ -38,13 +39,12 @@
     @if($indexedCount < 1)
         <div class="alert alert-warning">
             Nema indeksiranih dokumenata za ovaj projekat.
-            Na serveru pokreni:
-            <code>php artisan ai:index-documents --seed-from-mysql --sync --project={{ $project->id }}</code>
+            Na serveru: <code>php artisan ai:index-documents --seed-from-mysql --sync --project={{ $project->id }}</code>
         </div>
     @endif
 
     <div id="chat-window" class="border rounded p-3 mb-3 bg-white" style="min-height: 360px; max-height: 55vh; overflow-y: auto;">
-        <div class="text-muted small" id="chat-empty">Primeri: „Analiziraj rizike“, „Predvidi kašnjenja“, „Predloži avansni plan“, „Sumiraj uslove plaćanja“.</div>
+        <div class="text-muted small" id="chat-empty">Primeri: „Analiziraj rizike“, „Predvidi kašnjenja“, „Predloži avansni plan“.</div>
     </div>
 
     <form id="chat-form" class="d-flex gap-2">
@@ -55,7 +55,7 @@
     </form>
 
     <details class="mt-3">
-        <summary class="small text-muted">Poslednji izvori (RAG)</summary>
+        <summary class="small text-muted">Poslednji izvori / rizici</summary>
         <pre id="chat-sources" class="small bg-light border rounded p-2 mt-2" style="white-space: pre-wrap; max-height: 200px; overflow:auto;"></pre>
     </details>
 </div>
@@ -69,7 +69,8 @@
     const empty = document.getElementById('chat-empty');
     const sourcesEl = document.getElementById('chat-sources');
     const sendBtn = document.getElementById('chat-send');
-    const url = @json(route('projects.assistant.chat', $project));
+    const agentInput = document.getElementById('chat-agent');
+    const chatUrl = @json(route('projects.assistant.chat', $project));
     const csrf = document.querySelector('meta[name="csrf-token"]')?.content
         || document.querySelector('input[name="_token"]')?.value;
 
@@ -82,9 +83,8 @@
         div.querySelector('div:last-child').textContent = text;
         win.appendChild(div);
         win.scrollTop = win.scrollHeight;
+        return div.querySelector('div:last-child');
     }
-
-    const agentInput = document.getElementById('chat-agent');
 
     function ask(message, agent) {
         input.value = message;
@@ -95,6 +95,39 @@
     document.getElementById('btn-risk-delay')?.addEventListener('click', () => ask('Predvidi kašnjenja na projektu', 'risk'));
     document.getElementById('btn-risk-weekly')?.addEventListener('click', () => ask('Napravi nedeljni risk izveštaj', 'risk'));
 
+    async function parseJsonSafe(res) {
+        const text = await res.text();
+        try {
+            return JSON.parse(text);
+        } catch (e) {
+            throw new Error(
+                'Server nije vratio JSON (status ' + res.status + '). '
+                + 'Često nginx timeout — sada koristimo queue. Odgovor: '
+                + text.slice(0, 120).replace(/\s+/g, ' ')
+            );
+        }
+    }
+
+    async function pollStatus(statusUrl, waitingEl) {
+        const maxAttempts = 90; // ~3 min @ 2s
+        for (let i = 0; i < maxAttempts; i++) {
+            await new Promise(r => setTimeout(r, 2000));
+            const res = await fetch(statusUrl, {
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            });
+            const data = await parseJsonSafe(res);
+            const st = data.status || '';
+            if (waitingEl) {
+                waitingEl.textContent = 'Čekam Ollama… (' + st + ', ' + ((i + 1) * 2) + 's)';
+            }
+            if (st === 'done') return data;
+            if (st === 'failed' || st === 'missing') {
+                throw new Error(data.error || 'AI obrada nije uspela');
+            }
+        }
+        throw new Error('Timeout čekanja odgovora (queue). Proveri: docker compose logs queue');
+    }
+
     form.addEventListener('submit', async function (e) {
         e.preventDefault();
         const message = (input.value || '').trim();
@@ -103,9 +136,10 @@
         input.value = '';
         sendBtn.disabled = true;
         sendBtn.textContent = '…';
+        const waitingEl = append('assistant', 'Pokrećem obradu (queue)…');
 
         try {
-            const res = await fetch(url, {
+            const res = await fetch(chatUrl, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -116,19 +150,26 @@
                 body: JSON.stringify({ message, agent: agentInput.value || 'auto' }),
             });
             agentInput.value = 'auto';
-            const data = await res.json();
-            if (!data.ok) {
-                append('assistant', 'Greška: ' + (data.error || res.status));
-            } else {
-                const prefix = data.agent ? '[' + data.agent + '] ' : '';
-                append('assistant', prefix + (data.answer || '(prazan odgovor)'));
-                sourcesEl.textContent = JSON.stringify({
-                    sources: data.sources || [],
-                    risks: data.risks || [],
-                }, null, 2);
+            const start = await parseJsonSafe(res);
+            if (!start.ok) {
+                waitingEl.textContent = 'Greška: ' + (start.error || res.status);
+                return;
             }
+
+            let data = start;
+            if (start.async && start.status_url) {
+                waitingEl.textContent = 'Čekam Ollama… (queued)';
+                data = await pollStatus(start.status_url, waitingEl);
+            }
+
+            const prefix = data.agent ? '[' + data.agent + '] ' : '';
+            waitingEl.textContent = prefix + (data.answer || '(prazan odgovor)');
+            sourcesEl.textContent = JSON.stringify({
+                sources: data.sources || [],
+                risks: data.risks || [],
+            }, null, 2);
         } catch (err) {
-            append('assistant', 'Greška mreže: ' + err.message);
+            waitingEl.textContent = 'Greška: ' + err.message;
         } finally {
             sendBtn.disabled = false;
             sendBtn.textContent = 'Pošalji';

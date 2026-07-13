@@ -481,6 +481,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/projects/{project}/overview', [ProjectController::class, 'overview'])->name('projects.overview');
     Route::get('/projects/{project}/assistant', [ProjectDeadlineAssistantController::class, 'show'])->name('projects.assistant');
     Route::post('/projects/{project}/assistant/chat', [ProjectDeadlineAssistantController::class, 'chat'])->name('projects.assistant.chat');
+    Route::get('/projects/{project}/assistant/chat/{jobId}', [ProjectDeadlineAssistantController::class, 'chatStatus'])->name('projects.assistant.chat.status');
     Route::post('/projects/{project}/assistant/refresh', [ProjectDeadlineAssistantController::class, 'refresh'])->name('projects.assistant.refresh');
     Route::get('/projects/{project}/assistant/drive-index-status', [ProjectDeadlineAssistantController::class, 'driveIndexStatus'])->name('projects.assistant.drive-index-status');
     Route::get('/projects/{project}/licna-karta', [ProjectController::class, 'licnaKarta'])
