@@ -32,20 +32,18 @@
 
     <!-- Project Sections -->
     <div class="row g-3">
-        @if(\App\Support\ProjectAssistantAccess::canOpen(auth()->user(), $project))
         @if(auth()->user() && \App\Support\ProjectAssistantAccess::canOpen(auth()->user(), $project))
         <div class="col-md-6 col-lg-4">
             <div class="card h-100 border-primary">
                 <div class="card-body">
                     <h5 class="card-title">Asistent projekta</h5>
-                    <p class="card-text text-muted">Rokovi, kooperanti, ugovori i finansije — chat pomoćnik po projektu</p>
+                    <p class="card-text text-muted">Ollama chat + Qdrant kontekst (ugovori, dinamika, PU, nabavka, komunikacija…)</p>
                     <a href="{{ route('projects.assistant', $project) }}" class="btn btn-outline-primary btn-sm w-100">
                         Otvori asistenta projekta
                     </a>
                 </div>
             </div>
         </div>
-        @endif
         @endif
 
         <!-- Lična karta -->

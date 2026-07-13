@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AiDocument;
+use App\Models\AiProcessingLog;
 use App\Models\Project;
-use App\Services\ProjectAssistant\ProjectBriefBuilder;
-use App\Services\ProjectAssistant\ProjectDeadlineAssistantService;
+use App\Services\AI\Chat\ProjectAssistantChatService;
+use App\Services\AI\Qdrant\QdrantCollectionManager;
+use App\Services\AI\Qdrant\QdrantService;
 use App\Support\ProjectAssistantAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -12,75 +15,85 @@ use Illuminate\View\View;
 
 class ProjectDeadlineAssistantController extends Controller
 {
-    public function show(Project $project, ProjectDeadlineAssistantService $service): View
+    public function show(Project $project, QdrantService $qdrant, QdrantCollectionManager $collections): View
     {
-        ProjectAssistantAccess::authorizeCurrent($project);
+        $this->authorizeOpen($project);
 
-        $session = $service->openSession($project);
-        $brief = $session['context']['brief'] ?? [];
-        $briefText = app(ProjectBriefBuilder::class)->toText($brief);
+        $indexed = AiDocument::query()
+            ->where('project_id', $project->id)
+            ->where('status', 'active')
+            ->count();
+
+        $healthOk = false;
+        try {
+            $healthOk = (bool) ($qdrant->health()['ok'] ?? false);
+        } catch (\Throwable) {
+            $healthOk = false;
+        }
 
         return view('projects.assistant', [
             'project' => $project,
-            'context' => $session['context'],
-            'contextToken' => $session['token'],
-            'briefText' => $briefText,
-            'assistantProvider' => config('assistant.provider'),
-            'assistantModel' => config('assistant.'.config('assistant.provider').'.model'),
+            'indexedCount' => $indexed,
+            'qdrantOk' => $healthOk,
+            'collections' => $collections->definitions(),
         ]);
     }
 
-    public function chat(Request $request, Project $project, ProjectDeadlineAssistantService $service): JsonResponse
+    public function chat(Request $request, Project $project, ProjectAssistantChatService $chat): JsonResponse
     {
-        ProjectAssistantAccess::authorizeCurrent($project);
+        $this->authorizeOpen($project);
 
         $validated = $request->validate([
-            'question' => 'required|string|min:2|max:2000',
-            'context_token' => 'required|string|max:64',
+            'message' => ['required', 'string', 'min:2', 'max:4000'],
         ]);
 
         try {
-            $answer = $service->answer($project, $validated['question'], $validated['context_token']);
-        } catch (\InvalidArgumentException $e) {
-            return response()->json(['error' => $e->getMessage(), 'message' => $e->getMessage()], 422);
-        } catch (\RuntimeException $e) {
+            $result = $chat->ask($project, $validated['message']);
+
             return response()->json([
-                'error' => $e->getMessage(),
-                'detail' => config('app.debug') ? $e->getMessage() : null,
-            ], 422);
+                'ok' => true,
+                'answer' => $result['answer'],
+                'sources' => $result['sources'],
+                'context_used' => $result['context_used'],
+            ]);
         } catch (\Throwable $e) {
-            report($e);
-
             return response()->json([
-                'error' => 'Asistent trenutno nije dostupan. Proverite Ollama ili pokušajte ponovo.',
-                'message' => 'Asistent trenutno nije dostupan. Proverite Ollama ili pokušajte ponovo.',
-                'detail' => config('app.debug') ? $e->getMessage() : null,
-            ], 503);
+                'ok' => false,
+                'error' => $e->getMessage(),
+            ], 422);
         }
-
-        return response()->json(['answer' => $answer]);
     }
 
-    public function refresh(Project $project, ProjectDeadlineAssistantService $service): JsonResponse
+    public function refresh(Project $project): JsonResponse
     {
-        ProjectAssistantAccess::authorizeCurrent($project);
-
-        $session = $service->refreshSession($project);
+        $this->authorizeOpen($project);
 
         return response()->json([
-            'context_token' => $session['token'],
-            'generisano' => $session['context']['generisano'] ?? null,
+            'ok' => true,
+            'message' => 'Za osvežavanje indeksa pokreni na serveru: php artisan ai:index-documents --seed-from-mysql --sync --project='.$project->id,
+            'project_id' => $project->id,
+            'documents' => AiDocument::query()->where('project_id', $project->id)->count(),
+            'last_log' => AiProcessingLog::query()
+                ->where('project_id', $project->id)
+                ->orderByDesc('id')
+                ->first(),
         ]);
     }
 
     public function driveIndexStatus(Project $project): JsonResponse
     {
-        ProjectAssistantAccess::authorizeCurrent($project);
+        $this->authorizeOpen($project);
 
         return response()->json([
-            'ready' => false,
-            'count' => 0,
-            'message' => 'Indeks Drive-a još nije implementiran u ovoj verziji.',
+            'ok' => true,
+            'drive_ocr' => false,
+            'note' => 'Drive OCR još nije u Sprint 1. Indeksira se MySQL tekst (mail, ugovori, dinamika, PU, nabavka, tenderi).',
+            'indexed_documents' => AiDocument::query()->where('project_id', $project->id)->where('status', 'active')->count(),
         ]);
+    }
+
+    private function authorizeOpen(Project $project): void
+    {
+        abort_unless(ProjectAssistantAccess::canOpen(auth()->user(), $project), 403);
     }
 }
