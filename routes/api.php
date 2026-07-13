@@ -1,6 +1,8 @@
 <?php
 
-use App\Http\Controllers\UserController;
+use App\Http\Controllers\Ai\AiSearchController;
 use Illuminate\Support\Facades\Route;
 
-
+Route::middleware('auth:web')->group(function () {
+    Route::get('/ai/search', AiSearchController::class)->name('api.ai.search');
+});

@@ -62,6 +62,9 @@
                 <a href="{{ route('panel.folders') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     <i class="bi bi-shield-lock"></i> Dozvole pristupa folderama
                 </a><br />
+                <a href="{{ route('ai.dashboard') }}" class="btn btn-outline-dark mb-2 col-md-6">
+                    <i class="bi bi-robot"></i> AI
+                </a><br />
             @endif
 
             @if(\App\Support\UserRoleAccess::canManageFolderPermissions(Auth::user()) && !Auth::user()->hasRole('superadmin'))
@@ -77,6 +80,9 @@
                 </a><br />
                 <a href="{{ route('partners.import.form') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     Uvezi poslovne partnere
+                </a><br />
+                <a href="{{ route('ai.dashboard') }}" class="btn btn-outline-dark mb-2 col-md-6">
+                    <i class="bi bi-robot"></i> AI
                 </a><br />
             @endif
 

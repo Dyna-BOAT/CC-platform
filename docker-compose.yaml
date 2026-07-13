@@ -18,8 +18,13 @@ services:
       DB_PASSWORD: bee.boop
       SESSION_DRIVER: file
       CACHE_STORE: file
+      QDRANT_HOST: qdrant
+      QDRANT_PORT: "6333"
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
     depends_on:
       mysql:
+        condition: service_healthy
+      qdrant:
         condition: service_healthy
     networks:
       - app-network
@@ -89,6 +94,44 @@ services:
     depends_on:
       mysql:
         condition: service_healthy
+      qdrant:
+        condition: service_healthy
+    networks:
+      - app-network
+
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: qdrant
+    restart: unless-stopped
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - ./docker/qdrant/storage:/qdrant/storage
+    healthcheck:
+      test: ["CMD-SHELL", "timeout 2 bash -c '</dev/tcp/127.0.0.1/6333' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - app-network
+
+  # Ollama na serveru (opciono). Pokretanje:
+  #   docker compose --profile ollama up -d ollama
+  # zatim u .env: OLLAMA_BASE_URL=http://ollama:11434
+  # Alternativa (Ollama na PC / host): OLLAMA_BASE_URL=http://host.docker.internal:11434
+  # ili javni tunel ka lokalnom PC-u.
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    profiles:
+      - ollama
+    restart: unless-stopped
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
     networks:
       - app-network
 
@@ -104,6 +147,7 @@ services:
 
 volumes:
   mysql_data:
+  ollama_data:
 
 networks:
   app-network:

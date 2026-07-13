@@ -30,5 +30,9 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <env name="AI_PROVIDER" value="fake"/>
+        <env name="QDRANT_HOST" value="qdrant.test"/>
+        <env name="QDRANT_PORT" value="6333"/>
+        <env name="AI_EMBEDDING_DIMENSIONS" value="8"/>
     </php>
 </phpunit>

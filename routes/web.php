@@ -169,6 +169,10 @@ Route::get('/dashboard', function () {
     return view('dashboard', compact('projects'));
 })->middleware(['auth', 'verified'])->name('dashboard');
 
+Route::get('/ai', [\App\Http\Controllers\Ai\AiDashboardController::class, 'index'])
+    ->middleware(['auth', 'verified', 'role:admin|superadmin'])
+    ->name('ai.dashboard');
+
 Route::get('/uputstvo/organizacija-dokumentacije', function () {
     $disk = Storage::disk('public');
     $base = 'sabloniIzvodjenje';

@@ -17,6 +17,9 @@ use App\Observers\ProjectObserver;
 use App\Observers\ProjectAssistantCacheObserver;
 use App\Services\Predmer\Contracts\PredmerAiEnrichmentAgent;
 use App\Services\Predmer\NullPredmerAiEnrichmentAgent;
+use App\Services\AI\Embeddings\EmbeddingProviderInterface;
+use App\Services\AI\Embeddings\FakeEmbeddingProvider;
+use App\Services\AI\Embeddings\OllamaEmbeddingProvider;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Filesystem\FilesystemAdapter;
@@ -42,6 +45,14 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->bind(PredmerAiEnrichmentAgent::class, NullPredmerAiEnrichmentAgent::class);
 
+        $this->app->bind(EmbeddingProviderInterface::class, function ($app) {
+            if ($app->environment('testing') || config('ai.provider') === 'fake') {
+                return $app->make(FakeEmbeddingProvider::class);
+            }
+
+            return $app->make(OllamaEmbeddingProvider::class);
+        });
+
         // Uvek file sesije (ne database) — i posle php artisan config:cache.
         config(['session.driver' => 'file']);
 
@@ -61,20 +72,22 @@ class AppServiceProvider extends ServiceProvider
 
         Project::observe(ProjectObserver::class);
 
-        foreach ([
-            PlanUgovaranja::class,
-            DinamikaIzvodjenja::class,
-            DinamikaStavkaChange::class,
-            CommunicationPlan::class,
-            ProjectMesecnoPracenje::class,
-            ProjectLicnaKarta::class,
-            UgovorInvestitor::class,
-            UgovorPodizvodjac::class,
-            ProjectWeeklyReport::class,
-            ProjectCommAttachment::class,
-        ] as $modelClass) {
-            if (class_exists($modelClass)) {
-                $modelClass::observe(ProjectAssistantCacheObserver::class);
+        if (class_exists(ProjectAssistantCacheObserver::class)) {
+            foreach ([
+                PlanUgovaranja::class,
+                DinamikaIzvodjenja::class,
+                DinamikaStavkaChange::class,
+                CommunicationPlan::class,
+                ProjectMesecnoPracenje::class,
+                ProjectLicnaKarta::class,
+                UgovorInvestitor::class,
+                UgovorPodizvodjac::class,
+                ProjectWeeklyReport::class,
+                ProjectCommAttachment::class,
+            ] as $modelClass) {
+                if (class_exists($modelClass)) {
+                    $modelClass::observe(ProjectAssistantCacheObserver::class);
+                }
             }
         }
 
