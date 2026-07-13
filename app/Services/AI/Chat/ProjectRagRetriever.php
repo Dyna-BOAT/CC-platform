@@ -169,6 +169,10 @@ class ProjectRagRetriever
     {
         $q = mb_strtolower($query);
 
+        if (preg_match('/rizik|ka[sš]njen|delay|reklamacij|mitigac|risk\b|analiz\w*\s+rizik|nedeljn\w*\s+risk/u', $q)) {
+            return 'risk';
+        }
+
         if (preg_match('/avansn\w*\s+plan|plan\s+avansa|predlo[zž]i\s+avans|raspored\s+avansa|avans(i|a)?\s+(za\s+)?podizvo/u', $q)
             || (str_contains($q, 'avans') && preg_match('/plan|predlo|raspored|tabela|pregled/u', $q))) {
             return 'avans_plan';
@@ -209,6 +213,7 @@ class ProjectRagRetriever
         return match ($intent) {
             'contract_payment' => $query."\nUslovi plaćanja ugovora investitora. Uslovi plaćanja ugovora podizvođača. Avans. Rok plaćanja.",
             'tender' => $query."\nVrsta projekta. Način tenderisanja. Način obračuna.",
+            'risk' => $query."\nRizik kašnjenje reklamacija ugovor dinamika finansijski organizacioni.",
             default => $query,
         };
     }
@@ -224,6 +229,7 @@ class ProjectRagRetriever
             'dinamika' => ['documents'],
             'nabavka' => ['documents'],
             'comm_mail' => ['meetings'],
+            'risk' => ['risks', 'documents', 'contracts', 'meetings'],
             default => [],
         };
     }

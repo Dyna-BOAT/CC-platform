@@ -5,12 +5,14 @@ namespace App\Http\Controllers;
 use App\Models\AiDocument;
 use App\Models\AiProcessingLog;
 use App\Models\Project;
-use App\Services\AI\Chat\ProjectAssistantChatService;
+use App\Models\RiskEvent;
+use App\Services\AI\Gateway\AiGateway;
 use App\Services\AI\Qdrant\QdrantCollectionManager;
 use App\Services\AI\Qdrant\QdrantService;
 use App\Support\ProjectAssistantAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
 class ProjectDeadlineAssistantController extends Controller
@@ -31,30 +33,40 @@ class ProjectDeadlineAssistantController extends Controller
             $healthOk = false;
         }
 
+        $openRisks = Schema::hasTable('risk_events')
+            ? RiskEvent::query()->where('project_id', $project->id)->where('status', 'open')->count()
+            : 0;
+
         return view('projects.assistant', [
             'project' => $project,
             'indexedCount' => $indexed,
             'qdrantOk' => $healthOk,
             'collections' => $collections->definitions(),
+            'openRisks' => $openRisks,
         ]);
     }
 
-    public function chat(Request $request, Project $project, ProjectAssistantChatService $chat): JsonResponse
+    public function chat(Request $request, Project $project, AiGateway $gateway): JsonResponse
     {
         $this->authorizeOpen($project);
 
         $validated = $request->validate([
             'message' => ['required', 'string', 'min:2', 'max:4000'],
+            'agent' => ['nullable', 'string', 'in:risk,auto'],
         ]);
 
+        $force = ($validated['agent'] ?? 'auto') === 'risk' ? 'risk' : null;
+
         try {
-            $result = $chat->ask($project, $validated['message']);
+            $result = $gateway->chat($project, $validated['message'], $force);
 
             return response()->json([
                 'ok' => true,
+                'agent' => $result['agent'] ?? 'general',
                 'answer' => $result['answer'],
-                'sources' => $result['sources'],
-                'context_used' => $result['context_used'],
+                'sources' => $result['sources'] ?? [],
+                'risks' => $result['risks'] ?? [],
+                'context_used' => $result['context_used'] ?? false,
             ]);
         } catch (\Throwable $e) {
             return response()->json([
@@ -70,9 +82,13 @@ class ProjectDeadlineAssistantController extends Controller
 
         return response()->json([
             'ok' => true,
-            'message' => 'Za osvežavanje indeksa pokreni na serveru: php artisan ai:index-documents --seed-from-mysql --sync --project='.$project->id,
+            'message' => 'php artisan ai:index-documents --seed-from-mysql --sync --project='.$project->id
+                .' && php artisan ai:risk-analyze '.$project->id,
             'project_id' => $project->id,
             'documents' => AiDocument::query()->where('project_id', $project->id)->count(),
+            'open_risks' => Schema::hasTable('risk_events')
+                ? RiskEvent::query()->where('project_id', $project->id)->where('status', 'open')->count()
+                : 0,
             'last_log' => AiProcessingLog::query()
                 ->where('project_id', $project->id)
                 ->orderByDesc('id')
@@ -87,8 +103,11 @@ class ProjectDeadlineAssistantController extends Controller
         return response()->json([
             'ok' => true,
             'drive_ocr' => false,
-            'note' => 'Drive OCR još nije u Sprint 1. Indeksira se MySQL tekst (mail, ugovori, dinamika, PU, nabavka, tenderi).',
+            'note' => 'Drive OCR još nije. Risk Agent koristi MySQL + Qdrant tekst.',
             'indexed_documents' => AiDocument::query()->where('project_id', $project->id)->where('status', 'active')->count(),
+            'open_risks' => Schema::hasTable('risk_events')
+                ? RiskEvent::query()->where('project_id', $project->id)->where('status', 'open')->count()
+                : 0,
         ]);
     }
 

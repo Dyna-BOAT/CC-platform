@@ -48,7 +48,7 @@ return [
         ],
         'risks' => [
             'name' => 'risks',
-            'purpose' => 'Rizici',
+            'purpose' => 'Rizici (signali iz dinamike, PU, mailova, risk_events)',
         ],
         'tenders' => [
             'name' => 'tenders',

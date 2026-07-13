@@ -8,8 +8,8 @@
             <h2 class="fw-bold mb-1">Asistent projekta</h2>
             <p class="text-muted mb-0">{{ $project->name }}</p>
             <p class="small text-muted mt-1">
-                Chat: Ollama + Qdrant. Za <strong>avansni plan</strong> koristi MySQL ugovore podizvođača (avans %, iznos).
-                Primer: „Predloži avansni plan za podizvođače“.
+                <strong>Risk Agent</strong> (prvi agent): „Analiziraj rizike“, „Predvidi kašnjenja“, „Nedeljni risk izveštaj“.
+                Ostalo: avansni plan, ugovori, tender — Ollama + Qdrant/MySQL.
             </p>
         </div>
         <a href="{{ route('projects.overview', $project) }}" class="btn btn-outline-secondary btn-sm">← Overview</a>
@@ -24,6 +24,15 @@
         <div class="col-auto">
             <span class="badge bg-primary">Indeksiranih dokumenata: {{ $indexedCount }}</span>
         </div>
+        <div class="col-auto">
+            <span class="badge bg-warning text-dark">Otvoreni rizici: {{ $openRisks ?? 0 }}</span>
+        </div>
+    </div>
+
+    <div class="btn-group btn-group-sm mb-3" role="group">
+        <button type="button" class="btn btn-outline-danger" id="btn-risk-analyze">Analiziraj rizike</button>
+        <button type="button" class="btn btn-outline-warning" id="btn-risk-delay">Predvidi kašnjenja</button>
+        <button type="button" class="btn btn-outline-secondary" id="btn-risk-weekly">Nedeljni risk izveštaj</button>
     </div>
 
     @if($indexedCount < 1)
@@ -35,11 +44,12 @@
     @endif
 
     <div id="chat-window" class="border rounded p-3 mb-3 bg-white" style="min-height: 360px; max-height: 55vh; overflow-y: auto;">
-        <div class="text-muted small" id="chat-empty">Primeri: „Predloži avansni plan“, „Sumiraj uslove plaćanja iz ugovora investitora“, „Koja je vrsta projekta na tenderu?“.</div>
+        <div class="text-muted small" id="chat-empty">Primeri: „Analiziraj rizike“, „Predvidi kašnjenja“, „Predloži avansni plan“, „Sumiraj uslove plaćanja“.</div>
     </div>
 
     <form id="chat-form" class="d-flex gap-2">
         @csrf
+        <input type="hidden" id="chat-agent" value="auto">
         <input type="text" id="chat-input" class="form-control" placeholder="Piši pitanje…" autocomplete="off" required>
         <button type="submit" class="btn btn-primary" id="chat-send">Pošalji</button>
     </form>
@@ -74,6 +84,17 @@
         win.scrollTop = win.scrollHeight;
     }
 
+    const agentInput = document.getElementById('chat-agent');
+
+    function ask(message, agent) {
+        input.value = message;
+        agentInput.value = agent || 'auto';
+        form.requestSubmit();
+    }
+    document.getElementById('btn-risk-analyze')?.addEventListener('click', () => ask('Analiziraj rizike projekta', 'risk'));
+    document.getElementById('btn-risk-delay')?.addEventListener('click', () => ask('Predvidi kašnjenja na projektu', 'risk'));
+    document.getElementById('btn-risk-weekly')?.addEventListener('click', () => ask('Napravi nedeljni risk izveštaj', 'risk'));
+
     form.addEventListener('submit', async function (e) {
         e.preventDefault();
         const message = (input.value || '').trim();
@@ -92,14 +113,19 @@
                     'X-CSRF-TOKEN': csrf,
                     'X-Requested-With': 'XMLHttpRequest',
                 },
-                body: JSON.stringify({ message }),
+                body: JSON.stringify({ message, agent: agentInput.value || 'auto' }),
             });
+            agentInput.value = 'auto';
             const data = await res.json();
             if (!data.ok) {
                 append('assistant', 'Greška: ' + (data.error || res.status));
             } else {
-                append('assistant', data.answer || '(prazan odgovor)');
-                sourcesEl.textContent = JSON.stringify(data.sources || [], null, 2);
+                const prefix = data.agent ? '[' + data.agent + '] ' : '';
+                append('assistant', prefix + (data.answer || '(prazan odgovor)'));
+                sourcesEl.textContent = JSON.stringify({
+                    sources: data.sources || [],
+                    risks: data.risks || [],
+                }, null, 2);
             }
         } catch (err) {
             append('assistant', 'Greška mreže: ' + err.message);

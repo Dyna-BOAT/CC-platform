@@ -81,6 +81,7 @@ class AiIndexDocumentsCommand extends Command
         $count += $this->seedPlanUgovaranja($projectId);
         $count += $this->seedPlanNabavka($projectId);
         $count += $this->seedTenders($projectId);
+        $count += $this->seedRiskSignals($projectId);
 
         return $count;
     }
@@ -494,6 +495,118 @@ class AiIndexDocumentsCommand extends Command
                 collectionKey: 'tenders',
             );
             $count++;
+        }
+
+        return $count;
+    }
+
+    /**
+     * Sve što može predstavljati rizik → scp_risks (za Risk Agent RAG).
+     */
+    private function seedRiskSignals(?int $projectId): int
+    {
+        $count = 0;
+
+        // Dinamika sa signalima kašnjenja / rizika
+        if (Schema::hasTable('dinamika_izvodjenjas')) {
+            $q = DinamikaIzvodjenja::query()->orderByDesc('id')->limit(200);
+            if ($projectId) {
+                $q->where('project_id', $projectId);
+            }
+            foreach ($q->get() as $row) {
+                $blob = mb_strtolower(trim(implode(' ', array_filter([
+                    $row->status_aktivnosti ?? null,
+                    $row->napomene ?? null,
+                    $row->opis_radova ?? null,
+                ]))));
+                if ($blob === '' || ! preg_match('/kasn|kašn|rizik|reklam|odlag|blokad|problem/u', $blob)) {
+                    continue;
+                }
+                $content = $this->joinLabeled([
+                    'Tip signala' => 'dinamika',
+                    'Šifra' => $row->sifra ?? null,
+                    'Opis radova' => $row->opis_radova ?? null,
+                    'Status' => $row->status_aktivnosti ?? null,
+                    'Napomene' => $row->napomene ?? null,
+                    'Lokacija' => $row->lokacija_na_objektu_opis ?? null,
+                ]);
+                if ($content === '') {
+                    continue;
+                }
+                $this->upsertAiDoc(
+                    externalId: 'risk_dinamika:'.$row->id,
+                    projectId: $row->project_id,
+                    documentType: 'risk_signal',
+                    title: 'Risk signal dinamika #'.$row->id,
+                    content: $content,
+                    collectionKey: 'risks',
+                );
+                $count++;
+            }
+        }
+
+        // Plan ugovaranja — odbijanja / rizik napomene
+        if (Schema::hasTable('plan_ugovaranjas')) {
+            $q = PlanUgovaranja::query()->orderByDesc('id')->limit(150);
+            if ($projectId) {
+                $q->where('project_id', $projectId);
+            }
+            foreach ($q->get() as $row) {
+                $blob = mb_strtolower(trim(implode(' ', array_filter([
+                    $row->razlog_odbijanja_ponude ?? null,
+                    $row->napomene ?? null,
+                    $row->status ?? null,
+                ]))));
+                if ($blob === '' || ! preg_match('/odbij|rizik|kasn|kašn|problem|reklam/u', $blob)) {
+                    continue;
+                }
+                $content = $this->joinLabeled([
+                    'Tip signala' => 'plan_ugovaranja',
+                    'Opis' => $row->opis ?? null,
+                    'Status' => $row->status ?? null,
+                    'Kooperant' => $row->kooperant ?? null,
+                    'Razlog odbijanja' => $row->razlog_odbijanja_ponude ?? null,
+                    'Napomene' => $row->napomene ?? null,
+                ]);
+                $this->upsertAiDoc(
+                    externalId: 'risk_plan_ug:'.$row->id,
+                    projectId: $row->project_id,
+                    documentType: 'risk_signal',
+                    title: 'Risk signal plan ugovaranja #'.$row->id,
+                    content: $content,
+                    collectionKey: 'risks',
+                );
+                $count++;
+            }
+        }
+
+        // Sačuvani risk_events
+        if (Schema::hasTable('risk_events')) {
+            $q = \App\Models\RiskEvent::query()->orderByDesc('id')->limit(200);
+            if ($projectId) {
+                $q->where('project_id', $projectId);
+            }
+            foreach ($q->get() as $row) {
+                $content = $this->joinLabeled([
+                    'Tip rizika' => $row->risk_type,
+                    'Naslov' => $row->title,
+                    'Opis' => $row->description,
+                    'Verovatnoća' => $row->probability,
+                    'Uticaj' => $row->impact,
+                    'Status' => $row->status,
+                    'Akcija' => $row->recommended_action,
+                    'Izvor' => $row->source,
+                ]);
+                $this->upsertAiDoc(
+                    externalId: 'risk_event:'.$row->id,
+                    projectId: $row->project_id,
+                    documentType: 'risk_event',
+                    title: 'Risk event #'.$row->id.' — '.$row->title,
+                    content: $content,
+                    collectionKey: 'risks',
+                );
+                $count++;
+            }
         }
 
         return $count;
