@@ -8,8 +8,8 @@
             <h2 class="fw-bold mb-1">Asistent projekta</h2>
             <p class="text-muted mb-0">{{ $project->name }}</p>
             <p class="small text-muted mt-1">
-                Chat koristi Ollama + kontekst iz Qdrant indeksa ovog projekta
-                (ugovori, dinamika, plan ugovaranja/nabavke, komunikacija, tender…).
+                Chat: Ollama + Qdrant. Za <strong>avansni plan</strong> koristi MySQL ugovore podizvođača (avans %, iznos).
+                Primer: „Predloži avansni plan za podizvođače“.
             </p>
         </div>
         <a href="{{ route('projects.overview', $project) }}" class="btn btn-outline-secondary btn-sm">← Overview</a>
@@ -35,7 +35,7 @@
     @endif
 
     <div id="chat-window" class="border rounded p-3 mb-3 bg-white" style="min-height: 360px; max-height: 55vh; overflow-y: auto;">
-        <div class="text-muted small" id="chat-empty">Postavi pitanje o ovom projektu (npr. uslovi plaćanja, stavke dinamike, način obračuna tendera).</div>
+        <div class="text-muted small" id="chat-empty">Primeri: „Predloži avansni plan“, „Sumiraj uslove plaćanja iz ugovora investitora“, „Koja je vrsta projekta na tenderu?“.</div>
     </div>
 
     <form id="chat-form" class="d-flex gap-2">

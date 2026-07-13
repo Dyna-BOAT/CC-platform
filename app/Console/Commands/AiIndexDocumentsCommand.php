@@ -249,7 +249,10 @@ class AiIndexDocumentsCommand extends Command
 
         $count = 0;
         $query = UgovorPodizvodjac::query()
-            ->with(['planUgovaranja:id,project_id'])
+            ->with([
+                'planUgovaranja:id,project_id,opis,sifra,sifra_ugovaranja,kooperant',
+                'partner:id,naziv',
+            ])
             ->orderByDesc('id')
             ->limit(150);
 
@@ -258,7 +261,21 @@ class AiIndexDocumentsCommand extends Command
         }
 
         foreach ($query->get() as $ugovor) {
+            $avansIznos = $ugovor->izracunatiAvansIznos();
             $content = $this->joinLabeled([
+                'Partner' => $ugovor->partner?->naziv ?? $ugovor->planUgovaranja?->kooperant ?? null,
+                'Stavka plana' => $ugovor->planUgovaranja?->opis ?? null,
+                'Šifra' => $ugovor->planUgovaranja?->sifra_ugovaranja ?? $ugovor->planUgovaranja?->sifra ?? null,
+                'Ugovorena vrednost' => $ugovor->vrednost !== null
+                    ? number_format((float) $ugovor->vrednost, 2, ',', '.').' '.($ugovor->valuta ?: 'RSD')
+                    : null,
+                'Avans ugovoren' => $ugovor->avans ? 'da' : 'ne',
+                'Avans procenat' => $ugovor->avans ? number_format($ugovor->avansProcenat(), 2, ',', '.').'%' : null,
+                'Avans iznos' => $avansIznos > 0
+                    ? number_format($avansIznos, 2, ',', '.').' '.($ugovor->valuta ?: 'RSD')
+                    : null,
+                'Početak' => $ugovor->pocetak?->format('d.m.Y'),
+                'Kraj' => $ugovor->kraj?->format('d.m.Y'),
                 'Uslovi plaćanja' => $ugovor->uslovi_placanja ?? null,
                 'Napomene' => $ugovor->napomene ?? null,
                 'Valuta' => $ugovor->valuta ?? null,
@@ -271,7 +288,7 @@ class AiIndexDocumentsCommand extends Command
                 externalId: 'ugovor_podizvodjac:'.$ugovor->id,
                 projectId: $ugovor->planUgovaranja?->project_id,
                 documentType: 'subcontract',
-                title: 'Ugovor podizvođač #'.$ugovor->id,
+                title: 'Ugovor podizvođač #'.$ugovor->id.($ugovor->partner?->naziv ? ' — '.$ugovor->partner->naziv : ''),
                 content: $content,
                 collectionKey: 'contracts',
             );

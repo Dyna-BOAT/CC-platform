@@ -9,6 +9,7 @@ class ProjectAssistantChatService
     public function __construct(
         private readonly ProjectRagRetriever $retriever,
         private readonly OllamaChatService $ollama,
+        private readonly AvansPlanBuilder $avansPlan,
     ) {}
 
     /**
@@ -22,6 +23,11 @@ class ProjectAssistantChatService
         }
 
         $intent = $this->retriever->detectIntent($question);
+
+        if ($intent === 'avans_plan') {
+            return $this->askAvansPlan($project, $question);
+        }
+
         $hits = $this->retriever->retrieve($project, $question, 8);
         $context = $this->retriever->buildContext($hits);
 
@@ -55,6 +61,70 @@ SYS;
             'answer' => $answer,
             'sources' => $sources,
             'context_used' => $hits !== [],
+        ];
+    }
+
+    /**
+     * @return array{answer: string, sources: list<array<string, mixed>>, context_used: bool}
+     */
+    private function askAvansPlan(Project $project, string $question): array
+    {
+        $plan = $this->avansPlan->build($project);
+
+        if ($plan['count'] === 0) {
+            return [
+                'answer' => 'Za ovaj projekat u bazi nema ugovora sa podizvođačima, pa ne mogu da predložim avansni plan. Prvo unesi ugovore u Plan podugovaranja.',
+                'sources' => [],
+                'context_used' => false,
+            ];
+        }
+
+        $system = <<<SYS
+Ti si finansijski asistent na projektu "{$project->name}".
+Dobijaš STRUKTURIRANE podatke iz MySQL (ugovori podizvođača: partner, vrednost, avans %, iznos avansa, datumi, uslovi).
+Zadatak: predloži AVANSNI PLAN plaćanja na srpskom.
+Pravila:
+- Koristi SAMO brojke iz podataka; ne izmišljaj iznose ni procente.
+- Napravi preglednu listu/tabelu: partner, ugovoreno, avans %, iznos avansa, predloženi trenutak (npr. po datumu početka ugovora / potpisivanju), napomena.
+- Na kraju: zbir avansa po valuti ako možeš grupisati; ako su valute mešane, navedi odvojeno i upozori.
+- Za ugovore BEZ avansa: predloži da li ima smisla uvesti avans (opciono, kao preporuka) ali jasno označi da trenutno u ugovoru avans nije uključen.
+- Ako fale datumi, reci da treba dopuniti početak/kraj na ugovoru.
+SYS;
+
+        $user = $plan['text']."\n\n---\n\nPitanje korisnika:\n{$question}";
+
+        $answer = $this->ollama->chat([
+            ['role' => 'system', 'content' => $system],
+            ['role' => 'user', 'content' => $user],
+        ]);
+
+        $sources = array_map(function (array $row) {
+            return [
+                'id' => 'ugovor_podizvodjac:'.$row['ugovor_id'],
+                'text' => sprintf(
+                    '%s | %s | ugovoreno %s %s | avans %s',
+                    $row['partner'],
+                    $row['stavka'],
+                    number_format((float) $row['vrednost'], 2, ',', '.'),
+                    $row['valuta'],
+                    $row['avans']
+                        ? number_format((float) $row['avans_procenat'], 2, ',', '.').'% = '.number_format((float) $row['avans_iznos'], 2, ',', '.')
+                        : 'ne'
+                ),
+                'score' => 1.0,
+                'metadata' => [
+                    'document_type' => 'subcontract_avans',
+                    'source' => 'mysql',
+                    'ugovor_id' => $row['ugovor_id'],
+                    'partner' => $row['partner'],
+                ],
+            ];
+        }, $plan['rows']);
+
+        return [
+            'answer' => $answer,
+            'sources' => $sources,
+            'context_used' => true,
         ];
     }
 }

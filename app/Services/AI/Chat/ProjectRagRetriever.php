@@ -169,9 +169,19 @@ class ProjectRagRetriever
     {
         $q = mb_strtolower($query);
 
+        if (preg_match('/avansn\w*\s+plan|plan\s+avansa|predlo[zž]i\s+avans|raspored\s+avansa|avans(i|a)?\s+(za\s+)?podizvo/u', $q)
+            || (str_contains($q, 'avans') && preg_match('/plan|predlo|raspored|tabela|pregled/u', $q))) {
+            return 'avans_plan';
+        }
+
         if (preg_match('/uslov(i|e)?\s+pla[cć]anj|avans|rok\s+pla[cć]anj|valuta\s+pla[cć]anj|ugovor(a|u|om)?\s+(investitor|podizvo)/u', $q)
             || (str_contains($q, 'ugovor') && preg_match('/pla[cć]anj|uslov|klauzul|obavez/u', $q))
             || str_contains($q, 'sumiraj uslove')) {
+            // "avans" alone without plan → still contract_payment / uslovi; avans_plan caught above
+            if (str_contains($q, 'avans') && ! preg_match('/uslov|pla[cć]anj|ugovor/u', $q) && preg_match('/plan|predlo|raspored/u', $q)) {
+                return 'avans_plan';
+            }
+
             return 'contract_payment';
         }
 
