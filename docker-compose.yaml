@@ -105,11 +105,11 @@ services:
           sleep 30
           exit 1
         fi
-        # Clear stale restart signal that makes workers exit 0 immediately
-        php artisan cache:forget illuminate:queue:restart 2>/dev/null || true
+        php artisan tinker --execute='echo "db="; try { DB::select("select 1"); echo "ok"; } catch (Throwable $$e) { echo "FAIL ".$$e->getMessage(); } echo " jobs=".(Schema::hasTable("jobs")?"yes":"NO")." cache=".config("cache.default")." queue=".config("queue.default").PHP_EOL;' || true
+        php artisan migrate --force --no-interaction 2>&1 | tail -20 || true
         while true; do
           echo "[queue] starting worker $$(date -Iseconds)"
-          php artisan queue:work database --sleep=3 --tries=3 --timeout=360 --memory=512 --verbose
+          php artisan queue:work database --sleep=3 --tries=3 --timeout=360 --memory=512 --force -vvv
           code=$$?
           echo "[queue] worker exited code=$$code — retry in 3s"
           sleep 3

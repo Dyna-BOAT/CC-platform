@@ -27,7 +27,13 @@ use League\Flysystem\Filesystem;
 use Masbug\Flysystem\GoogleDriveAdapter;
 use Google\Client as GoogleClient;
 use Google\Service\Drive as GoogleServiceDrive;
+use Illuminate\Cache\ArrayStore;
+use Illuminate\Cache\Repository as CacheRepository;
+use Illuminate\Contracts\Cache\Repository as CacheRepositoryContract;
+use Illuminate\Queue\Console\WorkCommand;
+use Illuminate\Queue\Events\WorkerStopping;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\URL;
@@ -58,6 +64,13 @@ class AppServiceProvider extends ServiceProvider
 
         $cacheStore = getenv('CACHE_STORE') ?: env('CACHE_STORE', 'file');
         config(['cache.default' => $cacheStore ?: 'file']);
+
+        // queue:work inače izlazi sa code 0 kad vidi illuminate:queue:restart.
+        // Docker petlja + deljeni cache → restart-loop. Array cache samo za WorkCommand
+        // (AI job i dalje koristi Cache facade / podrazumevani store).
+        $this->app->when(WorkCommand::class)
+            ->needs(CacheRepositoryContract::class)
+            ->give(fn () => new CacheRepository(new ArrayStore));
     }
 
     /**
@@ -71,6 +84,17 @@ class AppServiceProvider extends ServiceProvider
         }
 
         Project::observe(ProjectObserver::class);
+
+        Event::listen(WorkerStopping::class, function (WorkerStopping $event): void {
+            if (! app()->runningInConsole()) {
+                return;
+            }
+            $argv = $_SERVER['argv'] ?? [];
+            if (! in_array('queue:work', $argv, true)) {
+                return;
+            }
+            fwrite(STDERR, '[queue] WorkerStopping status='.$event->status.PHP_EOL);
+        });
 
         if (class_exists(ProjectAssistantCacheObserver::class)) {
             foreach ([
