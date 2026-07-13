@@ -366,13 +366,13 @@ class AiIndexDocumentsCommand extends Command
             $content = $this->joinLabeled([
                 'Šifra' => $row->sifra ?? $row->sifra_ugovaranja ?? null,
                 'Opis' => $row->opis ?? null,
-                'Napomene' => $row->napomene ?? null,
-                'Predlog ugovaranja' => $row->predlog_ugovaranja ?? null,
-                'Razlog odbijanja' => $row->razlog_odbijanja_ponude ?? null,
-                'Dinamika plaćanja' => $row->dinamika_placanja ?? null,
+                'Napomene' => Schema::hasColumn('plan_ugovaranjas', 'napomene') ? ($row->napomene ?? null) : null,
+                'Predlog ugovaranja' => Schema::hasColumn('plan_ugovaranjas', 'predlog_ugovaranja') ? ($row->predlog_ugovaranja ?? null) : null,
+                'Razlog odbijanja' => Schema::hasColumn('plan_ugovaranjas', 'razlog_odbijanja_ponude') ? ($row->razlog_odbijanja_ponude ?? null) : null,
+                'Dinamika plaćanja' => Schema::hasColumn('plan_ugovaranjas', 'dinamika_placanja') ? ($row->dinamika_placanja ?? null) : null,
                 'Kooperant' => $row->kooperant ?? null,
                 'Status' => $row->status ?? null,
-                'Vrsta obračuna' => $row->vrsta_obracuna ?? null,
+                'Vrsta obračuna' => Schema::hasColumn('plan_ugovaranjas', 'vrsta_obracuna') ? ($row->vrsta_obracuna ?? null) : null,
             ]);
             if ($content === '' || mb_strlen($content) < 15) {
                 continue;
@@ -547,14 +547,16 @@ class AiIndexDocumentsCommand extends Command
 
         // Plan ugovaranja — odbijanja / rizik napomene
         if (Schema::hasTable('plan_ugovaranjas')) {
+            $hasRazlog = Schema::hasColumn('plan_ugovaranjas', 'razlog_odbijanja_ponude');
+            $hasNapomene = Schema::hasColumn('plan_ugovaranjas', 'napomene');
             $q = PlanUgovaranja::query()->orderByDesc('id')->limit(150);
             if ($projectId) {
                 $q->where('project_id', $projectId);
             }
             foreach ($q->get() as $row) {
                 $blob = mb_strtolower(trim(implode(' ', array_filter([
-                    $row->razlog_odbijanja_ponude ?? null,
-                    $row->napomene ?? null,
+                    $hasRazlog ? ($row->razlog_odbijanja_ponude ?? null) : null,
+                    $hasNapomene ? ($row->napomene ?? null) : null,
                     $row->status ?? null,
                 ]))));
                 if ($blob === '' || ! preg_match('/odbij|rizik|kasn|kašn|problem|reklam/u', $blob)) {
@@ -565,8 +567,8 @@ class AiIndexDocumentsCommand extends Command
                     'Opis' => $row->opis ?? null,
                     'Status' => $row->status ?? null,
                     'Kooperant' => $row->kooperant ?? null,
-                    'Razlog odbijanja' => $row->razlog_odbijanja_ponude ?? null,
-                    'Napomene' => $row->napomene ?? null,
+                    'Razlog odbijanja' => $hasRazlog ? ($row->razlog_odbijanja_ponude ?? null) : null,
+                    'Napomene' => $hasNapomene ? ($row->napomene ?? null) : null,
                 ]);
                 $this->upsertAiDoc(
                     externalId: 'risk_plan_ug:'.$row->id,

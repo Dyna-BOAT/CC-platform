@@ -206,17 +206,35 @@ class RiskAgent implements AiAgentInterface
 
         // Dinamika — delayed / unfinished near end
         if (Schema::hasTable('dinamika_izvodjenjas')) {
+            $hasNapomene = Schema::hasColumn('dinamika_izvodjenjas', 'napomene');
+            $hasStatus = Schema::hasColumn('dinamika_izvodjenjas', 'status_aktivnosti');
+
+            $select = ['id', 'opis_radova', 'sifra'];
+            if ($hasStatus) {
+                $select[] = 'status_aktivnosti';
+            }
+            if ($hasNapomene) {
+                $select[] = 'napomene';
+            }
+
             $rows = DinamikaIzvodjenja::query()
                 ->where('project_id', $project->id)
-                ->where(function ($q) {
-                    $q->whereIn('status_aktivnosti', ['kasni', 'kašnjenje', 'u_tocu', 'u toku', 'rizik'])
-                        ->orWhere('status_aktivnosti', 'like', '%kasn%')
-                        ->orWhere('napomene', 'like', '%kasn%')
-                        ->orWhere('napomene', 'like', '%rizik%');
+                ->where(function ($q) use ($hasStatus, $hasNapomene) {
+                    if ($hasStatus) {
+                        $q->whereIn('status_aktivnosti', ['kasni', 'kašnjenje', 'u_tocu', 'u toku', 'rizik'])
+                            ->orWhere('status_aktivnosti', 'like', '%kasn%');
+                    }
+                    if ($hasNapomene) {
+                        $q->orWhere('napomene', 'like', '%kasn%')
+                            ->orWhere('napomene', 'like', '%rizik%');
+                    }
+                    if (! $hasStatus && ! $hasNapomene) {
+                        $q->whereRaw('1=0');
+                    }
                 })
                 ->orderByDesc('id')
                 ->limit(40)
-                ->get(['id', 'opis_radova', 'status_aktivnosti', 'napomene', 'sifra']);
+                ->get($select);
 
             foreach ($rows as $row) {
                 $lines[] = sprintf(
@@ -224,35 +242,67 @@ class RiskAgent implements AiAgentInterface
                     $row->id,
                     $row->sifra ?? '',
                     Str::limit((string) $row->opis_radova, 80),
-                    $row->status_aktivnosti ?? '',
-                    Str::limit((string) $row->napomene, 80)
+                    $hasStatus ? (string) ($row->status_aktivnosti ?? '') : '',
+                    $hasNapomene ? Str::limit((string) ($row->napomene ?? ''), 80) : ''
                 );
             }
         }
 
-        // Plan ugovaranja — rejected / notes
+        // Plan ugovaranja — rejected / notes (kolone variraju po migracijama na serveru)
         if (Schema::hasTable('plan_ugovaranjas')) {
-            $plans = PlanUgovaranja::query()
+            $hasRazlog = Schema::hasColumn('plan_ugovaranjas', 'razlog_odbijanja_ponude');
+            $hasNapomene = Schema::hasColumn('plan_ugovaranjas', 'napomene');
+            $hasStatus = Schema::hasColumn('plan_ugovaranjas', 'status');
+            $hasKooperant = Schema::hasColumn('plan_ugovaranjas', 'kooperant');
+
+            $select = ['id', 'opis'];
+            if ($hasStatus) {
+                $select[] = 'status';
+            }
+            if ($hasRazlog) {
+                $select[] = 'razlog_odbijanja_ponude';
+            }
+            if ($hasNapomene) {
+                $select[] = 'napomene';
+            }
+            if ($hasKooperant) {
+                $select[] = 'kooperant';
+            }
+
+            $plansQuery = PlanUgovaranja::query()
                 ->where('project_id', $project->id)
-                ->where(function ($q) {
-                    $q->whereNotNull('razlog_odbijanja_ponude')
-                        ->where('razlog_odbijanja_ponude', '!=', '')
-                        ->orWhere('status', 'like', '%odbijen%')
-                        ->orWhere('napomene', 'like', '%rizik%');
+                ->where(function ($q) use ($hasRazlog, $hasNapomene, $hasStatus) {
+                    $added = false;
+                    if ($hasRazlog) {
+                        $q->whereNotNull('razlog_odbijanja_ponude')
+                            ->where('razlog_odbijanja_ponude', '!=', '');
+                        $added = true;
+                    }
+                    if ($hasStatus) {
+                        $added ? $q->orWhere('status', 'like', '%odbijen%') : $q->where('status', 'like', '%odbijen%');
+                        $added = true;
+                    }
+                    if ($hasNapomene) {
+                        $added ? $q->orWhere('napomene', 'like', '%rizik%') : $q->where('napomene', 'like', '%rizik%');
+                        $added = true;
+                    }
+                    if (! $added) {
+                        // Nema risk kolona — uzmi poslednje stavke kao slab signal
+                        $q->whereRaw('1=1');
+                    }
                 })
                 ->orderByDesc('id')
-                ->limit(30)
-                ->get(['id', 'opis', 'status', 'razlog_odbijanja_ponude', 'napomene', 'kooperant']);
+                ->limit($hasRazlog || $hasNapomene ? 30 : 10);
 
-            foreach ($plans as $p) {
+            foreach ($plansQuery->get($select) as $p) {
                 $lines[] = sprintf(
                     'PLAN_UG #%d %s | status=%s | kooperant=%s | odbijanje=%s | napomena=%s',
                     $p->id,
-                    Str::limit((string) $p->opis, 60),
-                    $p->status ?? '',
-                    $p->kooperant ?? '',
-                    Str::limit((string) $p->razlog_odbijanja_ponude, 80),
-                    Str::limit((string) $p->napomene, 60)
+                    Str::limit((string) ($p->opis ?? ''), 60),
+                    $hasStatus ? (string) ($p->status ?? '') : '',
+                    $hasKooperant ? (string) ($p->kooperant ?? '') : '',
+                    $hasRazlog ? Str::limit((string) ($p->razlog_odbijanja_ponude ?? ''), 80) : '',
+                    $hasNapomene ? Str::limit((string) ($p->napomene ?? ''), 60) : ''
                 );
             }
         }
