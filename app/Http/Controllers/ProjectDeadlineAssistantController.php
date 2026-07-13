@@ -51,16 +51,17 @@ class ProjectDeadlineAssistantController extends Controller
         $this->authorizeOpen($project);
 
         $validated = $request->validate([
-            'message' => ['required', 'string', 'min:2', 'max:4000'],
+            'message' => ['required', 'string', 'min:1', 'max:12000'],
             'agent' => ['nullable', 'string', 'in:risk,auto'],
         ]);
 
         $force = ($validated['agent'] ?? 'auto') === 'risk' ? 'risk' : null;
 
-        // Sync (bez Docker queue). Risk / duga Ollama pitanja: CLI
-        //   php artisan ai:risk-analyze {id}
         try {
-            set_time_limit(300);
+            @ini_set('max_execution_time', '600');
+            @set_time_limit(600);
+            ignore_user_abort(true);
+
             $result = $gateway->chat($project, $validated['message'], $force);
 
             return response()->json([
@@ -76,7 +77,6 @@ class ProjectDeadlineAssistantController extends Controller
             return response()->json([
                 'ok' => false,
                 'error' => $e->getMessage(),
-                'hint' => 'Za risk izveštaj koristi: php artisan ai:risk-analyze '.$project->id,
             ], 500);
         }
     }
@@ -88,7 +88,7 @@ class ProjectDeadlineAssistantController extends Controller
         return response()->json([
             'ok' => false,
             'status' => 'disabled',
-            'error' => 'Async queue je isključen. Koristi sync chat ili: php artisan ai:risk-analyze '.$project->id,
+            'error' => 'Async queue je isključen — chat je sinhroni.',
         ], 410);
     }
 

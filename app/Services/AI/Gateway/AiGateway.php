@@ -97,12 +97,19 @@ class AiGateway
         $context = $this->retriever->buildContext($hits);
 
         $system = <<<SYS
-Ti si asistent projekta "{$project->name}". Odgovaraj na srpskom samo iz konteksta. Intent={$intent}.
+Ti si asistent projekta "{$project->name}" u građevinskoj aplikaciji Structura.
+Odgovaraj na srpskom, jasno i konkretno.
+Koristi dati kontekst (Qdrant/MySQL) kad postoji. Ako kontekst nema dovoljno podataka, reci šta fali i odgovori najbolje što možeš na osnovu pitanja (bez izmišljanja brojeva ugovora/iznosa).
+Intent={$intent}.
 SYS;
+
+        $userContent = $context !== ''
+            ? "Kontekst:\n{$context}\n\nPitanje:\n{$question}"
+            : "Nema indeksiranog konteksta za ovo pitanje.\n\nPitanje:\n{$question}";
 
         $answer = $this->ollama->chat([
             ['role' => 'system', 'content' => $system],
-            ['role' => 'user', 'content' => "Kontekst:\n{$context}\n\nPitanje:\n{$question}"],
+            ['role' => 'user', 'content' => $userContent],
         ]);
 
         return [
