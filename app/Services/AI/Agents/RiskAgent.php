@@ -182,7 +182,7 @@ class RiskAgent implements AiAgentInterface
      */
     private function buildContextBundle(Project $project, string $question): array
     {
-        $hits = $this->retriever->retrieve($project, $question.' rizik kašnjenje reklamacija ugovor dinamika', 12);
+        $hits = $this->retriever->retrieve($project, $question.' rizik kašnjenje reklamacija ugovor dinamika', 6);
         // Prefer risks collection hits by re-query boost: merge extra from risks collection via general retrieve already
 
         $rag = $this->retriever->buildContext($hits);
@@ -233,8 +233,9 @@ class RiskAgent implements AiAgentInterface
                     }
                 })
                 ->orderByDesc('id')
-                ->limit(40)
+                ->limit(15)
                 ->get($select);
+
 
             foreach ($rows as $row) {
                 $lines[] = sprintf(
@@ -312,7 +313,7 @@ class RiskAgent implements AiAgentInterface
             $ugs = UgovorPodizvodjac::query()
                 ->whereHas('planUgovaranja', fn ($q) => $q->where('project_id', $project->id))
                 ->with(['partner:id,naziv', 'planUgovaranja:id,opis'])
-                ->limit(50)
+                ->limit(20)
                 ->get();
 
             foreach ($ugs as $ug) {

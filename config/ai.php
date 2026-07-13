@@ -19,7 +19,11 @@ return [
         'base_url' => rtrim(preg_replace('#/v1/?$#', '', (string) env('OLLAMA_BASE_URL', 'http://host.docker.internal:11434')), '/'),
         'embedding_model' => env('OLLAMA_EMBEDDING_MODEL', 'nomic-embed-text'),
         'chat_model' => env('OLLAMA_MODEL', 'llama3.1:8b'),
-        'timeout' => (int) env('OLLAMA_TIMEOUT', 120),
+        'timeout' => (int) env('OLLAMA_TIMEOUT', 300),
+        'chat_timeout' => (int) env('OLLAMA_CHAT_TIMEOUT', env('OLLAMA_TIMEOUT', 300)),
+        'connect_timeout' => (int) env('OLLAMA_CONNECT_TIMEOUT', 15),
+        'max_context_chars' => (int) env('OLLAMA_MAX_CONTEXT_CHARS', 12000),
+        'num_predict' => (int) env('OLLAMA_NUM_PREDICT', 1024),
     ],
 
     'embedding' => [
