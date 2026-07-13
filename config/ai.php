@@ -35,15 +35,16 @@ return [
     'collections' => [
         'documents' => [
             'name' => 'documents',
-            'purpose' => 'Opšta dokumentacija',
+            'purpose' => 'Dinamika, plan ugovaranja, plan nabavke (MySQL tekst)',
         ],
         'contracts' => [
             'name' => 'contracts',
-            'purpose' => 'Ugovori',
+            'purpose' => 'Ugovori investitor / podizvođač (+ aneksi)',
         ],
         'meetings' => [
             'name' => 'meetings',
-            'purpose' => 'Zapisnici / sastanci',
+            // Tehnički naziv kolekcije ostaje scp_meetings; sadržaj = modul Komunikacija (mail), ne zapisnici sastanaka.
+            'purpose' => 'Komunikacija mail (dopisi, RFI, RFC, obaveštenja…)',
         ],
         'risks' => [
             'name' => 'risks',
@@ -55,7 +56,7 @@ return [
         ],
         'site_reports' => [
             'name' => 'site_reports',
-            'purpose' => 'Gradilišni / nedeljni izveštaji',
+            'purpose' => 'Nedeljni / gradilišni izveštaji',
         ],
         'drawings' => [
             'name' => 'drawings',
