@@ -8,6 +8,7 @@ use App\Models\DinamikaIzvodjenja;
 use App\Models\PlanNabavka;
 use App\Models\PlanUgovaranja;
 use App\Models\ProjectWeeklyReport;
+use App\Models\Tender;
 use App\Models\UgovorInvestitor;
 use App\Models\UgovorPodizvodjac;
 use Illuminate\Console\Command;
@@ -79,6 +80,7 @@ class AiIndexDocumentsCommand extends Command
         $count += $this->seedDinamika($projectId);
         $count += $this->seedPlanUgovaranja($projectId);
         $count += $this->seedPlanNabavka($projectId);
+        $count += $this->seedTenders($projectId);
 
         return $count;
     }
@@ -407,6 +409,72 @@ class AiIndexDocumentsCommand extends Command
                 title: 'Plan nabavke #'.$row->id.($row->naziv_materijala ? ' — '.Str::limit($row->naziv_materijala, 50) : ''),
                 content: $content,
                 collectionKey: 'documents',
+            );
+            $count++;
+        }
+
+        return $count;
+    }
+
+    private function seedTenders(?int $projectId): int
+    {
+        if (! Schema::hasTable('tenders')) {
+            return 0;
+        }
+
+        // Tenderi nemaju project_id; --project filtrira preko projekata koji su vezani na tender (ako postoji veza).
+        $count = 0;
+        $query = Tender::query()->orderByDesc('id')->limit(200);
+
+        if ($projectId && Schema::hasTable('projects') && Schema::hasColumn('projects', 'tender_id')) {
+            $tenderIds = DB::table('projects')->where('id', $projectId)->whereNotNull('tender_id')->pluck('tender_id');
+            if ($tenderIds->isEmpty()) {
+                return 0;
+            }
+            $query->whereIn('id', $tenderIds);
+        } elseif ($projectId) {
+            // Nema direktne veze — seed svih tendera i dalje (project filter se ne primenjuje)
+            $this->warn('Tenderi nemaju project_id; --project se ignoriše za seed tenders.');
+        }
+
+        foreach ($query->get() as $tender) {
+            $content = $this->joinLabeled([
+                'Naziv' => $tender->name ?? null,
+                'Zavodni broj' => $tender->zavodni_broj ?? null,
+                'Investitor' => $tender->investitor ?? null,
+                'Projektant' => $tender->projektant ?? null,
+                'Vrsta projekta' => $tender->vrsta_projekta ?? null,
+                'Tip objekta' => $tender->tip_objekta ?? null,
+                'Prioritet' => $tender->prioritet_tendera ?? null,
+                'Način tenderisanja' => $tender->nacin_tenderisanja ?? null,
+                'Način obračuna' => $tender->nacin_obracuna ?? null,
+                'Sektor' => $tender->sektor ?? null,
+                'Lokacija' => trim(implode(', ', array_filter([
+                    $tender->drzava ?? null,
+                    $tender->grad ?? null,
+                    $tender->adresa ?? null,
+                ]))) ?: null,
+                'Status' => $tender->status ?? null,
+                'Napomena' => $tender->napomena ?? null,
+            ]);
+
+            if ($content === '' || mb_strlen($content) < 10) {
+                continue;
+            }
+
+            $linkedProjectId = null;
+            if (Schema::hasTable('projects') && Schema::hasColumn('projects', 'tender_id')) {
+                $linkedProjectId = DB::table('projects')->where('tender_id', $tender->id)->value('id');
+                $linkedProjectId = $linkedProjectId ? (int) $linkedProjectId : null;
+            }
+
+            $this->upsertAiDoc(
+                externalId: 'tender:'.$tender->id,
+                projectId: $linkedProjectId,
+                documentType: 'tender',
+                title: 'Tender #'.$tender->id.($tender->name ? ' — '.Str::limit($tender->name, 50) : ''),
+                content: $content,
+                collectionKey: 'tenders',
             );
             $count++;
         }

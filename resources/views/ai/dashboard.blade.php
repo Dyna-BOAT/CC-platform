@@ -125,6 +125,7 @@
                 <strong>Komunikacija (mail)</strong> (dopisi, RFI, RFC…), ne zapisnici sastanaka.
                 <code>scp_contracts</code> = ugovori investitor/podizvođač;
                 <code>scp_documents</code> = dinamika, plan ugovaranja, plan nabavke;
+                <code>scp_tenders</code> = lista tenders (vrsta projekta, način tenderisanja, način obračuna…);
                 <code>scp_site_reports</code> = nedeljni izveštaji.
                 Seed: <code>php artisan ai:index-documents --seed-from-mysql --sync</code>
                 (opciono <code>--project=ID</code>).

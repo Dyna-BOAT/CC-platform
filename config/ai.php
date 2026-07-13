@@ -52,7 +52,7 @@ return [
         ],
         'tenders' => [
             'name' => 'tenders',
-            'purpose' => 'Tenderi / ponude',
+            'purpose' => 'Tenderi (vrsta projekta, način tenderisanja, način obračuna…)',
         ],
         'site_reports' => [
             'name' => 'site_reports',
