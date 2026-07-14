@@ -26,9 +26,9 @@
                 window.__ganttMonthlyWeekDetails = @json($ganttMonthlyWeekDetails ?? []);
                 window.__ganttDinamikaManageBase = @json(route('dinamika.manage', ['project' => $project->id]));
                 window.__ganttCanSeeMoney = @json($canSeeMoney);
-                window.__ganttIsplDetailRows = @json($ganttIsplDetailRows ?? []);
-                window.__ganttIsplKontoGroups = @json(\App\Services\Finance\GanttCashflowPsitService::isplKontoGroupDefinitions());
-                window.__ganttFinanceChart = @json($ganttFinanceChart ?? []);
+                window.__ganttIsplDetailRows = @json($canSeeMoney ? ($ganttIsplDetailRows ?? []) : []);
+                window.__ganttIsplKontoGroups = @json($canSeeMoney ? \App\Services\Finance\GanttCashflowPsitService::isplKontoGroupDefinitions() : []);
+                window.__ganttFinanceChart = @json($canSeeMoney ? ($ganttFinanceChart ?? []) : []);
             </script>
 
             <!-- Informacije o projektu -->

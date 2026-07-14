@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('content')
+@php $canSeeMoney = auth()->user()?->canSeeFinanceSensitiveValues() ?? false; @endphp
 <div class="container-fluid mt-4">
     <!-- Header -->
     <div class="row mb-3">
@@ -30,7 +31,11 @@
                         </div>
                         <div class="col-md-3">
                             <strong>Vrednost ugovora:</strong><br>
-                            {{ number_format($ugovor->vrednost_ugovora, 2, ',', '.') }} RSD
+                            @if($canSeeMoney)
+                                {{ number_format($ugovor->vrednost_ugovora, 2, ',', '.') }} RSD
+                            @else
+                                <span class="text-muted">—</span>
+                            @endif
                         </div>
                         <div class="col-md-3">
                             <strong>Datum početka:</strong><br>
@@ -115,7 +120,7 @@
                                             <i class="fas fa-folder-open"></i>
                                             {{ $grupaName }}
                                             <small class="ml-2" style="opacity: 0.9;">
-                                                ({{ $items->count() }} stavki, {{ number_format($groupSum, 2, ',', '.') }} RSD)
+                                                ({{ $items->count() }} stavki@if($canSeeMoney), {{ number_format($groupSum, 2, ',', '.') }} RSD@endif)
                                             </small>
                                         </td>
                                     </tr>
@@ -162,7 +167,9 @@
                                                 @endif
                                             </td>
                                             <td style="text-align: right; font-size: 0.92em;">
-                                                @if($ug && (float)($ug->vrednost ?? 0) > 0)
+                                                @if(!$canSeeMoney)
+                                                    <span class="text-muted">—</span>
+                                                @elseif($ug && (float)($ug->vrednost ?? 0) > 0)
                                                     {{ number_format((float)($ug->vrednost ?? 0), 2, ',', '.') }} {{ $val ?: '—' }}
                                                 @elseif($plan && (float)($plan->vrednost_radova ?? 0) > 0)
                                                     {{ number_format((float)($plan->vrednost_radova ?? 0), 2, ',', '.') }} {{ $plan->valuta ?: '—' }}
@@ -324,10 +331,14 @@
                             <div class="card border-primary mb-3">
                                 <div class="card-body text-center">
                                     <h5 class="text-primary">
-                                        {{ number_format((float)$sumValue, 0, ',', '.') }}
+                                        @if($canSeeMoney)
+                                            {{ number_format((float)$sumValue, 0, ',', '.') }}
+                                        @else
+                                            —
+                                        @endif
                                     </h5>
                                     <p class="mb-0"><strong>Ukupno v1</strong></p>
-                                    <small class="text-muted">RSD (vrednost_radova zbir)</small>
+                                    <small class="text-muted">@if($canSeeMoney) RSD (vrednost_radova zbir) @else bez finansijskih iznosa @endif</small>
                                 </div>
                             </div>
                         </div>

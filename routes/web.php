@@ -725,11 +725,7 @@ Route::get('/posalji-upit-ponudu', [ListaPonudaController::class, 'sendUpitGloba
     ->middleware('auth')
     ->name('upit-ponuda.global');
 
-Route::post('/posalji-upit-ponudu/projekat-neaktivan', [ListaPonudaController::class, 'storeInactiveProjectFromGlobalUpit'])
-    ->middleware('auth')
-    ->name('upit-ponuda.global.project.store');
-
-Route::get('/ajax/search-materijal', [ListaPonudaController::class, 'searchMaterijal'])
+Route::get('/ajax/search-materijal', [ListaPonudaController::class, 'searchMaterijal']
     ->middleware('auth')
     ->name('ajax.search-materijal');
 

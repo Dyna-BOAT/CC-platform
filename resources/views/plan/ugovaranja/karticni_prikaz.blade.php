@@ -1,6 +1,7 @@
 @extends('layouts.app')
 @include('layouts.navigation')
 @section('content')
+@php $canSeeMoney = auth()->user()?->canSeeFinanceSensitiveValues() ?? false; @endphp
 
 <div style="margin-left: 50px; margin-right:30px !important;" class="row">
     <table id="planUgovaranjaTable" class="table table-bordered" style="margin-bottom: 0px !important;">
@@ -133,7 +134,7 @@
                     <tbody id="tableBody">
                         @if(!$planUgovaranja->isEmpty())
                             @foreach ($planUgovaranja as $index => $item)
-                                @include('plan.ugovaranja.grupa', ['item' => $item, 'index' => $index, 'odobrenaPonuda' => $odobrenaPonuda, 'selectedVerzija' => $selectedVerzija ?? null])
+                                @include('plan.ugovaranja.grupa', ['item' => $item, 'index' => $index, 'odobrenaPonuda' => $odobrenaPonuda, 'selectedVerzija' => $selectedVerzija ?? null, 'canSeeMoney' => $canSeeMoney])
                             @endforeach
                         @else
                             PLAN UGOVARANJA JE EMPTY
@@ -184,11 +185,16 @@
                                                     <input type="hidden" name="type" value="ponuda">
                                                     <div class="mb-2">
                                                         <label class="form-label mb-1"><small>Vrednost ponude</small></label>
-                                                        <select name="currency_ponuda" class="form-select form-select-sm mb-1" style="width:120px;">
-                                                            <option value="EUR" {{ $item->ponuda_currency == 'EUR' ? 'selected' : '' }}>EUR</option>
-                                                            <option value="RSD" {{ $item->ponuda_currency == 'RSD' ? 'selected' : '' }}>RSD</option>
-                                                        </select>
-                                                        <input type="number" step="0.01" name="value" class="form-control form-control-sm" placeholder="npr. 1500000.00" value="{{ $item->vrednost_radova }}">
+                                                        @if($canSeeMoney)
+                                                            <select name="currency_ponuda" class="form-select form-select-sm mb-1" style="width:120px;">
+                                                                <option value="EUR" {{ $item->ponuda_currency == 'EUR' ? 'selected' : '' }}>EUR</option>
+                                                                <option value="RSD" {{ $item->ponuda_currency == 'RSD' ? 'selected' : '' }}>RSD</option>
+                                                            </select>
+                                                            <input type="number" step="0.01" name="value" class="form-control form-control-sm" placeholder="npr. 1500000.00" value="{{ $item->vrednost_radova }}">
+                                                        @else
+                                                            <div class="form-control form-control-sm bg-light text-muted">—</div>
+                                                            <input type="hidden" name="value" value="{{ $item->vrednost_radova }}">
+                                                        @endif
                                                     </div>
                                                     <div class="input-group">
                                                         <input type="file" name="document" class="form-control" required>
@@ -208,7 +214,7 @@
                                                         @forelse($item->files->where('type', 'ponuda') as $file)
                                                         <tr>
                                                             <td>{{ $file->filename }}</td>
-                                                            <td>{{ $file->value ? number_format($file->value, 2, ',', '.') : 'N/A' }}</td>
+                                                            <td>{{ $canSeeMoney && $file->value ? number_format($file->value, 2, ',', '.') : ($canSeeMoney ? 'N/A' : '—') }}</td>
                                                             <td>{{ $file->created_at->format('d.m.Y H:i') }}</td>
                                                             <td>
                                                                 <a href="{{ route('plan-ugovaranja.download-document', $file->id) }}" class="btn btn-sm btn-success" title="Preuzmi">
@@ -267,7 +273,7 @@
                                                                                 <button type="submit" class="btn btn-sm btn-outline-primary">Sačuvaj</button>
                                                                             </form>
                                                                         </td>
-                                                                        <td>{{ $file->value ? number_format($file->value, 2, ',', '.') : '-' }}</td>
+                                                                        <td>{{ $canSeeMoney && $file->value ? number_format($file->value, 2, ',', '.') : ($canSeeMoney ? '-' : '—') }}</td>
                                                                         <td>{{ $file->created_at->format('d.m.Y H:i') }}</td>
                                                                         <td>
                                                                             <a href="{{ route('plan-ugovaranja.download-document', $file->id) }}" class="btn btn-sm btn-success">Otvoriti</a>
@@ -289,11 +295,16 @@
                                                         <input type="hidden" name="type" value="odobrena_ponuda">
                                                         <div class="mb-2">
                                                             <label class="form-label mb-1"><small>Vrednost odobrene ponude</small></label>
-                                                            <select name="currency_ponuda" class="form-select form-select-sm mb-1" style="width:120px;">
-                                                                <option value="EUR" {{ $item->ponuda_currency == 'EUR' ? 'selected' : '' }}>EUR</option>
-                                                                <option value="RSD" {{ $item->ponuda_currency == 'RSD' ? 'selected' : '' }}>RSD</option>
-                                                            </select>
-                                                            <input type="number" step="0.01" name="value" class="form-control form-control-sm" placeholder="npr. 1500000.00" value="{{ $item->vrednost_radova }}">
+                                                            @if($canSeeMoney)
+                                                                <select name="currency_ponuda" class="form-select form-select-sm mb-1" style="width:120px;">
+                                                                    <option value="EUR" {{ $item->ponuda_currency == 'EUR' ? 'selected' : '' }}>EUR</option>
+                                                                    <option value="RSD" {{ $item->ponuda_currency == 'RSD' ? 'selected' : '' }}>RSD</option>
+                                                                </select>
+                                                                <input type="number" step="0.01" name="value" class="form-control form-control-sm" placeholder="npr. 1500000.00" value="{{ $item->vrednost_radova }}">
+                                                            @else
+                                                                <div class="form-control form-control-sm bg-light text-muted">—</div>
+                                                                <input type="hidden" name="value" value="{{ $item->vrednost_radova }}">
+                                                            @endif
                                                         </div>
                                                         <div class="input-group">
                                                             <input type="file" name="documents[]" class="form-control" multiple required>
@@ -416,7 +427,7 @@
                                                 @foreach($matchingPonude as $ponuda)
                                                 <tr>
                                                     <td>{{ $ponuda->poslovniPartner?->naziv ?? $ponuda->naziv_ponudjaca }}</td>
-                                                    <td>{{ $ponuda->vrednost_radova }}</td>
+                                                    <td>{{ $canSeeMoney ? ($ponuda->vrednost_radova ?? '—') : '—' }}</td>
                                                     <td>{{ $ponuda->created_at->format('d.m.Y') }}</td>
                                                     <td>
                                                         @foreach($ponuda->documents as $doc)

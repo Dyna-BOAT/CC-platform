@@ -152,7 +152,7 @@
         @endif
 
         <!-- Ulazni Računi -->
-        @if(auth()->user()->hasAnyRole(['admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor', 'Koordinator projekta', 'Rukovodilac radova na gradilistu AG', 'Rukovodilac pravne službe', 'Rukovodilac službe tehnicke pripreme']))
+        @if(auth()->user()->hasAnyRole(['admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor', 'Koordinator projekta', 'Rukovodilac pravne službe', 'Rukovodilac službe tehnicke pripreme']))
         <div class="col-md-6 col-lg-4">
             <div class="card h-100">
                 <div class="card-body">

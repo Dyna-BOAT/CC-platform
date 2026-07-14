@@ -541,35 +541,6 @@ class ListaPonudaController extends Controller
     }
 
     /**
-     * Brz unos projekta na listu neaktivnih sa globalne forme.
-     */
-    public function storeInactiveProjectFromGlobalUpit(Request $request)
-    {
-        UpitPonudaAccess::authorizeGlobal($request->user());
-
-        $data = $request->validate([
-            'name' => 'required|string|max:255',
-        ]);
-
-        $name = trim((string) $data['name']);
-
-        if (Project::query()->where('name', $name)->exists()) {
-            return redirect()
-                ->route('upit-ponuda.global')
-                ->with('warning', 'Projekat sa tim nazivom već postoji na listi projekata.');
-        }
-
-        $project = Project::query()->create([
-            'name' => $name,
-            'status' => 'neaktivan',
-        ]);
-
-        return redirect()
-            ->route('upit-ponuda.global', ['project' => $project->id])
-            ->with('success', 'Projekat je dodat na listu neaktivnih. Po potrebi mu naknadno povežite tender.');
-    }
-
-    /**
      * Pretraga materijala za formu upita (plan nabavke projekta + raniji unosi).
      */
     public function searchMaterijal(Request $request)

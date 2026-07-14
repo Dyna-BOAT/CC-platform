@@ -1,4 +1,5 @@
 <tr class="card-row grupaRadovaContainer" data-grupa="{{ strtolower($item->grupaRadova->naziv ?? '') }}" data-kooperant="{{ strtolower($item->kooperant ?? '') }}" data-status="{{ strtolower($item->status ?? 'nije_ugovoreno') }}">
+    @php $canSeeMoney = $canSeeMoney ?? (auth()->user()?->canSeeFinanceSensitiveValues() ?? false); @endphp
     <input type="text" name="project_id" value="{{ $project->id }}" hidden />
     <input type="text" name="items[{{ $index }}][plan_id]" value="{{ $item->id }}" hidden />
     <td rowspan="4" class="text-center align-middle">{{ $item->sifra_ugovaranja }} / {{ $item->id }}</td>
@@ -90,7 +91,12 @@
         </td> -->
         <td>
             <small>Vrednost radova</small>
-            <input type="text" inputmode="decimal" name="items[{{ $index }}][vrednost_radova]" value="{{ $item->vrednost_radova ? number_format($item->vrednost_radova, 2, ',', '.') : '' }}" placeholder="npr. 5.594.022,00" class="form-control form-control-sm localized-number">
+            @if($canSeeMoney)
+                <input type="text" inputmode="decimal" name="items[{{ $index }}][vrednost_radova]" value="{{ $item->vrednost_radova ? number_format($item->vrednost_radova, 2, ',', '.') : '' }}" placeholder="npr. 5.594.022,00" class="form-control form-control-sm localized-number">
+            @else
+                <input type="hidden" name="items[{{ $index }}][vrednost_radova]" value="{{ $item->vrednost_radova !== null ? number_format((float) $item->vrednost_radova, 2, '.', '') : '' }}">
+                <div class="form-control form-control-sm bg-light text-muted">—</div>
+            @endif
         </td>
         <td>
             <small>Ugovor</small><br />
@@ -321,7 +327,7 @@
                     @if($kooperantId)
                         <span class="text-muted">(#{{ $kooperantId }})</span>
                     @endif
-                    @if($vred)
+                    @if($vred && $canSeeMoney)
                         — {{ number_format($vred, 2, ',', '.') }}{{ $valuta ? (' ' . $valuta) : '' }}
                     @endif
                     @if($odobrenaDoc?->google_file_id)

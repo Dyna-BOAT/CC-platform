@@ -1,5 +1,6 @@
 @extends('layouts.app')
 @section('content')
+@php $canSeeMoney = auth()->user()?->canSeeFinanceSensitiveValues() ?? false; @endphp
 <div class="container-fluid mt-3">
     <h4>Stavke dinamike za plan #{{ $plan->id }}</h4>
     <p class="text-muted mb-1">
@@ -37,7 +38,7 @@
                             <th>Realni kraj</th>
                             <th>Jedinica</th>
                             <th>Količina</th>
-                            <th>Planirana vrednost</th>
+                            <th>@if($canSeeMoney) Planirana vrednost @else Vrednost @endif</th>
                             <th>Status aktivnosti</th>
                             <th>U odobrenoj ponudi</th>
                         </tr>
@@ -76,7 +77,11 @@
                                 <td class="small">{{ $din->jedinica_mere ?? '-' }}</td>
                                 <td class="small">{{ $din->kolicina ?? '-' }}</td>
                                 <td class="small">
-                                    {{ $din->planirana_vrednost_radova ? number_format($din->planirana_vrednost_radova, 2, ',', '.') : '-' }}
+                                    @if($canSeeMoney)
+                                        {{ $din->planirana_vrednost_radova ? number_format($din->planirana_vrednost_radova, 2, ',', '.') : '-' }}
+                                    @else
+                                        —
+                                    @endif
                                 </td>
                                 <td class="small">
                                     @php
@@ -109,7 +114,7 @@
                             </tr>
                         @endforelse
                     </tbody>
-                    @if($dinamike->isNotEmpty())
+                    @if($dinamike->isNotEmpty() && $canSeeMoney)
                         @php
                             $val = $plan->valuta ?? 'RSD';
                         @endphp

@@ -174,9 +174,9 @@
                     @if(auth()->user()->hasAnyRole(array_merge($rolesTopExec, ['Direktor razvoja', 'Istraživanje i razvoj'])))
                     <a href="{{ route('finances.finansijskiPresek', $project->id) }}" class="btn btn-outline-dark btn-sm"><small>Finansije</small></a>
                     @endif
-                    <!-- Ulazne i Izlazne Situacije - za Admin, Direktor, Izvršni, Operativni, Rukovodioci i Koordinatori -->
+                    <!-- Ulazne i Izlazne Situacije — bez Rukovodioca radova AG (finansije) -->
                     @if(auth()->user()->hasAnyRole(array_merge($rolesTopExec, [
-                    'Koordinator projekta', 'Rukovodilac radova na gradilistu AG',
+                    'Koordinator projekta',
                     'Rukovodilac službe tehničke pripreme', 'Referent tehnicke pripreme'])))
                     <a href="{{ route('lista-faktura-ulazna', $project) }}"
                         class="btn btn-outline-dark btn-sm">
