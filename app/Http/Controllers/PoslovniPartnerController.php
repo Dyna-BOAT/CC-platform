@@ -150,7 +150,7 @@ class PoslovniPartnerController extends Controller
 
     public function index(Request $request)
     {
-        $query = PoslovniPartner::with('updatedBy');
+        $query = PoslovniPartner::query()->visibleInLists()->with('updatedBy');
 
         // Search by name or PIB
         if ($request->filled('search')) {
@@ -205,7 +205,7 @@ class PoslovniPartnerController extends Controller
             'identifikacioni_broj' => 'nullable|string|max:255',
             'mesto' => 'nullable|string|max:255',
             'drzava' => 'nullable|string|max:255',
-            'tip' => 'required|in:investitor,podizvodjac,dobavljac,projektant',
+            'tip' => 'required|in:investitor,podizvodjac,dobavljac,projektant,ostalo',
             'primarna_delatnost' => 'nullable|string|max:20000',
             'partner_status' => 'nullable|string|in:proveriti_bilanse,aktivan,potencijalni_partner,nije_za_saradnju',
             'partner_status_komentar' => 'nullable|string|max:20000',
@@ -288,7 +288,7 @@ class PoslovniPartnerController extends Controller
             'identifikacioni_broj' => 'nullable|string|max:255',
             'mesto' => 'nullable|string|max:255',
             'drzava' => 'nullable|string|max:255',
-            'tip' => 'required|in:investitor,podizvodjac,dobavljac,projektant',
+            'tip' => 'required|in:investitor,podizvodjac,dobavljac,projektant,ostalo',
             'primarna_delatnost' => 'nullable|string|max:20000',
             'partner_status' => 'nullable|string|in:proveriti_bilanse,aktivan,potencijalni_partner,nije_za_saradnju',
             'partner_status_komentar' => 'nullable|string|max:20000',
@@ -339,6 +339,12 @@ class PoslovniPartnerController extends Controller
                     ]);
                 }
             }
+        }
+
+        if ($partner->tip === PoslovniPartner::TIP_OSTALO) {
+            return redirect()
+                ->route('partners.edit', $partner)
+                ->with('success', 'Poslovni partner uspešno ažuriran! (tip Ostalo — nije na listi partnera)');
         }
 
         return redirect()->route('partners.index')->with('success', 'Poslovni partner uspešno ažuriran!');

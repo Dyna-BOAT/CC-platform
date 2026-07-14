@@ -298,6 +298,7 @@ class PlanNabavkaController extends Controller
         // budu vidljivi kao mogući dobavljači/podizvođači. Sortiramo prioritetno
         // dobavljače/podizvođače pa ostale.
         $partners = PoslovniPartner::query()
+            ->visibleInLists()
             ->orderByRaw("CASE WHEN tip IN ('dobavljac','podizvodjac') THEN 0 ELSE 1 END")
             ->orderBy('naziv')
             ->get(['id', 'naziv', 'pib', 'tip']);

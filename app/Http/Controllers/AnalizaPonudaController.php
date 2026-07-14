@@ -20,7 +20,7 @@ class AnalizaPonudaController extends Controller
     {
         $podPozicija = PozicijaRadova::all();
         // dd($podPozicija);
-        $poslovniPartneri = PoslovniPartner::all();
+        $poslovniPartneri = PoslovniPartner::query()->visibleInLists()->get();
         // dd($poslovniPartneri);
         $query = ListaPonuda::where('tender_id', $tenderId)
             ->with('project', 'poslovniPartner', 'user', 'planUgovaranja', 'documents', 'odobrioUser', 'analizaFiles', 'grupaRadova', 'grupeRadova', 'vrstaRadova', 'pozicijaRadova', 'materijali')

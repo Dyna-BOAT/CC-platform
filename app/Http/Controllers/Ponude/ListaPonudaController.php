@@ -38,7 +38,7 @@ class ListaPonudaController extends Controller
 
     public function show($tenderId)
     {
-        $poslovniPartneri = PoslovniPartner::all();
+        $poslovniPartneri = PoslovniPartner::query()->visibleInLists()->get();
         $grupeRadova = GrupaRadova::all();
         // dd($poslovniPartneri);
         $ponude = ListaPonuda::where('tender_id', $tenderId)
@@ -739,7 +739,7 @@ class ListaPonudaController extends Controller
         if (! $project) {
             $project = $tender->project ?? Project::where('tender_id', $tenderId)->first();
         }
-        $poslovniPartneri = PoslovniPartner::all();
+        $poslovniPartneri = PoslovniPartner::query()->visibleInLists()->get();
         $existingDocs = TenderDocument::where('tender_id', $tenderId)->get();
         $tenderDocAccessRecipients = UpitTenderDocumentationAccess::recipientsForProject($project);
 

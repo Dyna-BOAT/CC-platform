@@ -941,8 +941,11 @@ class PsitUlaznaFakturaLookupService
         }
 
         return PoslovniPartner::query()
-            ->where('naziv', $naziv)
-            ->orWhere('naziv', 'like', '%' . $naziv . '%')
+            ->visibleInLists()
+            ->where(function ($q) use ($naziv) {
+                $q->where('naziv', $naziv)
+                    ->orWhere('naziv', 'like', '%'.$naziv.'%');
+            })
             ->orderByRaw('CASE WHEN naziv = ? THEN 0 ELSE 1 END', [$naziv])
             ->first();
     }

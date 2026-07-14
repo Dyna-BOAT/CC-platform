@@ -6,6 +6,17 @@ use Illuminate\Database\Eloquent\Model;
 
 class PoslovniPartner extends Model
 {
+    public const TIP_INVESTITOR = 'investitor';
+
+    public const TIP_PODIZVODJAC = 'podizvodjac';
+
+    public const TIP_DOBAVLJAC = 'dobavljac';
+
+    public const TIP_PROJEKTANT = 'projektant';
+
+  /** Ne prikazuje se u listama / autocomplete pretragama. */
+    public const TIP_OSTALO = 'ostalo';
+
     protected $table = 'poslovni_partners';
 
     protected $fillable = [
@@ -136,5 +147,42 @@ class PoslovniPartner extends Model
     public function fleksibilnostPlacanjaOpcija()
     {
         return $this->belongsTo(FleksibilnostPlacanjaOpcija::class, 'fleksibilnost_placanja_opcija_id');
+    }
+
+    /** @return array<string, string> */
+    public static function tipOptions(): array
+    {
+        return [
+            self::TIP_INVESTITOR => 'Investitor',
+            self::TIP_PODIZVODJAC => 'Podizvođač',
+            self::TIP_DOBAVLJAC => 'Dobavljač',
+            self::TIP_PROJEKTANT => 'Projektant',
+            self::TIP_OSTALO => 'Ostalo',
+        ];
+    }
+
+    public static function tipLabel(?string $tip): string
+    {
+        if ($tip === null || $tip === '') {
+            return '—';
+        }
+
+        return self::tipOptions()[$tip] ?? ucfirst($tip);
+    }
+
+    public static function isHiddenFromLists(?string $tip): bool
+    {
+        return $tip === self::TIP_OSTALO;
+    }
+
+    /**
+     * Partneri vidljivi u listama i autocomplete pretragama (bez tipa „Ostalo“).
+     */
+    public function scopeVisibleInLists($query)
+    {
+        return $query->where(function ($q) {
+            $q->whereNull('tip')
+                ->orWhere('tip', '!=', self::TIP_OSTALO);
+        });
     }
 }

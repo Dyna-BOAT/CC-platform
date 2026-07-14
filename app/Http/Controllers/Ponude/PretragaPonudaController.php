@@ -29,7 +29,7 @@ class PretragaPonudaController extends Controller
 
         $ponude->appends($request->except('page'));
 
-        $poslovniPartneri = PoslovniPartner::all();
+        $poslovniPartneri = PoslovniPartner::query()->visibleInLists()->get();
         $grupeRadova = GrupaRadova::all();
         $tender = Tender::where('id', $tenderID)->first();
 

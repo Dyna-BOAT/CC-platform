@@ -49,7 +49,7 @@ class PoslovniPartnerKontaktImport implements ToCollection, WithHeadingRow, Skip
                     continue;
                 }
 
-                if ($partnerTip !== '' && !in_array($partnerTip, ['investitor', 'podizvodjac', 'dobavljac', 'projektant'], true)) {
+                if ($partnerTip !== '' && ! in_array($partnerTip, ['investitor', 'podizvodjac', 'dobavljac', 'projektant', 'ostalo'], true)) {
                     $this->errors[] = ['row' => $rowNumber, 'error' => "Neispravan partner_tip: {$partnerTip}"];
                     continue;
                 }

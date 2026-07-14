@@ -56,10 +56,9 @@
             <label for="tip">Tip</label>
             <select class="form-control" id="tip" name="tip" required>
                 <option value="">Izaberite tip</option>
-                <option value="investitor">Investitor</option>
-                <option value="podizvodjac">Podizvođač</option>
-                <option value="dobavljac">Dobavljač</option>
-                <option value="projektant">Projektant</option>
+                @foreach(\App\Models\PoslovniPartner::tipOptions() as $value => $label)
+                    <option value="{{ $value }}" {{ old('tip') == $value ? 'selected' : '' }}>{{ $label }}</option>
+                @endforeach
             </select>
         </div>
         <div id="podizvodjac-meta" style="display:none;">

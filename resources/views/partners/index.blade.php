@@ -28,10 +28,10 @@
                 <label for="tip" class="form-label">Tip partnera</label>
                 <select name="tip" id="tip" class="form-select">
                     <option value="">Svi tipovi</option>
-                    <option value="investitor" {{ request('tip') == 'investitor' ? 'selected' : '' }}>Investitor</option>
-                    <option value="podizvodjac" {{ request('tip') == 'podizvodjac' ? 'selected' : '' }}>Podizvođač</option>
-                    <option value="dobavljac" {{ request('tip') == 'dobavljac' ? 'selected' : '' }}>Dobavljač</option>
-                    <option value="projektant" {{ request('tip') == 'projektant' ? 'selected' : '' }}>Projektant</option>
+                    @foreach(\App\Models\PoslovniPartner::tipOptions() as $value => $label)
+                        @continue($value === \App\Models\PoslovniPartner::TIP_OSTALO)
+                        <option value="{{ $value }}" {{ request('tip') == $value ? 'selected' : '' }}>{{ $label }}</option>
+                    @endforeach
                 </select>
             </div>
             <div class="col-md-2 d-flex align-items-end">
@@ -104,7 +104,7 @@
                     <div class="small" style="white-space: pre-wrap;">{{ \Illuminate\Support\Str::limit((string)($partner->primarna_delatnost ?? ''), 250) }}</div>
                 </td>
                 <td>{{ $partner->pib }}</td>
-                <td>{{ ucfirst($partner->tip) }}</td>
+                <td>{{ \App\Models\PoslovniPartner::tipLabel($partner->tip) }}</td>
                 <td style="min-width:190px;">
                     @php
                         $st = (string)($partner->partner_status ?? '');

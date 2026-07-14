@@ -13,7 +13,7 @@ class PoslovniPartneriController extends Controller
 {
     public function index()
     {
-        $partneri = PoslovniPartner::all();
+        $partneri = PoslovniPartner::query()->visibleInLists()->get();
 
         return view('documents.nominovani_pi', compact('partneri'));
     }
@@ -48,7 +48,9 @@ class PoslovniPartneriController extends Controller
     {
         $query = $request->input('q', '');
 
-        $partners = PoslovniPartner::with('kontakti')
+        $partners = PoslovniPartner::query()
+            ->visibleInLists()
+            ->with('kontakti')
             ->where(function ($q) use ($query) {
                 $q->where('naziv', 'like', "%{$query}%")
                     ->orWhere('pib', 'like', "%{$query}%");

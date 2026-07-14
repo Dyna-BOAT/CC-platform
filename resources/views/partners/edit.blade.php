@@ -61,11 +61,15 @@
             <label for="tip">Tip</label>
             <select class="form-control" id="tip" name="tip" required>
                 <option value="">Izaberite tip</option>
-                <option value="investitor" {{ old('tip', $partner->tip) == 'investitor' ? 'selected' : '' }}>Investitor</option>
-                <option value="podizvodjac" {{ old('tip', $partner->tip) == 'podizvodjac' ? 'selected' : '' }}>Podizvođač</option>
-                <option value="dobavljac" {{ old('tip', $partner->tip) == 'dobavljac' ? 'selected' : '' }}>Dobavljač</option>
-                <option value="projektant" {{ old('tip', $partner->tip) == 'projektant' ? 'selected' : '' }}>Projektant</option>
+                @foreach(\App\Models\PoslovniPartner::tipOptions() as $value => $label)
+                    <option value="{{ $value }}" {{ old('tip', $partner->tip) == $value ? 'selected' : '' }}>{{ $label }}</option>
+                @endforeach
             </select>
+            @if(old('tip', $partner->tip) === \App\Models\PoslovniPartner::TIP_OSTALO)
+                <small id="tip-ostalo-hint" class="text-muted d-block mt-1">Partneri tipa „Ostalo“ ne pojavljuju se u listama i autocomplete pretragama.</small>
+            @else
+                <small id="tip-ostalo-hint" class="text-muted d-block mt-1" style="display:none;">Partneri tipa „Ostalo“ ne pojavljuju se u listama i autocomplete pretragama.</small>
+            @endif
         </div>
         <div class="form-group">
             <label for="subcategory_id">Potkategorija</label>
@@ -143,6 +147,12 @@
                     }
                 }
                 tipEl.addEventListener('change', toggleMeta);
+                tipEl.addEventListener('change', function () {
+                    const hint = document.getElementById('tip-ostalo-hint');
+                    if (hint) {
+                        hint.style.display = tipEl.value === 'ostalo' ? '' : 'none';
+                    }
+                });
                 toggleMeta();
             });
         </script>

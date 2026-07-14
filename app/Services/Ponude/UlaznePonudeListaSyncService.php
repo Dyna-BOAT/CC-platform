@@ -377,6 +377,7 @@ class UlaznePonudeListaSyncService
 
         $normalized = Str::lower($name);
         $partner = PoslovniPartner::query()
+            ->visibleInLists()
             ->whereRaw('LOWER(naziv) = ?', [$normalized])
             ->first();
 
@@ -385,6 +386,7 @@ class UlaznePonudeListaSyncService
         }
 
         return PoslovniPartner::query()
+            ->visibleInLists()
             ->where('naziv', 'like', '%' . $name . '%')
             ->orderByRaw('LENGTH(naziv) ASC')
             ->first();
