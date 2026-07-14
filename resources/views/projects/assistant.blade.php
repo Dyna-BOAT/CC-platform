@@ -70,9 +70,19 @@
     const sourcesEl = document.getElementById('chat-sources');
     const sendBtn = document.getElementById('chat-send');
     const agentInput = document.getElementById('chat-agent');
+    const tokenInput = form.querySelector('input[name="_token"]');
     const chatUrl = @json(route('projects.assistant.chat', $project));
-    const csrf = document.querySelector('meta[name="csrf-token"]')?.content
-        || document.querySelector('input[name="_token"]')?.value;
+
+    function cookieValue(name) {
+        const m = document.cookie.match(new RegExp('(?:^|; )' + name.replace(/([.$?*|{}()[\]\\/+^])/g, '\\$1') + '=([^;]*)'));
+        return m ? decodeURIComponent(m[1]) : null;
+    }
+
+    function csrfToken() {
+        return document.querySelector('meta[name="csrf-token"]')?.content
+            || tokenInput?.value
+            || '';
+    }
 
     function append(role, text) {
         if (empty) empty.remove();
@@ -97,15 +107,48 @@
     document.getElementById('btn-avans')?.addEventListener('click', () => ask('Predloži avansni plan za podizvođače', 'auto'));
 
     async function parseJsonSafe(res) {
+        if (res.status === 419) {
+            throw new Error('419 (sesija/CSRF istekla). Osveži stranicu (F5) pa pokušaj ponovo.');
+        }
         const text = await res.text();
         try {
             return JSON.parse(text);
         } catch (e) {
             throw new Error(
                 'Server nije vratio JSON (status ' + res.status + '). '
-                + 'Ako je 504 — nginx timeout; posle deploy-a treba fastcgi_read_timeout 600s. '
+                + 'Ako je 504 — nginx timeout. '
                 + text.slice(0, 140).replace(/\s+/g, ' ')
             );
+        }
+    }
+
+    async function postChat(message, agent) {
+        const token = csrfToken();
+        const xsrf = cookieValue('XSRF-TOKEN');
+        const headers = {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+        };
+        if (token) headers['X-CSRF-TOKEN'] = token;
+        if (xsrf) headers['X-XSRF-TOKEN'] = xsrf;
+
+        const controller = new AbortController();
+        const kill = setTimeout(() => controller.abort(), 580000);
+        try {
+            return await fetch(chatUrl, {
+                method: 'POST',
+                headers,
+                credentials: 'same-origin',
+                body: JSON.stringify({
+                    message,
+                    agent: agent || 'auto',
+                    _token: token,
+                }),
+                signal: controller.signal,
+            });
+        } finally {
+            clearTimeout(kill);
         }
     }
 
@@ -125,21 +168,21 @@
         }, 1000);
 
         try {
-            const controller = new AbortController();
-            const kill = setTimeout(() => controller.abort(), 580000); // ~9.5 min
-            const res = await fetch(chatUrl, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json',
-                    'X-CSRF-TOKEN': csrf,
-                    'X-Requested-With': 'XMLHttpRequest',
-                },
-                body: JSON.stringify({ message, agent: agentInput.value || 'auto' }),
-                signal: controller.signal,
-            });
-            clearTimeout(kill);
+            let res = await postChat(message, agentInput.value || 'auto');
+            // Jedan retry posle 419 — često pomaže posle dugo otvorene kartice
+            if (res.status === 419) {
+                await fetch(window.location.href, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+                const meta = document.querySelector('meta[name="csrf-token"]');
+                // hard reload hint if still stale
+                if (!csrfToken()) {
+                    throw new Error('419 (sesija/CSRF istekla). Osveži stranicu (F5) pa pokušaj ponovo.');
+                }
+                res = await postChat(message, agentInput.value || 'auto');
+            }
             agentInput.value = 'auto';
+            if (res.status === 419) {
+                throw new Error('419 (sesija/CSRF istekla). Osveži stranicu (F5) pa pokušaj ponovo.');
+            }
             const data = await parseJsonSafe(res);
             if (!data.ok) {
                 waitingEl.textContent = 'Greška: ' + (data.error || res.status);
@@ -152,9 +195,12 @@
                 risks: data.risks || [],
             }, null, 2);
         } catch (err) {
-            waitingEl.textContent = 'Greška: ' + (err.name === 'AbortError'
+            const msg = err.name === 'AbortError'
                 ? 'Timeout u browseru (~10 min). Proveri Ollamu / OLLAMA_BASE_URL.'
-                : err.message);
+                : (err.message === 'Failed to fetch'
+                    ? 'Failed to fetch — mreža prekinuta (VPN/nginx/Ollama). Osveži stranicu ili probaj kraće pitanje / CLI.'
+                    : err.message);
+            waitingEl.textContent = 'Greška: ' + msg;
         } finally {
             clearInterval(tick);
             sendBtn.disabled = false;

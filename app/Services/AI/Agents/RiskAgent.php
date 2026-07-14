@@ -9,6 +9,7 @@ use App\Models\RiskEvent;
 use App\Models\UgovorPodizvodjac;
 use App\Services\AI\Chat\OllamaChatService;
 use App\Services\AI\Chat\ProjectRagRetriever;
+use App\Services\AI\Risk\DinamikaProgressAnalyzer;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -18,6 +19,7 @@ class RiskAgent implements AiAgentInterface
     public function __construct(
         private readonly ProjectRagRetriever $retriever,
         private readonly OllamaChatService $ollama,
+        private readonly DinamikaProgressAnalyzer $dinamikaProgress,
     ) {}
 
     public function name(): string
@@ -80,7 +82,13 @@ class RiskAgent implements AiAgentInterface
      */
     public function predictDelay(Project $project, string $question = 'Predvidi kašnjenja'): array
     {
-        return $this->runRiskLlm($project, $question."\nFokus: predviđanje kašnjenja po dinamici i signalima iz komunikacije.", 'delay');
+        return $this->runRiskLlm(
+            $project,
+            $question."\nFokus: predviđanje kašnjenja. Koristi DINAMIKA NAPREDAK "
+            .'(broj/procenat završenih pozicija, zaostatak vs plan IR, liste sa proteklim kraj_ir). '
+            .'Poveži i sa rizikom plaćanja ako % dinamike i situacije divergiraju.',
+            'delay'
+        );
     }
 
     /**
@@ -204,7 +212,11 @@ class RiskAgent implements AiAgentInterface
     {
         $lines = [];
 
-        // Dinamika — delayed / unfinished near end
+        // 1) Napredak dinamike — ključ za delay + payment
+        $progress = $this->dinamikaProgress->analyze($project);
+        $lines[] = $progress['text'];
+
+        // 2) Pojedinačne problematične stavke dinamike (status / napomena)
         if (Schema::hasTable('dinamika_izvodjenjas')) {
             $hasNapomene = Schema::hasColumn('dinamika_izvodjenjas', 'napomene');
             $hasStatus = Schema::hasColumn('dinamika_izvodjenjas', 'status_aktivnosti');
@@ -221,7 +233,7 @@ class RiskAgent implements AiAgentInterface
                 ->where('project_id', $project->id)
                 ->where(function ($q) use ($hasStatus, $hasNapomene) {
                     if ($hasStatus) {
-                        $q->whereIn('status_aktivnosti', ['kasni', 'kašnjenje', 'u_tocu', 'u toku', 'rizik'])
+                        $q->whereIn('status_aktivnosti', ['kasni', 'kašnjenje', 'u_tocu', 'u toku', 'rizik', 'u_toku', 'odlozeno'])
                             ->orWhere('status_aktivnosti', 'like', '%kasn%');
                     }
                     if ($hasNapomene) {
@@ -235,7 +247,6 @@ class RiskAgent implements AiAgentInterface
                 ->orderByDesc('id')
                 ->limit(15)
                 ->get($select);
-
 
             foreach ($rows as $row) {
                 $lines[] = sprintf(
