@@ -35,17 +35,34 @@
 
                     <div class="col-md-6">
                         <label for="datum_slanja_ponude_{{ $ponuda->id }}" class="form-label">Datum slanja upita</label>
-                        <input type="date" name="datum_slanja_ponude" id="datum_slanja_ponude_{{ $ponuda->id }}" class="form-control" value="{{ optional($ponuda->created_at)->format('Y-m-d') }}">
+                        @php
+                            $ds = $ponuda->getAttributes()['datum_slanja_ponude'] ?? null;
+                            $dsVal = is_string($ds) && $ds !== '' ? substr($ds, 0, 10) : '';
+                        @endphp
+                        <input type="date" name="datum_slanja_ponude" id="datum_slanja_ponude_{{ $ponuda->id }}" class="form-control" value="{{ $dsVal }}">
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="datum_ponude_{{ $ponuda->id }}" class="form-label">Datum ponude (pristizanje)</label>
+                        <input type="date" name="datum_ponude" id="datum_ponude_{{ $ponuda->id }}" class="form-control"
+                               value="{{ optional($ponuda->datum_ponude)->format('Y-m-d') }}">
+                        <small class="text-muted">Nije obavezno.</small>
                     </div>
 
                     <div class="col-md-6">
                         <label for="vrednost_radova_{{ $ponuda->id }}" class="form-label">Vrednost radova</label>
-                        <input type="text" name="vrednost_radova" id="vrednost_radova_{{ $ponuda->id }}" class="form-control" value="{{ $ponuda->vrednost_radova }}">
+                        <input type="text" inputmode="decimal" name="vrednost_radova" id="vrednost_radova_{{ $ponuda->id }}" class="form-control"
+                               value="{{ $ponuda->vrednost_radova !== null ? number_format((float) $ponuda->vrednost_radova, 2, ',', '.') : '' }}"
+                               placeholder="npr. 1.500.000,00">
                     </div>
 
                     <div class="col-md-6">
-                        <label for="datum_ponude_{{ $ponuda->id }}" class="form-label">Datum ponude</label>
-                        <input type="date" name="datum_ponude" id="datum_ponude_{{ $ponuda->id }}" class="form-control" value="{{ $ponuda->datum_ponude }}">
+                        <label for="valuta_placanja_{{ $ponuda->id }}" class="form-label">Valuta</label>
+                        <select name="valuta_placanja" id="valuta_placanja_{{ $ponuda->id }}" class="form-select">
+                            <option value="EUR" @selected(($ponuda->valuta_placanja ?? 'EUR') === 'EUR')>EUR</option>
+                            <option value="RSD" @selected(($ponuda->valuta_placanja ?? '') === 'RSD')>RSD</option>
+                            <option value="USD" @selected(($ponuda->valuta_placanja ?? '') === 'USD')>USD</option>
+                        </select>
                     </div>
 
                     <div class="col-6">
@@ -53,7 +70,7 @@
                         <textarea name="razlog_odbijanja" id="razlog_odbijanja_{{ $ponuda->id }}" class="form-control" rows="2">{{ $ponuda->razlog_odbijanja }}</textarea>
                     </div>
                     <div class="col-6">
-                        <label for="dinamika_placanja_{{ $ponuda->id }}" class="form-label">Dinamika placanja</label>
+                        <label for="dinamika_placanja_{{ $ponuda->id }}" class="form-label">Dinamika plaćanja / komentar</label>
                         <textarea name="dinamika_placanja" id="dinamika_placanja_{{ $ponuda->id }}" class="form-control" rows="2">{{ $ponuda->dinamika_placanja ?? '' }}</textarea>
                     </div>
                 </div>

@@ -32,6 +32,10 @@ class ListaPonuda extends Model
         'grupa_radova',
         'grupa_radova_id',
         'razlog_odbijanja',
+        'dinamika_placanja',
+        'datum_slanja_ponude',
+        'datum_ponude',
+        'ponuda_odbijena',
         'vrednost_radova',
         'valuta_placanja',
         'materijal',
@@ -46,6 +50,8 @@ class ListaPonuda extends Model
         'revidovanje' => 'boolean',
         'revidovanje_comment_at' => 'datetime',
         'vrednost_radova' => 'decimal:2',
+        'datum_ponude' => 'date',
+        // ostaje string u starijim redovima; cast date lomi nevalidne vrednosti
     ];
 
     public function setVrednostRadovaAttribute($value)

@@ -72,7 +72,7 @@
                     </div>
                     <div class="col-6">
                         <label for="dinamika_placanja_{{ $ponuda->id }}" class="form-label">Dinamika placanja</label>
-                        <textarea name="dinamika_placanja" id="dinamika_placanja_{{ $ponuda->id }}" class="form-control" rows="2">{{ $ponuda->razlog_odbijanja }}</textarea>
+                        <textarea name="dinamika_placanja" id="dinamika_placanja_{{ $ponuda->id }}" class="form-control" rows="2">{{ $ponuda->dinamika_placanja ?? '' }}</textarea>
                     </div>
                 </div>
             </div>

@@ -42,6 +42,15 @@
                         </select>
                 </div>
                 <div class="mb-3">
+                        <label for="datum_ponude_new" class="form-label">Datum ponude (pristizanje)</label>
+                        <input type="date" name="datum_ponude" id="datum_ponude_new" class="form-control">
+                        <small class="text-muted">Nije obavezno.</small>
+                </div>
+                <div class="mb-3">
+                        <label for="dinamika_placanja_new" class="form-label">Dinamika plaćanja / komentar</label>
+                        <textarea name="dinamika_placanja" id="dinamika_placanja_new" class="form-control" rows="2" placeholder="npr. avans 20%, 30 dana…"></textarea>
+                </div>
+                <div class="mb-3">
                         <label for="tip_angazovanja_new" class="form-label">Tip angažovanja</label>
                         <select name="tip_angazovanja" id="tip_angazovanja_new" class="form-select">
                             <option value="rad">Rad</option>

@@ -38,6 +38,24 @@
         </form>
         @endauth
     </div>
+    <div class="clearfix"></div>
+
+    @if(session('success'))
+        <div class="alert alert-success">{{ session('success') }}</div>
+    @endif
+    @if(session('error'))
+        <div class="alert alert-danger">{{ session('error') }}</div>
+    @endif
+    @if($errors->any())
+        <div class="alert alert-danger">
+            <strong>Izmena nije sačuvana:</strong>
+            <ul class="mb-0">
+                @foreach($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
 </div>
 @if(!empty($importPreview) && (($importPreview['drive_files'] ?? 0) + ($importPreview['plan_files'] ?? 0)) > 0)
 <div class="container">

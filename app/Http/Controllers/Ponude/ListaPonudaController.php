@@ -115,7 +115,7 @@ class ListaPonudaController extends Controller
             'grupe_radova_id.*' => 'integer|exists:grupa_radovas,id',
             'grupa_radova' => 'nullable|string|max:255',
             'vrednost_radova' => 'nullable',
-            'valuta_placanja' => 'nullable|in:RSD,EUR',
+            'valuta_placanja' => 'nullable|in:RSD,EUR,USD',
             'tip_angazovanja' => 'nullable|in:rad,materijal,radimaterijal',
             'materijal' => 'nullable',
             'radimaterijal' => 'nullable',
@@ -125,6 +125,9 @@ class ListaPonudaController extends Controller
             'pozicije_radova_id' => 'nullable|array',
             'pozicije_radova_id.*' => 'integer|exists:pozicija_radovas,id',
             'dokument_ponude' => 'nullable|file|max:51200',
+            'datum_ponude' => 'nullable|date',
+            'datum_slanja_ponude' => 'nullable|date',
+            'dinamika_placanja' => 'nullable|string|max:5000',
         ]);
 
         $grupaIds = (array) $request->input('grupe_radova_id', []);
@@ -294,12 +297,13 @@ class ListaPonudaController extends Controller
         $data = $request->validate([
             'poslovni_partner_id' => 'required|exists:poslovni_partners,id',
             'grupa_radova' => 'nullable|string|max:255',
+            'grupa_radova_id' => 'nullable|integer|exists:grupa_radovas,id',
             'datum_slanja_ponude' => 'nullable|date',
             'vrednost_radova' => 'nullable',
             'ponuda_odbijena' => 'nullable|in:da,ne',
             'finalna' => 'nullable|in:da,ne,yes',
-            'razlog_odbijanja' => 'nullable|string|max:1000',
-            'dinamika_placanja' => 'nullable|string|max:1000',
+            'razlog_odbijanja' => 'nullable|string|max:5000',
+            'dinamika_placanja' => 'nullable|string|max:5000',
             'datum_ponude' => 'nullable|date',
             'valuta_placanja' => 'nullable|string|max:10',
             'sync_dokumenti_partner' => 'nullable|boolean',
@@ -307,13 +311,34 @@ class ListaPonudaController extends Controller
 
         $partner = PoslovniPartner::findOrFail($data['poslovni_partner_id']);
 
-        $ponuda->update([
+        $payload = [
             'poslovni_partner_id' => $partner->id,
             'poslovni_partner_name' => $partner->naziv,
+            'naziv_ponudjaca' => $partner->naziv,
             'grupa_radova' => $data['grupa_radova'] ?? $ponuda->grupa_radova,
             'vrednost_radova' => array_key_exists('vrednost_radova', $data) ? $data['vrednost_radova'] : $ponuda->vrednost_radova,
-            'razlog_odbijanja' => $data['razlog_odbijanja'] ?? $ponuda->razlog_odbijanja,
-        ]);
+            'razlog_odbijanja' => $data['razlog_odbijanja'] ?? null,
+            'dinamika_placanja' => $data['dinamika_placanja'] ?? null,
+            'datum_ponude' => $data['datum_ponude'] ?? null,
+            'datum_slanja_ponude' => $data['datum_slanja_ponude'] ?? null,
+            'valuta_placanja' => $data['valuta_placanja'] ?? $ponuda->valuta_placanja,
+        ];
+
+        if (array_key_exists('ponuda_odbijena', $data)) {
+            $payload['ponuda_odbijena'] = $data['ponuda_odbijena'];
+        }
+        if (array_key_exists('finalna', $data)) {
+            $payload['finalna'] = $data['finalna'];
+        }
+        if (! empty($data['grupa_radova_id'])) {
+            $payload['grupa_radova_id'] = (int) $data['grupa_radova_id'];
+            if (empty($payload['grupa_radova'])) {
+                $gr = \App\Models\Kategorije\GrupaRadova::find($payload['grupa_radova_id']);
+                $payload['grupa_radova'] = $gr?->naziv;
+            }
+        }
+
+        $ponuda->update($payload);
 
         if ($request->boolean('sync_dokumenti_partner')) {
             PonudaDokument::query()
