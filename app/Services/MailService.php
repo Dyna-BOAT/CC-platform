@@ -10,6 +10,142 @@ use Illuminate\Support\Facades\Auth;
 
 class MailService
 {
+    /** Gmail limit poruke je ~25 MB; base64 uvećava sadržaj ~33%, pa držimo praktčni limit. */
+    public const MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024;
+
+    /** Ukupna veličina svih priloga pre enkodiranja. */
+    public const MAX_ATTACHMENTS_TOTAL_BYTES = 20 * 1024 * 1024;
+
+    /**
+     * Normalizuje listu uploadovanih fajlova (jedan fajl ili niz).
+     *
+     * @return list<\Illuminate\Http\UploadedFile>
+     */
+    public static function normalizeAttachments(mixed $attachments): array
+    {
+        if ($attachments === null || $attachments === []) {
+            return [];
+        }
+        if (! is_array($attachments)) {
+            $attachments = [$attachments];
+        }
+
+        $out = [];
+        foreach ($attachments as $file) {
+            if ($file instanceof \Illuminate\Http\UploadedFile && $file->isValid()) {
+                $out[] = $file;
+            }
+        }
+
+        return $out;
+    }
+
+    public static function formatBytes(int $bytes): string
+    {
+        if ($bytes < 1024) {
+            return $bytes . ' B';
+        }
+        if ($bytes < 1024 * 1024) {
+            return round($bytes / 1024, 1) . ' KB';
+        }
+
+        return round($bytes / (1024 * 1024), 1) . ' MB';
+    }
+
+    /**
+     * Provera veličine priloga PRE slanja (sprečava memory exhausted).
+     *
+     * @param  list<\Illuminate\Http\UploadedFile>  $attachments
+     *
+     * @throws \InvalidArgumentException
+     */
+    public static function assertAttachmentsWithinLimits(array $attachments): void
+    {
+        $attachments = self::normalizeAttachments($attachments);
+        if ($attachments === []) {
+            return;
+        }
+
+        $total = 0;
+        $tooBig = [];
+
+        foreach ($attachments as $file) {
+            $size = (int) ($file->getSize() ?: 0);
+            $name = $file->getClientOriginalName() ?: 'fajl';
+            $total += $size;
+
+            if ($size > self::MAX_ATTACHMENT_BYTES) {
+                $tooBig[] = sprintf(
+                    '„%s” (%s) — dozvoljeno max %s po fajlu',
+                    $name,
+                    self::formatBytes($size),
+                    self::formatBytes(self::MAX_ATTACHMENT_BYTES)
+                );
+            }
+        }
+
+        if ($tooBig !== []) {
+            throw new \InvalidArgumentException(
+                'Prilog je prevelik za slanje mailom: '
+                . implode('; ', $tooBig)
+                . '. Gmail ne prihvata velike attachmente — umesto toga dodajte dokument kao Drive link u tekst poruke.'
+            );
+        }
+
+        if ($total > self::MAX_ATTACHMENTS_TOTAL_BYTES) {
+            throw new \InvalidArgumentException(
+                'Ukupna veličina priloga je '
+                . self::formatBytes($total)
+                . ' (maksimum '
+                . self::formatBytes(self::MAX_ATTACHMENTS_TOTAL_BYTES)
+                . '). Smanjite broj/veličinu fajlova ili pošaljite Drive link umesto attachmenta.'
+            );
+        }
+    }
+
+    /**
+     * Mapira tehničke greške (Gmail / memorija) u poruku razumljivu korisniku.
+     */
+    public static function friendlySendError(\Throwable $e): string
+    {
+        $msg = (string) $e->getMessage();
+        $lower = mb_strtolower($msg);
+
+        if ($e instanceof \InvalidArgumentException) {
+            return $msg;
+        }
+
+        // Već formatirano iz MailService::sendUpit
+        if ($e instanceof \RuntimeException && $e->getPrevious() !== null) {
+            return $msg;
+        }
+
+        if (
+            str_contains($lower, 'allowed memory size')
+            || str_contains($lower, 'memory size')
+            || str_contains($lower, 'exhausted')
+            || $e instanceof \Symfony\Component\ErrorHandler\Error\FatalError
+        ) {
+            return 'Slanje nije uspelo jer je prilog prevelik za obradu na serveru (nedostaje memorija). '
+                . 'Maksimum je '
+                . self::formatBytes(self::MAX_ATTACHMENT_BYTES)
+                . ' po fajlu. Koristite Drive link umesto velikog attachmenta.';
+        }
+
+        if (str_contains($lower, 'invalid_grant') || str_contains($lower, 'refresh token') || str_contains($lower, 'unauthenticated')) {
+            return 'Gmail nalog nije povezan ili je istekla dozvola. Povežite Gmail ponovo u profilu.';
+        }
+
+        if (str_contains($lower, 'payload') || str_contains($lower, 'too large') || str_contains($lower, '413')) {
+            return 'Poruka sa prilozima je prevelika za Gmail (oko 25 MB). Uklonite velike fajlove ili ih pošaljite kao Drive link.';
+        }
+
+        if (str_contains($lower, 'gmail') || str_contains($lower, 'quota')) {
+            return 'Gmail API greška: ' . $msg;
+        }
+
+        return 'Greška pri slanju maila: ' . $msg;
+    }
 
     // public function sendUpit($user, $to, $subject, $body, $attachments = [])
     // {
@@ -63,8 +199,9 @@ class MailService
     // }
     public function sendUpit($user, $to, $subject, $body, array $attachments = [], array $cc = [], bool $bodyIsHtml = false)
     {
-        // dd($user, $to, $subject, $body, $attachments);
-        //  dd($attachments);
+        $attachments = self::normalizeAttachments($attachments);
+        self::assertAttachmentsWithinLimits($attachments);
+
         // Ako korisnik ima Google refresh token, koristi Gmail API
         if ($user->google_refresh_token) {
             try {
@@ -108,13 +245,13 @@ class MailService
                 ]);
                 
                 return $result;
-            } catch (\Exception $e) {
+            } catch (\Throwable $e) {
                 \Log::error('Failed to send email via Gmail API', [
                     'error' => $e->getMessage(),
                     'to' => $to,
                     'subject' => $subject
                 ]);
-                throw $e;
+                throw new \RuntimeException(self::friendlySendError($e), 0, $e);
             }
         } else {
             \Log::warning('User does not have google_refresh_token', [
@@ -309,7 +446,13 @@ class MailService
         $raw .= "--$boundaryAlt--\r\n\r\n";
 
         foreach ($attachments as $file) {
-            $content = base64_encode(file_get_contents($file->getRealPath()));
+            $path = $file->getRealPath();
+            if (! $path || ! is_readable($path)) {
+                throw new \InvalidArgumentException(
+                    'Prilog „' . ($file->getClientOriginalName() ?: 'fajl') . '” nije moguće pročitati sa servera.'
+                );
+            }
+            $content = base64_encode(file_get_contents($path));
             $name = $file->getClientOriginalName();
             $mime = $file->getMimeType();
             $encodedName = $this->encodeMimeHeaderValue($name);

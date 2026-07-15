@@ -121,6 +121,9 @@
 
         <div class="col-12 mt-3">
             <button type="button" class="btn btn-light btn-outline-dark btn-sm add-doc-btn mt-2">Dodaj fajl</button>
+            <div class="form-text small text-muted mt-1">
+                Prilog max <strong>20 MB</strong> po fajlu (Gmail limit). Veće dokumente dodajte kao <strong>Drive link</strong> u tekst poruke, ne kao attachment.
+            </div>
             <div id="newDocsWrapper" class="mt-2"></div>
         </div>
     </div>

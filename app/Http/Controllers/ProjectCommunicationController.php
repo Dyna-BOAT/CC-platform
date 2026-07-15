@@ -935,6 +935,9 @@ class ProjectCommunicationController extends Controller
                 'integer',
                 Rule::exists('dinamika_izvodjenjas', 'id')->where(fn ($q) => $q->where('project_id', $project->id)),
             ],
+        ], [
+            'attachments.*.max' => 'Prilog je prevelik (maks. 20 MB po fajlu). Za veće dokumente koristite „Dodaj sa Drive” (link u poruci).',
+            'attachments.*.file' => 'Jedan od priloga nije validan fajl.',
         ]);
 
         $logTargets = [
@@ -987,9 +990,11 @@ class ProjectCommunicationController extends Controller
                 ->filter(fn ($p) => !empty($p->email));
         }
 
-        $attachments = $request->file('attachments', []);
-        if (!is_array($attachments)) {
-            $attachments = $attachments ? [$attachments] : [];
+        $attachments = MailService::normalizeAttachments($request->file('attachments', []));
+        try {
+            MailService::assertAttachmentsWithinLimits($attachments);
+        } catch (\InvalidArgumentException $e) {
+            return back()->withInput()->with('error', $e->getMessage());
         }
 
         $mailService = new MailService();
@@ -1179,7 +1184,7 @@ class ProjectCommunicationController extends Controller
                     }
                 }
             } catch (\Throwable $e) {
-                $errors[] = "{$p->email}: " . $e->getMessage();
+                $errors[] = "{$p->email}: " . MailService::friendlySendError($e);
             }
         }
 
@@ -1193,7 +1198,8 @@ class ProjectCommunicationController extends Controller
         if ($sent > 0) {
             return back()->with('warning', "Poslato {$sent} email(ova). Greške: " . implode(' | ', $errors));
         }
-        return back()->with('error', 'Nijedan email nije poslat. ' . implode(' | ', $errors));
+        $detail = $errors !== [] ? implode(' | ', $errors) : 'Proverite primaoce, Gmail nalog i veličinu priloga (max 20 MB).';
+        return back()->with('error', 'Nijedan email nije poslat. ' . $detail);
     }
 }
 

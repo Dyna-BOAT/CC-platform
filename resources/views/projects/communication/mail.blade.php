@@ -394,7 +394,8 @@
                         <div id="driveSelectedPreview" class="small mb-2 d-none"></div>
                         <input type="file" class="form-control" name="attachments[]" multiple>
                         <div class="small text-muted mt-1">
-                            Maks 20MB po fajlu. Lokalni prilozi se čuvaju i na Google Drive u `2.0 Komunikacija/...` (po izabranoj listi).
+                            Maks <strong>20 MB</strong> po fajlu (ukupno do 20 MB). Veće fajlove dodajte preko <strong>Dodaj sa Drive</strong> (link u poruci).
+                            Lokalni prilozi se čuvaju i na Google Drive u `2.0 Komunikacija/...` (po izabranoj listi).
                         </div>
                     </div>
 

@@ -1031,6 +1031,13 @@ class ListaPonudaController extends Controller
 
         $mailService = new MailService();
         $emailSubject = $request->input('email_subject', 'Upit za tender ' . Tender::find($tenderId)->name);
+
+        $upitAttachments = MailService::normalizeAttachments($request->file('dokumenti_upit', []));
+        try {
+            MailService::assertAttachmentsWithinLimits($upitAttachments);
+        } catch (\InvalidArgumentException $e) {
+            return back()->withInput()->with('error', $e->getMessage());
+        }
         
         $sentCount = 0; // broj partnera kojima je uspešno poslat email
         $errors = [];
@@ -1054,19 +1061,18 @@ class ListaPonudaController extends Controller
                     $primary,
                     $emailSubject,
                     $emailBody,
-                    $request->file('dokumenti_upit', []),
+                    $upitAttachments,
                     $cc,
                     true // body je HTML iz CKEditora
                 );
                 $sentCount++;
-            } catch (\Exception $e) {
-                // If MailService threw a known Gmail-not-linked exception, surface it plainly
-                $msg = $e->getMessage();
+            } catch (\Throwable $e) {
+                $msg = MailService::friendlySendError($e);
                 $errors[] = "Email ka {$primary}: " . $msg;
                 \Log::error('Email sending failed', [
                     'to' => $primary,
                     'cc' => $cc,
-                    'error' => $msg
+                    'error' => $e->getMessage(),
                 ]);
             }
         }
@@ -1074,9 +1080,10 @@ class ListaPonudaController extends Controller
         if ($sentCount > 0 && count($errors) === 0) {
             return back()->with('success', "Uspešno poslato {$sentCount} email(ova).");
         } elseif ($sentCount > 0) {
-            return back()->with('warning', "Poslato {$sentCount} email(ova). Greške: " . implode(', ', $errors));
+            return back()->with('warning', "Poslato {$sentCount} email(ova). Greške: " . implode(' | ', $errors));
         } else {
-            return back()->with('error', 'Nijedan email nije poslat. Greške: ' . implode(', ', $errors));
+            $detail = $errors !== [] ? implode(' | ', $errors) : 'Nema validnih primalaca ili je došlo do nepoznate greške.';
+            return back()->with('error', 'Nijedan email nije poslat. ' . $detail);
         }
     }
 
