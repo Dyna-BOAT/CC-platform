@@ -389,8 +389,9 @@
                             <button type="button" class="btn btn-outline-primary btn-sm" id="btnOpenDrivePick" data-bs-toggle="modal" data-bs-target="#drivePickModal">
                                 Dodaj sa Drive
                             </button>
-                            <span class="small text-muted" id="driveSourceHint">Izabrani Drive fajlovi će se dodati kao linkovi u poruku i u evidenciju.</span>
+                            <span class="small text-muted" id="driveSourceHint">Označite fajlove pa kliknite „Dodaj u poruku” — linkovi idu u tekst pre potpisa.</span>
                         </div>
+                        <div id="driveSelectedPreview" class="small mb-2 d-none"></div>
                         <input type="file" class="form-control" name="attachments[]" multiple>
                         <div class="small text-muted mt-1">
                             Maks 20MB po fajlu. Lokalni prilozi se čuvaju i na Google Drive u `2.0 Komunikacija/...` (po izabranoj listi).
@@ -622,10 +623,12 @@
                 <div id="driveFiles" class="border rounded p-2" style="max-height: 300px; overflow:auto;">
                     <div class="text-muted small">Izaberi folder / podfolder da vidiš fajlove.</div>
                 </div>
-                <div class="small text-muted mt-2">Izabrani fajlovi će se dodati u poruku kao linkovi.</div>
+                <div id="drivePendingPreview" class="small mt-2 text-muted">Nijedan fajl nije označen.</div>
+                <div class="small text-muted mt-1">Označite fajlove, zatim potvrdite dugmetom „Dodaj u poruku” da se linkovi ubace u tekst maila (pre potpisa).</div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Zatvori</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btnDriveAddToMessage" disabled>Dodaj u poruku</button>
             </div>
         </div>
     </div>
@@ -893,7 +896,7 @@ document.addEventListener('DOMContentLoaded', function(){
     function updateDriveContextUi() {
         // Ignoring list checkboxes: always show Drive root folders.
         if (driveSourceHint) {
-            driveSourceHint.textContent = 'Izabrani Drive fajlovi će se dodati kao linkovi u poruku i u evidenciju.';
+            driveSourceHint.textContent = 'Označite fajlove pa kliknite „Dodaj u poruku” — linkovi idu u tekst pre potpisa.';
         }
     }
 
@@ -907,17 +910,120 @@ document.addEventListener('DOMContentLoaded', function(){
         form.appendChild(hiddenWrap);
     }
 
+    /** @type {Map<string, {id:string, name:string, url:string}>} */
+    const selectedDriveDocs = new Map();
+    const drivePendingPreview = document.getElementById('drivePendingPreview');
+    const driveSelectedPreview = document.getElementById('driveSelectedPreview');
+    const btnDriveAddToMessage = document.getElementById('btnDriveAddToMessage');
+    const DRIVE_DOCS_HEADING = 'Dokumentacija (Drive):';
+
+    function escapeHtml(str) {
+        return String(str || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
     function syncHiddenDriveIds() {
         if (!hiddenWrap) return;
         hiddenWrap.innerHTML = '';
-        driveFiles.querySelectorAll('input[type="checkbox"][data-drive-id]').forEach(cb => {
-            if (!cb.checked) return;
+        selectedDriveDocs.forEach(doc => {
             const inp = document.createElement('input');
             inp.type = 'hidden';
             inp.name = 'drive_doc_ids[]';
-            inp.value = cb.dataset.driveId;
+            inp.value = doc.id;
             hiddenWrap.appendChild(inp);
         });
+    }
+
+    function updateDriveSelectionUi() {
+        const count = selectedDriveDocs.size;
+        if (btnDriveAddToMessage) {
+            btnDriveAddToMessage.disabled = count === 0;
+            btnDriveAddToMessage.textContent = count > 0
+                ? `Dodaj u poruku (${count})`
+                : 'Dodaj u poruku';
+        }
+        if (drivePendingPreview) {
+            if (count === 0) {
+                drivePendingPreview.textContent = 'Nijedan fajl nije označen.';
+                drivePendingPreview.className = 'small mt-2 text-muted';
+            } else {
+                const names = Array.from(selectedDriveDocs.values()).map(d => escapeHtml(d.name));
+                drivePendingPreview.innerHTML = `<strong>Označeno (${count}):</strong> ${names.join(', ')}`;
+                drivePendingPreview.className = 'small mt-2';
+            }
+        }
+        if (driveSelectedPreview) {
+            if (count === 0) {
+                driveSelectedPreview.classList.add('d-none');
+                driveSelectedPreview.innerHTML = '';
+            } else {
+                const items = Array.from(selectedDriveDocs.values()).map(d => {
+                    const href = d.url ? `href="${escapeHtml(d.url)}" target="_blank" rel="noopener"` : '';
+                    return `<li><a ${href}>${escapeHtml(d.name)}</a></li>`;
+                }).join('');
+                driveSelectedPreview.classList.remove('d-none');
+                driveSelectedPreview.innerHTML = `<div class="text-muted mb-1">Drive linkovi u poruci:</div><ul class="mb-0 ps-3">${items}</ul>`;
+            }
+        }
+        syncHiddenDriveIds();
+    }
+
+    function buildDriveDocsHtml() {
+        const docs = Array.from(selectedDriveDocs.values());
+        if (!docs.length) return '';
+        const items = docs.map(d => {
+            const name = escapeHtml(d.name || 'Dokument');
+            const url = escapeHtml(d.url || '');
+            if (!url) return `<li>${name}</li>`;
+            return `<li><a href="${url}" target="_blank" rel="noopener">${name}</a></li>`;
+        }).join('');
+        return `<p><strong>${DRIVE_DOCS_HEADING}</strong></p><ul>${items}</ul>`;
+    }
+
+    function stripExistingDriveDocsBlock(html) {
+        // Ukloni prethodni blok dokumentacije (heading + ul) da se ne duplira.
+        return String(html || '').replace(
+            /<p>\s*<strong>\s*Dokumentacija\s*\(Drive\):\s*<\/strong>\s*<\/p>\s*<ul>[\s\S]*?<\/ul>/gi,
+            ''
+        ).trim();
+    }
+
+    function insertDriveLinksIntoEditor() {
+        const htmlBlock = buildDriveDocsHtml();
+        if (!htmlBlock) return false;
+
+        const editor = window.communicationMailEditor;
+        if (editor && typeof editor.getData === 'function' && typeof editor.setData === 'function') {
+            const current = stripExistingDriveDocsBlock(editor.getData() || '');
+            editor.setData((current ? current + '\n' : '') + htmlBlock);
+            return true;
+        }
+
+        if (commBodyEl) {
+            const current = stripExistingDriveDocsBlock(commBodyEl.value || '');
+            commBodyEl.value = (current ? current + '\n' : '') + htmlBlock;
+            return true;
+        }
+
+        return false;
+    }
+
+    function onDriveCheckboxChange(cb) {
+        const id = (cb.dataset.driveId || '').trim();
+        if (!id) return;
+        if (cb.checked) {
+            selectedDriveDocs.set(id, {
+                id,
+                name: cb.dataset.driveName || ('Dokument ' + id),
+                url: cb.dataset.driveUrl || ('https://drive.google.com/file/d/' + id + '/view'),
+            });
+        } else {
+            selectedDriveDocs.delete(id);
+        }
+        updateDriveSelectionUi();
     }
 
     function buildDrivePath(base, sub = '', subSub = '') {
@@ -1044,14 +1150,17 @@ document.addEventListener('DOMContentLoaded', function(){
         }
 
         const fileHtml = (files || []).map(f => {
-            const safeName = (f.name || '').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+            if (!(f && f.id)) return '';
+            const safeName = (f.name || '').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g, '&quot;');
+            const safeUrl = (f.url || ('https://drive.google.com/file/d/' + f.id + '/view')).replace(/"/g, '&quot;');
+            const checked = selectedDriveDocs.has(String(f.id)) ? ' checked' : '';
             return `
                 <label class="d-flex gap-2 align-items-start mb-1 small">
-                    <input type="checkbox" data-drive-id="${f.id}">
+                    <input type="checkbox" data-drive-id="${f.id}" data-drive-name="${safeName}" data-drive-url="${safeUrl}"${checked}>
                     <span>📄 ${safeName}</span>
                 </label>
             `;
-        }).join('');
+        }).filter(Boolean).join('');
 
         if (!fileHtml) {
             driveFiles.innerHTML = '<div class="text-muted small">Nema fajlova u selektovanom folderu.</div>';
@@ -1061,8 +1170,11 @@ document.addEventListener('DOMContentLoaded', function(){
         driveFiles.innerHTML = fileHtml;
 
         driveFiles.querySelectorAll('input[type="checkbox"][data-drive-id]').forEach(cb => {
-            cb.addEventListener('change', syncHiddenDriveIds);
+            cb.addEventListener('change', function () {
+                onDriveCheckboxChange(this);
+            });
         });
+        updateDriveSelectionUi();
     }
 
     btnLoad?.addEventListener('click', async function () {
@@ -1105,12 +1217,30 @@ document.addEventListener('DOMContentLoaded', function(){
         resetDriveSubSubSelect();
         driveFiles.innerHTML = '<div class="text-muted small">Izaberi folder / podfolder da vidiš fajlove.</div>';
         updateDriveContextUi();
+        updateDriveSelectionUi();
         if (baseEl && baseEl.value) {
             loadSecondLevel();
         }
     });
+
+    btnDriveAddToMessage?.addEventListener('click', function () {
+        if (selectedDriveDocs.size === 0) return;
+        const ok = insertDriveLinksIntoEditor();
+        syncHiddenDriveIds();
+        updateDriveSelectionUi();
+        if (!ok) {
+            alert('Linkovi su sačuvani za slanje, ali editor nije dostupan — videće se u mailu pri slanju.');
+        }
+        const modalEl = document.getElementById('drivePickModal');
+        if (modalEl && typeof bootstrap !== 'undefined') {
+            const inst = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+            inst.hide();
+        }
+    });
+
     loadBaseFoldersFromProjectRoot().finally(() => {
         updateDriveContextUi();
+        updateDriveSelectionUi();
         // Auto select first folder and load its subfolders/files
         if (baseEl && !baseEl.value && baseEl.options.length > 0) {
             baseEl.value = baseEl.options[0].value;

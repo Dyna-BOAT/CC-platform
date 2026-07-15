@@ -1019,11 +1019,22 @@ class ProjectCommunicationController extends Controller
 
         $bodyFinal = (string) $data['body'];
         if (!empty($pickedDriveLinks)) {
-            $bodyFinal .= '<br><br><strong>Dokumentacija (Drive, 4.0 Izvođenje):</strong><br>';
+            // Ako su linkovi već ubačeni u editor („Dodaj u poruku”), ne dupliraj.
+            $alreadyInBody = false;
             foreach ($pickedDriveLinks as $l) {
-                $name = e((string) ($l['name'] ?? 'Dokument'));
-                $url = e((string) ($l['url'] ?? ''));
-                $bodyFinal .= "{$name}: <a href=\"{$url}\" target=\"_blank\" rel=\"noopener\">{$url}</a><br>";
+                $url = (string) ($l['url'] ?? '');
+                if ($url !== '' && str_contains($bodyFinal, $url)) {
+                    $alreadyInBody = true;
+                    break;
+                }
+            }
+            if (! $alreadyInBody) {
+                $bodyFinal .= '<br><br><strong>Dokumentacija (Drive):</strong><br>';
+                foreach ($pickedDriveLinks as $l) {
+                    $name = e((string) ($l['name'] ?? 'Dokument'));
+                    $url = e((string) ($l['url'] ?? ''));
+                    $bodyFinal .= "{$name}: <a href=\"{$url}\" target=\"_blank\" rel=\"noopener\">{$url}</a><br>";
+                }
             }
         }
 
