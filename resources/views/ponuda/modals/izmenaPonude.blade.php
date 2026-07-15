@@ -139,7 +139,16 @@
                         <label for="datum_slanja_ponude_{{ $ponuda->id }}" class="form-label">Datum slanja upita</label>
                         @php
                             $ds = $ponuda->getAttributes()['datum_slanja_ponude'] ?? null;
-                            $dsVal = is_string($ds) && $ds !== '' ? substr($ds, 0, 10) : '';
+                            $dsVal = '';
+                            if (is_string($ds) && $ds !== '') {
+                                $dsVal = substr($ds, 0, 10);
+                                // ako je dd.mm.yyyy ili sličan lokalni format
+                                if (preg_match('/^(\d{2})\.(\d{2})\.(\d{4})/', $ds, $m)) {
+                                    $dsVal = $m[3] . '-' . $m[2] . '-' . $m[1];
+                                }
+                            } elseif ($ponuda->created_at) {
+                                $dsVal = $ponuda->created_at->format('Y-m-d');
+                            }
                         @endphp
                         <input type="date" name="datum_slanja_ponude" id="datum_slanja_ponude_{{ $ponuda->id }}" class="form-control" value="{{ $dsVal }}">
                     </div>

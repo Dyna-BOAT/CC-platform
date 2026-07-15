@@ -157,7 +157,7 @@
             <tr>
                 <!-- <td>{{ $ponuda->id }}</td> -->
                 <td>{{ $ponuda->poslovniPartner->naziv ?? '-' }}</td>
-                <td>{{ optional($ponuda->created_at)->format('d.m.Y H:i') ?? '-' }}</td>
+                <td>{{ optional($ponuda->created_at)->format('d.m.Y') ?? '-' }}</td>
                 <td>
                     @if($ponuda->user)
                         <span class="d-block fw-semibold">{{ $ponuda->user->name }}</span>
