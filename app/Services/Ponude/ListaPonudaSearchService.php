@@ -82,6 +82,14 @@ class ListaPonudaSearchService
             }
         }
 
+        if ($request->filled('email_status')) {
+            if ($request->input('email_status') === 'nepoznato') {
+                $query->whereNull('email_status');
+            } else {
+                $query->where('email_status', $request->input('email_status'));
+            }
+        }
+
         return $query;
     }
 }

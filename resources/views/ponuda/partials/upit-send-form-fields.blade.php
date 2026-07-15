@@ -9,11 +9,17 @@
     @if(!empty($project))
     <input type="hidden" name="project_id" value="{{ $project->id }}">
     @endif
+    @if(!empty($resendLista))
+    <input type="hidden" name="lista_ponuda_id" value="{{ $resendLista->id }}">
+    @endif
 
-    @include('ponuda.partials.upit-tip-checkboxes')
+    @include('ponuda.partials.upit-tip-checkboxes', ['resendLista' => $resendLista ?? null])
 
     <div class="row g-3">
-        @include('ponuda.partials.upit-kategorije-fields', ['project' => $project ?? null])
+        @include('ponuda.partials.upit-kategorije-fields', [
+            'project' => $project ?? null,
+            'resendLista' => $resendLista ?? null,
+        ])
 
         <div class="col-md-12 position-relative">
             <label for="poslovniPartnerSearch">Pretrazi poslovnog partnera</label>
@@ -25,11 +31,13 @@
 
         <div class="col-12 mt-4" style="background-color: #f8f9fa; padding: 15px; border-radius: 5px; border: 1px solid #dee2e6;">
             <label for="email_subject" class="form-label fw-bold">Predmet email poruke</label>
-            <input type="text" id="email_subject" name="email_subject" class="form-control form-control-lg" value="Upit za ponudu" required style="background-color: white;">
+            <input type="text" id="email_subject" name="email_subject" class="form-control form-control-lg"
+                   value="{{ old('email_subject', !empty($resendLista) && $resendLista->email_subject ? $resendLista->email_subject : 'Upit za ponudu') }}"
+                   required style="background-color: white;">
         </div>
         <div class="col-12 mt-3">
             <label for="email_body" class="form-label fw-bold">Tekst email poruke</label>
-            <textarea id="email_body" name="email_body" class="form-control"></textarea>
+            <textarea id="email_body" name="email_body" class="form-control">{{ old('email_body', !empty($resendLista) ? ($resendLista->email_body ?? '') : '') }}</textarea>
             <div class="form-text">
                 Pozdrav i potpis se automatski dodaju iz tvog naloga, a ispod njih ide aktivan kompanijski šablon (logo, mesečni paragraf, donja slika).
             </div>
@@ -123,12 +131,24 @@
             <button type="button" class="btn btn-light btn-outline-dark btn-sm add-doc-btn mt-2">Dodaj fajl</button>
             <div class="form-text small text-muted mt-1">
                 Prilog max <strong>20 MB</strong> po fajlu (Gmail limit). Veće dokumente dodajte kao <strong>Drive link</strong> u tekst poruke, ne kao attachment.
+                @if(!empty($resendLista))
+                    <br>Pri ponovnom slanju izaberite priloge ispočetka (prethodni preveliki fajlovi nisu sačuvani u poruci).
+                @endif
             </div>
             <div id="newDocsWrapper" class="mt-2"></div>
         </div>
     </div>
 
     <div class="col-12 mt-3">
-        <button type="submit" class="btn btn-warning btn-outline-dark col-12">Pošalji upite</button>
+        <button type="submit" class="btn btn-warning btn-outline-dark col-12">
+            @if(!empty($resendLista))
+                Pošalji ponovo
+            @else
+                Pošalji upite
+            @endif
+        </button>
+        @if(!empty($resendLista))
+            <a href="{{ route('lista-upita-ponuda', $tender->id) }}" class="btn btn-outline-secondary col-12 mt-2">Nazad na listu</a>
+        @endif
     </div>
 </form>

@@ -41,6 +41,12 @@ class ListaPonuda extends Model
         'materijal',
         'radimaterijal',
         'rad',
+        'email_status',
+        'email_error',
+        'email_subject',
+        'email_body',
+        'emails_sent_count',
+        'email_sent_at',
     ];
 
     protected $casts = [
@@ -51,8 +57,36 @@ class ListaPonuda extends Model
         'revidovanje_comment_at' => 'datetime',
         'vrednost_radova' => 'decimal:2',
         'datum_ponude' => 'date',
+        'email_sent_at' => 'datetime',
         // ostaje string u starijim redovima; cast date lomi nevalidne vrednosti
     ];
+
+    public const EMAIL_STATUS_POSLATO = 'poslato';
+    public const EMAIL_STATUS_NIJE_POSLATO = 'nije_poslato';
+    public const EMAIL_STATUS_DELIMICNO = 'delimicno';
+    public const EMAIL_STATUS_BEZ_MAILA = 'bez_maila';
+
+    public function emailStatusLabel(): string
+    {
+        return match ($this->email_status) {
+            self::EMAIL_STATUS_POSLATO => 'Email poslat',
+            self::EMAIL_STATUS_NIJE_POSLATO => 'Email nije poslat',
+            self::EMAIL_STATUS_DELIMICNO => 'Email delimično poslat',
+            self::EMAIL_STATUS_BEZ_MAILA => 'Bez maila (ručno / uvoz)',
+            default => 'Nepoznato',
+        };
+    }
+
+    public function emailStatusBadgeClass(): string
+    {
+        return match ($this->email_status) {
+            self::EMAIL_STATUS_POSLATO => 'bg-success',
+            self::EMAIL_STATUS_NIJE_POSLATO => 'bg-danger',
+            self::EMAIL_STATUS_DELIMICNO => 'bg-warning text-dark',
+            self::EMAIL_STATUS_BEZ_MAILA => 'bg-secondary',
+            default => 'bg-light text-dark border',
+        };
+    }
 
     public function setVrednostRadovaAttribute($value)
     {

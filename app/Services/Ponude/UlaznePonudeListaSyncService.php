@@ -282,6 +282,7 @@ class UlaznePonudeListaSyncService
                 'rad' => true,
                 'materijal' => false,
                 'radimaterijal' => false,
+                'email_status' => ListaPonuda::EMAIL_STATUS_BEZ_MAILA,
             ];
             if ($plan?->id) {
                 $listaData['plan_ugovaranja_id'] = $plan->id;
@@ -332,6 +333,7 @@ class UlaznePonudeListaSyncService
                 'rad' => true,
                 'materijal' => false,
                 'radimaterijal' => false,
+                'email_status' => ListaPonuda::EMAIL_STATUS_BEZ_MAILA,
                 'created_at' => $createdAt,
                 'updated_at' => $createdAt,
             ]);

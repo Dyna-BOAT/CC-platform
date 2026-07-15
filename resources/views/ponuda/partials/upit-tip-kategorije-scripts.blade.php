@@ -45,6 +45,17 @@ window.initUpitMaterijalAutocomplete = function () {
     let selectedItems = [];
     let timer = null;
 
+    // Seed iz postojećih (npr. resend prefill)
+    hidden.querySelectorAll('input[name="materijali_nazivi[]"]').forEach((el, i) => {
+        const naziv = (el.value || '').trim();
+        if (!naziv) return;
+        const planEl = hidden.querySelectorAll('input[name="materijali_plan_nabavka_id[]"]')[i];
+        selectedItems.push({
+            naziv,
+            plan_nabavka_id: planEl?.value || null,
+        });
+    });
+
     function renderHidden() {
         hidden.innerHTML = '';
         selectedItems.forEach(item => {
@@ -52,12 +63,14 @@ window.initUpitMaterijalAutocomplete = function () {
             n.type = 'hidden';
             n.name = 'materijali_nazivi[]';
             n.value = item.naziv;
+            n.dataset.naziv = item.naziv;
             hidden.appendChild(n);
 
             const p = document.createElement('input');
             p.type = 'hidden';
             p.name = 'materijali_plan_nabavka_id[]';
             p.value = item.plan_nabavka_id || '';
+            p.dataset.naziv = item.naziv;
             hidden.appendChild(p);
         });
     }
@@ -74,6 +87,7 @@ window.initUpitMaterijalAutocomplete = function () {
 
         const tag = document.createElement('span');
         tag.className = 'badge bg-info text-dark d-inline-flex align-items-center gap-1';
+        tag.dataset.naziv = naziv;
         tag.innerHTML = naziv + ' <button type="button" class="btn-close btn-close-white btn-sm" aria-label="Ukloni"></button>';
         tag.querySelector('button').addEventListener('click', () => {
             selectedItems = selectedItems.filter(s => s.naziv !== naziv);
@@ -85,6 +99,19 @@ window.initUpitMaterijalAutocomplete = function () {
         input.value = '';
         results.innerHTML = '';
     }
+
+    // Sync uklanjanja prefill tagova sa selectedItems
+    selected.addEventListener('click', function (e) {
+        const btn = e.target.closest('.js-resend-materijal .btn-close');
+        if (!btn) return;
+        const tag = btn.closest('.js-resend-materijal');
+        const naziv = tag?.dataset?.naziv;
+        if (naziv) {
+            selectedItems = selectedItems.filter(s => s.naziv !== naziv);
+            renderHidden();
+            tag.remove();
+        }
+    });
 
     input.addEventListener('input', function () {
         const q = this.value.trim();

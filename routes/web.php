@@ -709,6 +709,9 @@ Route::post('lista-ponuda', [ListaPonudaController::class, 'store'])->name('list
 Route::match(['get', 'post'], 'lista-ponuda/{tender}', [PretragaPonudaController::class, 'pretrazi'])->name('pretraga.ponuda');
 
 Route::get('posalji-upit/{tender}', [ListaPonudaController::class, 'sendUpitPage'])->name('sendUpitPage');
+Route::get('posalji-upit/{tender}/resend/{listaPonuda}', [ListaPonudaController::class, 'resendUpitPage'])
+    ->middleware('auth')
+    ->name('upit.resend');
 Route::put('ponude/update/{ponuda}', [ListaPonudaController::class, 'update'])->name('ponude.update');
 
 Route::put('ponude/setFinal', [ListaPonudaController::class, 'setFinal'])->name('ponude.setFinal');

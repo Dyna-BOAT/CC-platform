@@ -3,19 +3,22 @@
     <div class="row g-2">
         <div class="col-md-4">
             <label class="d-flex align-items-center justify-content-center gap-2 border rounded p-2 h-100 upit-tip-option" style="background-color: #f0f0f0; cursor: pointer;">
-                <input type="checkbox" name="materijal" class="upit-tip-materijal form-check-input m-0" value="1" />
+                <input type="checkbox" name="materijal" class="upit-tip-materijal form-check-input m-0" value="1"
+                    @checked(!empty($resendLista) && $resendLista->materijal) />
                 <span>Materijal</span>
             </label>
         </div>
         <div class="col-md-4">
             <label class="d-flex align-items-center justify-content-center gap-2 border rounded p-2 h-100 upit-tip-option" style="background-color: #f0f0f0; cursor: pointer;">
-                <input type="checkbox" name="radimaterijal" class="upit-tip-radimaterijal form-check-input m-0" value="1" />
+                <input type="checkbox" name="radimaterijal" class="upit-tip-radimaterijal form-check-input m-0" value="1"
+                    @checked(!empty($resendLista) && $resendLista->radimaterijal) />
                 <span>Rad i materijal</span>
             </label>
         </div>
         <div class="col-md-4">
             <label class="d-flex align-items-center justify-content-center gap-2 border rounded p-2 h-100 upit-tip-option" style="background-color: #f0f0f0; cursor: pointer;">
-                <input type="checkbox" name="rad" class="upit-tip-rad form-check-input m-0" value="1" />
+                <input type="checkbox" name="rad" class="upit-tip-rad form-check-input m-0" value="1"
+                    @checked(!empty($resendLista) && ($resendLista->rad || (! $resendLista->materijal && ! $resendLista->radimaterijal))) />
                 <span>Samo rad</span>
             </label>
         </div>

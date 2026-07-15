@@ -21,6 +21,29 @@ window.initRadoviAutocomplete = function () {
     const selectedPozicijeContainer = $('#selectedPozicije');
     const pozicijaHiddenWrapper = $('#pozicijaHiddenWrapper');
 
+    // Prefill (resend): seed state iz postojećih tagova
+    const prefillGrupaInput = selectedGrupeContainer.find('input[name="grupa_radova_id"]').first();
+    if (prefillGrupaInput.length) {
+        selectedGrupa = {
+            id: prefillGrupaInput.val(),
+            naziv: selectedGrupeContainer.find('.btn').first().clone().children().remove().end().text().trim(),
+        };
+        vrstaInput.prop('disabled', false);
+    }
+    selectedVrsteContainer.find('input[name="vrste_radova_id[]"]').each(function () {
+        const id = $(this).val();
+        const naziv = $(this).closest('.btn').clone().children().remove().end().text().trim();
+        if (id) selectedVrste.push({ id, naziv });
+    });
+    if (selectedVrste.length) {
+        pozicijaInput.prop('disabled', false);
+    }
+    selectedPozicijeContainer.find('input[name="pozicije_radova_id[]"]').each(function () {
+        const id = $(this).val();
+        const naziv = $(this).closest('.btn').clone().children().remove().end().text().trim();
+        if (id) selectedPozicije.push({ id, naziv });
+    });
+
     // ===== Grupa radova =====
     grupaInput.on('input', function(){
         let query = $(this).val();

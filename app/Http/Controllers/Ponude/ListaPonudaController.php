@@ -36,16 +36,23 @@ class ListaPonudaController extends Controller
     }
 
 
-    public function show($tenderId)
+    public function show(Request $request, $tenderId)
     {
         $poslovniPartneri = PoslovniPartner::query()->visibleInLists()->get();
         $grupeRadova = GrupaRadova::all();
         // dd($poslovniPartneri);
         $ponude = ListaPonuda::where('tender_id', $tenderId)
             ->with(['project', 'poslovniPartner', 'user', 'planUgovaranja', 'documents.poslovniPartner'])
-            // ->with('project', 'poslovniPartner', 'user', 'planUgovaranja', 'evoluacije', 'dinamikaIzvodjenja')
-            ->orderBy('created_at', 'desc') // sortiranje od najnovijih
-            ->paginate(10);
+            ->when($request->filled('email_status'), function ($q) use ($request) {
+                if ($request->input('email_status') === 'nepoznato') {
+                    $q->whereNull('email_status');
+                } else {
+                    $q->where('email_status', $request->input('email_status'));
+                }
+            })
+            ->orderBy('created_at', 'desc')
+            ->paginate(10)
+            ->appends($request->except('page'));
         $tender = Tender::with('project')->find($tenderId);
         $project = $tender?->project;
         // $korisnici koji su slali upite za ovaj tender (za filter "Poslao")
@@ -66,7 +73,14 @@ class ListaPonudaController extends Controller
             \Log::warning('Ulazne ponude preview failed', ['tender_id' => $tenderId, 'error' => $e->getMessage()]);
         }
 
-        return view('ponuda.lista', compact('ponude', 'tender', 'project', 'poslovniPartneri', 'grupeRadova', 'posiljaoci', 'importPreview'));
+        $failedEmailCount = ListaPonuda::where('tender_id', $tenderId)
+            ->whereIn('email_status', [
+                ListaPonuda::EMAIL_STATUS_NIJE_POSLATO,
+                ListaPonuda::EMAIL_STATUS_DELIMICNO,
+            ])
+            ->count();
+
+        return view('ponuda.lista', compact('ponude', 'tender', 'project', 'poslovniPartneri', 'grupeRadova', 'posiljaoci', 'importPreview', 'failedEmailCount'));
     }
 
     /**
@@ -175,6 +189,7 @@ class ListaPonudaController extends Controller
         }
 
         $data['user_id'] = $data['user_id'] ?? Auth::id();
+        $data['email_status'] = $data['email_status'] ?? ListaPonuda::EMAIL_STATUS_BEZ_MAILA;
 
         $ponuda = ListaPonuda::create($data);
 
@@ -476,6 +491,87 @@ class ListaPonudaController extends Controller
     }
 
     /**
+     * Ponovno slanje upita koji nije uspeo (isti zapis na listi, moguća korekcija).
+     */
+    public function resendUpitPage(Request $request, $tenderId, ListaPonuda $listaPonuda)
+    {
+        abort_unless((int) $listaPonuda->tender_id === (int) $tenderId, 404);
+
+        $user = $request->user();
+        abort_unless($this->canResendLista($user, $listaPonuda), 403, 'Nemate dozvolu za ponovno slanje ovog upita.');
+
+        $status = (string) ($listaPonuda->email_status ?? '');
+        if ($status === ListaPonuda::EMAIL_STATUS_POSLATO) {
+            return redirect()
+                ->route('lista-upita-ponuda', $tenderId)
+                ->with('warning', 'Ovaj upit je već označen kao uspešno poslat. Pošaljite novi upit ako treba.');
+        }
+
+        $listaPonuda->load([
+            'poslovniPartner.kontakti',
+            'grupeRadova',
+            'vrstaRadova',
+            'pozicijaRadova',
+            'materijali',
+            'grupaRadova',
+            'project',
+        ]);
+
+        $project = $listaPonuda->project
+            ?? Project::where('tender_id', $tenderId)->first();
+
+        return view('ponuda.sendUpit', array_merge(
+            $this->sendUpitViewData((int) $tenderId, $project),
+            [
+                'project' => $project,
+                'resendLista' => $listaPonuda,
+                'resendPartnerPrefill' => $this->partnerPrefillForResend($listaPonuda),
+            ]
+        ));
+    }
+
+    private function canResendLista(?User $user, ListaPonuda $lista): bool
+    {
+        if (! $user) {
+            return false;
+        }
+        if ($user->hasAnyRole(['admin', 'superadmin'])) {
+            return true;
+        }
+
+        return (int) ($lista->user_id ?? 0) === (int) $user->id;
+    }
+
+    /**
+     * @return array{id:int,naziv:string,pib:?string,drzava:?string,emails:list<string>}|null
+     */
+    private function partnerPrefillForResend(ListaPonuda $lista): ?array
+    {
+        $partner = $lista->poslovniPartner;
+        if (! $partner) {
+            return null;
+        }
+
+        $emails = [];
+        if (! empty($partner->email)) {
+            $emails[] = (string) $partner->email;
+        }
+        foreach ($partner->kontakti ?? [] as $kontakt) {
+            if (! empty($kontakt->email)) {
+                $emails[] = (string) $kontakt->email;
+            }
+        }
+
+        return [
+            'id' => (int) $partner->id,
+            'naziv' => (string) ($partner->naziv ?? $lista->naziv_ponudjaca ?? 'Partner'),
+            'pib' => $partner->pib ?? null,
+            'drzava' => $partner->drzava ?? null,
+            'emails' => array_values(array_unique(array_filter($emails))),
+        ];
+    }
+
+    /**
      * Globalna forma za slanje upita — izbor aktivnog projekta iz padajuće liste.
      * Dostupno direktorima i adminima (kontrolni panel → Slanje upita za ponudu).
      */
@@ -667,6 +763,12 @@ class ListaPonudaController extends Controller
 
         $nazivi = (array) $request->input('materijali_nazivi', []);
         $planIds = (array) $request->input('materijali_plan_nabavka_id', []);
+        $hasAnyNaziv = collect($nazivi)->contains(fn ($n) => trim((string) $n) !== '');
+
+        // Resend bez izmene materijala — zadrži postojeće zapise
+        if ((int) $request->input('lista_ponuda_id', 0) > 0 && ! $hasAnyNaziv) {
+            return;
+        }
 
         $lista->materijali()->delete();
 
@@ -897,23 +999,65 @@ class ListaPonudaController extends Controller
 
         $isMaterijalTip = $request->has('materijal') || $request->has('radimaterijal');
 
-        try {
-            $lista = ListaPonuda::create([
-                'tender_id' => $tenderId,
-                'project_id' => $request->input('project_id') ?: null,
-                'poslovni_partner_id' => $partner->id ?? null,
-                'naziv_ponudjaca' => $partner->naziv ?? null,
-                'user_id' => $request->user_id,
+        $resendListaId = (int) $request->input('lista_ponuda_id', 0);
+        $lista = null;
+        $isResend = false;
+
+        if ($resendListaId > 0) {
+            $lista = ListaPonuda::where('id', $resendListaId)
+                ->where('tender_id', $tenderId)
+                ->first();
+            if (! $lista) {
+                return back()->with('error', 'Upit za ponovno slanje nije pronađen.')->withInput();
+            }
+            if (! $this->canResendLista(Auth::user(), $lista)) {
+                abort(403, 'Nemate dozvolu za ponovno slanje ovog upita.');
+            }
+            if ((string) $lista->email_status === ListaPonuda::EMAIL_STATUS_POSLATO) {
+                return redirect()
+                    ->route('lista-upita-ponuda', $tenderId)
+                    ->with('warning', 'Ovaj upit je već označen kao poslat.');
+            }
+            $isResend = true;
+
+            // Ažuriraj osnovne podatke ako su promenjeni na formi
+            $lista->fill([
+                'project_id' => $request->input('project_id') ?: $lista->project_id,
+                'poslovni_partner_id' => $partner->id ?? $lista->poslovni_partner_id,
+                'naziv_ponudjaca' => $partner->naziv ?? $lista->naziv_ponudjaca,
                 'grupa_radova' => ($isMaterijalTip && empty($grupaId) && ! empty($materijalNazivi))
                     ? $materijalNazivi[0]
-                    : (isset($grupaIds[0]) ? GrupaRadova::find($grupaIds[0])?->naziv : null),
-                'grupa_radova_id' => $grupaIds[0] ?? null,
+                    : (isset($grupaIds[0]) ? GrupaRadova::find($grupaIds[0])?->naziv : $lista->grupa_radova),
+                'grupa_radova_id' => $grupaIds[0] ?? $lista->grupa_radova_id,
                 'materijal' => $request->has('materijal'),
                 'radimaterijal' => $request->has('radimaterijal'),
                 'rad' => $request->has('rad'),
+                'email_status' => ListaPonuda::EMAIL_STATUS_NIJE_POSLATO,
+                'email_error' => null,
+                'emails_sent_count' => 0,
             ]);
-        } catch (\Exception $e) {
-            return back()->with('error', 'Greška pri kreiranju ponude: ' . $e->getMessage());
+            $lista->save();
+        } else {
+            try {
+                $lista = ListaPonuda::create([
+                    'tender_id' => $tenderId,
+                    'project_id' => $request->input('project_id') ?: null,
+                    'poslovni_partner_id' => $partner->id ?? null,
+                    'naziv_ponudjaca' => $partner->naziv ?? null,
+                    'user_id' => $request->user_id,
+                    'grupa_radova' => ($isMaterijalTip && empty($grupaId) && ! empty($materijalNazivi))
+                        ? $materijalNazivi[0]
+                        : (isset($grupaIds[0]) ? GrupaRadova::find($grupaIds[0])?->naziv : null),
+                    'grupa_radova_id' => $grupaIds[0] ?? null,
+                    'materijal' => $request->has('materijal'),
+                    'radimaterijal' => $request->has('radimaterijal'),
+                    'rad' => $request->has('rad'),
+                    'email_status' => ListaPonuda::EMAIL_STATUS_NIJE_POSLATO,
+                    'emails_sent_count' => 0,
+                ]);
+            } catch (\Exception $e) {
+                return back()->with('error', 'Greška pri kreiranju ponude: ' . $e->getMessage());
+            }
         }
 
         $this->syncListaMaterijali($lista, $request);
@@ -925,7 +1069,9 @@ class ListaPonudaController extends Controller
         if (!empty($pozicijaIds)) {
             $lista->pozicijaRadova()->sync($pozicijaIds);
         }
-        // Ako postoji podpozicija relacija u ListaPonuda, dodati ovde sync
+        if (!empty($grupaIds)) {
+            $lista->grupeRadova()->sync($grupaIds);
+        }
 
         // Čuvanje fajlova upita na tender Drive u folderu sa nazivom projekta
         $tender = Tender::findOrFail($tenderId);
@@ -970,7 +1116,15 @@ class ListaPonudaController extends Controller
 
         // Email body dolazi kao HTML iz CKEditora (sadrzi <a>, <br>, ...).
         $docs = TenderDocument::whereIn('id', $request->existing_docs ?? [])->get();
-        $emailBody = (string) $request->email_body;
+        $emailSubject = (string) $request->input('email_subject', 'Upit za tender ' . ($tender->name ?? $tenderId));
+        $emailBodyOriginal = (string) $request->email_body;
+        $emailBody = $emailBodyOriginal;
+
+        // Sačuvaj predmet i tekst (npr. za ponovno slanje ako mail nije uspeo)
+        $lista->forceFill([
+            'email_subject' => $emailSubject !== '' ? $emailSubject : null,
+            'email_body' => $emailBodyOriginal !== '' ? $emailBodyOriginal : null,
+        ])->save();
 
         if ($docs->isNotEmpty()) {
             $emailBody .= "<br><strong>Tenderska dokumentacija:</strong><br>";
@@ -1026,17 +1180,28 @@ class ListaPonudaController extends Controller
         // Pre-check: ensure current user has connected Gmail (google_refresh_token)
         $currentUser = Auth::user();
         if (!$currentUser || empty($currentUser->google_refresh_token)) {
-            return back()->with('error', 'Korisnik nema povezan Gmail nalog. Molimo povežite Gmail nalog u profilu.');
+            $lista->update([
+                'email_status' => ListaPonuda::EMAIL_STATUS_NIJE_POSLATO,
+                'email_error' => 'Korisnik nema povezan Gmail nalog.',
+                'emails_sent_count' => 0,
+            ]);
+
+            return back()->with('error', 'Korisnik nema povezan Gmail nalog. Molimo povežite Gmail nalog u profilu. Upit je sačuvan na listi sa statusom „Email nije poslat”.');
         }
 
         $mailService = new MailService();
-        $emailSubject = $request->input('email_subject', 'Upit za tender ' . Tender::find($tenderId)->name);
 
         $upitAttachments = MailService::normalizeAttachments($request->file('dokumenti_upit', []));
         try {
             MailService::assertAttachmentsWithinLimits($upitAttachments);
         } catch (\InvalidArgumentException $e) {
-            return back()->withInput()->with('error', $e->getMessage());
+            $lista->update([
+                'email_status' => ListaPonuda::EMAIL_STATUS_NIJE_POSLATO,
+                'email_error' => $e->getMessage(),
+                'emails_sent_count' => 0,
+            ]);
+
+            return back()->withInput()->with('error', $e->getMessage() . ' Upit je sačuvan na listi sa statusom „Email nije poslat”.');
         }
         
         $sentCount = 0; // broj partnera kojima je uspešno poslat email
@@ -1078,11 +1243,38 @@ class ListaPonudaController extends Controller
         }
 
         if ($sentCount > 0 && count($errors) === 0) {
-            return back()->with('success', "Uspešno poslato {$sentCount} email(ova).");
+            $lista->update([
+                'email_status' => ListaPonuda::EMAIL_STATUS_POSLATO,
+                'email_error' => null,
+                'emails_sent_count' => $sentCount,
+                'email_sent_at' => now(),
+            ]);
+
+            $msg = $isResend
+                ? "Ponovno slanje uspešno: {$sentCount} email(ova)."
+                : "Uspešno poslato {$sentCount} email(ova).";
+
+            return redirect()
+                ->route('lista-upita-ponuda', $tenderId)
+                ->with('success', $msg);
         } elseif ($sentCount > 0) {
+            $lista->update([
+                'email_status' => ListaPonuda::EMAIL_STATUS_DELIMICNO,
+                'email_error' => implode(' | ', $errors),
+                'emails_sent_count' => $sentCount,
+                'email_sent_at' => now(),
+            ]);
+
             return back()->with('warning', "Poslato {$sentCount} email(ova). Greške: " . implode(' | ', $errors));
         } else {
             $detail = $errors !== [] ? implode(' | ', $errors) : 'Nema validnih primalaca ili je došlo do nepoznate greške.';
+            $lista->update([
+                'email_status' => ListaPonuda::EMAIL_STATUS_NIJE_POSLATO,
+                'email_error' => $detail,
+                'emails_sent_count' => 0,
+                'email_sent_at' => null,
+            ]);
+
             return back()->with('error', 'Nijedan email nije poslat. ' . $detail);
         }
     }

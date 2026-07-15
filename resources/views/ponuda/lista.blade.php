@@ -57,6 +57,20 @@
         </div>
     @endif
 </div>
+@if(!empty($failedEmailCount) && $failedEmailCount > 0)
+<div class="container">
+    <div class="alert alert-warning py-2 small mb-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span>
+            <strong>{{ $failedEmailCount }}</strong> upit(a) bez uspešno poslatog emaila
+            (status: nije poslat / delimično).
+        </span>
+        <a href="{{ route('pretraga.ponuda', ['tender' => $tender->id, 'email_status' => 'nije_poslato']) }}"
+           class="btn btn-sm btn-outline-dark">
+            Prikaži „Email nije poslat”
+        </a>
+    </div>
+</div>
+@endif
 @if(!empty($importPreview) && (($importPreview['drive_files'] ?? 0) + ($importPreview['plan_files'] ?? 0)) > 0)
 <div class="container">
     <div class="alert alert-info py-2 small mb-2">
@@ -92,6 +106,14 @@
             <option value="prihvacen" {{ request('status') == 'prihvacen' ? 'selected' : '' }}>Prihvaćen</option>
             <option value="odbijen" {{ request('status') == 'odbijen' ? 'selected' : '' }}>Odbijen</option>
         </select>
+        <select name="email_status" class="form-control form-control-sm" title="Status slanja emaila">
+            <option value="">Svi email statusi</option>
+            <option value="nije_poslato" {{ request('email_status') === 'nije_poslato' ? 'selected' : '' }}>Email nije poslat</option>
+            <option value="delimicno" {{ request('email_status') === 'delimicno' ? 'selected' : '' }}>Delimično poslat</option>
+            <option value="poslato" {{ request('email_status') === 'poslato' ? 'selected' : '' }}>Email poslat</option>
+            <option value="bez_maila" {{ request('email_status') === 'bez_maila' ? 'selected' : '' }}>Bez maila</option>
+            <option value="nepoznato" {{ request('email_status') === 'nepoznato' ? 'selected' : '' }}>Nepoznato (stari)</option>
+        </select>
         <select name="filter_type" class="form-control form-control-sm">
             <option value="">Sve vrste</option>
             <option value="materijal" {{ request('filter_type') == 'materijal' ? 'selected' : '' }}>Materijal</option>
@@ -122,6 +144,7 @@
                 <th>Datum slanja</th>
                 <th>Poslao upit</th>
                 <th>Status</th>
+                <th>Email</th>
                 <th>Tip angažovanja</th>
                 <th>Kategorija radova</th>
                 <th>Vidi ponudu</th>
@@ -154,6 +177,33 @@
                     <span class="badge bg-success">Prihvaćen</span>
                     @else
                     <span class="badge bg-secondary">N/A</span>
+                    @endif
+                </td>
+                <td style="min-width:140px;">
+                    <span class="badge {{ $ponuda->emailStatusBadgeClass() }}">{{ $ponuda->emailStatusLabel() }}</span>
+                    @if($ponuda->emails_sent_count)
+                        <div class="small text-muted mt-1">Poslato: {{ $ponuda->emails_sent_count }}</div>
+                    @endif
+                    @if($ponuda->email_status === 'nije_poslato' || $ponuda->email_status === 'delimicno')
+                        @if($ponuda->email_error)
+                            <div class="small text-danger mt-1" title="{{ $ponuda->email_error }}">
+                                {{ \Illuminate\Support\Str::limit($ponuda->email_error, 80) }}
+                            </div>
+                        @endif
+                    @endif
+                    @if(filled($ponuda->email_body) || filled($ponuda->email_subject))
+                        <div class="mt-1">
+                            <button type="button"
+                                class="btn btn-outline-secondary btn-sm js-email-text-btn"
+                                data-bs-toggle="modal"
+                                data-bs-target="#emailTextModal"
+                                data-partner="{{ $ponuda->poslovniPartner?->naziv ?? $ponuda->naziv_ponudjaca ?? '—' }}"
+                                data-subject="{{ $ponuda->email_subject ?? '—' }}"
+                                data-body-id="emailBodyStore{{ $ponuda->id }}">
+                                Vidi tekst
+                            </button>
+                        </div>
+                        <template id="emailBodyStore{{ $ponuda->id }}">{!! $ponuda->email_body !!}</template>
                     @endif
                 </td>
                 <td>
@@ -238,12 +288,20 @@
                        data-vrednost="{{ $ponuda->vrednost_radova }}">Dodaj ponudu</a>
                     <a href="#" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#editPonudaModal{{ $ponuda->id }}">Izmeni</a>
                     @php
-                        $canDeletePonuda = auth()->check() && (
+                        $canManagePonuda = auth()->check() && (
                             auth()->user()->hasAnyRole(['admin', 'superadmin'])
                             || (int) (auth()->id()) === (int) ($ponuda->user_id ?? 0)
                         );
+                        $canResendPonuda = $canManagePonuda && in_array($ponuda->email_status, ['nije_poslato', 'delimicno'], true);
                     @endphp
-                    @if($canDeletePonuda)
+                    @if($canResendPonuda)
+                        <a href="{{ route('upit.resend', [$tender, $ponuda]) }}"
+                           class="btn btn-warning btn-sm"
+                           title="{{ $ponuda->email_error ? 'Ispravite grešku i pošaljite ponovo' : 'Pošalji email ponovo' }}">
+                            Pošalji ponovo
+                        </a>
+                    @endif
+                    @if($canManagePonuda)
                         <form action="{{ route('ponude.delete', $ponuda) }}" method="POST" class="d-inline"
                               onsubmit="return confirm('Obrisati ovaj upit / ponudu sa liste?');">
                             @csrf
@@ -363,6 +421,36 @@
 @if($ponude->count())
     @include('ponuda.modals.pregledPonuda')
 @endif
+
+{{-- Modal: sačuvani tekst emaila (kompaktan prikaz na listi) --}}
+<div class="modal fade" id="emailTextModal" tabindex="-1" aria-labelledby="emailTextModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="emailTextModalLabel">Tekst emaila</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zatvori"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-2">
+                    <div class="small text-muted">Partner</div>
+                    <div id="emailTextPartner" class="fw-semibold">—</div>
+                </div>
+                <div class="mb-3">
+                    <div class="small text-muted">Predmet</div>
+                    <div id="emailTextSubject" class="fw-semibold">—</div>
+                </div>
+                <div class="small text-muted mb-1">Tekst</div>
+                <div id="emailTextBody" class="border rounded p-3 bg-light" style="min-height: 80px; max-height: 55vh; overflow:auto; font-family: 'Segoe UI', Tahoma, Arial, sans-serif; font-size: 14px; line-height: 1.5;">
+                    <span class="text-muted">Nema sačuvanog teksta.</span>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Zatvori</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- Modal za izbor finalne ponude -->
 
 <script>
@@ -422,6 +510,36 @@
             if (filesInput) filesInput.value = '';
             const preview = uploadModal.querySelector('.selected-files-preview');
             if (preview) preview.textContent = '';
+        });
+    });
+
+    document.addEventListener('DOMContentLoaded', function() {
+        const emailModal = document.getElementById('emailTextModal');
+        if (!emailModal) return;
+
+        emailModal.addEventListener('show.bs.modal', function (event) {
+            const button = event.relatedTarget;
+            if (!button) return;
+
+            const partner = button.getAttribute('data-partner') || '—';
+            const subject = button.getAttribute('data-subject') || '—';
+            const bodyId = button.getAttribute('data-body-id');
+            const store = bodyId ? document.getElementById(bodyId) : null;
+            const bodyHtml = store ? store.innerHTML.trim() : '';
+
+            const partnerEl = document.getElementById('emailTextPartner');
+            const subjectEl = document.getElementById('emailTextSubject');
+            const bodyEl = document.getElementById('emailTextBody');
+            const titleEl = document.getElementById('emailTextModalLabel');
+
+            if (partnerEl) partnerEl.textContent = partner;
+            if (subjectEl) subjectEl.textContent = subject;
+            if (titleEl) titleEl.textContent = 'Tekst emaila — ' + partner;
+            if (bodyEl) {
+                bodyEl.innerHTML = bodyHtml
+                    ? bodyHtml
+                    : '<span class="text-muted">Nema sačuvanog teksta.</span>';
+            }
         });
     });
 

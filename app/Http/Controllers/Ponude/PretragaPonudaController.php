@@ -49,6 +49,13 @@ class PretragaPonudaController extends Controller
             \Log::warning('Ulazne ponude preview failed', ['tender_id' => $tenderID, 'error' => $e->getMessage()]);
         }
 
-        return view('ponuda.lista', compact('tender', 'ponude', 'poslovniPartneri', 'grupeRadova', 'posiljaoci', 'importPreview'));
+        $failedEmailCount = ListaPonuda::where('tender_id', $tenderID)
+            ->whereIn('email_status', [
+                ListaPonuda::EMAIL_STATUS_NIJE_POSLATO,
+                ListaPonuda::EMAIL_STATUS_DELIMICNO,
+            ])
+            ->count();
+
+        return view('ponuda.lista', compact('tender', 'ponude', 'poslovniPartneri', 'grupeRadova', 'posiljaoci', 'importPreview', 'failedEmailCount'));
     }
 }

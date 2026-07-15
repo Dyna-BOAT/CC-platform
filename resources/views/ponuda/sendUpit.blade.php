@@ -8,7 +8,9 @@
 
 <div class="p-5 container upit-mail-container" style="padding-top:5px !important;">
     <h3 @if(!empty($globalUpit)) id="globalUpitTitle" @endif>
-        @if(!empty($globalUpit))
+        @if(!empty($resendLista))
+            Ponovno slanje upita - tender: {{ $tender->name }}
+        @elseif(!empty($globalUpit))
             Upit za ponudu
             @if(!empty($tender))
                 — {{ $tender->name }}
@@ -19,6 +21,19 @@
             Upit za ponudu - tender: {{ $tender->name }}
         @endif
     </h3>
+
+    @if(!empty($resendLista))
+        <div class="alert alert-warning">
+            <div class="fw-semibold mb-1">Ponovno slanje (isti upis na listi #{{ $resendLista->id }})</div>
+            @if($resendLista->email_error)
+                <div class="small mb-2"><strong>Prethodna greška:</strong> {{ $resendLista->email_error }}</div>
+            @endif
+            <div class="small mb-0">
+                Ispravite uzrok (npr. uklonite prevelik prilog, dodajte Drive link, proverite Gmail nalog / email adrese) pa kliknite <strong>Pošalji ponovo</strong>.
+                Predmet i tekst maila su sačuvani i unapred popunjeni. Neće se kreirati novi red na listi — ažurira se postojeći status.
+            </div>
+        </div>
+    @endif
 
     @if(!empty($globalUpit))
         <div class="card mb-4 border-primary shadow-sm">
@@ -129,6 +144,7 @@
         'documentsByFolder' => $documentsByFolder,
         'tenderDocAccessRecipients' => $tenderDocAccessRecipients ?? [],
         'formId' => null,
+        'resendLista' => $resendLista ?? null,
     ])
     @endif
 </div>
@@ -144,6 +160,11 @@
 @endif
 
 <script>
+window.resendPartnerPrefill = @json($resendPartnerPrefill ?? null);
+window.resendEmailBodyPrefill = @json(
+    old('email_body', !empty($resendLista) ? ($resendLista->email_body ?? '') : '')
+);
+
 window.initSendUpitForm = function () {
     const emailBody = document.querySelector('#email_body');
     if (!emailBody) return;
@@ -162,9 +183,13 @@ window.initSendUpitForm = function () {
                 'undo', 'redo'
             ],
             removePlugins: ['Table', 'TableToolbar'], // uklanja tabele
+            initialData: window.resendEmailBodyPrefill || emailBody.value || '',
         })
         .then(editor => {
             window.emailEditor = editor;
+            if (window.resendEmailBodyPrefill && !editor.getData()) {
+                editor.setData(window.resendEmailBodyPrefill);
+            }
             try {
                 const root = editor.editing.view.document.getRoot();
                 editor.editing.view.change(writer => {
@@ -458,6 +483,12 @@ window.initSendUpitForm = function () {
                 e.target.closest('.input-group').remove();
             }
         });
+    }
+
+    // Prefill partnera pri ponovnom slanju
+    const resendPartner = window.resendPartnerPrefill;
+    if (resendPartner && resendPartner.id) {
+        addPartnerTag(resendPartner);
     }
 };
 
