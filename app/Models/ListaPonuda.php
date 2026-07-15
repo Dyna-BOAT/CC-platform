@@ -45,6 +45,7 @@ class ListaPonuda extends Model
         'email_error',
         'email_subject',
         'email_body',
+        'email_recipients',
         'emails_sent_count',
         'email_sent_at',
     ];
@@ -58,6 +59,7 @@ class ListaPonuda extends Model
         'vrednost_radova' => 'decimal:2',
         'datum_ponude' => 'date',
         'email_sent_at' => 'datetime',
+        'email_recipients' => 'array',
         // ostaje string u starijim redovima; cast date lomi nevalidne vrednosti
     ];
 

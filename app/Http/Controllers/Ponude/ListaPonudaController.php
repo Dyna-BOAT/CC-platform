@@ -606,7 +606,7 @@ class ListaPonudaController extends Controller
             [
                 'project' => $project,
                 'resendLista' => $listaPonuda,
-                'resendPartnerPrefill' => $this->partnerPrefillForResend($listaPonuda),
+                'resendPartnersPrefill' => $this->partnersPrefillForResend($listaPonuda),
             ]
         ));
     }
@@ -624,15 +624,77 @@ class ListaPonudaController extends Controller
     }
 
     /**
-     * @return array{id:int,naziv:string,pib:?string,drzava:?string,emails:list<string>}|null
+     * Sačuvani primaoci za resend (nema prikaza u tabeli).
+     *
+     * @return list<array{id:int,naziv:string,pib:?string,drzava:?string,emails:list<string>,selected_emails:list<string>,primary:?string}>
      */
-    private function partnerPrefillForResend(ListaPonuda $lista): ?array
+    private function partnersPrefillForResend(ListaPonuda $lista): array
     {
-        $partner = $lista->poslovniPartner;
-        if (! $partner) {
-            return null;
+        $saved = is_array($lista->email_recipients) ? $lista->email_recipients : [];
+        if ($saved !== []) {
+            $out = [];
+            foreach ($saved as $row) {
+                $partnerId = (int) ($row['id'] ?? 0);
+                if ($partnerId <= 0) {
+                    continue;
+                }
+                $partner = PoslovniPartner::with('kontakti')->find($partnerId);
+                $selected = array_values(array_unique(array_filter(array_map(
+                    'strval',
+                    (array) ($row['selected_emails'] ?? $row['emails'] ?? [])
+                ))));
+                $all = $this->emailsForPartner($partner);
+                foreach ($selected as $email) {
+                    if (! in_array($email, $all, true)) {
+                        $all[] = $email;
+                    }
+                }
+                $primary = (string) ($row['primary'] ?? ($selected[0] ?? ($all[0] ?? '')));
+                if ($primary !== '' && ! in_array($primary, $selected, true) && $selected !== []) {
+                    $primary = $selected[0];
+                }
+
+                $out[] = [
+                    'id' => $partnerId,
+                    'naziv' => (string) ($partner?->naziv ?? $row['naziv'] ?? $lista->naziv_ponudjaca ?? 'Partner'),
+                    'pib' => $partner?->pib ?? ($row['pib'] ?? null),
+                    'drzava' => $partner?->drzava ?? ($row['drzava'] ?? null),
+                    'emails' => array_values(array_unique(array_filter($all))),
+                    'selected_emails' => $selected,
+                    'primary' => $primary !== '' ? $primary : null,
+                ];
+            }
+            if ($out !== []) {
+                return $out;
+            }
         }
 
+        // Fallback: jedan partner sa listom (stari upiti bez email_recipients)
+        $partner = $lista->poslovniPartner;
+        if (! $partner) {
+            return [];
+        }
+        $emails = $this->emailsForPartner($partner);
+
+        return [[
+            'id' => (int) $partner->id,
+            'naziv' => (string) ($partner->naziv ?? $lista->naziv_ponudjaca ?? 'Partner'),
+            'pib' => $partner->pib ?? null,
+            'drzava' => $partner->drzava ?? null,
+            'emails' => $emails,
+            'selected_emails' => $emails,
+            'primary' => $emails[0] ?? null,
+        ]];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function emailsForPartner(?PoslovniPartner $partner): array
+    {
+        if (! $partner) {
+            return [];
+        }
         $emails = [];
         if (! empty($partner->email)) {
             $emails[] = (string) $partner->email;
@@ -643,13 +705,50 @@ class ListaPonudaController extends Controller
             }
         }
 
-        return [
-            'id' => (int) $partner->id,
-            'naziv' => (string) ($partner->naziv ?? $lista->naziv_ponudjaca ?? 'Partner'),
-            'pib' => $partner->pib ?? null,
-            'drzava' => $partner->drzava ?? null,
-            'emails' => array_values(array_unique(array_filter($emails))),
-        ];
+        return array_values(array_unique(array_filter($emails)));
+    }
+
+    /**
+     * Snapshot primalaca sa forme (za resend).
+     *
+     * @param  list<int|string>  $partnerIds
+     * @param  array<int|string, mixed>  $partnerEmailsData
+     * @param  array<int|string, mixed>  $primaryEmailsData
+     * @return list<array{id:int,naziv:string,pib:?string,drzava:?string,emails:list<string>,selected_emails:list<string>,primary:?string}>
+     */
+    private function buildEmailRecipientsSnapshot(array $partnerIds, array $partnerEmailsData, array $primaryEmailsData): array
+    {
+        $out = [];
+        foreach ($partnerIds as $partnerId) {
+            $partnerId = (int) $partnerId;
+            if ($partnerId <= 0) {
+                continue;
+            }
+            $partner = PoslovniPartner::query()->find($partnerId);
+            $selected = array_values(array_unique(array_filter(array_map(
+                'strval',
+                (array) ($partnerEmailsData[$partnerId] ?? [])
+            ))));
+            if ($selected === []) {
+                continue;
+            }
+            $primary = (string) ($primaryEmailsData[$partnerId] ?? '');
+            if ($primary === '' || ! in_array($primary, $selected, true)) {
+                $primary = $selected[0];
+            }
+
+            $out[] = [
+                'id' => $partnerId,
+                'naziv' => (string) ($partner?->naziv ?? 'Partner'),
+                'pib' => $partner?->pib ?? null,
+                'drzava' => $partner?->drzava ?? null,
+                'emails' => $selected,
+                'selected_emails' => $selected,
+                'primary' => $primary,
+            ];
+        }
+
+        return $out;
     }
 
     /**
@@ -1201,10 +1300,11 @@ class ListaPonudaController extends Controller
         $emailBodyOriginal = (string) $request->email_body;
         $emailBody = $emailBodyOriginal;
 
-        // Sačuvaj predmet i tekst (npr. za ponovno slanje ako mail nije uspeo)
+        // Sačuvaj predmet, tekst i primaoce (za ponovno slanje ako mail nije uspeo)
         $lista->forceFill([
             'email_subject' => $emailSubject !== '' ? $emailSubject : null,
             'email_body' => $emailBodyOriginal !== '' ? $emailBodyOriginal : null,
+            'email_recipients' => $this->buildEmailRecipientsSnapshot($partnerIds, $partnerEmailsData, $primaryEmailsData) ?: null,
         ])->save();
 
         if ($docs->isNotEmpty()) {

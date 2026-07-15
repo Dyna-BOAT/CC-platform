@@ -160,7 +160,7 @@
 @endif
 
 <script>
-window.resendPartnerPrefill = @json($resendPartnerPrefill ?? null);
+window.resendPartnersPrefill = @json($resendPartnersPrefill ?? []);
 window.resendEmailBodyPrefill = @json(
     old('email_body', !empty($resendLista) ? ($resendLista->email_body ?? '') : '')
 );
@@ -320,12 +320,17 @@ window.initSendUpitForm = function () {
                 const left = document.createElement('div');
                 left.className = 'form-check m-0';
 
+                const selectedEmails = Array.isArray(partner.selected_emails) && partner.selected_emails.length
+                    ? partner.selected_emails
+                    : partner.emails;
+                const primaryEmail = partner.primary || selectedEmails[0] || partner.emails[0];
+
                 const checkbox = document.createElement('input');
                 checkbox.type = 'checkbox';
                 checkbox.className = 'form-check-input';
                 checkbox.id = `email-${partner.id}-${email}`;
                 checkbox.value = email;
-                checkbox.checked = true;
+                checkbox.checked = selectedEmails.includes(email);
                 
                 // Add event listener to update hidden inputs when checkbox changes
                 checkbox.addEventListener('change', () => {
@@ -356,7 +361,7 @@ window.initSendUpitForm = function () {
                 primaryRadio.className = 'form-check-input';
                 primaryRadio.name = `primary-${partner.id}`;
                 primaryRadio.value = email;
-                if (email === partner.emails[0]) {
+                if (email === primaryEmail) {
                     primaryRadio.checked = true;
                 }
                 primaryRadio.addEventListener('change', () => {
@@ -485,11 +490,11 @@ window.initSendUpitForm = function () {
         });
     }
 
-    // Prefill partnera pri ponovnom slanju
-    const resendPartner = window.resendPartnerPrefill;
-    if (resendPartner && resendPartner.id) {
-        addPartnerTag(resendPartner);
-    }
+    // Prefill partnera / primalaca pri ponovnom slanju
+    const resendPartners = Array.isArray(window.resendPartnersPrefill) ? window.resendPartnersPrefill : [];
+    resendPartners.forEach(function (partner) {
+        if (partner && partner.id) addPartnerTag(partner);
+    });
 };
 
 window.initUpitFormPage = function () {
