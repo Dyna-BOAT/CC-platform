@@ -857,9 +857,10 @@ class TenderController extends Controller
             }
         }
 
-        // Dohvati sadržaj (sa graceful fallback na koren ako putanja nije validna)
+        // Dohvati sadržaj — Flysystem, sa fallback na Drive API (navodnici u imenu foldera)
+        $listingWarning = null;
         try {
-            $contents = collect($storage->listContents($currentPath, false));
+            $contents = collect($storage->listContentsReliable($currentPath, false));
         } catch (\Throwable $e) {
             \Log::warning('Tender folder listing failed', [
                 'tender_id' => $tender->id,
@@ -867,8 +868,14 @@ class TenderController extends Controller
                 'error' => $e->getMessage(),
             ]);
             $rootPath = 'Tenderi/' . $tender->name;
-            if ($currentPath === $rootPath || $currentPath === $tender->name) {
-                $contents = collect();
+            if ($currentPath === $rootPath || $currentPath === $tender->name || str_starts_with($currentPath, 'Tenderi/')) {
+                try {
+                    $contents = collect($storage->listContentsViaDriveApi($currentPath));
+                    $listingWarning = 'Folder je učitan alternativnim načinom (Google Drive API) zbog specijalnih karaktera u nazivu.';
+                } catch (\Throwable $e2) {
+                    $contents = collect();
+                    $listingWarning = 'Ne mogu da učitam sadržaj foldera: ' . $e2->getMessage();
+                }
             } else {
                 return redirect()
                     ->route('tender.folder', ['tender' => $tender->id, 'path' => $rootPath])
@@ -881,7 +888,9 @@ class TenderController extends Controller
                 'name' => basename($dir->path()),
                 'path' => $dir->path(),
                 'link' => '#',
-                'last_modified' => isset($dir->lastModified) ? \Carbon\Carbon::createFromTimestamp($dir->lastModified) : null,
+                'last_modified' => (isset($dir->lastModified) && $dir->lastModified)
+                    ? \Carbon\Carbon::createFromTimestamp($dir->lastModified)
+                    : null,
             ])->values()->toArray() ?? [];
 
         // Dokumenti / fajlovi
@@ -890,12 +899,14 @@ class TenderController extends Controller
                 'name' => basename($file->path()),
                 'path' => $file->path(),
                 'link' => 'https://drive.google.com/file/d/' . ($file->extraMetadata()['id'] ?? '#') . '/view'  ?? '#',
-                'last_modified' => isset($file->lastModified) ? \Carbon\Carbon::createFromTimestamp($file->lastModified) : null,
+                'last_modified' => (isset($file->lastModified) && $file->lastModified)
+                    ? \Carbon\Carbon::createFromTimestamp($file->lastModified)
+                    : null,
             ])->values()->toArray() ?? [];
 
         $canManageDocs = $this->canManageTenderDocsAndOffers(auth()->user(), $tender);
 
-        return view('tenders.folder', compact('tender', 'currentPath', 'folders', 'documents', 'canManageDocs'));
+        return view('tenders.folder', compact('tender', 'currentPath', 'folders', 'documents', 'canManageDocs', 'listingWarning'));
     }
 
 

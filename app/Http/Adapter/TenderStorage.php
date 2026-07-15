@@ -36,34 +36,54 @@ class TenderStorage
 
     public function createFolder(string $folderPath): void
     {
+        $folderPath = trim($folderPath, '/');
+        if ($folderPath === '') {
+            return;
+        }
+
+        // Preferiraj Drive API (ispravno escape-ovanje imena sa navodnicima)
+        try {
+            $client = $this->getGoogleClient();
+            $service = new GoogleServiceDrive($client);
+            $this->getOrCreateFolderPathId($service, $folderPath);
+
+            return;
+        } catch (\Throwable $e) {
+            \Log::warning('TenderStorage createFolder via API failed, trying Flysystem', [
+                'path' => $folderPath,
+                'error' => $e->getMessage(),
+            ]);
+        }
+
         $disk = $this->getDiskForTenders();
 
         $parent = dirname($folderPath);
         $parent = $parent === '.' ? '' : $parent;
 
-        // Ovo je sada validno
-        $existing = collect($disk->listContents($parent, false))
-            ->where('type', 'dir')
-            ->pluck('basename');
+        try {
+            $existing = collect($disk->listContents($parent, false))
+                ->where('type', 'dir')
+                ->pluck('basename');
 
-        if (!$existing->contains(basename($folderPath))) {
-            $disk->createDirectory($folderPath);
+            if (!$existing->contains(basename($folderPath))) {
+                $disk->createDirectory($folderPath);
+            }
+        } catch (\Throwable $e) {
+            // Poslednji pokušaj: createDirectory bez prethodne provere
+            try {
+                $disk->createDirectory($folderPath);
+            } catch (\Throwable $e2) {
+                throw $e2;
+            }
         }
     }
 
     public function getOrCreateTenderFolder(string $tenderName): string
     {
-        $disk = $this->getDiskForTenders();
+        $path = 'Tenderi/' . trim($tenderName, '/');
+        $this->createFolder($path);
 
-        $folders = collect($disk->listContents('', false))
-            ->where('type', 'dir')
-            ->pluck('basename');
-
-        if (!$folders->contains($tenderName)) {
-            $disk->createDirectory($tenderName);
-        }
-
-        return $tenderName;
+        return $path;
     }
 
     public function uploadFile(string $folderPath, \Illuminate\Http\UploadedFile $file): array
@@ -163,67 +183,243 @@ class TenderStorage
         return $uploaded;
     }
 
+    private function escapeDriveQueryValue(string $value): string
+    {
+        // Drive query string literals: escape \ i '
+        return str_replace(["\\", "'"], ["\\\\", "\\'"], $value);
+    }
+
+    /**
+     * Normalizacija tipografskih navodnika radi poređenja imena foldera.
+     */
+    private function normalizeDriveName(string $name): string
+    {
+        $map = [
+            "\u{201C}" => '"', "\u{201D}" => '"', "\u{201E}" => '"', '„' => '"', '“' => '"', '”' => '"',
+            "\u{2018}" => "'", "\u{2019}" => "'", '‘' => "'", '’' => "'",
+            '«' => '"', '»' => '"',
+        ];
+
+        return strtr(trim($name), $map);
+    }
+
     private function getOrCreateFolderPathId($service, string $folderPath): string
     {
         $folders = explode('/', trim($folderPath, '/'));
-        $parentId = null; // root
+        $parentId = null; // root (shared drive / My Drive of CONFIG)
 
         foreach ($folders as $folderName) {
-            if (empty($folderName)) continue;
+            if ($folderName === '') {
+                continue;
+            }
 
-            $query = "name='$folderName' and mimeType='application/vnd.google-apps.folder' and trashed=false";
+            $foundId = $this->findChildFolderId($service, $folderName, $parentId);
+            if ($foundId) {
+                $parentId = $foundId;
+                continue;
+            }
+
+            $meta = [
+                'name' => $folderName,
+                'mimeType' => 'application/vnd.google-apps.folder',
+            ];
             if ($parentId) {
-                $query .= " and '$parentId' in parents";
+                $meta['parents'] = [$parentId];
             }
-
-            $response = $service->files->listFiles([
-                'q' => $query,
-                'fields' => 'files(id, name)',
+            $folderMetadata = new \Google\Service\Drive\DriveFile($meta);
+            $folder = $service->files->create($folderMetadata, [
+                'fields' => 'id',
+                'supportsAllDrives' => true,
             ]);
+            $parentId = $folder->id;
+        }
 
-            if (count($response->files) > 0) {
-                $parentId = $response->files[0]->id;
-            } else {
-                $folderMetadata = new \Google\Service\Drive\DriveFile([
-                    'name' => $folderName,
-                    'mimeType' => 'application/vnd.google-apps.folder',
-                    'parents' => $parentId ? [$parentId] : []
-                ]);
-                $folder = $service->files->create($folderMetadata, ['fields' => 'id']);
-                $parentId = $folder->id;
-            }
+        if (! $parentId) {
+            throw new \RuntimeException('Ne mogu da kreiram/pronađem Drive putanju: ' . $folderPath);
         }
 
         return $parentId;
     }
 
+    /**
+     * Pronađi ID podfoldera po imenu (sa escape + fuzzy navodnici).
+     */
+    private function findChildFolderId($service, string $folderName, ?string $parentId): ?string
+    {
+        $escaped = $this->escapeDriveQueryValue($folderName);
+        $query = "name='{$escaped}' and mimeType='application/vnd.google-apps.folder' and trashed=false";
+        if ($parentId) {
+            $query .= " and '{$parentId}' in parents";
+        }
+
+        $response = $service->files->listFiles([
+            'q' => $query,
+            'fields' => 'files(id, name)',
+            'supportsAllDrives' => true,
+            'includeItemsFromAllDrives' => true,
+            'spaces' => 'drive',
+            'pageSize' => 10,
+        ]);
+
+        if (count($response->files) > 0) {
+            return $response->files[0]->id;
+        }
+
+        // Fallback: listaj decu i uporedi normalizovana imena (navodnici/razmaci)
+        $children = $this->listChildrenViaApi($service, $parentId, true);
+        $want = mb_strtolower($this->normalizeDriveName($folderName));
+        foreach ($children as $child) {
+            if (($child['type'] ?? '') !== 'dir') {
+                continue;
+            }
+            $have = mb_strtolower($this->normalizeDriveName((string) ($child['name'] ?? '')));
+            if ($have === $want) {
+                return $child['id'] ?? null;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @return list<array{type:string,name:string,path:string,id:?string,last_modified:?int}>
+     */
+    private function listChildrenViaApi($service, ?string $parentId, bool $foldersOnly = false): array
+    {
+        $q = 'trashed=false';
+        if ($parentId) {
+            $q .= " and '{$parentId}' in parents";
+        } else {
+            $q .= " and 'root' in parents";
+        }
+        if ($foldersOnly) {
+            $q .= " and mimeType='application/vnd.google-apps.folder'";
+        }
+
+        $files = [];
+        $pageToken = null;
+        do {
+            $response = $service->files->listFiles([
+                'q' => $q,
+                'fields' => 'nextPageToken, files(id, name, mimeType, modifiedTime)',
+                'supportsAllDrives' => true,
+                'includeItemsFromAllDrives' => true,
+                'spaces' => 'drive',
+                'pageSize' => 200,
+                'pageToken' => $pageToken,
+            ]);
+            foreach ($response->files ?? [] as $f) {
+                $isDir = ($f->mimeType === 'application/vnd.google-apps.folder');
+                $files[] = [
+                    'type' => $isDir ? 'dir' : 'file',
+                    'name' => (string) $f->name,
+                    'id' => (string) $f->id,
+                    'last_modified' => $f->modifiedTime ? strtotime($f->modifiedTime) : null,
+                ];
+            }
+            $pageToken = $response->nextPageToken;
+        } while ($pageToken);
+
+        return $files;
+    }
+
+    /**
+     * Pouzdano listanje sadržaja putanje (radi i sa navodnicima u imenu foldera).
+     * Preferira Drive API umesto Flysystem display-path koji puca na specijalnim karakterima.
+     *
+     * @return list<\League\Flysystem\StorageAttributes|\App\Support\DriveListItem>
+     */
+    public function listContentsReliable(string $path = '', bool $recursive = false)
+    {
+        $path = trim($path, '/');
+
+        try {
+            return $this->listContents($path, $recursive);
+        } catch (\Throwable $e) {
+            \Log::warning('TenderStorage Flysystem list failed, falling back to Drive API', [
+                'path' => $path,
+                'error' => $e->getMessage(),
+            ]);
+        }
+
+        return $this->listContentsViaDriveApi($path);
+    }
+
+    /**
+     * Pronađi ID putanje bez kreiranja (za listing).
+     */
+    public function resolveFolderPathId($service, string $folderPath): ?string
+    {
+        $folders = explode('/', trim($folderPath, '/'));
+        $parentId = null;
+
+        foreach ($folders as $folderName) {
+            if ($folderName === '') {
+                continue;
+            }
+            $foundId = $this->findChildFolderId($service, $folderName, $parentId);
+            if (! $foundId) {
+                return null;
+            }
+            $parentId = $foundId;
+        }
+
+        return $parentId;
+    }
+
+    /**
+     * @return list<\App\Support\DriveListItem>
+     */
+    public function listContentsViaDriveApi(string $path = ''): array
+    {
+        $client = $this->getGoogleClient();
+        $service = new GoogleServiceDrive($client);
+        $path = trim($path, '/');
+
+        $folderId = null;
+        $resolvedPath = '';
+        if ($path !== '') {
+            $folderId = $this->resolveFolderPathId($service, $path);
+            if (! $folderId) {
+                // Pokušaj kreirati/pronaci (npr. novi tender folder) pa listaj
+                $folderId = $this->getOrCreateFolderPathId($service, $path);
+            }
+            $resolvedPath = $path;
+        }
+
+        $children = $this->listChildrenViaApi($service, $folderId, false);
+        $items = [];
+        foreach ($children as $child) {
+            $childPath = $resolvedPath !== ''
+                ? $resolvedPath . '/' . $child['name']
+                : $child['name'];
+            $items[] = new \App\Support\DriveListItem(
+                type: $child['type'],
+                path: $childPath,
+                id: $child['id'] ?? null,
+                lastModified: $child['last_modified'] ?? null,
+            );
+        }
+
+        return $items;
+    }
 
     private function getOrCreateFolderId($service, string $folderName): string
     {
         $folderName = trim($folderName, '/');
-
-        $query = sprintf(
-            "name='%s' and mimeType='application/vnd.google-apps.folder' and trashed=false",
-            $folderName
-        );
-
-        $response = $service->files->listFiles([
-            'q' => $query,
-            'fields' => 'files(id, name)'
-        ]);
-
-        if (count($response->files) > 0) {
-            return $response->files[0]->id; // folder postoji
+        $found = $this->findChildFolderId($service, $folderName, null);
+        if ($found) {
+            return $found;
         }
 
-        // Kreiraj folder
         $folderMetadata = new \Google\Service\Drive\DriveFile([
             'name' => $folderName,
             'mimeType' => 'application/vnd.google-apps.folder'
         ]);
 
         $folder = $service->files->create($folderMetadata, [
-            'fields' => 'id'
+            'fields' => 'id',
+            'supportsAllDrives' => true,
         ]);
 
         return $folder->id;

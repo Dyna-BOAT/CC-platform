@@ -24,8 +24,11 @@
     @if(session('success'))
     <div class="alert alert-success">{{ session('success') }}</div>
     @endif
-    @if(session('error'))
-    <div class="alert alert-danger">{{ session('error') }}</div>
+    @if(session('warning'))
+    <div class="alert alert-warning">{{ session('warning') }}</div>
+    @endif
+    @if(!empty($listingWarning))
+    <div class="alert alert-info">{{ $listingWarning }}</div>
     @endif
 
     {{-- Breadcrumb navigacija --}}
