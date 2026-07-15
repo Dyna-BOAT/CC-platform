@@ -42,7 +42,18 @@ class ListaPonudaController extends Controller
         $grupeRadova = GrupaRadova::all();
         // dd($poslovniPartneri);
         $ponude = ListaPonuda::where('tender_id', $tenderId)
-            ->with(['project', 'poslovniPartner', 'user', 'planUgovaranja', 'documents.poslovniPartner'])
+            ->with([
+                'project',
+                'poslovniPartner',
+                'user',
+                'planUgovaranja',
+                'documents.poslovniPartner',
+                'grupaRadova',
+                'grupeRadova',
+                'vrstaRadova',
+                'pozicijaRadova',
+                'materijali',
+            ])
             ->when($request->filled('email_status'), function ($q) use ($request) {
                 if ($request->input('email_status') === 'nepoznato') {
                     $q->whereNull('email_status');
@@ -313,6 +324,17 @@ class ListaPonudaController extends Controller
             'poslovni_partner_id' => 'required|exists:poslovni_partners,id',
             'grupa_radova' => 'nullable|string|max:255',
             'grupa_radova_id' => 'nullable|integer|exists:grupa_radovas,id',
+            'grupe_radova_id' => 'nullable|array',
+            'grupe_radova_id.*' => 'integer|exists:grupa_radovas,id',
+            'vrste_radova_id' => 'nullable|array',
+            'vrste_radova_id.*' => 'integer|exists:vrsta_radovas,id',
+            'pozicije_radova_id' => 'nullable|array',
+            'pozicije_radova_id.*' => 'integer|exists:pozicija_radovas,id',
+            'materijali_nazivi' => 'nullable|array',
+            'materijali_nazivi.*' => 'nullable|string|max:255',
+            'materijali_plan_nabavka_id' => 'nullable|array',
+            'materijali_plan_nabavka_id.*' => 'nullable',
+            'tip_angazovanja' => 'nullable|in:rad,materijal,radimaterijal',
             'datum_slanja_ponude' => 'nullable|date',
             'vrednost_radova' => 'nullable',
             'ponuda_odbijena' => 'nullable|in:da,ne',
@@ -326,11 +348,36 @@ class ListaPonudaController extends Controller
 
         $partner = PoslovniPartner::findOrFail($data['poslovni_partner_id']);
 
+        $tip = $data['tip_angazovanja'] ?? null;
+        if (! $tip) {
+            $tip = $ponuda->radimaterijal ? 'radimaterijal' : ($ponuda->materijal ? 'materijal' : 'rad');
+        }
+        $isRad = $tip === 'rad' || $tip === 'radimaterijal';
+        $isMaterijal = $tip === 'materijal' || $tip === 'radimaterijal';
+
+        $grupaIds = array_values(array_unique(array_filter(array_map(
+            'intval',
+            (array) ($data['grupe_radova_id'] ?? [])
+        ))));
+        if (empty($grupaIds) && ! empty($data['grupa_radova_id'])) {
+            $grupaIds = [(int) $data['grupa_radova_id']];
+        }
+        $vrstaIds = array_values(array_unique(array_filter(array_map(
+            'intval',
+            (array) ($data['vrste_radova_id'] ?? [])
+        ))));
+        $pozicijaIds = array_values(array_unique(array_filter(array_map(
+            'intval',
+            (array) ($data['pozicije_radova_id'] ?? [])
+        ))));
+
         $payload = [
             'poslovni_partner_id' => $partner->id,
             'poslovni_partner_name' => $partner->naziv,
             'naziv_ponudjaca' => $partner->naziv,
-            'grupa_radova' => $data['grupa_radova'] ?? $ponuda->grupa_radova,
+            'rad' => $tip === 'rad',
+            'materijal' => $tip === 'materijal',
+            'radimaterijal' => $tip === 'radimaterijal',
             'vrednost_radova' => array_key_exists('vrednost_radova', $data) ? $data['vrednost_radova'] : $ponuda->vrednost_radova,
             'razlog_odbijanja' => $data['razlog_odbijanja'] ?? null,
             'dinamika_placanja' => $data['dinamika_placanja'] ?? null,
@@ -345,15 +392,49 @@ class ListaPonudaController extends Controller
         if (array_key_exists('finalna', $data)) {
             $payload['finalna'] = $data['finalna'];
         }
-        if (! empty($data['grupa_radova_id'])) {
-            $payload['grupa_radova_id'] = (int) $data['grupa_radova_id'];
-            if (empty($payload['grupa_radova'])) {
-                $gr = \App\Models\Kategorije\GrupaRadova::find($payload['grupa_radova_id']);
+
+        if ($isRad) {
+            $payload['grupa_radova_id'] = $grupaIds[0] ?? null;
+            if (! empty($payload['grupa_radova_id'])) {
+                $gr = GrupaRadova::find($payload['grupa_radova_id']);
                 $payload['grupa_radova'] = $gr?->naziv;
+            } else {
+                $payload['grupa_radova'] = $data['grupa_radova'] ?? null;
             }
+        } else {
+            $payload['grupa_radova_id'] = null;
+            $materijalNazivi = array_values(array_filter(array_map(
+                fn ($n) => trim((string) $n),
+                (array) ($data['materijali_nazivi'] ?? [])
+            )));
+            $payload['grupa_radova'] = $materijalNazivi[0] ?? ($data['grupa_radova'] ?? null);
         }
 
         $ponuda->update($payload);
+
+        if ($isRad) {
+            $ponuda->grupeRadova()->sync($grupaIds);
+            $ponuda->vrstaRadova()->sync($vrstaIds);
+            $ponuda->pozicijaRadova()->sync($pozicijaIds);
+        } else {
+            $ponuda->grupeRadova()->sync([]);
+            $ponuda->vrstaRadova()->sync([]);
+            $ponuda->pozicijaRadova()->sync([]);
+        }
+
+        if ($isMaterijal) {
+            $mergeTip = [];
+            if ($tip === 'materijal') {
+                $mergeTip['materijal'] = 1;
+            }
+            if ($tip === 'radimaterijal') {
+                $mergeTip['radimaterijal'] = 1;
+            }
+            $request->merge($mergeTip);
+            $this->syncListaMaterijali($ponuda, $request);
+        } elseif ($ponuda->materijali()->exists()) {
+            $ponuda->materijali()->delete();
+        }
 
         if ($request->boolean('sync_dokumenti_partner')) {
             PonudaDokument::query()

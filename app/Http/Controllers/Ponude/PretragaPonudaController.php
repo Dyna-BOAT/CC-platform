@@ -20,7 +20,18 @@ class PretragaPonudaController extends Controller
     public function pretrazi(Request $request, $tenderID)
     {
         $query = ListaPonuda::where('tender_id', $tenderID)
-            ->with('project', 'poslovniPartner', 'user', 'planUgovaranja', 'grupaRadova', 'grupeRadova', 'materijali');
+            ->with([
+                'project',
+                'poslovniPartner',
+                'user',
+                'planUgovaranja',
+                'grupaRadova',
+                'grupeRadova',
+                'vrstaRadova',
+                'pozicijaRadova',
+                'materijali',
+                'documents.poslovniPartner',
+            ]);
 
         $this->searchService->apply($query, $request);
 
