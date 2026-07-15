@@ -237,11 +237,19 @@
                        data-partner-name="{{ $ponuda->poslovniPartner?->naziv }}"
                        data-vrednost="{{ $ponuda->vrednost_radova }}">Dodaj ponudu</a>
                     <a href="#" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#editPonudaModal{{ $ponuda->id }}">Izmeni</a>
-                    <!-- <form action="#" method="POST" class="d-inline">
-                        @csrf
-                        @method('DELETE')
-                        <button class="btn btn-outline-dark btn-sm" onclick="return confirm('Obrisati ponudu?')">Obriši</button>
-                    </form> -->
+                    @php
+                        $canDeletePonuda = auth()->check() && (
+                            auth()->user()->hasAnyRole(['admin', 'superadmin'])
+                            || (int) (auth()->id()) === (int) ($ponuda->user_id ?? 0)
+                        );
+                    @endphp
+                    @if($canDeletePonuda)
+                        <form action="{{ route('ponude.delete', $ponuda) }}" method="POST" class="d-inline"
+                              onsubmit="return confirm('Obrisati ovaj upit / ponudu sa liste?');">
+                            @csrf
+                            <button type="submit" class="btn btn-outline-danger btn-sm">Obriši</button>
+                        </form>
+                    @endif
                 </td>
             </tr>
             @endforeach

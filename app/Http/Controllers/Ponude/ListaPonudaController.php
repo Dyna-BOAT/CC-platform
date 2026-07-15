@@ -399,25 +399,58 @@ class ListaPonudaController extends Controller
     }
 
     /**
-     * Delete a submitted offer (admin only)
+     * Brisanje zapisa sa liste upita/ponuda.
+     * Može: autor unosa (user_id) ili admin/superadmin.
      */
     public function destroy(ListaPonuda $ponuda)
     {
-        // Authorization: only admins may delete; return 403 for non-admins
-        if (!auth()->check() || !auth()->user()->hasRole('admin')) {
+        $user = auth()->user();
+        if (! $user) {
             abort(403);
         }
 
-        // delete related documents first if needed
+        $isAdmin = $user->hasAnyRole(['admin', 'superadmin']);
+        $isOwner = (int) ($ponuda->user_id ?? 0) === (int) $user->id;
+
+        if (! $isAdmin && ! $isOwner) {
+            abort(403, 'Možete obrisati samo upite koje ste sami uneli.');
+        }
+
         try {
+            // Otkači reference sa plana / dinamike (nema FK cascade)
+            if (\Illuminate\Support\Facades\Schema::hasTable('plan_ugovaranjas')
+                && \Illuminate\Support\Facades\Schema::hasColumn('plan_ugovaranjas', 'odobrena_lista_ponuda_id')) {
+                \App\Models\PlanUgovaranja::query()
+                    ->where('odobrena_lista_ponuda_id', $ponuda->id)
+                    ->update(['odobrena_lista_ponuda_id' => null]);
+            }
+            if (\Illuminate\Support\Facades\Schema::hasTable('dinamika_izvodjenjas')
+                && \Illuminate\Support\Facades\Schema::hasColumn('dinamika_izvodjenjas', 'odobrena_lista_ponuda_id')) {
+                \App\Models\DinamikaIzvodjenja::query()
+                    ->where('odobrena_lista_ponuda_id', $ponuda->id)
+                    ->update(['odobrena_lista_ponuda_id' => null]);
+            }
+
             $ponuda->documents()->delete();
+            $ponuda->grupeRadova()->detach();
+            $ponuda->vrstaRadova()->detach();
+            $ponuda->pozicijaRadova()->detach();
+            if (method_exists($ponuda, 'analizaFiles')) {
+                $ponuda->analizaFiles()->detach();
+            }
+            if (method_exists($ponuda, 'materijali')) {
+                $ponuda->materijali()->delete();
+            }
+            if (method_exists($ponuda, 'evoluacije')) {
+                $ponuda->evoluacije()->delete();
+            }
         } catch (\Throwable $e) {
-            // ignore if relation doesn't exist
+            // ignore soft cleanup failures; try hard delete below
         }
 
         $ponuda->delete();
 
-        return back()->with('success', 'Ponuda je obrisana.');
+        return back()->with('success', 'Upit / ponuda je obrisana.');
     }
     public function setFinal(Request $request)
     {

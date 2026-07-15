@@ -693,7 +693,7 @@ Route::post('/ponude/{ponuda}/tip-angazovanja', [ListaPonudaController::class, '
     ->middleware('auth');
 Route::delete('/ponude/{ponuda}', [ListaPonudaController::class, 'destroy'])
     ->name('ponude.destroy')
-    ->middleware('role:admin');
+    ->middleware('auth');
 
 // Also accept POST for delete to support forms that prefer POST (avoids method-spoofing issues)
 Route::post('/ponude/{ponuda}/delete', [ListaPonudaController::class, 'destroy'])
