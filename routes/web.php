@@ -725,7 +725,7 @@ Route::get('/posalji-upit-ponudu', [ListaPonudaController::class, 'sendUpitGloba
     ->middleware('auth')
     ->name('upit-ponuda.global');
 
-Route::get('/ajax/search-materijal', [ListaPonudaController::class, 'searchMaterijal']
+Route::get('/ajax/search-materijal', [ListaPonudaController::class, 'searchMaterijal'])
     ->middleware('auth')
     ->name('ajax.search-materijal');
 
