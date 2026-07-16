@@ -5,6 +5,7 @@
 @endphp
 
 <div class="row g-3">
+    {{--
     <div class="col-md-6">
         <label for="{{ $stavka_id }}sifra_ugovaranja" class="form-label">Šifra ugovaranja</label>
         <input type="text" 
@@ -12,6 +13,7 @@
                id="{{ $stavka_id }}sifra_ugovaranja" 
                name="sifra_ugovaranja">
     </div>
+    --}}
 
     @if($hasWbsKodColumn)
     <div class="col-md-6">
@@ -56,41 +58,81 @@
 
     <div class="col-md-6">
         <label for="{{ $stavka_id }}grupa_radova_id" class="form-label">Grupa radova <span class="text-danger">*</span></label>
-        <select class="form-select" id="{{ $stavka_id }}grupa_radova_id" name="grupa_radova_id" required>
+        <select class="form-select dinamika-kategorija-select"
+                id="{{ $stavka_id }}grupa_radova_id"
+                name="grupa_radova_id"
+                data-prefix="{{ $stavka_id }}"
+                data-kategorija-level="grupa"
+                required>
             <option value="">Izaberi grupu...</option>
             @foreach($grupe as $grupa)
-                <option value="{{ $grupa->id }}">{{ $grupa->sifra }} - {{ $grupa->naziv }}</option>
+                <option value="{{ $grupa->id }}" @selected(isset($stavka) && (int) ($stavka->grupa_radova_id ?? 0) === (int) $grupa->id)>
+                    {{ $grupa->sifra }} - {{ $grupa->naziv }}
+                </option>
             @endforeach
         </select>
     </div>
 
     <div class="col-md-6">
         <label for="{{ $stavka_id }}vrsta_radova_id" class="form-label">Vrsta radova</label>
-        <select class="form-select" id="{{ $stavka_id }}vrsta_radova_id" name="vrsta_radova_id">
+        <select class="form-select dinamika-kategorija-select"
+                id="{{ $stavka_id }}vrsta_radova_id"
+                name="vrsta_radova_id"
+                data-prefix="{{ $stavka_id }}"
+                data-kategorija-level="vrsta"
+                @disabled(!isset($stavka) || empty($stavka->grupa_radova_id))>
             <option value="">Izaberi vrstu...</option>
-            @foreach($vrste as $vrsta)
-                <option value="{{ $vrsta->id }}">{{ $vrsta->sifra }} - {{ $vrsta->naziv }}</option>
-            @endforeach
+            @if(isset($stavka) && !empty($stavka->grupa_radova_id))
+                @foreach($vrste as $vrsta)
+                    @if((int) $vrsta->grupa_radova_id === (int) $stavka->grupa_radova_id)
+                        <option value="{{ $vrsta->id }}" @selected((int) ($stavka->vrsta_radova_id ?? 0) === (int) $vrsta->id)>
+                            {{ $vrsta->sifra }} - {{ $vrsta->naziv }}
+                        </option>
+                    @endif
+                @endforeach
+            @endif
         </select>
     </div>
 
     <div class="col-md-6">
         <label for="{{ $stavka_id }}pozicija_radova_id" class="form-label">Pozicija radova</label>
-        <select class="form-select" id="{{ $stavka_id }}pozicija_radova_id" name="pozicija_radova_id">
+        <select class="form-select dinamika-kategorija-select"
+                id="{{ $stavka_id }}pozicija_radova_id"
+                name="pozicija_radova_id"
+                data-prefix="{{ $stavka_id }}"
+                data-kategorija-level="pozicija"
+                @disabled(!isset($stavka) || empty($stavka->vrsta_radova_id))>
             <option value="">Izaberi poziciju...</option>
-            @foreach($pozicije as $pozicija)
-                <option value="{{ $pozicija->id }}">{{ $pozicija->sifra }} - {{ $pozicija->naziv }}</option>
-            @endforeach
+            @if(isset($stavka) && !empty($stavka->vrsta_radova_id))
+                @foreach($pozicije as $pozicija)
+                    @if((int) $pozicija->vrsta_radova_id === (int) $stavka->vrsta_radova_id)
+                        <option value="{{ $pozicija->id }}" @selected((int) ($stavka->pozicija_radova_id ?? 0) === (int) $pozicija->id)>
+                            {{ $pozicija->sifra }} - {{ $pozicija->naziv }}
+                        </option>
+                    @endif
+                @endforeach
+            @endif
         </select>
     </div>
 
     <div class="col-md-6">
         <label for="{{ $stavka_id }}podpozicija_radova_id" class="form-label">Podpozicija radova</label>
-        <select class="form-select" id="{{ $stavka_id }}podpozicija_radova_id" name="podpozicija_radova_id">
+        <select class="form-select dinamika-kategorija-select"
+                id="{{ $stavka_id }}podpozicija_radova_id"
+                name="podpozicija_radova_id"
+                data-prefix="{{ $stavka_id }}"
+                data-kategorija-level="podpozicija"
+                @disabled(!isset($stavka) || empty($stavka->pozicija_radova_id))>
             <option value="">Izaberi podpoziciju...</option>
-            @foreach($podpozicije as $podpozicija)
-                <option value="{{ $podpozicija->id }}">{{ $podpozicija->sifra ? ($podpozicija->sifra . ' - ') : '' }}{{ $podpozicija->naziv }}</option>
-            @endforeach
+            @if(isset($stavka) && !empty($stavka->pozicija_radova_id))
+                @foreach($podpozicije as $podpozicija)
+                    @if((int) $podpozicija->pozicija_radova_id === (int) $stavka->pozicija_radova_id)
+                        <option value="{{ $podpozicija->id }}" @selected((int) ($stavka->podpozicija_radova_id ?? 0) === (int) $podpozicija->id)>
+                            {{ $podpozicija->sifra ? ($podpozicija->sifra . ' - ') : '' }}{{ $podpozicija->naziv }}
+                        </option>
+                    @endif
+                @endforeach
+            @endif
         </select>
     </div>
 
