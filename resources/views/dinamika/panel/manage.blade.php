@@ -909,171 +909,7 @@
     </div>
 </div>
 
-{{-- Kaskada za Dodaj stavku: window.__dinAddCascade + onchange na selectima --}}
-<script>
-window.__dinAddCascade = (function () {
-    function el(id) { return document.getElementById(id); }
-
-    function selectedOption(select) {
-        if (!select || select.selectedIndex < 0) return null;
-        return select.options[select.selectedIndex] || null;
-    }
-
-    function sifraPrefix(sifra) {
-        sifra = String(sifra || '').trim().replace(/\.+$/, '');
-        if (!sifra) return '';
-        var parts = sifra.split('.');
-        // vrsta 2.1.0 → "2.1." ; grupa 2.0.0 → "2."
-        if (parts.length >= 2 && String(parts[1]) !== '0') {
-            return parts[0] + '.' + parts[1] + '.';
-        }
-        return parts[0] + '.';
-    }
-
-    function cacheOptions(select) {
-        if (!select || select._dinOptCache) return;
-        select._dinOptCache = [];
-        Array.prototype.forEach.call(select.querySelectorAll('option[value]:not([value=""])'), function (opt) {
-            select._dinOptCache.push({
-                value: opt.value,
-                text: opt.textContent,
-                parent: opt.getAttribute('data-parent') || opt.getAttribute('data-grupa') || '',
-                sifra: opt.getAttribute('data-sifra') || ''
-            });
-        });
-    }
-
-    function optionMatches(item, parentId, parentSifra) {
-        if (parentId && String(item.parent) === String(parentId)) return true;
-        var prefix = sifraPrefix(parentSifra);
-        if (!prefix) return false;
-        var child = String(item.sifra || '');
-        var parentNorm = String(parentSifra || '').replace(/\.+$/, '');
-        var childNorm = child.replace(/\.+$/, '');
-        return child.indexOf(prefix) === 0 && childNorm !== parentNorm;
-    }
-
-    function filterChild(select, parentId, parentSifra) {
-        if (!select) return 0;
-        cacheOptions(select);
-        var hasParent = !!(parentId && String(parentId) !== '');
-        var placeholder = 'Izaberi...';
-        if (select.id.indexOf('vrsta') !== -1) placeholder = 'Izaberi vrstu...';
-        if (select.id.indexOf('pozicija_radova') !== -1 && select.id.indexOf('pod') === -1) placeholder = 'Izaberi poziciju...';
-        if (select.id.indexOf('podpozicija') !== -1) placeholder = 'Izaberi podpoziciju...';
-
-        select.innerHTML = '';
-        var empty = document.createElement('option');
-        empty.value = '';
-        empty.textContent = placeholder;
-        select.appendChild(empty);
-
-        var shown = 0;
-        if (hasParent && select._dinOptCache) {
-            select._dinOptCache.forEach(function (item) {
-                if (!optionMatches(item, parentId, parentSifra)) return;
-                var opt = document.createElement('option');
-                opt.value = item.value;
-                opt.textContent = item.text;
-                opt.setAttribute('data-parent', item.parent);
-                opt.setAttribute('data-grupa', item.parent);
-                opt.setAttribute('data-sifra', item.sifra);
-                select.appendChild(opt);
-                shown++;
-            });
-        }
-        select.disabled = !hasParent;
-        select.value = '';
-        return shown;
-    }
-
-    function onGrupa() {
-        var g = el('new_grupa_radova_id');
-        var opt = selectedOption(g);
-        filterChild(el('new_vrsta_radova_id'), g ? g.value : '', opt ? (opt.getAttribute('data-sifra') || '') : '');
-        filterChild(el('new_pozicija_radova_id'), '', '');
-        filterChild(el('new_podpozicija_radova_id'), '', '');
-    }
-
-    function onVrsta() {
-        var v = el('new_vrsta_radova_id');
-        var opt = selectedOption(v);
-        filterChild(el('new_pozicija_radova_id'), v ? v.value : '', opt ? (opt.getAttribute('data-sifra') || '') : '');
-        filterChild(el('new_podpozicija_radova_id'), '', '');
-    }
-
-    function onPozicija() {
-        var p = el('new_pozicija_radova_id');
-        var opt = selectedOption(p);
-        filterChild(el('new_podpozicija_radova_id'), p ? p.value : '', opt ? (opt.getAttribute('data-sifra') || '') : '');
-    }
-
-    function resetChildren() {
-        filterChild(el('new_vrsta_radova_id'), '', '');
-        filterChild(el('new_pozicija_radova_id'), '', '');
-        filterChild(el('new_podpozicija_radova_id'), '', '');
-    }
-
-    function init() {
-        cacheOptions(el('new_vrsta_radova_id'));
-        cacheOptions(el('new_pozicija_radova_id'));
-        cacheOptions(el('new_podpozicija_radova_id'));
-        resetChildren();
-
-        var modal = el('addStavkaModal');
-        if (!modal || modal.getAttribute('data-din-init') === '1') return;
-        modal.setAttribute('data-din-init', '1');
-        modal.addEventListener('hidden.bs.modal', function () {
-            var form = modal.querySelector('form');
-            if (form) form.reset();
-            resetChildren();
-            var search = el('new_kategorija_search');
-            if (search) search.value = '';
-            var results = el('new_kategorija_results');
-            if (results) results.innerHTML = '';
-        });
-        var form = modal.querySelector('form');
-        if (form) {
-            form.addEventListener('submit', function () {
-                ['new_vrsta_radova_id', 'new_pozicija_radova_id', 'new_podpozicija_radova_id'].forEach(function (id) {
-                    var s = el(id);
-                    if (s) s.disabled = false;
-                });
-            });
-        }
-    }
-
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', init);
-    } else {
-        init();
-    }
-
-    return { onGrupa: onGrupa, onVrsta: onVrsta, onPozicija: onPozicija, resetChildren: resetChildren };
-})();
-
-window.dinamikaApplyKategorijaFromSearch = function (prefix, item) {
-    if (!item || prefix !== 'new_' || !window.__dinAddCascade) return;
-    var g = document.getElementById('new_grupa_radova_id');
-    if (!g) return;
-    if (item.grupa_radova_id) g.value = String(item.grupa_radova_id);
-    window.__dinAddCascade.onGrupa();
-    var v = document.getElementById('new_vrsta_radova_id');
-    if (item.vrsta_radova_id && v) {
-        v.value = String(item.vrsta_radova_id);
-        window.__dinAddCascade.onVrsta();
-    }
-    var p = document.getElementById('new_pozicija_radova_id');
-    if (item.pozicija_radova_id && p) {
-        p.value = String(item.pozicija_radova_id);
-        window.__dinAddCascade.onPozicija();
-    }
-    var pp = document.getElementById('new_podpozicija_radova_id');
-    if (item.podpozicija_radova_id && pp) pp.value = String(item.podpozicija_radova_id);
-};
-</script>
-
-<!-- shared edit modal removed: using per-row server-rendered edit modals -->
+@endsection
 
 @push('scripts')
 <script>
@@ -1107,9 +943,173 @@ window.dinamikaApplyKategorijaFromSearch = function (prefix, item) {
     const VRSTE_DATA = {!! json_encode($vrste->map(function($v) { return ['id' => $v->id, 'grupa_radova_id' => $v->grupa_radova_id, 'sifra' => $v->sifra, 'naziv' => $v->naziv]; })->values(), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!};
     const POZICIJE_DATA = {!! json_encode($pozicije->map(function($p) { return ['id' => $p->id, 'vrsta_radova_id' => $p->vrsta_radova_id, 'sifra' => $p->sifra, 'naziv' => $p->naziv]; })->values(), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!};
     const PODPOZICIJE_DATA = {!! json_encode($podpozicije->map(function($p) { return ['id' => $p->id, 'pozicija_radova_id' => $p->pozicija_radova_id, 'sifra' => $p->sifra, 'naziv' => $p->naziv]; })->values(), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!};
-    // const CAN_SET_PIN = {!! json_encode($canSetPin) !!};
+
+    function dinLabel(item) {
+        var sifra = String((item && item.sifra) || '').trim();
+        var naziv = String((item && item.naziv) || '').trim();
+        if (sifra && naziv) return sifra + ' - ' + naziv;
+        return sifra || naziv || ('#' + ((item && item.id) || ''));
+    }
+
+    function dinSifraPrefix(sifra) {
+        sifra = String(sifra || '').trim().replace(/\.+$/, '');
+        if (!sifra) return '';
+        var parts = sifra.split('.');
+        if (parts.length >= 2 && String(parts[1]) !== '0') {
+            return parts[0] + '.' + parts[1] + '.';
+        }
+        return parts[0] + '.';
+    }
+
+    function dinFillSelect(select, items, placeholder) {
+        if (!select) return;
+        select.innerHTML = '';
+        var empty = document.createElement('option');
+        empty.value = '';
+        empty.textContent = placeholder;
+        select.appendChild(empty);
+        (items || []).forEach(function (item) {
+            var opt = document.createElement('option');
+            opt.value = String(item.id);
+            opt.textContent = dinLabel(item);
+            if (item.sifra) opt.setAttribute('data-sifra', item.sifra);
+            select.appendChild(opt);
+        });
+        select.disabled = !(items && items.length >= 0 && select.id && false);
+    }
+
+    window.__dinAddCascade = {
+        onGrupa: function () {
+            var g = document.getElementById('new_grupa_radova_id');
+            var v = document.getElementById('new_vrsta_radova_id');
+            var p = document.getElementById('new_pozicija_radova_id');
+            var pp = document.getElementById('new_podpozicija_radova_id');
+            if (!g || !v) return;
+            var grupaId = g.value || '';
+            var grupaSifra = (g.options[g.selectedIndex] && g.options[g.selectedIndex].getAttribute('data-sifra')) || '';
+            var prefix = dinSifraPrefix(grupaSifra);
+            var items = [];
+            if (grupaId) {
+                items = (VRSTE_DATA || []).filter(function (item) {
+                    if (String(item.grupa_radova_id) === String(grupaId)) return true;
+                    if (!prefix) return false;
+                    var s = String(item.sifra || '');
+                    return s.indexOf(prefix) === 0 && s.replace(/\.+$/, '') !== String(grupaSifra).replace(/\.+$/, '');
+                });
+            }
+            v.innerHTML = '<option value="">Izaberi vrstu...</option>';
+            items.forEach(function (item) {
+                var opt = document.createElement('option');
+                opt.value = String(item.id);
+                opt.textContent = dinLabel(item);
+                opt.setAttribute('data-sifra', item.sifra || '');
+                v.appendChild(opt);
+            });
+            v.disabled = !grupaId;
+            v.value = '';
+            if (p) { p.innerHTML = '<option value="">Izaberi poziciju...</option>'; p.disabled = true; p.value = ''; }
+            if (pp) { pp.innerHTML = '<option value="">Izaberi podpoziciju...</option>'; pp.disabled = true; pp.value = ''; }
+        },
+        onVrsta: function () {
+            var v = document.getElementById('new_vrsta_radova_id');
+            var p = document.getElementById('new_pozicija_radova_id');
+            var pp = document.getElementById('new_podpozicija_radova_id');
+            if (!v || !p) return;
+            var vrstaId = v.value || '';
+            var vrstaSifra = (v.options[v.selectedIndex] && v.options[v.selectedIndex].getAttribute('data-sifra')) || '';
+            var prefix = dinSifraPrefix(vrstaSifra);
+            var items = [];
+            if (vrstaId) {
+                items = (POZICIJE_DATA || []).filter(function (item) {
+                    if (String(item.vrsta_radova_id) === String(vrstaId)) return true;
+                    if (!prefix) return false;
+                    var s = String(item.sifra || '');
+                    return s.indexOf(prefix) === 0 && s.replace(/\.+$/, '') !== String(vrstaSifra).replace(/\.+$/, '');
+                });
+            }
+            p.innerHTML = '<option value="">Izaberi poziciju...</option>';
+            items.forEach(function (item) {
+                var opt = document.createElement('option');
+                opt.value = String(item.id);
+                opt.textContent = dinLabel(item);
+                opt.setAttribute('data-sifra', item.sifra || '');
+                p.appendChild(opt);
+            });
+            p.disabled = !vrstaId;
+            p.value = '';
+            if (pp) { pp.innerHTML = '<option value="">Izaberi podpoziciju...</option>'; pp.disabled = true; pp.value = ''; }
+        },
+        onPozicija: function () {
+            var p = document.getElementById('new_pozicija_radova_id');
+            var pp = document.getElementById('new_podpozicija_radova_id');
+            if (!p || !pp) return;
+            var pozId = p.value || '';
+            var items = [];
+            if (pozId) {
+                items = (PODPOZICIJE_DATA || []).filter(function (item) {
+                    return String(item.pozicija_radova_id) === String(pozId);
+                });
+            }
+            pp.innerHTML = '<option value="">Izaberi podpoziciju...</option>';
+            items.forEach(function (item) {
+                var opt = document.createElement('option');
+                opt.value = String(item.id);
+                opt.textContent = dinLabel(item);
+                pp.appendChild(opt);
+            });
+            pp.disabled = !pozId;
+            pp.value = '';
+        }
+    };
+
+    window.dinamikaApplyKategorijaFromSearch = function (prefix, item) {
+        if (!item || prefix !== 'new_' || !window.__dinAddCascade) return;
+        var g = document.getElementById('new_grupa_radova_id');
+        if (!g) return;
+        if (item.grupa_radova_id) g.value = String(item.grupa_radova_id);
+        window.__dinAddCascade.onGrupa();
+        var v = document.getElementById('new_vrsta_radova_id');
+        if (item.vrsta_radova_id && v) {
+            v.value = String(item.vrsta_radova_id);
+            window.__dinAddCascade.onVrsta();
+        }
+        var p = document.getElementById('new_pozicija_radova_id');
+        if (item.pozicija_radova_id && p) {
+            p.value = String(item.pozicija_radova_id);
+            window.__dinAddCascade.onPozicija();
+        }
+        var pp = document.getElementById('new_podpozicija_radova_id');
+        if (item.podpozicija_radova_id && pp) pp.value = String(item.podpozicija_radova_id);
+    };
 
     document.addEventListener('DOMContentLoaded', function() {
+        // Backup bind + init for add-form cascade
+        var addGrupa = document.getElementById('new_grupa_radova_id');
+        var addVrsta = document.getElementById('new_vrsta_radova_id');
+        var addPoz = document.getElementById('new_pozicija_radova_id');
+        if (addGrupa) addGrupa.addEventListener('change', function () { window.__dinAddCascade.onGrupa(); });
+        if (addVrsta) addVrsta.addEventListener('change', function () { window.__dinAddCascade.onVrsta(); });
+        if (addPoz) addPoz.addEventListener('change', function () { window.__dinAddCascade.onPozicija(); });
+        if (window.__dinAddCascade) window.__dinAddCascade.onGrupa();
+
+        var addModal = document.getElementById('addStavkaModal');
+        if (addModal) {
+            addModal.addEventListener('hidden.bs.modal', function () {
+                var form = addModal.querySelector('form');
+                if (form) form.reset();
+                if (window.__dinAddCascade) window.__dinAddCascade.onGrupa();
+            });
+            var addForm = addModal.querySelector('form');
+            if (addForm) {
+                addForm.addEventListener('submit', function () {
+                    ['new_vrsta_radova_id', 'new_pozicija_radova_id', 'new_podpozicija_radova_id'].forEach(function (id) {
+                        var s = document.getElementById(id);
+                        if (s) s.disabled = false;
+                    });
+                });
+            }
+        }
+
         (function () {
             var hid = {{ (int) ($highlightDinamikaId ?? 0) }};
             if (!hid) return;
@@ -1887,5 +1887,3 @@ window.dinamikaApplyKategorijaFromSearch = function (prefix, item) {
     // Lokacija/pin handlers (privremeno isključeno)
 </script>
 @endpush
-
-@endsection
