@@ -909,181 +909,188 @@
     </div>
 </div>
 
-<script>
-(function () {
-    var URLS = {
-        vrste: @json(url('/ajax/vrste-radova')),
-        pozicije: @json(url('/ajax/pozicije-radova')),
-        podpozicije: @json(url('/ajax/podpozicije-radova'))
-    };
-
-    function labelOf(item) {
-        var sifra = (item.sifra || '').toString().trim();
-        var naziv = (item.naziv || item.opis || '').toString().trim();
-        if (sifra && naziv) return sifra + ' - ' + naziv;
-        return sifra || naziv || ('#' + item.id);
-    }
-
-    function clearSelect($sel, placeholder, disable) {
-        if (!$sel || !$sel.length) return;
-        $sel.empty().append($('<option>', { value: '', text: placeholder }));
-        $sel.val('');
-        $sel.prop('disabled', !!disable);
-    }
-
-    function fillSelect($sel, items, placeholder, selectedId) {
-        if (!$sel || !$sel.length) return;
-        $sel.empty().append($('<option>', { value: '', text: placeholder }));
-        (items || []).forEach(function (item) {
-            $sel.append($('<option>', { value: item.id, text: labelOf(item) }));
-        });
-        $sel.prop('disabled', false);
-        if (selectedId) $sel.val(String(selectedId));
-    }
-
-    function loadJson(url) {
-        return $.ajax({
-            url: url,
-            method: 'GET',
-            dataType: 'json',
-            headers: { 'X-Requested-With': 'XMLHttpRequest' }
-        });
-    }
-
-    function fieldsForPrefix(prefix) {
-        return {
-            grupa: $('#' + prefix + 'grupa_radova_id'),
-            vrsta: $('#' + prefix + 'vrsta_radova_id'),
-            pozicija: $('#' + prefix + 'pozicija_radova_id'),
-            podpozicija: $('#' + prefix + 'podpozicija_radova_id')
-        };
-    }
-
-    function onGrupaChange(prefix) {
-        var f = fieldsForPrefix(prefix);
-        var grupaId = f.grupa.val() || '';
-        clearSelect(f.vrsta, 'Izaberi vrstu...', true);
-        clearSelect(f.pozicija, 'Izaberi poziciju...', true);
-        clearSelect(f.podpozicija, 'Izaberi podpoziciju...', true);
-        if (!grupaId) return;
-        loadJson(URLS.vrste + '/' + encodeURIComponent(grupaId))
-            .done(function (data) {
-                fillSelect(f.vrsta, data, 'Izaberi vrstu...');
-            })
-            .fail(function (xhr) {
-                console.error('Učitavanje vrsta:', xhr && xhr.status, xhr && xhr.responseText);
-            });
-    }
-
-    function onVrstaChange(prefix) {
-        var f = fieldsForPrefix(prefix);
-        var vrstaId = f.vrsta.val() || '';
-        clearSelect(f.pozicija, 'Izaberi poziciju...', true);
-        clearSelect(f.podpozicija, 'Izaberi podpoziciju...', true);
-        if (!vrstaId) return;
-        loadJson(URLS.pozicije + '/' + encodeURIComponent(vrstaId))
-            .done(function (data) {
-                fillSelect(f.pozicija, data, 'Izaberi poziciju...');
-            })
-            .fail(function (xhr) {
-                console.error('Učitavanje pozicija:', xhr && xhr.status, xhr && xhr.responseText);
-            });
-    }
-
-    function onPozicijaChange(prefix) {
-        var f = fieldsForPrefix(prefix);
-        var pozicijaId = f.pozicija.val() || '';
-        clearSelect(f.podpozicija, 'Izaberi podpoziciju...', true);
-        if (!pozicijaId) return;
-        loadJson(URLS.podpozicije + '/' + encodeURIComponent(pozicijaId))
-            .done(function (data) {
-                fillSelect(f.podpozicija, data, 'Izaberi podpoziciju...');
-            })
-            .fail(function (xhr) {
-                console.error('Učitavanje podpozicija:', xhr && xhr.status, xhr && xhr.responseText);
-            });
-    }
-
-    function prefixFromSelectId(id) {
-        // new_grupa_radova_id -> new_
-        // 123_grupa_radova_id -> 123_
-        return String(id || '').replace(/(grupa|vrsta|pozicija|podpozicija)_radova_id$/, '');
-    }
-
-    // Event delegation (radi i za Dodaj i za Izmeni)
-    $(document).on('change', 'select[id$="_grupa_radova_id"]', function () {
-        if (this.id.indexOf('filter_') === 0) return;
-        onGrupaChange(prefixFromSelectId(this.id));
-    });
-    $(document).on('change', 'select[id$="_vrsta_radova_id"]', function () {
-        if (this.id.indexOf('filter_') === 0) return;
-        onVrstaChange(prefixFromSelectId(this.id));
-    });
-    $(document).on('change', 'select[id$="_pozicija_radova_id"]', function () {
-        onPozicijaChange(prefixFromSelectId(this.id));
-    });
-
-    // Dodaj stavku: reset child lista
-    $('#addStavkaModal').on('shown.bs.modal', function () {
-        var f = fieldsForPrefix('new_');
-        if (!f.grupa.val()) {
-            clearSelect(f.vrsta, 'Izaberi vrstu...', true);
-            clearSelect(f.pozicija, 'Izaberi poziciju...', true);
-            clearSelect(f.podpozicija, 'Izaberi podpoziciju...', true);
-        }
-    });
-    $('#addStavkaModal').on('hidden.bs.modal', function () {
-        var form = this.querySelector('form');
-        if (form) form.reset();
-        var f = fieldsForPrefix('new_');
-        clearSelect(f.vrsta, 'Izaberi vrstu...', true);
-        clearSelect(f.pozicija, 'Izaberi poziciju...', true);
-        clearSelect(f.podpozicija, 'Izaberi podpoziciju...', true);
-        $('#new_kategorija_search').val('');
-    });
-
-    // Početno stanje add forme
-    $(function () {
-        var f = fieldsForPrefix('new_');
-        clearSelect(f.vrsta, 'Izaberi vrstu...', true);
-        clearSelect(f.pozicija, 'Izaberi poziciju...', true);
-        clearSelect(f.podpozicija, 'Izaberi podpoziciju...', true);
-    });
-
-    // Napredna pretraga (Dodaj)
-    window.dinamikaApplyKategorijaFromSearch = function (prefix, item) {
-        if (!item) return;
-        var f = fieldsForPrefix(prefix || 'new_');
-        if (!f.grupa.length) return;
-        if (item.grupa_radova_id) f.grupa.val(String(item.grupa_radova_id));
-        clearSelect(f.vrsta, 'Izaberi vrstu...', true);
-        clearSelect(f.pozicija, 'Izaberi poziciju...', true);
-        clearSelect(f.podpozicija, 'Izaberi podpoziciju...', true);
-        if (!item.grupa_radova_id) return;
-
-        loadJson(URLS.vrste + '/' + encodeURIComponent(item.grupa_radova_id))
-            .then(function (data) {
-                fillSelect(f.vrsta, data, 'Izaberi vrstu...', item.vrsta_radova_id || null);
-                if (!item.vrsta_radova_id) return null;
-                return loadJson(URLS.pozicije + '/' + encodeURIComponent(item.vrsta_radova_id));
-            })
-            .then(function (data) {
-                if (!data) return null;
-                fillSelect(f.pozicija, data, 'Izaberi poziciju...', item.pozicija_radova_id || null);
-                if (!item.pozicija_radova_id) return null;
-                return loadJson(URLS.podpozicije + '/' + encodeURIComponent(item.pozicija_radova_id));
-            })
-            .then(function (data) {
-                if (!data) return;
-                fillSelect(f.podpozicija, data, 'Izaberi podpoziciju...', item.podpozicija_radova_id || null);
-            });
-    };
-})();
-</script>
-
 <!-- shared edit modal removed: using per-row server-rendered edit modals -->
 
 @push('scripts')
+<script type="application/json" id="add-stavka-kategorije-data">
+{!! json_encode([
+    'vrste' => $vrste->map(fn ($v) => [
+        'id' => $v->id,
+        'grupa_radova_id' => $v->grupa_radova_id,
+        'sifra' => $v->sifra,
+        'naziv' => $v->naziv,
+    ])->values(),
+    'pozicije' => $pozicije->map(fn ($p) => [
+        'id' => $p->id,
+        'vrsta_radova_id' => $p->vrsta_radova_id,
+        'sifra' => $p->sifra,
+        'naziv' => $p->naziv,
+    ])->values(),
+    'podpozicije' => $podpozicije->map(fn ($p) => [
+        'id' => $p->id,
+        'pozicija_radova_id' => $p->pozicija_radova_id,
+        'sifra' => $p->sifra,
+        'naziv' => $p->naziv,
+    ])->values(),
+], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}
+</script>
+<script>
+(function () {
+    function bootAddStavkaCascade() {
+        var modal = document.getElementById('addStavkaModal');
+        var dataEl = document.getElementById('add-stavka-kategorije-data');
+        if (!modal || !dataEl || modal.dataset.addCascadeReady === '1') return;
+        modal.dataset.addCascadeReady = '1';
+
+        var DATA = { vrste: [], pozicije: [], podpozicije: [] };
+        try {
+            DATA = JSON.parse(dataEl.textContent || '{}') || DATA;
+        } catch (e) {
+            console.error('add-stavka-kategorije-data parse error', e);
+        }
+
+        var grupa = document.getElementById('new_grupa_radova_id');
+        var vrsta = document.getElementById('new_vrsta_radova_id');
+        var pozicija = document.getElementById('new_pozicija_radova_id');
+        var podpozicija = document.getElementById('new_podpozicija_radova_id');
+        if (!grupa || !vrsta || !pozicija || !podpozicija) return;
+
+        function labelOf(item) {
+            var sifra = String(item.sifra || '').trim();
+            var naziv = String(item.naziv || '').trim();
+            if (sifra && naziv) return sifra + ' - ' + naziv;
+            return sifra || naziv || ('#' + item.id);
+        }
+
+        function resetSelect(sel, placeholder, disabled) {
+            sel.innerHTML = '';
+            var opt = document.createElement('option');
+            opt.value = '';
+            opt.textContent = placeholder;
+            sel.appendChild(opt);
+            sel.value = '';
+            sel.disabled = !!disabled;
+        }
+
+        function fillSelect(sel, items, placeholder, selectedId) {
+            resetSelect(sel, placeholder, false);
+            (items || []).forEach(function (item) {
+                var opt = document.createElement('option');
+                opt.value = String(item.id);
+                opt.textContent = labelOf(item);
+                sel.appendChild(opt);
+            });
+            if (selectedId != null && selectedId !== '') {
+                sel.value = String(selectedId);
+            }
+        }
+
+        function loadVrste(selectedId) {
+            var grupaId = grupa.value || '';
+            resetSelect(pozicija, 'Izaberi poziciju...', true);
+            resetSelect(podpozicija, 'Izaberi podpoziciju...', true);
+            if (!grupaId) {
+                resetSelect(vrsta, 'Izaberi vrstu...', true);
+                return;
+            }
+            var items = (DATA.vrste || []).filter(function (v) {
+                return String(v.grupa_radova_id) === String(grupaId);
+            });
+            fillSelect(vrsta, items, 'Izaberi vrstu...', selectedId || null);
+            if (!vrsta.value) {
+                resetSelect(pozicija, 'Izaberi poziciju...', true);
+                resetSelect(podpozicija, 'Izaberi podpoziciju...', true);
+            }
+        }
+
+        function loadPozicije(selectedId) {
+            var vrstaId = vrsta.value || '';
+            resetSelect(podpozicija, 'Izaberi podpoziciju...', true);
+            if (!vrstaId) {
+                resetSelect(pozicija, 'Izaberi poziciju...', true);
+                return;
+            }
+            var items = (DATA.pozicije || []).filter(function (p) {
+                return String(p.vrsta_radova_id) === String(vrstaId);
+            });
+            fillSelect(pozicija, items, 'Izaberi poziciju...', selectedId || null);
+            if (!pozicija.value) {
+                resetSelect(podpozicija, 'Izaberi podpoziciju...', true);
+            }
+        }
+
+        function loadPodpozicije(selectedId) {
+            var pozicijaId = pozicija.value || '';
+            if (!pozicijaId) {
+                resetSelect(podpozicija, 'Izaberi podpoziciju...', true);
+                return;
+            }
+            var items = (DATA.podpozicije || []).filter(function (p) {
+                return String(p.pozicija_radova_id) === String(pozicijaId);
+            });
+            fillSelect(podpozicija, items, 'Izaberi podpoziciju...', selectedId || null);
+        }
+
+        grupa.addEventListener('change', function () {
+            loadVrste(null);
+        });
+        vrsta.addEventListener('change', function () {
+            loadPozicije(null);
+        });
+        pozicija.addEventListener('change', function () {
+            loadPodpozicije(null);
+        });
+
+        // početno: child selecti prazni dok se ne izabere roditelj
+        resetSelect(vrsta, 'Izaberi vrstu...', true);
+        resetSelect(pozicija, 'Izaberi poziciju...', true);
+        resetSelect(podpozicija, 'Izaberi podpoziciju...', true);
+
+        modal.addEventListener('hidden.bs.modal', function () {
+            var form = modal.querySelector('form');
+            if (form) form.reset();
+            resetSelect(vrsta, 'Izaberi vrstu...', true);
+            resetSelect(pozicija, 'Izaberi poziciju...', true);
+            resetSelect(podpozicija, 'Izaberi podpoziciju...', true);
+            var search = document.getElementById('new_kategorija_search');
+            if (search) search.value = '';
+            var results = document.getElementById('new_kategorija_results');
+            if (results) results.innerHTML = '';
+        });
+
+        // helper za naprednu pretragu
+        window.dinamikaApplyKategorijaFromSearch = function (prefix, item) {
+            if (!item || prefix !== 'new_') return;
+            if (item.grupa_radova_id) grupa.value = String(item.grupa_radova_id);
+            loadVrste(item.vrsta_radova_id || null);
+            if (item.vrsta_radova_id) {
+                vrsta.value = String(item.vrsta_radova_id);
+                loadPozicije(item.pozicija_radova_id || null);
+            }
+            if (item.pozicija_radova_id) {
+                pozicija.value = String(item.pozicija_radova_id);
+                loadPodpozicije(item.podpozicija_radova_id || null);
+            }
+        };
+
+        // pred submit omogući disabled polja da se pošalju ako imaju vrednost
+        var form = modal.querySelector('form');
+        if (form) {
+            form.addEventListener('submit', function () {
+                [vrsta, pozicija, podpozicija].forEach(function (sel) {
+                    if (sel.disabled) sel.disabled = false;
+                });
+            });
+        }
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bootAddStavkaCascade);
+    } else {
+        bootAddStavkaCascade();
+    }
+})();
+</script>
 <script>
     // Localized number helpers: format for display (thousands '.' and decimal ',')
     function parseLocalizedToPlain(val) {
