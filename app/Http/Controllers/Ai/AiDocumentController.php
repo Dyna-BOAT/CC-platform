@@ -91,7 +91,8 @@ class AiDocumentController extends Controller
             'collection_key' => $collectionKey,
         ]);
 
-        $indexNow = $request->boolean('index_now', true);
+        // Unchecked checkbox is omitted from POST — do NOT default to true.
+        $indexNow = $request->boolean('index_now');
         if ($indexNow) {
             try {
                 ProcessDocumentForAIJob::dispatchSync($doc->id);
@@ -101,11 +102,11 @@ class AiDocumentController extends Controller
 
                 return redirect()
                     ->route('ai.dashboard')
-                    ->with('error', 'Dokument #'.$doc->id.' je sačuvan, ali sinkrono indeksiranje nije uspelo ('.$e->getMessage().'). Poslat je u red za kasniju obradu.');
+                    ->with('error', 'Dokument #'.$doc->id.' je sačuvan, ali sinkrono indeksiranje nije uspelo ('.$e->getMessage().'). Poslat je u red za kasniju obradu — potreban je queue worker i dostupan Ollama embeddings.');
             }
         } else {
             ProcessDocumentForAIJob::dispatch($doc->id);
-            $msg = 'Dokument #'.$doc->id.' sačuvan; indeksiranje je u redu.';
+            $msg = 'Dokument #'.$doc->id.' sačuvan. Indeksiranje je u redu (queue) — potreban je `docker compose --profile queue up -d queue` i dostupan Ollama na '.config('ai.ollama.base_url').'.';
         }
 
         return redirect()->route('ai.dashboard')->with('success', $msg);
