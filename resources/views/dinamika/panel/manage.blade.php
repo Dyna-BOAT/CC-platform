@@ -541,6 +541,8 @@
                                     data-vrsta-id="{{ $stavka->vrsta_radova_id }}"
                                     data-vrsta-sifra="{{ $stavka->vrstaRadova->sifra ?? '' }}"
                                     data-vrsta-naziv="{{ $stavka->vrstaRadova->naziv ?? '' }}"
+                                    data-pozicija-id="{{ $stavka->pozicija_radova_id }}"
+                                    data-podpozicija-id="{{ $stavka->podpozicija_radova_id }}"
                                     data-jedinica_mere="{{ $stavka->jedinica_mere ?? '' }}"
                                     data-kolicina="{{ $stavka->kolicina ?? '' }}"
                                     data-bs-toggle="modal"
@@ -595,9 +597,8 @@
                             <div class="modal-body">
                                 <!-- @include('dinamika.panel.form', ['edit' => true, 'stavka_id' => $stavka->id . '_', 'stavka' => $stavka]) -->
                                 @php
-                                $prefix = isset($edit) && $edit ? 'edit_' : '';
-                                // per-row unique prefix (e.g. edit_123_)
-                                $stavka_id = $prefix . $stavka->id . '_';
+                                // per-row unique prefix (e.g. 123_)
+                                $stavka_id = $stavka->id . '_';
                                 @endphp
 
                                 <div class="row g-2">
@@ -655,31 +656,57 @@
                                     </div>
 
                                     <div class="col-12 col-md-6">
-                                        <label class="form-label small mb-1">Grupa radova <span class="text-danger">*</span></label>
-                                        <input type="hidden" id="{{ $stavka_id }}grupa_radova_id" name="grupa_radova_id" value="{{ $stavka->grupa_radova_id }}">
-                                        <input type="text" class="form-control form-control-sm" readonly
-                                            value="{{ $stavka->grupaRadova ? ($stavka->grupaRadova->sifra . ' - ' . $stavka->grupaRadova->naziv) : '' }}">
+                                        <label for="{{ $stavka_id }}grupa_radova_id" class="form-label small mb-1">Grupa radova <span class="text-danger">*</span></label>
+                                        <select class="form-select form-select-sm" id="{{ $stavka_id }}grupa_radova_id" name="grupa_radova_id" required>
+                                            <option value="">Izaberi grupu...</option>
+                                            @foreach($grupe as $grupa)
+                                                <option value="{{ $grupa->id }}" @selected((int) $stavka->grupa_radova_id === (int) $grupa->id)>
+                                                    {{ $grupa->sifra }} - {{ $grupa->naziv }}
+                                                </option>
+                                            @endforeach
+                                        </select>
                                     </div>
 
                                     <div class="col-12 col-md-6">
-                                        <label class="form-label small mb-1">Vrsta radova <span class="text-danger">*</span></label>
-                                        <input type="hidden" id="{{ $stavka_id }}vrsta_radova_id" name="vrsta_radova_id" value="{{ $stavka->vrsta_radova_id }}">
-                                        <input type="text" class="form-control form-control-sm" readonly
-                                            value="{{ $stavka->vrstaRadova ? ($stavka->vrstaRadova->sifra . ' - ' . $stavka->vrstaRadova->naziv) : '' }}">
+                                        <label for="{{ $stavka_id }}vrsta_radova_id" class="form-label small mb-1">Vrsta radova <span class="text-danger">*</span></label>
+                                        <select class="form-select form-select-sm" id="{{ $stavka_id }}vrsta_radova_id" name="vrsta_radova_id" required>
+                                            <option value="">Izaberi vrstu...</option>
+                                            @foreach($vrste as $vrsta)
+                                                @if((int) $vrsta->grupa_radova_id === (int) $stavka->grupa_radova_id)
+                                                    <option value="{{ $vrsta->id }}" @selected((int) $stavka->vrsta_radova_id === (int) $vrsta->id)>
+                                                        {{ $vrsta->sifra }} - {{ $vrsta->naziv }}
+                                                    </option>
+                                                @endif
+                                            @endforeach
+                                        </select>
                                     </div>
 
                                     <div class="col-12 col-md-6">
-                                        <label class="form-label small mb-1">Pozicija radova</label>
-                                        <input type="hidden" id="{{ $stavka_id }}pozicija_radova_id" name="pozicija_radova_id" value="{{ $stavka->pozicija_radova_id }}">
-                                        <input type="text" class="form-control form-control-sm" readonly
-                                            value="{{ $stavka->pozicijaRadova ? ($stavka->pozicijaRadova->sifra . ' - ' . $stavka->pozicijaRadova->naziv) : '' }}">
+                                        <label for="{{ $stavka_id }}pozicija_radova_id" class="form-label small mb-1">Pozicija radova</label>
+                                        <select class="form-select form-select-sm" id="{{ $stavka_id }}pozicija_radova_id" name="pozicija_radova_id">
+                                            <option value="">Izaberi poziciju...</option>
+                                            @foreach($pozicije as $pozicija)
+                                                @if((int) $pozicija->vrsta_radova_id === (int) $stavka->vrsta_radova_id)
+                                                    <option value="{{ $pozicija->id }}" @selected((int) $stavka->pozicija_radova_id === (int) $pozicija->id)>
+                                                        {{ $pozicija->sifra }} - {{ $pozicija->naziv }}
+                                                    </option>
+                                                @endif
+                                            @endforeach
+                                        </select>
                                     </div>
 
                                     <div class="col-12 col-md-6">
-                                        <label class="form-label small mb-1">Podpozicija radova</label>
-                                        <input type="hidden" id="{{ $stavka_id }}podpozicija_radova_id" name="podpozicija_radova_id" value="{{ $stavka->podpozicija_radova_id }}">
-                                        <input type="text" class="form-control form-control-sm" readonly
-                                            value="{{ $stavka->podpozicijaRadova ? ($stavka->podpozicijaRadova->sifra . ' - ' . $stavka->podpozicijaRadova->naziv) : '' }}">
+                                        <label for="{{ $stavka_id }}podpozicija_radova_id" class="form-label small mb-1">Podpozicija radova</label>
+                                        <select class="form-select form-select-sm" id="{{ $stavka_id }}podpozicija_radova_id" name="podpozicija_radova_id">
+                                            <option value="">Izaberi podpoziciju...</option>
+                                            @foreach($podpozicije as $podpozicija)
+                                                @if((int) $podpozicija->pozicija_radova_id === (int) $stavka->pozicija_radova_id)
+                                                    <option value="{{ $podpozicija->id }}" @selected((int) $stavka->podpozicija_radova_id === (int) $podpozicija->id)>
+                                                        {{ $podpozicija->sifra ? ($podpozicija->sifra . ' - ') : '' }}{{ $podpozicija->naziv }}
+                                                    </option>
+                                                @endif
+                                            @endforeach
+                                        </select>
                                     </div>
 
                                     <div class="col-12">
@@ -1299,7 +1326,10 @@
                 if (!ensure('kraj_ir')) data.kraj_ir = el.getAttribute('data-kraj') || data.kraj_ir || null;
                 if (!ensure('status_aktivnosti')) data.status_aktivnosti = el.getAttribute('data-status') || data.status_aktivnosti || '';
                 if (!ensure('label')) data.label = el.getAttribute('data-label') || data.label || '';
+                if (!ensure('grupa_radova_id')) data.grupa_radova_id = el.getAttribute('data-grupa-id') || data.grupa_radova_id || null;
                 if (!ensure('vrsta_radova_id')) data.vrsta_radova_id = el.getAttribute('data-vrsta-id') || data.vrsta_radova_id || null;
+                if (!ensure('pozicija_radova_id')) data.pozicija_radova_id = el.getAttribute('data-pozicija-id') || data.pozicija_radova_id || null;
+                if (!ensure('podpozicija_radova_id')) data.podpozicija_radova_id = el.getAttribute('data-podpozicija-id') || data.podpozicija_radova_id || null;
                 if (!ensure('vrstaRadova') && el.getAttribute('data-vrsta-id')) {
                     data.vrstaRadova = data.vrstaRadova || {
                         id: el.getAttribute('data-vrsta-id') || null,
@@ -1448,19 +1478,18 @@
             const pocEl = findField('pocetak_ir'); if (pocEl) pocEl.value = formatDate(data?.pocetak_ir);
             const krajEl = findField('kraj_ir'); if (krajEl) krajEl.value = formatDate(data?.kraj_ir);
 
-            // Grupa select (options are server-rendered but ensure value set)
+            // Kategorije: već su server-side selektovane; JS samo potvrdi vrednosti / cascade
             const grupaSel = findField('grupa_radova_id');
-            if (grupaSel) {
-                grupaSel.value = data?.grupa_radova_id ?? '';
+            if (grupaSel && data?.grupa_radova_id) {
+                grupaSel.value = String(data.grupa_radova_id);
             }
 
-            // Populate vrsta select using global VRSTE_DATA filtered by grupa
             const vrstaSel = findField('vrsta_radova_id');
-            if (vrstaSel) {
-                // rebuild options
+            if (vrstaSel && vrstaSel.tagName === 'SELECT') {
                 vrstaSel.innerHTML = '<option value="">Izaberi vrstu...</option>';
+                const grupaVal = grupaSel ? grupaSel.value : (data?.grupa_radova_id || '');
                 VRSTE_DATA.forEach(function(v) {
-                    if (!grupaSel || !grupaSel.value || String(v.grupa_radova_id) === String(grupaSel.value)) {
+                    if (!grupaVal || String(v.grupa_radova_id) === String(grupaVal)) {
                         const opt = document.createElement('option');
                         opt.value = v.id;
                         opt.text = v.sifra + ' - ' + v.naziv;
@@ -1468,15 +1497,14 @@
                         vrstaSel.appendChild(opt);
                     }
                 });
+                if (data?.vrsta_radova_id) vrstaSel.value = String(data.vrsta_radova_id);
             }
 
-            // Populate pozicija select using POZICIJE_DATA filtered by vrsta
             const pozicijaSel = findField('pozicija_radova_id');
-            if (pozicijaSel) {
+            if (pozicijaSel && pozicijaSel.tagName === 'SELECT') {
                 pozicijaSel.innerHTML = '<option value="">Izaberi poziciju...</option>';
+                const vrVal = (vrstaSel && vrstaSel.value) ? vrstaSel.value : (data?.vrsta_radova_id || '');
                 POZICIJE_DATA.forEach(function(p) {
-                    // determine vrsta filter value
-                    const vrVal = (vrstaSel && vrstaSel.value) ? vrstaSel.value : (data?.vrsta_radova_id || '');
                     if (!vrVal || String(p.vrsta_radova_id) === String(vrVal)) {
                         const opt = document.createElement('option');
                         opt.value = p.id;
@@ -1485,11 +1513,24 @@
                         pozicijaSel.appendChild(opt);
                     }
                 });
+                if (data?.pozicija_radova_id) pozicijaSel.value = String(data.pozicija_radova_id);
             }
 
-            // Podpozicija select
             const podSel = findField('podpozicija_radova_id');
-            if (podSel) podSel.value = data?.podpozicija_radova_id ?? '';
+            if (podSel && podSel.tagName === 'SELECT') {
+                podSel.innerHTML = '<option value="">Izaberi podpoziciju...</option>';
+                const pozVal = (pozicijaSel && pozicijaSel.value) ? pozicijaSel.value : (data?.pozicija_radova_id || '');
+                PODPOZICIJE_DATA.forEach(function(p) {
+                    if (!pozVal || String(p.pozicija_radova_id) === String(pozVal)) {
+                        const opt = document.createElement('option');
+                        opt.value = p.id;
+                        opt.text = (p.sifra ? (p.sifra + ' - ') : '') + p.naziv;
+                        if (data?.podpozicija_radova_id && String(data.podpozicija_radova_id) === String(p.id)) opt.selected = true;
+                        podSel.appendChild(opt);
+                    }
+                });
+                if (data?.podpozicija_radova_id) podSel.value = String(data.podpozicija_radova_id);
+            }
 
             // Numeric fields
             const planVEl = findField('planirana_vrednost_radova'); if (planVEl) planVEl.value = formatPlainToLocalized(data?.planirana_vrednost_radova ?? '');
@@ -1500,7 +1541,7 @@
         } finally {
             // Make specified fields readonly/disabled and mirror disabled values for form submit
             try {
-                const prefix = 'edit_' + id + '_';
+                const prefix = id + '_';
                 const readOnlyIds = ['grupa_radova_id', 'vrsta_radova_id', 'pozicija_radova_id', 'podpozicija_radova_id', 'sifra_ugovaranja'];
                 // remove previous mirror inputs inside this modal's form
                 if (formEl) {
