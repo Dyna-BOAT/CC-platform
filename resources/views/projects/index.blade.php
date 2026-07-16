@@ -20,6 +20,15 @@
             <button type="submit" class="btn btn-warning btn-outline-dark btn-sm ms-2">Filtriraj</button>
         </form>
 
+        @if(auth()->user()?->hasAnyRole(['Pravnik', 'admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Izvrsni direktor']))
+        <a
+            href="{{ route('projects.azuriranje-ugovaranja.export-all', ['status' => 'aktivan']) }}"
+            class="btn btn-success btn-sm ms-auto"
+        >
+            Export ugovaranja za aktivne projekte
+        </a>
+        @endif
+
         @if(auth()->user()->hasAnyRole(array_merge($rolesTopExec, ['Rukovodilac projektnog biroa'])))
         <!-- <button class="btn btn-success ms-auto small" data-bs-toggle="modal" data-bs-target="#createProjectModal">
             + Novi projekat

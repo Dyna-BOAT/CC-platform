@@ -439,6 +439,8 @@ Route::middleware('auth')->group(function () {
 
 
     Route::get('/lista-projekata', [ProjectController::class, 'index'])->name('projects.index');
+    Route::get('/lista-projekata/export/azuriranje-ugovaranja', [ProjectController::class, 'exportAzuriranjeUgovaranjaAll'])
+        ->name('projects.azuriranje-ugovaranja.export-all');
 
     Route::get('/lista-tendera', [TenderController::class, 'index'])->name('tenders.index');
     Route::put('/tenders/{tender}/tep0', [TenderController::class, 'updateTep0'])->name('tenders.tep0.update');

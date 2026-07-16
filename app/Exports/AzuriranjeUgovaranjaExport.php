@@ -6,13 +6,14 @@ use Maatwebsite\Excel\Concerns\Exportable;
 use Maatwebsite\Excel\Concerns\WithDrawings;
 use Maatwebsite\Excel\Concerns\WithEvents;
 use Maatwebsite\Excel\Concerns\WithStyles;
+use Maatwebsite\Excel\Concerns\WithTitle;
 use Maatwebsite\Excel\Events\AfterSheet;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Worksheet\Drawing;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class AzuriranjeUgovaranjaExport implements WithDrawings, WithStyles, WithEvents
+class AzuriranjeUgovaranjaExport implements WithDrawings, WithStyles, WithEvents, WithTitle
 {
     use Exportable;
 
@@ -25,6 +26,8 @@ class AzuriranjeUgovaranjaExport implements WithDrawings, WithStyles, WithEvents
 
     protected bool $includeFinancials;
 
+    protected ?string $sheetTitle;
+
     /**
      * @param array<int, array<int, mixed>> $data
      */
@@ -33,11 +36,13 @@ class AzuriranjeUgovaranjaExport implements WithDrawings, WithStyles, WithEvents
         string $nazivProjekta,
         ?string $logo = null,
         bool $includeFinancials = false,
+        ?string $sheetTitle = null,
     ) {
         $this->data = $data;
         $this->nazivProjekta = $nazivProjekta;
         $this->logo = $logo;
         $this->includeFinancials = $includeFinancials;
+        $this->sheetTitle = $sheetTitle;
     }
 
     /**
@@ -83,6 +88,19 @@ class AzuriranjeUgovaranjaExport implements WithDrawings, WithStyles, WithEvents
     protected function lastColumnLetter(): string
     {
         return $this->columnLetter(count($this->columns()) - 1);
+    }
+
+    public function title(): string
+    {
+        $title = trim((string) ($this->sheetTitle ?: $this->nazivProjekta ?: 'Projekat'));
+        $title = preg_replace('/[\[\]\*\:\/\\\\\?]/', ' ', $title) ?? 'Projekat';
+        $title = trim(preg_replace('/\s+/', ' ', $title) ?? 'Projekat');
+
+        if ($title === '') {
+            $title = 'Projekat';
+        }
+
+        return mb_substr($title, 0, 31);
     }
 
     public function drawings()
