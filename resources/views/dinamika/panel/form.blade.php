@@ -61,8 +61,7 @@
         <select class="form-select"
                 id="{{ $stavka_id }}grupa_radova_id"
                 name="grupa_radova_id"
-                required
-                onchange="window.__dinAddCascade && window.__dinAddCascade.onGrupa()">
+                required>
             <option value="">Izaberi grupu...</option>
             @foreach($grupe as $grupa)
                 <option value="{{ $grupa->id }}" data-sifra="{{ $grupa->sifra }}">{{ $grupa->sifra }} - {{ $grupa->naziv }}</option>
@@ -75,18 +74,8 @@
         <select class="form-select"
                 id="{{ $stavka_id }}vrsta_radova_id"
                 name="vrsta_radova_id"
-                disabled
-                onchange="window.__dinAddCascade && window.__dinAddCascade.onVrsta()">
+                disabled>
             <option value="">Izaberi vrstu...</option>
-            @foreach($vrste as $vrsta)
-                <option value="{{ $vrsta->id }}"
-                        data-grupa="{{ $vrsta->grupa_radova_id }}"
-                        data-parent="{{ $vrsta->grupa_radova_id }}"
-                        data-sifra="{{ $vrsta->sifra }}"
-                        hidden>
-                    {{ $vrsta->sifra }} - {{ $vrsta->naziv }}
-                </option>
-            @endforeach
         </select>
     </div>
 
@@ -95,17 +84,8 @@
         <select class="form-select"
                 id="{{ $stavka_id }}pozicija_radova_id"
                 name="pozicija_radova_id"
-                disabled
-                onchange="window.__dinAddCascade && window.__dinAddCascade.onPozicija()">
+                disabled>
             <option value="">Izaberi poziciju...</option>
-            @foreach($pozicije as $pozicija)
-                <option value="{{ $pozicija->id }}"
-                        data-parent="{{ $pozicija->vrsta_radova_id }}"
-                        data-sifra="{{ $pozicija->sifra }}"
-                        hidden>
-                    {{ $pozicija->sifra }} - {{ $pozicija->naziv }}
-                </option>
-            @endforeach
         </select>
     </div>
 
@@ -116,14 +96,6 @@
                 name="podpozicija_radova_id"
                 disabled>
             <option value="">Izaberi podpoziciju...</option>
-            @foreach($podpozicije as $podpozicija)
-                <option value="{{ $podpozicija->id }}"
-                        data-parent="{{ $podpozicija->pozicija_radova_id }}"
-                        data-sifra="{{ $podpozicija->sifra }}"
-                        hidden>
-                    {{ $podpozicija->sifra ? ($podpozicija->sifra . ' - ') : '' }}{{ $podpozicija->naziv }}
-                </option>
-            @endforeach
         </select>
     </div>
 
