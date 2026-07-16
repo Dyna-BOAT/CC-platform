@@ -37,7 +37,7 @@
             </a>
             <a href="{{ route('plan.podugovaranja.plan', $project->id) }}" class="btn btn-sm btn-outline-dark">Plan podugovaranja (faze)</a>
             <a href="{{ route('plan.odobrena-ponuda.index', $project->id) }}" class="btn btn-sm btn-outline-primary">Odobrena ponuda i dinamika</a>
-            <a href="{{ route('projects.show', $project->id) }}" class="btn btn-sm btn-secondary">Nazad na projekat</a>
+            {{-- <a href="{{ route('projects.show', $project->id) }}" class="btn btn-sm btn-secondary">Nazad na projekat</a> --}}
         </div>
     </div>
 
