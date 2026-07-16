@@ -17,8 +17,17 @@ class Kernel extends ConsoleKernel
 
     protected function schedule(Schedule $schedule): void
     {
-        $schedule->command('notify:subcontractor-deadlines')->daily();
-        $schedule->command('notify:project-comm-reminders')->dailyAt('08:00');
+        // Zahteva da na serveru radi `php artisan schedule:run` svaki minut
+        // (Docker: servis `scheduler` u docker-compose.yaml).
+        $schedule->command('notify:subcontractor-deadlines')
+            ->daily()
+            ->withoutOverlapping()
+            ->appendOutputTo(storage_path('logs/schedule-subcontractor-deadlines.log'));
+
+        $schedule->command('notify:project-comm-reminders')
+            ->dailyAt('08:00')
+            ->withoutOverlapping()
+            ->appendOutputTo(storage_path('logs/schedule-project-comm-reminders.log'));
     }
 
     protected function commands(): void

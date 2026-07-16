@@ -125,6 +125,43 @@ services:
     networks:
       - app-network
 
+  # Laravel scheduler — pokreće `schedule:run` svaki minut (budilnik za Kernel.php).
+  # Dnevni jobovi: notify:subcontractor-deadlines, notify:project-comm-reminders.
+  # Diže se sa običnim `docker compose up -d`.
+  scheduler:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: laravel-scheduler
+    restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - .:/var/www/html
+    environment:
+      <<: *laravel_env
+    command:
+      - sh
+      - -c
+      - |
+        cd /var/www/html
+        echo "[scheduler] boot $$(date -Iseconds)"
+        if ! php artisan --version; then
+          echo "[scheduler] artisan failed — check volume mount / vendor"
+          sleep 30
+          exit 1
+        fi
+        while true; do
+          echo "[scheduler] schedule:run $$(date -Iseconds)"
+          php artisan schedule:run --verbose --no-interaction || true
+          sleep 60
+        done
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - app-network
+
   qdrant:
     image: qdrant/qdrant:latest
     container_name: qdrant
