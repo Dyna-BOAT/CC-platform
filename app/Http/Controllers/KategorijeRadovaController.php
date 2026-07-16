@@ -12,25 +12,39 @@ class KategorijeRadovaController extends Controller
 {
     public function searchGrupa(Request $request)
     {
-        $q = $request->query('q');
-        $grupe = GrupaRadova::where('naziv', 'like', "%$q%")->get();
-        return response()->json($grupe);
+        $q = trim((string) $request->query('q', ''));
+        $query = GrupaRadova::query()->orderBy('sifra');
+        if ($q !== '') {
+            $query->where(function ($w) use ($q) {
+                $w->where('naziv', 'like', "%{$q}%")
+                    ->orWhere('sifra', 'like', "%{$q}%");
+            });
+        }
+
+        return response()->json($query->get(['id', 'sifra', 'naziv']));
     }
 
     public function searchVrsteByGrupa($grupaId, Request $request)
     {
-        $q = $request->query('q');
-        $vrste = VrstaRadova::where('grupa_radova_id', $grupaId)
-            ->where('naziv', 'like', "%$q%")
-            ->get();
-        return response()->json($vrste);
+        $q = trim((string) $request->query('q', ''));
+        $query = VrstaRadova::query()
+            ->where('grupa_radova_id', $grupaId)
+            ->orderBy('sifra');
+        if ($q !== '') {
+            $query->where(function ($w) use ($q) {
+                $w->where('naziv', 'like', "%{$q}%")
+                    ->orWhere('sifra', 'like', "%{$q}%");
+            });
+        }
+
+        return response()->json($query->get(['id', 'grupa_radova_id', 'sifra', 'naziv']));
     }
 
     public function searchPozicije($vrstaId, Request $request)
     {
         $pozicije = PozicijaRadova::where('vrsta_radova_id', $vrstaId)
-            ->orderBy('naziv')
-            ->get();
+            ->orderBy('sifra')
+            ->get(['id', 'vrsta_radova_id', 'sifra', 'naziv', 'opis']);
 
         return response()->json($pozicije);
     }
@@ -38,8 +52,9 @@ class KategorijeRadovaController extends Controller
     public function searchPodpozicije($pozicijaId, Request $request)
     {
         $podpozicije = PodpozicijaRadova::where('pozicija_radova_id', $pozicijaId)
+            ->orderBy('sifra')
             ->orderBy('naziv')
-            ->get();
+            ->get(['id', 'pozicija_radova_id', 'sifra', 'naziv']);
 
         return response()->json($podpozicije);
     }

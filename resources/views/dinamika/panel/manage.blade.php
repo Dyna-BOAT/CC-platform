@@ -972,27 +972,65 @@
             });
         });
 
+        const AJAX_VRSTE_URL = @json(url('/ajax/vrste-radova'));
+        const AJAX_POZICIJE_URL = @json(url('/ajax/pozicije-radova'));
+        const AJAX_PODPOZICIJE_URL = @json(url('/ajax/podpozicije-radova'));
+
+        function optionLabel(item) {
+            const sifra = (item && item.sifra) ? String(item.sifra).trim() : '';
+            const naziv = (item && (item.naziv || item.opis)) ? String(item.naziv || item.opis).trim() : '';
+            if (sifra && naziv) return sifra + ' - ' + naziv;
+            return sifra || naziv || ('#' + (item && item.id ? item.id : ''));
+        }
+
+        function resetSelect(sel, placeholder, disabled) {
+            if (!sel) return;
+            sel.innerHTML = '<option value="">' + placeholder + '</option>';
+            sel.disabled = !!disabled;
+            sel.value = '';
+        }
+
+        function fillSelectOptions(sel, items, selectedId, placeholder) {
+            if (!sel) return;
+            sel.innerHTML = '<option value="">' + placeholder + '</option>';
+            (items || []).forEach(function(item) {
+                const opt = document.createElement('option');
+                opt.value = item.id;
+                opt.textContent = optionLabel(item);
+                if (selectedId && String(selectedId) === String(item.id)) opt.selected = true;
+                sel.appendChild(opt);
+            });
+            if (selectedId) sel.value = String(selectedId);
+        }
+
         function populateVrste(prefix, selectedId, triggerCascade) {
             if (triggerCascade === undefined) triggerCascade = true;
             const sel = document.getElementById(prefix + 'vrsta_radova_id');
             const grupaEl = document.getElementById(prefix + 'grupa_radova_id');
             const grupaId = grupaEl ? (grupaEl.value || '') : '';
-            if (!sel) return;
-            sel.innerHTML = '<option value="">Izaberi vrstu...</option>';
-            sel.disabled = !grupaId;
-            VRSTE_DATA.forEach(function(v) {
-                if (grupaId && String(v.grupa_radova_id) === String(grupaId)) {
-                    const opt = document.createElement('option');
-                    opt.value = v.id;
-                    opt.text = v.sifra + ' - ' + v.naziv;
-                    if (selectedId && String(selectedId) === String(v.id)) opt.selected = true;
-                    sel.appendChild(opt);
-                }
-            });
-            if (triggerCascade) {
-                const evt = new Event('change');
-                sel.dispatchEvent(evt);
-            }
+            if (!sel) return Promise.resolve();
+
+            resetSelect(sel, 'Izaberi vrstu...', !grupaId);
+            // clear children immediately
+            const clearChildren = function() {
+                if (!triggerCascade) return Promise.resolve();
+                return populatePozicije(prefix, null, true);
+            };
+            if (!grupaId) return clearChildren();
+
+            return fetch(AJAX_VRSTE_URL + '/' + encodeURIComponent(grupaId), {
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+            })
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    sel.disabled = false;
+                    fillSelectOptions(sel, data, selectedId, 'Izaberi vrstu...');
+                    return clearChildren();
+                })
+                .catch(function(err) {
+                    console.error('Greška pri učitavanju vrsta', err);
+                    return clearChildren();
+                });
         }
 
         function populatePozicije(prefix, selectedId, triggerCascade) {
@@ -1000,85 +1038,75 @@
             const sel = document.getElementById(prefix + 'pozicija_radova_id');
             const vrstaEl = document.getElementById(prefix + 'vrsta_radova_id');
             const vrstaId = vrstaEl ? (vrstaEl.value || '') : '';
-            if (!sel) return;
-            sel.innerHTML = '<option value="">Izaberi poziciju...</option>';
-            sel.disabled = !vrstaId;
-            POZICIJE_DATA.forEach(function(p) {
-                if (vrstaId && String(p.vrsta_radova_id) === String(vrstaId)) {
-                    const opt = document.createElement('option');
-                    opt.value = p.id;
-                    opt.text = p.sifra + ' - ' + p.naziv;
-                    if (selectedId && String(selectedId) === String(p.id)) opt.selected = true;
-                    sel.appendChild(opt);
-                }
-            });
-            if (triggerCascade) {
-                const evt = new Event('change');
-                sel.dispatchEvent(evt);
-            }
+            if (!sel) return Promise.resolve();
+
+            resetSelect(sel, 'Izaberi poziciju...', !vrstaId);
+            const clearChildren = function() {
+                if (!triggerCascade) return Promise.resolve();
+                return populatePodpozicije(prefix, null);
+            };
+            if (!vrstaId) return clearChildren();
+
+            return fetch(AJAX_POZICIJE_URL + '/' + encodeURIComponent(vrstaId), {
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+            })
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    sel.disabled = false;
+                    fillSelectOptions(sel, data, selectedId, 'Izaberi poziciju...');
+                    return clearChildren();
+                })
+                .catch(function(err) {
+                    console.error('Greška pri učitavanju pozicija', err);
+                    return clearChildren();
+                });
         }
 
         function populatePodpozicije(prefix, selectedId) {
             const sel = document.getElementById(prefix + 'podpozicija_radova_id');
             const pozicijaEl = document.getElementById(prefix + 'pozicija_radova_id');
             const pozicijaId = pozicijaEl ? (pozicijaEl.value || '') : '';
-            if (!sel) return;
-            sel.innerHTML = '<option value="">Izaberi podpoziciju...</option>';
-            sel.disabled = !pozicijaId;
-            PODPOZICIJE_DATA.forEach(function(p) {
-                if (pozicijaId && String(p.pozicija_radova_id) === String(pozicijaId)) {
-                    const opt = document.createElement('option');
-                    opt.value = p.id;
-                    opt.text = (p.sifra ? (p.sifra + ' - ') : '') + p.naziv;
-                    if (selectedId && String(selectedId) === String(p.id)) opt.selected = true;
-                    sel.appendChild(opt);
-                }
-            });
+            if (!sel) return Promise.resolve();
+
+            resetSelect(sel, 'Izaberi podpoziciju...', !pozicijaId);
+            if (!pozicijaId) return Promise.resolve();
+
+            return fetch(AJAX_PODPOZICIJE_URL + '/' + encodeURIComponent(pozicijaId), {
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+            })
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    sel.disabled = false;
+                    fillSelectOptions(sel, data, selectedId, 'Izaberi podpoziciju...');
+                })
+                .catch(function(err) {
+                    console.error('Greška pri učitavanju podpozicija', err);
+                });
         }
 
         let dinamikaKategorijaCascadeLock = false;
 
         function applyKategorijaSelection(prefix, item) {
-            if (!item) return;
+            if (!item) return Promise.resolve();
 
             const grupaEl = document.getElementById(prefix + 'grupa_radova_id');
-            const vrstaEl = document.getElementById(prefix + 'vrsta_radova_id');
-            const pozicijaEl = document.getElementById(prefix + 'pozicija_radova_id');
-            const podpozicijaEl = document.getElementById(prefix + 'podpozicija_radova_id');
-            if (!grupaEl) return;
+            if (!grupaEl) return Promise.resolve();
 
             dinamikaKategorijaCascadeLock = true;
-            try {
-                if (item.grupa_radova_id) {
-                    grupaEl.value = String(item.grupa_radova_id);
-                }
-
-                populateVrste(prefix, item.vrsta_radova_id || null, false);
-                if (vrstaEl) {
-                    vrstaEl.disabled = !grupaEl.value;
-                    if (item.vrsta_radova_id) {
-                        vrstaEl.value = String(item.vrsta_radova_id);
-                    }
-                }
-
-                populatePozicije(prefix, item.pozicija_radova_id || null, false);
-                if (pozicijaEl) {
-                    pozicijaEl.disabled = !(vrstaEl && vrstaEl.value);
-                    if (item.pozicija_radova_id) {
-                        pozicijaEl.value = String(item.pozicija_radova_id);
-                    }
-                }
-
-                populatePodpozicije(prefix, item.podpozicija_radova_id || null);
-                if (podpozicijaEl) {
-                    podpozicijaEl.disabled = !(pozicijaEl && pozicijaEl.value);
-                    if (item.podpozicija_radova_id) {
-                        podpozicijaEl.value = String(item.podpozicija_radova_id);
-                    }
-                }
-            } finally {
-                dinamikaKategorijaCascadeLock = false;
+            if (item.grupa_radova_id) {
+                grupaEl.value = String(item.grupa_radova_id);
             }
+
+            return populateVrste(prefix, item.vrsta_radova_id || null, false)
+                .then(function() {
+                    return populatePozicije(prefix, item.pozicija_radova_id || null, false);
+                })
+                .then(function() {
+                    return populatePodpozicije(prefix, item.podpozicija_radova_id || null);
+                })
+                .finally(function() {
+                    dinamikaKategorijaCascadeLock = false;
+                });
         }
 
         function initDinamikaKategorijaSearch(input) {
@@ -1164,63 +1192,72 @@
 
         const addStavkaModal = document.getElementById('addStavkaModal');
         if (addStavkaModal) {
+            // Event delegation: grupa → vrste → pozicije → podpozicije
+            addStavkaModal.addEventListener('change', function(e) {
+                if (dinamikaKategorijaCascadeLock) return;
+                const t = e.target;
+                if (!t || !t.id) return;
+                if (t.id === 'new_grupa_radova_id') {
+                    populateVrste('new_', null, true);
+                } else if (t.id === 'new_vrsta_radova_id') {
+                    populatePozicije('new_', null, true);
+                } else if (t.id === 'new_pozicija_radova_id') {
+                    populatePodpozicije('new_', null);
+                }
+            });
+
             addStavkaModal.addEventListener('shown.bs.modal', function() {
                 document.querySelectorAll('#addStavkaModal .dinamika-kategorija-search').forEach(function(input) {
                     initDinamikaKategorijaSearch(input);
                 });
-                // Reset kaskade: vrsta/pozicija/podpozicija zavise od roditelja
-                const addPrefix = document.getElementById('new_grupa_radova_id') ? 'new_' : '';
-                if (document.getElementById(addPrefix + 'grupa_radova_id')) {
-                    populateVrste(addPrefix, null);
-                    populatePozicije(addPrefix, null);
-                    populatePodpozicije(addPrefix, null);
+                // Po otvaranju: child liste zavise od trenutnog roditelja
+                const grupaEl = document.getElementById('new_grupa_radova_id');
+                if (!grupaEl) return;
+                if (!grupaEl.value) {
+                    resetSelect(document.getElementById('new_vrsta_radova_id'), 'Izaberi vrstu...', true);
+                    resetSelect(document.getElementById('new_pozicija_radova_id'), 'Izaberi poziciju...', true);
+                    resetSelect(document.getElementById('new_podpozicija_radova_id'), 'Izaberi podpoziciju...', true);
+                } else {
+                    const vrstaEl = document.getElementById('new_vrsta_radova_id');
+                    const pozEl = document.getElementById('new_pozicija_radova_id');
+                    const selectedVrsta = vrstaEl ? vrstaEl.value : null;
+                    const selectedPoz = pozEl ? pozEl.value : null;
+                    const selectedPod = (document.getElementById('new_podpozicija_radova_id') || {}).value || null;
+                    populateVrste('new_', selectedVrsta || null, false).then(function() {
+                        return populatePozicije('new_', selectedPoz || null, false);
+                    }).then(function() {
+                        return populatePodpozicije('new_', selectedPod || null);
+                    });
                 }
             });
-        }
 
-        function bindKategorijaCascade(prefix) {
-            if (!prefix && prefix !== '') return;
-            const key = String(prefix);
-            if (window.__dinamikaCascadeBound && window.__dinamikaCascadeBound[key]) return;
-            window.__dinamikaCascadeBound = window.__dinamikaCascadeBound || {};
-
-            const grupaEl = document.getElementById(prefix + 'grupa_radova_id');
-            const vrstaEl = document.getElementById(prefix + 'vrsta_radova_id');
-            const pozicijaEl = document.getElementById(prefix + 'pozicija_radova_id');
-            if (!grupaEl || !vrstaEl) return;
-
-            window.__dinamikaCascadeBound[key] = true;
-
-            grupaEl.addEventListener('change', function() {
-                if (dinamikaKategorijaCascadeLock) return;
-                populateVrste(prefix, null);
+            // Reset forme pri zatvaranju da sledeće otvaranje krene čisto
+            addStavkaModal.addEventListener('hidden.bs.modal', function() {
+                const form = addStavkaModal.querySelector('form');
+                if (form) form.reset();
+                resetSelect(document.getElementById('new_vrsta_radova_id'), 'Izaberi vrstu...', true);
+                resetSelect(document.getElementById('new_pozicija_radova_id'), 'Izaberi poziciju...', true);
+                resetSelect(document.getElementById('new_podpozicija_radova_id'), 'Izaberi podpoziciju...', true);
+                const search = document.getElementById('new_kategorija_search');
+                if (search) search.value = '';
             });
-            vrstaEl.addEventListener('change', function() {
-                if (dinamikaKategorijaCascadeLock) return;
-                populatePozicije(prefix, null);
-            });
-            if (pozicijaEl) {
-                pozicijaEl.addEventListener('change', function() {
-                    if (dinamikaKategorijaCascadeLock) return;
-                    populatePodpozicije(prefix, null);
-                });
-            }
         }
 
-        // Add form cascade (prefix "new_")
-        const addPrefix = document.getElementById('new_grupa_radova_id') ? 'new_' : '';
-        if (document.getElementById(addPrefix + 'grupa_radova_id')) {
-            bindKategorijaCascade(addPrefix);
-            populateVrste(addPrefix, null);
-            populatePozicije(addPrefix, null);
-            populatePodpozicije(addPrefix, null);
-        }
+        // Inicijalno stanje add forme
+        resetSelect(document.getElementById('new_vrsta_radova_id'), 'Izaberi vrstu...', true);
+        resetSelect(document.getElementById('new_pozicija_radova_id'), 'Izaberi poziciju...', true);
+        resetSelect(document.getElementById('new_podpozicija_radova_id'), 'Izaberi podpoziciju...', true);
 
         // Ensure forms normalize localized inputs before submit
         // Add form inside add modal
         const addForm = document.querySelector('#addStavkaModal form');
         if (addForm) {
             addForm.addEventListener('submit', function() {
+                // Disabled selecti se ne šalju — omogući ih trenutno pred submit ako imaju vrednost
+                ['new_vrsta_radova_id', 'new_pozicija_radova_id', 'new_podpozicija_radova_id'].forEach(function(id) {
+                    const el = document.getElementById(id);
+                    if (el && el.disabled && el.value) el.disabled = false;
+                });
                 addForm.querySelectorAll('.localized-number').forEach(function(i) {
                     i.value = parseLocalizedToPlain(i.value);
                 });
