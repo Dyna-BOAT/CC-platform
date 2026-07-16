@@ -7,7 +7,7 @@
         <h4>Ažuriranje odobrene ponude — uparivanje sa stavkom plana — {{ $project->name }}</h4>
         <div class="d-flex gap-2">
             <a href="{{ route('dinamika.manage', $project->id) }}" class="btn btn-sm btn-outline-secondary" target="_blank" rel="noopener noreferrer">Dinamika izvođenja (dodaj stavke)</a>
-            <a href="{{ route('projects.show', $project->id) }}" class="btn btn-sm btn-secondary">Nazad na projekat</a>
+            {{-- <a href="{{ route('projects.show', $project->id) }}" class="btn btn-sm btn-secondary">Nazad na projekat</a> --}}
         </div>
     </div>
     <p class="text-muted small mb-3">
