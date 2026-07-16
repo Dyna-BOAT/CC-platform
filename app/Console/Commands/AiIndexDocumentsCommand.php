@@ -22,6 +22,8 @@ class AiIndexDocumentsCommand extends Command
                             {--sync : Run jobs synchronously}
                             {--seed-from-mysql : Seed ai_documents from MySQL text fields}
                             {--project= : Limit seed/index to one project_id}
+                            {--id= : Index only this ai_documents.id}
+                            {--source= : Limit by source (e.g. manual, mysql)}
                             {--limit=500 : Max documents to process after seed}';
 
     protected $description = 'Index ai_documents into Qdrant (chunk + embed + upsert)';
@@ -38,11 +40,20 @@ class AiIndexDocumentsCommand extends Command
             ->where('status', 'active')
             ->whereNotNull('content')
             ->where('content', '!=', '')
-            ->orderBy('id')
-            ->limit($limit);
+            ->orderBy('id');
+
+        if ($this->option('id')) {
+            $query->where('id', (int) $this->option('id'));
+        } else {
+            $query->limit($limit);
+        }
 
         if ($this->option('project')) {
             $query->where('project_id', (int) $this->option('project'));
+        }
+
+        if ($this->option('source')) {
+            $query->where('source', (string) $this->option('source'));
         }
 
         $docs = $query->get();
@@ -51,6 +62,9 @@ class AiIndexDocumentsCommand extends Command
 
             return self::SUCCESS;
         }
+
+        $this->info('OLLAMA_BASE_URL: '.(string) config('ai.ollama.base_url'));
+        $this->info('Embedding model: '.(string) config('ai.ollama.embedding_model'));
 
         $sync = (bool) $this->option('sync');
         foreach ($docs as $doc) {
