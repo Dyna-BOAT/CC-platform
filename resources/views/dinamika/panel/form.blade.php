@@ -58,9 +58,10 @@
 
     <div class="col-md-6">
         <label for="{{ $stavka_id }}grupa_radova_id" class="form-label">Grupa radova <span class="text-danger">*</span></label>
-        <select class="form-select"
+        <select class="form-select din-cat-grupa"
                 id="{{ $stavka_id }}grupa_radova_id"
                 name="grupa_radova_id"
+                data-din-prefix="{{ $stavka_id }}"
                 required>
             <option value="">Izaberi grupu...</option>
             @foreach($grupe as $grupa)
@@ -71,9 +72,10 @@
 
     <div class="col-md-6">
         <label for="{{ $stavka_id }}vrsta_radova_id" class="form-label">Vrsta radova</label>
-        <select class="form-select"
+        <select class="form-select din-cat-vrsta"
                 id="{{ $stavka_id }}vrsta_radova_id"
                 name="vrsta_radova_id"
+                data-din-prefix="{{ $stavka_id }}"
                 disabled>
             <option value="">Izaberi vrstu...</option>
         </select>
@@ -81,9 +83,10 @@
 
     <div class="col-md-6">
         <label for="{{ $stavka_id }}pozicija_radova_id" class="form-label">Pozicija radova</label>
-        <select class="form-select"
+        <select class="form-select din-cat-pozicija"
                 id="{{ $stavka_id }}pozicija_radova_id"
                 name="pozicija_radova_id"
+                data-din-prefix="{{ $stavka_id }}"
                 disabled>
             <option value="">Izaberi poziciju...</option>
         </select>
@@ -91,9 +94,10 @@
 
     <div class="col-md-6">
         <label for="{{ $stavka_id }}podpozicija_radova_id" class="form-label">Podpozicija radova</label>
-        <select class="form-select"
+        <select class="form-select din-cat-podpozicija"
                 id="{{ $stavka_id }}podpozicija_radova_id"
                 name="podpozicija_radova_id"
+                data-din-prefix="{{ $stavka_id }}"
                 disabled>
             <option value="">Izaberi podpoziciju...</option>
         </select>
