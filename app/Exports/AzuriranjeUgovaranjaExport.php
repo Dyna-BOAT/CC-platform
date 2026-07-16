@@ -47,28 +47,19 @@ class AzuriranjeUgovaranjaExport implements WithDrawings, WithStyles, WithEvents
     {
         $base = [
             'Tip',
-            'Šifra ugovaranja',
             'Grupa / Vrsta / Pozicija radova',
             'Podizvođač / Kooperant',
             'Naziv dokumenta',
             'Datum dokumenta',
-            'Početak',
-            'Kraj',
             'Uslovi plaćanja',
             'Napomene',
-            'Avans',
-            'Avans %',
-            'BZnR',
-            'Otpad',
-            'Bankarska garancija',
-            'Menica',
-            'Dobro izvršenje posla',
-            'Garancija garantni rok',
-            'Depozit',
+            'Prilozi',
+            'Sredstva obezbeđenja',
         ];
 
         if ($this->includeFinancials) {
-            $base[] = 'Vrednost';
+            $base[] = 'Troškovi gradilišta';
+            $base[] = 'Vrednost ugovora';
             $base[] = 'Valuta';
         }
 
@@ -117,29 +108,20 @@ class AzuriranjeUgovaranjaExport implements WithDrawings, WithStyles, WithEvents
     {
         $widths = [
             'A' => 10,
-            'B' => 14,
-            'C' => 36,
-            'D' => 28,
-            'E' => 30,
-            'F' => 14,
-            'G' => 12,
-            'H' => 12,
-            'I' => 28,
-            'J' => 24,
-            'K' => 8,
-            'L' => 10,
-            'M' => 8,
-            'N' => 8,
-            'O' => 12,
-            'P' => 8,
-            'Q' => 12,
-            'R' => 12,
-            'S' => 8,
+            'B' => 36,
+            'C' => 28,
+            'D' => 30,
+            'E' => 14,
+            'F' => 28,
+            'G' => 24,
+            'H' => 18,
+            'I' => 26,
         ];
 
         if ($this->includeFinancials) {
-            $widths['T'] = 16;
-            $widths['U'] = 10;
+            $widths['J'] = 18;
+            $widths['K'] = 16;
+            $widths['L'] = 10;
         }
 
         foreach ($widths as $col => $w) {
@@ -194,15 +176,14 @@ class AzuriranjeUgovaranjaExport implements WithDrawings, WithStyles, WithEvents
                     ->getBorders()->getAllBorders()
                     ->setBorderStyle(Border::BORDER_THIN);
 
-                $sheet->getStyle('C5:C' . $lastRow)->getAlignment()->setWrapText(true);
-                $sheet->getStyle('I5:J' . $lastRow)->getAlignment()->setWrapText(true);
+                $sheet->getStyle('B5:D' . $lastRow)->getAlignment()->setWrapText(true);
+                $sheet->getStyle('F5:I' . $lastRow)->getAlignment()->setWrapText(true);
                 $sheet->getStyle('A5:A' . $lastRow)->getAlignment()->setHorizontal('center');
-                $sheet->getStyle('F5:H' . $lastRow)->getAlignment()->setHorizontal('center');
-                $sheet->getStyle('K5:S' . $lastRow)->getAlignment()->setHorizontal('center');
+                $sheet->getStyle('E5:E' . $lastRow)->getAlignment()->setHorizontal('center');
 
                 if ($this->includeFinancials) {
-                    $sheet->getStyle('T5:T' . $lastRow)->getNumberFormat()->setFormatCode('#,##0.00');
-                    $sheet->getStyle('U5:U' . $lastRow)->getAlignment()->setHorizontal('center');
+                    $sheet->getStyle('J5:K' . $lastRow)->getNumberFormat()->setFormatCode('#,##0.00');
+                    $sheet->getStyle('J5:L' . $lastRow)->getAlignment()->setHorizontal('center');
                 }
             },
         ];

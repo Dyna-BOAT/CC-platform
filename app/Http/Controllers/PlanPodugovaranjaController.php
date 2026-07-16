@@ -1305,9 +1305,19 @@ class PlanPodugovaranjaController extends Controller
             ->orderByDesc('created_at')
             ->get();
 
+        $nalogIds = \App\Models\Nalog::query()
+            ->where(function ($q) use ($projectId) {
+                $q->where('projekat', $projectId)
+                    ->orWhere('project_id', $projectId);
+            })
+            ->pluck('id');
+        $troskoviGradilista = (float) \App\Models\RacunNaloga::query()
+            ->whereIn('nalog_id', $nalogIds)
+            ->sum('iznos');
+
         $rows = [];
         foreach ($ugovori as $ugovor) {
-            $context = $this->buildAzuriranjeUgovaranjaContext($ugovor);
+            $context = $this->buildAzuriranjeUgovaranjaContext($ugovor, $troskoviGradilista);
             $rows[] = $this->buildAzuriranjeUgovaranjaRow(
                 'Ugovor',
                 $context,
@@ -1338,9 +1348,9 @@ class PlanPodugovaranjaController extends Controller
     }
 
     /**
-     * @return array{sifra: string, kategorija: string, partner: string, pocetak: string, kraj: string, uslovi: string, napomene: string, avans: bool, avans_iznos: mixed, bznr: bool, otpad: bool, bankarska_garancija: bool, menica: bool, dobro_izvrsenje_posla: bool, garancija_garantni_rok: bool, depozit: bool, vrednost: float, valuta: string}
+     * @return array{kategorija: string, partner: string, uslovi: string, napomene: string, prilozi: string, sredstva_obezbedjenja: string, troskovi_gradilista: float, vrednost: float, valuta: string}
      */
-    private function buildAzuriranjeUgovaranjaContext(UgovorPodizvodjac $ugovor): array
+    private function buildAzuriranjeUgovaranjaContext(UgovorPodizvodjac $ugovor, float $troskoviGradilista): array
     {
         $plan = $ugovor->planUgovaranja;
 
@@ -1352,41 +1362,62 @@ class PlanPodugovaranjaController extends Controller
             $kategorija = (string) ($plan?->opis ?? '');
         }
 
-        $sifra = (string) ($plan?->sifra_ugovaranja ?? '');
-        if ($sifra === '' && $plan) {
-            $sifra = '#' . $plan->id;
-        }
-
         $partner = trim((string) (
             optional($ugovor->partner)->naziv
             ?? optional($plan?->poslovniPartner)->naziv
             ?? ($plan?->kooperant ?? '')
         ));
 
+        $prilozi = [];
+        if ((bool) $ugovor->bznr) {
+            $prilozi[] = 'BZnR';
+        }
+        if ((bool) $ugovor->otpad) {
+            $prilozi[] = 'Otpad';
+        }
+
+        $sredstvaObezbedjenja = [];
+        if ((bool) $ugovor->bankarska_garancija) {
+            $sredstvaObezbedjenja[] = 'Bankarska garancija';
+        }
+        if ((bool) $ugovor->menica) {
+            $sredstvaObezbedjenja[] = 'Menica';
+        }
+        if ((bool) $ugovor->dobro_izvrsenje_posla) {
+            $sredstvaObezbedjenja[] = 'Dobro izvršenje posla';
+        }
+        if ((bool) $ugovor->garancija_garantni_rok) {
+            $sredstvaObezbedjenja[] = 'Garancija garantni rok';
+        }
+        if ((bool) $ugovor->depozit) {
+            $sredstvaObezbedjenja[] = 'Depozit';
+        }
+
+        $usloviPlacanja = 'Bez avansa';
+        if ((bool) $ugovor->avans) {
+            $procenatAvansa = $ugovor->avans_iznos !== null && $ugovor->avans_iznos !== ''
+                ? rtrim(rtrim(number_format((float) $ugovor->avans_iznos, 2, '.', ''), '0'), '.')
+                : null;
+            $usloviPlacanja = $procenatAvansa !== null && $procenatAvansa !== ''
+                ? ('Avans ' . $procenatAvansa . '%')
+                : 'Avans';
+        }
+
         return [
-            'sifra' => $sifra,
             'kategorija' => $kategorija,
             'partner' => $partner,
-            'pocetak' => $this->formatPlanExportDate($ugovor->pocetak),
-            'kraj' => $this->formatPlanExportDate($ugovor->kraj),
-            'uslovi' => (string) ($ugovor->uslovi_placanja ?? ''),
+            'uslovi' => $usloviPlacanja,
             'napomene' => (string) ($ugovor->napomene ?? ''),
-            'avans' => (bool) $ugovor->avans,
-            'avans_iznos' => $ugovor->avans_iznos,
-            'bznr' => (bool) $ugovor->bznr,
-            'otpad' => (bool) $ugovor->otpad,
-            'bankarska_garancija' => (bool) $ugovor->bankarska_garancija,
-            'menica' => (bool) $ugovor->menica,
-            'dobro_izvrsenje_posla' => (bool) $ugovor->dobro_izvrsenje_posla,
-            'garancija_garantni_rok' => (bool) $ugovor->garancija_garantni_rok,
-            'depozit' => (bool) $ugovor->depozit,
+            'prilozi' => implode(', ', $prilozi),
+            'sredstva_obezbedjenja' => implode(', ', $sredstvaObezbedjenja),
+            'troskovi_gradilista' => $troskoviGradilista,
             'vrednost' => (float) ($ugovor->vrednost ?? 0),
             'valuta' => (string) ($ugovor->valuta ?? ''),
         ];
     }
 
     /**
-     * @param array{sifra: string, kategorija: string, partner: string, pocetak: string, kraj: string, uslovi: string, napomene: string, avans: bool, avans_iznos: mixed, bznr: bool, otpad: bool, bankarska_garancija: bool, menica: bool, dobro_izvrsenje_posla: bool, garancija_garantni_rok: bool, depozit: bool, vrednost: float, valuta: string} $context
+     * @param array{kategorija: string, partner: string, uslovi: string, napomene: string, prilozi: string, sredstva_obezbedjenja: string, troskovi_gradilista: float, vrednost: float, valuta: string} $context
      * @return array<int, mixed>
      */
     private function buildAzuriranjeUgovaranjaRow(
@@ -1398,39 +1429,23 @@ class PlanPodugovaranjaController extends Controller
     ): array {
         $row = [
             $tip,
-            $context['sifra'],
             $context['kategorija'],
             $context['partner'],
             $documentName,
             $documentDate,
-            $context['pocetak'],
-            $context['kraj'],
             $context['uslovi'],
             $context['napomene'],
-            $this->formatExportBool($context['avans']),
-            $context['avans'] && $context['avans_iznos'] !== null && $context['avans_iznos'] !== ''
-                ? (float) $context['avans_iznos']
-                : '',
-            $this->formatExportBool($context['bznr']),
-            $this->formatExportBool($context['otpad']),
-            $this->formatExportBool($context['bankarska_garancija']),
-            $this->formatExportBool($context['menica']),
-            $this->formatExportBool($context['dobro_izvrsenje_posla']),
-            $this->formatExportBool($context['garancija_garantni_rok']),
-            $this->formatExportBool($context['depozit']),
+            $context['prilozi'],
+            $context['sredstva_obezbedjenja'],
         ];
 
         if ($includeFinancials) {
+            $row[] = $context['troskovi_gradilista'] > 0 ? $context['troskovi_gradilista'] : '';
             $row[] = $context['vrednost'] > 0 ? $context['vrednost'] : '';
             $row[] = $context['valuta'];
         }
 
         return $row;
-    }
-
-    private function formatExportBool(bool $value): string
-    {
-        return $value ? 'Da' : 'Ne';
     }
 
     private function resolveUgovorDocumentName(UgovorPodizvodjac $ugovor): string
