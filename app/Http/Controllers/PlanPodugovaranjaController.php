@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Collection;
 use App\Models\DinamikaPlanLink;
 use App\Exports\PlanPodugovaranjaExport;
+use App\Exports\AzuriranjeUgovaranjaExport;
 use Maatwebsite\Excel\Facades\Excel;
 use Illuminate\Support\Carbon;
 
@@ -1267,6 +1268,199 @@ class PlanPodugovaranjaController extends Controller
             new PlanPodugovaranjaExport($rows, (string) ($project->name ?? ''), null, $includeFinancials),
             $filename
         );
+    }
+
+    /**
+     * Export svih sačuvanih ugovora i aneksa sa strane „Ažuriranje ugovaranja”.
+     * Pristup: svi ulogovani korisnici koji mogu pristupiti strani.
+     * Finansijske kolone vide iste role kao u exportPodugovaranje.
+     */
+    public function exportAzuriranjeUgovaranja(Request $request, $projectId)
+    {
+        $project = Project::findOrFail($projectId);
+
+        $user = auth()->user();
+        if (!$user) {
+            abort(403);
+        }
+
+        $financialsRoles = [
+            'admin', 'superadmin', 'Direktor', 'Izvršni direktor', 'Operativni direktor',
+            'Koordinator projekta', 'Plan i analiza',
+        ];
+        $includeFinancials = (bool) $user->hasAnyRole($financialsRoles);
+
+        $planIds = PlanUgovaranja::where('project_id', $projectId)->pluck('id')->all();
+
+        $ugovori = UgovorPodizvodjac::whereIn('plan_ugovaranja_id', $planIds)
+            ->with([
+                'partner',
+                'aneksi',
+                'odobrenaPonudaFile',
+                'planUgovaranja.grupaRadova',
+                'planUgovaranja.vrstaRadova',
+                'planUgovaranja.pozicijaRadova',
+                'planUgovaranja.poslovniPartner',
+            ])
+            ->orderByDesc('created_at')
+            ->get();
+
+        $rows = [];
+        foreach ($ugovori as $ugovor) {
+            $context = $this->buildAzuriranjeUgovaranjaContext($ugovor);
+            $rows[] = $this->buildAzuriranjeUgovaranjaRow(
+                'Ugovor',
+                $context,
+                $this->resolveUgovorDocumentName($ugovor),
+                $this->formatPlanExportDate($ugovor->created_at),
+                $includeFinancials
+            );
+
+            foreach ($ugovor->aneksi ?? [] as $aneks) {
+                $rows[] = $this->buildAzuriranjeUgovaranjaRow(
+                    'Aneks',
+                    $context,
+                    (string) ($aneks->original_name ?? 'Aneks'),
+                    $this->formatPlanExportDate($aneks->created_at),
+                    $includeFinancials
+                );
+            }
+        }
+
+        $filename = 'azuriranje_ugovaranja_'
+            . preg_replace('/[^A-Za-z0-9_-]+/', '_', (string) $project->name)
+            . '_' . date('Ymd_His') . '.xlsx';
+
+        return Excel::download(
+            new AzuriranjeUgovaranjaExport($rows, (string) ($project->name ?? ''), null, $includeFinancials),
+            $filename
+        );
+    }
+
+    /**
+     * @return array{sifra: string, kategorija: string, partner: string, pocetak: string, kraj: string, uslovi: string, napomene: string, avans: bool, avans_iznos: mixed, bznr: bool, otpad: bool, bankarska_garancija: bool, menica: bool, dobro_izvrsenje_posla: bool, garancija_garantni_rok: bool, depozit: bool, vrednost: float, valuta: string}
+     */
+    private function buildAzuriranjeUgovaranjaContext(UgovorPodizvodjac $ugovor): array
+    {
+        $plan = $ugovor->planUgovaranja;
+
+        $grupa = trim((string) (optional($plan?->grupaRadova)->sifra ?? '') . ' ' . (string) (optional($plan?->grupaRadova)->naziv ?? ''));
+        $vrsta = trim((string) (optional($plan?->vrstaRadova)->sifra ?? '') . ' ' . (string) (optional($plan?->vrstaRadova)->naziv ?? ''));
+        $pozicija = trim((string) (optional($plan?->pozicijaRadova)->sifra ?? '') . ' ' . (string) (optional($plan?->pozicijaRadova)->naziv ?? ''));
+        $kategorija = implode(' / ', array_filter([$grupa, $vrsta, $pozicija]));
+        if ($kategorija === '') {
+            $kategorija = (string) ($plan?->opis ?? '');
+        }
+
+        $sifra = (string) ($plan?->sifra_ugovaranja ?? '');
+        if ($sifra === '' && $plan) {
+            $sifra = '#' . $plan->id;
+        }
+
+        $partner = trim((string) (
+            optional($ugovor->partner)->naziv
+            ?? optional($plan?->poslovniPartner)->naziv
+            ?? ($plan?->kooperant ?? '')
+        ));
+
+        return [
+            'sifra' => $sifra,
+            'kategorija' => $kategorija,
+            'partner' => $partner,
+            'pocetak' => $this->formatPlanExportDate($ugovor->pocetak),
+            'kraj' => $this->formatPlanExportDate($ugovor->kraj),
+            'uslovi' => (string) ($ugovor->uslovi_placanja ?? ''),
+            'napomene' => (string) ($ugovor->napomene ?? ''),
+            'avans' => (bool) $ugovor->avans,
+            'avans_iznos' => $ugovor->avans_iznos,
+            'bznr' => (bool) $ugovor->bznr,
+            'otpad' => (bool) $ugovor->otpad,
+            'bankarska_garancija' => (bool) $ugovor->bankarska_garancija,
+            'menica' => (bool) $ugovor->menica,
+            'dobro_izvrsenje_posla' => (bool) $ugovor->dobro_izvrsenje_posla,
+            'garancija_garantni_rok' => (bool) $ugovor->garancija_garantni_rok,
+            'depozit' => (bool) $ugovor->depozit,
+            'vrednost' => (float) ($ugovor->vrednost ?? 0),
+            'valuta' => (string) ($ugovor->valuta ?? ''),
+        ];
+    }
+
+    /**
+     * @param array{sifra: string, kategorija: string, partner: string, pocetak: string, kraj: string, uslovi: string, napomene: string, avans: bool, avans_iznos: mixed, bznr: bool, otpad: bool, bankarska_garancija: bool, menica: bool, dobro_izvrsenje_posla: bool, garancija_garantni_rok: bool, depozit: bool, vrednost: float, valuta: string} $context
+     * @return array<int, mixed>
+     */
+    private function buildAzuriranjeUgovaranjaRow(
+        string $tip,
+        array $context,
+        string $documentName,
+        string $documentDate,
+        bool $includeFinancials
+    ): array {
+        $row = [
+            $tip,
+            $context['sifra'],
+            $context['kategorija'],
+            $context['partner'],
+            $documentName,
+            $documentDate,
+            $context['pocetak'],
+            $context['kraj'],
+            $context['uslovi'],
+            $context['napomene'],
+            $this->formatExportBool($context['avans']),
+            $context['avans'] && $context['avans_iznos'] !== null && $context['avans_iznos'] !== ''
+                ? (float) $context['avans_iznos']
+                : '',
+            $this->formatExportBool($context['bznr']),
+            $this->formatExportBool($context['otpad']),
+            $this->formatExportBool($context['bankarska_garancija']),
+            $this->formatExportBool($context['menica']),
+            $this->formatExportBool($context['dobro_izvrsenje_posla']),
+            $this->formatExportBool($context['garancija_garantni_rok']),
+            $this->formatExportBool($context['depozit']),
+        ];
+
+        if ($includeFinancials) {
+            $row[] = $context['vrednost'] > 0 ? $context['vrednost'] : '';
+            $row[] = $context['valuta'];
+        }
+
+        return $row;
+    }
+
+    private function formatExportBool(bool $value): string
+    {
+        return $value ? 'Da' : 'Ne';
+    }
+
+    private function resolveUgovorDocumentName(UgovorPodizvodjac $ugovor): string
+    {
+        if (!empty($ugovor->google_file_id)) {
+            $planFile = PlanUgovaranjaFile::where('plan_ugovaranja_id', $ugovor->plan_ugovaranja_id)
+                ->where('type', 'ugovor')
+                ->when($ugovor->created_at, function ($q) use ($ugovor) {
+                    $q->where('created_at', '<=', $ugovor->created_at);
+                })
+                ->orderByDesc('created_at')
+                ->first();
+
+            if ($planFile && !empty($planFile->filename)) {
+                return basename((string) $planFile->filename);
+            }
+
+            return 'Ugovor (Drive)';
+        }
+
+        $planFile = PlanUgovaranjaFile::where('plan_ugovaranja_id', $ugovor->plan_ugovaranja_id)
+            ->where('type', 'ugovor')
+            ->orderByDesc('created_at')
+            ->first();
+
+        if ($planFile && !empty($planFile->filename)) {
+            return basename((string) $planFile->filename);
+        }
+
+        return 'Ugovor';
     }
 
     private function formatPlanExportDate(mixed $value): string
