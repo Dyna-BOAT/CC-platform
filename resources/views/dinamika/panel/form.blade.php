@@ -58,31 +58,32 @@
 
     <div class="col-md-6">
         <label for="{{ $stavka_id }}grupa_radova_id" class="form-label">Grupa radova <span class="text-danger">*</span></label>
-        <select class="form-select js-din-cascade-grupa"
+        <select class="form-select"
                 id="{{ $stavka_id }}grupa_radova_id"
                 name="grupa_radova_id"
-                data-prefix="{{ $stavka_id }}"
-                required>
+                required
+                onchange="window.__dinAddCascade && window.__dinAddCascade.onGrupa()">
             <option value="">Izaberi grupu...</option>
             @foreach($grupe as $grupa)
-                <option value="{{ $grupa->id }}">{{ $grupa->sifra }} - {{ $grupa->naziv }}</option>
+                <option value="{{ $grupa->id }}" data-sifra="{{ $grupa->sifra }}">{{ $grupa->sifra }} - {{ $grupa->naziv }}</option>
             @endforeach
         </select>
     </div>
 
     <div class="col-md-6">
         <label for="{{ $stavka_id }}vrsta_radova_id" class="form-label">Vrsta radova</label>
-        <select class="form-select js-din-cascade-vrsta"
+        <select class="form-select"
                 id="{{ $stavka_id }}vrsta_radova_id"
                 name="vrsta_radova_id"
-                data-prefix="{{ $stavka_id }}"
-                disabled>
+                disabled
+                onchange="window.__dinAddCascade && window.__dinAddCascade.onVrsta()">
             <option value="">Izaberi vrstu...</option>
             @foreach($vrste as $vrsta)
                 <option value="{{ $vrsta->id }}"
+                        data-grupa="{{ $vrsta->grupa_radova_id }}"
                         data-parent="{{ $vrsta->grupa_radova_id }}"
-                        hidden
-                        disabled>
+                        data-sifra="{{ $vrsta->sifra }}"
+                        hidden>
                     {{ $vrsta->sifra }} - {{ $vrsta->naziv }}
                 </option>
             @endforeach
@@ -91,17 +92,17 @@
 
     <div class="col-md-6">
         <label for="{{ $stavka_id }}pozicija_radova_id" class="form-label">Pozicija radova</label>
-        <select class="form-select js-din-cascade-pozicija"
+        <select class="form-select"
                 id="{{ $stavka_id }}pozicija_radova_id"
                 name="pozicija_radova_id"
-                data-prefix="{{ $stavka_id }}"
-                disabled>
+                disabled
+                onchange="window.__dinAddCascade && window.__dinAddCascade.onPozicija()">
             <option value="">Izaberi poziciju...</option>
             @foreach($pozicije as $pozicija)
                 <option value="{{ $pozicija->id }}"
                         data-parent="{{ $pozicija->vrsta_radova_id }}"
-                        hidden
-                        disabled>
+                        data-sifra="{{ $pozicija->sifra }}"
+                        hidden>
                     {{ $pozicija->sifra }} - {{ $pozicija->naziv }}
                 </option>
             @endforeach
@@ -110,17 +111,16 @@
 
     <div class="col-md-6">
         <label for="{{ $stavka_id }}podpozicija_radova_id" class="form-label">Podpozicija radova</label>
-        <select class="form-select js-din-cascade-podpozicija"
+        <select class="form-select"
                 id="{{ $stavka_id }}podpozicija_radova_id"
                 name="podpozicija_radova_id"
-                data-prefix="{{ $stavka_id }}"
                 disabled>
             <option value="">Izaberi podpoziciju...</option>
             @foreach($podpozicije as $podpozicija)
                 <option value="{{ $podpozicija->id }}"
                         data-parent="{{ $podpozicija->pozicija_radova_id }}"
-                        hidden
-                        disabled>
+                        data-sifra="{{ $podpozicija->sifra }}"
+                        hidden>
                     {{ $podpozicija->sifra ? ($podpozicija->sifra . ' - ') : '' }}{{ $podpozicija->naziv }}
                 </option>
             @endforeach
