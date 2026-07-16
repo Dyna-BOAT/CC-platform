@@ -623,20 +623,22 @@
                                     <div class="col-12 col-md-6">
                                         <label for="{{ $stavka_id }}status_aktivnosti" class="form-label small mb-1">Status aktivnosti</label>
                                         <select class="form-select form-select-sm" id="{{ $stavka_id }}status_aktivnosti" name="status_aktivnosti">
-                                            <option value="">Izaberi...</option>
-                                            <option value="planirano">Planirano</option>
-                                            <option value="u_toku">U toku</option>
-                                            <option value="zavrseno">Završeno</option>
-                                            <option value="odlozeno">Odloženo</option>
+                                            @php $currentStatus = (string) ($stavka->status_aktivnosti ?? ''); @endphp
+                                            <option value="" @selected($currentStatus === '')>Izaberi...</option>
+                                            <option value="planirano" @selected($currentStatus === 'planirano')>Planirano</option>
+                                            <option value="u_toku" @selected($currentStatus === 'u_toku')>U toku</option>
+                                            <option value="zavrseno" @selected($currentStatus === 'zavrseno')>Završeno</option>
+                                            <option value="odlozeno" @selected($currentStatus === 'odlozeno')>Odloženo</option>
                                         </select>
                                     </div>
 
                                     <div class="col-12 col-md-6">
                                         <label for="{{ $stavka_id }}label" class="form-label small mb-1">Label</label>
                                         <select class="form-select form-select-sm" id="{{ $stavka_id }}label" name="label">
-                                            <option value="">—</option>
-                                            <option value="kriticna">Kritična</option>
-                                            <option value="stop">STOP</option>
+                                            @php $currentLabel = (string) ($stavka->label ?? ''); @endphp
+                                            <option value="" @selected($currentLabel === '')>—</option>
+                                            <option value="kriticna" @selected($currentLabel === 'kriticna')>Kritična</option>
+                                            <option value="stop" @selected($currentLabel === 'stop')>STOP</option>
                                         </select>
                                     </div>
 
@@ -1283,6 +1285,8 @@
                 if (!ensure('opis_radova')) data.opis_radova = el.getAttribute('data-opis') || data.opis_radova || '';
                 if (!ensure('pocetak_ir')) data.pocetak_ir = el.getAttribute('data-pocetak') || data.pocetak_ir || null;
                 if (!ensure('kraj_ir')) data.kraj_ir = el.getAttribute('data-kraj') || data.kraj_ir || null;
+                if (!ensure('status_aktivnosti')) data.status_aktivnosti = el.getAttribute('data-status') || data.status_aktivnosti || '';
+                if (!ensure('label')) data.label = el.getAttribute('data-label') || data.label || '';
                 if (!ensure('vrsta_radova_id')) data.vrsta_radova_id = el.getAttribute('data-vrsta-id') || data.vrsta_radova_id || null;
                 if (!ensure('vrstaRadova') && el.getAttribute('data-vrsta-id')) {
                     data.vrstaRadova = data.vrstaRadova || {
@@ -1377,23 +1381,20 @@
             const wbsEl = findField('wbs_kod'); if (wbsEl) wbsEl.value = data?.wbs_kod ?? '';
             const statusEl = findField('status_aktivnosti');
             if (statusEl) {
-                const desired = data?.status_aktivnosti ?? '';
+                const desired = String(data?.status_aktivnosti ?? '').trim();
                 let matched = false;
                 Array.from(statusEl.options).forEach(function(opt) {
-                    if (String(opt.value) === String(desired)) {
-                        opt.selected = true; matched = true;
-                    } else {
-                        opt.selected = false;
-                    }
+                    const same = String(opt.value) === desired
+                        || String(opt.value).toLowerCase() === desired.toLowerCase();
+                    opt.selected = same;
+                    if (same) matched = true;
                 });
-                if (!matched && desired) {
-                    // if no exact match, attempt case-insensitive match
-                    Array.from(statusEl.options).forEach(function(opt) {
-                        if (String(opt.value).toLowerCase() === String(desired).toLowerCase()) opt.selected = true;
-                    });
+                if (!matched && desired === '') {
+                    statusEl.value = '';
+                } else if (matched) {
+                    statusEl.value = desired;
                 }
-                // trigger change
-                try { statusEl.dispatchEvent(new Event('change')); } catch (e) {}
+                try { statusEl.dispatchEvent(new Event('change', { bubbles: true })); } catch (e) {}
             }
             const labelEl = findField('label');
             if (labelEl) {
