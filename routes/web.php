@@ -173,6 +173,10 @@ Route::get('/ai', [\App\Http\Controllers\Ai\AiDashboardController::class, 'index
     ->middleware(['auth', 'verified', 'role:admin|superadmin'])
     ->name('ai.dashboard');
 
+Route::post('/ai/documents', [\App\Http\Controllers\Ai\AiDocumentController::class, 'store'])
+    ->middleware(['auth', 'verified', 'role:admin|superadmin'])
+    ->name('ai.documents.store');
+
 Route::get('/uputstvo/organizacija-dokumentacije', function () {
     $disk = Storage::disk('public');
     $base = 'sabloniIzvodjenje';

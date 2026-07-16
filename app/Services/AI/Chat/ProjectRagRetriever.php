@@ -48,14 +48,8 @@ class ProjectRagRetriever
             }
 
             try {
-                $raw = $this->qdrant->search($def['name'], $vector, $quota, [
-                    'must' => [
-                        [
-                            'key' => 'project_id',
-                            'match' => ['value' => (int) $project->id],
-                        ],
-                    ],
-                ], true);
+                $filter = $this->buildSearchFilter((int) $project->id, $key);
+                $raw = $this->qdrant->search($def['name'], $vector, $quota, $filter, true);
             } catch (\Throwable) {
                 continue;
             }
@@ -79,11 +73,17 @@ class ProjectRagRetriever
             }
         }
 
+        // Always pull a few global legal hits for contract / legal / general questions
+        if (in_array($intent, ['contract_payment', 'legal', 'risk', 'general'], true)) {
+            $merged = array_merge($merged, $this->searchGlobalLegal($vector, max(3, (int) ceil($limit / 2)), $intent));
+        }
+
         // Fallback: if contract intent found nothing useful, search all collections
         $hasUsefulContract = collect($merged)->contains(function (SearchHit $hit) {
             return str_contains(mb_strtolower($hit->text), 'uslovi plaćanja')
                 || str_contains(mb_strtolower($hit->text), 'uslovi placanja')
-                || ($hit->metadata['collection_key'] ?? '') === 'contracts';
+                || ($hit->metadata['collection_key'] ?? '') === 'contracts'
+                || ($hit->metadata['collection_key'] ?? '') === 'legal';
         });
 
         if ($intent === 'contract_payment' && ! $hasUsefulContract) {
@@ -92,14 +92,8 @@ class ProjectRagRetriever
                     continue;
                 }
                 try {
-                    $raw = $this->qdrant->search($def['name'], $vector, 3, [
-                        'must' => [
-                            [
-                                'key' => 'project_id',
-                                'match' => ['value' => (int) $project->id],
-                            ],
-                        ],
-                    ], true);
+                    $filter = $this->buildSearchFilter((int) $project->id, $def['key']);
+                    $raw = $this->qdrant->search($def['name'], $vector, 3, $filter, true);
                 } catch (\Throwable) {
                     continue;
                 }
@@ -134,6 +128,67 @@ class ProjectRagRetriever
         }
 
         return array_slice($unique, 0, $limit);
+    }
+
+    /**
+     * Project-scoped filter, except for global legal knowledge base.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function buildSearchFilter(int $projectId, string $collectionKey): ?array
+    {
+        if ($collectionKey === 'legal') {
+            // Global legal KB: no project filter (payload often omits null project_id).
+            return null;
+        }
+
+        return [
+            'must' => [
+                [
+                    'key' => 'project_id',
+                    'match' => ['value' => $projectId],
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * @return list<SearchHit>
+     */
+    private function searchGlobalLegal(array $vector, int $limit, string $intent): array
+    {
+        $name = $this->collections->fullName('legal');
+        if (! $this->qdrant->collectionExists($name)) {
+            return [];
+        }
+
+        try {
+            // No project filter: global legal corpus
+            $raw = $this->qdrant->search($name, $vector, $limit, null, true);
+        } catch (\Throwable) {
+            return [];
+        }
+
+        $hits = [];
+        foreach ($raw as $row) {
+            $payload = is_array($row['payload'] ?? null) ? $row['payload'] : [];
+            $text = (string) ($payload['text'] ?? '');
+            unset($payload['text']);
+            $payload['collection'] = $name;
+            $payload['collection_key'] = 'legal';
+
+            $score = (float) ($row['score'] ?? 0);
+            $score = $this->adjustScore($score, 'legal', $text, $intent);
+
+            $hits[] = new SearchHit(
+                text: $text,
+                score: $score,
+                metadata: $payload,
+                id: $row['id'] ?? null,
+            );
+        }
+
+        return $hits;
     }
 
     /**
@@ -178,8 +233,14 @@ class ProjectRagRetriever
             return 'avans_plan';
         }
 
+        if (preg_match('/zakon|planiranj\w*\s+i\s+izgradnj|pravn\w*\s+okvir|ugovorn\w*\s+obavez|podizvo[dđ]a[cč]|investitor.*rok|rok.*investitor/u', $q)) {
+            if (preg_match('/zakon|planiranj|pravn\w*\s+okvir|ugovorn\w*\s+obavez/u', $q)) {
+                return 'legal';
+            }
+        }
+
         if (preg_match('/uslov(i|e)?\s+pla[cć]anj|avans|rok\s+pla[cć]anj|valuta\s+pla[cć]anj|ugovor(a|u|om)?\s+(investitor|podizvo)/u', $q)
-            || (str_contains($q, 'ugovor') && preg_match('/pla[cć]anj|uslov|klauzul|obavez/u', $q))
+            || (str_contains($q, 'ugovor') && preg_match('/pla[cć]anj|uslov|klauzul|obavez|rok/u', $q))
             || str_contains($q, 'sumiraj uslove')) {
             // "avans" alone without plan → still contract_payment / uslovi; avans_plan caught above
             if (str_contains($q, 'avans') && ! preg_match('/uslov|pla[cć]anj|ugovor/u', $q) && preg_match('/plan|predlo|raspored/u', $q)) {
@@ -211,7 +272,8 @@ class ProjectRagRetriever
     private function expandQueryForIntent(string $query, string $intent): string
     {
         return match ($intent) {
-            'contract_payment' => $query."\nUslovi plaćanja ugovora investitora. Uslovi plaćanja ugovora podizvođača. Avans. Rok plaćanja.",
+            'contract_payment' => $query."\nUslovi plaćanja ugovora investitora. Uslovi plaćanja ugovora podizvođača. Avans. Rok plaćanja. Zakon o planiranju i izgradnji.",
+            'legal' => $query."\nZakon o planiranju i izgradnji. Ugovorne obaveze. Rokovi. Investitor. Podizvođač. Izvođač radova.",
             'tender' => $query."\nVrsta projekta. Način tenderisanja. Način obračuna.",
             'risk' => $query."\nRizik kašnjenje reklamacija ugovor dinamika finansijski organizacioni.",
             default => $query,
@@ -224,12 +286,13 @@ class ProjectRagRetriever
     private function preferredCollectionKeys(string $intent): array
     {
         return match ($intent) {
-            'contract_payment' => ['contracts'],
+            'contract_payment' => ['contracts', 'legal'],
+            'legal' => ['legal', 'contracts'],
             'tender' => ['tenders'],
             'dinamika' => ['documents'],
             'nabavka' => ['documents'],
             'comm_mail' => ['meetings'],
-            'risk' => ['risks', 'documents', 'contracts', 'meetings'],
+            'risk' => ['risks', 'documents', 'contracts', 'legal', 'meetings'],
             default => [],
         };
     }
@@ -238,9 +301,12 @@ class ProjectRagRetriever
     {
         $lower = mb_strtolower($text);
 
-        if ($intent === 'contract_payment') {
+        if ($intent === 'contract_payment' || $intent === 'legal') {
             if ($collectionKey === 'contracts') {
                 $score *= 1.35;
+            }
+            if ($collectionKey === 'legal') {
+                $score *= 1.4;
             }
             if (str_contains($lower, 'uslovi plaćanja') || str_contains($lower, 'uslovi placanja')) {
                 $score *= 1.5;

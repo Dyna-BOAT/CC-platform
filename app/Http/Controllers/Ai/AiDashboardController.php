@@ -3,10 +3,14 @@
 namespace App\Http\Controllers\Ai;
 
 use App\Http\Controllers\Controller;
+use App\Models\AiDocument;
+use App\Models\AiDocumentType;
 use App\Models\AiProcessingLog;
 use App\Models\AiSetting;
+use App\Models\Project;
 use App\Services\AI\Qdrant\QdrantCollectionManager;
 use App\Services\AI\Qdrant\QdrantService;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
 class AiDashboardController extends Controller
@@ -36,6 +40,18 @@ class AiDashboardController extends Controller
             ->limit(10)
             ->get();
 
+        $documentTypes = AiDocumentType::optionsForSelect();
+        $projects = Project::query()
+            ->where('status', 'aktivan')
+            ->orderBy('name')
+            ->get(['id', 'name']);
+
+        $recentManualDocs = AiDocument::query()
+            ->where('source', 'manual')
+            ->orderByDesc('id')
+            ->limit(15)
+            ->get();
+
         return view('ai.dashboard', [
             'health' => $health,
             'collectionRows' => $collectionRows,
@@ -51,6 +67,10 @@ class AiDashboardController extends Controller
                 'init_at' => AiSetting::getValue('ai.init_at'),
             ],
             'qdrantUrl' => $qdrant->baseUrl(),
+            'documentTypes' => $documentTypes,
+            'projects' => $projects,
+            'recentManualDocs' => $recentManualDocs,
+            'aiDocumentTypesReady' => Schema::hasTable('ai_document_types'),
         ]);
     }
 }

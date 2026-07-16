@@ -8,6 +8,7 @@ class QdrantCollectionManager
         'documents',
         'contracts',
         'meetings',
+        'legal',
         'risks',
         'tenders',
         'site_reports',

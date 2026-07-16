@@ -39,7 +39,7 @@ return [
     'collections' => [
         'documents' => [
             'name' => 'documents',
-            'purpose' => 'Dinamika, plan ugovaranja, plan nabavke (MySQL tekst)',
+            'purpose' => 'Dinamika, plan ugovaranja, plan nabavke (MySQL tekst) + prilagođeni tipovi',
         ],
         'contracts' => [
             'name' => 'contracts',
@@ -47,8 +47,12 @@ return [
         ],
         'meetings' => [
             'name' => 'meetings',
-            // Tehnički naziv kolekcije ostaje scp_meetings; sadržaj = modul Komunikacija (mail), ne zapisnici sastanaka.
-            'purpose' => 'Komunikacija mail (dopisi, RFI, RFC, obaveštenja…)',
+            // Tehnički naziv kolekcije ostaje scp_meetings; sadržaj = mail komunikacija + ručni zapisnici.
+            'purpose' => 'Komunikacija mail + zapisnici sastanaka',
+        ],
+        'legal' => [
+            'name' => 'legal',
+            'purpose' => 'Zakoni / pravna podloga (npr. Zakon o planiranju i izgradnji)',
         ],
         'risks' => [
             'name' => 'risks',
@@ -65,6 +69,37 @@ return [
         'drawings' => [
             'name' => 'drawings',
             'purpose' => 'Crteži / tehnički opis',
+        ],
+    ],
+
+    /*
+    | Built-in document types for manual copy-paste ingest (AI dashboard).
+    | Custom types are stored in ai_document_types and default to collection "documents".
+    */
+    'document_types' => [
+        'zakon' => [
+            'label' => 'Zakon',
+            'collection_key' => 'legal',
+            'requires_project' => false,
+            'default_scope' => 'global',
+        ],
+        'ugovor_investitor' => [
+            'label' => 'Ugovor Investitor',
+            'collection_key' => 'contracts',
+            'requires_project' => true,
+            'default_scope' => 'project',
+        ],
+        'ugovor_podizvodjac' => [
+            'label' => 'Ugovor Podizvođač',
+            'collection_key' => 'contracts',
+            'requires_project' => true,
+            'default_scope' => 'project',
+        ],
+        'zapisnik_sastanka' => [
+            'label' => 'Zapisnik sastanka',
+            'collection_key' => 'meetings',
+            'requires_project' => true,
+            'default_scope' => 'project',
         ],
     ],
 
