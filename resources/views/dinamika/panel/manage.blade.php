@@ -623,8 +623,20 @@
                                     <div class="col-12 col-md-6">
                                         <label for="{{ $stavka_id }}status_aktivnosti" class="form-label small mb-1">Status aktivnosti</label>
                                         <select class="form-select form-select-sm" id="{{ $stavka_id }}status_aktivnosti" name="status_aktivnosti">
-                                            @php $currentStatus = (string) ($stavka->status_aktivnosti ?? ''); @endphp
-                                            <option value="" @selected($currentStatus === '')>Izaberi...</option>
+                                            @php
+                                                $rawStatus = mb_strtolower(trim((string) ($stavka->status_aktivnosti ?? '')), 'UTF-8');
+                                                $currentStatus = match (true) {
+                                                    $rawStatus === '' => 'planirano',
+                                                    in_array($rawStatus, ['planirano', 'planirana', 'planiran'], true) => 'planirano',
+                                                    in_array($rawStatus, ['u_toku', 'u toku', 'utoku'], true) => 'u_toku',
+                                                    in_array($rawStatus, ['zavrseno', 'završeno', 'zavrsena', 'završena'], true) => 'zavrseno',
+                                                    in_array($rawStatus, ['odlozeno', 'odloženo', 'odlozena', 'odložena'], true) => 'odlozeno',
+                                                    default => $rawStatus,
+                                                };
+                                                if (! in_array($currentStatus, ['planirano', 'u_toku', 'zavrseno', 'odlozeno'], true)) {
+                                                    $currentStatus = 'planirano';
+                                                }
+                                            @endphp
                                             <option value="planirano" @selected($currentStatus === 'planirano')>Planirano</option>
                                             <option value="u_toku" @selected($currentStatus === 'u_toku')>U toku</option>
                                             <option value="zavrseno" @selected($currentStatus === 'zavrseno')>Završeno</option>
@@ -1381,19 +1393,20 @@
             const wbsEl = findField('wbs_kod'); if (wbsEl) wbsEl.value = data?.wbs_kod ?? '';
             const statusEl = findField('status_aktivnosti');
             if (statusEl) {
-                const desired = String(data?.status_aktivnosti ?? '').trim();
-                let matched = false;
+                const normalizeStatus = function (raw) {
+                    const s = String(raw ?? '').trim().toLowerCase();
+                    if (!s) return 'planirano';
+                    if (['planirano', 'planirana', 'planiran'].includes(s)) return 'planirano';
+                    if (['u_toku', 'u toku', 'utoku'].includes(s)) return 'u_toku';
+                    if (['zavrseno', 'završeno', 'zavrsena', 'završena'].includes(s)) return 'zavrseno';
+                    if (['odlozeno', 'odloženo', 'odlozena', 'odložena'].includes(s)) return 'odlozeno';
+                    return ['planirano', 'u_toku', 'zavrseno', 'odlozeno'].includes(s) ? s : 'planirano';
+                };
+                const desired = normalizeStatus(data?.status_aktivnosti);
                 Array.from(statusEl.options).forEach(function(opt) {
-                    const same = String(opt.value) === desired
-                        || String(opt.value).toLowerCase() === desired.toLowerCase();
-                    opt.selected = same;
-                    if (same) matched = true;
+                    opt.selected = String(opt.value) === desired;
                 });
-                if (!matched && desired === '') {
-                    statusEl.value = '';
-                } else if (matched) {
-                    statusEl.value = desired;
-                }
+                statusEl.value = desired;
                 try { statusEl.dispatchEvent(new Event('change', { bubbles: true })); } catch (e) {}
             }
             const labelEl = findField('label');

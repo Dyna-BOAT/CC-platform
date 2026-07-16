@@ -27,11 +27,16 @@
     <div class="col-md-6">
         <label for="{{ $stavka_id }}status_aktivnosti" class="form-label">Status aktivnosti</label>
         <select class="form-select" id="{{ $stavka_id }}status_aktivnosti" name="status_aktivnosti">
-            <option value="">Izaberi...</option>
-            <option value="planirano">Planirano</option>
-            <option value="u_toku">U toku</option>
-            <option value="zavrseno">Završeno</option>
-            <option value="odlozeno">Odloženo</option>
+            @php
+                $formStatus = strtolower(trim((string) (isset($stavka) ? ($stavka->status_aktivnosti ?? '') : '')));
+                if ($formStatus === '') {
+                    $formStatus = 'planirano';
+                }
+            @endphp
+            <option value="planirano" @selected($formStatus === 'planirano')>Planirano</option>
+            <option value="u_toku" @selected($formStatus === 'u_toku')>U toku</option>
+            <option value="zavrseno" @selected($formStatus === 'zavrseno')>Završeno</option>
+            <option value="odlozeno" @selected($formStatus === 'odlozeno')>Odloženo</option>
         </select>
     </div>
 
