@@ -2,6 +2,31 @@
 @include('layouts.navigation')
 
 @section('content')
+<style>
+    .ugovor-actions {
+        min-height: 32px;
+    }
+    .ugovor-action-form {
+        display: inline-flex;
+        align-items: center;
+        margin: 0;
+    }
+    .ugovor-action-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 32px;
+        height: 32px;
+        line-height: 1.2;
+        padding: 0.25rem 0.6rem;
+        white-space: nowrap;
+        box-sizing: border-box;
+        vertical-align: middle;
+    }
+    .ugovor-action-btn i {
+        line-height: 1;
+    }
+</style>
 <div class="container py-4">
     <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
         <h4 class="mb-0">Ažuriranje ugovaranja — {{ $project->name }}</h4>
@@ -517,14 +542,14 @@
                                 @endphp
                                 <div class="col-12">
                                     <div class="card shadow-sm">
-                                        <div class="card-header bg-light d-flex justify-content-between align-items-start flex-wrap gap-2">
+                                        <div class="card-header bg-light d-flex justify-content-between align-items-center flex-wrap gap-2">
                                             <div>
                                                 <strong>Ugovor</strong> — {{ optional($d->partner)->naziv ?? 'Kooperant #' . ($d->poslovni_partner_id ?? '-') }}<br>
                                                 <small class="text-muted">{{ $d->created_at?->format('d.m.Y H:i') ?? '-' }}</small>
                                             </div>
-                                            <div class="d-flex gap-2 flex-wrap">
+                                            <div class="ugovor-actions d-flex align-items-center flex-wrap gap-2">
                                                 <button type="button"
-                                                        class="btn btn-sm btn-outline-primary pick-aneks"
+                                                        class="btn btn-sm btn-outline-primary pick-aneks ugovor-action-btn"
                                                         data-bs-toggle="modal"
                                                         data-bs-target="#anexModal"
                                                         data-plan-id="{{ $d->plan_ugovaranja_id }}"
@@ -533,17 +558,17 @@
                                                     Dodaj aneks
                                                 </button>
                                                 @if($ugovorUrl)
-                                                    <a href="{{ $ugovorUrl }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary">
+                                                    <a href="{{ $ugovorUrl }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary ugovor-action-btn">
                                                         <i class="bi bi-file-earmark-text"></i> Pogledaj ugovor
                                                     </a>
                                                 @else
-                                                    <button type="button" class="btn btn-sm btn-outline-secondary" disabled title="Fajl ugovora nije priložen">
+                                                    <button type="button" class="btn btn-sm btn-outline-secondary ugovor-action-btn" disabled title="Fajl ugovora nije priložen">
                                                         <i class="bi bi-file-earmark-x"></i> Ugovor: bez fajla
                                                     </button>
                                                 @endif
                                                 <button type="button"
                                                         id="edit-ugovor-{{ $d->id }}"
-                                                        class="btn btn-sm btn-outline-warning edit-ugovor"
+                                                        class="btn btn-sm btn-outline-warning edit-ugovor ugovor-action-btn"
                                                         data-bs-toggle="modal"
                                                         data-bs-target="#editUgovorModal"
                                                         data-ugovor-id="{{ $d->id }}"
@@ -573,17 +598,17 @@
                                                 @if($d->canBeDeletedBy(auth()->user()))
                                                 <form method="POST"
                                                       action="{{ route('plan.podugovaranja.ugovor.delete', [$project->id, $d->id]) }}"
-                                                      class="d-inline"
+                                                      class="ugovor-action-form m-0"
                                                       onsubmit="return confirm('Da li ste sigurni da želite da obrišete ovaj ugovor podizvođača?');">
                                                     @csrf
                                                     @method('DELETE')
-                                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Obriši ugovor">
+                                                    <button type="submit" class="btn btn-sm btn-outline-danger ugovor-action-btn" title="Obriši ugovor">
                                                         <i class="bi bi-trash"></i> Obriši
                                                     </button>
                                                 </form>
                                                 @endif
                                                 @if($odobrenaPonudaUrl)
-                                                    <a href="{{ $odobrenaPonudaUrl }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-info">
+                                                    <a href="{{ $odobrenaPonudaUrl }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-info ugovor-action-btn">
                                                         <i class="bi bi-clipboard-check"></i> Odobrena ponuda
                                                     </a>
                                                 @endif
