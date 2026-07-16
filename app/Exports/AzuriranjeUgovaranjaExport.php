@@ -59,7 +59,8 @@ class AzuriranjeUgovaranjaExport implements WithDrawings, WithStyles, WithEvents
 
         if ($this->includeFinancials) {
             $base[] = 'Troškovi gradilišta';
-            $base[] = 'Vrednost ugovora';
+            $base[] = 'Vrednost ugovora (RSD)';
+            $base[] = 'Vrednost ugovora (EUR)';
             $base[] = 'Valuta';
         }
 
@@ -120,8 +121,9 @@ class AzuriranjeUgovaranjaExport implements WithDrawings, WithStyles, WithEvents
 
         if ($this->includeFinancials) {
             $widths['J'] = 18;
-            $widths['K'] = 16;
-            $widths['L'] = 10;
+            $widths['K'] = 18;
+            $widths['L'] = 18;
+            $widths['M'] = 10;
         }
 
         foreach ($widths as $col => $w) {
@@ -176,14 +178,16 @@ class AzuriranjeUgovaranjaExport implements WithDrawings, WithStyles, WithEvents
                     ->getBorders()->getAllBorders()
                     ->setBorderStyle(Border::BORDER_THIN);
 
+                $sheet->setAutoFilter('A4:' . $lastCol . '4');
+
                 $sheet->getStyle('B5:D' . $lastRow)->getAlignment()->setWrapText(true);
                 $sheet->getStyle('F5:I' . $lastRow)->getAlignment()->setWrapText(true);
                 $sheet->getStyle('A5:A' . $lastRow)->getAlignment()->setHorizontal('center');
                 $sheet->getStyle('E5:E' . $lastRow)->getAlignment()->setHorizontal('center');
 
                 if ($this->includeFinancials) {
-                    $sheet->getStyle('J5:K' . $lastRow)->getNumberFormat()->setFormatCode('#,##0.00');
-                    $sheet->getStyle('J5:L' . $lastRow)->getAlignment()->setHorizontal('center');
+                    $sheet->getStyle('J5:L' . $lastRow)->getNumberFormat()->setFormatCode('#,##0.00');
+                    $sheet->getStyle('J5:M' . $lastRow)->getAlignment()->setHorizontal('center');
                 }
             },
         ];
