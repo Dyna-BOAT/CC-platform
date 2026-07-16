@@ -911,17 +911,11 @@
 
 <script>
 (function () {
-    var modal = document.getElementById('addStavkaModal');
-    if (!modal || modal.dataset.cascadeBound === '1') return;
-    modal.dataset.cascadeBound = '1';
-
     var URLS = {
         vrste: @json(url('/ajax/vrste-radova')),
         pozicije: @json(url('/ajax/pozicije-radova')),
         podpozicije: @json(url('/ajax/podpozicije-radova'))
     };
-
-    function el(id) { return document.getElementById(id); }
 
     function labelOf(item) {
         var sifra = (item.sifra || '').toString().trim();
@@ -930,132 +924,159 @@
         return sifra || naziv || ('#' + item.id);
     }
 
-    function clearSelect(select, placeholder, disable) {
-        if (!select) return;
-        select.innerHTML = '<option value="">' + placeholder + '</option>';
-        select.value = '';
-        select.disabled = !!disable;
+    function clearSelect($sel, placeholder, disable) {
+        if (!$sel || !$sel.length) return;
+        $sel.empty().append($('<option>', { value: '', text: placeholder }));
+        $sel.val('');
+        $sel.prop('disabled', !!disable);
     }
 
-    function fillSelect(select, items, placeholder, selectedId) {
-        if (!select) return;
-        select.innerHTML = '<option value="">' + placeholder + '</option>';
+    function fillSelect($sel, items, placeholder, selectedId) {
+        if (!$sel || !$sel.length) return;
+        $sel.empty().append($('<option>', { value: '', text: placeholder }));
         (items || []).forEach(function (item) {
-            var opt = document.createElement('option');
-            opt.value = item.id;
-            opt.textContent = labelOf(item);
-            select.appendChild(opt);
+            $sel.append($('<option>', { value: item.id, text: labelOf(item) }));
         });
-        select.disabled = false;
-        if (selectedId) select.value = String(selectedId);
+        $sel.prop('disabled', false);
+        if (selectedId) $sel.val(String(selectedId));
     }
 
     function loadJson(url) {
-        return fetch(url, {
-            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
-            credentials: 'same-origin'
-        }).then(function (r) {
-            if (!r.ok) throw new Error('HTTP ' + r.status);
-            return r.json();
+        return $.ajax({
+            url: url,
+            method: 'GET',
+            dataType: 'json',
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
         });
     }
 
-    function onGrupaChange() {
-        var grupaId = (el('new_grupa_radova_id') || {}).value || '';
-        clearSelect(el('new_vrsta_radova_id'), 'Izaberi vrstu...', true);
-        clearSelect(el('new_pozicija_radova_id'), 'Izaberi poziciju...', true);
-        clearSelect(el('new_podpozicija_radova_id'), 'Izaberi podpoziciju...', true);
+    function fieldsForPrefix(prefix) {
+        return {
+            grupa: $('#' + prefix + 'grupa_radova_id'),
+            vrsta: $('#' + prefix + 'vrsta_radova_id'),
+            pozicija: $('#' + prefix + 'pozicija_radova_id'),
+            podpozicija: $('#' + prefix + 'podpozicija_radova_id')
+        };
+    }
+
+    function onGrupaChange(prefix) {
+        var f = fieldsForPrefix(prefix);
+        var grupaId = f.grupa.val() || '';
+        clearSelect(f.vrsta, 'Izaberi vrstu...', true);
+        clearSelect(f.pozicija, 'Izaberi poziciju...', true);
+        clearSelect(f.podpozicija, 'Izaberi podpoziciju...', true);
         if (!grupaId) return;
         loadJson(URLS.vrste + '/' + encodeURIComponent(grupaId))
-            .then(function (data) {
-                fillSelect(el('new_vrsta_radova_id'), data, 'Izaberi vrstu...');
+            .done(function (data) {
+                fillSelect(f.vrsta, data, 'Izaberi vrstu...');
             })
-            .catch(function (err) { console.error('Učitavanje vrsta:', err); });
+            .fail(function (xhr) {
+                console.error('Učitavanje vrsta:', xhr && xhr.status, xhr && xhr.responseText);
+            });
     }
 
-    function onVrstaChange() {
-        var vrstaId = (el('new_vrsta_radova_id') || {}).value || '';
-        clearSelect(el('new_pozicija_radova_id'), 'Izaberi poziciju...', true);
-        clearSelect(el('new_podpozicija_radova_id'), 'Izaberi podpoziciju...', true);
+    function onVrstaChange(prefix) {
+        var f = fieldsForPrefix(prefix);
+        var vrstaId = f.vrsta.val() || '';
+        clearSelect(f.pozicija, 'Izaberi poziciju...', true);
+        clearSelect(f.podpozicija, 'Izaberi podpoziciju...', true);
         if (!vrstaId) return;
         loadJson(URLS.pozicije + '/' + encodeURIComponent(vrstaId))
-            .then(function (data) {
-                fillSelect(el('new_pozicija_radova_id'), data, 'Izaberi poziciju...');
+            .done(function (data) {
+                fillSelect(f.pozicija, data, 'Izaberi poziciju...');
             })
-            .catch(function (err) { console.error('Učitavanje pozicija:', err); });
+            .fail(function (xhr) {
+                console.error('Učitavanje pozicija:', xhr && xhr.status, xhr && xhr.responseText);
+            });
     }
 
-    function onPozicijaChange() {
-        var pozicijaId = (el('new_pozicija_radova_id') || {}).value || '';
-        clearSelect(el('new_podpozicija_radova_id'), 'Izaberi podpoziciju...', true);
+    function onPozicijaChange(prefix) {
+        var f = fieldsForPrefix(prefix);
+        var pozicijaId = f.pozicija.val() || '';
+        clearSelect(f.podpozicija, 'Izaberi podpoziciju...', true);
         if (!pozicijaId) return;
         loadJson(URLS.podpozicije + '/' + encodeURIComponent(pozicijaId))
-            .then(function (data) {
-                fillSelect(el('new_podpozicija_radova_id'), data, 'Izaberi podpoziciju...');
+            .done(function (data) {
+                fillSelect(f.podpozicija, data, 'Izaberi podpoziciju...');
             })
-            .catch(function (err) { console.error('Učitavanje podpozicija:', err); });
+            .fail(function (xhr) {
+                console.error('Učitavanje podpozicija:', xhr && xhr.status, xhr && xhr.responseText);
+            });
     }
 
-    modal.addEventListener('change', function (e) {
-        var t = e.target;
-        if (!t || !t.id) return;
-        if (t.id === 'new_grupa_radova_id') onGrupaChange();
-        else if (t.id === 'new_vrsta_radova_id') onVrstaChange();
-        else if (t.id === 'new_pozicija_radova_id') onPozicijaChange();
+    function prefixFromSelectId(id) {
+        // new_grupa_radova_id -> new_
+        // 123_grupa_radova_id -> 123_
+        return String(id || '').replace(/(grupa|vrsta|pozicija|podpozicija)_radova_id$/, '');
+    }
+
+    // Event delegation (radi i za Dodaj i za Izmeni)
+    $(document).on('change', 'select[id$="_grupa_radova_id"]', function () {
+        if (this.id.indexOf('filter_') === 0) return;
+        onGrupaChange(prefixFromSelectId(this.id));
+    });
+    $(document).on('change', 'select[id$="_vrsta_radova_id"]', function () {
+        if (this.id.indexOf('filter_') === 0) return;
+        onVrstaChange(prefixFromSelectId(this.id));
+    });
+    $(document).on('change', 'select[id$="_pozicija_radova_id"]', function () {
+        onPozicijaChange(prefixFromSelectId(this.id));
     });
 
-    modal.addEventListener('shown.bs.modal', function () {
-        // Ako nema grupe — child-ovi ostaju prazni
-        if (!(el('new_grupa_radova_id') || {}).value) {
-            clearSelect(el('new_vrsta_radova_id'), 'Izaberi vrstu...', true);
-            clearSelect(el('new_pozicija_radova_id'), 'Izaberi poziciju...', true);
-            clearSelect(el('new_podpozicija_radova_id'), 'Izaberi podpoziciju...', true);
+    // Dodaj stavku: reset child lista
+    $('#addStavkaModal').on('shown.bs.modal', function () {
+        var f = fieldsForPrefix('new_');
+        if (!f.grupa.val()) {
+            clearSelect(f.vrsta, 'Izaberi vrstu...', true);
+            clearSelect(f.pozicija, 'Izaberi poziciju...', true);
+            clearSelect(f.podpozicija, 'Izaberi podpoziciju...', true);
         }
     });
-
-    modal.addEventListener('hidden.bs.modal', function () {
-        var form = modal.querySelector('form');
+    $('#addStavkaModal').on('hidden.bs.modal', function () {
+        var form = this.querySelector('form');
         if (form) form.reset();
-        clearSelect(el('new_vrsta_radova_id'), 'Izaberi vrstu...', true);
-        clearSelect(el('new_pozicija_radova_id'), 'Izaberi poziciju...', true);
-        clearSelect(el('new_podpozicija_radova_id'), 'Izaberi podpoziciju...', true);
-        var search = el('new_kategorija_search');
-        if (search) search.value = '';
+        var f = fieldsForPrefix('new_');
+        clearSelect(f.vrsta, 'Izaberi vrstu...', true);
+        clearSelect(f.pozicija, 'Izaberi poziciju...', true);
+        clearSelect(f.podpozicija, 'Izaberi podpoziciju...', true);
+        $('#new_kategorija_search').val('');
     });
 
-    // Početno stanje
-    clearSelect(el('new_vrsta_radova_id'), 'Izaberi vrstu...', true);
-    clearSelect(el('new_pozicija_radova_id'), 'Izaberi poziciju...', true);
-    clearSelect(el('new_podpozicija_radova_id'), 'Izaberi podpoziciju...', true);
+    // Početno stanje add forme
+    $(function () {
+        var f = fieldsForPrefix('new_');
+        clearSelect(f.vrsta, 'Izaberi vrstu...', true);
+        clearSelect(f.pozicija, 'Izaberi poziciju...', true);
+        clearSelect(f.podpozicija, 'Izaberi podpoziciju...', true);
+    });
 
-    // Napredna pretraga: popuni lanac preko istih AJAX ruta
+    // Napredna pretraga (Dodaj)
     window.dinamikaApplyKategorijaFromSearch = function (prefix, item) {
-        if (!item || prefix !== 'new_') return;
-        var g = el('new_grupa_radova_id');
-        if (!g) return;
-        if (item.grupa_radova_id) g.value = String(item.grupa_radova_id);
-        clearSelect(el('new_vrsta_radova_id'), 'Izaberi vrstu...', true);
-        clearSelect(el('new_pozicija_radova_id'), 'Izaberi poziciju...', true);
-        clearSelect(el('new_podpozicija_radova_id'), 'Izaberi podpoziciju...', true);
+        if (!item) return;
+        var f = fieldsForPrefix(prefix || 'new_');
+        if (!f.grupa.length) return;
+        if (item.grupa_radova_id) f.grupa.val(String(item.grupa_radova_id));
+        clearSelect(f.vrsta, 'Izaberi vrstu...', true);
+        clearSelect(f.pozicija, 'Izaberi poziciju...', true);
+        clearSelect(f.podpozicija, 'Izaberi podpoziciju...', true);
         if (!item.grupa_radova_id) return;
 
         loadJson(URLS.vrste + '/' + encodeURIComponent(item.grupa_radova_id))
             .then(function (data) {
-                fillSelect(el('new_vrsta_radova_id'), data, 'Izaberi vrstu...', item.vrsta_radova_id || null);
+                fillSelect(f.vrsta, data, 'Izaberi vrstu...', item.vrsta_radova_id || null);
                 if (!item.vrsta_radova_id) return null;
                 return loadJson(URLS.pozicije + '/' + encodeURIComponent(item.vrsta_radova_id));
             })
             .then(function (data) {
                 if (!data) return null;
-                fillSelect(el('new_pozicija_radova_id'), data, 'Izaberi poziciju...', item.pozicija_radova_id || null);
+                fillSelect(f.pozicija, data, 'Izaberi poziciju...', item.pozicija_radova_id || null);
                 if (!item.pozicija_radova_id) return null;
                 return loadJson(URLS.podpozicije + '/' + encodeURIComponent(item.pozicija_radova_id));
             })
             .then(function (data) {
                 if (!data) return;
-                fillSelect(el('new_podpozicija_radova_id'), data, 'Izaberi podpoziciju...', item.podpozicija_radova_id || null);
-            })
-            .catch(function (err) { console.error('Kategorija search fill:', err); });
+                fillSelect(f.podpozicija, data, 'Izaberi podpoziciju...', item.podpozicija_radova_id || null);
+            });
     };
 })();
 </script>
@@ -1672,63 +1693,7 @@
         } catch (err) {
             console.error('editStavka error:', err);
         } finally {
-            // Make specified fields readonly/disabled and mirror disabled values for form submit
-            try {
-                const prefix = id + '_';
-                const readOnlyIds = ['grupa_radova_id', 'vrsta_radova_id', 'pozicija_radova_id', 'podpozicija_radova_id', 'sifra_ugovaranja'];
-                // remove previous mirror inputs inside this modal's form
-                if (formEl) {
-                    formEl.querySelectorAll('.readonly-mirror').forEach(el => el.remove());
-                }
-
-                readOnlyIds.forEach(function(localId) {
-                    const fid = prefix + localId;
-                    const el = document.getElementById(fid);
-                    if (!el) return;
-                    if (el.tagName === 'SELECT' || (el.tagName === 'INPUT' && el.type === 'file')) {
-                        // disable selects (cannot be readonly). create mirror hidden input so value is submitted
-                        el.disabled = true;
-                        if (formEl) {
-                            const hidden = document.createElement('input');
-                            hidden.type = 'hidden';
-                            hidden.name = el.name || ('mirror_' + fid);
-                            hidden.value = el.value || '';
-                            hidden.className = 'readonly-mirror';
-                            formEl.appendChild(hidden);
-                        }
-                    } else {
-                        // set readonly for normal inputs/textarea
-                        try {
-                            el.readOnly = true;
-                        } catch (e) {}
-                    }
-                });
-
-                // Ensure when modal closes we re-enable and remove mirrors for this modal
-                if (modalEl) {
-                    modalEl.addEventListener('hidden.bs.modal', function() {
-                        if (!formEl) return;
-                        readOnlyIds.forEach(function(localId) {
-                            const fid = prefix + localId;
-                            const el = document.getElementById(fid);
-                            if (!el) return;
-                            if (el.tagName === 'SELECT' || (el.tagName === 'INPUT' && el.type === 'file')) {
-                                el.disabled = false;
-                            } else {
-                                try {
-                                    el.readOnly = false;
-                                } catch (e) {}
-                            }
-                        });
-                        formEl.querySelectorAll('.readonly-mirror').forEach(el => el.remove());
-                    }, { once: true });
-                }
-
-            } catch (e) {
-                console.error('readOnly setup error', e);
-            }
-
-            // Show the specific modal for this row (if exists)
+            // Kategorije ostaju izmenjive (kaskada grupa→vrsta→pozicija→podpozicija)
             try {
                 if (modalEl) new bootstrap.Modal(modalEl).show();
             } catch (e) {
