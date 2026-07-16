@@ -4,7 +4,7 @@
 @section('content')
 <style>
     .ugovor-actions {
-        min-height: 32px;
+        min-height: 26px;
     }
     .ugovor-action-form {
         display: inline-flex;
@@ -15,13 +15,14 @@
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        min-height: 32px;
-        height: 32px;
-        line-height: 1.2;
-        padding: 0.25rem 0.6rem;
+        min-height: 26px;
+        height: 26px;
+        line-height: 1.15;
+        padding: 0.1rem 0.45rem;
         white-space: nowrap;
         box-sizing: border-box;
         vertical-align: middle;
+        font-size: 0.875rem;
     }
     .ugovor-action-btn i {
         line-height: 1;
