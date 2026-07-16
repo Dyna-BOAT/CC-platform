@@ -961,23 +961,6 @@
         return parts[0] + '.';
     }
 
-    function dinFillSelect(select, items, placeholder) {
-        if (!select) return;
-        select.innerHTML = '';
-        var empty = document.createElement('option');
-        empty.value = '';
-        empty.textContent = placeholder;
-        select.appendChild(empty);
-        (items || []).forEach(function (item) {
-            var opt = document.createElement('option');
-            opt.value = String(item.id);
-            opt.textContent = dinLabel(item);
-            if (item.sifra) opt.setAttribute('data-sifra', item.sifra);
-            select.appendChild(opt);
-        });
-        select.disabled = !(items && items.length >= 0 && select.id && false);
-    }
-
     window.__dinAddCascade = {
         onGrupa: function () {
             var g = document.getElementById('new_grupa_radova_id');
