@@ -542,8 +542,8 @@
                                 @endphp
                                 <div class="col-12">
                                     <div class="card shadow-sm">
-                                        <div class="card-header bg-light d-flex justify-content-between align-items-center flex-wrap gap-2">
-                                            <div>
+                                        <div class="card-header bg-light">
+                                            <div class="mb-2">
                                                 <strong>Ugovor</strong> — {{ optional($d->partner)->naziv ?? 'Kooperant #' . ($d->poslovni_partner_id ?? '-') }}<br>
                                                 <small class="text-muted">{{ $d->created_at?->format('d.m.Y H:i') ?? '-' }}</small>
                                             </div>
