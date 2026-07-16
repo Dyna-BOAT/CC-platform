@@ -1441,9 +1441,7 @@ class PlanPodugovaranjaController extends Controller
 
         if ($includeFinancials) {
             $row[] = $context['troskovi_gradilista'] > 0 ? $context['troskovi_gradilista'] : '';
-            $valuta = strtoupper(trim((string) $context['valuta']));
-            $row[] = $valuta === 'RSD' && $context['vrednost'] > 0 ? $context['vrednost'] : '';
-            $row[] = $valuta === 'EUR' && $context['vrednost'] > 0 ? $context['vrednost'] : '';
+            $row[] = $context['vrednost'] > 0 ? $context['vrednost'] : '';
             $row[] = $context['valuta'];
         }
 

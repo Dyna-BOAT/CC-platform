@@ -59,8 +59,7 @@ class AzuriranjeUgovaranjaExport implements WithDrawings, WithStyles, WithEvents
 
         if ($this->includeFinancials) {
             $base[] = 'Troškovi gradilišta';
-            $base[] = 'Vrednost ugovora (RSD)';
-            $base[] = 'Vrednost ugovora (EUR)';
+            $base[] = 'Vrednost ugovora';
             $base[] = 'Valuta';
         }
 
@@ -122,8 +121,7 @@ class AzuriranjeUgovaranjaExport implements WithDrawings, WithStyles, WithEvents
         if ($this->includeFinancials) {
             $widths['J'] = 18;
             $widths['K'] = 18;
-            $widths['L'] = 18;
-            $widths['M'] = 10;
+            $widths['L'] = 10;
         }
 
         foreach ($widths as $col => $w) {
@@ -186,8 +184,8 @@ class AzuriranjeUgovaranjaExport implements WithDrawings, WithStyles, WithEvents
                 $sheet->getStyle('E5:E' . $lastRow)->getAlignment()->setHorizontal('center');
 
                 if ($this->includeFinancials) {
-                    $sheet->getStyle('J5:L' . $lastRow)->getNumberFormat()->setFormatCode('#,##0.00');
-                    $sheet->getStyle('J5:M' . $lastRow)->getAlignment()->setHorizontal('center');
+                    $sheet->getStyle('J5:K' . $lastRow)->getNumberFormat()->setFormatCode('#,##0.00');
+                    $sheet->getStyle('J5:L' . $lastRow)->getAlignment()->setHorizontal('center');
                 }
             },
         ];
