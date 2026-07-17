@@ -55,6 +55,14 @@
                         <div class="border rounded p-3 bg-light">
                             <div class="fw-semibold mb-2">Kategorije radova</div>
                             <div class="mb-3 position-relative">
+                                <label class="form-label small mb-1">Napredna pretraga kategorija</label>
+                                <input type="text" class="form-control form-control-sm js-edit-kat-search"
+                                       placeholder="Unesite šifru ili naziv (grupa, vrsta, pozicija)..." autocomplete="off">
+                                <ul class="list-group position-absolute mt-1 w-100 js-edit-kat-results"
+                                    style="z-index:1062; max-height:280px; overflow:auto;"></ul>
+                                <div class="form-text">Izborom rezultata automatski se dodaju grupa, vrsta i pozicija ispod.</div>
+                            </div>
+                            <div class="mb-3 position-relative">
                                 <label class="form-label small mb-1">Grupa radova</label>
                                 <input type="text" class="form-control form-control-sm js-edit-grupa-search" placeholder="Pretraži grupu..." autocomplete="off">
                                 <ul class="list-group position-absolute mt-1 w-100 js-edit-grupa-results" style="z-index:1060; max-height:200px; overflow:auto;"></ul>
@@ -281,6 +289,81 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
             }
             refreshPrimaryGrupa(modal);
+        });
+
+        // Napredna pretraga kategorija (kao na formi dinamike izvođenja)
+        function addKatTag(kind, boxSelector, hiddenName, id, label, extraData) {
+            const box = modal.querySelector(boxSelector);
+            if (!box || !id) return;
+            if (box.querySelector('input[name="' + hiddenName + '"][value="' + id + '"]')) return;
+            box.appendChild(makeTag(Object.assign({
+                kind: kind,
+                id: String(id),
+                label: label,
+                hiddens: [{ name: hiddenName, value: id }],
+            }, extraData || {})));
+        }
+
+        function applyKategorijaSelection(item) {
+            const parts = String(item.label || '').split(' › ').map(s => s.trim());
+            if (item.grupa_radova_id) {
+                addKatTag('grupa', '.js-edit-selected-grupe', 'grupe_radova_id[]',
+                    item.grupa_radova_id, parts[0] || 'Grupa');
+            }
+            if (item.vrsta_radova_id) {
+                addKatTag('vrsta', '.js-edit-selected-vrste', 'vrste_radova_id[]',
+                    item.vrsta_radova_id, parts[1] || parts[0] || 'Vrsta',
+                    { grupaId: item.grupa_radova_id ? String(item.grupa_radova_id) : '' });
+            }
+            if (item.pozicija_radova_id) {
+                addKatTag('pozicija', '.js-edit-selected-pozicije', 'pozicije_radova_id[]',
+                    item.pozicija_radova_id, parts[2] || parts[parts.length - 1] || 'Pozicija',
+                    { vrstaId: item.vrsta_radova_id ? String(item.vrsta_radova_id) : '' });
+            }
+            refreshPrimaryGrupa(modal);
+        }
+
+        let tKat = null;
+        const katSearch = modal.querySelector('.js-edit-kat-search');
+        katSearch?.addEventListener('input', function () {
+            const q = this.value.trim();
+            const results = modal.querySelector('.js-edit-kat-results');
+            clearTimeout(tKat);
+            clearResults(results);
+            if (q.length < 2) return;
+            tKat = setTimeout(function () {
+                fetch('{{ route('ajax.search-kategorije') }}?q=' + encodeURIComponent(q), {
+                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                })
+                    .then(r => r.ok ? r.json() : [])
+                    .then(function (data) {
+                        clearResults(results);
+                        if (!data || !data.length) {
+                            results.innerHTML = '<li class="list-group-item text-muted small">Nema rezultata</li>';
+                            return;
+                        }
+                        data.forEach(function (item) {
+                            const li = document.createElement('li');
+                            li.className = 'list-group-item list-group-item-action py-1';
+                            const badge = item.type === 'grupa' ? 'Grupa'
+                                : item.type === 'vrsta' ? 'Vrsta'
+                                : item.type === 'pozicija' ? 'Pozicija'
+                                : 'Podpozicija';
+                            li.innerHTML = '<span class="badge bg-light text-dark border me-1">' + badge + '</span>';
+                            li.appendChild(document.createTextNode(item.label || ''));
+                            li.addEventListener('mousedown', function (e) {
+                                e.preventDefault();
+                                applyKategorijaSelection(item);
+                                katSearch.value = '';
+                                clearResults(results);
+                            });
+                            results.appendChild(li);
+                        });
+                    });
+            }, 250);
+        });
+        katSearch?.addEventListener('blur', function () {
+            setTimeout(() => clearResults(modal.querySelector('.js-edit-kat-results')), 200);
         });
 
         // Grupa search
