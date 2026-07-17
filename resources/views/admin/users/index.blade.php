@@ -168,6 +168,7 @@
                         <th>Ime</th>
                         <th>Email</th>
                         <th>Telefon</th>
+                        <th>Gmail</th>
                         <th>Status</th>
                         <th>Office</th>
                         <th>Sektor</th>
@@ -192,6 +193,17 @@
                             </td>
                             <td>{{ $user->email }}</td>
                             <td>{{ trim((string) ($user->signature_phone ?? '')) !== '' ? $user->signature_phone : '—' }}</td>
+                            <td>
+                                @if(!empty($user->google_refresh_token))
+                                    <span class="badge bg-success" title="Korisnik može da šalje upite/mailove iz aplikacije">
+                                        <i class="bi bi-check-circle"></i> Povezan
+                                    </span>
+                                @else
+                                    <span class="badge bg-danger" title="Korisnik ne može da šalje mailove dok ne poveže Gmail u svom profilu">
+                                        <i class="bi bi-x-circle"></i> Nije povezan
+                                    </span>
+                                @endif
+                            </td>
                             <td>
                                 @if($canManage)
                                     @if($user->id === auth()->id() || $user->hasRole('superadmin'))
