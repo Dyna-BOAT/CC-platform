@@ -149,7 +149,13 @@ class ListaPonudaController extends Controller
             'vrste_radova_id.*' => 'integer|exists:vrsta_radovas,id',
             'pozicije_radova_id' => 'nullable|array',
             'pozicije_radova_id.*' => 'integer|exists:pozicija_radovas,id',
+            'materijali_nazivi' => 'nullable|array',
+            'materijali_nazivi.*' => 'nullable|string|max:255',
+            'materijali_plan_nabavka_id' => 'nullable|array',
+            'materijali_plan_nabavka_id.*' => 'nullable',
             'dokument_ponude' => 'nullable|file|max:51200',
+            'dokumenti_ponude' => 'nullable|array',
+            'dokumenti_ponude.*' => 'file|max:51200',
             'datum_ponude' => 'nullable|date',
             'datum_slanja_ponude' => 'nullable|date',
             'dinamika_placanja' => 'nullable|string|max:5000',
@@ -214,20 +220,37 @@ class ListaPonudaController extends Controller
             $ponuda->pozicijaRadova()->sync($pozicijaIds);
         }
 
-        // Optional upload from "Dodaj ponudu na listu" modal
+        // Materijali (tip: materijal / rad i materijal)
+        if (! empty($data['materijal']) || ! empty($data['radimaterijal'])) {
+            $request->merge(! empty($data['radimaterijal']) ? ['radimaterijal' => 1] : ['materijal' => 1]);
+            $this->syncListaMaterijali($ponuda, $request);
+        }
+
+        // Optional upload from "Dodaj ponudu na listu" modal (jedan ili više fajlova)
+        $files = [];
         if ($request->hasFile('dokument_ponude')) {
+            $files[] = $request->file('dokument_ponude');
+        }
+        if ($request->hasFile('dokumenti_ponude')) {
+            foreach ((array) $request->file('dokumenti_ponude') as $f) {
+                if ($f) {
+                    $files[] = $f;
+                }
+            }
+        }
+        if (! empty($files)) {
             $uploader = app(ListaPonudaDocumentUploader::class);
             $project = ! empty($data['project_id'])
                 ? Project::query()->find($data['project_id'])
                 : null;
-            $uploaded = $uploader->upload([$request->file('dokument_ponude')], $ponuda, $project);
-            if (! empty($uploaded)) {
+            $uploaded = $uploader->upload($files, $ponuda, $project);
+            foreach ($uploaded as $file) {
                 PonudaDokument::create([
                     'user_id' => Auth::id(),
                     'lista_ponuda_id' => $ponuda->id,
-                    'filename' => $uploaded[0]['name'],
-                    'google_file_id' => $uploaded[0]['file_id'],
-                    'path' => $uploaded[0]['file_id'],
+                    'filename' => $file['name'],
+                    'google_file_id' => $file['file_id'],
+                    'path' => $file['file_id'],
                     'poslovni_partner_name' => $data['naziv_ponudjaca'] ?? ($partner?->naziv ?? null),
                     'poslovni_partner_id' => $data['poslovni_partner_id'] ?? null,
                     'tender_id' => $data['tender_id'],
