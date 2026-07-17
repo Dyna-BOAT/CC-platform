@@ -1361,6 +1361,12 @@ class ListaPonudaController extends Controller
         // Pre-check: ensure current user has connected Gmail (google_refresh_token)
         $currentUser = Auth::user();
         if (!$currentUser || empty($currentUser->google_refresh_token)) {
+            \Log::warning('Upit nije poslat: korisnik nema povezan Gmail nalog', [
+                'lista_ponuda_id' => $lista->id,
+                'tender_id' => $tenderId,
+                'user_id' => $currentUser?->id,
+                'user_email' => $currentUser?->email,
+            ]);
             $lista->update([
                 'email_status' => ListaPonuda::EMAIL_STATUS_NIJE_POSLATO,
                 'email_error' => 'Korisnik nema povezan Gmail nalog.',
@@ -1376,6 +1382,12 @@ class ListaPonudaController extends Controller
         try {
             MailService::assertAttachmentsWithinLimits($upitAttachments);
         } catch (\InvalidArgumentException $e) {
+            \Log::warning('Upit nije poslat: prilozi van limita', [
+                'lista_ponuda_id' => $lista->id,
+                'tender_id' => $tenderId,
+                'user_id' => $currentUser->id,
+                'error' => $e->getMessage(),
+            ]);
             $lista->update([
                 'email_status' => ListaPonuda::EMAIL_STATUS_NIJE_POSLATO,
                 'email_error' => $e->getMessage(),
@@ -1387,11 +1399,19 @@ class ListaPonudaController extends Controller
         
         $sentCount = 0; // broj partnera kojima je uspešno poslat email
         $errors = [];
+        $skippedPartners = []; // partneri preskočeni jer nemaju nijedan email
 
         foreach ($partnerIds as $partnerId) {
             $emails = (array)($partnerEmailsData[$partnerId] ?? []);
             $emails = array_values(array_unique(array_filter($emails)));
             if (empty($emails)) {
+                $skippedPartners[] = $partnerId;
+                \Log::warning('Upit: partner preskočen — nema nijednu email adresu', [
+                    'lista_ponuda_id' => $lista->id,
+                    'tender_id' => $tenderId,
+                    'partner_id' => $partnerId,
+                    'partner_naziv' => PoslovniPartner::find($partnerId)?->naziv,
+                ]);
                 continue;
             }
 
@@ -1415,10 +1435,15 @@ class ListaPonudaController extends Controller
             } catch (\Throwable $e) {
                 $msg = MailService::friendlySendError($e);
                 $errors[] = "Email ka {$primary}: " . $msg;
-                \Log::error('Email sending failed', [
+                \Log::error('Upit: slanje emaila nije uspelo', [
+                    'lista_ponuda_id' => $lista->id,
+                    'tender_id' => $tenderId,
+                    'partner_id' => $partnerId,
                     'to' => $primary,
                     'cc' => $cc,
+                    'user_id' => $currentUser->id,
                     'error' => $e->getMessage(),
+                    'exception' => get_class($e),
                 ]);
             }
         }
@@ -1439,6 +1464,13 @@ class ListaPonudaController extends Controller
                 ->route('lista-upita-ponuda', $tenderId)
                 ->with('success', $msg);
         } elseif ($sentCount > 0) {
+            \Log::warning('Upit: delimično poslat', [
+                'lista_ponuda_id' => $lista->id,
+                'tender_id' => $tenderId,
+                'sent_count' => $sentCount,
+                'errors' => $errors,
+                'skipped_partners_bez_emaila' => $skippedPartners,
+            ]);
             $lista->update([
                 'email_status' => ListaPonuda::EMAIL_STATUS_DELIMICNO,
                 'email_error' => implode(' | ', $errors),
@@ -1448,7 +1480,20 @@ class ListaPonudaController extends Controller
 
             return back()->with('warning', "Poslato {$sentCount} email(ova). Greške: " . implode(' | ', $errors));
         } else {
-            $detail = $errors !== [] ? implode(' | ', $errors) : 'Nema validnih primalaca ili je došlo do nepoznate greške.';
+            $detail = $errors !== []
+                ? implode(' | ', $errors)
+                : (empty($partnerIds)
+                    ? 'Nije izabran nijedan poslovni partner.'
+                    : 'Nijedan izabrani partner nema označenu email adresu. Dodajte email na kartici partnera (glavni email ili kontakt), pa pokušajte ponovo.');
+            \Log::error('Upit: nijedan email nije poslat', [
+                'lista_ponuda_id' => $lista->id,
+                'tender_id' => $tenderId,
+                'user_id' => $currentUser->id,
+                'partner_ids' => $partnerIds,
+                'skipped_partners_bez_emaila' => $skippedPartners,
+                'errors' => $errors,
+                'razlog' => $detail,
+            ]);
             $lista->update([
                 'email_status' => ListaPonuda::EMAIL_STATUS_NIJE_POSLATO,
                 'email_error' => $detail,

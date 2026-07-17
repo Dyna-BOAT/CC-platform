@@ -304,6 +304,14 @@ window.initSendUpitForm = function () {
         header.appendChild(removeBtn);
         container.appendChild(header);
 
+        if(!partner.emails || partner.emails.length === 0){
+            const noEmailWarn = document.createElement('div');
+            noEmailWarn.className = 'alert alert-danger py-1 px-2 mb-0 small';
+            noEmailWarn.innerHTML = 'Ovaj partner nema unetu nijednu email adresu — email mu <strong>neće biti poslat</strong>. '
+                + `<a href="{{ url('/partners') }}/${partner.id}/edit" target="_blank">Dodaj email na kartici partnera</a>, pa ga ponovo izaberi.`;
+            container.appendChild(noEmailWarn);
+        }
+
         if(partner.emails && partner.emails.length > 0){
             const emailLabel = document.createElement('small');
             emailLabel.textContent = 'Izaberite email adrese (označite glavnog primaoca):';
