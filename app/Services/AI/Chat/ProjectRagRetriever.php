@@ -324,6 +324,15 @@ class ProjectRagRetriever
             return true;
         }
 
+        if (preg_match('/koja\s+je\s+prognoz|kakva\s+je\s+prognoz|kakvo\s+je\s+vreme|prognoz\w*\s+(za|u)\s+|vreme\s+(za|u)\s+|naredn\w*\s+dan|narednih\s+dana/u', $q)) {
+            return true;
+        }
+
+        if (preg_match('/\b(beograd|novi\s+sad|ni[sš]|kragujevac|subotica|zrenjanin)\b/u', $q)
+            && preg_match('/\b(vreme|prognoz|temperatur|padav|ki[sš])\b/u', $q)) {
+            return true;
+        }
+
         if (preg_match('/pad\s+ki[sš]|padati\s+ki[sš]|pada\s+ki[sš]|da\s+li\s+pada|pasti\s+ki[sš]|padne\s+ki[sš]|ce\s+pasti|će\s+pasti|da\s+li\s+ce\s+pasti|da\s+li\s+će\s+pasti|kada\s+(ce|će)\s+(da\s+)?pad|kada\s+(ce|će)\s+past|\bpasti\s+ki[sš]|padavine|pad\s+sn(e|eg)ga/u', $q)) {
             return true;
         }

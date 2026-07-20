@@ -12,6 +12,7 @@ class ProjectWeatherService
         private readonly SiteGeocoder $geocoder,
         private readonly MetNorwayClient $metNorway,
         private readonly WeatherForecastFormatter $formatter,
+        private readonly WeatherLocationParser $locationParser,
     ) {}
 
     /**
@@ -28,7 +29,25 @@ class ProjectWeatherService
      */
     public function fetchForProject(Project $project): array
     {
-        $locationQuery = $this->buildGeocodeQuery($project);
+        return $this->fetchForQuestion($project, '');
+    }
+
+    /**
+     * @return array{
+     *   success: bool,
+     *   location_label: string,
+     *   lat: ?float,
+     *   lon: ?float,
+     *   forecast_text: string,
+     *   source_url: ?string,
+     *   payload: ?array,
+     *   location_query: string,
+     *   error: ?string
+     * }
+     */
+    public function fetchForQuestion(Project $project, string $question): array
+    {
+        $locationQuery = $this->resolveLocationQuery($project, $question);
         if ($locationQuery === '') {
             return [
                 'success' => false,
@@ -38,10 +57,39 @@ class ProjectWeatherService
                 'forecast_text' => '',
                 'source_url' => null,
                 'payload' => null,
-                'error' => 'Lokacija gradilišta nije uneta (adresa/grad u projektu ili tenderu).',
+                'location_query' => '',
+                'error' => 'Lokacija nije poznata — unesite grad/adresu u projektu ili navedite grad u pitanju (npr. Beograd).',
             ];
         }
 
+        return $this->fetchByLocationQuery($locationQuery);
+    }
+
+    public function resolveLocationQuery(Project $project, string $question): string
+    {
+        $fromQuestion = $this->locationParser->extractFromQuestion($question);
+        if ($fromQuestion !== null && $fromQuestion !== '') {
+            return $fromQuestion;
+        }
+
+        return $this->buildGeocodeQuery($project);
+    }
+
+    /**
+     * @return array{
+     *   success: bool,
+     *   location_label: string,
+     *   lat: ?float,
+     *   lon: ?float,
+     *   forecast_text: string,
+     *   source_url: ?string,
+     *   payload: ?array,
+     *   location_query: string,
+     *   error: ?string
+     * }
+     */
+    public function fetchByLocationQuery(string $locationQuery): array
+    {
         $geo = $this->geocoder->geocode($locationQuery);
         if ($geo === null) {
             return [
@@ -52,7 +100,8 @@ class ProjectWeatherService
                 'forecast_text' => '',
                 'source_url' => null,
                 'payload' => null,
-                'error' => 'Geokodiranje nije uspelo za: '.$locationQuery.'. Proverite adresu/grad u projektu.',
+                'location_query' => $locationQuery,
+                'error' => 'Geokodiranje nije uspelo za: '.$locationQuery.'.',
             ];
         }
 
@@ -69,6 +118,7 @@ class ProjectWeatherService
                 'forecast_text' => $forecastText,
                 'source_url' => $sourceUrl,
                 'payload' => $payload,
+                'location_query' => $locationQuery,
                 'error' => null,
             ];
         } catch (\Throwable $e) {
@@ -80,6 +130,7 @@ class ProjectWeatherService
                 'forecast_text' => '',
                 'source_url' => null,
                 'payload' => null,
+                'location_query' => $locationQuery,
                 'error' => $e->getMessage(),
             ];
         }

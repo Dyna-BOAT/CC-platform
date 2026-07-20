@@ -66,6 +66,26 @@ class ProjectRagRetrieverIntentTest extends TestCase
         $this->assertStringContainsString('MET Norway', $answer);
     }
 
+    public function test_detects_weather_intent_for_belgrade_forecast(): void
+    {
+        $retriever = app(ProjectRagRetriever::class);
+
+        $this->assertSame(
+            'weather',
+            $retriever->detectIntent('a koja je prognoza za beograd za narednih dana')
+        );
+    }
+
+    public function test_location_parser_extracts_belgrade(): void
+    {
+        $parser = new \App\Services\AI\Weather\WeatherLocationParser;
+
+        $this->assertSame(
+            'Beograd, Srbija',
+            $parser->extractFromQuestion('a koja je prognoza za beograd za narednih dana')
+        );
+    }
+
     public function test_does_not_detect_weather_for_contract_question(): void
     {
         $retriever = app(ProjectRagRetriever::class);

@@ -107,8 +107,7 @@ class AiGateway
      */
     private function weatherChat(Project $project, string $question): array
     {
-        $siteContext = $this->weather->siteContextText($project);
-        $forecast = $this->weather->fetchForProject($project);
+        $forecast = $this->weather->fetchForQuestion($project, $question);
 
         if (! $forecast['success']) {
             return [
@@ -120,7 +119,7 @@ class AiGateway
                     'score' => 0.0,
                     'metadata' => [
                         'source' => 'met_norway_api',
-                        'location_query' => $this->weather->buildGeocodeQuery($project),
+                        'location_query' => $forecast['location_query'] ?? $this->weather->resolveLocationQuery($project, $question),
                     ],
                 ]],
                 'context_used' => false,
@@ -129,71 +128,50 @@ class AiGateway
         }
 
         $payload = is_array($forecast['payload'] ?? null) ? $forecast['payload'] : [];
+        $locationLabel = (string) $forecast['location_label'];
+
+        $multiDay = $payload !== []
+            ? $this->weatherDirect->tryMultiDayAnswer($question, $payload, $locationLabel)
+            : null;
+        if ($multiDay !== null) {
+            return $this->weatherResponse($multiDay, $forecast);
+        }
+
         $direct = $payload !== []
-            ? $this->weatherDirect->tryAnswer($question, $payload, (string) $forecast['location_label'])
+            ? $this->weatherDirect->tryAnswer($question, $payload, $locationLabel)
             : null;
 
         if ($direct !== null) {
-            return [
-                'answer' => $direct,
-                'sources' => [[
-                    'id' => 'met_norway:forecast',
-                    'text' => mb_substr((string) $forecast['forecast_text'], 0, 1200),
-                    'score' => 1.0,
-                    'metadata' => [
-                        'source' => 'met_norway_api',
-                        'document_type' => 'weather_forecast',
-                        'title' => 'MET Norway Locationforecast',
-                        'source_url' => $forecast['source_url'],
-                        'location' => $forecast['location_label'],
-                        'lat' => $forecast['lat'],
-                        'lon' => $forecast['lon'],
-                    ],
-                ]],
-                'context_used' => true,
-                'agent' => 'weather',
-            ];
+            return $this->weatherResponse($direct, $forecast);
         }
 
-        $system = <<<SYS
-Ti si asistent projekta "{$project->name}" u građevinskoj aplikaciji Structura.
-Korisnik pita o vremenskoj prognozi za gradilište.
+        // Fallback: formatirani API tekst direktno, bez LLM halucinacija
+        return $this->weatherResponse(
+            "Prognoza (MET Norway API):\n\n".($forecast['forecast_text'] ?? ''),
+            $forecast
+        );
+    }
 
-Lokacija iz portala (projekat/tender):
-{$siteContext}
-
-Pravila:
-- Koristi ISKLJUČIVO podatke iz MET Norway prognoze ispod (Locationforecast API, isti izvor kao yr.no).
-- NE spominji AI panel, web indeks, Qdrant ni osvežavanje URL-ova — podaci dolaze direktno iz MET Norway API-ja.
-- Odgovori na srpskom: da li pada kiša / sneg, temperatura, vetar, oblačnost — sa datumom i satima gde je moguće.
-- Za gradilište naglasi rizike (kiša, jak vetar, ekstremne temperature) u narednih 24–48h.
-- NE izmišljaj podatke. Ako nešto nije u prognozi, reci da nije dostupno.
-- Na kraju navedi izvor: MET Norway / yr.no i koordinate lokacije.
-SYS;
-
-        $userContent = "Prognoza (MET Norway API):\n{$forecast['forecast_text']}\n\nPitanje:\n{$question}";
-
-        $answer = $this->ollama->chat([
-            ['role' => 'system', 'content' => $system],
-            ['role' => 'user', 'content' => $userContent],
-        ]);
-
-        $sourceText = mb_substr($forecast['forecast_text'], 0, 1200);
-
+    /**
+     * @param  array<string, mixed>  $forecast
+     * @return array{answer: string, sources: list<array<string, mixed>>, context_used: bool, agent: string}
+     */
+    private function weatherResponse(string $answer, array $forecast): array
+    {
         return [
             'answer' => $answer,
             'sources' => [[
                 'id' => 'met_norway:forecast',
-                'text' => $sourceText,
+                'text' => mb_substr((string) ($forecast['forecast_text'] ?? ''), 0, 1200),
                 'score' => 1.0,
                 'metadata' => [
                     'source' => 'met_norway_api',
                     'document_type' => 'weather_forecast',
                     'title' => 'MET Norway Locationforecast',
-                    'source_url' => $forecast['source_url'],
-                    'location' => $forecast['location_label'],
-                    'lat' => $forecast['lat'],
-                    'lon' => $forecast['lon'],
+                    'source_url' => $forecast['source_url'] ?? null,
+                    'location' => $forecast['location_label'] ?? '',
+                    'lat' => $forecast['lat'] ?? null,
+                    'lon' => $forecast['lon'] ?? null,
                 ],
             ]],
             'context_used' => true,

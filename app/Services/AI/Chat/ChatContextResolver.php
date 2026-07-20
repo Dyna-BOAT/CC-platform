@@ -35,6 +35,11 @@ class ChatContextResolver
         $topic = $this->extractWeatherTopic($history);
         $when = $this->normalizeWhenPhrase($question);
 
+        if (preg_match('/naredn|prognoz\w*|vreme\b/u', mb_strtolower($when))
+            || preg_match('/\b(beograd|novi\s+sad|ni[sš]|kragujevac|subotica)\b/u', mb_strtolower($when))) {
+            return trim('Koja je prognoza za '.$when.' za narednih dana?');
+        }
+
         return trim(sprintf('Da li pada %s %s na gradilištu?', $topic, $when));
     }
 
@@ -99,7 +104,11 @@ class ChatContextResolver
             return true;
         }
 
-        if (preg_match('/\b(danas|sutra|prekosutra|jutros|ve[cč]eras|veceras)\b/u', $q)) {
+        if (preg_match('/\b(danas|sutra|prekosutra|jutros|ve[cč]eras|veceras|naredn\w*\s+dan)\b/u', $q)) {
+            return true;
+        }
+
+        if (preg_match('/\b(beograd|novi\s+sad|ni[sš]|kragujevac|subotica|zrenjanin)\b/u', $q)) {
             return true;
         }
 

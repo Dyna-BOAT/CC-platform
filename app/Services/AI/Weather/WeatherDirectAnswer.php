@@ -7,6 +7,82 @@ use Carbon\Carbon;
 class WeatherDirectAnswer
 {
     /**
+     * Pregled prognoze za narednih nekoliko dana — bez LLM-a.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    public function tryMultiDayAnswer(string $question, array $payload, string $locationLabel, int $days = 5): ?string
+    {
+        if (! $this->isMultiDayQuestion($question)) {
+            return null;
+        }
+
+        $today = Carbon::now($this->timezone())->startOfDay();
+        $lines = [
+            'Prognoza za '.($locationLabel !== '' ? $locationLabel : 'lokaciju').' — MET Norway API:',
+            '',
+        ];
+
+        for ($i = 0; $i < $days; $i++) {
+            $day = $today->copy()->addDays($i);
+            $stats = $this->buildDayStats($payload, $day);
+            if ($stats === null) {
+                continue;
+            }
+
+            $label = $i === 0 ? 'DANAS' : ($i === 1 ? 'SUTRA' : strtoupper($this->weekdayName($day)));
+            $rain = $stats['precip_mm'] >= 0.1 ? 'kiša/pljuskovi (~'.$this->fmt($stats['precip_mm']).' mm)' : 'bez značajnijih padavina';
+            $lines[] = sprintf(
+                '- %s (%s): %s | T %s–%s°C | %s',
+                $label,
+                $day->format('d.m.Y'),
+                $stats['symbol'] !== '' ? $stats['symbol'] : 'n/a',
+                $this->fmt($stats['temp_min']),
+                $this->fmt($stats['temp_max']),
+                $rain
+            );
+        }
+
+        if (count($lines) <= 2) {
+            return null;
+        }
+
+        $lines[] = '';
+        $lines[] = 'Izvor: MET Norway Locationforecast API (yr.no).';
+
+        return implode("\n", $lines);
+    }
+
+    private function isMultiDayQuestion(string $question): bool
+    {
+        $q = mb_strtolower($question);
+
+        if ($this->isPrecipitationQuestion($question) && $this->detectPeriod($question) !== null) {
+            return false;
+        }
+
+        return (bool) preg_match(
+            '/naredn\w*\s+dan|naredne\s+nedelj|narednih\s+dana|koja\s+je\s+prognoz|kakva\s+je\s+prognoz|kakvo\s+je\s+vreme|prognoz\w*\s+(za|u)\s+|vreme\s+(za|u)\s+|vremenska\s+prognoz/u',
+            $q
+        );
+    }
+
+    private function weekdayName(Carbon $day): string
+    {
+        $names = [
+            1 => 'ponedeljak',
+            2 => 'utorak',
+            3 => 'sreda',
+            4 => 'četvrtak',
+            5 => 'petak',
+            6 => 'subota',
+            7 => 'nedelja',
+        ];
+
+        return $names[$day->isoWeekday()] ?? $day->format('l');
+    }
+
+    /**
      * Deterministički odgovor za pitanja o kiši/snegu danas/sutra — bez LLM-a.
      *
      * @param  array<string, mixed>  $payload
