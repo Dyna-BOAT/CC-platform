@@ -122,7 +122,7 @@
         }
     }
 
-    async function postChat(message, agent) {
+    async function postChat(message, agent, signal) {
         const token = csrfToken();
         const xsrf = cookieValue('XSRF-TOKEN');
         const headers = {
@@ -133,23 +133,17 @@
         if (token) headers['X-CSRF-TOKEN'] = token;
         if (xsrf) headers['X-XSRF-TOKEN'] = xsrf;
 
-        const controller = new AbortController();
-        const kill = setTimeout(() => controller.abort(), 580000);
-        try {
-            return await fetch(chatUrl, {
-                method: 'POST',
-                headers,
-                credentials: 'same-origin',
-                body: JSON.stringify({
-                    message,
-                    agent: agent || 'auto',
-                    _token: token,
-                }),
-                signal: controller.signal,
-            });
-        } finally {
-            clearTimeout(kill);
-        }
+        return fetch(chatUrl, {
+            method: 'POST',
+            headers,
+            credentials: 'same-origin',
+            body: JSON.stringify({
+                message,
+                agent: agent || 'auto',
+                _token: token,
+            }),
+            signal,
+        });
     }
 
     form.addEventListener('submit', async function (e) {
@@ -161,14 +155,34 @@
         sendBtn.disabled = true;
         sendBtn.textContent = '…';
         const waitingEl = append('assistant', 'Mislim… (Ollama, sačekaj)');
+        const assistantRow = waitingEl.parentElement;
         let ticks = 0;
         const tick = setInterval(() => {
             ticks += 1;
             waitingEl.textContent = 'Mislim… ' + ticks + 's';
         }, 1000);
 
+        const controller = new AbortController();
+        let userStopped = false;
+        let stopBtn = null;
+        const kill = setTimeout(() => controller.abort(), 580000);
+        const stopTimer = setTimeout(() => {
+            if (controller.signal.aborted || !assistantRow) return;
+            stopBtn = document.createElement('button');
+            stopBtn.type = 'button';
+            stopBtn.className = 'btn btn-sm btn-outline-danger mt-2';
+            stopBtn.textContent = 'Stop';
+            stopBtn.addEventListener('click', () => {
+                userStopped = true;
+                stopBtn.disabled = true;
+                stopBtn.textContent = 'Zaustavljam…';
+                controller.abort();
+            });
+            assistantRow.appendChild(stopBtn);
+        }, 180000);
+
         try {
-            let res = await postChat(message, agentInput.value || 'auto');
+            let res = await postChat(message, agentInput.value || 'auto', controller.signal);
             // Jedan retry posle 419 — često pomaže posle dugo otvorene kartice
             if (res.status === 419) {
                 await fetch(window.location.href, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
@@ -177,7 +191,7 @@
                 if (!csrfToken()) {
                     throw new Error('419 (sesija/CSRF istekla). Osveži stranicu (F5) pa pokušaj ponovo.');
                 }
-                res = await postChat(message, agentInput.value || 'auto');
+                res = await postChat(message, agentInput.value || 'auto', controller.signal);
             }
             agentInput.value = 'auto';
             if (res.status === 419) {
@@ -195,14 +209,22 @@
                 risks: data.risks || [],
             }, null, 2);
         } catch (err) {
-            const msg = err.name === 'AbortError'
-                ? 'Timeout u browseru (~10 min). Proveri Ollamu / OLLAMA_BASE_URL.'
-                : (err.message === 'Failed to fetch'
-                    ? 'Failed to fetch — mreža prekinuta (VPN/nginx/Ollama). Osveži stranicu ili probaj kraće pitanje / CLI.'
-                    : err.message);
-            waitingEl.textContent = 'Greška: ' + msg;
+            let msg;
+            if (err.name === 'AbortError') {
+                msg = userStopped
+                    ? 'Zaustavljeno — prekinuto slanje zahteva. Ollama na serveru može još uvek raditi u pozadini.'
+                    : 'Timeout u browseru (~10 min). Proveri Ollamu / OLLAMA_BASE_URL.';
+            } else if (err.message === 'Failed to fetch') {
+                msg = 'Failed to fetch — mreža prekinuta (VPN/nginx/Ollama). Osveži stranicu ili probaj kraće pitanje / CLI.';
+            } else {
+                msg = err.message;
+            }
+            waitingEl.textContent = userStopped ? msg : ('Greška: ' + msg);
         } finally {
             clearInterval(tick);
+            clearTimeout(kill);
+            clearTimeout(stopTimer);
+            stopBtn?.remove();
             sendBtn.disabled = false;
             sendBtn.textContent = 'Pošalji';
             input.focus();

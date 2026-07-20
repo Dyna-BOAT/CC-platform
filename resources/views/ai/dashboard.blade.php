@@ -209,6 +209,161 @@
         </div>
 
         <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <span>
+                    Kurirani internet izvori
+                    <i class="bi bi-info-circle text-muted ms-1" style="cursor:help;" data-bs-toggle="tooltip"
+                       title="Samo HTTPS URL-ovi sa whitelist domena. Bez live pretrage interneta. Limit {{ number_format(config('ai.web_sources.max_bytes', 512000) / 1024, 0) }} KB po stranici."></i>
+                </span>
+                @if(!empty($webSourcesReady) && $webSources->isNotEmpty())
+                    <form method="POST" action="{{ route('ai.web-sources.refresh-all') }}" class="d-inline">
+                        @csrf
+                        <button type="submit" class="btn btn-sm btn-outline-primary">Osveži sve (queue)</button>
+                    </form>
+                @endif
+            </div>
+            <div class="card-body">
+                @if(empty($webSourcesReady))
+                    <div class="alert alert-warning py-2 small mb-3">
+                        Tabele za web izvore nisu migrirane. Pokrenite: <code>php artisan migrate</code>
+                    </div>
+                @else
+                    <div class="row g-4">
+                        <div class="col-lg-5">
+                            <h6 class="fw-semibold">Whitelist domena</h6>
+                            <form method="POST" action="{{ route('ai.web-domains.store') }}" class="row g-2 mb-3">
+                                @csrf
+                                <div class="col-8">
+                                    <input type="text" name="domain" class="form-control form-control-sm" required
+                                           placeholder="npr. paragraf.rs" value="{{ old('domain') }}">
+                                </div>
+                                <div class="col-4">
+                                    <button type="submit" class="btn btn-sm btn-primary w-100">Dodaj domen</button>
+                                </div>
+                                <div class="col-12">
+                                    <input type="text" name="notes" class="form-control form-control-sm" placeholder="Napomena (opciono)">
+                                </div>
+                            </form>
+                            <ul class="list-group list-group-flush small">
+                                @forelse($allowedDomains as $d)
+                                    <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                                        <span>
+                                            <code>{{ $d->domain }}</code>
+                                            @if(!$d->enabled)
+                                                <span class="badge bg-secondary">off</span>
+                                            @endif
+                                        </span>
+                                        <form method="POST" action="{{ route('ai.web-domains.destroy', $d) }}"
+                                              onsubmit="return confirm('Ukloniti domen {{ $d->domain }}?');">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">×</button>
+                                        </form>
+                                    </li>
+                                @empty
+                                    <li class="text-muted">Nema domena na whitelist-i.</li>
+                                @endforelse
+                            </ul>
+                        </div>
+                        <div class="col-lg-7">
+                            <h6 class="fw-semibold">Dodaj URL stranice</h6>
+                            <form method="POST" action="{{ route('ai.web-sources.store') }}" class="row g-2 mb-3">
+                                @csrf
+                                <div class="col-12">
+                                    <input type="url" name="url" class="form-control form-control-sm" required
+                                           placeholder="https://www.paragraf.rs/..." value="{{ old('url') }}">
+                                </div>
+                                <div class="col-md-6">
+                                    <input type="text" name="title" class="form-control form-control-sm" placeholder="Naslov (opciono)">
+                                </div>
+                                <div class="col-md-3">
+                                    <select name="scope" id="web_scope" class="form-select form-select-sm" required>
+                                        <option value="global" @selected(old('scope', 'global') === 'global')>Globalno</option>
+                                        <option value="project" @selected(old('scope') === 'project')>Projekat</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-3">
+                                    <select name="collection_key" class="form-select form-select-sm">
+                                        <option value="web">web</option>
+                                        <option value="legal">legal</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6" id="web_project_wrap">
+                                    <select name="project_id" id="web_project_id" class="form-select form-select-sm">
+                                        <option value="">— Projekat —</option>
+                                        @foreach($projects as $p)
+                                            <option value="{{ $p->id }}">{{ $p->name }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div class="col-12 d-flex align-items-center gap-3 flex-wrap">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="fetch_now" value="1" id="web_fetch_now" checked>
+                                        <label class="form-check-label small" for="web_fetch_now">Preuzmi i indeksiraj odmah</label>
+                                    </div>
+                                    <button type="submit" class="btn btn-sm btn-success">Sačuvaj URL</button>
+                                </div>
+                            </form>
+
+                            <div class="table-responsive">
+                                <table class="table table-sm mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th>URL</th>
+                                            <th>Status</th>
+                                            <th>Poslednji fetch</th>
+                                            <th></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @forelse($webSources as $ws)
+                                            <tr>
+                                                <td class="small">
+                                                    <div>{{ $ws->title ?: '—' }}</div>
+                                                    <a href="{{ $ws->url }}" target="_blank" rel="noopener" class="text-break">{{ \Illuminate\Support\Str::limit($ws->url, 70) }}</a>
+                                                </td>
+                                                <td class="small">
+                                                    @if($ws->last_error)
+                                                        <span class="text-danger" title="{{ $ws->last_error }}">greška</span>
+                                                    @elseif($ws->last_fetched_at)
+                                                        <span class="text-success">OK</span>
+                                                    @else
+                                                        <span class="text-muted">čeka</span>
+                                                    @endif
+                                                </td>
+                                                <td class="small">{{ optional($ws->last_fetched_at)->format('d.m.Y H:i') ?: '—' }}</td>
+                                                <td class="text-nowrap">
+                                                    <form method="POST" action="{{ route('ai.web-sources.refresh', $ws) }}" class="d-inline">
+                                                        @csrf
+                                                        <button type="submit" class="btn btn-sm btn-outline-primary">Osveži</button>
+                                                    </form>
+                                                    <form method="POST" action="{{ route('ai.web-sources.destroy', $ws) }}" class="d-inline"
+                                                          onsubmit="return confirm('Ukloniti ovaj URL iz liste?');">
+                                                        @csrf
+                                                        @method('DELETE')
+                                                        <button type="submit" class="btn btn-sm btn-outline-danger">×</button>
+                                                    </form>
+                                                </td>
+                                            </tr>
+                                        @empty
+                                            <tr>
+                                                <td colspan="4" class="text-muted">Nema dodatih URL-ova.</td>
+                                            </tr>
+                                        @endforelse
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div class="form-text mt-2">
+                                Cron: <code>php artisan ai:refresh-web-sources --sync</code>.
+                                Nova Qdrant kolekcija: <code>php artisan ai:init</code>.
+                            </div>
+                        </div>
+                    </div>
+                @endif
+            </div>
+        </div>
+
+        <div class="card mb-4">
             <div class="card-header">Poslednji ručno uneti dokumenti</div>
             <div class="table-responsive">
                 <table class="table table-sm mb-0">
@@ -255,7 +410,8 @@
                 <code>scp_legal</code> = zakoni / pravna podloga;
                 <code>scp_documents</code> = dinamika, plan ugovaranja, plan nabavke;
                 <code>scp_tenders</code> = lista tenders;
-                <code>scp_site_reports</code> = nedeljni izveštaji.
+                <code>scp_site_reports</code> = nedeljni izveštaji;
+                <code>scp_web</code> = kurirani internet izvori (whitelist URL).
                 Seed: <code>php artisan ai:index-documents --seed-from-mysql --sync</code>
                 (opciono <code>--project=ID</code>). Nova kolekcija: <code>php artisan ai:init</code>.
             </div>
@@ -387,6 +543,20 @@
                 syncForm();
             });
             syncForm();
+        })();
+
+        (function () {
+            var scopeEl = document.getElementById('web_scope');
+            var projectWrap = document.getElementById('web_project_wrap');
+            var projectEl = document.getElementById('web_project_id');
+            if (!scopeEl) return;
+            function syncWebScope() {
+                var isProject = scopeEl.value === 'project';
+                if (projectWrap) projectWrap.style.display = isProject ? '' : 'none';
+                if (projectEl) projectEl.required = isProject;
+            }
+            scopeEl.addEventListener('change', syncWebScope);
+            syncWebScope();
         })();
     </script>
     @endpush

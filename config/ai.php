@@ -70,6 +70,17 @@ return [
             'name' => 'drawings',
             'purpose' => 'Crteži / tehnički opis',
         ],
+        'web' => [
+            'name' => 'web',
+            'purpose' => 'Kurirani internet izvori (whitelist domena, ručno dodati URL-ovi)',
+        ],
+    ],
+
+    'web_sources' => [
+        'max_bytes' => (int) env('AI_WEB_MAX_BYTES', 512000),
+        'timeout_seconds' => (int) env('AI_WEB_FETCH_TIMEOUT', 25),
+        'rate_limit_domain_seconds' => (int) env('AI_WEB_RATE_DOMAIN_SECONDS', 30),
+        'rate_limit_global_per_hour' => (int) env('AI_WEB_RATE_GLOBAL_HOUR', 10),
     ],
 
     /*

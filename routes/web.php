@@ -177,6 +177,25 @@ Route::post('/ai/documents', [\App\Http\Controllers\Ai\AiDocumentController::cla
     ->middleware(['auth', 'verified', 'role:admin|superadmin'])
     ->name('ai.documents.store');
 
+Route::post('/ai/web-domains', [\App\Http\Controllers\Ai\AiWebSourceController::class, 'storeDomain'])
+    ->middleware(['auth', 'verified', 'role:admin|superadmin'])
+    ->name('ai.web-domains.store');
+Route::delete('/ai/web-domains/{domain}', [\App\Http\Controllers\Ai\AiWebSourceController::class, 'destroyDomain'])
+    ->middleware(['auth', 'verified', 'role:admin|superadmin'])
+    ->name('ai.web-domains.destroy');
+Route::post('/ai/web-sources', [\App\Http\Controllers\Ai\AiWebSourceController::class, 'storeSource'])
+    ->middleware(['auth', 'verified', 'role:admin|superadmin'])
+    ->name('ai.web-sources.store');
+Route::delete('/ai/web-sources/{source}', [\App\Http\Controllers\Ai\AiWebSourceController::class, 'destroySource'])
+    ->middleware(['auth', 'verified', 'role:admin|superadmin'])
+    ->name('ai.web-sources.destroy');
+Route::post('/ai/web-sources/{source}/refresh', [\App\Http\Controllers\Ai\AiWebSourceController::class, 'refreshSource'])
+    ->middleware(['auth', 'verified', 'role:admin|superadmin'])
+    ->name('ai.web-sources.refresh');
+Route::post('/ai/web-sources/refresh-all', [\App\Http\Controllers\Ai\AiWebSourceController::class, 'refreshAll'])
+    ->middleware(['auth', 'verified', 'role:admin|superadmin'])
+    ->name('ai.web-sources.refresh-all');
+
 Route::get('/uputstvo/organizacija-dokumentacije', function () {
     $disk = Storage::disk('public');
     $base = 'sabloniIzvodjenje';

@@ -13,6 +13,7 @@ class QdrantCollectionManager
         'tenders',
         'site_reports',
         'drawings',
+        'web',
     ];
 
     public function __construct(

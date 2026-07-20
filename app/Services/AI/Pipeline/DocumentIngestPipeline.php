@@ -62,10 +62,11 @@ class DocumentIngestPipeline
                 status: (string) ($document->status ?: 'active'),
                 chunkIndex: $chunk->index,
                 collection: $collection,
-                extra: [
+                extra: array_filter([
                     'title' => $document->title,
                     'external_id' => $document->external_id,
-                ],
+                    'source_url' => $document->source === 'web' ? $document->external_id : null,
+                ]),
             );
 
             $points[] = [

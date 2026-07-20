@@ -73,9 +73,10 @@ class ProjectRagRetriever
             }
         }
 
-        // Always pull a few global legal hits for contract / legal / general questions
+        // Global legal + kurirani web izvori
         if (in_array($intent, ['contract_payment', 'legal', 'risk', 'general'], true)) {
             $merged = array_merge($merged, $this->searchGlobalLegal($vector, max(3, (int) ceil($limit / 2)), $intent));
+            $merged = array_merge($merged, $this->searchGlobalWeb($vector, max(3, (int) ceil($limit / 2)), $intent));
         }
 
         // Fallback: if contract intent found nothing useful, search all collections
@@ -137,8 +138,7 @@ class ProjectRagRetriever
      */
     private function buildSearchFilter(int $projectId, string $collectionKey): ?array
     {
-        if ($collectionKey === 'legal') {
-            // Global legal KB: no project filter (payload often omits null project_id).
+        if (in_array($collectionKey, ['legal', 'web'], true)) {
             return null;
         }
 
@@ -192,6 +192,44 @@ class ProjectRagRetriever
     }
 
     /**
+     * @return list<SearchHit>
+     */
+    private function searchGlobalWeb(array $vector, int $limit, string $intent): array
+    {
+        $name = $this->collections->fullName('web');
+        if (! $this->qdrant->collectionExists($name)) {
+            return [];
+        }
+
+        try {
+            $raw = $this->qdrant->search($name, $vector, $limit, null, true);
+        } catch (\Throwable) {
+            return [];
+        }
+
+        $hits = [];
+        foreach ($raw as $row) {
+            $payload = is_array($row['payload'] ?? null) ? $row['payload'] : [];
+            $text = (string) ($payload['text'] ?? '');
+            unset($payload['text']);
+            $payload['collection'] = $name;
+            $payload['collection_key'] = 'web';
+
+            $score = (float) ($row['score'] ?? 0);
+            $score = $this->adjustScore($score, 'web', $text, $intent);
+
+            $hits[] = new SearchHit(
+                text: $text,
+                score: $score,
+                metadata: $payload,
+                id: $row['id'] ?? null,
+            );
+        }
+
+        return $hits;
+    }
+
+    /**
      * @param  list<SearchHit>  $hits
      */
     public function buildContext(array $hits): string
@@ -205,14 +243,16 @@ class ProjectRagRetriever
             $meta = $hit->metadata;
             $type = $meta['document_type'] ?? 'dokument';
             $title = $meta['title'] ?? '';
+            $sourceUrl = $meta['source_url'] ?? '';
             $collection = $meta['collection'] ?? '';
             $blocks[] = sprintf(
-                "[%d] tip=%s score=%.3f kolekcija=%s %s\n%s",
+                "[%d] tip=%s score=%.3f kolekcija=%s %s%s\n%s",
                 $i + 1,
                 $type,
                 $hit->score,
                 $collection,
                 $title !== '' ? "naslov=\"{$title}\"" : '',
+                $sourceUrl !== '' ? " url=\"{$sourceUrl}\"" : '',
                 $hit->text
             );
         }
@@ -286,8 +326,8 @@ class ProjectRagRetriever
     private function preferredCollectionKeys(string $intent): array
     {
         return match ($intent) {
-            'contract_payment' => ['contracts', 'legal'],
-            'legal' => ['legal', 'contracts'],
+            'contract_payment' => ['contracts', 'legal', 'web'],
+            'legal' => ['legal', 'web', 'contracts'],
             'tender' => ['tenders'],
             'dinamika' => ['documents'],
             'nabavka' => ['documents'],
@@ -307,6 +347,9 @@ class ProjectRagRetriever
             }
             if ($collectionKey === 'legal') {
                 $score *= 1.4;
+            }
+            if ($collectionKey === 'web') {
+                $score *= 1.25;
             }
             if (str_contains($lower, 'uslovi plaćanja') || str_contains($lower, 'uslovi placanja')) {
                 $score *= 1.5;

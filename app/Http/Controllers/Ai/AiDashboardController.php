@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Ai;
 
 use App\Http\Controllers\Controller;
+use App\Models\AiAllowedDomain;
 use App\Models\AiDocument;
 use App\Models\AiDocumentType;
 use App\Models\AiProcessingLog;
 use App\Models\AiSetting;
+use App\Models\AiWebSource;
 use App\Models\Project;
 use App\Services\AI\Qdrant\QdrantCollectionManager;
 use App\Services\AI\Qdrant\QdrantService;
@@ -52,6 +54,9 @@ class AiDashboardController extends Controller
             ->limit(15)
             ->get();
 
+        $allowedDomains = AiAllowedDomain::query()->orderBy('domain')->get();
+        $webSources = AiWebSource::query()->orderByDesc('id')->limit(50)->get();
+
         return view('ai.dashboard', [
             'health' => $health,
             'collectionRows' => $collectionRows,
@@ -71,6 +76,9 @@ class AiDashboardController extends Controller
             'projects' => $projects,
             'recentManualDocs' => $recentManualDocs,
             'aiDocumentTypesReady' => Schema::hasTable('ai_document_types'),
+            'allowedDomains' => $allowedDomains,
+            'webSources' => $webSources,
+            'webSourcesReady' => Schema::hasTable('ai_web_sources'),
         ]);
     }
 }
