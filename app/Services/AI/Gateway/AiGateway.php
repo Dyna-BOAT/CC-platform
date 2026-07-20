@@ -6,6 +6,7 @@ use App\Models\Project;
 use App\Services\AI\Agents\AiAgentInterface;
 use App\Services\AI\Agents\RiskAgent;
 use App\Services\AI\Chat\AvansPlanBuilder;
+use App\Services\AI\Chat\ChatContextResolver;
 use App\Services\AI\Chat\OllamaChatService;
 use App\Services\AI\Chat\ProjectRagRetriever;
 use App\Services\AI\Chat\ProjectSiteContextBuilder;
@@ -26,6 +27,7 @@ class AiGateway
         private readonly AvansPlanBuilder $avansPlan,
         private readonly ProjectWeatherService $weather,
         private readonly WeatherDirectAnswer $weatherDirect,
+        private readonly ChatContextResolver $contextResolver,
         RiskAgent $riskAgent,
     ) {
         // Risk je prvi agent u lancu.
@@ -33,14 +35,17 @@ class AiGateway
     }
 
     /**
+     * @param  list<array{role: string, content: string, agent?: string|null}>  $history
      * @return array{answer: string, sources: list<array<string, mixed>>, context_used: bool, agent: string, risks?: list<array<string, mixed>>}
      */
-    public function chat(Project $project, string $question, ?string $forceAgent = null): array
+    public function chat(Project $project, string $question, ?string $forceAgent = null, array $history = []): array
     {
         $question = trim($question);
         if ($question === '') {
             throw new \InvalidArgumentException('Pitanje je prazno.');
         }
+
+        $question = $this->contextResolver->expandQuestion($question, $history);
 
         if ($forceAgent === 'risk' || ($forceAgent === null && $this->agents[0]->canHandle($question))) {
             return $this->agents[0]->handle($project, $question);

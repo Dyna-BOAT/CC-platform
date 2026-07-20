@@ -17,15 +17,20 @@ class AiChatController extends Controller
             'project_id' => ['required', 'integer', 'exists:projects,id'],
             'message' => ['required', 'string', 'min:2', 'max:4000'],
             'agent' => ['nullable', 'string', 'in:risk,auto'],
+            'history' => ['nullable', 'array', 'max:20'],
+            'history.*.role' => ['required_with:history', 'string', 'in:user,assistant'],
+            'history.*.content' => ['required_with:history', 'string', 'max:12000'],
+            'history.*.agent' => ['nullable', 'string', 'max:32'],
         ]);
 
         $project = Project::query()->findOrFail($validated['project_id']);
         abort_unless(ProjectAssistantAccess::canOpen($request->user(), $project), 403);
 
         $force = ($validated['agent'] ?? 'auto') === 'risk' ? 'risk' : null;
+        $history = is_array($validated['history'] ?? null) ? $validated['history'] : [];
 
         try {
-            $result = $gateway->chat($project, $validated['message'], $force);
+            $result = $gateway->chat($project, $validated['message'], $force, $history);
 
             return response()->json([
                 'ok' => true,

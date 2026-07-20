@@ -72,6 +72,18 @@
     const agentInput = document.getElementById('chat-agent');
     const tokenInput = form.querySelector('input[name="_token"]');
     const chatUrl = @json(route('projects.assistant.chat', $project));
+    const chatHistory = [];
+
+    function pushHistory(role, content, agent) {
+        chatHistory.push({
+            role,
+            content: String(content || '').slice(0, 12000),
+            agent: agent || null,
+        });
+        while (chatHistory.length > 12) {
+            chatHistory.shift();
+        }
+    }
 
     function cookieValue(name) {
         const m = document.cookie.match(new RegExp('(?:^|; )' + name.replace(/([.$?*|{}()[\]\\/+^])/g, '\\$1') + '=([^;]*)'));
@@ -140,6 +152,7 @@
             body: JSON.stringify({
                 message,
                 agent: agent || 'auto',
+                history: chatHistory.slice(-10),
                 _token: token,
             }),
             signal,
@@ -204,6 +217,8 @@
             }
             const prefix = data.agent ? '[' + data.agent + '] ' : '';
             waitingEl.textContent = prefix + (data.answer || '(prazan odgovor)');
+            pushHistory('user', message);
+            pushHistory('assistant', data.answer || '', data.agent || null);
             sourcesEl.textContent = JSON.stringify({
                 sources: data.sources || [],
                 risks: data.risks || [],

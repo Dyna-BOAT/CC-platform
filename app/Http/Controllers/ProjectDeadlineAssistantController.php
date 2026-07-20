@@ -53,16 +53,21 @@ class ProjectDeadlineAssistantController extends Controller
         $validated = $request->validate([
             'message' => ['required', 'string', 'min:1', 'max:12000'],
             'agent' => ['nullable', 'string', 'in:risk,auto'],
+            'history' => ['nullable', 'array', 'max:20'],
+            'history.*.role' => ['required_with:history', 'string', 'in:user,assistant'],
+            'history.*.content' => ['required_with:history', 'string', 'max:12000'],
+            'history.*.agent' => ['nullable', 'string', 'max:32'],
         ]);
 
         $force = ($validated['agent'] ?? 'auto') === 'risk' ? 'risk' : null;
+        $history = is_array($validated['history'] ?? null) ? $validated['history'] : [];
 
         try {
             @ini_set('max_execution_time', '600');
             @set_time_limit(600);
             ignore_user_abort(true);
 
-            $result = $gateway->chat($project, $validated['message'], $force);
+            $result = $gateway->chat($project, $validated['message'], $force, $history);
 
             return response()->json([
                 'ok' => true,

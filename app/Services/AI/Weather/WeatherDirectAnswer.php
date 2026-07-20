@@ -17,24 +17,17 @@ class WeatherDirectAnswer
             return null;
         }
 
-        $period = $this->detectPeriod($question) ?? 'today';
-        $day = match ($period) {
-            'tomorrow' => Carbon::now($this->timezone())->addDay()->startOfDay(),
-            'day_after' => Carbon::now($this->timezone())->addDays(2)->startOfDay(),
-            default => Carbon::now($this->timezone())->startOfDay(),
-        };
+        $day = $this->resolveTargetDay($question);
+        if ($day === null) {
+            return null;
+        }
 
         $stats = $this->buildDayStats($payload, $day);
         if ($stats === null) {
             return null;
         }
 
-        $periodLabel = match ($period) {
-            'tomorrow' => 'SUTRA',
-            'day_after' => 'PREKOSUTRA',
-            default => 'DANAS',
-        };
-
+        $periodLabel = $this->formatPeriodLabel($day);
         $dateLabel = $day->timezone($this->timezone())->format('d.m.Y');
         $location = $locationLabel !== '' ? $locationLabel : 'gradilište';
 
@@ -152,7 +145,80 @@ class WeatherDirectAnswer
             return 'today';
         }
 
+        if ($this->parseWeekdayDate($question) !== null) {
+            return 'weekday';
+        }
+
         return null;
+    }
+
+    private function resolveTargetDay(string $question): ?Carbon
+    {
+        $period = $this->detectPeriod($question);
+        $today = Carbon::now($this->timezone())->startOfDay();
+
+        return match ($period) {
+            'today' => $today,
+            'tomorrow' => $today->copy()->addDay(),
+            'day_after' => $today->copy()->addDays(2),
+            'weekday' => $this->parseWeekdayDate($question),
+            default => $today,
+        };
+    }
+
+    private function parseWeekdayDate(string $question): ?Carbon
+    {
+        $q = mb_strtolower($question);
+        /** @var array<string, int> $map */
+        $map = [
+            'ponedeljak' => 1,
+            'utorak' => 2,
+            'sreda' => 3,
+            'četvrtak' => 4,
+            'cetvrtak' => 4,
+            'petak' => 5,
+            'subota' => 6,
+            'nedelja' => 7,
+        ];
+
+        foreach ($map as $name => $isoDow) {
+            if (preg_match('/\b'.preg_quote($name, '/').'\b/u', $q)) {
+                return $this->nextIsoWeekday($isoDow);
+            }
+        }
+
+        return null;
+    }
+
+    private function nextIsoWeekday(int $targetIso): Carbon
+    {
+        $today = Carbon::now($this->timezone())->startOfDay();
+        $daysAhead = ($targetIso - $today->isoWeekday() + 7) % 7;
+
+        return $today->copy()->addDays($daysAhead);
+    }
+
+    private function formatPeriodLabel(Carbon $day): string
+    {
+        $today = Carbon::now($this->timezone())->startOfDay();
+        if ($day->equalTo($today)) {
+            return 'DANAS';
+        }
+        if ($day->equalTo($today->copy()->addDay())) {
+            return 'SUTRA';
+        }
+
+        $names = [
+            1 => 'PONEDELJAK',
+            2 => 'UTORAK',
+            3 => 'SREDA',
+            4 => 'ČETVRTAK',
+            5 => 'PETAK',
+            6 => 'SUBOTA',
+            7 => 'NEDELJA',
+        ];
+
+        return $names[$day->isoWeekday()] ?? $day->format('d.m.Y');
     }
 
     /**
