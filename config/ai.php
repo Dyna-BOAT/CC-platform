@@ -84,6 +84,21 @@ return [
     ],
 
     /*
+    | Vremenska prognoza preko MET Norway API (Locationforecast 2.0, osnova yr.no).
+    | Obavezno postavite AI_WEATHER_USER_AGENT sa kontakt emailom ili domenom.
+    */
+    'weather' => [
+        'provider' => env('AI_WEATHER_PROVIDER', 'met_norway'),
+        'base_url' => env('AI_WEATHER_BASE_URL', 'https://api.met.no/weatherapi/locationforecast/2.0'),
+        'user_agent' => env('AI_WEATHER_USER_AGENT', 'StructuraCollision/1.0 contact@structura.rs'),
+        'timeout_seconds' => (int) env('AI_WEATHER_TIMEOUT', 20),
+        'cache_seconds' => (int) env('AI_WEATHER_CACHE_SECONDS', 1800),
+        'geocoder_url' => env('AI_WEATHER_GEOCODER_URL', 'https://nominatim.openstreetmap.org/search'),
+        'geocoder_timeout_seconds' => (int) env('AI_WEATHER_GEOCODER_TIMEOUT', 15),
+        'geocoder_cache_seconds' => (int) env('AI_WEATHER_GEOCODER_CACHE_SECONDS', 86400),
+    ],
+
+    /*
     | Built-in document types for manual copy-paste ingest (AI dashboard).
     | Custom types are stored in ai_document_types and default to collection "documents".
     */

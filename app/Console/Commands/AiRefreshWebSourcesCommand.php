@@ -12,6 +12,7 @@ class AiRefreshWebSourcesCommand extends Command
 {
     protected $signature = 'ai:refresh-web-sources
                             {--sync : Indeksiraj odmah (bez queue)}
+                            {--force : Ponovo indeksiraj čak i ako se sadržaj nije promenio}
                             {--id= : Samo jedan izvor po ID}
                             {--pause=2 : Pauza u sekundama između fetch-ova (samo --sync)}';
 
@@ -32,6 +33,7 @@ class AiRefreshWebSourcesCommand extends Command
         }
 
         $sync = (bool) $this->option('sync');
+        $force = (bool) $this->option('force');
         $pauseSeconds = max(0, (int) $this->option('pause'));
         $ok = 0;
         $skipped = 0;
@@ -56,7 +58,7 @@ class AiRefreshWebSourcesCommand extends Command
 
             try {
                 if ($sync) {
-                    $result = $ingest->ingest($source, true, true);
+                    $result = $ingest->ingest($source, true, true, $force);
                     $seenDomains[$host] = time();
 
                     if ($result['skipped']) {
@@ -67,7 +69,7 @@ class AiRefreshWebSourcesCommand extends Command
                         $this->info('  Indeksirano: '.$result['message']);
                     }
                 } else {
-                    FetchWebSourceJob::dispatch($source->id, false, true);
+                    FetchWebSourceJob::dispatch($source->id, false, true, $force);
                     $ok++;
                 }
             } catch (\Throwable $e) {

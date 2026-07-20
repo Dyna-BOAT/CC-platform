@@ -27,7 +27,7 @@ class ProjectRagRetriever
         $intent = $this->detectIntent($query);
 
         if ($intent === 'weather') {
-            return $this->retrieveWeather($project, $query, $limit);
+            return [];
         }
 
         $searchQuery = $this->expandQueryForIntent($query, $intent);
@@ -134,75 +134,6 @@ class ProjectRagRetriever
         }
 
         return array_slice($unique, 0, $limit);
-    }
-
-    /**
-     * Vremenska prognoza — prioritet kurirani web izvori, ne legal/Paragraf.
-     *
-     * @return list<SearchHit>
-     */
-    private function retrieveWeather(Project $project, string $query, int $limit): array
-    {
-        $site = app(ProjectSiteContextBuilder::class)->build($project);
-        $searchQuery = trim($query."\n".$site."\n vremenska prognoza kiša padavine temperatura vetar");
-        $vector = $this->embeddings->embed($searchQuery);
-
-        $merged = $this->searchGlobalWeb($vector, max(10, $limit + 4), 'weather');
-
-        // Ako je prognoza greškom indeksirana u legal, uzmi samo chunkove sa vremenskim sadržajem.
-        foreach ($this->searchGlobalLegal($vector, 5, 'weather') as $hit) {
-            if (preg_match('/ki[sš]|prognoz|padav|temperatur|meteo|oblač|vetar/u', mb_strtolower($hit->text))) {
-                $hit = new SearchHit(
-                    text: $hit->text,
-                    score: $hit->score * 0.5,
-                    metadata: $hit->metadata,
-                    id: $hit->id,
-                );
-                $merged[] = $hit;
-            }
-        }
-
-        // Potvrda lokacije iz tender/projekat dokumenata (mali doprinos)
-        $definitions = $this->collections->definitions();
-        foreach ($definitions as $def) {
-            if (! in_array($def['key'], ['tenders', 'documents'], true)) {
-                continue;
-            }
-            if (! $this->qdrant->collectionExists($def['name'])) {
-                continue;
-            }
-            try {
-                $locVector = $this->embeddings->embed('lokacija adresa gradilišta '.$site);
-                $filter = $this->buildSearchFilter((int) $project->id, $def['key']);
-                $raw = $this->qdrant->search($def['name'], $locVector, 2, $filter, true);
-            } catch (\Throwable) {
-                continue;
-            }
-            foreach ($raw as $row) {
-                $payload = is_array($row['payload'] ?? null) ? $row['payload'] : [];
-                $text = (string) ($payload['text'] ?? '');
-                unset($payload['text']);
-                $payload['collection'] = $def['name'];
-                $payload['collection_key'] = $def['key'];
-                $score = (float) ($row['score'] ?? 0) * 0.6;
-                $merged[] = new SearchHit(text: $text, score: $score, metadata: $payload, id: $row['id'] ?? null);
-            }
-        }
-
-        usort($merged, fn (SearchHit $a, SearchHit $b) => $b->score <=> $a->score);
-
-        $seen = [];
-        $unique = [];
-        foreach ($merged as $hit) {
-            $id = (string) ($hit->id ?? md5($hit->text));
-            if (isset($seen[$id])) {
-                continue;
-            }
-            $seen[$id] = true;
-            $unique[] = $hit;
-        }
-
-        return array_slice($unique, 0, max($limit, 10));
     }
 
     /**
@@ -380,11 +311,33 @@ class ProjectRagRetriever
             return 'comm_mail';
         }
 
-        if (preg_match('/vremenska\s+prognoz|meteorolog|padavine|pad\s+ki[sš]i|padati\s+ki[sš]|kada\s+(ce|će)\s+(da\s+)?pad|kada\s+(ce|će)\s+past|prognoza\s+vremena|pad\s+sn(e|eg)ga|temperatur\w*\s+(na\s+)?gradili|ki[sš]a\s+(na\s+)?gradili|prognoz\w*\s+.*internet|internet.*prognoz|\bpasti\s+ki[sš]/u', $q)) {
+        if ($this->isWeatherIntent($q)) {
             return 'weather';
         }
 
         return 'general';
+    }
+
+    private function isWeatherIntent(string $q): bool
+    {
+        if (preg_match('/vremenska\s+prognoz|prognoza\s+vremena|meteorolog|\bmeteo\b|internet.*prognoz|prognoz\w*\s+.*internet/u', $q)) {
+            return true;
+        }
+
+        if (preg_match('/pad\s+ki[sš]|padati\s+ki[sš]|pada\s+ki[sš]|da\s+li\s+pada|pasti\s+ki[sš]|padne\s+ki[sš]|ce\s+pasti|će\s+pasti|da\s+li\s+ce\s+pasti|da\s+li\s+će\s+pasti|kada\s+(ce|će)\s+(da\s+)?pad|kada\s+(ce|će)\s+past|\bpasti\s+ki[sš]|padavine|pad\s+sn(e|eg)ga/u', $q)) {
+            return true;
+        }
+
+        if (preg_match('/\bki[sš]a\b|\bsneg\b|temperatur|oblač|jak\s+vetar|\bvetar\b|vlaga|hladno|toplo|mraz/u', $q)
+            && preg_match('/gradili|lokacij|sutra|prekosutra|danas|jutro|popodne|večeras|veceras|nedelj|vikend/u', $q)) {
+            return true;
+        }
+
+        if (preg_match('/gradili/u', $q) && preg_match('/vreme|prognoz|ki[sš]|sneg|padav|temperatur|vetar/u', $q)) {
+            return true;
+        }
+
+        return preg_match('/temperatur\w*\s+(na\s+)?gradili|ki[sš]a\s+(na\s+)?gradili/u', $q) === 1;
     }
 
     private function expandQueryForIntent(string $query, string $intent): string

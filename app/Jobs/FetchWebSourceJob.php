@@ -22,11 +22,12 @@ class FetchWebSourceJob implements ShouldQueue
         public readonly int $webSourceId,
         public readonly bool $indexSync = false,
         public readonly bool $ignoreRateLimit = false,
+        public readonly bool $force = false,
     ) {}
 
     public function handle(WebSourceIngestService $ingest): void
     {
         $source = AiWebSource::query()->findOrFail($this->webSourceId);
-        $ingest->ingest($source, $this->indexSync, $this->ignoreRateLimit);
+        $ingest->ingest($source, $this->indexSync, $this->ignoreRateLimit, $this->force);
     }
 }

@@ -17,7 +17,7 @@ class WebSourceIngestService
     /**
      * @return array{skipped: bool, message: string, document_id: ?int}
      */
-    public function ingest(AiWebSource $source, bool $indexSync = true, bool $ignoreRateLimit = false): array
+    public function ingest(AiWebSource $source, bool $indexSync = true, bool $ignoreRateLimit = false, bool $force = false): array
     {
         if (! $source->enabled) {
             return ['skipped' => true, 'message' => 'Izvor je isključen.', 'document_id' => $source->ai_document_id];
@@ -26,7 +26,7 @@ class WebSourceIngestService
         try {
             $result = $this->fetcher->fetch($source->url, $ignoreRateLimit);
 
-            if ($source->content_hash === $result['content_hash'] && $source->ai_document_id) {
+            if (! $force && $source->content_hash === $result['content_hash'] && $source->ai_document_id) {
                 $source->update([
                     'title' => $result['title'],
                     'last_fetched_at' => now(),
