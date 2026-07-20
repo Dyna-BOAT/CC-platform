@@ -12,13 +12,15 @@ class WebSourceFetcher
     /**
      * @return array{title: string, text: string, content_hash: string}
      */
-    public function fetch(string $url): array
+    public function fetch(string $url, bool $ignoreRateLimit = false): array
     {
         $this->assertHttpsUrl($url);
         $host = $this->extractHost($url);
         $this->assertDomainAllowed($host);
         $this->assertNotBlockedPath($url);
-        $this->enforceRateLimit($host);
+        if (! $ignoreRateLimit) {
+            $this->enforceRateLimit($host);
+        }
 
         $maxBytes = (int) config('ai.web_sources.max_bytes', 512000);
         $timeout = (int) config('ai.web_sources.timeout_seconds', 25);
