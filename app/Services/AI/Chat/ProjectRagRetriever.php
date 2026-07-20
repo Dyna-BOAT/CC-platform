@@ -25,6 +25,11 @@ class ProjectRagRetriever
     public function retrieve(Project $project, string $query, int $limit = 8): array
     {
         $intent = $this->detectIntent($query);
+
+        if ($intent === 'weather') {
+            return $this->retrieveWeather($project, $query, $limit);
+        }
+
         $searchQuery = $this->expandQueryForIntent($query, $intent);
         $vector = $this->embeddings->embed($searchQuery);
 
@@ -129,6 +134,75 @@ class ProjectRagRetriever
         }
 
         return array_slice($unique, 0, $limit);
+    }
+
+    /**
+     * Vremenska prognoza — prioritet kurirani web izvori, ne legal/Paragraf.
+     *
+     * @return list<SearchHit>
+     */
+    private function retrieveWeather(Project $project, string $query, int $limit): array
+    {
+        $site = app(ProjectSiteContextBuilder::class)->build($project);
+        $searchQuery = trim($query."\n".$site."\n vremenska prognoza kiša padavine temperatura vetar");
+        $vector = $this->embeddings->embed($searchQuery);
+
+        $merged = $this->searchGlobalWeb($vector, max(10, $limit + 4), 'weather');
+
+        // Ako je prognoza greškom indeksirana u legal, uzmi samo chunkove sa vremenskim sadržajem.
+        foreach ($this->searchGlobalLegal($vector, 5, 'weather') as $hit) {
+            if (preg_match('/ki[sš]|prognoz|padav|temperatur|meteo|oblač|vetar/u', mb_strtolower($hit->text))) {
+                $hit = new SearchHit(
+                    text: $hit->text,
+                    score: $hit->score * 0.5,
+                    metadata: $hit->metadata,
+                    id: $hit->id,
+                );
+                $merged[] = $hit;
+            }
+        }
+
+        // Potvrda lokacije iz tender/projekat dokumenata (mali doprinos)
+        $definitions = $this->collections->definitions();
+        foreach ($definitions as $def) {
+            if (! in_array($def['key'], ['tenders', 'documents'], true)) {
+                continue;
+            }
+            if (! $this->qdrant->collectionExists($def['name'])) {
+                continue;
+            }
+            try {
+                $locVector = $this->embeddings->embed('lokacija adresa gradilišta '.$site);
+                $filter = $this->buildSearchFilter((int) $project->id, $def['key']);
+                $raw = $this->qdrant->search($def['name'], $locVector, 2, $filter, true);
+            } catch (\Throwable) {
+                continue;
+            }
+            foreach ($raw as $row) {
+                $payload = is_array($row['payload'] ?? null) ? $row['payload'] : [];
+                $text = (string) ($payload['text'] ?? '');
+                unset($payload['text']);
+                $payload['collection'] = $def['name'];
+                $payload['collection_key'] = $def['key'];
+                $score = (float) ($row['score'] ?? 0) * 0.6;
+                $merged[] = new SearchHit(text: $text, score: $score, metadata: $payload, id: $row['id'] ?? null);
+            }
+        }
+
+        usort($merged, fn (SearchHit $a, SearchHit $b) => $b->score <=> $a->score);
+
+        $seen = [];
+        $unique = [];
+        foreach ($merged as $hit) {
+            $id = (string) ($hit->id ?? md5($hit->text));
+            if (isset($seen[$id])) {
+                continue;
+            }
+            $seen[$id] = true;
+            $unique[] = $hit;
+        }
+
+        return array_slice($unique, 0, max($limit, 10));
     }
 
     /**
@@ -306,6 +380,10 @@ class ProjectRagRetriever
             return 'comm_mail';
         }
 
+        if (preg_match('/vremenska\s+prognoz|meteorolog|padavine|pad\s+ki[sš]i|padati\s+ki[sš]|kada\s+(ce|će)\s+(da\s+)?pad|kada\s+(ce|će)\s+past|prognoza\s+vremena|pad\s+sn(e|eg)ga|temperatur\w*\s+(na\s+)?gradili|ki[sš]a\s+(na\s+)?gradili|prognoz\w*\s+.*internet|internet.*prognoz|\bpasti\s+ki[sš]/u', $q)) {
+            return 'weather';
+        }
+
         return 'general';
     }
 
@@ -316,6 +394,7 @@ class ProjectRagRetriever
             'legal' => $query."\nZakon o planiranju i izgradnji. Ugovorne obaveze. Rokovi. Investitor. Podizvođač. Izvođač radova.",
             'tender' => $query."\nVrsta projekta. Način tenderisanja. Način obračuna.",
             'risk' => $query."\nRizik kašnjenje reklamacija ugovor dinamika finansijski organizacioni.",
+            'weather' => $query."\nVremenska prognoza kiša padavine temperatura vetar oblačnost.",
             default => $query,
         };
     }
@@ -333,6 +412,7 @@ class ProjectRagRetriever
             'nabavka' => ['documents'],
             'comm_mail' => ['meetings'],
             'risk' => ['risks', 'documents', 'contracts', 'legal', 'meetings'],
+            'weather' => ['web'],
             default => [],
         };
     }
@@ -360,6 +440,21 @@ class ProjectRagRetriever
             }
             if (! str_contains($lower, 'uslovi') && str_contains($lower, 'status: povezano')) {
                 $score *= 0.4;
+            }
+        }
+
+        if ($intent === 'weather') {
+            if ($collectionKey === 'web') {
+                $score *= 2.5;
+            }
+            if ($collectionKey === 'legal') {
+                $score *= 0.1;
+            }
+            if (str_contains($lower, 'paragraf') || str_contains($lower, 'radno vreme')) {
+                $score *= 0.05;
+            }
+            if (preg_match('/ki[sš]|padav|prognoz|mm\b|°|oblač|sunč|vetar|temperatur|vlaga|meteo/u', $lower)) {
+                $score *= 1.8;
             }
         }
 

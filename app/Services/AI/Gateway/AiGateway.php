@@ -8,6 +8,7 @@ use App\Services\AI\Agents\RiskAgent;
 use App\Services\AI\Chat\AvansPlanBuilder;
 use App\Services\AI\Chat\OllamaChatService;
 use App\Services\AI\Chat\ProjectRagRetriever;
+use App\Services\AI\Chat\ProjectSiteContextBuilder;
 
 /**
  * Birа agenta prema pitanju (Risk prvi), inače opšti RAG chat.
@@ -93,8 +94,41 @@ class AiGateway
      */
     private function generalRag(Project $project, string $question, string $intent): array
     {
-        $hits = $this->retriever->retrieve($project, $question, 8);
+        $limit = $intent === 'weather' ? 12 : 8;
+        $hits = $this->retriever->retrieve($project, $question, $limit);
         $context = $this->retriever->buildContext($hits);
+        $siteContext = app(ProjectSiteContextBuilder::class)->build($project);
+
+        if ($intent === 'weather') {
+            $system = <<<SYS
+Ti si asistent projekta "{$project->name}" u građevinskoj aplikaciji Structura.
+Korisnik pita o vremenskoj prognozi za gradilište.
+
+Lokacija iz portala (projekat/tender):
+{$siteContext}
+
+Pravila:
+- Koristi SAMO podatke iz konteksta ispod, posebno iz indeksiranih kuriranih web izvora (kolekcija scp_web, url=...).
+- Ako u kontekstu piše prognoza, kiša, padavine, temperatura — navedi konkretno (datum, sat, mm, %).
+- NE koristi Paragraf/legal sadržaj za vremensku prognozu (to nije prognoza).
+- NE izmišljaj vreme. Ako u kontekstu nema ažurne prognoze, reci da indeks web izvora nije ažuran i predloži osvežavanje URL-a u AI panelu (/ai → Kurirani internet izvori → Osveži).
+- Na kraju navedi izvor (URL) ako postoji u kontekstu.
+SYS;
+
+            $userContent = "Kontekst iz indeksa:\n{$context}\n\nPitanje:\n{$question}";
+
+            $answer = $this->ollama->chat([
+                ['role' => 'system', 'content' => $system],
+                ['role' => 'user', 'content' => $userContent],
+            ]);
+
+            return [
+                'answer' => $answer,
+                'sources' => array_map(fn ($h) => $h->toArray(), $hits),
+                'context_used' => $hits !== [],
+                'agent' => 'weather',
+            ];
+        }
 
         $system = <<<SYS
 Ti si asistent projekta "{$project->name}" u građevinskoj aplikaciji Structura.
@@ -104,8 +138,8 @@ Intent={$intent}.
 SYS;
 
         $userContent = $context !== ''
-            ? "Kontekst:\n{$context}\n\nPitanje:\n{$question}"
-            : "Nema indeksiranog konteksta za ovo pitanje.\n\nPitanje:\n{$question}";
+            ? "Kontekst:\n{$context}\n\nLokacija projekta:\n{$siteContext}\n\nPitanje:\n{$question}"
+            : "Lokacija projekta:\n{$siteContext}\n\nNema indeksiranog konteksta za ovo pitanje.\n\nPitanje:\n{$question}";
 
         $answer = $this->ollama->chat([
             ['role' => 'system', 'content' => $system],
