@@ -220,6 +220,11 @@ class PoslovniPartnerController extends Controller
             'kategorije_radova.*.vrsta_id' => 'nullable|exists:vrsta_radovas,id',
             'kategorije_radova.*.pozicija_id' => 'nullable|exists:pozicija_radovas,id',
             'kategorije_radova.*.podpozicija_id' => 'nullable|exists:podpozicija_radovas,id',
+            'kontakti' => 'nullable|array',
+            'kontakti.*.ime' => 'nullable|string|max:255',
+            'kontakti.*.email' => 'nullable|email|max:255',
+            'kontakti.*.telefon' => 'nullable|string|max:50',
+            'kontakti.*.pozicija' => 'nullable|string|max:255',
         ], [
             'pib.unique' => 'Poslovni partner sa unetim PIB-om već postoji u sistemu.',
             'pib.required' => 'PIB je obavezno polje.',
@@ -249,13 +254,21 @@ class PoslovniPartnerController extends Controller
                     !empty($kategorija['pozicija_id']) || !empty($kategorija['podpozicija_id'])) {
                     \App\Models\PartnerKategorijeRadova::create([
                         'partner_id' => $partner->id,
-                        'grupa_id' => $kategorija['grupa_id'] ?? null,
-                        'vrsta_id' => $kategorija['vrsta_id'] ?? null,
-                        'pozicija_id' => $kategorija['pozicija_id'] ?? null,
-                        'podpozicija_id' => $kategorija['podpozicija_id'] ?? null,
+                        'grupa_radova_id' => $kategorija['grupa_id'] ?? null,
+                        'vrsta_radova_id' => $kategorija['vrsta_id'] ?? null,
+                        'pozicija_radova_id' => $kategorija['pozicija_id'] ?? null,
+                        'podpozicija_radova_id' => $kategorija['podpozicija_id'] ?? null,
                     ]);
                 }
             }
+        }
+
+        $this->createKontaktiFromRequest($partner, $request);
+
+        if ($partner->tip === PoslovniPartner::TIP_OSTALO) {
+            return redirect()
+                ->route('partners.edit', $partner)
+                ->with('success', 'Poslovni partner uspešno dodat! (tip Ostalo — nije na listi partnera)');
         }
 
         return redirect()->route('partners.index')->with('success', 'Poslovni partner uspešno dodat!');
@@ -263,7 +276,7 @@ class PoslovniPartnerController extends Controller
 
     public function edit(PoslovniPartner $partner)
     {
-        $partner->load('kategorijeRadova');
+        $partner->load(['kategorijeRadova', 'kontakti']);
         $subcategories = \App\Models\PoslovniPartnerSubcategory::orderBy('naziv')->get();
         $grupe = \App\Models\Kategorije\GrupaRadova::orderBy('sifra')->get();
         $vrste = \App\Models\Kategorije\VrstaRadova::orderBy('naziv')->get();
@@ -332,10 +345,10 @@ class PoslovniPartnerController extends Controller
                     !empty($kategorija['pozicija_id']) || !empty($kategorija['podpozicija_id'])) {
                     \App\Models\PartnerKategorijeRadova::create([
                         'partner_id' => $partner->id,
-                        'grupa_id' => $kategorija['grupa_id'] ?? null,
-                        'vrsta_id' => $kategorija['vrsta_id'] ?? null,
-                        'pozicija_id' => $kategorija['pozicija_id'] ?? null,
-                        'podpozicija_id' => $kategorija['podpozicija_id'] ?? null,
+                        'grupa_radova_id' => $kategorija['grupa_id'] ?? null,
+                        'vrsta_radova_id' => $kategorija['vrsta_id'] ?? null,
+                        'pozicija_radova_id' => $kategorija['pozicija_id'] ?? null,
+                        'podpozicija_radova_id' => $kategorija['podpozicija_id'] ?? null,
                     ]);
                 }
             }
@@ -436,6 +449,25 @@ class PoslovniPartnerController extends Controller
         $kontakt->update($data);
 
         return redirect()->back()->with('success', 'Kontakt osoba uspešno ažurirana!');
+    }
+
+    private function createKontaktiFromRequest(PoslovniPartner $partner, Request $request): void
+    {
+        foreach ((array) $request->input('kontakti', []) as $kontakt) {
+            $ime = trim((string) ($kontakt['ime'] ?? ''));
+            if ($ime === '') {
+                continue;
+            }
+
+            $partner->kontakti()->create([
+                'ime' => $ime,
+                'prezime' => null,
+                'email' => $kontakt['email'] ?? null,
+                'telefon' => $kontakt['telefon'] ?? null,
+                'pozicija' => $kontakt['pozicija'] ?? null,
+                'inactive' => false,
+            ]);
+        }
     }
 
     public function dodajKategoriju(Request $request, PoslovniPartner $partner)
