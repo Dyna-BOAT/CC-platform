@@ -9,6 +9,7 @@ class AiWebSource extends Model
 {
     protected $fillable = [
         'url',
+        'url_hash',
         'domain',
         'title',
         'project_id',
@@ -30,6 +31,20 @@ class AiWebSource extends Model
             'ai_document_id' => 'integer',
             'created_by' => 'integer',
         ];
+    }
+
+    public static function hashUrl(string $url): string
+    {
+        return hash('sha256', trim($url));
+    }
+
+    protected static function booted(): void
+    {
+        static::saving(function (self $source) {
+            if ($source->url) {
+                $source->url_hash = self::hashUrl($source->url);
+            }
+        });
     }
 
     public function project(): BelongsTo

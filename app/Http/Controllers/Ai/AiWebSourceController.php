@@ -67,8 +67,14 @@ class AiWebSourceController extends Controller
             return back()->withInput()->with('error', 'Izaberite projekat za opseg „vezano za projekat”.');
         }
 
+        $urlHash = AiWebSource::hashUrl($url);
+        if (AiWebSource::query()->where('url_hash', $urlHash)->exists()) {
+            return back()->withInput()->with('error', 'Ovaj URL je već dodat.');
+        }
+
         $source = AiWebSource::query()->create([
             'url' => $url,
+            'url_hash' => $urlHash,
             'domain' => $host,
             'title' => $data['title'] ?? null,
             'project_id' => $projectId ?: null,
