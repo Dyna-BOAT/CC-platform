@@ -16,6 +16,11 @@ class AiDocument extends Model
         'external_id',
         'title',
         'content',
+        'content_hash',
+        'mime_type',
+        'drive_path',
+        'drive_size',
+        'drive_modified_at',
         'uploaded_by',
         'version',
         'status',
@@ -28,6 +33,8 @@ class AiDocument extends Model
             'project_id' => 'integer',
             'uploaded_by' => 'integer',
             'version' => 'integer',
+            'drive_size' => 'integer',
+            'drive_modified_at' => 'datetime',
         ];
     }
 

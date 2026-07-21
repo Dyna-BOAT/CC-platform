@@ -123,4 +123,28 @@ class ProjectStorage
 
         return $client;
     }
+
+    public function getDriveServiceForProject(Project $project): GoogleServiceDrive
+    {
+        return new GoogleServiceDrive($this->prepareClient($project));
+    }
+
+    /**
+     * Preuzmi fajl sa Drive-a projekta u privremeni lokalni fajl.
+     */
+    public function downloadToTempFile(Project $project, string $relativePath, string $extension = 'bin'): string
+    {
+        $disk = $this->getDiskForProject($project);
+        $relativePath = trim(str_replace('\\', '/', $relativePath), '/');
+        if (! $disk->fileExists($relativePath)) {
+            throw new \RuntimeException("Fajl nije pronađen na Drive-u: {$relativePath}");
+        }
+
+        $contents = $disk->read($relativePath);
+        $ext = ltrim(strtolower($extension), '.') ?: 'bin';
+        $path = sys_get_temp_dir().'/drive_ingest_'.uniqid('', true).'.'.$ext;
+        file_put_contents($path, $contents);
+
+        return $path;
+    }
 }

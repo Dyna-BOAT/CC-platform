@@ -84,6 +84,39 @@ return [
     ],
 
     /*
+    | Drive → ai_documents ingest (tekst iz projektnih fajlova).
+    | max_bytes važi za sve dozvoljene tipove (pdf, docx, xlsx, …).
+    */
+    'drive_ingest' => [
+        'max_bytes' => (int) env('AI_DRIVE_INGEST_MAX_BYTES', 209715200),
+        'max_content_chars' => (int) env('AI_DRIVE_INGEST_MAX_CONTENT_CHARS', 2_000_000),
+        'job_timeout' => (int) env('AI_DRIVE_INGEST_JOB_TIMEOUT', 600),
+        'roots' => [
+            '1.0 Administracija',
+            '4.0 Izvođenje',
+            '4.0 Izvodjenje',
+            '3.0 Projektovanje',
+        ],
+        'exclude_path_contains' => [
+            'Fotodokumentacija',
+            'Fotografije',
+            'Foto dokumentacija',
+            '3.09 3D modeli',
+            '3D modeli',
+            '/Crteži/',
+            '360 Izvođenje - Crteži',
+        ],
+        'allowed_extensions' => [
+            'pdf', 'doc', 'docx', 'odt', 'txt', 'rtf',
+            'xls', 'xlsx', 'xlsm', 'csv', 'ods',
+        ],
+        'google_mimes' => [
+            'application/vnd.google-apps.document',
+            'application/vnd.google-apps.spreadsheet',
+        ],
+    ],
+
+    /*
     | Vremenska prognoza preko MET Norway API (Locationforecast 2.0, osnova yr.no).
     | Obavezno postavite AI_WEATHER_USER_AGENT sa kontakt emailom ili domenom.
     */
