@@ -102,7 +102,8 @@
                             <th>Ponuđač</th>
                             <th>Datum</th>
                             <th>Poslao</th>
-                            <th>Status</th>
+                            <th>Status ponude</th>
+                            <th>Email</th>
                             <th>Kategorija</th>
                             <th>Dokumenti</th>
                             <th></th>
@@ -124,6 +125,9 @@
                                     @else
                                         <span class="badge bg-secondary">N/A</span>
                                     @endif
+                                </td>
+                                <td class="small">
+                                    @include('ponuda.partials.email-delivery-cell', ['ponuda' => $ponuda])
                                 </td>
                                 <td class="small">
                                     @if($ponuda->materijali?->count())
@@ -158,6 +162,7 @@
                 </table>
             </div>
             {{ $ponudePretraga->links('pagination.custom') }}
+            @include('ponuda.partials.email-delivery-modal')
         @endif
     </div>
 </div>

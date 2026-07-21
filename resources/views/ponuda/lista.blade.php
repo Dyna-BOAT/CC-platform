@@ -179,32 +179,8 @@
                     <span class="badge bg-secondary">N/A</span>
                     @endif
                 </td>
-                <td style="min-width:140px;">
-                    <span class="badge {{ $ponuda->emailStatusBadgeClass() }}">{{ $ponuda->emailStatusLabel() }}</span>
-                    @if($ponuda->emails_sent_count)
-                        <div class="small text-muted mt-1">Poslato: {{ $ponuda->emails_sent_count }}</div>
-                    @endif
-                    @if($ponuda->email_status === 'nije_poslato' || $ponuda->email_status === 'delimicno')
-                        @if($ponuda->email_error)
-                            <div class="small text-danger mt-1" title="{{ $ponuda->email_error }}">
-                                {{ \Illuminate\Support\Str::limit($ponuda->email_error, 80) }}
-                            </div>
-                        @endif
-                    @endif
-                    @if(filled($ponuda->email_body) || filled($ponuda->email_subject))
-                        <div class="mt-1">
-                            <button type="button"
-                                class="btn btn-outline-secondary btn-sm js-email-text-btn"
-                                data-bs-toggle="modal"
-                                data-bs-target="#emailTextModal"
-                                data-partner="{{ $ponuda->poslovniPartner?->naziv ?? $ponuda->naziv_ponudjaca ?? '—' }}"
-                                data-subject="{{ $ponuda->email_subject ?? '—' }}"
-                                data-body-id="emailBodyStore{{ $ponuda->id }}">
-                                Vidi tekst
-                            </button>
-                        </div>
-                        <template id="emailBodyStore{{ $ponuda->id }}">{!! $ponuda->email_body !!}</template>
-                    @endif
+                <td>
+                    @include('ponuda.partials.email-delivery-cell', ['ponuda' => $ponuda])
                 </td>
                 <td>
                     @php
@@ -423,6 +399,8 @@
 @endif
 
 {{-- Modal: sačuvani tekst emaila (kompaktan prikaz na listi) --}}
+@include('ponuda.partials.email-delivery-modal')
+
 <div class="modal fade" id="emailTextModal" tabindex="-1" aria-labelledby="emailTextModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
         <div class="modal-content">

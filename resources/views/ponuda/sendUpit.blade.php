@@ -25,8 +25,36 @@
     @if(!empty($resendLista))
         <div class="alert alert-warning">
             <div class="fw-semibold mb-1">Ponovno slanje (isti upis na listi #{{ $resendLista->id }})</div>
+            <div class="small mb-2">
+                <strong>Status:</strong> {{ $resendLista->emailStatusLabel() }}
+                @if($resendLista->email_sent_at)
+                    · <strong>Poslednji pokušaj:</strong> {{ $resendLista->email_sent_at->format('d.m.Y H:i') }}
+                @endif
+                @if((int) ($resendLista->emails_sent_count ?? 0) > 0)
+                    · <strong>Poslato partnera:</strong> {{ (int) $resendLista->emails_sent_count }}
+                @endif
+            </div>
             @if($resendLista->email_error)
-                <div class="small mb-2"><strong>Prethodna greška:</strong> {{ $resendLista->email_error }}</div>
+                <div class="small mb-2"><strong>Prethodna greška:</strong> <span class="text-danger" style="white-space: pre-wrap;">{{ $resendLista->email_error }}</span></div>
+            @endif
+            @php $resendRecipients = $resendLista->emailDeliveryRecipients(); @endphp
+            @if($resendRecipients !== [])
+                <div class="small mb-2">
+                    <strong>Primaoci (poslednji pokušaj):</strong>
+                    <ul class="mb-0 mt-1">
+                        @foreach($resendRecipients as $row)
+                            <li>
+                                {{ $row['partner_naziv'] }} — {{ $row['send_status_label'] }}
+                                @if($row['actual_to'] ?? $row['planned_to'])
+                                    · TO: {{ $row['actual_to'] ?? $row['planned_to'] }}
+                                @endif
+                                @if(filled($row['send_error']))
+                                    · <span class="text-danger">{{ $row['send_error'] }}</span>
+                                @endif
+                            </li>
+                        @endforeach
+                    </ul>
+                </div>
             @endif
             <div class="small mb-0">
                 Ispravite uzrok (npr. uklonite prevelik prilog, dodajte Drive link, proverite Gmail nalog / email adrese) pa kliknite <strong>Pošalji ponovo</strong>.

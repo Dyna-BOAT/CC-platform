@@ -90,6 +90,94 @@ class ListaPonuda extends Model
         };
     }
 
+    /**
+     * Normalizovani prikaz primalaca iz email_recipients (plan + stvarno slanje).
+     *
+     * @return list<array{
+     *     partner_id:int,
+     *     partner_naziv:string,
+     *     planned_to:?string,
+     *     planned_cc:list<string>,
+     *     actual_to:?string,
+     *     actual_cc:list<string>,
+     *     send_status:string,
+     *     send_status_label:string,
+     *     send_error:?string,
+     *     sent_at:?string
+     * }>
+     */
+    public function emailDeliveryRecipients(): array
+    {
+        $rows = is_array($this->email_recipients) ? $this->email_recipients : [];
+        $out = [];
+
+        foreach ($rows as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+
+            $selected = array_values(array_unique(array_filter(array_map(
+                'strval',
+                (array) ($row['selected_emails'] ?? $row['emails'] ?? [])
+            ))));
+            $primary = (string) ($row['primary'] ?? ($selected[0] ?? ''));
+            $actualTo = trim((string) ($row['actual_to'] ?? ''));
+            $actualCc = is_array($row['actual_cc'] ?? null) ? array_values(array_filter(array_map('strval', $row['actual_cc']))) : [];
+            $sendStatus = trim((string) ($row['send_status'] ?? ''));
+
+            $out[] = [
+                'partner_id' => (int) ($row['id'] ?? 0),
+                'partner_naziv' => (string) ($row['naziv'] ?? 'Partner'),
+                'planned_to' => $primary !== '' ? $primary : null,
+                'planned_cc' => array_values(array_filter($selected, fn ($email) => $email !== $primary)),
+                'actual_to' => $actualTo !== '' ? $actualTo : null,
+                'actual_cc' => $actualCc,
+                'send_status' => $sendStatus,
+                'send_status_label' => match ($sendStatus) {
+                    'sent' => 'Poslato',
+                    'failed' => 'Greška pri slanju',
+                    default => $selected === [] ? 'Bez email adrese' : 'Nije poslato',
+                },
+                'send_error' => filled($row['send_error'] ?? null) ? trim((string) $row['send_error']) : null,
+                'sent_at' => filled($row['sent_at'] ?? null) ? trim((string) $row['sent_at']) : null,
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function emailDeliveryPayload(): array
+    {
+        return [
+            'id' => $this->id,
+            'partner_label' => (string) ($this->poslovniPartner?->naziv ?? $this->naziv_ponudjaca ?? '—'),
+            'email_status' => (string) ($this->email_status ?? ''),
+            'email_status_label' => $this->emailStatusLabel(),
+            'email_error' => filled($this->email_error) ? (string) $this->email_error : null,
+            'emails_sent_count' => (int) ($this->emails_sent_count ?? 0),
+            'email_sent_at' => $this->email_sent_at?->format('d.m.Y H:i'),
+            'email_subject' => filled($this->email_subject) ? (string) $this->email_subject : null,
+            'has_body' => filled($this->email_body),
+            'recipients' => $this->emailDeliveryRecipients(),
+            'sender' => $this->user ? [
+                'name' => (string) $this->user->name,
+                'email' => (string) ($this->user->email ?? ''),
+            ] : null,
+        ];
+    }
+
+    public function hasEmailDeliveryDetails(): bool
+    {
+        return filled($this->email_status)
+            || filled($this->email_error)
+            || filled($this->email_subject)
+            || filled($this->email_body)
+            || $this->emailDeliveryRecipients() !== [];
+    }
+
     public function setVrednostRadovaAttribute($value)
     {
         $this->attributes['vrednost_radova'] = $this->parseLocalizedNumber($value);
