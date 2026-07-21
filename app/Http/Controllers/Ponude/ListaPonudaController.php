@@ -19,6 +19,7 @@ use App\Models\User;
 use App\Services\MailService;
 use App\Services\Ponude\ListaPonudaDocumentUploader;
 use App\Services\Ponude\ListaPonudaSearchService;
+use App\Services\Ponude\PartnerEmailUpitStatsService;
 use App\Services\Ponude\UlaznePonudeListaSyncService;
 use App\Support\TenderListVisibility;
 use App\Support\UpitPonudaAccess;
@@ -1155,7 +1156,7 @@ class ListaPonudaController extends Controller
             ['project' => $project]
         ));
     }
-    public function sendUpite(Request $request, $tenderId)
+    public function sendUpite(Request $request, $tenderId, PartnerEmailUpitStatsService $emailUpitStats)
     {
         // Osiguraj da je partner_emails uvek array
         $partnerEmailsData = $request->input('partner_emails', []);
@@ -1500,6 +1501,7 @@ class ListaPonudaController extends Controller
                     'send_error' => null,
                     'sent_at' => $sentAt,
                 ]);
+                $emailUpitStats->recordSuccessfulSend((int) $partnerId, $primary, $cc, $sentAt);
             } catch (\Throwable $e) {
                 $msg = MailService::friendlySendError($e);
                 $errors[] = "Email ka {$primary}: " . $msg;

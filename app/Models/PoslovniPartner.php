@@ -115,6 +115,11 @@ class PoslovniPartner extends Model
         return $this->hasMany(KontaktOsoba::class, 'partner_id');
     }
 
+    public function emailUpitStats()
+    {
+        return $this->hasMany(PartnerEmailUpitStat::class, 'poslovni_partner_id');
+    }
+
     public function ratings()
     {
         return $this->hasMany(PartnerRating::class, 'partner_id');

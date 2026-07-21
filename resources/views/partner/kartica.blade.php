@@ -318,6 +318,43 @@
 
     <hr>
 
+    <h5>Statistika slanja upita po emailu</h5>
+    @if(!empty($emailUpitStatsRows))
+        <p class="text-muted small mb-2">
+            Broj uspešno poslatih upita na svaku email adresu ovog partnera (TO i CC se računaju posebno).
+        </p>
+        <table class="table table-bordered table-sm">
+            <thead class="table-light">
+                <tr>
+                    <th>Email</th>
+                    <th>Izvor</th>
+                    <th class="text-end">Poslato upita</th>
+                    <th>Poslednji upit</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach($emailUpitStatsRows as $row)
+                    <tr>
+                        <td>{{ $row['email'] }}</td>
+                        <td>{{ $row['source_label'] }}</td>
+                        <td class="text-end fw-semibold">{{ $row['sent_count'] }}</td>
+                        <td>
+                            @if($row['last_sent_at'])
+                                {{ $row['last_sent_at']->format('d.m.Y H:i') }}
+                            @else
+                                <span class="text-muted">—</span>
+                            @endif
+                        </td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    @else
+        <p class="text-muted mb-0">Još nema sačuvane statistike slanja upita po email adresama.</p>
+    @endif
+
+    <hr>
+
     <!-- Dugme za modal dodavanje kontakta -->
     @if($canManagePartners)
     <button type="button" class="btn btn-primary btn-sm mb-3" data-bs-toggle="modal" data-bs-target="#kontaktEditModal">

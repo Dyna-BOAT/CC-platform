@@ -7,8 +7,9 @@ use App\Models\Kategorije\PodpozicijaRadova;
 use App\Models\Kategorije\PozicijaRadova;
 use App\Models\Kategorije\VrstaRadova;
 use App\Models\KontaktOsoba;
-use App\Models\PoslovniPartner;
 use App\Models\PartnerRating;
+use App\Models\PoslovniPartner;
+use App\Services\Ponude\PartnerEmailUpitStatsService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Maatwebsite\Excel\Facades\Excel;
@@ -362,7 +363,7 @@ class PoslovniPartnerController extends Controller
 
         return redirect()->route('partners.index')->with('success', 'Poslovni partner uspešno ažuriran!');
     }
-    public function panel(PoslovniPartner $partner)
+    public function panel(PoslovniPartner $partner, PartnerEmailUpitStatsService $emailUpitStats)
     {
         $partner->load([
             'kategorijeRadova.grupaRadova', 
@@ -380,8 +381,9 @@ class PoslovniPartnerController extends Controller
         $ponudeStats = $partner->ponudeStatistika();
         $ugovoreniPeriod = $partner->ugovoreniPeriod();
         $ugovoriKooperanta = $partner->ugovoriKooperant()->with(['planUgovaranja.project', 'planUgovaranja.grupaRadova', 'aneksi'])->orderBy('created_at', 'desc')->get();
+        $emailUpitStatsRows = $emailUpitStats->statsForPartnerDisplay($partner);
 
-        return view('partner.kartica', compact('partner', 'ponudeStats', 'ugovoreniPeriod', 'ugovoriKooperanta'))
+        return view('partner.kartica', compact('partner', 'ponudeStats', 'ugovoreniPeriod', 'ugovoriKooperanta', 'emailUpitStatsRows'))
             ->with('canManagePartners', $this->canManagePartners());
     }
 
