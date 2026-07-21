@@ -51,11 +51,8 @@ class PoslovniPartneriController extends Controller
         $partners = PoslovniPartner::query()
             ->visibleInLists()
             ->with('kontakti')
-            ->where(function ($q) use ($query) {
-                $q->where('naziv', 'like', "%{$query}%")
-                    ->orWhere('pib', 'like', "%{$query}%");
-            })
-            ->select('id', 'naziv', 'email', 'drzava', 'pib')
+            ->searchTerm($query)
+            ->select('id', 'naziv', 'email', 'drzava', 'pib', 'primarna_delatnost')
             ->limit(5)
             ->get()
             ->map(function ($partner) {

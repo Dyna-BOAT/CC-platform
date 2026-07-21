@@ -160,6 +160,23 @@ class PoslovniPartner extends Model
         return $this->belongsTo(FleksibilnostPlacanjaOpcija::class, 'fleksibilnost_placanja_opcija_id');
     }
 
+    /**
+     * Pretraga po nazivu, PIB-u ili opisu primarne delatnosti.
+     */
+    public function scopeSearchTerm($query, ?string $term)
+    {
+        $term = trim((string) $term);
+        if ($term === '') {
+            return $query;
+        }
+
+        return $query->where(function ($q) use ($term) {
+            $q->where('naziv', 'like', '%'.$term.'%')
+                ->orWhere('pib', 'like', '%'.$term.'%')
+                ->orWhere('primarna_delatnost', 'like', '%'.$term.'%');
+        });
+    }
+
     /** @return array<string, string> */
     public static function tipOptions(): array
     {

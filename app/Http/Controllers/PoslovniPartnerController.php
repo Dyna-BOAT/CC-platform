@@ -153,13 +153,9 @@ class PoslovniPartnerController extends Controller
     {
         $query = PoslovniPartner::query()->visibleInLists()->with('updatedBy');
 
-        // Search by name or PIB
+        // Search by name, PIB or primary activity description
         if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('naziv', 'like', '%' . $search . '%')
-                    ->orWhere('pib', 'like', '%' . $search . '%');
-            });
+            $query->searchTerm($request->search);
         }
 
         // Filter by type

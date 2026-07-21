@@ -16,12 +16,12 @@
     <form method="GET" action="{{ route('partners.index') }}" class="card p-3 mb-4">
         <div class="row g-3">
             <div class="col-md-6">
-                <label for="search" class="form-label">Pretraga po nazivu ili PIB-u</label>
+                <label for="search" class="form-label">Pretraga po nazivu, PIB-u ili delatnosti</label>
                 <input type="text" 
                        name="search" 
                        id="search" 
                        class="form-control" 
-                       placeholder="Unesite naziv partnera ili PIB..."
+                       placeholder="npr. naziv, PIB, armatura, HVAC, elektro..."
                        value="{{ request('search') }}">
             </div>
             <div class="col-md-4">
