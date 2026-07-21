@@ -86,6 +86,45 @@ class ProjectRagRetrieverIntentTest extends TestCase
         );
     }
 
+    public function test_detects_team_role_intent_for_project_manager(): void
+    {
+        $retriever = app(ProjectRagRetriever::class);
+
+        $this->assertSame(
+            'team_role',
+            $retriever->detectIntent('Koji project manager treba da pretražimo u matrici komunikacije?')
+        );
+    }
+
+    public function test_detects_team_role_intent_for_investitor(): void
+    {
+        $retriever = app(ProjectRagRetriever::class);
+
+        $this->assertSame(
+            'team_role',
+            $retriever->detectIntent('Ko je investitor po ulozi na projektu?')
+        );
+    }
+
+    public function test_detects_team_role_intent_for_projektant(): void
+    {
+        $retriever = app(ProjectRagRetriever::class);
+
+        $this->assertSame(
+            'team_role',
+            $retriever->detectIntent('Ko je projektant na projektu?')
+        );
+    }
+
+    public function test_team_role_answer_detects_pm_and_nadzor(): void
+    {
+        $answer = new \App\Services\AI\Chat\ProjectTeamRoleAnswer;
+
+        $this->assertSame('pm', $answer->detectRole('Ko je Project Manager na projektu?')['key'] ?? null);
+        $this->assertSame('nadzor', $answer->detectRole('Ko je nadzor na projektu?')['key'] ?? null);
+        $this->assertSame('tim', $answer->detectRole('Prikaži matricu komunikacije')['key'] ?? null);
+    }
+
     public function test_does_not_detect_weather_for_contract_question(): void
     {
         $retriever = app(ProjectRagRetriever::class);

@@ -10,10 +10,11 @@ class ProjectAssistantChatService
         private readonly ProjectRagRetriever $retriever,
         private readonly OllamaChatService $ollama,
         private readonly AvansPlanBuilder $avansPlan,
+        private readonly ProjectTeamRoleAnswer $teamRoles,
     ) {}
 
     /**
-     * @return array{answer: string, sources: list<array<string, mixed>>, context_used: bool}
+     * @return array{answer: string, sources: list<array<string, mixed>>, context_used: bool, agent?: string}
      */
     public function ask(Project $project, string $question): array
     {
@@ -26,6 +27,10 @@ class ProjectAssistantChatService
 
         if ($intent === 'avans_plan') {
             return $this->askAvansPlan($project, $question);
+        }
+
+        if ($intent === 'team_role') {
+            return $this->teamRoles->answer($project, $question);
         }
 
         $hits = $this->retriever->retrieve($project, $question, 8);

@@ -10,6 +10,7 @@ use App\Services\AI\Chat\ChatContextResolver;
 use App\Services\AI\Chat\OllamaChatService;
 use App\Services\AI\Chat\ProjectRagRetriever;
 use App\Services\AI\Chat\ProjectSiteContextBuilder;
+use App\Services\AI\Chat\ProjectTeamRoleAnswer;
 use App\Services\AI\Weather\ProjectWeatherService;
 use App\Services\AI\Weather\WeatherDirectAnswer;
 
@@ -27,6 +28,7 @@ class AiGateway
         private readonly AvansPlanBuilder $avansPlan,
         private readonly ProjectWeatherService $weather,
         private readonly WeatherDirectAnswer $weatherDirect,
+        private readonly ProjectTeamRoleAnswer $teamRoles,
         private readonly ChatContextResolver $contextResolver,
         RiskAgent $riskAgent,
     ) {
@@ -68,6 +70,10 @@ class AiGateway
 
         if ($intent === 'weather') {
             return $this->weatherChat($project, $question);
+        }
+
+        if ($intent === 'team_role') {
+            return $this->teamRoles->answer($project, $question);
         }
 
         return $this->generalRag($project, $question, $intent);

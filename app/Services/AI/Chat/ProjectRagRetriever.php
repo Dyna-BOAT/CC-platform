@@ -307,6 +307,10 @@ class ProjectRagRetriever
             return 'nabavka';
         }
 
+        if ($this->isTeamRoleIntent($q)) {
+            return 'team_role';
+        }
+
         if (preg_match('/mail|dopis|rfi|rfc|komunikacij/u', $q)) {
             return 'comm_mail';
         }
@@ -316,6 +320,25 @@ class ProjectRagRetriever
         }
 
         return 'general';
+    }
+
+    private function isTeamRoleIntent(string $q): bool
+    {
+        if (preg_match('/matric\w*\s+komunikacij|tim\s+(na\s+)?projekt|ko\s+(je|su)\s+na\s+projekt|pregled\s+tim|lista\s+tim/u', $q)) {
+            return true;
+        }
+
+        if (preg_match('/\b(project\s*man\w*|\bpm\b|menad[zž]er\s+projekta|rukovodilac\s+projekta|koordinator\s+projekta)\b/u', $q)
+            && preg_match('/ko\s+(je|su)|koje?\s+|pretra[zž]|matric|tim|projekt|uloga|na\s+projekt/u', $q)) {
+            return true;
+        }
+
+        if (preg_match('/ko\s+(je|su)\s+.*(investitor|projektant|nadz?or|nadyor|izvo[dđ]a[cč]|project\s*man\w*|\bpm\b)/u', $q)) {
+            return true;
+        }
+
+        return preg_match('/\b(investitor|projektant|nadz?or|nadyor)\b/u', $q) === 1
+            && preg_match('/ko\s+(je|su)|uloga|matric|tim|na\s+projekt|pretra[zž]/u', $q) === 1;
     }
 
     private function isWeatherIntent(string $q): bool
