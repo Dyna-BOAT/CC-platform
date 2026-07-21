@@ -737,7 +737,20 @@ class ListaPonudaController extends Controller
      * @param  list<int|string>  $partnerIds
      * @param  array<int|string, mixed>  $partnerEmailsData
      * @param  array<int|string, mixed>  $primaryEmailsData
-     * @return list<array{id:int,naziv:string,pib:?string,drzava:?string,emails:list<string>,selected_emails:list<string>,primary:?string}>
+     * @return list<array{
+     *     id:int,
+     *     naziv:string,
+     *     pib:?string,
+     *     drzava:?string,
+     *     emails:list<string>,
+     *     selected_emails:list<string>,
+     *     primary:?string,
+     *     actual_to?:?string,
+     *     actual_cc?:list<string>,
+     *     send_status?:string,
+     *     send_error?:?string,
+     *     sent_at?:?string
+     * }>
      */
     private function buildEmailRecipientsSnapshot(array $partnerIds, array $partnerEmailsData, array $primaryEmailsData): array
     {
@@ -772,6 +785,28 @@ class ListaPonudaController extends Controller
         }
 
         return $out;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $snapshot
+     * @return list<array<string, mixed>>
+     */
+    private function updateEmailRecipientSnapshot(array $snapshot, int $partnerId, array $data): array
+    {
+        foreach ($snapshot as &$row) {
+            if ((int) ($row['id'] ?? 0) !== $partnerId) {
+                continue;
+            }
+
+            foreach ($data as $key => $value) {
+                $row[$key] = $value;
+            }
+
+            return $snapshot;
+        }
+        unset($row);
+
+        return $snapshot;
     }
 
     /**
@@ -1324,10 +1359,12 @@ class ListaPonudaController extends Controller
         $emailBody = $emailBodyOriginal;
 
         // Sačuvaj predmet, tekst i primaoce (za ponovno slanje ako mail nije uspeo)
+        $emailRecipientsSnapshot = $this->buildEmailRecipientsSnapshot($partnerIds, $partnerEmailsData, $primaryEmailsData);
+
         $lista->forceFill([
             'email_subject' => $emailSubject !== '' ? $emailSubject : null,
             'email_body' => $emailBodyOriginal !== '' ? $emailBodyOriginal : null,
-            'email_recipients' => $this->buildEmailRecipientsSnapshot($partnerIds, $partnerEmailsData, $primaryEmailsData) ?: null,
+            'email_recipients' => $emailRecipientsSnapshot ?: null,
         ])->save();
 
         if ($docs->isNotEmpty()) {
@@ -1443,6 +1480,7 @@ class ListaPonudaController extends Controller
                 $primary = $emails[0];
             }
             $cc = array_values(array_filter($emails, fn($e) => $e !== $primary));
+            $sentAt = now()->toIso8601String();
 
             try {
                 $mailService->sendUpit(
@@ -1455,9 +1493,23 @@ class ListaPonudaController extends Controller
                     true // body je HTML iz CKEditora
                 );
                 $sentCount++;
+                $emailRecipientsSnapshot = $this->updateEmailRecipientSnapshot($emailRecipientsSnapshot, (int) $partnerId, [
+                    'actual_to' => $primary,
+                    'actual_cc' => $cc,
+                    'send_status' => 'sent',
+                    'send_error' => null,
+                    'sent_at' => $sentAt,
+                ]);
             } catch (\Throwable $e) {
                 $msg = MailService::friendlySendError($e);
                 $errors[] = "Email ka {$primary}: " . $msg;
+                $emailRecipientsSnapshot = $this->updateEmailRecipientSnapshot($emailRecipientsSnapshot, (int) $partnerId, [
+                    'actual_to' => $primary,
+                    'actual_cc' => $cc,
+                    'send_status' => 'failed',
+                    'send_error' => $msg,
+                    'sent_at' => null,
+                ]);
                 \Log::error('Upit: slanje emaila nije uspelo', [
                     'lista_ponuda_id' => $lista->id,
                     'tender_id' => $tenderId,
@@ -1475,6 +1527,7 @@ class ListaPonudaController extends Controller
             $lista->update([
                 'email_status' => ListaPonuda::EMAIL_STATUS_POSLATO,
                 'email_error' => null,
+                'email_recipients' => $emailRecipientsSnapshot ?: null,
                 'emails_sent_count' => $sentCount,
                 'email_sent_at' => now(),
             ]);
@@ -1497,6 +1550,7 @@ class ListaPonudaController extends Controller
             $lista->update([
                 'email_status' => ListaPonuda::EMAIL_STATUS_DELIMICNO,
                 'email_error' => implode(' | ', $errors),
+                'email_recipients' => $emailRecipientsSnapshot ?: null,
                 'emails_sent_count' => $sentCount,
                 'email_sent_at' => now(),
             ]);
@@ -1520,6 +1574,7 @@ class ListaPonudaController extends Controller
             $lista->update([
                 'email_status' => ListaPonuda::EMAIL_STATUS_NIJE_POSLATO,
                 'email_error' => $detail,
+                'email_recipients' => $emailRecipientsSnapshot ?: null,
                 'emails_sent_count' => 0,
                 'email_sent_at' => null,
             ]);
