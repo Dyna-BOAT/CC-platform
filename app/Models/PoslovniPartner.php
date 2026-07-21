@@ -22,6 +22,8 @@ class PoslovniPartner extends Model
     protected $fillable = [
         'naziv',
         'email',
+        'email_upiti_sent_count',
+        'email_upiti_last_sent_at',
         'website',
         'pib',
         'identifikacioni_broj',
@@ -41,6 +43,10 @@ class PoslovniPartner extends Model
         'subcategory_id',
         'broj_dana_placanja',
         'datum_placanja',
+    ];
+
+    protected $casts = [
+        'email_upiti_last_sent_at' => 'datetime',
     ];
 
     public function ugovoriInvestitora()

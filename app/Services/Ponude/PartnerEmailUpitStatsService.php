@@ -18,6 +18,8 @@ class PartnerEmailUpitStatsService
     }
 
     /**
+     * Jedno slanje partneru = jedan upit (bez obzira na broj CC adresa).
+     *
      * @param  list<string>  $cc
      */
     public function recordSuccessfulSend(int $partnerId, string $to, array $cc, mixed $sentAt = null): void
@@ -27,24 +29,51 @@ class PartnerEmailUpitStatsService
         }
 
         $sentAt = $sentAt instanceof Carbon ? $sentAt : Carbon::parse($sentAt ?? now());
-        $emails = array_values(array_unique(array_filter(array_map(
+        $toEmail = self::normalizeEmail($to);
+        if ($toEmail === null) {
+            return;
+        }
+
+        $partner = PoslovniPartner::query()->find($partnerId);
+        if ($partner) {
+            $partner->forceFill([
+                'email_upiti_sent_count' => (int) ($partner->email_upiti_sent_count ?? 0) + 1,
+                'email_upiti_last_sent_at' => $sentAt,
+            ])->save();
+        }
+
+        $this->touchEmailStat($partnerId, $toEmail, $sentAt, incrementCount: true);
+
+        $ccEmails = array_values(array_unique(array_filter(array_map(
             self::normalizeEmail(...),
-            array_merge([$to], $cc)
+            $cc
         ))));
 
-        foreach ($emails as $email) {
-            $stat = PartnerEmailUpitStat::query()->firstOrNew([
-                'poslovni_partner_id' => $partnerId,
-                'email' => $email,
-            ]);
-
-            $stat->sent_count = (int) ($stat->sent_count ?? 0) + 1;
-            if (! $stat->last_sent_at || $sentAt->gt($stat->last_sent_at)) {
-                $stat->last_sent_at = $sentAt;
+        foreach ($ccEmails as $ccEmail) {
+            if ($ccEmail === $toEmail) {
+                continue;
             }
 
-            $stat->save();
+            $this->touchEmailStat($partnerId, $ccEmail, $sentAt, incrementCount: false);
         }
+    }
+
+    private function touchEmailStat(int $partnerId, string $email, Carbon $sentAt, bool $incrementCount): void
+    {
+        $stat = PartnerEmailUpitStat::query()->firstOrNew([
+            'poslovni_partner_id' => $partnerId,
+            'email' => $email,
+        ]);
+
+        if ($incrementCount) {
+            $stat->sent_count = (int) ($stat->sent_count ?? 0) + 1;
+        }
+
+        if (! $stat->last_sent_at || $sentAt->gt($stat->last_sent_at)) {
+            $stat->last_sent_at = $sentAt;
+        }
+
+        $stat->save();
     }
 
     /**
@@ -53,7 +82,8 @@ class PartnerEmailUpitStatsService
      *     source:string,
      *     source_label:string,
      *     sent_count:int,
-     *     last_sent_at:?Carbon
+     *     last_sent_at:?Carbon,
+     *     role_label:string
      * }>
      */
     public function statsForPartnerDisplay(PoslovniPartner $partner): array
@@ -74,13 +104,15 @@ class PartnerEmailUpitStatsService
 
             $seen[$normalized] = true;
             $stat = $statsByEmail->get($normalized);
+            $sentCount = (int) ($stat?->sent_count ?? 0);
 
             $rows[] = [
                 'email' => $email,
                 'source' => $source,
                 'source_label' => $sourceLabel,
-                'sent_count' => (int) ($stat?->sent_count ?? 0),
+                'sent_count' => $sentCount,
                 'last_sent_at' => $stat?->last_sent_at,
+                'role_label' => $sentCount > 0 ? 'Glavni (TO)' : 'CC / bez slanja',
             ];
         };
 
@@ -101,12 +133,15 @@ class PartnerEmailUpitStatsService
                 continue;
             }
 
+            $sentCount = (int) $stat->sent_count;
+
             $rows[] = [
                 'email' => $stat->email,
                 'source' => 'arhiva',
                 'source_label' => 'Ranije korišćena adresa',
-                'sent_count' => (int) $stat->sent_count,
+                'sent_count' => $sentCount,
                 'last_sent_at' => $stat->last_sent_at,
+                'role_label' => $sentCount > 0 ? 'Glavni (TO)' : 'CC / bez slanja',
             ];
         }
 
@@ -126,6 +161,10 @@ class PartnerEmailUpitStatsService
     {
         if ($fresh) {
             PartnerEmailUpitStat::query()->delete();
+            PoslovniPartner::query()->update([
+                'email_upiti_sent_count' => 0,
+                'email_upiti_last_sent_at' => null,
+            ]);
         }
 
         $recorded = 0;

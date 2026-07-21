@@ -319,17 +319,20 @@
     <hr>
 
     <h5>Statistika slanja upita po emailu</h5>
+    <p class="text-muted small mb-2">
+        Ukupno poslato upita partneru:
+        <strong>{{ (int) ($partner->email_upiti_sent_count ?? 0) }}</strong>.
+        Jedno slanje (TO + CC) računa se kao <strong>jedan upit</strong>.
+    </p>
     @if(!empty($emailUpitStatsRows))
-        <p class="text-muted small mb-2">
-            Broj uspešno poslatih upita na svaku email adresu ovog partnera (TO i CC se računaju posebno).
-        </p>
         <table class="table table-bordered table-sm">
             <thead class="table-light">
                 <tr>
                     <th>Email</th>
                     <th>Izvor</th>
-                    <th class="text-end">Poslato upita</th>
-                    <th>Poslednji upit</th>
+                    <th>Uloga</th>
+                    <th class="text-end">Upita kao TO</th>
+                    <th>Poslednje slanje</th>
                 </tr>
             </thead>
             <tbody>
@@ -337,6 +340,7 @@
                     <tr>
                         <td>{{ $row['email'] }}</td>
                         <td>{{ $row['source_label'] }}</td>
+                        <td>{{ $row['role_label'] }}</td>
                         <td class="text-end fw-semibold">{{ $row['sent_count'] }}</td>
                         <td>
                             @if($row['last_sent_at'])
