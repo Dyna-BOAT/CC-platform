@@ -27,6 +27,11 @@ class ProcessDocumentForAIJob implements ShouldQueue
     public function handle(DocumentIngestPipeline $pipeline): void
     {
         $document = AiDocument::query()->findOrFail($this->documentId);
+
+        if (! $document->needsAiIndexing()) {
+            return;
+        }
+
         $started = now();
         $log = AiProcessingLog::query()->create([
             'document_id' => $document->id,

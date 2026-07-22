@@ -44,7 +44,9 @@ class IngestDriveDocumentsJob implements ShouldQueue
             ->get();
 
         foreach ($docs as $doc) {
-            ProcessDocumentForAIJob::dispatch($doc->id);
+            if ($doc->needsAiIndexing()) {
+                ProcessDocumentForAIJob::dispatch($doc->id);
+            }
         }
     }
 }

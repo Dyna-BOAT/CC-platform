@@ -33,6 +33,36 @@ class DriveIngestHelpersTest extends TestCase
         $this->assertFalse($filter->isAllowedExtension('crtez.dwg', $allowed));
     }
 
+    public function test_path_filter_allows_upload_mime_without_extension(): void
+    {
+        $filter = new DriveIngestPathFilter;
+        $ext = ['pdf', 'docx'];
+        $google = ['application/vnd.google-apps.document'];
+        $mimes = ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
+
+        $this->assertTrue($filter->isIngestibleFile(
+            'Ugovor bez ekstenzije',
+            'application/pdf',
+            $ext,
+            $google,
+            $mimes
+        ));
+        $this->assertTrue($filter->isIngestibleFile(
+            'Dokument',
+            'application/vnd.google-apps.document',
+            $ext,
+            $google,
+            $mimes
+        ));
+        $this->assertFalse($filter->isIngestibleFile(
+            'slika',
+            'image/jpeg',
+            $ext,
+            $google,
+            $mimes
+        ));
+    }
+
     public function test_size_limit_uses_configured_max_bytes(): void
     {
         config(['ai.drive_ingest.max_bytes' => 1000]);
@@ -63,6 +93,10 @@ class DriveIngestHelpersTest extends TestCase
         $contract = $classifier->classify('1.0 Administracija/1.04 Ugovori/Investitor/ugovor.pdf');
         $this->assertSame('contract', $contract['document_type']);
         $this->assertSame('contracts', $contract['collection_key']);
+
+        $sub = $classifier->classify('1.0 Administracija/1.04 Ugovori/Podizvođači/ugovor.docx');
+        $this->assertSame('contract', $sub['document_type']);
+        $this->assertSame('contracts', $sub['collection_key']);
     }
 
     public function test_plain_text_extractor_reads_txt(): void

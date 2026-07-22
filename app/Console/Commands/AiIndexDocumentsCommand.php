@@ -67,7 +67,15 @@ class AiIndexDocumentsCommand extends Command
         $this->info('Embedding model: '.(string) config('ai.ollama.embedding_model'));
 
         $sync = (bool) $this->option('sync');
+        $indexed = 0;
+        $skipped = 0;
         foreach ($docs as $doc) {
+            if (! $doc->needsAiIndexing()) {
+                $skipped++;
+                $this->line("Skip #{$doc->id} [{$doc->document_type}] {$doc->title} (already indexed)");
+                continue;
+            }
+
             if ($sync) {
                 ProcessDocumentForAIJob::dispatchSync($doc->id);
                 $this->line("Indexed #{$doc->id} [{$doc->document_type}] {$doc->title}");
@@ -75,9 +83,10 @@ class AiIndexDocumentsCommand extends Command
                 ProcessDocumentForAIJob::dispatch($doc->id);
                 $this->line("Queued #{$doc->id} [{$doc->document_type}] {$doc->title}");
             }
+            $indexed++;
         }
 
-        $this->info('Done: '.$docs->count().' document(s).');
+        $this->info("Done: indexed/queued={$indexed}, skipped_already_indexed={$skipped}.");
 
         return self::SUCCESS;
     }

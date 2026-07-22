@@ -110,6 +110,20 @@ return [
             'pdf', 'doc', 'docx', 'odt', 'txt', 'rtf',
             'xls', 'xlsx', 'xlsm', 'csv', 'ods',
         ],
+        // Mime sa FileAttributes (Masbug) — i kada fajl nema ekstenziju u imenu.
+        'allowed_mimes' => [
+            'application/pdf',
+            'application/msword',
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'application/vnd.ms-excel',
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'application/vnd.ms-excel.sheet.macroEnabled.12',
+            'application/rtf',
+            'text/plain',
+            'text/csv',
+            'application/vnd.oasis.opendocument.text',
+            'application/vnd.oasis.opendocument.spreadsheet',
+        ],
         'google_mimes' => [
             'application/vnd.google-apps.document',
             'application/vnd.google-apps.spreadsheet',

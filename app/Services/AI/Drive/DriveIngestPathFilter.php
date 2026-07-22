@@ -35,6 +35,36 @@ class DriveIngestPathFilter
         return $mime !== null && $mime !== '' && in_array($mime, $allowedMimes, true);
     }
 
+    /**
+     * Uploadovani PDF/Word/Excel često imaju mime u FileAttributes, a ne u extraMetadata.
+     *
+     * @param  list<string>  $allowedMimes
+     */
+    public function isAllowedUploadMime(?string $mime, array $allowedMimes): bool
+    {
+        if ($mime === null || $mime === '') {
+            return false;
+        }
+
+        if (in_array($mime, $allowedMimes, true)) {
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  list<string>  $allowedExtensions
+     * @param  list<string>  $googleMimes
+     * @param  list<string>  $uploadMimes
+     */
+    public function isIngestibleFile(string $filename, ?string $mime, array $allowedExtensions, array $googleMimes, array $uploadMimes): bool
+    {
+        return $this->isAllowedGoogleMime($mime, $googleMimes)
+            || $this->isAllowedExtension($filename, $allowedExtensions)
+            || $this->isAllowedUploadMime($mime, $uploadMimes);
+    }
+
     public function maxBytes(): int
     {
         return max(1, (int) config('ai.drive_ingest.max_bytes', 209715200));

@@ -42,4 +42,31 @@ class AiDocument extends Model
     {
         return $this->hasMany(AiProcessingLog::class, 'document_id');
     }
+
+    /**
+     * True ako dokument još nije uspešno indeksiran, ili je sadržaj promenjen posle poslednjeg indexa.
+     */
+    public function needsAiIndexing(): bool
+    {
+        $lastCompleted = $this->processingLogs()
+            ->where('status', 'completed')
+            ->orderByDesc('id')
+            ->first();
+
+        if (! $lastCompleted) {
+            return true;
+        }
+
+        $finishedAt = $lastCompleted->finished_at ?? $lastCompleted->updated_at ?? null;
+        if ($finishedAt === null) {
+            return true;
+        }
+
+        $updatedAt = $this->updated_at;
+        if ($updatedAt === null) {
+            return false;
+        }
+
+        return $updatedAt->gt($finishedAt);
+    }
 }
