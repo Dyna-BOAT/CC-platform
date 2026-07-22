@@ -47,8 +47,12 @@ class ProjectRagRetriever
                 continue;
             }
 
-            // For contract intents, skip noisy collections entirely on first pass
-            if ($intent === 'contract_payment' && in_array($key, ['documents', 'meetings', 'site_reports', 'drawings', 'risks'], true)) {
+            // For contract / drive intents, skip noisy collections on first pass
+            if (in_array($intent, ['contract_payment', 'project_drive'], true)
+                && in_array($key, ['meetings', 'drawings', 'risks', 'legal', 'web'], true)) {
+                continue;
+            }
+            if ($intent === 'contract_payment' && in_array($key, ['documents', 'site_reports'], true)) {
                 continue;
             }
 
@@ -67,7 +71,7 @@ class ProjectRagRetriever
                 $payload['collection_key'] = $key;
 
                 $score = (float) ($row['score'] ?? 0);
-                $score = $this->adjustScore($score, $key, $text, $intent);
+                $score = $this->adjustScore($score, $key, $text, $intent, $payload);
 
                 $merged[] = new SearchHit(
                     text: $text,
@@ -78,10 +82,18 @@ class ProjectRagRetriever
             }
         }
 
-        // Global legal + kurirani web izvori
-        if (in_array($intent, ['contract_payment', 'legal', 'risk', 'general'], true)) {
+        // Global legal + kurirani web — ne za Drive dokumenta projekta
+        if (in_array($intent, ['legal', 'risk', 'general'], true)) {
             $merged = array_merge($merged, $this->searchGlobalLegal($vector, max(3, (int) ceil($limit / 2)), $intent));
             $merged = array_merge($merged, $this->searchGlobalWeb($vector, max(3, (int) ceil($limit / 2)), $intent));
+        } elseif ($intent === 'contract_payment') {
+            // Slab legal fallback samo ako nema project contracts
+            $hasProjectContract = collect($merged)->contains(
+                fn (SearchHit $hit) => ($hit->metadata['collection_key'] ?? '') === 'contracts'
+            );
+            if (! $hasProjectContract) {
+                $merged = array_merge($merged, $this->searchGlobalLegal($vector, 2, $intent));
+            }
         }
 
         // Fallback: if contract intent found nothing useful, search all collections
@@ -183,7 +195,7 @@ class ProjectRagRetriever
             $payload['collection_key'] = 'legal';
 
             $score = (float) ($row['score'] ?? 0);
-            $score = $this->adjustScore($score, 'legal', $text, $intent);
+            $score = $this->adjustScore($score, 'legal', $text, $intent, $payload);
 
             $hits[] = new SearchHit(
                 text: $text,
@@ -221,7 +233,7 @@ class ProjectRagRetriever
             $payload['collection_key'] = 'web';
 
             $score = (float) ($row['score'] ?? 0);
-            $score = $this->adjustScore($score, 'web', $text, $intent);
+            $score = $this->adjustScore($score, 'web', $text, $intent, $payload);
 
             $hits[] = new SearchHit(
                 text: $text,
@@ -249,14 +261,17 @@ class ProjectRagRetriever
             $type = $meta['document_type'] ?? 'dokument';
             $title = $meta['title'] ?? '';
             $sourceUrl = $meta['source_url'] ?? '';
+            $drivePath = $meta['drive_path'] ?? '';
             $collection = $meta['collection'] ?? '';
             $blocks[] = sprintf(
-                "[%d] tip=%s score=%.3f kolekcija=%s %s%s\n%s",
+                "[%d] tip=%s score=%.3f kolekcija=%s source=%s %s%s%s\n%s",
                 $i + 1,
                 $type,
                 $hit->score,
                 $collection,
+                $meta['source'] ?? '?',
                 $title !== '' ? "naslov=\"{$title}\"" : '',
+                $drivePath !== '' ? " drive_path=\"{$drivePath}\"" : '',
                 $sourceUrl !== '' ? " url=\"{$sourceUrl}\"" : '',
                 $hit->text
             );
@@ -269,6 +284,11 @@ class ProjectRagRetriever
     {
         $q = mb_strtolower($query);
 
+        // Eksplicitno: dokumenta / ugovori sa Drive-a projekta (ne globalni zakoni)
+        if ($this->isProjectDriveIntent($q)) {
+            return 'project_drive';
+        }
+
         if (preg_match('/rizik|ka[sš]njen|delay|reklamacij|mitigac|risk\b|analiz\w*\s+rizik|nedeljn\w*\s+risk/u', $q)) {
             return 'risk';
         }
@@ -278,8 +298,9 @@ class ProjectRagRetriever
             return 'avans_plan';
         }
 
-        if (preg_match('/zakon|planiranj\w*\s+i\s+izgradnj|pravn\w*\s+okvir|ugovorn\w*\s+obavez|podizvo[dđ]a[cč]|investitor.*rok|rok.*investitor/u', $q)) {
-            if (preg_match('/zakon|planiranj|pravn\w*\s+okvir|ugovorn\w*\s+obavez/u', $q)) {
+        if (preg_match('/zakon|planiranj\w*\s+i\s+izgradnj|pravn\w*\s+okvir|ugovorn\w*\s+obavez|investitor.*rok|rok.*investitor/u', $q)) {
+            if (preg_match('/zakon|planiranj|pravn\w*\s+okvir|ugovorn\w*\s+obavez/u', $q)
+                && ! preg_match('/\b(drive|dokument\w*\s+projekt|fajl\w*\s+na\s+drive)\b/u', $q)) {
                 return 'legal';
             }
         }
@@ -287,12 +308,16 @@ class ProjectRagRetriever
         if (preg_match('/uslov(i|e)?\s+pla[cć]anj|avans|rok\s+pla[cć]anj|valuta\s+pla[cć]anj|ugovor(a|u|om)?\s+(investitor|podizvo)/u', $q)
             || (str_contains($q, 'ugovor') && preg_match('/pla[cć]anj|uslov|klauzul|obavez|rok/u', $q))
             || str_contains($q, 'sumiraj uslove')) {
-            // "avans" alone without plan → still contract_payment / uslovi; avans_plan caught above
             if (str_contains($q, 'avans') && ! preg_match('/uslov|pla[cć]anj|ugovor/u', $q) && preg_match('/plan|predlo|raspored/u', $q)) {
                 return 'avans_plan';
             }
 
             return 'contract_payment';
+        }
+
+        // Ugovori podizvođača / investitora bez „uslova plaćanja“ → project contracts, ne legal
+        if (preg_match('/ugovor/u', $q) && preg_match('/podizvo[dđ]|investitor|administracij|1\.04/u', $q)) {
+            return 'project_drive';
         }
 
         if (preg_match('/tender|na[cč]in\s+tender|vrsta\s+projekta|na[cč]in\s+obra[cč]una/u', $q)) {
@@ -320,6 +345,29 @@ class ProjectRagRetriever
         }
 
         return 'general';
+    }
+
+    private function isProjectDriveIntent(string $q): bool
+    {
+        // „drive“, „driva“, „drivea“, „drive-u“
+        $mentionsDrive = preg_match('/\bdriv[aeiou]?\b|sa\s+driv|sa\s+drive|drive-u|drivea|projektn\w*\s+driv/u', $q) === 1;
+        // dokument / dokumenta / dokumenata (srpski padeži)
+        $mentionsDocs = preg_match('/\b(dokumen\w*|fajl\w*|pdf|ugovor\w*|indeksiran\w*)\b/u', $q) === 1;
+
+        if ($mentionsDocs && $mentionsDrive) {
+            return true;
+        }
+
+        if ($mentionsDrive && preg_match('/\b(projekt|folder|ugovor|podizvo|investitor)\b/u', $q)) {
+            return true;
+        }
+
+        if (preg_match('/\b(1\.04|administracij)\b/u', $q)
+            && preg_match('/\b(ugovor|podizvo|investitor|dokumen)\b/u', $q)) {
+            return true;
+        }
+
+        return preg_match('/podizvo[dđ]a[cč].*dokumen|dokumen.*podizvo[dđ]a[cč]|skenir\w*\s+ugovor/u', $q) === 1;
     }
 
     private function isTeamRoleIntent(string $q): bool
@@ -375,7 +423,8 @@ class ProjectRagRetriever
     private function expandQueryForIntent(string $query, string $intent): string
     {
         return match ($intent) {
-            'contract_payment' => $query."\nUslovi plaćanja ugovora investitora. Uslovi plaćanja ugovora podizvođača. Avans. Rok plaćanja. Zakon o planiranju i izgradnji.",
+            'project_drive' => $query."\nUgovor podizvođača. Ugovor investitora. 1.04 Ugovori. Administracija. Drive dokumentacija projekta. PDF DOCX.",
+            'contract_payment' => $query."\nUslovi plaćanja ugovora investitora. Uslovi plaćanja ugovora podizvođača. Avans. Rok plaćanja.",
             'legal' => $query."\nZakon o planiranju i izgradnji. Ugovorne obaveze. Rokovi. Investitor. Podizvođač. Izvođač radova.",
             'tender' => $query."\nVrsta projekta. Način tenderisanja. Način obračuna.",
             'risk' => $query."\nRizik kašnjenje reklamacija ugovor dinamika finansijski organizacioni.",
@@ -390,7 +439,8 @@ class ProjectRagRetriever
     private function preferredCollectionKeys(string $intent): array
     {
         return match ($intent) {
-            'contract_payment' => ['contracts', 'legal', 'web'],
+            'project_drive' => ['contracts', 'documents', 'site_reports'],
+            'contract_payment' => ['contracts', 'documents'],
             'legal' => ['legal', 'web', 'contracts'],
             'tender' => ['tenders'],
             'dinamika' => ['documents'],
@@ -402,29 +452,71 @@ class ProjectRagRetriever
         };
     }
 
-    private function adjustScore(float $score, string $collectionKey, string $text, string $intent): float
+    private function adjustScore(float $score, string $collectionKey, string $text, string $intent, array $metadata = []): float
     {
         $lower = mb_strtolower($text);
+        $source = mb_strtolower((string) ($metadata['source'] ?? ''));
+        $drivePath = mb_strtolower((string) ($metadata['drive_path'] ?? ''));
+        $title = mb_strtolower((string) ($metadata['title'] ?? ''));
 
-        if ($intent === 'contract_payment' || $intent === 'legal') {
+        if ($intent === 'project_drive') {
             if ($collectionKey === 'contracts') {
-                $score *= 1.35;
+                $score *= 2.2;
             }
-            if ($collectionKey === 'legal') {
+            if ($collectionKey === 'documents' || $collectionKey === 'site_reports') {
+                $score *= 1.5;
+            }
+            if ($source === 'drive') {
+                $score *= 1.6;
+            }
+            if (str_contains($drivePath, 'ugovor') || str_contains($drivePath, 'podizvod') || str_contains($drivePath, 'porizvod') || str_contains($drivePath, 'investitor')) {
+                $score *= 1.8;
+            }
+            if (str_contains($title, 'ugovor')) {
+                $score *= 1.3;
+            }
+            if ($collectionKey === 'legal' || $collectionKey === 'web') {
+                $score *= 0.05;
+            }
+
+            return $score;
+        }
+
+        if ($intent === 'contract_payment') {
+            if ($collectionKey === 'contracts') {
+                $score *= 1.9;
+            }
+            if ($source === 'drive') {
                 $score *= 1.4;
             }
+            if ($collectionKey === 'legal') {
+                $score *= 0.45;
+            }
             if ($collectionKey === 'web') {
-                $score *= 1.25;
+                $score *= 0.4;
             }
             if (str_contains($lower, 'uslovi plaćanja') || str_contains($lower, 'uslovi placanja')) {
                 $score *= 1.5;
             }
-            // Demote plan ugovaranja / kooperant lists mistaken for contracts
             if ($collectionKey === 'documents' || str_contains($lower, 'plan ugovaranja') || str_contains($lower, 'kooperant')) {
                 $score *= 0.55;
             }
             if (! str_contains($lower, 'uslovi') && str_contains($lower, 'status: povezano')) {
                 $score *= 0.4;
+            }
+
+            return $score;
+        }
+
+        if ($intent === 'legal') {
+            if ($collectionKey === 'legal') {
+                $score *= 1.4;
+            }
+            if ($collectionKey === 'contracts') {
+                $score *= 1.1;
+            }
+            if ($collectionKey === 'web') {
+                $score *= 1.25;
             }
         }
 

@@ -65,6 +65,8 @@ class DocumentIngestPipeline
                 extra: array_filter([
                     'title' => $document->title,
                     'external_id' => $document->external_id,
+                    'drive_path' => $document->drive_path,
+                    'mime_type' => $document->mime_type,
                     'source_url' => $document->source === 'web' ? $document->external_id : null,
                 ]),
             );

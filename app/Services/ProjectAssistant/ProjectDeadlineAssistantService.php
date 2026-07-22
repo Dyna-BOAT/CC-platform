@@ -57,7 +57,7 @@ class ProjectDeadlineAssistantService
         try {
             $route = $this->router->classify($question);
 
-            $deterministic = $this->tryDeterministic($route['type'], $question, $context);
+            $deterministic = $this->tryDeterministic($route['type'], $question, $context, $project);
             if ($deterministic !== null) {
                 return $deterministic;
             }
@@ -74,7 +74,7 @@ class ProjectDeadlineAssistantService
         }
     }
 
-    private function tryDeterministic(string $type, string $question, array $context): ?string
+    private function tryDeterministic(string $type, string $question, array $context, Project $project): ?string
     {
         return match ($type) {
             'ugovaranje' => ProjectUgovaranjeAnswerBuilder::build($context),
@@ -87,9 +87,24 @@ class ProjectDeadlineAssistantService
             'problemi' => ProjectSpecializedAnswers::problemi($context, $question),
             'kooperant_ponude' => $this->kooperantPonudeAnswer->build($question),
             'briefing' => $this->briefBuilder->answerFromContext($context, $question),
-            'dokumentacija' => 'Pretraga dokumentacije na Drive-u biće dostupna nakon indeksiranja. Koristite osvežavanje indeksa.',
+            'dokumentacija' => $this->askDriveDocs($project, $question),
             default => null,
         };
+    }
+
+    private function askDriveDocs(Project $project, string $question): string
+    {
+        /** @var \App\Services\AI\Chat\ProjectAssistantChatService $chat */
+        $chat = app(\App\Services\AI\Chat\ProjectAssistantChatService::class);
+        // Forsiraj Drive kontekst u pitanju ako korisnik nije eksplicitno rekao „drive“
+        $q = $question;
+        if (! preg_match('/\bdrive\b/iu', $q)) {
+            $q = $question.' (iz dokumenata sa Drive-a projekta, ugovori podizvođača/investitora)';
+        }
+
+        $result = $chat->ask($project, $q);
+
+        return (string) ($result['answer'] ?? 'Nema odgovora iz indeksiranih Drive dokumenata.');
     }
 
     private function buildNeUgovoreno(array $context): string

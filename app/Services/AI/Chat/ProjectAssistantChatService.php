@@ -37,6 +37,11 @@ class ProjectAssistantChatService
         $context = $this->retriever->buildContext($hits);
 
         $intentHint = match ($intent) {
+            'project_drive' => "Intent: DOKUMENTA SA DRIVE-A PROJEKTA.\n"
+                ."Koristi SAMO zapise source=drive / kolekcije scp_contracts i scp_documents za ovaj project_id.\n"
+                ."Prioritet: ugovori iz 1.04 Ugovori/Podizvođači i Investitor.\n"
+                ."NE citiraj globalne zakone/pravilnike (scp_legal) kao odgovor o dokumentima projekta.\n"
+                ."Ako nema pogodaka sa Drive-a, reci jasno da ugovori još nisu indeksirani za ovaj projekat.",
             'contract_payment' => "Intent: USLOVI PLAĆANJA / UGOVOR.\n"
                 ."Odgovaraj SAMO na osnovu zapisa tipa contract / subcontract / contract_annex (kolekcija scp_contracts) koji sadrže polje „Uslovi plaćanja“.\n"
                 ."NE mešaj plan ugovaranja, listu kooperanata, status stavki dinamike ni „ima_ugovor_podizvodjaca“ sa uslovima plaćanja.\n"

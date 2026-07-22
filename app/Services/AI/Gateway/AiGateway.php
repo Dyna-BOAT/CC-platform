@@ -200,6 +200,10 @@ Odgovaraj na srpskom, jasno i konkretno.
 Koristi dati kontekst (Qdrant/MySQL) kad postoji. Ako kontekst nema dovoljno podataka, reci šta fali i odgovori najbolje što možeš na osnovu pitanja (bez izmišljanja brojeva ugovora/iznosa).
 Intent={$intent}.
 SYS;
+        if ($intent === 'project_drive') {
+            $system .= "\nZa pitanja o dokumentima sa Drive-a koristi SAMO source=drive / scp_contracts / scp_documents ovog projekta. "
+                .'Ne odgovaraj pravilnicima iz scp_legal. Ako nema ugovora u kontekstu, reci da nisu indeksirani.';
+        }
 
         $userContent = $context !== ''
             ? "Kontekst:\n{$context}\n\nLokacija projekta:\n{$siteContext}\n\nPitanje:\n{$question}"
