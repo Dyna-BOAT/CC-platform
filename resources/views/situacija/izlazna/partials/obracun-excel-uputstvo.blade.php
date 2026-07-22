@@ -52,15 +52,15 @@
                 <h6 class="fw-semibold">3. Sheet po privremenoj situaciji (redovi 1–7)</h6>
                 <p class="mb-1">Svaki sheet odgovara jednoj situaciji iz Collision-a. Privremena situacija:</p>
                 <ol class="mb-2 ps-3">
-                    <li>Ukupna vrednost izvedenih radova (kumulativ u RSD)</li>
-                    <li>Odbija se vrednost prethodne privremene situacije</li>
+                    <li>Ukupna vrednost izvedenih radova — formula: <code>rekapitulacija!F23 × kurs</code></li>
+                    <li>Odbija se vrednost prethodne privremene situacije — <code>rekapitulacija!F27 × kurs</code></li>
                     <li>Ukupno po tekućoj privremenoj (= red 1 − red 2)</li>
-                    <li>Odbija se uplaćen avans (avans % sa ugovora)</li>
-                    <li>Preostalo posle avansa</li>
-                    <li>Zadržava se depozit % (garancija dobro izvršenje)</li>
-                    <li><strong>Ukupno za uplatu po situaciji</strong> (u RSD)</li>
+                    <li>Odbija se uplaćen avans — <code>rekapitulacija!F35 × kurs</code></li>
+                    <li>Preostalo posle avansa (= red 3 − red 4)</li>
+                    <li>Zadržava se depozit % — <code>rekapitulacija!F43 × kurs</code></li>
+                    <li><strong>Ukupno za uplatu</strong> — <code>rekapitulacija!F51</code></li>
                 </ol>
-                <p class="mb-2 text-muted">Sheet <em>Avans</em>: bruto u valuti ugovora, kurs NBS, bruto u RSD. Sheet <em>Konačna</em>: preostali bruto + oslobođen depozit.</p>
+                <p class="mb-2 text-muted">Formule su povezane sa sheet-om <code>rekapitulacija</code> (kao u Structura Excel šablonu): izmena iznosa na rekapitulaciji automatski menja sheet situacije. Ranije privremene u istom workbook-u koriste lokalne formule (D21×%, D23−D24).</p>
 
                 <h6 class="fw-semibold">4. Izvor podataka u Collision-u</h6>
                 <div class="table-responsive mb-2">

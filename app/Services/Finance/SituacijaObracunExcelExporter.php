@@ -142,11 +142,13 @@ class SituacijaObracunExcelExporter
         $r49 = $r45 + 4;
         $r51 = $r49 + 2;
 
-        $kumulativEur = $last['kumulativ_eur'] ?? 0;
         $prethodnaEur = $last['prethodna_eur'] ?? 0;
+        $privremeneCount = count($data['privremene'] ?? []);
 
+        // Discipline (UKUPNO RADOVI) = bruto tekuće privremene.
+        // Kumulativ F23 = UKUPNO + prethodna; F31 = F23 − F27 (= UKUPNO).
         $sheet->setCellValue('B' . $r23, 'UKUPNO IZVEDENI RADOVI  BEZ PDV-a:');
-        $sheet->setCellValue('F' . $r23, $kumulativEur);
+        $sheet->setCellValue('F' . $r23, '=F' . $ukupnoRow . '+F' . $r27);
         $sheet->setCellValue('B' . ($r23 + 1), 'PDV:');
         $sheet->setCellValue('F' . ($r23 + 1), 0);
         $sheet->setCellValue('B' . ($r23 + 2), 'UKUPNO IZVEDENI RADOVI  SA PDV-om:');
@@ -200,14 +202,20 @@ class SituacijaObracunExcelExporter
         $sheet->setCellValue('B' . ($r51 + 2), 'UKUPNO ZA UPLATU PO SITUACIJI SA PDV-om (RSD):');
         $sheet->setCellValue('F' . ($r51 + 2), '=F' . $r51 . '+F' . ($r51 + 1));
 
+        $this->rekapRowByPrivremena['_ukupno'] = $ukupnoRow;
+        $this->rekapRowByPrivremena['_f23'] = $r23;
+        $this->rekapRowByPrivremena['_f27'] = $r27;
         $this->rekapRowByPrivremena['_f31'] = $r31;
         $this->rekapRowByPrivremena['_f35'] = $r35;
         $this->rekapRowByPrivremena['_f43'] = $r43;
+        $this->rekapRowByPrivremena['_f45'] = $r45;
         $this->rekapRowByPrivremena['_f51'] = $r51;
         $this->rekapRowByPrivremena['_kurs'] = $r49;
+        $this->rekapRowByPrivremena['_last_situacija_id'] = (int) ($last['situacija_id'] ?? 0);
 
         // Avans blok
         $avansHeaderRow = $disciplineStart + 2;
+        $this->rekapRowByPrivremena['_avans_header'] = $avansHeaderRow;
         $sheet->setCellValue('I' . $avansHeaderRow, 'Obračun avansa');
         $sheet->setCellValue('K' . $avansHeaderRow, 'Uplaćen avans');
         $sheet->setCellValue('L' . $avansHeaderRow, (float) ($avans['uplacen_eur'] ?? 0));
@@ -216,8 +224,8 @@ class SituacijaObracunExcelExporter
 
         $sheet->setCellValue('K' . ($avansHeaderRow + 1), 'Ostatak Avansa');
         $firstSitRow = $avansHeaderRow + 3;
-        $lastSitRow = $firstSitRow + max(0, count($data['privremene'] ?? []) - 1);
-        if (count($data['privremene'] ?? []) > 0) {
+        $lastSitRow = $firstSitRow + max(0, $privremeneCount - 1);
+        if ($privremeneCount > 0) {
             $sheet->setCellValue('L' . ($avansHeaderRow + 1), '=L' . $avansHeaderRow . '-SUM(L' . $firstSitRow . ':L' . $lastSitRow . ')');
             $sheet->setCellValue('M' . ($avansHeaderRow + 1), '=M' . $avansHeaderRow . '-SUM(M' . $firstSitRow . ':M' . $lastSitRow . ')');
         } else {
@@ -226,10 +234,17 @@ class SituacijaObracunExcelExporter
         }
 
         $sitRow = $firstSitRow;
+        $privIndex = 0;
         foreach ($data['privremene'] ?? [] as $priv) {
+            $privIndex++;
             $label = $priv['redni_broj'] === 1 ? 'I Priv Sit' : (string) $priv['rimski'];
             $sheet->setCellValue('I' . $sitRow, $label);
-            $sheet->setCellValue('L' . $sitRow, (float) $priv['odbitak_avans_eur']);
+            // Poslednja privremena: L = F35 (kao u Structura šablonu), ranije ostaju vrednosti.
+            if ($privIndex === $privremeneCount) {
+                $sheet->setCellValue('L' . $sitRow, '=F' . $r35);
+            } else {
+                $sheet->setCellValue('L' . $sitRow, (float) $priv['odbitak_avans_eur']);
+            }
             $sheet->setCellValue('M' . $sitRow, '=L' . $sitRow . '*$N$' . $avansHeaderRow);
             $this->rekapRowByPrivremena['priv_' . $priv['redni_broj']] = $sitRow;
             $sitRow++;
@@ -277,9 +292,15 @@ class SituacijaObracunExcelExporter
      */
     private function fillPrivremenaSheet($sheet, Project $project, UgovorInvestitor $ugovor, ?PoslovniPartner $investitor, array $priv, array $data): void
     {
-        $kurs = (float) $data['kurs_eur_rsd'];
         $n = (int) $priv['redni_broj'];
         $prethN = max(1, $n - 1);
+        $avansProc = (float) ($data['avans_procenat'] ?? 0);
+        $depozitProc = (float) ($data['depozit_procenat'] ?? $data['retencija_procenat'] ?? 0);
+
+        $lastId = (int) ($this->rekapRowByPrivremena['_last_situacija_id'] ?? $data['poslednja_privremena']['situacija_id'] ?? 0);
+        $linkToRekap = $lastId > 0
+            && (int) ($priv['situacija_id'] ?? 0) === $lastId
+            && isset($this->rekapRowByPrivremena['_f23'], $this->rekapRowByPrivremena['_kurs']);
 
         $this->fillHeader($sheet, $priv['naziv'] ?? 'Privremena situacija', $project, $ugovor, $investitor);
 
@@ -289,15 +310,29 @@ class SituacijaObracunExcelExporter
         $sheet->setCellValue('F18', 'PDV:');
         $sheet->setCellValue('G18', 'Ukupno sa PDVom: ');
 
+        $r = $this->rekapRowByPrivremena;
+        $rekap = 'rekapitulacija';
+
         $sheet->setCellValue('A19', '1');
         $sheet->setCellValue('B19', 'Ukupna vrednost izvedenih radova');
-        $sheet->setCellValue('D19', $priv['kumulativ_rsd']);
+        // Kao u Structura šablonu: vrednosti sa rekapitulacije × kurs (za poslednju / jedinu situaciju).
+        $sheet->setCellValue(
+            'D19',
+            $linkToRekap
+                ? '=' . $rekap . '!F' . $r['_f23'] . '*' . $rekap . '!D' . $r['_kurs']
+                : $priv['kumulativ_rsd']
+        );
         $sheet->setCellValue('F19', 0);
         $sheet->setCellValue('G19', '=D19+F19');
 
         $sheet->setCellValue('A20', '2');
         $sheet->setCellValue('B20', 'Odbija se vrednost izvedenih radova po ' . RomanNumeral::fromInt($prethN) . ' privremenoj situaciji');
-        $sheet->setCellValue('D20', $priv['prethodna_rsd']);
+        $sheet->setCellValue(
+            'D20',
+            $linkToRekap
+                ? '=' . $rekap . '!F' . $r['_f27'] . '*' . $rekap . '!D' . $r['_kurs']
+                : $priv['prethodna_rsd']
+        );
         $sheet->setCellValue('F20', 0);
         $sheet->setCellValue('G20', '=D20+F20');
 
@@ -308,8 +343,14 @@ class SituacijaObracunExcelExporter
         $sheet->setCellValue('G21', '=D21+F21');
 
         $sheet->setCellValue('A22', '4');
-        $sheet->setCellValue('B22', 'Odbija se uplaćen avans (' . ($data['avans_procenat'] ?? 0) . '%)');
-        $sheet->setCellValue('D22', $priv['odbitak_avans_rsd']);
+        $sheet->setCellValue('B22', 'Odbija se uplaćen avans (' . $avansProc . '%)');
+        // Structura: rekapitulacija!F35 * kurs (N12 ili D49)
+        $sheet->setCellValue(
+            'D22',
+            $linkToRekap
+                ? '=' . $rekap . '!F' . $r['_f35'] . '*' . $rekap . '!D' . $r['_kurs']
+                : '=D21*' . ($avansProc / 100)
+        );
         $sheet->setCellValue('F22', 0);
         $sheet->setCellValue('G22', '=D22+F22');
 
@@ -320,15 +361,24 @@ class SituacijaObracunExcelExporter
         $sheet->setCellValue('G23', '=D23+F23');
 
         $sheet->setCellValue('A24', '6');
-        $depozitProc = (float) ($data['depozit_procenat'] ?? $data['retencija_procenat'] ?? 0);
         $sheet->setCellValue('B24', 'Zadržava se depozit ' . $depozitProc . '% na ime garancije za dobro izvršenje posla');
-        $sheet->setCellValue('D24', $priv['retencija_rsd']);
+        $sheet->setCellValue(
+            'D24',
+            $linkToRekap
+                ? '=' . $rekap . '!F' . $r['_f43'] . '*' . $rekap . '!D' . $r['_kurs']
+                : '=D21*' . ($depozitProc / 100)
+        );
         $sheet->setCellValue('F24', 0);
         $sheet->setCellValue('G24', '=D24+F24');
 
         $sheet->setCellValue('A25', '7');
         $sheet->setCellValue('B25', 'Ukupno za uplatu po situaciji');
-        $sheet->setCellValue('D25', $priv['za_uplatu_rsd']);
+        $sheet->setCellValue(
+            'D25',
+            $linkToRekap
+                ? '=' . $rekap . '!F' . $r['_f51']
+                : '=D23-D24'
+        );
         $sheet->setCellValue('F25', 0);
         $sheet->setCellValue('G25', '=D25+F25');
 
