@@ -63,6 +63,21 @@
         </div>
     @endif
 
+    @auth
+        @if(empty(auth()->user()->google_refresh_token))
+            <div class="alert alert-danger">
+                <strong>Gmail nije povezan.</strong>
+                Email se šalje preko vašeg Gmail naloga. Idite na
+                <a href="{{ route('profile.edit') }}">Profil</a>
+                → <strong>Poveži Gmail nalog</strong>, pa pokušajte ponovo.
+            </div>
+        @else
+            <div class="alert alert-success py-2 small mb-3">
+                Gmail nalog je povezan ({{ auth()->user()->email }}). Mailovi se šalju sa vaše adrese.
+            </div>
+        @endif
+    @endauth
+
     @if(!empty($globalUpit))
         <div class="card mb-4 border-primary shadow-sm">
             <div class="card-body py-3">

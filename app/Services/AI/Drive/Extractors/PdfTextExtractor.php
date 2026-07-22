@@ -2,6 +2,9 @@
 
 namespace App\Services\AI\Drive\Extractors;
 
+use Illuminate\Support\Facades\Log;
+use Throwable;
+
 class PdfTextExtractor
 {
     public function supports(string $extension): bool
@@ -15,9 +18,19 @@ class PdfTextExtractor
             throw new \RuntimeException('PDF parser nije instaliran. Pokreni: composer require smalot/pdfparser');
         }
 
-        $parser = new \Smalot\PdfParser\Parser();
-        $pdf = $parser->parseFile($path);
+        try {
+            $parser = new \Smalot\PdfParser\Parser();
+            $pdf = $parser->parseFile($path);
 
-        return trim($pdf->getText());
+            return trim($pdf->getText());
+        } catch (Throwable $e) {
+            // Neispravan PDF, enkripcija, sken bez tekst sloja ("Missing catalog"), itd.
+            Log::warning('Drive ingest: PDF tekst nije izvučen', [
+                'path' => $path,
+                'error' => $e->getMessage(),
+            ]);
+
+            return '';
+        }
     }
 }

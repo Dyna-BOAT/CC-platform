@@ -789,6 +789,35 @@ class ListaPonudaController extends Controller
     }
 
     /**
+     * @param  list<int|string>  $partnerIds
+     * @param  list<int|string>  $skippedPartnerIds
+     */
+    private function buildZeroSendDetail(array $partnerIds, array $skippedPartnerIds): string
+    {
+        if ($partnerIds === []) {
+            return 'Nije izabran nijedan poslovni partner.';
+        }
+
+        if ($skippedPartnerIds !== []) {
+            $names = PoslovniPartner::query()
+                ->whereIn('id', $skippedPartnerIds)
+                ->pluck('naziv', 'id');
+
+            $parts = [];
+            foreach ($skippedPartnerIds as $pid) {
+                $label = $names[$pid] ?? "Partner #{$pid}";
+                $parts[] = "{$label} (nema email ili nije označen nijedan email na formi)";
+            }
+
+            return 'Nijedan email nije poslat. Proverite: '
+                .implode('; ', $parts)
+                .'. Dodajte email na kartici partnera i označite ga čekiranjem pri slanju.';
+        }
+
+        return 'Nijedan izabrani partner nema označenu email adresu na formi. Označite bar jednu adresu (TO) za svakog partnera.';
+    }
+
+    /**
      * @param  list<array<string, mixed>>  $snapshot
      * @return list<array<string, mixed>>
      */
@@ -1561,15 +1590,20 @@ class ListaPonudaController extends Controller
         } else {
             $detail = $errors !== []
                 ? implode(' | ', $errors)
-                : (empty($partnerIds)
-                    ? 'Nije izabran nijedan poslovni partner.'
-                    : 'Nijedan izabrani partner nema označenu email adresu. Dodajte email na kartici partnera (glavni email ili kontakt), pa pokušajte ponovo.');
+                : $this->buildZeroSendDetail($partnerIds, $skippedPartners);
             \Log::error('Upit: nijedan email nije poslat', [
                 'lista_ponuda_id' => $lista->id,
                 'tender_id' => $tenderId,
                 'user_id' => $currentUser->id,
+                'user_email' => $currentUser->email,
+                'user_name' => $currentUser->name,
+                'has_google_refresh_token' => filled($currentUser->google_refresh_token),
                 'partner_ids' => $partnerIds,
                 'skipped_partners_bez_emaila' => $skippedPartners,
+                'partner_emails_from_form' => array_map(
+                    fn ($pid) => (array) ($partnerEmailsData[$pid] ?? []),
+                    $partnerIds
+                ),
                 'errors' => $errors,
                 'razlog' => $detail,
             ]);
