@@ -105,7 +105,7 @@ class User extends Authenticatable
     }
 
     /**
-     * @return array{label: string, badge: string, detail: ?string}
+     * @return array{label: string, badge: string, badge_classes: string, detail: ?string}
      */
     public function gmailAccessTokenStatus(): array
     {
@@ -113,6 +113,7 @@ class User extends Authenticatable
             return [
                 'label' => 'Nije povezan',
                 'badge' => 'danger',
+                'badge_classes' => 'bg-danger',
                 'detail' => 'Nema refresh tokena',
             ];
         }
@@ -121,6 +122,7 @@ class User extends Authenticatable
             return [
                 'label' => 'Nepoznato',
                 'badge' => 'secondary',
+                'badge_classes' => 'bg-secondary',
                 'detail' => 'Refresh token postoji, datum access tokena nije sačuvan',
             ];
         }
@@ -129,6 +131,7 @@ class User extends Authenticatable
             return [
                 'label' => 'Istekao',
                 'badge' => 'warning',
+                'badge_classes' => 'bg-warning text-dark',
                 'detail' => 'Access token istekao '.$this->google_token_expires_at->format('d.m.Y H:i').' — slanje obično i dalje radi preko refresh tokena',
             ];
         }
@@ -136,6 +139,7 @@ class User extends Authenticatable
         return [
             'label' => 'Važeći',
             'badge' => 'success',
+            'badge_classes' => 'bg-success',
             'detail' => 'Access token važi do '.$this->google_token_expires_at->format('d.m.Y H:i'),
         ];
     }

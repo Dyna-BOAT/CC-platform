@@ -201,8 +201,10 @@
                                     <small class="text-muted d-block">
                                         Refresh token: da ({{ $user->gmailTokenLength() }} znakova)
                                     </small>
-                                    @php($gmailAccess = $user->gmailAccessTokenStatus())
-                                    <span class="badge bg-{{ $gmailAccess['badge'] }} {{ $gmailAccess['badge'] === 'warning' ? 'text-dark' : '' }} mt-1">
+                                    @php
+                                        $gmailAccess = $user->gmailAccessTokenStatus();
+                                    @endphp
+                                    <span class="badge {{ $gmailAccess['badge_classes'] }} mt-1">
                                         Access token: {{ $gmailAccess['label'] }}
                                     </span>
                                     @if(filled($gmailAccess['detail']))
