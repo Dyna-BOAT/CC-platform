@@ -198,10 +198,12 @@
                                     <span class="badge bg-success" title="Korisnik može da šalje upite/mailove iz aplikacije">
                                         <i class="bi bi-check-circle"></i> Povezan
                                     </span>
+                                    <small class="text-muted d-block">Refresh token: da</small>
                                 @else
                                     <span class="badge bg-danger" title="Korisnik ne može da šalje mailove dok ne poveže Gmail u svom profilu">
                                         <i class="bi bi-x-circle"></i> Nije povezan
                                     </span>
+                                    <small class="text-danger d-block">Refresh token: ne</small>
                                 @endif
                             </td>
                             <td>
