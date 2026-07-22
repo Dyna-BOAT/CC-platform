@@ -497,8 +497,18 @@ class MailService
             $dirty = true;
         }
 
-        if ($dirty) {
+        if (! $dirty) {
+            return;
+        }
+
+        try {
             $user->save();
+        } catch (\Throwable $e) {
+            // Ne ruši slanje maila ako DB kolona ne može da primi novi token (npr. VARCHAR(255)).
+            \Log::warning('Gmail: nije sačuvan osvežen access token korisnika', [
+                'user_id' => $user->id,
+                'error' => $e->getMessage(),
+            ]);
         }
     }
 }
