@@ -194,16 +194,26 @@
                             <td>{{ $user->email }}</td>
                             <td>{{ trim((string) ($user->signature_phone ?? '')) !== '' ? $user->signature_phone : '—' }}</td>
                             <td>
-                                @if(!empty($user->google_refresh_token))
+                                @if($user->hasGmailConnected())
                                     <span class="badge bg-success" title="Korisnik može da šalje upite/mailove iz aplikacije">
                                         <i class="bi bi-check-circle"></i> Povezan
                                     </span>
-                                    <small class="text-muted d-block">Refresh token: da</small>
+                                    <small class="text-muted d-block">
+                                        Refresh token: da ({{ $user->gmailTokenLength() }} znakova)
+                                    </small>
+                                    @php($gmailAccess = $user->gmailAccessTokenStatus())
+                                    <span class="badge bg-{{ $gmailAccess['badge'] }} {{ $gmailAccess['badge'] === 'warning' ? 'text-dark' : '' }} mt-1">
+                                        Access token: {{ $gmailAccess['label'] }}
+                                    </span>
+                                    @if(filled($gmailAccess['detail']))
+                                        <small class="text-muted d-block">{{ $gmailAccess['detail'] }}</small>
+                                    @endif
                                 @else
                                     <span class="badge bg-danger" title="Korisnik ne može da šalje mailove dok ne poveže Gmail u svom profilu">
                                         <i class="bi bi-x-circle"></i> Nije povezan
                                     </span>
                                     <small class="text-danger d-block">Refresh token: ne</small>
+                                    <span class="badge bg-secondary mt-1">Access token: —</span>
                                 @endif
                             </td>
                             <td>

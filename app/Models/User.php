@@ -78,6 +78,68 @@ class User extends Authenticatable
         return (bool) ($this->is_active ?? true);
     }
 
+    public function hasGmailConnected(): bool
+    {
+        return filled($this->google_refresh_token);
+    }
+
+    public function gmailTokenLength(): int
+    {
+        return strlen(trim((string) ($this->google_refresh_token ?? '')));
+    }
+
+    /**
+     * Da li je access token istekao (informativno). Slanje i dalje može raditi preko refresh tokena.
+     */
+    public function isGmailAccessTokenExpired(): ?bool
+    {
+        if (! $this->hasGmailConnected()) {
+            return null;
+        }
+
+        if ($this->google_token_expires_at === null) {
+            return null;
+        }
+
+        return $this->google_token_expires_at->isPast();
+    }
+
+    /**
+     * @return array{label: string, badge: string, detail: ?string}
+     */
+    public function gmailAccessTokenStatus(): array
+    {
+        if (! $this->hasGmailConnected()) {
+            return [
+                'label' => 'Nije povezan',
+                'badge' => 'danger',
+                'detail' => 'Nema refresh tokena',
+            ];
+        }
+
+        if ($this->google_token_expires_at === null) {
+            return [
+                'label' => 'Nepoznato',
+                'badge' => 'secondary',
+                'detail' => 'Refresh token postoji, datum access tokena nije sačuvan',
+            ];
+        }
+
+        if ($this->google_token_expires_at->isPast()) {
+            return [
+                'label' => 'Istekao',
+                'badge' => 'warning',
+                'detail' => 'Access token istekao '.$this->google_token_expires_at->format('d.m.Y H:i').' — slanje obično i dalje radi preko refresh tokena',
+            ];
+        }
+
+        return [
+            'label' => 'Važeći',
+            'badge' => 'success',
+            'detail' => 'Access token važi do '.$this->google_token_expires_at->format('d.m.Y H:i'),
+        ];
+    }
+
     public function scopeActive($query)
     {
         return $query->where('is_active', true);
