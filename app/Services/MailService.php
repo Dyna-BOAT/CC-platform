@@ -7,6 +7,7 @@ use Google\Client as GoogleClient;
 use Google\Service\Gmail;
 use Google\Service\Gmail\Message;
 use Illuminate\Support\Facades\Auth;
+use App\Models\User;
 
 class MailService
 {
@@ -211,6 +212,7 @@ class MailService
                 $client->setAccessType('offline');
                 $client->setRedirectUri(config('services.google.redirect'));
                 $client->refreshToken($user->google_refresh_token);
+                $this->persistUserGoogleTokens($user, $client);
 
                 $gmail = new Gmail($client);
                 
@@ -469,5 +471,34 @@ class MailService
         $msg = str_replace(['+', '/'], ['-', '_'], $msg); // URL safe
         $msg = rtrim($msg, '=');
         return $msg;
+    }
+
+    private function persistUserGoogleTokens(User $user, GoogleClient $client): void
+    {
+        $token = $client->getAccessToken();
+        if (! is_array($token)) {
+            return;
+        }
+
+        $dirty = false;
+
+        if (! empty($token['access_token'])) {
+            $user->google_access_token = $token['access_token'];
+            $dirty = true;
+        }
+
+        if (! empty($token['refresh_token'])) {
+            $user->google_refresh_token = $token['refresh_token'];
+            $dirty = true;
+        }
+
+        if (isset($token['expires_in'])) {
+            $user->google_token_expires_at = now()->addSeconds((int) $token['expires_in']);
+            $dirty = true;
+        }
+
+        if ($dirty) {
+            $user->save();
+        }
     }
 }

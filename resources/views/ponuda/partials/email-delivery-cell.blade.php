@@ -19,9 +19,9 @@
         <div class="small text-muted">Partnera sa mailom: {{ (int) $ponuda->emails_sent_count }}</div>
     @endif
 
-    @if(filled($ponuda->email_error))
+    @if($ponuda->displayEmailError())
         <div class="small text-danger mt-1 fw-semibold">Greška:</div>
-        <div class="small text-danger" style="white-space: pre-wrap;">{{ $ponuda->email_error }}</div>
+        <div class="small text-danger" style="white-space: pre-wrap;">{{ $ponuda->displayEmailError() }}</div>
     @endif
 
     @if($recipients !== [])

@@ -34,8 +34,8 @@
                     · <strong>Poslato partnera:</strong> {{ (int) $resendLista->emails_sent_count }}
                 @endif
             </div>
-            @if($resendLista->email_error)
-                <div class="small mb-2"><strong>Prethodna greška:</strong> <span class="text-danger" style="white-space: pre-wrap;">{{ $resendLista->email_error }}</span></div>
+            @if($resendLista->displayEmailError())
+                <div class="small mb-2"><strong>Prethodna greška:</strong> <span class="text-danger" style="white-space: pre-wrap;">{{ $resendLista->displayEmailError() }}</span></div>
             @endif
             @php $resendRecipients = $resendLista->emailDeliveryRecipients(); @endphp
             @if($resendRecipients !== [])
@@ -537,6 +537,36 @@ window.initSendUpitForm = function () {
         newDocsWrapper.addEventListener('click', function(e){
             if(e.target.classList.contains('removeDocBtn')){
                 e.target.closest('.input-group').remove();
+            }
+        });
+    }
+
+    const upitForm = partnerInput.closest('form');
+    if (upitForm) {
+        upitForm.addEventListener('submit', function (e) {
+            updatePartnerHiddenInputs();
+
+            if (selectedPartners.length === 0) {
+                e.preventDefault();
+                alert('Izaberite bar jednog poslovnog partnera pre slanja.');
+                return;
+            }
+
+            const partnersWithoutEmail = [];
+            selectedPartners.forEach(function (p) {
+                const checked = document.querySelectorAll('input[id^="email-' + p.id + '-"]:checked');
+                if (checked.length === 0) {
+                    partnersWithoutEmail.push(p.naziv || ('Partner #' + p.id));
+                }
+            });
+
+            if (partnersWithoutEmail.length > 0) {
+                e.preventDefault();
+                alert(
+                    'Nijedan email neće biti poslat — sledeći partneri nemaju označenu email adresu:\n\n'
+                    + partnersWithoutEmail.join('\n')
+                    + '\n\nDodajte email na kartici partnera, označite ga čekiranjem (TO), pa pokušajte ponovo.'
+                );
             }
         });
     }

@@ -91,6 +91,49 @@ class ListaPonuda extends Model
     }
 
     /**
+     * Prikaz greške u UI — stari redovi imaju generičku „nepoznata greška” iako je uzrok nedostatak email adrese.
+     */
+    public function displayEmailError(): ?string
+    {
+        if (! filled($this->email_error)) {
+            return null;
+        }
+
+        $error = trim((string) $this->email_error);
+        $lower = mb_strtolower($error);
+        $isLegacyGeneric = str_contains($lower, 'nepoznate greške')
+            || str_contains($lower, 'validnih primalaca');
+
+        if (! $isLegacyGeneric) {
+            return $error;
+        }
+
+        $recipients = $this->emailDeliveryRecipients();
+        if ($recipients !== []) {
+            $parts = [];
+            foreach ($recipients as $row) {
+                if (($row['send_status'] ?? '') === 'sent') {
+                    continue;
+                }
+                $label = $row['partner_naziv'];
+                $bezAdrese = ($row['send_status_label'] ?? '') === 'Bez email adrese'
+                    || (($row['planned_to'] ?? null) === null && ($row['actual_to'] ?? null) === null);
+                $parts[] = $bezAdrese
+                    ? "{$label} (nema email adrese ili nije označena na formi)"
+                    : "{$label} (email nije poslat)";
+            }
+
+            if ($parts !== []) {
+                return 'Nijedan email nije poslat. Proverite: '
+                    .implode('; ', $parts)
+                    .'. Dodajte email na kartici partnera i označite ga čekiranjem pri slanju.';
+            }
+        }
+
+        return 'Nijedan email nije poslat — partner nema email adresu ili nije označena nijedna adresa na formi. Ovo nije Gmail greška.';
+    }
+
+    /**
      * Normalizovani prikaz primalaca iz email_recipients (plan + stvarno slanje).
      *
      * @return list<array{
@@ -156,7 +199,7 @@ class ListaPonuda extends Model
             'partner_label' => (string) ($this->poslovniPartner?->naziv ?? $this->naziv_ponudjaca ?? '—'),
             'email_status' => (string) ($this->email_status ?? ''),
             'email_status_label' => $this->emailStatusLabel(),
-            'email_error' => filled($this->email_error) ? (string) $this->email_error : null,
+            'email_error' => $this->displayEmailError(),
             'emails_sent_count' => (int) ($this->emails_sent_count ?? 0),
             'email_sent_at' => $this->email_sent_at?->format('d.m.Y H:i'),
             'email_subject' => filled($this->email_subject) ? (string) $this->email_subject : null,
