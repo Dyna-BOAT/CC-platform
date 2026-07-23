@@ -377,7 +377,7 @@
 
                     <div class="col-12">
                         <label class="form-label fw-semibold">Tekst poruke</label>
-                        <textarea id="communication_mail_body" name="body" class="form-control communication-mail-editor" rows="6" required>{{ old('body', $mailPrefillBody ?? '') }}</textarea>
+                        <textarea id="communication_mail_body" name="body" class="form-control communication-mail-editor" rows="6">{{ old('body', $mailPrefillBody ?? '') }}</textarea>
                         <div class="form-text text-muted">
                             Formatiranje teksta (podebljano, liste, linkovi) — isti editor kao pri slanju upita za ponudu.
                         </div>
@@ -400,7 +400,7 @@
                     </div>
 
                     <div class="col-12 text-end">
-                        <button class="btn btn-primary">Pošalji</button>
+                        <button type="submit" class="btn btn-primary" id="js-comm-mail-send">Pošalji</button>
                     </div>
                 </div>
             </form>
@@ -706,6 +706,7 @@ document.addEventListener('DOMContentLoaded', function(){
     }
 
     commMailForm?.addEventListener('submit', function (e) {
+        // CKEditor skriva textarea — sync pre validacije / slanja (bez HTML5 required na body).
         if (window.communicationMailEditor) {
             const html = (window.communicationMailEditor.getData() || '').trim();
             if (!html) {
@@ -718,6 +719,15 @@ document.addEventListener('DOMContentLoaded', function(){
             } else if (commBodyEl) {
                 commBodyEl.value = html;
             }
+        } else if (commBodyEl && !(commBodyEl.value || '').trim()) {
+            e.preventDefault();
+            alert('Unesite tekst poruke.');
+            return;
+        }
+
+        if (!document.querySelector('.js-to:checked')) {
+            e.preventDefault();
+            alert('Izaberite bar jednog primaoca (To) iz matrice komunikacije.');
         }
     });
 
