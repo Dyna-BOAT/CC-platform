@@ -1879,6 +1879,17 @@ class PlanUgovaranjaController extends Controller
             }
         }
 
+        // Bez kompletnog opsega: dopuni tekućom godinom da mesečni CF / KPI i dalje rade.
+        $ganttDateRangeIsFallback = false;
+        if (!$minDate) {
+            $ganttDateRangeIsFallback = true;
+            $minDate = Carbon::now()->copy()->startOfYear()->startOfDay();
+        }
+        if (!$maxDate) {
+            $ganttDateRangeIsFallback = true;
+            $maxDate = Carbon::now()->copy()->endOfYear()->endOfDay();
+        }
+
         $ganttMonthlyMetrics = $this->computeGanttMonthlyMetrics($planItems, $minDate, $maxDate);
         $ganttMonthlyWeekDetails = $this->computeGanttMonthlyWeekDetails($planItems, $minDate, $maxDate);
 
@@ -2072,6 +2083,7 @@ class PlanUgovaranjaController extends Controller
             'groupItemsMap',
             'minDate',
             'maxDate',
+            'ganttDateRangeIsFallback',
             'ganttMonthlyMetrics',
             'ganttMonthlyWeekDetails',
             'ganttIsplacenoByMonth',

@@ -10,26 +10,36 @@
             </a>
         </div>
 
-        @if($planItems->isEmpty())
-            <div class="alert alert-warning">
-                Nema podataka za prikaz. Plan ugovaranja nema definisane datume početka i kraja izvođenja radova.
-            </div>
-        @else
-            @php
-            $totalDays = $minDate && $maxDate ? $minDate->diffInDays($maxDate) + 1 : 1;
-            $colors = ['#007bff', '#28a745', '#ffc107', '#dc3545', '#6f42c1', '#20c997', '#fd7e14', '#e83e8c'];
-            $canSeeMoney = auth()->user()->canSeeFinanceSensitiveValues();
+        @php
+            $canSeeMoney = auth()->check() && auth()->user()->canSeeFinanceSensitiveValues();
             $canEditUgovor = auth()->check() && auth()->user()->hasAnyRole(['admin', 'superadmin']);
-            @endphp
-            <script>
-                window.__ganttGroupItemsMap = @json($groupItemsMap ?? []);
-                window.__ganttMonthlyWeekDetails = @json($ganttMonthlyWeekDetails ?? []);
-                window.__ganttDinamikaManageBase = @json(route('dinamika.manage', ['project' => $project->id]));
-                window.__ganttCanSeeMoney = @json($canSeeMoney);
-                window.__ganttIsplDetailRows = @json($canSeeMoney ? ($ganttIsplDetailRows ?? []) : []);
-                window.__ganttIsplKontoGroups = @json($canSeeMoney ? \App\Services\Finance\GanttCashflowPsitService::isplKontoGroupDefinitions() : []);
-                window.__ganttFinanceChart = @json($canSeeMoney ? ($ganttFinanceChart ?? []) : []);
-            </script>
+            $hasPlanTimeline = $planItems->isNotEmpty() && $minDate && $maxDate;
+            $hasDateRange = $minDate && $maxDate;
+            $totalDays = $hasDateRange ? ($minDate->diffInDays($maxDate) + 1) : 1;
+            $colors = ['#007bff', '#28a745', '#ffc107', '#dc3545', '#6f42c1', '#20c997', '#fd7e14', '#e83e8c'];
+        @endphp
+        <script>
+            window.__ganttGroupItemsMap = @json($groupItemsMap ?? []);
+            window.__ganttMonthlyWeekDetails = @json($hasPlanTimeline ? ($ganttMonthlyWeekDetails ?? []) : []);
+            window.__ganttDinamikaManageBase = @json(route('dinamika.manage', ['project' => $project->id]));
+            window.__ganttCanSeeMoney = @json($canSeeMoney);
+            window.__ganttIsplDetailRows = @json($canSeeMoney ? ($ganttIsplDetailRows ?? []) : []);
+            window.__ganttIsplKontoGroups = @json($canSeeMoney ? \App\Services\Finance\GanttCashflowPsitService::isplKontoGroupDefinitions() : []);
+            window.__ganttFinanceChart = @json($canSeeMoney ? ($ganttFinanceChart ?? []) : []);
+        </script>
+
+        @if(! $hasPlanTimeline)
+            <div class="alert alert-warning">
+                Nema podataka za Gantt vremensku liniju — plan ugovaranja nema definisane datume početka i kraja izvođenja radova
+                (npr. nije popunjen plan podugovaranja po fazama).
+                @if($canSeeMoney)
+                    <div class="small mt-1 mb-0">Finansijski pregled projekta (PSIT / ugovori) i dalje je dostupan ispod.</div>
+                @endif
+                @if(!empty($ganttDateRangeIsFallback))
+                    <div class="small mt-1 mb-0 text-muted">Mesečni cash flow koristi tekuću kalendarsku godinu jer nema ugovorenih/planiranih datuma.</div>
+                @endif
+            </div>
+        @endif
 
             <!-- Informacije o projektu -->
             <div class="card mb-4">
@@ -42,7 +52,7 @@
                             <strong>Kraj projekta:</strong> {{ $maxDate ? $maxDate->format('d.m.Y') : 'N/A' }}
                         </div>
                         <div class="col-md-3">
-                            <strong>Ukupno trajanje:</strong> {{ $totalDays }} dana
+                            <strong>Ukupno trajanje:</strong> {{ $hasDateRange ? $totalDays : '—' }} {{ $hasDateRange ? 'dana' : '' }}
                         </div>
                         <div class="col-md-3">
                             <strong>Broj aktivnosti:</strong> {{ $planItems->count() }}
@@ -72,6 +82,7 @@
             </div>
 
             <!-- Gantt chart -->
+            @if($hasPlanTimeline)
             <div class="card">
                 <div class="card-header bg-primary text-white">
                     <h5 class="mb-0">Gantt dijagram - Vremenska linija radova</h5>
@@ -719,7 +730,16 @@
                         </div>
                     </div>
                     --}}
+                </div>
+            </div>
+            @endif
 
+            <!-- Finansije (dostupne i bez Gantt timeline-a) -->
+            <div class="card {{ $hasPlanTimeline ? 'mt-3' : '' }}">
+                <div class="card-header bg-success text-white">
+                    <h5 class="mb-0">Finansijski pregled</h5>
+                </div>
+                <div class="card-body p-0">
                     <!-- Ukupno pre prikaza po mesecima -->
                     <div class="px-3 py-2 border-top bg-white">
                         <div class="row g-2 align-items-center small">
@@ -1213,7 +1233,7 @@
                         </div>
                     </div>
 
-                    @if($canSeeMoney)
+                    @if($canSeeMoney && $hasDateRange)
                     <!-- Cash flow tabela (mesečno): Priliv / Odliv / Neto / Kumulativ -->
                     <div class="p-3 border-top bg-white">
                         <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
@@ -1386,6 +1406,7 @@
                     </div>
                     @endif
 
+                    @if($hasDateRange)
                     <!-- Vremenska skala: planirani trošak (PU) po mesecu -->
                     <div class="p-2 border-top bg-light">
                         <div class="small text-muted mb-2 px-1">
@@ -1518,9 +1539,17 @@
                         </div>
                         </div>
                     </div>
+                    @elseif($canSeeMoney)
+                    <div class="p-3 border-top bg-white">
+                        <div class="alert alert-light border mb-0 small text-muted">
+                            Mesečni cash flow i raspodela po mesecima nisu prikazani jer projekat nema definisan period (ugovor investitora / plan). Zbirni finansijski KPI iznad i dalje važe.
+                        </div>
+                    </div>
+                    @endif
                 </div>
             </div>
 
+            @if($hasPlanTimeline)
             <!-- Legenda -->
             <div class="card mt-4">
                 <div class="card-body">
@@ -1599,7 +1628,7 @@
             <!-- Ukupna ugovorena vrednost podizvođača -->
             @php
                 $totalUgovoreno = $planItems->sum(function($it) { return optional($it->poslednjiUgovorPodizvodjac)->vrednost ?? 0; });
-                $currency = $ugovor->valuta ?? 'RSD';
+                $currency = $ugovor?->valuta ?? 'RSD';
             @endphp
             <div class="card mt-3 mb-4">
                 <div class="card-body d-flex justify-content-between align-items-center">
