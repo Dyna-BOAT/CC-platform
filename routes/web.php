@@ -440,6 +440,8 @@ Route::middleware('auth')->group(function () {
     Route::patch('/plan-ugovaranja/document/{file}/currency', [PlanUgovaranjaController::class, 'updateDocumentCurrency'])->name('plan-ugovaranja.update-document-currency');
     Route::get('/plan-ugovaranja/{plan}/dinamika', [PlanUgovaranjaController::class, 'showDinamika'])
         ->name('plan-ugovaranja.show-dinamika');
+    Route::delete('/plan-ugovaranja/{plan}/dinamika/{dinamika}', [PlanUgovaranjaController::class, 'unlinkDinamika'])
+        ->name('plan-ugovaranja.unlink-dinamika');
 
     // Plan podugovaranja + odobrena ponuda / dinamika (samo ulogovani)
     Route::post('projects/{project}/plan-podugovaranja/upload', [PlanPodugovaranjaController::class, 'upload'])->name('plan.podugovaranja.upload');

@@ -519,6 +519,14 @@ class PlanUgovaranjaController extends Controller
 
         $ugovorPodizvodjacVrednost = optional($plan->poslednjiUgovorPodizvodjac)->vrednost;
 
+        $canUnlinkDinamika = auth()->user()?->hasAnyRole([
+            'admin',
+            'superadmin',
+            'Koordinator projekta',
+            'Plan i analiza',
+            'Plan i anlaiza',
+        ]) ?? false;
+
         return view('plan.ugovaranja.dinamika', compact(
             'plan',
             'project',
@@ -527,8 +535,75 @@ class PlanUgovaranjaController extends Controller
             'dinamikaBrojUOdnosiUOdobrenojPonudi',
             'dinamikaZbirSaUgovoromPodizvodjaca',
             'dinamikaBrojSaUgovoromPodizvodjaca',
-            'ugovorPodizvodjacVrednost'
+            'ugovorPodizvodjacVrednost',
+            'canUnlinkDinamika'
         ));
+    }
+
+    /**
+     * Skini stavku dinamike sa stavke plana ugovaranja (FK + pivot veze).
+     */
+    public function unlinkDinamika(PlanUgovaranja $plan, DinamikaIzvodjenja $dinamika)
+    {
+        $user = auth()->user();
+        if (!$user || !$user->hasAnyRole([
+            'admin',
+            'superadmin',
+            'Koordinator projekta',
+            'Plan i analiza',
+            'Plan i anlaiza',
+        ])) {
+            abort(403, 'Nemate dozvolu da skidate stavke dinamike sa plana.');
+        }
+
+        if ((int) $dinamika->project_id !== (int) $plan->project_id) {
+            abort(404);
+        }
+
+        $linkedViaFk = (int) ($dinamika->plan_ugovaranja_id ?? 0) === (int) $plan->id;
+        $linkedViaPivot = false;
+        if (Schema::hasTable('dinamika_plan_links')) {
+            $linkedViaPivot = DB::table('dinamika_plan_links')
+                ->where('plan_id', $plan->id)
+                ->where('dinamika_id', $dinamika->id)
+                ->exists();
+        }
+
+        if (!$linkedViaFk && !$linkedViaPivot) {
+            return redirect()
+                ->route('plan-ugovaranja.show-dinamika', $plan)
+                ->with('error', 'Stavka dinamike nije povezana sa ovim planom.');
+        }
+
+        DB::transaction(function () use ($plan, $dinamika, $linkedViaFk) {
+            if (Schema::hasTable('dinamika_plan_links')) {
+                DB::table('dinamika_plan_links')
+                    ->where('plan_id', $plan->id)
+                    ->where('dinamika_id', $dinamika->id)
+                    ->delete();
+            }
+
+            if ($linkedViaFk) {
+                $dinamika->plan_ugovaranja_id = null;
+                $dinamika->odobrena_lista_ponuda_id = null;
+                $dinamika->updated_by = auth()->id();
+                $dinamika->save();
+            }
+
+            // Osveži opseg datuma na planu prema preostalim vezama
+            $remaining = DinamikaIzvodjenja::where('project_id', $plan->project_id)
+                ->where('plan_ugovaranja_id', $plan->id)
+                ->get(['pocetak_ir', 'kraj_ir']);
+            if ($remaining->isNotEmpty()) {
+                $plan->pocetak_ir = $remaining->min('pocetak_ir');
+                $plan->kraj_ir = $remaining->max('kraj_ir');
+                $plan->save();
+            }
+        });
+
+        return redirect()
+            ->route('plan-ugovaranja.show-dinamika', $plan)
+            ->with('success', 'Stavka dinamike #' . $dinamika->id . ' je skinuta sa plana.');
     }
 
     /**

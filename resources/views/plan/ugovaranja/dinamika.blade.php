@@ -20,6 +20,13 @@
         ← Nazad na plan ugovaranja
     </a>
 
+    @if(session('success'))
+        <div class="alert alert-success py-2">{{ session('success') }}</div>
+    @endif
+    @if(session('error'))
+        <div class="alert alert-danger py-2">{{ session('error') }}</div>
+    @endif
+
     <div class="card">
         <div class="card-body p-2">
             <div class="table-responsive">
@@ -41,6 +48,9 @@
                             <th>@if($canSeeMoney) Planirana vrednost @else Vrednost @endif</th>
                             <th>Status aktivnosti</th>
                             <th>U odobrenoj ponudi</th>
+                            @if(!empty($canUnlinkDinamika))
+                                <th style="min-width: 7rem;">Akcije</th>
+                            @endif
                         </tr>
                     </thead>
                     <tbody>
@@ -105,10 +115,23 @@
                                         <span class="badge bg-light text-muted border">ne</span>
                                     @endif
                                 </td>
+                                @if(!empty($canUnlinkDinamika))
+                                    <td class="text-nowrap">
+                                        <form method="POST"
+                                              action="{{ route('plan-ugovaranja.unlink-dinamika', [$plan, $din]) }}"
+                                              onsubmit="return confirm('Skinuti stavku dinamike #{{ $din->id }} sa ovog plana? Stavka dinamike ostaje u sistemu, samo se skida veza sa planom.');">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">
+                                                Skini sa plana
+                                            </button>
+                                        </form>
+                                    </td>
+                                @endif
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="15" class="text-center text-muted small">
+                                <td colspan="{{ !empty($canUnlinkDinamika) ? 16 : 15 }}" class="text-center text-muted small">
                                     Nema stavki dinamike povezanih sa ovim planom.
                                 </td>
                             </tr>
@@ -128,6 +151,9 @@
                                     {{ number_format($dinamikaZbirUOdnosiUOdobrenojPonudi, 2, ',', '.') }} {{ $val }}
                                 </td>
                                 <td colspan="2" class="small text-muted">—</td>
+                                @if(!empty($canUnlinkDinamika))
+                                    <td></td>
+                                @endif
                             </tr>
                             <tr>
                                 <td colspan="12" class="text-end small fw-bold">
@@ -138,6 +164,9 @@
                                     {{ number_format($dinamikaZbirSaUgovoromPodizvodjaca, 2, ',', '.') }} {{ $val }}
                                 </td>
                                 <td colspan="2" class="small text-muted">—</td>
+                                @if(!empty($canUnlinkDinamika))
+                                    <td></td>
+                                @endif
                             </tr>
                             @if($ugovorPodizvodjacVrednost !== null && (float) $ugovorPodizvodjacVrednost > 0)
                                 <tr>
@@ -148,6 +177,9 @@
                                         {{ number_format((float) $ugovorPodizvodjacVrednost, 2, ',', '.') }} {{ $val }}
                                     </td>
                                     <td colspan="2" class="small text-muted">—</td>
+                                    @if(!empty($canUnlinkDinamika))
+                                        <td></td>
+                                    @endif
                                 </tr>
                             @endif
                         </tfoot>
