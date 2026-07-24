@@ -3,10 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\Kategorije\GrupaRadova;
+use App\Models\PredmerPrepareDraft;
 use App\Models\Project;
+use App\Services\Predmer\PredmerDinamikaProposalService;
 use App\Services\Predmer\PredmerDriveUploadService;
 use App\Services\Predmer\PredmerPrepareForAiService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 class PredmerAiPrepareController extends Controller
 {
@@ -21,8 +24,18 @@ class PredmerAiPrepareController extends Controller
             ? $service->discoverSheets($project)
             : ['entries' => [], 'grouped_by_sheet' => []];
         $grupeRadova = GrupaRadova::query()->orderBy('sifra')->orderBy('naziv')->get(['id', 'sifra', 'naziv']);
+        $latestDraft = PredmerPrepareDraft::query()
+            ->where('project_id', $project->id)
+            ->latest('id')
+            ->first();
 
-        return view('dinamika.predmer-prepare', compact('project', 'driveStatus', 'sheetCatalog', 'grupeRadova'));
+        return view('dinamika.predmer-prepare', compact(
+            'project',
+            'driveStatus',
+            'sheetCatalog',
+            'grupeRadova',
+            'latestDraft'
+        ));
     }
 
     public function upload(Request $request, Project $project, PredmerDriveUploadService $driveUpload)
@@ -81,11 +94,6 @@ class PredmerAiPrepareController extends Controller
     {
         abort_unless(auth()->user()?->hasAnyRole(['admin', 'superadmin']), 403);
         $project->load('tender');
-        $driveStatus = $project->tender ? $driveUpload->driveStatus($project->tender) : null;
-        $sheetCatalog = $project->tender
-            ? $service->discoverSheets($project)
-            : ['entries' => [], 'grouped_by_sheet' => []];
-        $grupeRadova = GrupaRadova::query()->orderBy('sifra')->orderBy('naziv')->get(['id', 'sifra', 'naziv']);
 
         $validated = $request->validate([
             'sheets' => 'nullable|array',
@@ -97,6 +105,10 @@ class PredmerAiPrepareController extends Controller
         $sheetGrupaMap = $this->decodeSheetGrupaMap($validated['sheet_grupa_b64'] ?? []);
 
         try {
+            if ($project->tender) {
+                $driveUpload->driveStatus($project->tender);
+            }
+
             $payload = $service->prepare(
                 $project,
                 $request->boolean('run_ai', true),
@@ -104,15 +116,118 @@ class PredmerAiPrepareController extends Controller
                 $sheetGrupaMap
             );
         } catch (\Throwable $e) {
+            Log::error('Predmer prepare failed', [
+                'project_id' => $project->id,
+                'message' => $e->getMessage(),
+                'exception' => $e::class,
+            ]);
+
             return redirect()
                 ->route('dinamika.predmer-prepare', $project)
-                ->with('error', $e->getMessage());
-        }
-        if ($request->wantsJson()) {
-            return response()->json($payload);
+                ->with('error', 'Greška pri učitavanju predmera: '.$e->getMessage());
         }
 
-        return view('dinamika.predmer-prepare', compact('project', 'payload', 'driveStatus', 'sheetCatalog', 'grupeRadova'));
+        $draft = PredmerPrepareDraft::create([
+            'project_id' => $project->id,
+            'user_id' => auth()->id(),
+            'status' => 'draft',
+            'row_count' => count($payload['rows'] ?? []),
+            'payload' => $payload,
+        ]);
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'draft_id' => $draft->id,
+                'row_count' => $draft->row_count,
+                'redirect' => route('dinamika.predmer-prepare.draft', [$project, $draft]),
+            ]);
+        }
+
+        return redirect()
+            ->route('dinamika.predmer-prepare.draft', [$project, $draft])
+            ->with('success', 'Učitano '.$draft->row_count.' redova. Pregledaj match i tip (Rad/Materijal/RiM), pa predloži dinamiku.');
+    }
+
+    public function showDraft(Project $project, PredmerPrepareDraft $draft, PredmerDinamikaProposalService $proposal)
+    {
+        abort_unless(auth()->user()?->hasAnyRole(['admin', 'superadmin']), 403);
+        abort_unless((int) $draft->project_id === (int) $project->id, 404);
+
+        $matchedRows = $proposal->matchedRows($draft);
+        $meta = $draft->payload['meta'] ?? [];
+
+        return view('dinamika.predmer-prepare-draft', compact('project', 'draft', 'matchedRows', 'meta'));
+    }
+
+    public function proposeDinamika(
+        Request $request,
+        Project $project,
+        PredmerPrepareDraft $draft,
+        PredmerDinamikaProposalService $proposal
+    ) {
+        abort_unless(auth()->user()?->hasAnyRole(['admin', 'superadmin']), 403);
+        abort_unless((int) $draft->project_id === (int) $project->id, 404);
+
+        $validated = $request->validate([
+            'selected' => 'required|array|min:1',
+            'selected.*' => 'integer',
+            'rows' => 'nullable|array',
+            'rows.*.tip_angazovanja' => 'nullable|in:rad,materijal,radimaterijal',
+            'rows.*.match_action' => 'nullable|in:create,link,skip',
+            'rows.*.match_dinamika_id' => 'nullable|integer',
+            'rows.*.jedinica_mere' => 'nullable|string|max:50',
+            'rows.*.kolicina' => 'nullable|string|max:64',
+        ]);
+
+        $overrides = [];
+        foreach (($validated['rows'] ?? []) as $idx => $ov) {
+            $kolicina = $ov['kolicina'] ?? null;
+            if (is_string($kolicina)) {
+                $kolicina = str_replace([' ', "\xc2\xa0"], '', $kolicina);
+                $kolicina = str_replace(',', '.', $kolicina);
+                $kolicina = is_numeric($kolicina) ? (float) $kolicina : null;
+            }
+            $overrides[(int) $idx] = array_filter([
+                'tip_angazovanja' => $ov['tip_angazovanja'] ?? null,
+                'match_action' => $ov['match_action'] ?? null,
+                'match_dinamika_id' => $ov['match_dinamika_id'] ?? null,
+                'jedinica_mere' => isset($ov['jedinica_mere']) ? trim((string) $ov['jedinica_mere']) : null,
+                'kolicina' => $kolicina,
+                'kolicina_final' => $kolicina,
+            ], fn ($v) => $v !== null && $v !== '');
+        }
+
+        // Persist tip/action choices back onto draft rows for audit.
+        $allRows = $draft->rows();
+        foreach ($overrides as $idx => $ov) {
+            if (! isset($allRows[$idx])) {
+                continue;
+            }
+            $allRows[$idx] = array_merge($allRows[$idx], $ov);
+        }
+        $draft->setRows($allRows);
+        $draft->save();
+
+        try {
+            $result = $proposal->propose($draft, $validated['selected'], $overrides);
+        } catch (\Throwable $e) {
+            Log::error('Predmer dinamika propose failed', [
+                'draft_id' => $draft->id,
+                'message' => $e->getMessage(),
+            ]);
+
+            return back()->with('error', $e->getMessage());
+        }
+
+        return redirect()
+            ->route('dinamika.manage', ['project' => $project->id, 'verzija' => $result['verzija_br']])
+            ->with('success', sprintf(
+                'Predlog dinamike v%d: kreirano %d, povezano %d, preskočeno %d.',
+                $result['verzija_br'],
+                $result['created'],
+                $result['linked'],
+                $result['skipped']
+            ));
     }
 
     /**

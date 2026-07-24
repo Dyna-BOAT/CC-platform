@@ -660,6 +660,12 @@ Route::middleware('auth')->group(function () {
         Route::post('/project/{project}/predmer-prepare/grupa', [PredmerAiPrepareController::class, 'storeGrupa'])
             ->middleware('role:admin|superadmin')
             ->name('dinamika.predmer-prepare.store-grupa');
+        Route::get('/project/{project}/predmer-prepare/draft/{draft}', [PredmerAiPrepareController::class, 'showDraft'])
+            ->middleware('role:admin|superadmin')
+            ->name('dinamika.predmer-prepare.draft');
+        Route::post('/project/{project}/predmer-prepare/draft/{draft}/propose', [PredmerAiPrepareController::class, 'proposeDinamika'])
+            ->middleware('role:admin|superadmin')
+            ->name('dinamika.predmer-prepare.propose');
         Route::post('/project/{project}/predmer-prepare', [PredmerAiPrepareController::class, 'run'])
             ->middleware('role:admin|superadmin')
             ->name('dinamika.predmer-prepare.run');

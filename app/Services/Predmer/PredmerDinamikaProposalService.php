@@ -1,0 +1,187 @@
+<?php
+
+namespace App\Services\Predmer;
+
+use App\Models\DinamikaIzvodjenja;
+use App\Models\PredmerPrepareDraft;
+use App\Models\Project;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+class PredmerDinamikaProposalService
+{
+    public function __construct(
+        private readonly PredmerDinamikaMatcher $matcher,
+    ) {}
+
+    /**
+     * Build match-enriched stavka rows from draft payload.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function matchedRows(PredmerPrepareDraft $draft): array
+    {
+        return $this->matcher->enrich($draft->project, $draft->rows());
+    }
+
+    /**
+     * Create a new draft dinamika verzija from selected draft rows.
+     *
+     * @param  list<int>  $selectedIdx  _idx values from matched rows
+     * @return array{verzija_br:int, created:int, linked:int, skipped:int}
+     */
+    public function propose(PredmerPrepareDraft $draft, array $selectedIdx, array $rowOverrides = []): array
+    {
+        $project = $draft->project;
+        $matched = $this->matchedRows($draft);
+        $byIdx = [];
+        foreach ($matched as $row) {
+            $byIdx[(int) ($row['_idx'] ?? -1)] = $row;
+        }
+
+        $selected = [];
+        foreach ($selectedIdx as $idx) {
+            $idx = (int) $idx;
+            if (! isset($byIdx[$idx])) {
+                continue;
+            }
+            $row = $byIdx[$idx];
+            if (isset($rowOverrides[$idx]) && is_array($rowOverrides[$idx])) {
+                $row = array_merge($row, $rowOverrides[$idx]);
+            }
+            $selected[] = $row;
+        }
+
+        if ($selected === []) {
+            throw new \RuntimeException('Nije izabrana nijedna stavka za predlog dinamike.');
+        }
+
+        $latest = (int) (DinamikaIzvodjenja::where('project_id', $project->id)->max('verzija_br') ?? 0);
+        $newVerzija = $latest + 1;
+        $userId = Auth::id();
+        $now = now();
+        $hasTip = Schema::hasColumn('dinamika_izvodjenjas', 'tip_angazovanja');
+        $hasWbs = Schema::hasColumn('dinamika_izvodjenjas', 'wbs_kod');
+
+        $created = 0;
+        $linked = 0;
+        $skipped = 0;
+        $insertRows = [];
+
+        foreach ($selected as $row) {
+            $action = (string) ($row['match_action'] ?? 'create');
+            if ($action === 'skip') {
+                $skipped++;
+                continue;
+            }
+
+            if ($action === 'link' && ! empty($row['match_dinamika_id'])) {
+                $linked++;
+                $update = [];
+                if ($hasTip && ! empty($row['tip_angazovanja'])) {
+                    $update['tip_angazovanja'] = $row['tip_angazovanja'];
+                }
+                $jm = trim((string) ($row['jedinica_mere'] ?? ''));
+                if ($jm !== '') {
+                    $update['jedinica_mere'] = $jm;
+                }
+                $kol = $row['kolicina_final'] ?? $row['kolicina'] ?? null;
+                if ($kol !== null && $kol !== '') {
+                    $update['kolicina'] = is_numeric($kol) ? (float) $kol : null;
+                }
+                if ($update !== []) {
+                    DinamikaIzvodjenja::where('id', (int) $row['match_dinamika_id'])->update($update);
+                }
+                continue;
+            }
+
+            $opis = trim((string) ($row['opis_aktivnosti'] ?? ''));
+            if ($opis === '') {
+                $skipped++;
+                continue;
+            }
+
+            $sifra = trim((string) ($row['sifra'] ?? $row['redni_broj_pozicije'] ?? ''));
+            if ($sifra === '') {
+                $sifra = 'P'.((int) ($row['_idx'] ?? 0) + 1);
+            }
+
+            $jm = trim((string) ($row['jedinica_mere'] ?? ''));
+            $kolRaw = $row['kolicina_final'] ?? $row['kolicina'] ?? null;
+            $kolicina = null;
+            if ($kolRaw !== null && $kolRaw !== '') {
+                if (is_numeric($kolRaw)) {
+                    $kolicina = (float) $kolRaw;
+                } elseif (is_string($kolRaw)) {
+                    $tmp = str_replace([' ', "\xc2\xa0"], '', $kolRaw);
+                    $tmp = str_replace(',', '.', $tmp);
+                    $kolicina = is_numeric($tmp) ? (float) $tmp : null;
+                }
+            }
+
+            $base = [
+                'project_id' => $project->id,
+                'tender_id' => $project->tender_id,
+                'user_id' => $userId,
+                'updated_by' => $userId,
+                'sifra' => $sifra,
+                'sifra_ugovaranja' => $sifra,
+                'pozicija_predmera' => $row['pozicija_predmera'] ?? $row['redni_broj_pozicije'] ?? null,
+                'grupa_radova_id' => $row['grupa_radova_id'] ?? null,
+                'opis_radova' => $opis,
+                'jedinica_mere' => $jm !== '' ? $jm : null,
+                'kolicina' => $kolicina,
+                'planirana_vrednost_radova' => is_numeric($row['cena'] ?? null) ? (float) $row['cena'] : null,
+                'vrednost_radova_izlazna_ponuda' => is_numeric($row['vrednost_izlazna_ponuda'] ?? null)
+                    ? (float) $row['vrednost_izlazna_ponuda']
+                    : null,
+                'pocetak_ir' => $row['pocetak_ir'] ?? $row['planirani_pocetak'] ?? null,
+                'kraj_ir' => $row['kraj_ir'] ?? $row['planirani_kraj'] ?? null,
+                'status_aktivnosti' => 'planirano',
+                'verzija_br' => $newVerzija,
+                'status_verzije' => 'draft',
+                'tip_verzije' => 'manual',
+                'copied_from_id' => null,
+                'is_changed' => false,
+                'napomene' => 'Predmer draft #'.$draft->id
+                    .' / sheet '.($row['source_sheet'] ?? '')
+                    .($jm !== '' ? ' / JM '.$jm : '')
+                    .($kolicina !== null ? ' / kol '.$kolicina : ''),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+            if ($hasTip) {
+                $base['tip_angazovanja'] = $row['tip_angazovanja'] ?? 'radimaterijal';
+            }
+            if ($hasWbs) {
+                $base['wbs_kod'] = null;
+            }
+
+            $insertRows[] = $base;
+            $created++;
+        }
+
+        DB::transaction(function () use ($insertRows, $draft, $newVerzija, $created) {
+            foreach (array_chunk($insertRows, 200) as $chunk) {
+                DinamikaIzvodjenja::insert($chunk);
+            }
+            $draft->status = 'proposed';
+            $draft->dinamika_verzija_br = $newVerzija;
+            $meta = $draft->payload['meta'] ?? [];
+            $meta['proposed_at'] = now()->toIso8601String();
+            $meta['proposed_created'] = $created;
+            $payload = $draft->payload;
+            $payload['meta'] = $meta;
+            $draft->payload = $payload;
+            $draft->save();
+        });
+
+        return [
+            'verzija_br' => $newVerzija,
+            'created' => $created,
+            'linked' => $linked,
+            'skipped' => $skipped,
+        ];
+    }
+}

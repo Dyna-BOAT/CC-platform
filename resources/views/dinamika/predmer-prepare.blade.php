@@ -14,6 +14,21 @@
         <div class="alert alert-danger">{{ session('error') }}</div>
     @endif
 
+    @if(!empty($latestDraft))
+        <div class="alert alert-primary d-flex flex-wrap justify-content-between align-items-center gap-2 py-2">
+            <div class="small mb-0">
+                Poslednji predmer draft <strong>#{{ $latestDraft->id }}</strong>
+                ({{ $latestDraft->row_count }} redova, {{ $latestDraft->status }})
+                @if($latestDraft->dinamika_verzija_br)
+                    → dinamika v{{ $latestDraft->dinamika_verzija_br }}
+                @endif
+            </div>
+            <a href="{{ route('dinamika.predmer-prepare.draft', [$project, $latestDraft]) }}" class="btn btn-sm btn-primary">
+                Otvori draft / predlog dinamike
+            </a>
+        </div>
+    @endif
+
     @if(!$project->tender)
         <div class="alert alert-warning">Projekat nema povezan tender — povežite tender pre uploada predmera.</div>
     @else
@@ -209,7 +224,23 @@
     </div>
 
     @if(!empty($payload))
-        @php $meta = $payload['meta'] ?? []; $rows = $payload['rows'] ?? []; @endphp
+        @php
+            $meta = $payload['meta'] ?? [];
+            $rows = $payload['rows'] ?? [];
+            $rowTotal = count($rows);
+            $rowLimit = 300;
+            $rowsShown = array_slice($rows, 0, $rowLimit);
+        @endphp
+        <div class="alert alert-success py-2">
+            Učitano <strong>{{ $rowTotal }}</strong> pozicija/redova predmera
+            @if(!empty($meta['loaded_sheets']))
+                iz <strong>{{ count($meta['loaded_sheets']) }}</strong> sheet-ova
+                (@foreach($meta['loaded_sheets'] as $sheetName => $rowCount)<span class="me-1">{{ $sheetName }}: {{ $rowCount }}</span>@endforeach).
+            @endif
+            @if($rowTotal > $rowLimit)
+                <span class="d-block small mt-1">U tabeli ispod prikazano je prvih {{ $rowLimit }} (radi performansi).</span>
+            @endif
+        </div>
         <div class="card mb-3"><div class="card-body small">
             <div>Primarni izvor: <code>{{ $meta['folder_path'] ?? '' }}</code>
                 @if(!empty($meta['source_label']))
@@ -223,18 +254,11 @@
                     @endforeach
                 </div>
             @endif
-            @if(!empty($meta['loaded_sheets']))
-                <div class="mt-1">Učitani sheet-ovi:
-                    @foreach($meta['loaded_sheets'] as $sheetName => $rowCount)
-                        <span class="badge bg-info text-dark me-1">{{ $sheetName }} ({{ $rowCount }})</span>
-                    @endforeach
-                </div>
-            @endif
             <div>Verzija ponude: {{ $meta['verzija_br'] ?? '' }}
                 @if(!empty($meta['prihvacena_ponuda_verzija']))
                     | Prihvaćena: Ponuda_{{ $meta['prihvacena_ponuda_verzija'] }}
                 @endif
-                | Redova: {{ count($rows) }}
+                | Redova: <strong>{{ $rowTotal }}</strong>
             </div>
             @if(!empty($meta['kolicina_stats']))
             <div class="mt-1">
@@ -243,6 +267,9 @@
                 @endforeach
             </div>
             @endif
+            <div class="mt-2">
+                <a href="{{ route('dinamika.predmer-prepare', $project) }}" class="btn btn-sm btn-outline-primary">← Nazad na izbor sheet-ova</a>
+            </div>
         </div></div>
         <div class="table-responsive">
             <table class="table table-sm table-striped">
@@ -254,7 +281,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                @foreach($rows as $row)
+                @foreach($rowsShown as $row)
                     <tr @class(['table-warning' => ($row['kolicina_status'] ?? '') === 'needs_ai'])>
                         <td>{{ $row['sort_index'] ?? '' }}</td>
                         <td>
