@@ -78,9 +78,14 @@ class PredmerPrepareForAiService
 
     /**
      * @param  list<string>|null  $selectedSheetKeys  npr. ["path/to/file.xlsx::KLIMATIZACIJA"]
+     * @param  array<string, int>  $sheetGrupaMap  sheet key => grupa_radova_id (eksplicitni izbor sa forme)
      */
-    public function prepare(Project $project, bool $runAi = true, ?array $selectedSheetKeys = null): array
-    {
+    public function prepare(
+        Project $project,
+        bool $runAi = true,
+        ?array $selectedSheetKeys = null,
+        array $sheetGrupaMap = []
+    ): array {
         $tender = $project->tender;
         if (! $tender) {
             throw new \RuntimeException('Projekat nema tender.');
@@ -92,6 +97,11 @@ class PredmerPrepareForAiService
             $paths = implode(', ', array_map(fn ($s) => $s['path'], $sources['scan_paths']));
             throw new \RuntimeException('Nema Excel/ZIP predmera u: '.$paths);
         }
+
+        $grupeById = GrupaRadova::query()
+            ->orderBy('naziv')
+            ->get(['id', 'sifra', 'naziv'])
+            ->keyBy('id');
 
         $rawRows = [];
         $temps = [];
@@ -113,13 +123,31 @@ class PredmerPrepareForAiService
                     foreach ($this->zipExtractor->extractExcelFiles($z) as $inner) {
                         $temps[] = $inner;
                         $innerLabel = $fileLabel.'::'.basename($inner);
-                        $this->readInto($inner, $innerLabel, $rawRows, $sheetFilter, $loadedSheets);
+                        $this->readInto(
+                            $inner,
+                            $innerLabel,
+                            $rawRows,
+                            $sheetFilter,
+                            $loadedSheets,
+                            $file['path'],
+                            $sheetGrupaMap,
+                            $grupeById
+                        );
                     }
                     continue;
                 }
                 $local = $this->storage->downloadToTempFile($file['path']);
                 $temps[] = $local;
-                $this->readInto($local, $fileLabel, $rawRows, $sheetFilter, $loadedSheets);
+                $this->readInto(
+                    $local,
+                    $fileLabel,
+                    $rawRows,
+                    $sheetFilter,
+                    $loadedSheets,
+                    $file['path'],
+                    $sheetGrupaMap,
+                    $grupeById
+                );
             }
         } finally {
             foreach ($temps as $t) {
@@ -129,11 +157,15 @@ class PredmerPrepareForAiService
 
         $normalized = [];
         foreach ($rawRows as $item) {
+            $grupaNaziv = $item['grupa_radova_naziv']
+                ?? $item['sheet'];
             $row = $this->normalizer->normalize($item['cells'], [
                 'source_file' => $item['source_file'],
                 'source_sheet' => $item['sheet'],
                 'source_row' => $item['row_number'],
-                'grupa_radova' => $item['sheet'],
+                'grupa_radova' => $grupaNaziv,
+                'grupa_radova_id' => $item['grupa_radova_id'] ?? null,
+                'grupa_radova_sifra' => $item['grupa_radova_sifra'] ?? null,
             ]);
             if ($row) {
                 $normalized[] = $row;
@@ -162,6 +194,7 @@ class PredmerPrepareForAiService
                 ], $sources['scan_paths']),
                 'prihvacena_ponuda_verzija' => $sources['prihvacena_ponuda']?->verzija_br,
                 'selected_sheets' => $selectedSheetKeys ?? [],
+                'sheet_grupa_map' => $sheetGrupaMap,
                 'loaded_sheets' => $loadedSheets,
                 'row_count_sorted' => count($rows),
                 'kolicina_stats' => $stats,
@@ -232,17 +265,38 @@ class PredmerPrepareForAiService
 
     /**
      * @param  list<string>|null  $sheetFilter
-     * @param  list<string>  $loadedSheets
+     * @param  array<string, int>  $loadedSheets
+     * @param  array<string, int>  $sheetGrupaMap
+     * @param  Collection<int|string, GrupaRadova>  $grupeById
      */
-    private function readInto(string $local, string $label, array &$rawRows, ?array $sheetFilter, array &$loadedSheets): void
-    {
+    private function readInto(
+        string $local,
+        string $label,
+        array &$rawRows,
+        ?array $sheetFilter,
+        array &$loadedSheets,
+        string $filePath,
+        array $sheetGrupaMap,
+        Collection $grupeById
+    ): void {
         foreach ($this->excelReader->readFile($local, $sheetFilter) as $item) {
             $loadedSheets[$item['sheet']] = ($loadedSheets[$item['sheet']] ?? 0) + 1;
+            $sheetKey = $filePath.'::'.$item['sheet'];
+            $grupaId = isset($sheetGrupaMap[$sheetKey]) ? (int) $sheetGrupaMap[$sheetKey] : 0;
+            $grupa = $grupaId > 0 ? ($grupeById->get($grupaId) ?? null) : null;
+
+            if (! $grupa) {
+                $grupa = $this->matchGrupaRadova($item['sheet'], $grupeById);
+            }
+
             $rawRows[] = [
                 'source_file' => $label,
                 'sheet' => $item['sheet'],
                 'row_number' => $item['row_number'],
                 'cells' => $item['cells'],
+                'grupa_radova_id' => $grupa?->id,
+                'grupa_radova_naziv' => $grupa?->naziv,
+                'grupa_radova_sifra' => $grupa?->sifra,
             ];
         }
     }

@@ -91,15 +91,20 @@
         @php
             $sheetEntries = $sheetCatalog['entries'] ?? [];
             $groupedSheets = $sheetCatalog['grouped_by_sheet'] ?? [];
+            $oldSheetGrupa = (array) old('sheet_grupa_b64', []);
         @endphp
         <div class="card mb-4 border-primary">
-            <div class="card-header bg-primary bg-opacity-10">
+            <div class="card-header bg-primary bg-opacity-10 d-flex flex-wrap justify-content-between align-items-center gap-2">
                 <strong>Izbor grupa radova (Excel sheet-ovi)</strong>
+                <button type="button" class="btn btn-sm btn-outline-success" data-bs-toggle="modal" data-bs-target="#predmerNovaGrupaModal">
+                    <i class="bi bi-plus-lg"></i> Nova grupa radova
+                </button>
             </div>
             <div class="card-body">
                 <p class="small text-muted mb-3">
-                    U predmeru je svaka grupa radova najčešće na posebnom sheet-u. Označite koje grupe želite da učitate.
-                    Ako ništa ne označite, učitavaju se svi sheet-ovi.
+                    Označite sheet-ove koje učitavate. Za svaki sheet <strong>izaberite grupu radova</strong> iz kataloga
+                    (predlog je automatski ako se ime sheet-a poklapa). Ako ništa ne označite, učitavaju se svi sheet-ovi
+                    sa mapiranjem koje ste podesili.
                 </p>
                 @if($sheetEntries === [])
                     <p class="small text-warning mb-0">Nema pronađenih sheet-ova u fajlovima na Drive-u. Proverite putanju ili osvežite stranicu posle uploada.</p>
@@ -109,28 +114,49 @@
                         <button type="button" class="btn btn-sm btn-outline-secondary" id="predmer-sheets-none">Poništi sve</button>
                         <button type="button" class="btn btn-sm btn-outline-secondary" id="predmer-sheets-default">Samo grupe (bez Sheet1/rekapitulacije)</button>
                     </div>
-                    <div class="row g-2" style="max-height: 320px; overflow-y: auto;">
+                    <div class="row g-2" style="max-height: 420px; overflow-y: auto;">
                         @foreach($groupedSheets as $sheetName => $items)
-                            <div class="col-md-6">
-                                <div class="border rounded p-2 h-100 bg-light">
-                                    <div class="fw-semibold small mb-1">{{ $sheetName }}</div>
+                            <div class="col-12">
+                                <div class="border rounded p-2 bg-light">
+                                    <div class="fw-semibold small mb-2">{{ $sheetName }}</div>
                                     @foreach($items as $entry)
-                                        <label class="d-block small mb-1">
-                                            <input type="checkbox"
-                                                   class="predmer-sheet-checkbox"
-                                                   name="sheets[]"
-                                                   value="{{ $entry['key'] }}"
-                                                   data-default="{{ $entry['default_selected'] ? '1' : '0' }}"
-                                                   form="predmer-run-form"
-                                                   @checked($entry['default_selected'])>
-                                            @if(!empty($entry['source_label']))
-                                                <span class="text-muted">[{{ $entry['source_label'] }}]</span>
-                                            @endif
-                                            {{ $entry['file_name'] }}
-                                            @if(!empty($entry['grupa_radova_naziv']))
-                                                <span class="badge bg-success-subtle text-success border">GR: {{ $entry['grupa_radova_naziv'] }}</span>
-                                            @endif
-                                        </label>
+                                        @php
+                                            $keyB64 = rtrim(strtr(base64_encode($entry['key']), '+/', '-_'), '=');
+                                            $oldGrupa = $oldSheetGrupa[$keyB64] ?? ($entry['grupa_radova_id'] ?? '');
+                                        @endphp
+                                        <div class="d-flex flex-wrap align-items-start gap-2 mb-2 pb-2 border-bottom border-opacity-25">
+                                            <label class="small mb-0" style="min-width: 220px; max-width: 42%;">
+                                                <input type="checkbox"
+                                                       class="form-check-input predmer-sheet-checkbox me-1"
+                                                       name="sheets[]"
+                                                       value="{{ $entry['key'] }}"
+                                                       data-default="{{ $entry['default_selected'] ? '1' : '0' }}"
+                                                       form="predmer-run-form"
+                                                       @checked($entry['default_selected'])>
+                                                @if(!empty($entry['source_label']))
+                                                    <span class="text-muted">[{{ $entry['source_label'] }}]</span>
+                                                @endif
+                                                <span class="text-break">{{ $entry['file_name'] }}</span>
+                                            </label>
+                                            <div class="flex-grow-1" style="min-width: 220px;">
+                                                <label class="form-label small text-muted mb-0">Grupa radova</label>
+                                                <select name="sheet_grupa_b64[{{ $keyB64 }}]"
+                                                        class="form-select form-select-sm"
+                                                        form="predmer-run-form">
+                                                    <option value="">— automatski / bez mape —</option>
+                                                    @foreach(($grupeRadova ?? []) as $g)
+                                                        <option value="{{ $g->id }}" @selected((string) $oldGrupa === (string) $g->id)>
+                                                            {{ $g->sifra }} — {{ $g->naziv }}
+                                                        </option>
+                                                    @endforeach
+                                                </select>
+                                                @if(!empty($entry['grupa_radova_naziv']) && (string) $oldGrupa === (string) ($entry['grupa_radova_id'] ?? ''))
+                                                    <div class="small text-success mt-1">Predlog: {{ $entry['grupa_radova_naziv'] }}</div>
+                                                @elseif(empty($entry['grupa_radova_id']))
+                                                    <div class="small text-warning mt-1">Nema automatskog poklapanja — izaberite grupu.</div>
+                                                @endif
+                                            </div>
+                                        </div>
                                     @endforeach
                                 </div>
                             </div>
@@ -151,6 +177,36 @@
             <a href="{{ route('tender-ponuda', $project->tender) }}" class="btn btn-outline-dark">Ponuda za tender</a>
         @endif
     </form>
+
+    <div class="modal fade" id="predmerNovaGrupaModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <form method="POST" action="{{ route('dinamika.predmer-prepare.store-grupa', $project) }}" class="modal-content">
+                @csrf
+                <div class="modal-header">
+                    <h5 class="modal-title">Nova grupa radova</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Šifra <span class="text-danger">*</span></label>
+                        <input type="text" name="sifra" class="form-control" value="{{ old('sifra') }}" required maxlength="64" placeholder="npr. 2.2.1.2">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Naziv <span class="text-danger">*</span></label>
+                        <input type="text" name="naziv" class="form-control" value="{{ old('naziv') }}" required maxlength="255" placeholder="npr. Zemljani radovi">
+                    </div>
+                    <div class="mb-0">
+                        <label class="form-label">Opis</label>
+                        <textarea name="opis" class="form-control" rows="2" maxlength="1000">{{ old('opis') }}</textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Otkaži</button>
+                    <button type="submit" class="btn btn-success">Sačuvaj grupu</button>
+                </div>
+            </form>
+        </div>
+    </div>
 
     @if(!empty($payload))
         @php $meta = $payload['meta'] ?? []; $rows = $payload['rows'] ?? []; @endphp
@@ -192,7 +248,7 @@
             <table class="table table-sm table-striped">
                 <thead>
                     <tr>
-                        <th>#</th><th>Grupa</th><th>R.br. poz.</th><th>Šifra</th><th>Opis</th><th>JM</th>
+                        <th>#</th><th>Grupa</th><th>GR ID</th><th>Sheet</th><th>R.br. poz.</th><th>Šifra</th><th>Opis</th><th>JM</th>
                         <th>Kol.pred</th><th>Kol.final</th><th>Status</th>
                         <th>Početak</th><th>Kraj</th><th>pocetak_ir</th><th>kraj_ir</th>
                     </tr>
@@ -201,7 +257,14 @@
                 @foreach($rows as $row)
                     <tr @class(['table-warning' => ($row['kolicina_status'] ?? '') === 'needs_ai'])>
                         <td>{{ $row['sort_index'] ?? '' }}</td>
-                        <td>{{ \Illuminate\Support\Str::limit($row['grupa_radova'] ?? $row['source_sheet'] ?? '', 24) }}</td>
+                        <td>
+                            {{ \Illuminate\Support\Str::limit($row['grupa_radova'] ?? '', 40) }}
+                            @if(!empty($row['grupa_radova_sifra']))
+                                <div class="small text-muted">{{ $row['grupa_radova_sifra'] }}</div>
+                            @endif
+                        </td>
+                        <td class="small text-muted">{{ $row['grupa_radova_id'] ?? '—' }}</td>
+                        <td class="small text-muted">{{ \Illuminate\Support\Str::limit($row['source_sheet'] ?? '', 28) }}</td>
                         <td>{{ $row['redni_broj_pozicije'] ?? $row['pozicija_predmera'] ?? '' }}</td>
                         <td>{{ $row['sifra'] ?? '' }}</td>
                         <td>{{ \Illuminate\Support\Str::limit($row['opis_aktivnosti'] ?? '', 60) }}</td>
