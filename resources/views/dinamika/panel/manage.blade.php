@@ -60,7 +60,7 @@
     </div>
     @endif
 
-    @if(empty($hasWbsKodColumn))
+    @if(empty($hasWbsKodColumn) && !empty($canSeeWbs))
     <div class="alert alert-warning">
         <i class="bi bi-exclamation-triangle"></i>
         Kolona <strong>WBS kod</strong> još nije u bazi. Pokrenite migraciju:
@@ -311,7 +311,7 @@
                                 <input type="checkbox" class="form-check-input m-0" id="js-mail-pick-din-all" aria-label="Označi sve stavke za mail">
                             </th>
                             <th>Kategorije</th>
-                            @if(!empty($hasWbsKodColumn))
+                            @if(!empty($hasWbsKodColumn) && !empty($canSeeWbs))
                             <th style="min-width: 9.5rem;">
                                 <div class="d-flex align-items-center justify-content-between gap-2">
                                     <span class="text-nowrap">WBS kod</span>
@@ -335,7 +335,8 @@
                             <th>Ugovoreni izvođač</th>
                             <th>Opis radova</th>
                             <th>Napomena</th>
-                            <th>Lokacija na objektu</th>
+                            <th>Jedinica mere</th>
+                            <th>Količina</th>
                             <th>Početak IR</th>
                             <th>Kraj IR</th>
                             <th>Realni početak</th>
@@ -344,7 +345,9 @@
                             <th style="min-width: 11rem;">Izmene</th>
                             {{-- <th>Plan lokacije</th> --}}
                             <!-- <th>Vrednost</th> -->
+                            @if(!empty($canSeeActions))
                             <th style="min-width: 11rem;">Akcije</th>
+                            @endif
                         </tr>
                     </thead>
                     <tbody>
@@ -365,7 +368,7 @@
                                 @endphp
                                 {!! $kategorije ? e($kategorije) : '<span class="text-muted">-</span>' !!}
                             </td>
-                            @if(!empty($hasWbsKodColumn))
+                            @if(!empty($hasWbsKodColumn) && !empty($canSeeWbs))
                             <td class="small text-nowrap">
                                 {{ $stavka->wbs_kod ?: '—' }}
                             </td>
@@ -398,9 +401,13 @@
                                 <div class="mb-1">@include('dinamika.panel.partials.dopunska-ponuda-badge', ['stavka' => $stavka, 'compact' => true])</div>
                                 {{ Str::limit($stavka->napomene, 40) ?: '-' }}
                             </td>
-                            <td>
-                                <div class="mb-1">@include('dinamika.panel.partials.dopunska-ponuda-badge', ['stavka' => $stavka, 'compact' => true])</div>
-                                {{ Str::limit($stavka->lokacija_na_objektu_opis, 40) ?: '-' }}
+                            <td class="small text-nowrap">{{ $stavka->jedinica_mere ?: '—' }}</td>
+                            <td class="small text-end text-nowrap">
+                                @if($stavka->kolicina !== null && $stavka->kolicina !== '')
+                                    {{ rtrim(rtrim(number_format((float) $stavka->kolicina, 3, ',', '.'), '0'), ',') }}
+                                @else
+                                    —
+                                @endif
                             </td>
                             <td>{{ $stavka->pocetak_ir ? \Carbon\Carbon::parse($stavka->pocetak_ir)->format('d.m.Y') : '-' }}</td>
                             <td>{{ $stavka->kraj_ir ? \Carbon\Carbon::parse($stavka->kraj_ir)->format('d.m.Y') : '-' }}</td>
@@ -494,7 +501,7 @@
                                     <i class="bi bi-clock-history"></i> Istorija izmena
                                 </button>
                             </td>
-                            {{-- Lokacija na objektu (privremeno isključeno) --}}
+                            {{-- Lokacija na objektu (sakriveno) --}}
                             <!-- <td class="text-end">
                                         @if($stavka->planirana_vrednost_radova)
                                             {{ number_format($stavka->planirana_vrednost_radova, 2, ',', '.') }}
@@ -502,6 +509,7 @@
                                             -
                                         @endif
                                     </td> -->
+                            @if(!empty($canSeeActions))
                             <td class="text-center">
                                 <div class="mb-1">@include('dinamika.panel.partials.dopunska-ponuda-badge', ['stavka' => $stavka])</div>
                                 <div class="d-flex flex-column gap-1 align-items-stretch">
@@ -565,6 +573,7 @@
                                 @endif
                                 </div>
                             </td>
+                            @endif
                         </tr>
                         @endforeach
                     </tbody>
@@ -612,7 +621,7 @@
                                     </div>
                                     --}}
 
-                                    @if(!empty($hasWbsKodColumn))
+                                    @if(!empty($hasWbsKodColumn) && !empty($canSeeWbs))
                                     <div class="col-12 col-md-6">
                                         <label for="{{ $stavka_id }}wbs_kod" class="form-label small mb-1">WBS kod</label>
                                         <input type="text"
@@ -741,6 +750,26 @@
                                             id="{{ $stavka_id }}napomene"
                                             name="napomene"
                                             rows="2"></textarea>
+                                    </div>
+
+                                    <div class="col-12 col-md-6">
+                                        <label for="{{ $stavka_id }}jedinica_mere" class="form-label small mb-1">Jedinica mere</label>
+                                        <input type="text"
+                                            class="form-control form-control-sm"
+                                            id="{{ $stavka_id }}jedinica_mere"
+                                            name="jedinica_mere"
+                                            value="{{ $stavka->jedinica_mere ?? '' }}"
+                                            placeholder="npr. m2, m3, kom">
+                                    </div>
+
+                                    <div class="col-12 col-md-6">
+                                        <label for="{{ $stavka_id }}kolicina" class="form-label small mb-1">Količina</label>
+                                        <input type="text"
+                                            class="form-control form-control-sm"
+                                            id="{{ $stavka_id }}kolicina"
+                                            name="kolicina"
+                                            value="{{ $stavka->kolicina !== null && $stavka->kolicina !== '' ? rtrim(rtrim(number_format((float) $stavka->kolicina, 3, ',', '.'), '0'), ',') : '' }}"
+                                            placeholder="npr. 12,5">
                                     </div>
 
                                     <div class="col-12 col-md-6">
@@ -917,6 +946,7 @@
                     @include('dinamika.panel.form', [
                         'stavka_id' => 'new_',
                         'hasWbsKodColumn' => $hasWbsKodColumn ?? false,
+                        'canSeeWbs' => $canSeeWbs ?? false,
                     ])
                 </div>
                 <div class="modal-footer">

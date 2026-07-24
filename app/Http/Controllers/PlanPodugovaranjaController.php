@@ -2495,12 +2495,15 @@ class PlanPodugovaranjaController extends Controller
             'kolicina' => ['nullable', 'string', 'max:50', 'regex:/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,3})?$/'],
             'krajnji_datum_podugovaranja' => 'nullable|date',
             'dopunska_ponuda' => 'nullable|boolean',
+            'remove_unchecked' => 'nullable|boolean',
         ], [
             'kolicina.regex' => 'Količina mora biti u formatu 1.234,56 (tačka za hiljade, zarez za decimale).',
         ]);
 
         $dinamikaIds = array_values(array_unique(array_map('intval', (array) $request->input('dinamika_ids', []))));
         $planId = $request->input('plan_id');
+        // Podrazumevano samo dodajemo; skidanje odčekiranih samo uz eksplicitnu potvrdu.
+        $removeUnchecked = $request->boolean('remove_unchecked', false);
 
         // Nova stavka plana zahteva bar jednu dinamiku; postojeća može da se isprazni (naknadna izmena).
         if (empty($dinamikaIds) && empty($planId)) {
@@ -2519,10 +2522,12 @@ class PlanPodugovaranjaController extends Controller
         }
 
         $plan = null;
+        $existingPlanId = null;
         if (!empty($planId)) {
             $plan = PlanUgovaranja::where('project_id', $projectId)
                 ->where('id', (int) $planId)
                 ->firstOrFail();
+            $existingPlanId = (int) $plan->id;
         }
 
         $tipAngazovanja = $request->input('tip_angazovanja');
@@ -2531,7 +2536,7 @@ class PlanPodugovaranjaController extends Controller
         $kolicina = $tipAngazovanja === 'materijal' ? trim((string) $request->input('kolicina', '')) : null;
         $krajnjiDatumPod = $request->input('krajnji_datum_podugovaranja');
         $dopunskaPonuda = (bool) $request->boolean('dopunska_ponuda', false);
-        DB::transaction(function () use (&$plan, $projectId, $dinamike, $tipAngazovanja, $predmerRb, $jedinicaMere, $kolicina, $krajnjiDatumPod, $dopunskaPonuda) {
+        DB::transaction(function () use (&$plan, $projectId, $dinamike, $tipAngazovanja, $predmerRb, $jedinicaMere, $kolicina, $krajnjiDatumPod, $dopunskaPonuda, $removeUnchecked, $existingPlanId) {
             // Ako nije izabrana stavka plana, kreiraj novu i dodeli stavke dinamike na nju
             if (!$plan) {
                 $first = $dinamike->first();
@@ -2599,7 +2604,11 @@ class PlanPodugovaranjaController extends Controller
             }
 
             $toAdd = array_values(array_diff($desiredIds, $currentlyAssignedIds));
-            $toRemove = array_values(array_diff($currentlyAssignedIds, $desiredIds));
+            // Postojeći plan: skidaj odčekirane samo uz eksplicitni remove_unchecked.
+            // Nova stavka plana: nema prethodnih veza za skidanje.
+            $toRemove = ($existingPlanId && $removeUnchecked)
+                ? array_values(array_diff($currentlyAssignedIds, $desiredIds))
+                : [];
 
             // NEW: keep a separate link record per tip_angazovanja so dinamika can be on both plans
             if (!empty($toAdd)) {

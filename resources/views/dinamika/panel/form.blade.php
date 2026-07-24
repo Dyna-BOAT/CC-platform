@@ -2,6 +2,7 @@
     // Jedinstveni prefix za ID-jeve input polja (kod dodavanja koristimo "new_", kod editovanja se prosleđuje $stavka_id)
     $stavka_id = $stavka_id ?? 'new_';
     $hasWbsKodColumn = $hasWbsKodColumn ?? false;
+    $canSeeWbs = $canSeeWbs ?? false;
 @endphp
 
 <div class="row g-3">
@@ -15,7 +16,7 @@
     </div>
     --}}
 
-    @if($hasWbsKodColumn)
+    @if($hasWbsKodColumn && $canSeeWbs)
     <div class="col-md-6">
         <label for="{{ $stavka_id }}wbs_kod" class="form-label">WBS kod</label>
         <input type="text"
@@ -151,6 +152,27 @@
                name="realni_kraj">
     </div>
 
+    <div class="col-md-6">
+        <label for="{{ $stavka_id }}jedinica_mere" class="form-label">Jedinica mere</label>
+        <input type="text"
+               class="form-control"
+               id="{{ $stavka_id }}jedinica_mere"
+               name="jedinica_mere"
+               placeholder="npr. m2, m3, kom"
+               value="{{ isset($stavka) ? ($stavka->jedinica_mere ?? '') : '' }}">
+    </div>
+
+    <div class="col-md-6">
+        <label for="{{ $stavka_id }}kolicina" class="form-label">Količina</label>
+        <input type="text"
+               inputmode="decimal"
+               class="form-control"
+               id="{{ $stavka_id }}kolicina"
+               name="kolicina"
+               placeholder="npr. 12,5"
+               value="{{ isset($stavka) && $stavka->kolicina !== null && $stavka->kolicina !== '' ? rtrim(rtrim(number_format((float) $stavka->kolicina, 3, ',', '.'), '0'), ',') : '' }}">
+    </div>
+
     <div class="col-md-12">
         <label for="{{ $stavka_id }}planirana_vrednost_radova" class="form-label">Planirana vrednost radova</label>
         <input type="text"
@@ -177,53 +199,5 @@
         </div>
     </div>
 
-    <div class="col-12">
-        <label for="{{ $stavka_id }}lokacija_na_objektu_opis" class="form-label">Lokacija na objektu - opis</label>
-        <textarea class="form-control"
-                  id="{{ $stavka_id }}lokacija_na_objektu_opis"
-                  name="lokacija_na_objektu_opis"
-                  rows="2"></textarea>
-    </div>
-
-    <div class="col-md-12">
-        <label for="{{ $stavka_id }}lokacija_na_objektu_slika" class="form-label">Lokacija na objektu - slika/planski link</label>
-        <input type="text"
-               class="form-control"
-               id="{{ $stavka_id }}lokacija_na_objektu_slika"
-               name="lokacija_na_objektu_slika"
-               placeholder="URL ili putanja do slike/plana">
-        @isset($project)
-            <div class="form-text">
-                Ako nemaš link, dodaj fajl na strani
-                <a href="{{ route('dinamika.plan-files', ['project' => $project->id]) }}" target="_blank">Planovi objekta (PDF/JPG)</a>.
-            </div>
-        @endisset
-    </div>
-
-    <div class="col-md-12">
-        <label for="{{ $stavka_id }}lokacija_plan_file" class="form-label">Upload plana (PDF/JPG/PNG, opciono)</label>
-        <input type="file"
-               class="form-control"
-               id="{{ $stavka_id }}lokacija_plan_file"
-               name="lokacija_plan_file"
-               accept=".pdf,.jpg,.jpeg,.png">
-    </div>
-
-    <div class="col-md-6">
-        <label for="{{ $stavka_id }}lokacija_pin_x" class="form-label">Pin koordinata X (opciono)</label>
-        <input type="number"
-               step="0.0001"
-               class="form-control"
-               id="{{ $stavka_id }}lokacija_pin_x"
-               name="lokacija_pin_x">
-    </div>
-
-    <div class="col-md-6">
-        <label for="{{ $stavka_id }}lokacija_pin_y" class="form-label">Pin koordinata Y (opciono)</label>
-        <input type="number"
-               step="0.0001"
-               class="form-control"
-               id="{{ $stavka_id }}lokacija_pin_y"
-               name="lokacija_pin_y">
-    </div>
-
+    {{-- Lokacija na objektu (sakriveno sa prikaza) --}}
+</div>

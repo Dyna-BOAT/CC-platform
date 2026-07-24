@@ -121,7 +121,8 @@
                         @endforeach
                     </select>
                     <div class="form-text">
-                        Izaberite postojeću stavku plana da vidite već vezane stavke (čekirane) i da ih naknadno izmenite.
+                        Izaberite postojeću stavku plana da vidite već vezane stavke (čekirane).
+                        Zatim čekirajte dodatne stavke i sačuvajte — <strong>postojeće veze ostaju</strong> (samo se dodaju nove).
                         Ako ne izaberete plan, <strong>Dodaj na plan</strong> kreira novu stavku plana.
                     </div>
                 </div>
@@ -200,7 +201,13 @@
                         </ul>
                     </div>
                     <div class="small text-muted mt-2">
-                        Možete odčekirati stavke iz liste pre slanja.
+                        Podrazumevano se čekirane stavke <strong>dodaju</strong> na plan; već vezane ostaju.
+                    </div>
+                    <div class="form-check mt-2" id="assignRemoveUncheckedWrap">
+                        <input class="form-check-input" type="checkbox" id="assign_remove_unchecked">
+                        <label class="form-check-label text-danger" for="assign_remove_unchecked">
+                            Ukloni sa plana stavke koje nisu čekirane (puna zamena selekcije)
+                        </label>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -495,15 +502,19 @@ document.addEventListener('DOMContentLoaded', function () {
         const planId = getSelectedPlanId();
         const editing = !!planId;
         if (assignBtn) {
-            assignBtn.textContent = editing ? 'Sačuvaj vezu sa planom' : 'Dodaj na plan';
+            assignBtn.textContent = editing ? 'Dodaj / izmeni veze sa planom' : 'Dodaj na plan';
         }
         if (assignModalTitle) {
             assignModalTitle.textContent = editing
-                ? 'Izmena veze stavki dinamike sa planom'
+                ? 'Dodavanje stavki na postojeći plan'
                 : 'Dodaj na plan podugovaranja';
         }
         if (assignModalConfirm) {
-            assignModalConfirm.textContent = editing ? 'Sačuvaj izmene' : 'Potvrdi dodavanje';
+            assignModalConfirm.textContent = editing ? 'Sačuvaj' : 'Potvrdi dodavanje';
+        }
+        const removeWrap = document.getElementById('assignRemoveUncheckedWrap');
+        if (removeWrap) {
+            removeWrap.classList.toggle('d-none', !editing);
         }
     }
 
@@ -526,10 +537,16 @@ document.addEventListener('DOMContentLoaded', function () {
         const options = opts || {};
         const linked = linkedIdsForPlan(planId);
         const linkedSet = new Set(linked);
+        // merge=true: ne diraj već čekirane (npr. nove stavke koje korisnik želi da doda)
+        const merge = !!options.merge;
 
-        // Odčekiraj sve, pa čekiraj vezane za izabrani plan
         document.querySelectorAll('.dinamika-select').forEach(function (cb) {
-            cb.checked = linkedSet.has(String(cb.value));
+            const id = String(cb.value);
+            if (linkedSet.has(id)) {
+                cb.checked = true;
+            } else if (!merge) {
+                cb.checked = false;
+            }
         });
 
         // Ako neke vezane stavke nisu u DOM-u (sakrivene filterom), učitaj ih
@@ -552,7 +569,7 @@ document.addEventListener('DOMContentLoaded', function () {
             if (!planId) {
                 assignMsg.textContent = '';
             } else if (linked.length > 0) {
-                assignMsg.textContent = 'Čekirano ' + linked.length + ' već vezanih stavki. Možete dodati nove ili odčekirati postojeće, pa sačuvati.';
+                assignMsg.textContent = 'Čekirano ' + linked.length + ' već vezanih stavki. Čekirajte dodatne i sačuvajte — postojeće veze se ne skidaju. Za skidanje uključite opciju u modalu.';
                 assignMsg.className = 'small text-primary mt-2';
             } else {
                 assignMsg.textContent = 'Ova stavka plana još nema vezanih stavki dinamike — čekirajte stavke i sačuvajte.';
@@ -571,9 +588,14 @@ document.addEventListener('DOMContentLoaded', function () {
         if (selected.length < 1) {
             const li = document.createElement('li');
             li.className = 'list-group-item text-muted small';
-            li.textContent = getSelectedPlanId()
-                ? 'Nema selektovanih stavki — čuvanjem ćete skinuti sve veze sa ovog plana.'
-                : 'Nema selektovanih stavki.';
+            const removeEl = document.getElementById('assign_remove_unchecked');
+            if (getSelectedPlanId() && removeEl && removeEl.checked) {
+                li.textContent = 'Nema selektovanih stavki — čuvanjem ćete skinuti sve veze sa ovog plana.';
+            } else if (getSelectedPlanId()) {
+                li.textContent = 'Nema selektovanih stavki za dodavanje. Čekirajte nove stavke ili uključite opciju uklanjanja.';
+            } else {
+                li.textContent = 'Nema selektovanih stavki.';
+            }
             assignModalList.appendChild(li);
             return;
         }
@@ -718,7 +740,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 return;
             }
 
-            applyPlanLinkedSelection(planId);
+            // merge: zadrži već čekirane (nove) stavke + obavezno čekiraj već vezane
+            applyPlanLinkedSelection(planId, { merge: true });
         });
     }
 
@@ -754,19 +777,52 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
+    const assignRemoveUncheckedEl = document.getElementById('assign_remove_unchecked');
+    if (assignRemoveUncheckedEl) {
+        assignRemoveUncheckedEl.addEventListener('change', function () {
+            renderAssignModalList();
+        });
+    }
+
     if (assignModalConfirm) {
         assignModalConfirm.addEventListener('click', async function () {
             const selected = getSelectedCheckboxes().map(cb => cb.value);
             const planId = getSelectedPlanId();
+            const removeUncheckedEl = document.getElementById('assign_remove_unchecked');
+            const removeUnchecked = !!(planId && removeUncheckedEl && removeUncheckedEl.checked);
             if (!planId && selected.length < 1) {
                 renderAssignModalList();
+                return;
+            }
+            if (planId && selected.length < 1 && !removeUnchecked) {
+                renderAssignModalList();
+                if (assignMsg) assignMsg.textContent = 'Čekirajte stavke koje želite da dodate, ili uključite opciju uklanjanja.';
                 return;
             }
 
             const fd = new FormData();
             fd.append('_token', document.querySelector('meta[name="csrf-token"]').getAttribute('content'));
             if (planId) fd.append('plan_id', planId);
-            selected.forEach(function (id) { fd.append('dinamika_ids[]', id); });
+
+            const linked = planId ? linkedIdsForPlan(planId).map(String) : [];
+            const visibleSet = new Set(
+                Array.from(document.querySelectorAll('.dinamika-select')).map(function (cb) { return String(cb.value); })
+            );
+            // removeUnchecked već izračunat iznad
+
+            let desiredIds;
+            if (!planId) {
+                desiredIds = selected.map(String);
+            } else if (removeUnchecked) {
+                // Puna zamena: čekirane + nevidljive već vezane (van filtera)
+                const preserveHidden = linked.filter(function (id) { return !visibleSet.has(id); });
+                desiredIds = Array.from(new Set(selected.map(String).concat(preserveHidden)));
+            } else {
+                // Samo dodavanje: pošalji čekirane; server neće skidati postojeće
+                desiredIds = selected.map(String);
+            }
+            desiredIds.forEach(function (id) { fd.append('dinamika_ids[]', id); });
+            fd.append('remove_unchecked', removeUnchecked ? '1' : '0');
 
             if (assignTipEl && assignTipEl.value) fd.append('tip_angazovanja', assignTipEl.value);
             if (assignTipEl && assignTipEl.value === 'materijal') {

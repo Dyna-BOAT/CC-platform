@@ -56,6 +56,33 @@ class DinamikaIzvodjenjaController extends Controller
     }
 
     /**
+     * WBS kod vide samo admin i Plan i analiza.
+     */
+    private function canSeeWbs(): bool
+    {
+        return auth()->user()->hasAnyRole([
+            'admin',
+            'superadmin',
+            'Plan i analiza',
+            'Plan i anlaiza',
+        ]);
+    }
+
+    /**
+     * Kolona Akcije: editori (uključujući Koordinatora) + referent za ponudu investitoru.
+     */
+    private function canSeeActions(): bool
+    {
+        return $this->canEdit()
+            || auth()->user()->hasAnyRole([
+                'Koordinator projekta',
+                'Project Manager',
+                'Referent tehnicke pripreme',
+                'Referent tehničke pripreme',
+            ]);
+    }
+
+    /**
      * Pošalji obaveštenje Referentu tehničke pripreme da na stavci dinamike
      * postoji "Dopunska ponuda" za koju treba poslati ponudu Investitoru.
      */
@@ -133,6 +160,8 @@ class DinamikaIzvodjenjaController extends Controller
 
         $canEdit = $this->canEdit();
         $canView = $this->canView();
+        $canSeeWbs = $this->canSeeWbs();
+        $canSeeActions = $this->canSeeActions();
         $canSetPin = $this->canSetPin();
 
         // Available versions for this project
@@ -299,7 +328,7 @@ class DinamikaIzvodjenjaController extends Controller
         }
 
         return view('dinamika.panel.manage', compact(
-            'project', 'versions', 'verzija', 'latestVersion', 'versionInfo', 'dinamikaStavke', 'canEdit', 'isDraft',
+            'project', 'versions', 'verzija', 'latestVersion', 'versionInfo', 'dinamikaStavke', 'canEdit', 'canSeeWbs', 'canSeeActions', 'isDraft',
             'grupe', 'vrste', 'pozicije', 'podpozicije', 'planFiles', 'canSetPin',
             'filterGrupa', 'filterVrsta', 'filterPlanOd', 'filterPlanDo', 'filterPretraga', 'highlightDinamikaId', 'sortWbs', 'hasWbsKodColumn'
         ));
@@ -429,10 +458,16 @@ class DinamikaIzvodjenjaController extends Controller
             'opis_radova' => $request->opis_radova,
             'napomene' => $request->napomene,
             'dokument_izmene_path' => $dokumentIzmenePath,
-            'lokacija_na_objektu_opis' => $request->lokacija_na_objektu_opis,
+            'lokacija_na_objektu_opis' => $request->exists('lokacija_na_objektu_opis')
+                ? $request->lokacija_na_objektu_opis
+                : $dinamika->lokacija_na_objektu_opis,
             'lokacija_na_objektu_slika' => $lokacijaSlika,
-            'lokacija_pin_x' => $request->lokacija_pin_x,
-            'lokacija_pin_y' => $request->lokacija_pin_y,
+            'lokacija_pin_x' => $request->exists('lokacija_pin_x')
+                ? $request->lokacija_pin_x
+                : $dinamika->lokacija_pin_x,
+            'lokacija_pin_y' => $request->exists('lokacija_pin_y')
+                ? $request->lokacija_pin_y
+                : $dinamika->lokacija_pin_y,
             'pocetak_ir' => $request->pocetak_ir,
             'kraj_ir' => $request->kraj_ir,
             'realni_pocetak' => $request->realni_pocetak,
@@ -446,7 +481,7 @@ class DinamikaIzvodjenjaController extends Controller
             'updated_by' => auth()->id(),
             'odobrena_lista_ponuda_id' => $odobrenaListaPonudaId,
             'is_changed' => true,
-        ], $this->hasWbsKodColumn() ? ['wbs_kod' => $request->wbs_kod] : []));
+        ], ($this->hasWbsKodColumn() && $this->canSeeWbs()) ? ['wbs_kod' => $request->wbs_kod] : []));
 
         $dinamika->refresh();
         $this->changeLogger()->logUpdated($dinamika, $beforeAttributes, auth()->id());
@@ -547,7 +582,7 @@ class DinamikaIzvodjenjaController extends Controller
             'tip_verzije' => 'manual',
             'odobrena_lista_ponuda_id' => $odobrenaListaPonudaId,
             'is_changed' => true,
-        ], $this->hasWbsKodColumn() ? ['wbs_kod' => $request->wbs_kod] : []));
+        ], ($this->hasWbsKodColumn() && $this->canSeeWbs()) ? ['wbs_kod' => $request->wbs_kod] : []));
 
         $this->changeLogger()->logCreated($din, 'created', auth()->id());
 
