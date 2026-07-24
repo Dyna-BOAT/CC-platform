@@ -101,6 +101,8 @@ class PredmerDinamikaProposalService
                 $skipped++;
                 continue;
             }
+            // Dozvoli duge predmer opise (kolona je TEXT posle migracije); fallback truncate ako schema još nije ažurirana.
+            $opis = mb_substr($opis, 0, 65000);
 
             $sifra = trim((string) ($row['sifra'] ?? $row['redni_broj_pozicije'] ?? ''));
             if ($sifra === '') {
@@ -120,17 +122,25 @@ class PredmerDinamikaProposalService
                 }
             }
 
+            $napomena = 'Predmer draft #'.$draft->id
+                .' / sheet '.($row['source_sheet'] ?? '')
+                .($jm !== '' ? ' / JM '.$jm : '')
+                .($kolicina !== null ? ' / kol '.$kolicina : '');
+            $napomena = mb_substr($napomena, 0, 65000);
+
             $base = [
                 'project_id' => $project->id,
                 'tender_id' => $project->tender_id,
                 'user_id' => $userId,
                 'updated_by' => $userId,
-                'sifra' => $sifra,
-                'sifra_ugovaranja' => $sifra,
-                'pozicija_predmera' => $row['pozicija_predmera'] ?? $row['redni_broj_pozicije'] ?? null,
+                'sifra' => mb_substr($sifra, 0, 100),
+                'sifra_ugovaranja' => mb_substr($sifra, 0, 100),
+                'pozicija_predmera' => isset($row['pozicija_predmera']) || isset($row['redni_broj_pozicije'])
+                    ? mb_substr((string) ($row['pozicija_predmera'] ?? $row['redni_broj_pozicije']), 0, 100)
+                    : null,
                 'grupa_radova_id' => $row['grupa_radova_id'] ?? null,
                 'opis_radova' => $opis,
-                'jedinica_mere' => $jm !== '' ? $jm : null,
+                'jedinica_mere' => $jm !== '' ? mb_substr($jm, 0, 50) : null,
                 'kolicina' => $kolicina,
                 'planirana_vrednost_radova' => is_numeric($row['cena'] ?? null) ? (float) $row['cena'] : null,
                 'vrednost_radova_izlazna_ponuda' => is_numeric($row['vrednost_izlazna_ponuda'] ?? null)
@@ -144,10 +154,7 @@ class PredmerDinamikaProposalService
                 'tip_verzije' => 'manual',
                 'copied_from_id' => null,
                 'is_changed' => false,
-                'napomene' => 'Predmer draft #'.$draft->id
-                    .' / sheet '.($row['source_sheet'] ?? '')
-                    .($jm !== '' ? ' / JM '.$jm : '')
-                    .($kolicina !== null ? ' / kol '.$kolicina : ''),
+                'napomene' => $napomena,
                 'created_at' => $now,
                 'updated_at' => $now,
             ];
