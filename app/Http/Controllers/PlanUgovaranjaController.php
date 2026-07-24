@@ -491,7 +491,13 @@ class PlanUgovaranjaController extends Controller
     {
         $project = Project::findOrFail($plan->project_id);
 
-        $plan->loadMissing('poslednjiUgovorPodizvodjac');
+        $plan->loadMissing([
+            'poslednjiUgovorPodizvodjac',
+            'grupaRadova',
+            'vrstaRadova',
+            'pozicijaRadova',
+            'podpozicijaRadova',
+        ]);
 
         $dinamike = $plan->dinamike()
             ->with(['grupaRadova', 'vrstaRadova', 'pozicijaRadova', 'podpozicijaRadova'])
@@ -527,6 +533,11 @@ class PlanUgovaranjaController extends Controller
             'Plan i anlaiza',
         ]) ?? false;
 
+        $grupe = \App\Models\Kategorije\GrupaRadova::orderBy('sifra')->orderBy('naziv')->get(['id', 'sifra', 'naziv']);
+        $vrste = \App\Models\Kategorije\VrstaRadova::orderBy('sifra')->orderBy('naziv')->get(['id', 'grupa_radova_id', 'sifra', 'naziv']);
+        $pozicije = \App\Models\Kategorije\PozicijaRadova::orderBy('sifra')->orderBy('naziv')->get(['id', 'vrsta_radova_id', 'sifra', 'naziv']);
+        $podpozicije = \App\Models\Kategorije\PodpozicijaRadova::orderBy('sifra')->orderBy('naziv')->get(['id', 'pozicija_radova_id', 'sifra', 'naziv']);
+
         return view('plan.ugovaranja.dinamika', compact(
             'plan',
             'project',
@@ -536,8 +547,103 @@ class PlanUgovaranjaController extends Controller
             'dinamikaZbirSaUgovoromPodizvodjaca',
             'dinamikaBrojSaUgovoromPodizvodjaca',
             'ugovorPodizvodjacVrednost',
-            'canUnlinkDinamika'
+            'canUnlinkDinamika',
+            'grupe',
+            'vrste',
+            'pozicije',
+            'podpozicije'
         ));
+    }
+
+    private function canManagePlanDinamikaLinks(): bool
+    {
+        return (bool) (auth()->user()?->hasAnyRole([
+            'admin',
+            'superadmin',
+            'Koordinator projekta',
+            'Plan i analiza',
+            'Plan i anlaiza',
+        ]));
+    }
+
+    /**
+     * Izmena kategorija radova na stavci plana.
+     */
+    public function updatePlanKategorije(Request $request, PlanUgovaranja $plan)
+    {
+        if (!$this->canManagePlanDinamikaLinks()) {
+            abort(403, 'Nemate dozvolu za izmenu kategorija plana.');
+        }
+
+        $data = $request->validate([
+            'grupa_radova_id' => 'nullable|exists:grupa_radovas,id',
+            'vrsta_radova_id' => 'nullable|exists:vrsta_radovas,id',
+            'pozicija_radova_id' => 'nullable|exists:pozicija_radovas,id',
+            'podpozicija_radova_id' => 'nullable|exists:podpozicija_radovas,id',
+        ]);
+
+        $plan->grupa_radova_id = $data['grupa_radova_id'] ?? null;
+        $plan->vrsta_radova_id = $data['vrsta_radova_id'] ?? null;
+        $plan->pozicija_radova_id = $data['pozicija_radova_id'] ?? null;
+        if (Schema::hasColumn('plan_ugovaranjas', 'podpozicija_radova_id')) {
+            $plan->podpozicija_radova_id = $data['podpozicija_radova_id'] ?? null;
+        }
+        $plan->save();
+
+        return redirect()
+            ->route('plan-ugovaranja.show-dinamika', $plan)
+            ->with('success', 'Kategorije radova na planu #' . $plan->id . ' su ažurirane.');
+    }
+
+    /**
+     * Izmena kategorija radova na stavci dinamike vezanoj za plan (admin korekcija).
+     */
+    public function updateDinamikaKategorije(Request $request, PlanUgovaranja $plan, DinamikaIzvodjenja $dinamika)
+    {
+        if (!$this->canManagePlanDinamikaLinks()) {
+            abort(403, 'Nemate dozvolu za izmenu kategorija stavke dinamike.');
+        }
+
+        if ((int) $dinamika->project_id !== (int) $plan->project_id) {
+            abort(404);
+        }
+
+        $linkedViaFk = (int) ($dinamika->plan_ugovaranja_id ?? 0) === (int) $plan->id;
+        $linkedViaPivot = false;
+        if (Schema::hasTable('dinamika_plan_links')) {
+            $linkedViaPivot = DB::table('dinamika_plan_links')
+                ->where('plan_id', $plan->id)
+                ->where('dinamika_id', $dinamika->id)
+                ->exists();
+        }
+        if (!$linkedViaFk && !$linkedViaPivot) {
+            return redirect()
+                ->route('plan-ugovaranja.show-dinamika', $plan)
+                ->with('error', 'Stavka dinamike nije povezana sa ovim planom.');
+        }
+
+        $data = $request->validate([
+            'grupa_radova_id' => 'required|exists:grupa_radovas,id',
+            'vrsta_radova_id' => 'nullable|exists:vrsta_radovas,id',
+            'pozicija_radova_id' => 'nullable|exists:pozicija_radovas,id',
+            'podpozicija_radova_id' => 'nullable|exists:podpozicija_radovas,id',
+        ]);
+
+        $dinamika->grupa_radova_id = $data['grupa_radova_id'];
+        $dinamika->vrsta_radova_id = $data['vrsta_radova_id'] ?? null;
+        $dinamika->pozicija_radova_id = $data['pozicija_radova_id'] ?? null;
+        $dinamika->podpozicija_radova_id = $data['podpozicija_radova_id'] ?? null;
+        if (Schema::hasColumn('dinamika_izvodjenjas', 'updated_by')) {
+            $dinamika->updated_by = auth()->id();
+        }
+        if (Schema::hasColumn('dinamika_izvodjenjas', 'is_changed')) {
+            $dinamika->is_changed = true;
+        }
+        $dinamika->save();
+
+        return redirect()
+            ->route('plan-ugovaranja.show-dinamika', $plan)
+            ->with('success', 'Kategorije stavke dinamike #' . $dinamika->id . ' su ažurirane.');
     }
 
     /**
@@ -545,14 +651,7 @@ class PlanUgovaranjaController extends Controller
      */
     public function unlinkDinamika(PlanUgovaranja $plan, DinamikaIzvodjenja $dinamika)
     {
-        $user = auth()->user();
-        if (!$user || !$user->hasAnyRole([
-            'admin',
-            'superadmin',
-            'Koordinator projekta',
-            'Plan i analiza',
-            'Plan i anlaiza',
-        ])) {
+        if (!$this->canManagePlanDinamikaLinks()) {
             abort(403, 'Nemate dozvolu da skidate stavke dinamike sa plana.');
         }
 

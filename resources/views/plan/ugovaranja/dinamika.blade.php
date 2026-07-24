@@ -27,6 +27,49 @@
         <div class="alert alert-danger py-2">{{ session('error') }}</div>
     @endif
 
+    @if(!empty($canUnlinkDinamika))
+        <div class="card mb-3 border-primary border-opacity-25">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                    <h6 class="mb-0">Kategorije radova na planu #{{ $plan->id }}</h6>
+                    <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="collapse" data-bs-target="#planKategorijeForm">
+                        Izmeni kategorije plana
+                    </button>
+                </div>
+                <div class="small text-muted mb-2">
+                    Trenutno:
+                    <strong>
+                        {{ trim(implode(' / ', array_filter([
+                            $plan->grupaRadova ? ($plan->grupaRadova->sifra . ' ' . $plan->grupaRadova->naziv) : null,
+                            $plan->vrstaRadova ? ($plan->vrstaRadova->sifra . ' ' . $plan->vrstaRadova->naziv) : null,
+                            $plan->pozicijaRadova ? ($plan->pozicijaRadova->sifra . ' ' . $plan->pozicijaRadova->naziv) : null,
+                            $plan->podpozicijaRadova ? ($plan->podpozicijaRadova->sifra . ' ' . $plan->podpozicijaRadova->naziv) : null,
+                        ]))) ?: '—' }}
+                    </strong>
+                </div>
+                <div class="collapse" id="planKategorijeForm">
+                    <form method="POST" action="{{ route('plan-ugovaranja.update-kategorije', $plan) }}" class="js-cat-form" data-prefix="plan_">
+                        @csrf
+                        @method('PATCH')
+                        @include('plan.ugovaranja.partials.kategorije-selects', [
+                            'prefix' => 'plan_',
+                            'selectedGrupa' => $plan->grupa_radova_id,
+                            'selectedVrsta' => $plan->vrsta_radova_id,
+                            'selectedPozicija' => $plan->pozicija_radova_id,
+                            'selectedPodpozicija' => $plan->podpozicija_radova_id ?? null,
+                            'grupe' => $grupe,
+                            'vrste' => $vrste,
+                            'pozicije' => $pozicije,
+                            'podpozicije' => $podpozicije,
+                            'grupaRequired' => false,
+                        ])
+                        <button type="submit" class="btn btn-sm btn-primary mt-2">Sačuvaj kategorije plana</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    @endif
+
     <div class="card">
         <div class="card-body p-2">
             <div class="table-responsive">
@@ -117,15 +160,23 @@
                                 </td>
                                 @if(!empty($canUnlinkDinamika))
                                     <td class="text-nowrap">
-                                        <form method="POST"
-                                              action="{{ route('plan-ugovaranja.unlink-dinamika', [$plan, $din]) }}"
-                                              onsubmit="return confirm('Skinuti stavku dinamike #{{ $din->id }} sa ovog plana? Stavka dinamike ostaje u sistemu, samo se skida veza sa planom.');">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="btn btn-sm btn-outline-danger">
-                                                Skini sa plana
+                                        <div class="d-flex flex-column gap-1">
+                                            <button type="button"
+                                                class="btn btn-sm btn-outline-primary"
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#editDinKatModal-{{ $din->id }}">
+                                                Izmeni kategoriju
                                             </button>
-                                        </form>
+                                            <form method="POST"
+                                                  action="{{ route('plan-ugovaranja.unlink-dinamika', [$plan, $din]) }}"
+                                                  onsubmit="return confirm('Skinuti stavku dinamike #{{ $din->id }} sa ovog plana? Stavka dinamike ostaje u sistemu, samo se skida veza sa planom.');">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="btn btn-sm btn-outline-danger w-100">
+                                                    Skini sa plana
+                                                </button>
+                                            </form>
+                                        </div>
                                     </td>
                                 @endif
                             </tr>
@@ -196,5 +247,101 @@
         </div>
     </div>
 </div>
+
+@if(!empty($canUnlinkDinamika))
+    @foreach($dinamike as $din)
+        <div class="modal fade" id="editDinKatModal-{{ $din->id }}" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-lg">
+                <form method="POST"
+                      action="{{ route('plan-ugovaranja.update-dinamika-kategorije', [$plan, $din]) }}"
+                      class="modal-content js-cat-form"
+                      data-prefix="din{{ $din->id }}_">
+                    @csrf
+                    @method('PATCH')
+                    <div class="modal-header">
+                        <h5 class="modal-title">Izmeni kategoriju — dinamika #{{ $din->id }}</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="small text-muted">{{ \Illuminate\Support\Str::limit((string) $din->opis_radova, 120) }}</p>
+                        @include('plan.ugovaranja.partials.kategorije-selects', [
+                            'prefix' => 'din' . $din->id . '_',
+                            'selectedGrupa' => $din->grupa_radova_id,
+                            'selectedVrsta' => $din->vrsta_radova_id,
+                            'selectedPozicija' => $din->pozicija_radova_id,
+                            'selectedPodpozicija' => $din->podpozicija_radova_id,
+                            'grupe' => $grupe,
+                            'vrste' => $vrste,
+                            'pozicije' => $pozicije,
+                            'podpozicije' => $podpozicije,
+                            'grupaRequired' => true,
+                        ])
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
+                        <button type="submit" class="btn btn-primary">Sačuvaj kategoriju</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    @endforeach
+
+    <script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const vrste = @json($vrste);
+        const pozicije = @json($pozicije);
+        const podpozicije = @json($podpozicije);
+
+        function fillSelect(select, items, selectedId, placeholder) {
+            if (!select) return;
+            const cur = selectedId != null ? String(selectedId) : '';
+            select.innerHTML = '';
+            const empty = document.createElement('option');
+            empty.value = '';
+            empty.textContent = placeholder;
+            select.appendChild(empty);
+            items.forEach(function (item) {
+                const opt = document.createElement('option');
+                opt.value = String(item.id);
+                opt.textContent = ((item.sifra ? (item.sifra + ' ') : '') + (item.naziv || '')).trim();
+                if (cur && String(item.id) === cur) opt.selected = true;
+                select.appendChild(opt);
+            });
+        }
+
+        function bindCascade(root) {
+            const prefix = root.getAttribute('data-prefix') || '';
+            const grupaEl = root.querySelector('.js-cat-grupa') || document.getElementById(prefix + 'grupa_radova_id');
+            const vrstaEl = root.querySelector('.js-cat-vrsta') || document.getElementById(prefix + 'vrsta_radova_id');
+            const pozEl = root.querySelector('.js-cat-pozicija') || document.getElementById(prefix + 'pozicija_radova_id');
+            const podEl = root.querySelector('.js-cat-podpozicija') || document.getElementById(prefix + 'podpozicija_radova_id');
+            if (!grupaEl || !vrstaEl) return;
+
+            grupaEl.addEventListener('change', function () {
+                const gid = this.value ? Number(this.value) : 0;
+                const filtered = vrste.filter(function (v) { return Number(v.grupa_radova_id) === gid; });
+                fillSelect(vrstaEl, filtered, null, '— Izaberi vrstu —');
+                fillSelect(pozEl, [], null, '— Izaberi poziciju —');
+                fillSelect(podEl, [], null, '— Izaberi podpoziciju —');
+            });
+            vrstaEl.addEventListener('change', function () {
+                const vid = this.value ? Number(this.value) : 0;
+                const filtered = pozicije.filter(function (p) { return Number(p.vrsta_radova_id) === vid; });
+                fillSelect(pozEl, filtered, null, '— Izaberi poziciju —');
+                fillSelect(podEl, [], null, '— Izaberi podpoziciju —');
+            });
+            if (pozEl) {
+                pozEl.addEventListener('change', function () {
+                    const pid = this.value ? Number(this.value) : 0;
+                    const filtered = podpozicije.filter(function (p) { return Number(p.pozicija_radova_id) === pid; });
+                    fillSelect(podEl, filtered, null, '— Izaberi podpoziciju —');
+                });
+            }
+        }
+
+        document.querySelectorAll('.js-cat-form').forEach(bindCascade);
+    });
+    </script>
+@endif
 @endsection
 

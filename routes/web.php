@@ -442,6 +442,10 @@ Route::middleware('auth')->group(function () {
         ->name('plan-ugovaranja.show-dinamika');
     Route::delete('/plan-ugovaranja/{plan}/dinamika/{dinamika}', [PlanUgovaranjaController::class, 'unlinkDinamika'])
         ->name('plan-ugovaranja.unlink-dinamika');
+    Route::patch('/plan-ugovaranja/{plan}/kategorije', [PlanUgovaranjaController::class, 'updatePlanKategorije'])
+        ->name('plan-ugovaranja.update-kategorije');
+    Route::patch('/plan-ugovaranja/{plan}/dinamika/{dinamika}/kategorije', [PlanUgovaranjaController::class, 'updateDinamikaKategorije'])
+        ->name('plan-ugovaranja.update-dinamika-kategorije');
 
     // Plan podugovaranja + odobrena ponuda / dinamika (samo ulogovani)
     Route::post('projects/{project}/plan-podugovaranja/upload', [PlanPodugovaranjaController::class, 'upload'])->name('plan.podugovaranja.upload');
