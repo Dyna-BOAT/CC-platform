@@ -34,6 +34,9 @@ class PredmerRowNormalizer
 
         $kolicina = $this->num($this->cellFuzzy($raw, ['kolicina', 'kolicina_materijala', 'kol', 'kolicina_radova'], ['kolicina', 'kol']));
         $jm = trim((string) ($this->cellFuzzy($raw, ['jedinica_mere', 'jm', 'j_m', 'jed_mere', 'jedinica', 'mere'], ['jm', 'j_m', 'jed', 'mere']) ?? ''));
+        if (preg_match('/^(jm|j\.?\s*m\.?|jedinica\s*mere|jed\.?\s*mere|mere)$/ui', $jm)) {
+            $jm = '';
+        }
 
         $pozLabel = $redniBrojPozicije ?? $sifra;
         if ($pozLabel !== null && preg_match('/^(I|II|III|IV|V|VI|VII|VIII|IX|X)$/u', trim((string) $pozLabel))) {

@@ -74,6 +74,10 @@ return [
             'name' => 'web',
             'purpose' => 'Kurirani internet izvori (whitelist domena, ručno dodati URL-ovi)',
         ],
+        'predmer_playbook' => [
+            'name' => 'predmer_playbook',
+            'purpose' => 'Smernice parsiranja predmera Excel, layout sheet-ova, edge case primeri (globalno, ne po projektu)',
+        ],
     ],
 
     'web_sources' => [

@@ -12,14 +12,9 @@ class NullPredmerAiEnrichmentAgent implements PredmerAiEnrichmentAgent
             if (($row['ai_status'] ?? '') === 'pending') {
                 $row['ai_status'] = 'skipped_no_agent';
             }
-            if (!empty($row['planirani_pocetak'])) {
-                $row['pocetak_ir'] = $row['planirani_pocetak'];
-            }
-            if (!empty($row['planirani_kraj'])) {
-                $row['kraj_ir'] = $row['planirani_kraj'];
-            }
-            if (isset($row['kolicina_final']) && $row['kolicina_final'] !== null) {
-                $row['kolicina'] = $row['kolicina_final'];
+            PredmerAiEnrichmentSupport::applyBaseFields($row);
+            if (empty($row['tip_angazovanja']) && ($row['row_type'] ?? 'stavka') === 'stavka') {
+                $row['tip_angazovanja'] = PredmerAiEnrichmentSupport::inferTipAngazovanja($row);
             }
         }
         unset($row);

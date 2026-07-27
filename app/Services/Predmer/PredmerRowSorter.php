@@ -13,6 +13,14 @@ class PredmerRowSorter
             $indexed[] = ['i' => $i, 'row' => $row];
         }
         usort($indexed, function ($a, $b) {
+            $f = strcmp((string) ($a['row']['source_file'] ?? ''), (string) ($b['row']['source_file'] ?? ''));
+            if ($f !== 0) {
+                return $f;
+            }
+            $s = strcmp((string) ($a['row']['source_sheet'] ?? ''), (string) ($b['row']['source_sheet'] ?? ''));
+            if ($s !== 0) {
+                return $s;
+            }
             $sA = $a['row']['sifra'] ?? $a['row']['sifra_ugovaranja'] ?? null;
             $sB = $b['row']['sifra'] ?? $b['row']['sifra_ugovaranja'] ?? null;
             $cmp = PredmerSifra::compare(
@@ -29,8 +37,8 @@ class PredmerRowSorter
             if ($rbCmp !== 0) {
                 return $rbCmp;
             }
-            $f = strcmp((string) ($a['row']['source_file'] ?? ''), (string) ($b['row']['source_file'] ?? ''));
-            return $f !== 0 ? $f : ((int) ($a['row']['source_row'] ?? 0) <=> (int) ($b['row']['source_row'] ?? 0));
+
+            return ((int) ($a['row']['source_row'] ?? 0) <=> (int) ($b['row']['source_row'] ?? 0));
         });
         $out = [];
         $n = 1;

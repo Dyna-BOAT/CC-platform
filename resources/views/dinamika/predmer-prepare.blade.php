@@ -184,6 +184,13 @@
 
     <form method="POST" action="{{ route('dinamika.predmer-prepare.run', $project) }}" class="mb-4" id="predmer-run-form">
         @csrf
+        <div class="form-check mb-2">
+            <input type="hidden" name="run_ai" value="0">
+            <input class="form-check-input" type="checkbox" name="run_ai" value="1" id="predmer-run-ai" checked>
+            <label class="form-check-label small" for="predmer-run-ai">
+                AI obogaćivanje (Ollama) — napomena/faza, tip, predlog kategorija
+            </label>
+        </div>
         <button type="submit" class="btn btn-primary" @disabled(!$project->tender)>
             Učitaj izabrane grupe predmera
         </button>

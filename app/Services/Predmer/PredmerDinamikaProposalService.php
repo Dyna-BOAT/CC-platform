@@ -122,11 +122,15 @@ class PredmerDinamikaProposalService
                 }
             }
 
-            $napomena = 'Predmer draft #'.$draft->id
-                .' / sheet '.($row['source_sheet'] ?? '')
-                .($jm !== '' ? ' / JM '.$jm : '')
-                .($kolicina !== null ? ' / kol '.$kolicina : '');
+            $napomena = trim((string) ($row['napomene'] ?? ''));
+            if ($napomena === '') {
+                $napomena = PredmerAiEnrichmentSupport::buildDefaultNapomena([], $row, (int) $draft->id);
+            }
             $napomena = mb_substr($napomena, 0, 65000);
+
+            $grupaRadovaId = $row['grupa_radova_id'] ?? null;
+            $vrstaRadovaId = $row['vrsta_radova_id'] ?? null;
+            $pozicijaRadovaId = $row['pozicija_radova_id'] ?? null;
 
             $base = [
                 'project_id' => $project->id,
@@ -138,7 +142,9 @@ class PredmerDinamikaProposalService
                 'pozicija_predmera' => isset($row['pozicija_predmera']) || isset($row['redni_broj_pozicije'])
                     ? mb_substr((string) ($row['pozicija_predmera'] ?? $row['redni_broj_pozicije']), 0, 100)
                     : null,
-                'grupa_radova_id' => $row['grupa_radova_id'] ?? null,
+                'grupa_radova_id' => $grupaRadovaId,
+                'vrsta_radova_id' => $vrstaRadovaId,
+                'pozicija_radova_id' => $pozicijaRadovaId,
                 'opis_radova' => $opis,
                 'jedinica_mere' => $jm !== '' ? mb_substr($jm, 0, 50) : null,
                 'kolicina' => $kolicina,

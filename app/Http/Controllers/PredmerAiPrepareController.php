@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Kategorije\GrupaRadova;
+use App\Models\Kategorije\PozicijaRadova;
+use App\Models\Kategorije\VrstaRadova;
 use App\Models\PredmerPrepareDraft;
 use App\Models\Project;
 use App\Services\Predmer\PredmerDinamikaProposalService;
@@ -155,8 +157,19 @@ class PredmerAiPrepareController extends Controller
 
         $matchedRows = $proposal->matchedRows($draft);
         $meta = $draft->payload['meta'] ?? [];
+        $grupeRadova = GrupaRadova::query()->orderBy('sifra')->orderBy('naziv')->get(['id', 'sifra', 'naziv']);
+        $vrsteRadova = VrstaRadova::query()->orderBy('sifra')->orderBy('naziv')->get(['id', 'grupa_radova_id', 'sifra', 'naziv']);
+        $pozicijeRadova = PozicijaRadova::query()->orderBy('sifra')->orderBy('naziv')->limit(3000)->get(['id', 'vrsta_radova_id', 'sifra', 'naziv']);
 
-        return view('dinamika.predmer-prepare-draft', compact('project', 'draft', 'matchedRows', 'meta'));
+        return view('dinamika.predmer-prepare-draft', compact(
+            'project',
+            'draft',
+            'matchedRows',
+            'meta',
+            'grupeRadova',
+            'vrsteRadova',
+            'pozicijeRadova',
+        ));
     }
 
     public function proposeDinamika(
@@ -177,6 +190,9 @@ class PredmerAiPrepareController extends Controller
             'rows.*.match_dinamika_id' => 'nullable|integer',
             'rows.*.jedinica_mere' => 'nullable|string|max:50',
             'rows.*.kolicina' => 'nullable|string|max:64',
+            'rows.*.napomene' => 'nullable|string|max:65000',
+            'rows.*.vrsta_radova_id' => 'nullable|integer|exists:vrsta_radovas,id',
+            'rows.*.pozicija_radova_id' => 'nullable|integer|exists:pozicija_radovas,id',
         ]);
 
         $overrides = [];
@@ -194,6 +210,13 @@ class PredmerAiPrepareController extends Controller
                 'jedinica_mere' => isset($ov['jedinica_mere']) ? trim((string) $ov['jedinica_mere']) : null,
                 'kolicina' => $kolicina,
                 'kolicina_final' => $kolicina,
+                'napomene' => isset($ov['napomene']) ? trim((string) $ov['napomene']) : null,
+                'vrsta_radova_id' => isset($ov['vrsta_radova_id']) && $ov['vrsta_radova_id'] !== ''
+                    ? (int) $ov['vrsta_radova_id']
+                    : null,
+                'pozicija_radova_id' => isset($ov['pozicija_radova_id']) && $ov['pozicija_radova_id'] !== ''
+                    ? (int) $ov['pozicija_radova_id']
+                    : null,
             ], fn ($v) => $v !== null && $v !== '');
         }
 

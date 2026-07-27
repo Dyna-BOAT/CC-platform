@@ -14,6 +14,7 @@ class QdrantCollectionManager
         'site_reports',
         'drawings',
         'web',
+        'predmer_playbook',
     ];
 
     public function __construct(

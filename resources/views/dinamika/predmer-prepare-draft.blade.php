@@ -31,11 +31,32 @@
         $stavke = $matchedRows;
         $total = count($stavke);
         $byTip = ['rad' => 0, 'materijal' => 0, 'radimaterijal' => 0];
+        $aiStats = $meta['ai_stats'] ?? null;
         foreach ($stavke as $r) {
             $t = $r['tip_angazovanja'] ?? 'radimaterijal';
             if (isset($byTip[$t])) $byTip[$t]++;
         }
+        $vrsteByGrupa = ($vrsteRadova ?? collect())->groupBy('grupa_radova_id');
+        $pozicijeByVrsta = ($pozicijeRadova ?? collect())->groupBy('vrsta_radova_id');
     @endphp
+
+    @if(!empty($meta['ai_agent']) && $meta['ai_agent'] !== 'none')
+        <div class="alert alert-secondary py-2 small">
+            AI agent: <strong>{{ $meta['ai_agent'] }}</strong>
+            @if(!empty($meta['ai_model']))
+                ({{ $meta['ai_model'] }})
+            @endif
+            @if($aiStats)
+                — uspešno {{ $aiStats['ok'] ?? 0 }}, greška {{ $aiStats['failed'] ?? 0 }}
+                @if(!empty($aiStats['skipped_over_limit']))
+                    , preskočeno (limit) {{ $aiStats['skipped_over_limit'] }}
+                @endif
+            @endif
+            <span class="d-block mt-1 text-muted">
+                Napomena: prvi deo pre zareza = faza podugovaranja. AI predlog kategorije je informativan dok ne odobrite novu u šifarniku.
+            </span>
+        </div>
+    @endif
 
     <div class="alert alert-info py-2 small">
         Stavki za dinamiku: <strong>{{ $total }}</strong>
@@ -89,6 +110,10 @@
                         <th style="min-width:100px;">Količina</th>
                         <th style="min-width:130px;">Tip (Rad/Mat/RiM)</th>
                         <th style="min-width:120px;">Akcija</th>
+                        <th style="min-width:160px;">Napomena (faza, …)</th>
+                        <th style="min-width:130px;">Vrsta</th>
+                        <th style="min-width:130px;">Pozicija</th>
+                        <th>AI</th>
                         <th>Match dinamika</th>
                         <th>Score</th>
                     </tr>
@@ -100,6 +125,12 @@
                         $tip = $row['tip_angazovanja'] ?? 'radimaterijal';
                         $action = $row['match_action'] ?? 'create';
                         $score = (int) ($row['match_score'] ?? 0);
+                        $grupaId = (int) ($row['grupa_radova_id'] ?? 0);
+                        $vrstaId = (int) ($row['vrsta_radova_id'] ?? 0);
+                        $pozId = (int) ($row['pozicija_radova_id'] ?? 0);
+                        $napomenaVal = trim((string) ($row['napomene'] ?? ''));
+                        $aiStatus = $row['ai_status'] ?? '';
+                        $aiPredlog = $row['ai_predlog_nova_kategorija'] ?? '';
                     @endphp
                     <tr>
                         <td>
@@ -153,6 +184,53 @@
                                 <input type="hidden" name="rows[{{ $idx }}][match_dinamika_id]" value="{{ $row['match_dinamika_id'] }}">
                             @endif
                         </td>
+                        <td>
+                            <textarea name="rows[{{ $idx }}][napomene]"
+                                      class="form-control form-control-sm"
+                                      rows="2"
+                                      placeholder="Faza 1, lokacija…"
+                                      style="min-width:150px;font-size:11px;">{{ $napomenaVal }}</textarea>
+                            @if($aiPredlog !== '')
+                                <div class="small text-info mt-1" title="Predlog nove kategorije">{{ \Illuminate\Support\Str::limit($aiPredlog, 40) }}</div>
+                            @endif
+                        </td>
+                        <td>
+                            <select name="rows[{{ $idx }}][vrsta_radova_id]"
+                                    class="form-select form-select-sm js-vrsta"
+                                    data-grupa="{{ $grupaId }}"
+                                    style="min-width:120px;">
+                                <option value="">—</option>
+                                @foreach(($vrsteByGrupa->get($grupaId) ?? []) as $v)
+                                    <option value="{{ $v->id }}" @selected($vrstaId === (int) $v->id)>
+                                        {{ \Illuminate\Support\Str::limit($v->naziv, 28) }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </td>
+                        <td>
+                            <select name="rows[{{ $idx }}][pozicija_radova_id]"
+                                    class="form-select form-select-sm js-pozicija"
+                                    data-vrsta="{{ $vrstaId }}"
+                                    style="min-width:120px;">
+                                <option value="">—</option>
+                                @foreach(($pozicijeByVrsta->get($vrstaId) ?? []) as $p)
+                                    <option value="{{ $p->id }}" @selected($pozId === (int) $p->id)>
+                                        {{ \Illuminate\Support\Str::limit($p->naziv, 28) }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </td>
+                        <td class="small">
+                            @if($aiStatus === 'ok')
+                                <span class="badge bg-success" title="confidence {{ $row['ai_confidence'] ?? '?' }}">OK</span>
+                            @elseif($aiStatus === 'failed')
+                                <span class="badge bg-danger" title="{{ $row['ai_note'] ?? '' }}">fail</span>
+                            @elseif($aiStatus !== '')
+                                <span class="badge bg-light text-dark">{{ $aiStatus }}</span>
+                            @else
+                                <span class="text-muted">—</span>
+                            @endif
+                        </td>
                         <td class="small">
                             @if(!empty($row['match_label']))
                                 {{ $row['match_label'] }}
@@ -167,7 +245,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="11" class="text-muted p-3">Nema stavki tipa „stavka” u draftu.</td></tr>
+                    <tr><td colspan="15" class="text-muted p-3">Nema stavki tipa „stavka” u draftu.</td></tr>
                 @endforelse
                 </tbody>
             </table>

@@ -19,6 +19,7 @@ class PredmerPrepareForAiService
         private readonly PredmerRowNormalizer $normalizer,
         private readonly PredmerRowSorter $sorter,
         private readonly PredmerQuantityResolver $quantityResolver,
+        private readonly PredmerRowMerger $rowMerger,
         private readonly PredmerAiEnrichmentAgent $aiAgent,
     ) {}
 
@@ -175,6 +176,7 @@ class PredmerPrepareForAiService
             throw new \RuntimeException('Nijedan red predmera nije prepoznat za izabrane grupe (sheet-ove).');
         }
 
+        $normalized = $this->rowMerger->merge($normalized);
         $rows = $this->quantityResolver->resolve($this->sorter->sort($normalized));
         $stats = [];
         foreach ($rows as $r) {
@@ -185,6 +187,7 @@ class PredmerPrepareForAiService
         $payload = [
             'meta' => array_merge($resolved, [
                 'project_id' => $project->id,
+                'project_name' => $project->name,
                 'tender_id' => $tender->id,
                 'files_scanned' => count($files),
                 'scan_sources' => array_map(fn ($s) => [

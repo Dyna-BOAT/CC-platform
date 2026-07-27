@@ -17,6 +17,7 @@ use App\Observers\ProjectObserver;
 use App\Observers\ProjectAssistantCacheObserver;
 use App\Services\Predmer\Contracts\PredmerAiEnrichmentAgent;
 use App\Services\Predmer\NullPredmerAiEnrichmentAgent;
+use App\Services\Predmer\OllamaPredmerAiEnrichmentAgent;
 use App\Services\AI\Embeddings\EmbeddingProviderInterface;
 use App\Services\AI\Embeddings\FakeEmbeddingProvider;
 use App\Services\AI\Embeddings\OllamaEmbeddingProvider;
@@ -49,7 +50,17 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        $this->app->bind(PredmerAiEnrichmentAgent::class, NullPredmerAiEnrichmentAgent::class);
+        $this->app->bind(PredmerAiEnrichmentAgent::class, function ($app) {
+            $agent = (string) config('predmer.ai.agent', 'ollama');
+            if (! config('predmer.ai.enabled', true) || $agent === 'none') {
+                return $app->make(NullPredmerAiEnrichmentAgent::class);
+            }
+            if ($agent === 'ollama') {
+                return $app->make(OllamaPredmerAiEnrichmentAgent::class);
+            }
+
+            return $app->make(NullPredmerAiEnrichmentAgent::class);
+        });
 
         $this->app->bind(EmbeddingProviderInterface::class, function ($app) {
             if ($app->environment('testing') || config('ai.provider') === 'fake') {
