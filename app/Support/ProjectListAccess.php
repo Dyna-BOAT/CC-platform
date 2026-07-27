@@ -13,6 +13,7 @@ class ProjectListAccess
     public const MATRIX_ONLY_ROLES = [
         'Project Manager',
         'PM',
+        'Koordinator projekta',
         'Menadžer gradilišne dokumentacije',
         'Menadzer gradilisne dokumentacije',
         'Menadzer projekta',
@@ -48,7 +49,6 @@ class ProjectListAccess
                 'Rukovodilac sektora projektovanja',
                 'Rukovodilac sektora za MEP',
                 'Rukovodilac sektora MEP',
-                'Koordinator projekta',
                 'Plan i analiza',
                 'Plan i anlaiza',
                 'Istraživanje i razvoj',
