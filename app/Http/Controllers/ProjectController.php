@@ -258,15 +258,42 @@ class ProjectController extends Controller
             ->get();
 
         $activeProjects = $projects
-            ->filter(fn ($p) => ($p->status ?? 'aktivan') !== 'zavrsen')
+            ->filter(fn ($p) => ! $this->isProjectStatusZavrsen($p->status))
             ->values();
         $completedProjects = $projects
-            ->filter(fn ($p) => ($p->status ?? '') === 'zavrsen')
+            ->filter(fn ($p) => $this->isProjectStatusZavrsen($p->status))
             ->values();
 
         $activeTab = $request->query('tab') === 'zavrseni' ? 'zavrseni' : 'aktivni';
 
         return view('projects.index', compact('activeProjects', 'completedProjects', 'activeTab'));
+    }
+
+    /**
+     * Terminologija UI: Aktivan / Zavrsen.
+     * Poređenje je case-insensitive (u bazi često stoji "Zavrsen" / "Aktivan").
+     */
+    private function isProjectStatusZavrsen(?string $status): bool
+    {
+        $s = mb_strtolower(trim((string) $status), 'UTF-8');
+        if ($s === '') {
+            return false;
+        }
+
+        $s = strtr($s, [
+            'š' => 's', 'Š' => 's',
+            'ć' => 'c', 'Ć' => 'c',
+            'č' => 'c', 'Č' => 'c',
+            'ž' => 'z', 'Ž' => 'z',
+            'đ' => 'dj', 'Đ' => 'dj',
+        ]);
+
+        return in_array($s, ['zavrsen', 'zavrseno'], true);
+    }
+
+    private function normalizeProjectStatusForStorage(?string $status): string
+    {
+        return $this->isProjectStatusZavrsen($status) ? 'zavrsen' : 'aktivan';
     }
 
     public function exportAzuriranjeUgovaranjaAll(Request $request)
@@ -327,8 +354,22 @@ class ProjectController extends Controller
             });
         }
 
-        if ($applyStatusFilter && $request->filled('status') && in_array($request->status, ['aktivan', 'zavrsen'], true)) {
-            $query->where('status', $request->status);
+        if ($applyStatusFilter && $request->filled('status')) {
+            $wanted = $this->normalizeProjectStatusForStorage($request->status);
+            if ($wanted === 'zavrsen') {
+                $query->where(function ($q) {
+                    $q->whereRaw('LOWER(TRIM(status)) IN (?, ?)', ['zavrsen', 'zavrseno'])
+                        ->orWhereRaw('LOWER(TRIM(status)) IN (?, ?)', ['završen', 'završeno']);
+                });
+            } else {
+                $query->where(function ($q) {
+                    $q->whereNull('status')
+                        ->orWhere('status', '')
+                        ->orWhereRaw('LOWER(TRIM(status)) NOT IN (?, ?, ?, ?)', [
+                            'zavrsen', 'zavrseno', 'završen', 'završeno',
+                        ]);
+                });
+            }
         }
 
         return $query;
@@ -1514,7 +1555,9 @@ class ProjectController extends Controller
         abort_unless(UserRoleAccess::canManageProjectAdministration(auth()->user()), 403);
 
         $data = $request->all();
-        // dd($data);
+        if (array_key_exists('status', $data)) {
+            $data['status'] = $this->normalizeProjectStatusForStorage($data['status'] ?? null);
+        }
         try {
             $project->update($data);
         } catch (\Error $th) {

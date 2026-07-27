@@ -20,7 +20,18 @@
                     </a>
                     @endif
                 </td>
-                <td>{{ ucfirst($project->status) ?? 'Nepoznat' }}</td>
+                <td>
+                    @php
+                        $stNorm = mb_strtolower(trim((string) ($project->status ?? '')), 'UTF-8');
+                        $stNorm = strtr($stNorm, ['š' => 's', 'ć' => 'c', 'č' => 'c', 'ž' => 'z', 'đ' => 'dj']);
+                        $isZavrsen = in_array($stNorm, ['zavrsen', 'zavrseno'], true);
+                    @endphp
+                    @if($isZavrsen)
+                        <span class="badge text-bg-secondary">Zavrsen</span>
+                    @else
+                        <span class="badge text-bg-success">Aktivan</span>
+                    @endif
+                </td>
                 <td class="d-flex flex-wrap gap-2">
                     @if(auth()->user()->canAccessUgovorInvestitor())
                     <a href="{{ route('ugovor-investitor.lista', $project->id) }}" class="btn btn-outline-dark btn-sm">
@@ -180,8 +191,13 @@
                                 <div class="mb-3">
                                     <label class="form-label">Status</label>
                                     <select name="status" class="form-select" required>
-                                        <option value="aktivan" @selected(($project->status ?? '') === 'aktivan')>Aktivan</option>
-                                        <option value="zavrsen" @selected(($project->status ?? '') === 'zavrsen')>Zavrsen</option>
+                                        @php
+                                            $stEdit = mb_strtolower(trim((string) ($project->status ?? '')), 'UTF-8');
+                                            $stEdit = strtr($stEdit, ['š' => 's', 'ć' => 'c', 'č' => 'c', 'ž' => 'z', 'đ' => 'dj']);
+                                            $editIsZavrsen = in_array($stEdit, ['zavrsen', 'zavrseno'], true);
+                                        @endphp
+                                        <option value="aktivan" @selected(! $editIsZavrsen)>Aktivan</option>
+                                        <option value="zavrsen" @selected($editIsZavrsen)>Zavrsen</option>
                                     </select>
                                 </div>
                                 <div class="mb-3">
