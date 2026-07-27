@@ -181,7 +181,7 @@
                                     <label class="form-label">Status</label>
                                     <select name="status" class="form-select" required>
                                         <option value="aktivan" @selected(($project->status ?? '') === 'aktivan')>Aktivan</option>
-                                        <option value="zavrsen" @selected(($project->status ?? '') === 'zavrsen')>Završen</option>
+                                        <option value="zavrsen" @selected(($project->status ?? '') === 'zavrsen')>Zavrsen</option>
                                     </select>
                                 </div>
                                 <div class="mb-3">

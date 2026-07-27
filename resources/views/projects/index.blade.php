@@ -21,7 +21,7 @@
                     aria-controls="tab-aktivni"
                     aria-selected="{{ ($activeTab ?? 'aktivni') === 'aktivni' ? 'true' : 'false' }}"
                 >
-                    Aktivni projekti
+                    Aktivan
                     <span class="badge text-bg-secondary ms-1">{{ $activeProjects->count() }}</span>
                 </button>
             </li>
@@ -36,7 +36,7 @@
                     aria-controls="tab-zavrseni"
                     aria-selected="{{ ($activeTab ?? 'aktivni') === 'zavrseni' ? 'true' : 'false' }}"
                 >
-                    Završeni projekti
+                    Zavrsen
                     <span class="badge text-bg-secondary ms-1">{{ $completedProjects->count() }}</span>
                 </button>
             </li>
@@ -63,7 +63,7 @@
             @include('projects.partials.project-list-table', [
                 'projects' => $activeProjects,
                 'rolesTopExec' => $rolesTopExec,
-                'emptyMessage' => 'Nema aktivnih projekata.',
+                'emptyMessage' => 'Nema projekata sa statusom Aktivan.',
             ])
         </div>
         <div
@@ -76,7 +76,7 @@
             @include('projects.partials.project-list-table', [
                 'projects' => $completedProjects,
                 'rolesTopExec' => $rolesTopExec,
-                'emptyMessage' => 'Nema završenih projekata.',
+                'emptyMessage' => 'Nema projekata sa statusom Zavrsen.',
             ])
         </div>
     </div>
