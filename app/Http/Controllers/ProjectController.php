@@ -253,9 +253,20 @@ class ProjectController extends Controller
      */
     public function index(Request $request)
     {
-        $projects = $this->buildProjectsIndexQuery($request)->orderBy('name')->get();
+        $projects = $this->buildProjectsIndexQuery($request, false)
+            ->orderBy('name')
+            ->get();
 
-        return view('projects.index', compact('projects'));
+        $activeProjects = $projects
+            ->filter(fn ($p) => ($p->status ?? 'aktivan') !== 'zavrsen')
+            ->values();
+        $completedProjects = $projects
+            ->filter(fn ($p) => ($p->status ?? '') === 'zavrsen')
+            ->values();
+
+        $activeTab = $request->query('tab') === 'zavrseni' ? 'zavrseni' : 'aktivni';
+
+        return view('projects.index', compact('activeProjects', 'completedProjects', 'activeTab'));
     }
 
     public function exportAzuriranjeUgovaranjaAll(Request $request)
@@ -291,7 +302,7 @@ class ProjectController extends Controller
         );
     }
 
-    private function buildProjectsIndexQuery(Request $request)
+    private function buildProjectsIndexQuery(Request $request, bool $applyStatusFilter = true)
     {
         $user = auth()->user();
 
@@ -316,7 +327,7 @@ class ProjectController extends Controller
             });
         }
 
-        if ($request->filled('status') && in_array($request->status, ['aktivan', 'zavrsen'], true)) {
+        if ($applyStatusFilter && $request->filled('status') && in_array($request->status, ['aktivan', 'zavrsen'], true)) {
             $query->where('status', $request->status);
         }
 
