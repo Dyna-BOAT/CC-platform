@@ -118,8 +118,8 @@
             <div class="card-body">
                 <p class="small text-muted mb-3">
                     Označite sheet-ove koje učitavate. Za svaki sheet <strong>izaberite grupu radova</strong> iz kataloga
-                    (predlog je automatski ako se ime sheet-a poklapa). Ako ništa ne označite, učitavaju se svi sheet-ovi
-                    sa mapiranjem koje ste podesili.
+                    (predlog je automatski ako se ime sheet-a poklapa), ili koristite <strong>naprednu pretragu</strong>
+                    po šifri/nazivu. Ako ništa ne označite, učitavaju se svi sheet-ovi sa mapiranjem koje ste podesili.
                 </p>
                 @if($sheetEntries === [])
                     <p class="small text-warning mb-0">Nema pronađenih sheet-ova u fajlovima na Drive-u. Proverite putanju ili osvežite stranicu posle uploada.</p>
@@ -153,10 +153,20 @@
                                                 @endif
                                                 <span class="text-break">{{ $entry['file_name'] }}</span>
                                             </label>
-                                            <div class="flex-grow-1" style="min-width: 220px;">
+                                            <div class="flex-grow-1" style="min-width: 280px;">
                                                 <label class="form-label small text-muted mb-0">Grupa radova</label>
+                                                <div class="position-relative mb-1">
+                                                    <input type="text"
+                                                           class="form-control form-control-sm predmer-sheet-kategorija-search"
+                                                           autocomplete="off"
+                                                           placeholder="Pretraga: šifra ili naziv grupe…"
+                                                           form="predmer-run-form"
+                                                           title="Napredna pretraga kategorija — bira grupu za ovaj sheet">
+                                                    <ul class="list-group predmer-sheet-kategorija-results position-absolute mt-1 start-0 shadow-sm w-100"
+                                                        style="z-index: 1080; max-height: 240px; overflow-y: auto; display: none;"></ul>
+                                                </div>
                                                 <select name="sheet_grupa_b64[{{ $keyB64 }}]"
-                                                        class="form-select form-select-sm"
+                                                        class="form-select form-select-sm predmer-sheet-grupa-select"
                                                         form="predmer-run-form">
                                                     <option value="">— automatski / bez mape —</option>
                                                     @foreach(($grupeRadova ?? []) as $g)
@@ -166,9 +176,11 @@
                                                     @endforeach
                                                 </select>
                                                 @if(!empty($entry['grupa_radova_naziv']) && (string) $oldGrupa === (string) ($entry['grupa_radova_id'] ?? ''))
-                                                    <div class="small text-success mt-1">Predlog: {{ $entry['grupa_radova_naziv'] }}</div>
+                                                    <div class="small text-success mt-1 predmer-sheet-grupa-hint">Predlog: {{ $entry['grupa_radova_naziv'] }}</div>
                                                 @elseif(empty($entry['grupa_radova_id']))
-                                                    <div class="small text-warning mt-1">Nema automatskog poklapanja — izaberite grupu.</div>
+                                                    <div class="small text-warning mt-1 predmer-sheet-grupa-hint">Nema automatskog poklapanja — izaberite grupu ili pretražite.</div>
+                                                @else
+                                                    <div class="small text-muted mt-1 predmer-sheet-grupa-hint d-none"></div>
                                                 @endif
                                             </div>
                                         </div>
@@ -323,7 +335,6 @@
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     const boxes = document.querySelectorAll('.predmer-sheet-checkbox');
-    if (!boxes.length) return;
 
     document.getElementById('predmer-sheets-all')?.addEventListener('click', function () {
         boxes.forEach(b => { b.checked = true; });
@@ -334,6 +345,142 @@ document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('predmer-sheets-default')?.addEventListener('click', function () {
         boxes.forEach(b => { b.checked = b.dataset.default === '1'; });
     });
+
+    const searchUrl = @json(route('ajax.search-kategorije'));
+
+    function hideResults(resultsEl) {
+        if (!resultsEl) return;
+        resultsEl.innerHTML = '';
+        resultsEl.style.display = 'none';
+    }
+
+    function showResults(resultsEl) {
+        if (resultsEl && resultsEl.children.length) {
+            resultsEl.style.display = 'block';
+        }
+    }
+
+    function applyGrupaToSelect(select, item) {
+        if (!select || !item) return;
+        const grupaId = item.grupa_radova_id != null ? String(item.grupa_radova_id) : '';
+        if (!grupaId) return;
+
+        let opt = [...select.options].find(o => o.value === grupaId);
+        if (!opt) {
+            opt = document.createElement('option');
+            opt.value = grupaId;
+            // Label iz pretrage (prvi segment do › ako postoji hijerarhija)
+            const label = String(item.label || '').split(' › ')[0] || ('Grupa #' + grupaId);
+            opt.textContent = label;
+            select.appendChild(opt);
+        }
+        select.value = grupaId;
+
+        const wrap = select.closest('.flex-grow-1');
+        const hint = wrap?.querySelector('.predmer-sheet-grupa-hint');
+        if (hint) {
+            hint.classList.remove('d-none', 'text-warning', 'text-muted');
+            hint.classList.add('text-success');
+            const typeLabel = item.type
+                ? String(item.type).charAt(0).toUpperCase() + String(item.type).slice(1)
+                : 'Grupa';
+            hint.textContent = 'Izabrano pretragom (' + typeLabel + '): ' + (item.label || opt.textContent);
+        }
+    }
+
+    function initSheetKategorijaSearch(input) {
+        if (!input || input.dataset.kategorijaSearchBound === '1') return;
+        input.dataset.kategorijaSearchBound = '1';
+
+        const wrap = input.closest('.flex-grow-1');
+        const resultsEl = wrap?.querySelector('.predmer-sheet-kategorija-results');
+        const select = wrap?.querySelector('.predmer-sheet-grupa-select');
+        if (!resultsEl || !select) return;
+
+        let timer = null;
+
+        if (resultsEl.dataset.kategorijaResultsBound !== '1') {
+            resultsEl.dataset.kategorijaResultsBound = '1';
+            resultsEl.addEventListener('mousedown', function (e) {
+                const li = e.target.closest('li[data-kategorija-payload]');
+                if (!li) return;
+                e.preventDefault();
+                e.stopPropagation();
+                try {
+                    const item = JSON.parse(decodeURIComponent(li.dataset.kategorijaPayload));
+                    applyGrupaToSelect(select, item);
+                    input.value = (item.label || '').split(' › ')[0] || item.label || '';
+                    hideResults(resultsEl);
+                } catch (err) {
+                    console.error('Predmer sheet kategorija selection error', err);
+                }
+            });
+        }
+
+        input.addEventListener('input', function () {
+            const q = this.value.trim();
+            clearTimeout(timer);
+            hideResults(resultsEl);
+            if (q.length < 1) return;
+
+            timer = setTimeout(function () {
+                fetch(searchUrl + '?q=' + encodeURIComponent(q), {
+                    headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+                })
+                    .then(function (r) { return r.json(); })
+                    .then(function (data) {
+                        resultsEl.innerHTML = '';
+                        // Preferiraj grupe, ali prikaži i niže nivoe (mapira se na njihovu grupu)
+                        const list = Array.isArray(data) ? data : [];
+                        const sorted = list.slice().sort(function (a, b) {
+                            const rank = { grupa: 0, vrsta: 1, pozicija: 2, podpozicija: 3 };
+                            return (rank[a.type] ?? 9) - (rank[b.type] ?? 9);
+                        });
+                        if (!sorted.length) {
+                            resultsEl.innerHTML = '<li class="list-group-item text-muted small">Nema rezultata</li>';
+                            showResults(resultsEl);
+                            return;
+                        }
+                        sorted.forEach(function (item) {
+                            if (!item.grupa_radova_id) return;
+                            const li = document.createElement('li');
+                            li.className = 'list-group-item list-group-item-action py-1 px-2';
+                            li.style.cursor = 'pointer';
+                            li.dataset.kategorijaPayload = encodeURIComponent(JSON.stringify(item));
+                            const typeLabel = item.type
+                                ? String(item.type).charAt(0).toUpperCase() + String(item.type).slice(1)
+                                : '';
+                            li.innerHTML = '<div class="fw-semibold small">' + (item.label || '') + '</div>'
+                                + (typeLabel ? '<div class="text-muted" style="font-size:10px;">' + typeLabel + ' → mapira sheet na grupu</div>' : '');
+                            resultsEl.appendChild(li);
+                        });
+                        if (!resultsEl.children.length) {
+                            resultsEl.innerHTML = '<li class="list-group-item text-muted small">Nema rezultata sa grupom</li>';
+                        }
+                        showResults(resultsEl);
+                    })
+                    .catch(function (err) {
+                        console.error('Predmer sheet kategorija search error', err);
+                    });
+            }, 250);
+        });
+
+        input.addEventListener('focus', function () {
+            if (resultsEl.children.length) showResults(resultsEl);
+        });
+    }
+
+    document.querySelectorAll('.predmer-sheet-kategorija-search').forEach(initSheetKategorijaSearch);
+
+    if (!window.__predmerSheetKategorijaOutsideBound) {
+        window.__predmerSheetKategorijaOutsideBound = true;
+        document.addEventListener('mousedown', function (e) {
+            if (e.target.closest('.predmer-sheet-kategorija-search') || e.target.closest('.predmer-sheet-kategorija-results')) {
+                return;
+            }
+            document.querySelectorAll('.predmer-sheet-kategorija-results').forEach(hideResults);
+        });
+    }
 });
 </script>
 @endsection
