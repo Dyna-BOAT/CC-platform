@@ -83,7 +83,7 @@
 
     <div class="alert alert-info py-2 small">
         Stavki za dinamiku: <strong>{{ $total }}</strong>
-        (samo tip <code>stavka</code>). Opis, kategorije (grupa → vrsta → pozicija → podpozicija), JM i količina se prenose u dinamiku.
+        (samo tip <code>stavka</code>). Opis, kategorije (pretraga ili grupa → vrsta → pozicija → podpozicija), JM i količina se prenose u dinamiku.
         Tipovi: Rad {{ $byTip['rad'] }} · Materijal {{ $byTip['materijal'] }} · RiM {{ $byTip['radimaterijal'] }}.
         @if(!empty($meta['loaded_sheets']))
             <span class="d-block mt-1">Sheet-ovi:
@@ -128,6 +128,7 @@
                         <th>#</th>
                         <th>Šifra</th>
                         <th style="min-width:180px;">Opis</th>
+                        <th style="min-width:150px;">Pretraga kat.</th>
                         <th style="min-width:130px;">Grupa</th>
                         <th style="min-width:130px;">Vrsta</th>
                         <th style="min-width:130px;">Pozicija</th>
@@ -170,6 +171,16 @@
                                       class="form-control form-control-sm"
                                       rows="2"
                                       style="min-width:180px;font-size:11px;">{{ $opisVal }}</textarea>
+                        </td>
+                        <td class="position-relative">
+                            <input type="text"
+                                   class="form-control form-control-sm predmer-kategorija-search"
+                                   autocomplete="off"
+                                   placeholder="Šifra ili naziv…"
+                                   title="Pretraga po grupi, vrsti, poziciji, podpoziciji"
+                                   style="min-width:140px;font-size:11px;">
+                            <ul class="list-group predmer-kategorija-results position-absolute mt-1 start-0 shadow-sm"
+                                style="z-index: 1080; max-height: 240px; overflow-y: auto; min-width: 320px; display: none;"></ul>
                         </td>
                         <td>
                             <select name="rows[{{ $idx }}][grupa_radova_id]"
@@ -300,7 +311,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="16" class="text-muted p-3">Nema stavki tipa „stavka” u draftu.</td></tr>
+                    <tr><td colspan="17" class="text-muted p-3">Nema stavki tipa „stavka” u draftu.</td></tr>
                 @endforelse
                 </tbody>
             </table>
@@ -410,6 +421,116 @@ document.addEventListener('DOMContentLoaded', function () {
             .catch(() => {});
     }
 
+    function applyKategorijaToRow(tr, item) {
+        if (!tr || !item) return Promise.resolve();
+        const grupa = tr.querySelector('.js-grupa');
+        if (item.grupa_radova_id && grupa) {
+            grupa.value = String(item.grupa_radova_id);
+        }
+        return loadVrste(tr, item.vrsta_radova_id || null)
+            .then(function () { return loadPozicije(tr, item.pozicija_radova_id || null); })
+            .then(function () { return loadPodpozicije(tr, item.podpozicija_radova_id || null); });
+    }
+
+    function initPredmerKategorijaSearch(input) {
+        if (!input || input.dataset.kategorijaSearchBound === '1') return;
+        input.dataset.kategorijaSearchBound = '1';
+
+        const tr = input.closest('tr');
+        const resultsEl = tr?.querySelector('.predmer-kategorija-results');
+        if (!tr || !resultsEl) return;
+
+        let timer = null;
+        const searchUrl = @json(route('ajax.search-kategorije'));
+
+        function hideResults() {
+            resultsEl.innerHTML = '';
+            resultsEl.style.display = 'none';
+        }
+
+        function showResults() {
+            if (resultsEl.children.length) {
+                resultsEl.style.display = 'block';
+            }
+        }
+
+        if (resultsEl.dataset.kategorijaResultsBound !== '1') {
+            resultsEl.dataset.kategorijaResultsBound = '1';
+            resultsEl.addEventListener('mousedown', function (e) {
+                const li = e.target.closest('li[data-kategorija-payload]');
+                if (!li) return;
+                e.preventDefault();
+                e.stopPropagation();
+                try {
+                    const item = JSON.parse(decodeURIComponent(li.dataset.kategorijaPayload));
+                    applyKategorijaToRow(tr, item).then(function () {
+                        input.value = item.label || '';
+                        hideResults();
+                    });
+                } catch (err) {
+                    console.error('Predmer kategorija selection error', err);
+                }
+            });
+        }
+
+        input.addEventListener('input', function () {
+            const q = this.value.trim();
+            clearTimeout(timer);
+            hideResults();
+            if (q.length < 1) return;
+
+            timer = setTimeout(function () {
+                fetch(searchUrl + '?q=' + encodeURIComponent(q), {
+                    headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+                })
+                    .then(function (r) { return r.json(); })
+                    .then(function (data) {
+                        resultsEl.innerHTML = '';
+                        if (!data || !data.length) {
+                            resultsEl.innerHTML = '<li class="list-group-item text-muted small">Nema rezultata</li>';
+                            showResults();
+                            return;
+                        }
+                        data.forEach(function (item) {
+                            const li = document.createElement('li');
+                            li.className = 'list-group-item list-group-item-action py-1 px-2';
+                            li.style.cursor = 'pointer';
+                            li.dataset.kategorijaPayload = encodeURIComponent(JSON.stringify(item));
+                            const typeLabel = item.type
+                                ? String(item.type).charAt(0).toUpperCase() + String(item.type).slice(1)
+                                : '';
+                            li.innerHTML = '<div class="fw-semibold small">' + (item.label || '') + '</div>'
+                                + (typeLabel ? '<div class="text-muted" style="font-size:10px;">' + typeLabel + '</div>' : '');
+                            resultsEl.appendChild(li);
+                        });
+                        showResults();
+                    })
+                    .catch(function (err) {
+                        console.error('Predmer kategorija search error', err);
+                    });
+            }, 250);
+        });
+
+        input.addEventListener('focus', function () {
+            if (resultsEl.children.length) showResults();
+        });
+    }
+
+    if (!window.__predmerKategorijaOutsideBound) {
+        window.__predmerKategorijaOutsideBound = true;
+        document.addEventListener('mousedown', function (e) {
+            if (e.target.closest('.predmer-kategorija-search') || e.target.closest('.predmer-kategorija-results')) {
+                return;
+            }
+            document.querySelectorAll('.predmer-kategorija-results').forEach(function (el) {
+                el.innerHTML = '';
+                el.style.display = 'none';
+            });
+        });
+    }
+
+    document.querySelectorAll('.predmer-kategorija-search').forEach(initPredmerKategorijaSearch);
+
     document.querySelectorAll('#predmer-propose-form tbody tr').forEach(function (tr) {
         const grupa = tr.querySelector('.js-grupa');
         const vrsta = tr.querySelector('.js-vrsta');
@@ -419,6 +540,15 @@ document.addEventListener('DOMContentLoaded', function () {
         vrsta?.addEventListener('change', function () { loadPozicije(tr, null); });
         poz?.addEventListener('change', function () { loadPodpozicije(tr, null); });
     });
+
+    const proposeForm = document.getElementById('predmer-propose-form');
+    if (proposeForm) {
+        proposeForm.addEventListener('submit', function () {
+            proposeForm.querySelectorAll('.js-vrsta, .js-pozicija, .js-podpozicija').forEach(function (el) {
+                if (el.disabled && el.value) el.disabled = false;
+            });
+        });
+    }
 
     const pollUrl = @json(route('dinamika.predmer-prepare.draft.ai-status', [$project, $draft]));
     const initialStatus = @json($aiEnrichmentStatus);
