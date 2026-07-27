@@ -190,6 +190,9 @@
             <label class="form-check-label small" for="predmer-run-ai">
                 AI obogaćivanje (Ollama) — napomena/faza, tip, predlog kategorija
             </label>
+            <div class="form-text ms-4">
+                AI radi u pozadini nakon učitavanja (draft stranica se sama osvežava). Za sinhroni AI na malom predmeru postavite <code>PREDMER_AI_SYNC_MAX_STAVKE</code> u .env.
+            </div>
         </div>
         <button type="submit" class="btn btn-primary" @disabled(!$project->tender)>
             Učitaj izabrane grupe predmera

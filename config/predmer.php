@@ -19,6 +19,9 @@ return [
         'model' => env('PREDMER_AI_MODEL', env('OLLAMA_MODEL', 'llama3.1:8b')),
         'num_predict' => (int) env('PREDMER_AI_NUM_PREDICT', 2048),
         'prompt_path' => env('PREDMER_AI_PROMPT_PATH', resource_path('ai/prompts/predmer-enrichment.md')),
+        /** AI u HTTP zahtevu samo za mali predmer (0 = uvek pozadina). */
+        'sync_max_stavke' => (int) env('PREDMER_AI_SYNC_MAX_STAVKE', 0),
+        'use_queue' => env('PREDMER_AI_USE_QUEUE', false),
     ],
 
     /*

@@ -3,10 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Models\Kategorije\GrupaRadova;
+use App\Models\Kategorije\PodpozicijaRadova;
 use App\Models\Kategorije\PozicijaRadova;
 use App\Models\Kategorije\VrstaRadova;
 use App\Models\PredmerPrepareDraft;
 use App\Models\Project;
+use App\Jobs\EnrichPredmerDraftJob;
 use App\Services\Predmer\PredmerDinamikaProposalService;
 use App\Services\Predmer\PredmerDriveUploadService;
 use App\Services\Predmer\PredmerPrepareForAiService;
@@ -105,6 +107,9 @@ class PredmerAiPrepareController extends Controller
         ]);
         $selectedSheets = array_values(array_filter($validated['sheets'] ?? []));
         $sheetGrupaMap = $this->decodeSheetGrupaMap($validated['sheet_grupa_b64'] ?? []);
+        $wantsAi = $request->boolean('run_ai', true)
+            && config('predmer.ai.enabled', true)
+            && config('predmer.ai.agent', 'ollama') !== 'none';
 
         try {
             if ($project->tender) {
@@ -113,7 +118,7 @@ class PredmerAiPrepareController extends Controller
 
             $payload = $service->prepare(
                 $project,
-                $request->boolean('run_ai', true),
+                false,
                 $selectedSheets !== [] ? $selectedSheets : null,
                 $sheetGrupaMap
             );
@@ -129,6 +134,18 @@ class PredmerAiPrepareController extends Controller
                 ->with('error', 'Greška pri učitavanju predmera: '.$e->getMessage());
         }
 
+        $stavkaCount = count(array_filter(
+            $payload['rows'] ?? [],
+            fn ($r) => ($r['row_type'] ?? 'stavka') === 'stavka'
+        ));
+        $syncMax = (int) config('predmer.ai.sync_max_stavke', 12);
+        $runAiSync = $wantsAi && $stavkaCount <= $syncMax;
+
+        if ($wantsAi && ! $runAiSync) {
+            $payload['meta']['ai_enrichment_status'] = 'queued';
+            $payload['meta']['ai_enrichment_queued_at'] = now()->toIso8601String();
+        }
+
         $draft = PredmerPrepareDraft::create([
             'project_id' => $project->id,
             'user_id' => auth()->id(),
@@ -137,17 +154,104 @@ class PredmerAiPrepareController extends Controller
             'payload' => $payload,
         ]);
 
+        if ($wantsAi) {
+            if ($runAiSync) {
+                @set_time_limit(600);
+                try {
+                    $enriched = app(\App\Services\Predmer\Contracts\PredmerAiEnrichmentAgent::class)->enrich($draft->payload);
+                    $enriched['meta']['ai_enrichment_status'] = 'done';
+                    $enriched['meta']['ai_enrichment_finished_at'] = now()->toIso8601String();
+                    $draft->payload = $enriched;
+                    $draft->row_count = count($enriched['rows'] ?? []);
+                    $draft->save();
+                } catch (\Throwable $e) {
+                    Log::error('Predmer sync AI enrichment failed', [
+                        'draft_id' => $draft->id,
+                        'message' => $e->getMessage(),
+                    ]);
+                    $meta = $draft->payload['meta'] ?? [];
+                    $meta['ai_enrichment_status'] = 'failed';
+                    $meta['ai_enrichment_error'] = mb_substr($e->getMessage(), 0, 500);
+                    $draft->payload = array_merge($draft->payload, ['meta' => $meta]);
+                    $draft->save();
+                }
+            } else {
+                $dispatch = EnrichPredmerDraftJob::dispatch($draft->id);
+                if (config('predmer.ai.use_queue', false)) {
+                    $dispatch->onQueue('default');
+                } else {
+                    $dispatch->afterResponse();
+                }
+            }
+        }
+
+        $successMsg = 'Učitano '.$draft->row_count.' redova.';
+        if ($wantsAi && ! $runAiSync) {
+            $successMsg .= ' AI obogaćivanje (Ollama) radi u pozadini — stranica će se osvežiti kad završi.';
+        } elseif ($wantsAi && $runAiSync) {
+            $successMsg .= ' AI obogaćivanje završeno.';
+        } else {
+            $successMsg .= ' Pregledaj match i tip (Rad/Materijal/RiM), pa predloži dinamiku.';
+        }
+
         if ($request->wantsJson()) {
             return response()->json([
                 'draft_id' => $draft->id,
                 'row_count' => $draft->row_count,
                 'redirect' => route('dinamika.predmer-prepare.draft', [$project, $draft]),
+                'ai_enrichment_status' => $draft->payload['meta']['ai_enrichment_status'] ?? null,
             ]);
         }
 
         return redirect()
             ->route('dinamika.predmer-prepare.draft', [$project, $draft])
-            ->with('success', 'Učitano '.$draft->row_count.' redova. Pregledaj match i tip (Rad/Materijal/RiM), pa predloži dinamiku.');
+            ->with('success', $successMsg);
+    }
+
+    public function aiEnrichmentStatus(Project $project, PredmerPrepareDraft $draft)
+    {
+        abort_unless(auth()->user()?->hasAnyRole(['admin', 'superadmin']), 403);
+        abort_unless((int) $draft->project_id === (int) $project->id, 404);
+
+        $meta = $draft->fresh()->payload['meta'] ?? [];
+
+        return response()->json([
+            'status' => $meta['ai_enrichment_status'] ?? (
+                (! empty($meta['ai_agent']) && $meta['ai_agent'] !== 'none') ? 'done' : 'none'
+            ),
+            'error' => $meta['ai_enrichment_error'] ?? null,
+            'stats' => $meta['ai_stats'] ?? null,
+            'agent' => $meta['ai_agent'] ?? null,
+            'model' => $meta['ai_model'] ?? null,
+        ]);
+    }
+
+    public function retryAiEnrichment(Project $project, PredmerPrepareDraft $draft)
+    {
+        abort_unless(auth()->user()?->hasAnyRole(['admin', 'superadmin']), 403);
+        abort_unless((int) $draft->project_id === (int) $project->id, 404);
+
+        if (! config('predmer.ai.enabled', true) || config('predmer.ai.agent') === 'none') {
+            return back()->with('error', 'AI obogaćivanje je isključeno u konfiguraciji.');
+        }
+
+        $payload = $draft->payload ?? [];
+        $meta = $payload['meta'] ?? [];
+        $meta['ai_enrichment_status'] = 'queued';
+        $meta['ai_enrichment_error'] = null;
+        $meta['ai_enrichment_queued_at'] = now()->toIso8601String();
+        $payload['meta'] = $meta;
+        $draft->payload = $payload;
+        $draft->save();
+
+        $dispatch = EnrichPredmerDraftJob::dispatch($draft->id);
+        if (config('predmer.ai.use_queue', false)) {
+            $dispatch->onQueue('default');
+        } else {
+            $dispatch->afterResponse();
+        }
+
+        return back()->with('success', 'AI obogaćivanje ponovo pokrenuto u pozadini.');
     }
 
     public function showDraft(Project $project, PredmerPrepareDraft $draft, PredmerDinamikaProposalService $proposal)
@@ -160,6 +264,7 @@ class PredmerAiPrepareController extends Controller
         $grupeRadova = GrupaRadova::query()->orderBy('sifra')->orderBy('naziv')->get(['id', 'sifra', 'naziv']);
         $vrsteRadova = VrstaRadova::query()->orderBy('sifra')->orderBy('naziv')->get(['id', 'grupa_radova_id', 'sifra', 'naziv']);
         $pozicijeRadova = PozicijaRadova::query()->orderBy('sifra')->orderBy('naziv')->limit(3000)->get(['id', 'vrsta_radova_id', 'sifra', 'naziv']);
+        $podpozicijeRadova = PodpozicijaRadova::query()->orderBy('sifra')->orderBy('naziv')->limit(3000)->get(['id', 'pozicija_radova_id', 'sifra', 'naziv']);
 
         return view('dinamika.predmer-prepare-draft', compact(
             'project',
@@ -169,6 +274,7 @@ class PredmerAiPrepareController extends Controller
             'grupeRadova',
             'vrsteRadova',
             'pozicijeRadova',
+            'podpozicijeRadova',
         ));
     }
 
@@ -191,8 +297,11 @@ class PredmerAiPrepareController extends Controller
             'rows.*.jedinica_mere' => 'nullable|string|max:50',
             'rows.*.kolicina' => 'nullable|string|max:64',
             'rows.*.napomene' => 'nullable|string|max:65000',
+            'rows.*.opis_aktivnosti' => 'nullable|string|max:65000',
+            'rows.*.grupa_radova_id' => 'nullable|integer|exists:grupa_radovas,id',
             'rows.*.vrsta_radova_id' => 'nullable|integer|exists:vrsta_radovas,id',
             'rows.*.pozicija_radova_id' => 'nullable|integer|exists:pozicija_radovas,id',
+            'rows.*.podpozicija_radova_id' => 'nullable|integer|exists:podpozicija_radovas,id',
         ]);
 
         $overrides = [];
@@ -211,11 +320,18 @@ class PredmerAiPrepareController extends Controller
                 'kolicina' => $kolicina,
                 'kolicina_final' => $kolicina,
                 'napomene' => isset($ov['napomene']) ? trim((string) $ov['napomene']) : null,
+                'opis_aktivnosti' => isset($ov['opis_aktivnosti']) ? trim((string) $ov['opis_aktivnosti']) : null,
+                'grupa_radova_id' => isset($ov['grupa_radova_id']) && $ov['grupa_radova_id'] !== ''
+                    ? (int) $ov['grupa_radova_id']
+                    : null,
                 'vrsta_radova_id' => isset($ov['vrsta_radova_id']) && $ov['vrsta_radova_id'] !== ''
                     ? (int) $ov['vrsta_radova_id']
                     : null,
                 'pozicija_radova_id' => isset($ov['pozicija_radova_id']) && $ov['pozicija_radova_id'] !== ''
                     ? (int) $ov['pozicija_radova_id']
+                    : null,
+                'podpozicija_radova_id' => isset($ov['podpozicija_radova_id']) && $ov['podpozicija_radova_id'] !== ''
+                    ? (int) $ov['podpozicija_radova_id']
                     : null,
             ], fn ($v) => $v !== null && $v !== '');
         }

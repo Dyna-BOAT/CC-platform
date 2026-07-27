@@ -32,15 +32,38 @@
         $total = count($stavke);
         $byTip = ['rad' => 0, 'materijal' => 0, 'radimaterijal' => 0];
         $aiStats = $meta['ai_stats'] ?? null;
+        $aiEnrichmentStatus = $meta['ai_enrichment_status'] ?? null;
         foreach ($stavke as $r) {
             $t = $r['tip_angazovanja'] ?? 'radimaterijal';
             if (isset($byTip[$t])) $byTip[$t]++;
         }
         $vrsteByGrupa = ($vrsteRadova ?? collect())->groupBy('grupa_radova_id');
         $pozicijeByVrsta = ($pozicijeRadova ?? collect())->groupBy('vrsta_radova_id');
+        $podpozicijeByPozicija = ($podpozicijeRadova ?? collect())->groupBy('pozicija_radova_id');
     @endphp
 
-    @if(!empty($meta['ai_agent']) && $meta['ai_agent'] !== 'none')
+    @if(in_array($aiEnrichmentStatus, ['queued', 'processing'], true))
+        <div class="alert alert-warning py-2 small d-flex flex-wrap align-items-center gap-2" id="ai-enrichment-banner">
+            <div class="spinner-border spinner-border-sm text-warning" role="status" aria-hidden="true"></div>
+            <div>
+                <strong>AI obogaćivanje u toku</strong> (Ollama) — napomena, faza, tip, kategorije.
+                Stranica će se automatski osvežiti kad završi (obično 1–5 min).
+            </div>
+        </div>
+    @elseif($aiEnrichmentStatus === 'failed')
+        <div class="alert alert-danger py-2 small d-flex flex-wrap align-items-center gap-2">
+            <div>
+                <strong>AI obogaćivanje nije uspelo.</strong>
+                {{ $meta['ai_enrichment_error'] ?? 'Nepoznata greška.' }}
+            </div>
+            <form method="POST" action="{{ route('dinamika.predmer-prepare.draft.ai-retry', [$project, $draft]) }}" class="ms-auto">
+                @csrf
+                <button type="submit" class="btn btn-sm btn-outline-danger">Ponovi AI</button>
+            </form>
+        </div>
+    @endif
+
+    @if(!empty($meta['ai_agent']) && $meta['ai_agent'] !== 'none' && $aiEnrichmentStatus === 'done')
         <div class="alert alert-secondary py-2 small">
             AI agent: <strong>{{ $meta['ai_agent'] }}</strong>
             @if(!empty($meta['ai_model']))
@@ -60,7 +83,7 @@
 
     <div class="alert alert-info py-2 small">
         Stavki za dinamiku: <strong>{{ $total }}</strong>
-        (samo tip <code>stavka</code>). JM i količina se prenose u dinamiku; možeš ih izmeniti pre predloga.
+        (samo tip <code>stavka</code>). Opis, kategorije (grupa → vrsta → pozicija → podpozicija), JM i količina se prenose u dinamiku.
         Tipovi: Rad {{ $byTip['rad'] }} · Materijal {{ $byTip['materijal'] }} · RiM {{ $byTip['radimaterijal'] }}.
         @if(!empty($meta['loaded_sheets']))
             <span class="d-block mt-1">Sheet-ovi:
@@ -103,16 +126,17 @@
                     <tr>
                         <th style="width:36px;"></th>
                         <th>#</th>
-                        <th>Grupa</th>
                         <th>Šifra</th>
-                        <th>Opis</th>
+                        <th style="min-width:180px;">Opis</th>
+                        <th style="min-width:130px;">Grupa</th>
+                        <th style="min-width:130px;">Vrsta</th>
+                        <th style="min-width:130px;">Pozicija</th>
+                        <th style="min-width:130px;">Podpozicija</th>
                         <th>JM</th>
                         <th style="min-width:100px;">Količina</th>
                         <th style="min-width:130px;">Tip (Rad/Mat/RiM)</th>
                         <th style="min-width:120px;">Akcija</th>
                         <th style="min-width:160px;">Napomena (faza, …)</th>
-                        <th style="min-width:130px;">Vrsta</th>
-                        <th style="min-width:130px;">Pozicija</th>
                         <th>AI</th>
                         <th>Match dinamika</th>
                         <th>Score</th>
@@ -128,6 +152,8 @@
                         $grupaId = (int) ($row['grupa_radova_id'] ?? 0);
                         $vrstaId = (int) ($row['vrsta_radova_id'] ?? 0);
                         $pozId = (int) ($row['pozicija_radova_id'] ?? 0);
+                        $podId = (int) ($row['podpozicija_radova_id'] ?? 0);
+                        $opisVal = trim((string) ($row['opis_aktivnosti'] ?? ''));
                         $napomenaVal = trim((string) ($row['napomene'] ?? ''));
                         $aiStatus = $row['ai_status'] ?? '';
                         $aiPredlog = $row['ai_predlog_nova_kategorija'] ?? '';
@@ -138,12 +164,67 @@
                                    data-action="{{ $action }}" checked>
                         </td>
                         <td class="text-muted">{{ $row['sort_index'] ?? ($idx + 1) }}</td>
-                        <td>
-                            <div>{{ \Illuminate\Support\Str::limit($row['grupa_radova'] ?? '—', 28) }}</div>
-                            <div class="text-muted">id {{ $row['grupa_radova_id'] ?? '—' }}</div>
-                        </td>
                         <td>{{ $row['sifra'] ?? $row['redni_broj_pozicije'] ?? '' }}</td>
-                        <td title="{{ $row['opis_aktivnosti'] ?? '' }}">{{ \Illuminate\Support\Str::limit($row['opis_aktivnosti'] ?? '', 70) }}</td>
+                        <td>
+                            <textarea name="rows[{{ $idx }}][opis_aktivnosti]"
+                                      class="form-control form-control-sm"
+                                      rows="2"
+                                      style="min-width:180px;font-size:11px;">{{ $opisVal }}</textarea>
+                        </td>
+                        <td>
+                            <select name="rows[{{ $idx }}][grupa_radova_id]"
+                                    class="form-select form-select-sm js-grupa"
+                                    style="min-width:130px;">
+                                <option value="">—</option>
+                                @foreach(($grupeRadova ?? []) as $g)
+                                    <option value="{{ $g->id }}" @selected($grupaId === (int) $g->id)>
+                                        {{ \Illuminate\Support\Str::limit($g->sifra.' — '.$g->naziv, 32) }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </td>
+                        <td>
+                            <select name="rows[{{ $idx }}][vrsta_radova_id]"
+                                    class="form-select form-select-sm js-vrsta"
+                                    data-grupa="{{ $grupaId }}"
+                                    style="min-width:130px;"
+                                    @disabled($grupaId <= 0)>
+                                <option value="">—</option>
+                                @foreach(($vrsteByGrupa->get($grupaId) ?? []) as $v)
+                                    <option value="{{ $v->id }}" @selected($vrstaId === (int) $v->id)>
+                                        {{ \Illuminate\Support\Str::limit($v->naziv, 28) }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </td>
+                        <td>
+                            <select name="rows[{{ $idx }}][pozicija_radova_id]"
+                                    class="form-select form-select-sm js-pozicija"
+                                    data-vrsta="{{ $vrstaId }}"
+                                    style="min-width:130px;"
+                                    @disabled($vrstaId <= 0)>
+                                <option value="">—</option>
+                                @foreach(($pozicijeByVrsta->get($vrstaId) ?? []) as $p)
+                                    <option value="{{ $p->id }}" @selected($pozId === (int) $p->id)>
+                                        {{ \Illuminate\Support\Str::limit($p->naziv, 28) }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </td>
+                        <td>
+                            <select name="rows[{{ $idx }}][podpozicija_radova_id]"
+                                    class="form-select form-select-sm js-podpozicija"
+                                    data-pozicija="{{ $pozId }}"
+                                    style="min-width:130px;"
+                                    @disabled($pozId <= 0)>
+                                <option value="">—</option>
+                                @foreach(($podpozicijeByPozicija->get($pozId) ?? []) as $pp)
+                                    <option value="{{ $pp->id }}" @selected($podId === (int) $pp->id)>
+                                        {{ \Illuminate\Support\Str::limit($pp->naziv, 28) }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </td>
                         <td>
                             <input type="text"
                                    name="rows[{{ $idx }}][jedinica_mere]"
@@ -194,32 +275,6 @@
                                 <div class="small text-info mt-1" title="Predlog nove kategorije">{{ \Illuminate\Support\Str::limit($aiPredlog, 40) }}</div>
                             @endif
                         </td>
-                        <td>
-                            <select name="rows[{{ $idx }}][vrsta_radova_id]"
-                                    class="form-select form-select-sm js-vrsta"
-                                    data-grupa="{{ $grupaId }}"
-                                    style="min-width:120px;">
-                                <option value="">—</option>
-                                @foreach(($vrsteByGrupa->get($grupaId) ?? []) as $v)
-                                    <option value="{{ $v->id }}" @selected($vrstaId === (int) $v->id)>
-                                        {{ \Illuminate\Support\Str::limit($v->naziv, 28) }}
-                                    </option>
-                                @endforeach
-                            </select>
-                        </td>
-                        <td>
-                            <select name="rows[{{ $idx }}][pozicija_radova_id]"
-                                    class="form-select form-select-sm js-pozicija"
-                                    data-vrsta="{{ $vrstaId }}"
-                                    style="min-width:120px;">
-                                <option value="">—</option>
-                                @foreach(($pozicijeByVrsta->get($vrstaId) ?? []) as $p)
-                                    <option value="{{ $p->id }}" @selected($pozId === (int) $p->id)>
-                                        {{ \Illuminate\Support\Str::limit($p->naziv, 28) }}
-                                    </option>
-                                @endforeach
-                            </select>
-                        </td>
                         <td class="small">
                             @if($aiStatus === 'ok')
                                 <span class="badge bg-success" title="confidence {{ $row['ai_confidence'] ?? '?' }}">OK</span>
@@ -245,7 +300,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="15" class="text-muted p-3">Nema stavki tipa „stavka” u draftu.</td></tr>
+                    <tr><td colspan="16" class="text-muted p-3">Nema stavki tipa „stavka” u draftu.</td></tr>
                 @endforelse
                 </tbody>
             </table>
@@ -254,6 +309,10 @@
 </div>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+    const URL_VRSTE = @json(url('/ajax/vrste-radova'));
+    const URL_POZ = @json(url('/ajax/pozicije-radova'));
+    const URL_POD = @json(url('/ajax/podpozicije-radova'));
+
     const sels = () => [...document.querySelectorAll('.js-row-sel')];
     document.getElementById('sel-all')?.addEventListener('click', () => sels().forEach(c => c.checked = true));
     document.getElementById('sel-none')?.addEventListener('click', () => sels().forEach(c => c.checked = false));
@@ -270,6 +329,114 @@ document.addEventListener('DOMContentLoaded', function () {
             });
         });
     });
+
+    function labelItem(item) {
+        const sifra = item.sifra ? String(item.sifra) + ' — ' : '';
+        return sifra + (item.naziv || item.name || '');
+    }
+
+    function resetSelect(sel, placeholder, disabled) {
+        if (!sel) return;
+        sel.innerHTML = '';
+        const o = document.createElement('option');
+        o.value = '';
+        o.textContent = placeholder;
+        sel.appendChild(o);
+        sel.value = '';
+        sel.disabled = !!disabled;
+    }
+
+    function fillSelect(sel, items, placeholder, selectedId) {
+        if (!sel) return;
+        resetSelect(sel, placeholder, false);
+        (items || []).forEach(function (item) {
+            const o = document.createElement('option');
+            o.value = String(item.id);
+            o.textContent = labelItem(item).slice(0, 40);
+            if (selectedId != null && selectedId !== '' && String(selectedId) === String(item.id)) {
+                o.selected = true;
+            }
+            sel.appendChild(o);
+        });
+        if (selectedId != null && selectedId !== '') sel.value = String(selectedId);
+        sel.disabled = false;
+    }
+
+    function loadVrste(tr, selectedId) {
+        const grupa = tr.querySelector('.js-grupa');
+        const vrsta = tr.querySelector('.js-vrsta');
+        const poz = tr.querySelector('.js-pozicija');
+        const pod = tr.querySelector('.js-podpozicija');
+        const grupaId = grupa?.value || '';
+        resetSelect(vrsta, '—', !grupaId);
+        resetSelect(poz, '—', true);
+        resetSelect(pod, '—', true);
+        if (!grupaId) return Promise.resolve();
+        return fetch(URL_VRSTE + '/' + encodeURIComponent(grupaId), {
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+        })
+            .then(r => r.json())
+            .then(data => fillSelect(vrsta, data, '—', selectedId || null))
+            .catch(() => {});
+    }
+
+    function loadPozicije(tr, selectedId) {
+        const vrsta = tr.querySelector('.js-vrsta');
+        const poz = tr.querySelector('.js-pozicija');
+        const pod = tr.querySelector('.js-podpozicija');
+        const vrstaId = vrsta?.value || '';
+        resetSelect(poz, '—', !vrstaId);
+        resetSelect(pod, '—', true);
+        if (!vrstaId) return Promise.resolve();
+        return fetch(URL_POZ + '/' + encodeURIComponent(vrstaId), {
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+        })
+            .then(r => r.json())
+            .then(data => fillSelect(poz, data, '—', selectedId || null))
+            .catch(() => {});
+    }
+
+    function loadPodpozicije(tr, selectedId) {
+        const poz = tr.querySelector('.js-pozicija');
+        const pod = tr.querySelector('.js-podpozicija');
+        const pozId = poz?.value || '';
+        resetSelect(pod, '—', !pozId);
+        if (!pozId) return Promise.resolve();
+        return fetch(URL_POD + '/' + encodeURIComponent(pozId), {
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+        })
+            .then(r => r.json())
+            .then(data => fillSelect(pod, data, '—', selectedId || null))
+            .catch(() => {});
+    }
+
+    document.querySelectorAll('#predmer-propose-form tbody tr').forEach(function (tr) {
+        const grupa = tr.querySelector('.js-grupa');
+        const vrsta = tr.querySelector('.js-vrsta');
+        const poz = tr.querySelector('.js-pozicija');
+        if (!grupa) return;
+        grupa.addEventListener('change', function () { loadVrste(tr, null); });
+        vrsta?.addEventListener('change', function () { loadPozicije(tr, null); });
+        poz?.addEventListener('change', function () { loadPodpozicije(tr, null); });
+    });
+
+    const pollUrl = @json(route('dinamika.predmer-prepare.draft.ai-status', [$project, $draft]));
+    const initialStatus = @json($aiEnrichmentStatus);
+    if (initialStatus === 'queued' || initialStatus === 'processing') {
+        const poll = () => {
+            fetch(pollUrl, { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
+                .then(r => r.ok ? r.json() : null)
+                .then(data => {
+                    if (!data) return;
+                    if (data.status === 'done' || data.status === 'failed') {
+                        window.location.reload();
+                    }
+                })
+                .catch(() => {});
+        };
+        poll();
+        setInterval(poll, 4000);
+    }
 });
 </script>
 @endsection

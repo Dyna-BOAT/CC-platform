@@ -90,6 +90,19 @@ class PredmerDinamikaProposalService
                 if ($kol !== null && $kol !== '') {
                     $update['kolicina'] = is_numeric($kol) ? (float) $kol : null;
                 }
+                $opisLink = trim((string) ($row['opis_aktivnosti'] ?? ''));
+                if ($opisLink !== '') {
+                    $update['opis_radova'] = mb_substr($opisLink, 0, 65000);
+                }
+                $napLink = trim((string) ($row['napomene'] ?? ''));
+                if ($napLink !== '') {
+                    $update['napomene'] = mb_substr($napLink, 0, 65000);
+                }
+                foreach (['grupa_radova_id', 'vrsta_radova_id', 'pozicija_radova_id', 'podpozicija_radova_id'] as $catKey) {
+                    if (! empty($row[$catKey])) {
+                        $update[$catKey] = (int) $row[$catKey];
+                    }
+                }
                 if ($update !== []) {
                     DinamikaIzvodjenja::where('id', (int) $row['match_dinamika_id'])->update($update);
                 }
@@ -131,6 +144,7 @@ class PredmerDinamikaProposalService
             $grupaRadovaId = $row['grupa_radova_id'] ?? null;
             $vrstaRadovaId = $row['vrsta_radova_id'] ?? null;
             $pozicijaRadovaId = $row['pozicija_radova_id'] ?? null;
+            $podpozicijaRadovaId = $row['podpozicija_radova_id'] ?? null;
 
             $base = [
                 'project_id' => $project->id,
@@ -145,6 +159,7 @@ class PredmerDinamikaProposalService
                 'grupa_radova_id' => $grupaRadovaId,
                 'vrsta_radova_id' => $vrstaRadovaId,
                 'pozicija_radova_id' => $pozicijaRadovaId,
+                'podpozicija_radova_id' => $podpozicijaRadovaId,
                 'opis_radova' => $opis,
                 'jedinica_mere' => $jm !== '' ? mb_substr($jm, 0, 50) : null,
                 'kolicina' => $kolicina,
