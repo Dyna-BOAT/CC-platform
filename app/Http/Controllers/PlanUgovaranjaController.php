@@ -14,6 +14,7 @@ use App\Models\UgovorPodizvodjac;
 use App\Models\SituacijaUlazna;
 use App\Models\SituacijaIzlazna;
 use App\Services\Finance\GanttCashflowPsitService;
+use App\Services\Finance\GanttPlanAvansService;
 use App\Services\Finance\IzlaznaSituacijaObracunService;
 use App\Models\UgovorInvestitor;
 use App\Services\Finance\UlaznaFakturaUgovorSaldo;
@@ -2126,32 +2127,15 @@ class PlanUgovaranjaController extends Controller
         $ganttProjektovanaNaplataTotal = array_sum($ganttProjektovanaNaplataByMonth);
         $ganttProjektovanaNaplataValuta = (string) ($ugovor?->valuta ?? $ganttTimelineValuta ?? 'RSD');
 
-        // Plan avansa po mesecu: iz ugovora podizvođača (avans=true, procenat × vrednost)
+        // Plan avansa po mesecu: iznos ugovora × avans%; mesec = početak radova iz dinamike.
         $ganttPlanAvansByMonth = [];
+        $ganttPlanAvansDetailsByMonth = [];
         try {
-            $ugovori = UgovorPodizvodjac::query()
-                ->where('avans', true)
-                ->whereHas('planUgovaranja', function ($q) use ($project) {
-                    $q->where('project_id', $project->id);
-                })
-                ->with(['planUgovaranja:id,project_id,pocetak_ir'])
-                ->get(['id', 'plan_ugovaranja_id', 'avans_iznos', 'vrednost', 'pocetak']);
-
-            foreach ($ugovori as $ug) {
-                $d = null;
-                if (!empty($ug->pocetak)) {
-                    $d = Carbon::parse($ug->pocetak);
-                } elseif (!empty($ug->planUgovaranja?->pocetak_ir)) {
-                    $d = Carbon::parse($ug->planUgovaranja->pocetak_ir);
-                }
-                if (!$d) continue;
-                $k = $d->format('Y-m');
-                $amt = $ug->izracunatiAvansIznos();
-                if ($amt <= 0) continue;
-                $ganttPlanAvansByMonth[$k] = ($ganttPlanAvansByMonth[$k] ?? 0) + $amt;
-            }
+            $avansPack = app(GanttPlanAvansService::class)->forProject($project);
+            $ganttPlanAvansByMonth = $avansPack['by_month'] ?? [];
+            $ganttPlanAvansDetailsByMonth = $avansPack['details_by_month'] ?? [];
         } catch (\Throwable $e) {
-            // ignore
+            Log::warning('Gantt plan avans nije učitan: '.$e->getMessage());
         }
 
         // Zbirno ispred prikaza po mesecima.
@@ -2279,6 +2263,7 @@ class PlanUgovaranjaController extends Controller
             'ganttTimelineValuta',
             'ganttIsEurTimeline',
             'ganttPlanAvansByMonth',
+            'ganttPlanAvansDetailsByMonth',
             'ganttTotalPuPlan',
             'ganttTotalPuByCurrency',
             'ganttTotalUracunatoInvestitor',

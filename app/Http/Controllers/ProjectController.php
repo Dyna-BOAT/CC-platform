@@ -1127,19 +1127,9 @@ class ProjectController extends Controller
         } catch (\Throwable $e) {}
 
         try {
-            $planIds = $planItems->pluck('id')->all();
-            if (!empty($planIds)) {
-                $ugovori = UgovorPodizvodjac::query()
-                    ->where('avans', true)
-                    ->whereIn('plan_ugovaranja_id', $planIds)
-                    ->get(['avans_iznos', 'vrednost', 'avans', 'pocetak', 'plan_ugovaranja_id']);
-                foreach ($ugovori as $u) {
-                    $d = $u->pocetak ?: ($planItems->firstWhere('id', $u->plan_ugovaranja_id)?->pocetak_ir);
-                    if (!$d) continue;
-                    $k = \Carbon\Carbon::parse($d)->format('Y-m');
-                    if ($k === $bucketMonthKey) $avans += $u->izracunatiAvansIznos();
-                }
-            }
+            $avansPack = app(\App\Services\Finance\GanttPlanAvansService::class)
+                ->forProject($project, $planItems->pluck('id'));
+            $avans = (float) (($avansPack['by_month'][$bucketMonthKey] ?? 0) ?: 0);
         } catch (\Throwable $e) {}
 
         // Kritične pozicije: grupe koje imaju label stop/kriticna (prefer confirmed)

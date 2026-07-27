@@ -1438,6 +1438,34 @@
                                     $projNaplValuta = $ganttProjektovanaNaplataValuta ?? $currency;
                                     $isplaceno = (float) (($ganttIsplacenoByMonth[$monthKey] ?? 0) ?: 0);
                                     $planAvans = (float) (($ganttPlanAvansByMonth[$monthKey] ?? 0) ?: 0);
+                                    $planAvansDetails = $ganttPlanAvansDetailsByMonth[$monthKey] ?? [];
+                                    $planAvansBody = "Avans (plan avansa po podizvođaču)\n\n"
+                                        ."Šta znači: koliko para planiramo da isplatimo kao avans kom podizvođaču u ovom mesecu.\n\n"
+                                        ."Kako se računa: za ugovore sa avans=true, iznos = vrednost ugovora × avans (%) / 100.\n\n"
+                                        ."Koji datum određuje mesec (prioritet):\n"
+                                        ."1) početak radova iz dinamike (najraniji početak_ir u poslednjoj verziji povezanih stavki),\n"
+                                        ."2) početak plana (plan.pocetak_ir),\n"
+                                        ."3) početak ugovora (ugovor.pocetak).\n\n"
+                                        ."Izvor: ugovori podizvođača + dinamika izvođenja.";
+                                    if (!empty($planAvansDetails) && $canSeeMoney) {
+                                        $planAvansBody .= "\n\nPo podizvođaču u ".$month->format('M Y').":";
+                                        foreach ($planAvansDetails as $row) {
+                                            $srcLabel = match ($row['date_source'] ?? '') {
+                                                'dinamika' => 'dinamika',
+                                                'plan' => 'plan',
+                                                'ugovor' => 'ugovor',
+                                                default => '?',
+                                            };
+                                            $planAvansBody .= "\n• ".($row['partner'] ?? '—')
+                                                .": ".number_format((float) ($row['amount'] ?? 0), 0, ',', '.')
+                                                ." ".($row['valuta'] ?? $currency)
+                                                ." (".number_format((float) ($row['procenat'] ?? 0), 0)."%"
+                                                ." · ".($row['date'] ?? '—')
+                                                ." · ".$srcLabel.")";
+                                        }
+                                    } elseif (empty($planAvansDetails)) {
+                                        $planAvansBody .= "\n\nNema planiranih avansa u ovom mesecu.";
+                                    }
                                 @endphp
                                 <div class="border rounded bg-white p-1"
                                      style="min-width: 190px; text-align: center; vertical-align: top;"
@@ -1522,8 +1550,8 @@
 
                                             <span class="badge bg-danger js-cashflow-info"
                                                   style="font-size: 9px; font-weight: 700; max-width: 100%; white-space: normal; line-height: 1.2; cursor:pointer;"
-                                                  data-cf-title="Avans"
-                                                  data-cf-body="Avans (plan avansa)\n\nŠta znači: planirani avansi prema podizvođačima/dobavljačima u ovom mesecu.\n\nKako se računa: za ugovore sa avans=true, iznos = vrednost ugovora × avans (%) / 100.\n\nKoji datum određuje mesec: mesec početka ugovora (ugovor.pocetak); ako nije unet, koristi se početak plana (plan.pocetak_ir) povezane stavke.\n\nIzvor: ugovori podizvođača (ugovor_podizvodjacs) + veza na plan ugovaranja.">
+                                                  data-cf-title="Avans — {{ $month->format('M Y') }}"
+                                                  data-cf-body="{{ e($planAvansBody) }}">
                                                 Avans <span class="ms-1" style="font-weight: 900; font-size: 10px; line-height: 1;">i</span>
                                                 @if($canSeeMoney)
                                                     {{ $planAvans > 0 ? number_format($planAvans, 0, ',', '.') : '—' }}
@@ -1605,6 +1633,12 @@
                             <div class="d-flex align-items-center gap-2 flex-wrap">
                                 <span class="badge bg-dark">PU 120.000 RSD</span>
                                 <span><small class="text-muted"><strong>PU</strong> = planirani trošak po mesecu iz <strong>vrednost_radova</strong> sa stavke plana ugovaranja, raspoređen proporcionalno broju planiranih dana stavke u tom mesecu.</small></span>
+                            </div>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                <span class="badge bg-danger">Avans 50.000 RSD</span>
+                                <span><small class="text-muted"><strong>Avans</strong> = planirani avans po podizvođaču (vrednost ugovora × %). Mesec = <strong>početak radova iz dinamike</strong> (klik na badge za listu po firmi).</small></span>
                             </div>
                         </div>
                         <div class="col-md-4 mb-3">
