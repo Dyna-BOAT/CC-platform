@@ -45,4 +45,30 @@ class PredmerPrepareDraft extends Model
         $this->payload = $payload;
         $this->row_count = count($rows);
     }
+
+    /**
+     * Poslednji draft projekta bez učitavanja ogromnog JSON payload-a
+     * (izbegava MySQL "Out of sort memory" pri ORDER BY na full redovima).
+     */
+    public static function latestSummaryForProject(int $projectId): ?self
+    {
+        $latestId = static::query()
+            ->where('project_id', $projectId)
+            ->max('id');
+
+        if (! $latestId) {
+            return null;
+        }
+
+        return static::query()->find($latestId, [
+            'id',
+            'project_id',
+            'user_id',
+            'status',
+            'row_count',
+            'dinamika_verzija_br',
+            'created_at',
+            'updated_at',
+        ]);
+    }
 }

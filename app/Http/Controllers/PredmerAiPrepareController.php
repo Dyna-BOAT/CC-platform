@@ -28,10 +28,7 @@ class PredmerAiPrepareController extends Controller
             ? $service->discoverSheets($project)
             : ['entries' => [], 'grouped_by_sheet' => []];
         $grupeRadova = GrupaRadova::query()->orderBy('sifra')->orderBy('naziv')->get(['id', 'sifra', 'naziv']);
-        $latestDraft = PredmerPrepareDraft::query()
-            ->where('project_id', $project->id)
-            ->latest('id')
-            ->first();
+        $latestDraft = PredmerPrepareDraft::latestSummaryForProject((int) $project->id);
 
         return view('dinamika.predmer-prepare', compact(
             'project',
