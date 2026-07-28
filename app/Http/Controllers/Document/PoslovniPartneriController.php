@@ -49,7 +49,6 @@ class PoslovniPartneriController extends Controller
         $query = $request->input('q', '');
 
         $partners = PoslovniPartner::query()
-            ->visibleInLists()
             ->with('kontakti')
             ->searchTerm($query)
             ->select('id', 'naziv', 'email', 'drzava', 'pib', 'primarna_delatnost')
