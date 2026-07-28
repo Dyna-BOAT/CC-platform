@@ -85,6 +85,12 @@ class UgovorInvestitorController extends Controller
 
         $depozitRaw = $request->input('ugovor.depozit');
         $depozit = self::parseProcenatInput($depozitRaw);
+        $garancijaProcRaw = $request->input('ugovor.garancija_procenat');
+        $garancijaProc = $garancijaProcRaw === null || $garancijaProcRaw === ''
+            ? null
+            : max(0, min(100, round((float) str_replace(',', '.', (string) $garancijaProcRaw), 2)));
+        $garancijaTip = (string) $request->input('ugovor.garancija_tip', '');
+        $garancijaInstrument = (string) $request->input('ugovor.garancija_instrument', '');
 
         $danaPrometaRaw = $request->input('ugovor.dana_od_datuma_prometa');
         $danaOdDatumaPrometa = $danaPrometaRaw === null || $danaPrometaRaw === ''
@@ -98,6 +104,7 @@ class UgovorInvestitorController extends Controller
             'uslovi_placanja'     => $request->input('ugovor.uslovi_placanja'),
             'avans'               => $avans,
             'depozit'             => $depozit,
+            'garancija_procenat'  => $garancijaProc,
             'dana_od_datuma_prometa' => $danaOdDatumaPrometa,
             'valuta'              => $request->input('ugovor.valuta'),
             'pocetak'             => $request->input('ugovor.pocetak'),
@@ -115,13 +122,19 @@ class UgovorInvestitorController extends Controller
         $ugovor->otpad = (bool) $request->input('ugovor.otpad', false);
 
         // Tip garancije / instrumenta kao nezavisni checkbox-i
-        $ugovor->bankarska_garancija = (bool) $request->input('ugovor.bankarska_garancija', false);
-        $ugovor->menica = (bool) $request->input('ugovor.menica', false);
+        $ugovor->bankarska_garancija = $garancijaInstrument === 'bankarska_garancija';
+        $ugovor->menica = $garancijaInstrument === 'menica';
 
-        $ugovor->garancija_avans = (bool) $request->input('ugovor.garancija_avans', false);
-        $ugovor->garancija_dobro_izvrsenje_posla = (bool) $request->input('ugovor.garancija_dobro_izvrsenje_posla', false);
-        $ugovor->garancija_garantni_rok = (bool) $request->input('ugovor.garancija_garantni_rok', false);
-        $ugovor->garancija_depozit = (bool) $request->input('ugovor.garancija_depozit', false);
+        $ugovor->garancija_avans = $garancijaTip === 'garancija_avans';
+        $ugovor->garancija_dobro_izvrsenje_posla = $garancijaTip === 'garancija_dobro_izvrsenje_posla';
+        $ugovor->garancija_garantni_rok = $garancijaTip === 'garancija_garantni_rok';
+        $ugovor->garancija_depozit = $garancijaTip === 'garancija_depozit';
+        if ($ugovor->garancija_dobro_izvrsenje_posla && $garancijaProc !== null) {
+            $ugovor->retencija_dobro_izvrsenje_procenat = $garancijaProc;
+        }
+        if ($ugovor->garancija_depozit && $garancijaProc !== null) {
+            $ugovor->depozit = (int) round($garancijaProc);
+        }
  
         if ($request->hasFile('ugovor.dokument')) {
             $googleController = new \App\Http\Controllers\GoogleAuthController();

@@ -1392,6 +1392,11 @@ class PlanPodugovaranjaController extends Controller
         if ((bool) $ugovor->depozit) {
             $sredstvaObezbedjenja[] = 'Depozit';
         }
+        $garProc = $ugovor->garancijaProcenat();
+        if ($garProc > 0 && !empty($sredstvaObezbedjenja)) {
+            $last = array_pop($sredstvaObezbedjenja);
+            $sredstvaObezbedjenja[] = $last . ' ' . rtrim(rtrim(number_format($garProc, 2, '.', ''), '0'), '.') . '%';
+        }
 
         $usloviPlacanja = 'Bez avansa';
         if ((bool) $ugovor->avans) {
@@ -1637,11 +1642,9 @@ class PlanPodugovaranjaController extends Controller
             'napomene' => 'nullable|string|max:5000',
             'bznr' => 'nullable|boolean',
             'otpad' => 'nullable|boolean',
-            'bankarska_garancija' => 'nullable|boolean',
-            'menica' => 'nullable|boolean',
-            'dobro_izvrsenje_posla' => 'nullable|boolean',
-            'garancija_garantni_rok' => 'nullable|boolean',
-            'depozit' => 'nullable|boolean',
+            'garancija_instrument' => 'nullable|in:bankarska_garancija,menica',
+            'garancija_tip' => 'nullable|in:dobro_izvrsenje_posla,garancija_garantni_rok,depozit',
+            'garancija_procenat' => 'nullable|numeric|min:0|max:100',
         ];
 
         $request->validate($rules);
@@ -1715,6 +1718,10 @@ class PlanPodugovaranjaController extends Controller
                         return response()->json(['error' => 'Ova odobrena ponuda je već povezana sa ugovorom (1:1).'], 422);
                     }
 
+                    $garInstrument = (string) $request->input('garancija_instrument', '');
+                    $garTip = (string) $request->input('garancija_tip', '');
+                    $garProc = $request->filled('garancija_procenat') ? (float) $request->input('garancija_procenat') : null;
+
                     $ugovor = UgovorPodizvodjac::create([
                         'plan_ugovaranja_id' => $plan->id,
                         'created_by' => auth()->id(),
@@ -1731,11 +1738,12 @@ class PlanPodugovaranjaController extends Controller
                         'napomene' => $request->input('napomene') ?: ($plan->napomene ?? null),
                         'bznr' => (bool) $request->boolean('bznr', false),
                         'otpad' => (bool) $request->boolean('otpad', false),
-                        'bankarska_garancija' => (bool) $request->boolean('bankarska_garancija', false),
-                        'menica' => (bool) $request->boolean('menica', false),
-                        'dobro_izvrsenje_posla' => (bool) $request->boolean('dobro_izvrsenje_posla', false),
-                        'garancija_garantni_rok' => (bool) $request->boolean('garancija_garantni_rok', false),
-                        'depozit' => (bool) $request->boolean('depozit', false),
+                        'bankarska_garancija' => $garInstrument === 'bankarska_garancija',
+                        'menica' => $garInstrument === 'menica',
+                        'dobro_izvrsenje_posla' => $garTip === 'dobro_izvrsenje_posla',
+                        'garancija_garantni_rok' => $garTip === 'garancija_garantni_rok',
+                        'depozit' => $garTip === 'depozit',
+                        'garancija_procenat' => $garProc,
                     ]);
 
                     PlanUgovaranjaFile::create([
@@ -1819,11 +1827,9 @@ class PlanPodugovaranjaController extends Controller
             'napomene' => 'nullable|string|max:5000',
             'bznr' => 'nullable|boolean',
             'otpad' => 'nullable|boolean',
-            'bankarska_garancija' => 'nullable|boolean',
-            'menica' => 'nullable|boolean',
-            'dobro_izvrsenje_posla' => 'nullable|boolean',
-            'garancija_garantni_rok' => 'nullable|boolean',
-            'depozit' => 'nullable|boolean',
+            'garancija_instrument' => 'nullable|in:bankarska_garancija,menica',
+            'garancija_tip' => 'nullable|in:dobro_izvrsenje_posla,garancija_garantni_rok,depozit',
+            'garancija_procenat' => 'nullable|numeric|min:0|max:100',
             'supplier_id' => 'nullable|integer|exists:poslovni_partners,id',
             'file' => 'nullable|file|max:512000',
         ]);
@@ -1862,6 +1868,12 @@ class PlanPodugovaranjaController extends Controller
             return back()->with('error', 'Ova odobrena ponuda je već povezana sa drugim ugovorom (1:1).');
         }
 
+        $garInstrument = (string) $request->input('garancija_instrument', '');
+        $garTip = (string) $request->input('garancija_tip', '');
+        $garProc = array_key_exists('garancija_procenat', $data) && $data['garancija_procenat'] !== null && $data['garancija_procenat'] !== ''
+            ? (float) $data['garancija_procenat']
+            : null;
+
         $update = [
             'plan_ugovaranja_id' => $plan->id,
             'odobrena_ponuda_file_id' => $odobrenaFile->id,
@@ -1875,11 +1887,12 @@ class PlanPodugovaranjaController extends Controller
             'avans_iznos' => $data['avans_iznos'] ?? $ugovor->avans_iznos,
             'bznr' => (bool) $request->boolean('bznr', (bool) $ugovor->bznr),
             'otpad' => (bool) $request->boolean('otpad', (bool) $ugovor->otpad),
-            'bankarska_garancija' => (bool) $request->boolean('bankarska_garancija', (bool) $ugovor->bankarska_garancija),
-            'menica' => (bool) $request->boolean('menica', (bool) $ugovor->menica),
-            'dobro_izvrsenje_posla' => (bool) $request->boolean('dobro_izvrsenje_posla', (bool) $ugovor->dobro_izvrsenje_posla),
-            'garancija_garantni_rok' => (bool) $request->boolean('garancija_garantni_rok', (bool) $ugovor->garancija_garantni_rok),
-            'depozit' => (bool) $request->boolean('depozit', (bool) $ugovor->depozit),
+            'bankarska_garancija' => $garInstrument === 'bankarska_garancija',
+            'menica' => $garInstrument === 'menica',
+            'dobro_izvrsenje_posla' => $garTip === 'dobro_izvrsenje_posla',
+            'garancija_garantni_rok' => $garTip === 'garancija_garantni_rok',
+            'depozit' => $garTip === 'depozit',
+            'garancija_procenat' => $garProc,
         ];
 
         if (!empty($data['supplier_id'])) {

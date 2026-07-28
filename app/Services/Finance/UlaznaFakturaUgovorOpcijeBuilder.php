@@ -12,7 +12,6 @@ use Illuminate\Support\Facades\Schema;
 
 class UlaznaFakturaUgovorOpcijeBuilder
 {
-    public const GARANTNI_ZADRZAVANJE_PROCENAT = UgovorPodizvodjac::ZADRZAVANJE_PROCENAT;
 
     /**
      * @return array{
@@ -145,7 +144,7 @@ class UlaznaFakturaUgovorOpcijeBuilder
         $avansProcenat = $ugovor->avansProcenat();
         $avansPredvidjen = (bool) $ugovor->avans && $avansProcenat > 0;
         $dobroIzvrsenje = (bool) $ugovor->dobro_izvrsenje_posla;
-        $zadrzProcenat = $dobroIzvrsenje ? self::GARANTNI_ZADRZAVANJE_PROCENAT : 0.0;
+        $zadrzProcenat = $dobroIzvrsenje ? $ugovor->garancijaProcenat() : 0.0;
         $zadrzIznos = $ugovor->izracunatiZadrzavanjeIznos();
 
         return [

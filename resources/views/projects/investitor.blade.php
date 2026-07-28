@@ -103,29 +103,6 @@
                         <div class="form-text">Izaberite predlog iz liste ili unesite procenat ručno (0–100).</div>
                     </div>
                     <div class="mb-2">
-                        <label>Depozit (%)</label>
-                        @php
-                            $depozitPredlozi = [5, 10, 15, 20, 25, 30];
-                            $depozitVrednost = old('ugovor.depozit', $ugovor?->depozit ?? '');
-                        @endphp
-                        <input type="number"
-                               name="ugovor[depozit]"
-                               id="ugovor_depozit"
-                               class="form-control"
-                               list="depozit-predlozi"
-                               min="0"
-                               max="100"
-                               step="1"
-                               placeholder="npr. 10"
-                               value="{{ $depozitVrednost !== null && $depozitVrednost !== '' ? $depozitVrednost : '' }}">
-                        <datalist id="depozit-predlozi">
-                            @foreach($depozitPredlozi as $proc)
-                                <option value="{{ $proc }}">{{ $proc }}%</option>
-                            @endforeach
-                        </datalist>
-                        <div class="form-text">Procenat depozita — predlog ili ručni unos (0–100).</div>
-                    </div>
-                    <div class="mb-2">
                         <label>Rok plaćanja (za datum prometa)</label>
                         @php
                             $danaPredlozi = [7, 15, 30, 45, 60, 90];
@@ -232,52 +209,50 @@
                     </div>
 
                     @php
-                        $gar_bank_checked = (bool) ($ugovor->bankarska_garancija ?? false);
-                        $gar_menica_checked = (bool) ($ugovor->menica ?? false);
-                        $gar_avans_checked = (bool) ($ugovor->garancija_avans ?? false);
-                        $gar_dobro_checked = (bool) ($ugovor->garancija_dobro_izvrsenje_posla ?? false);
-                        $gar_garant_checked = (bool) ($ugovor->garancija_garantni_rok ?? false);
-                        $gar_depozit_checked = (bool) ($ugovor->garancija_depozit ?? false);
+                        $garInstrument = old('ugovor.garancija_instrument', $ugovor?->aktivniInstrumentGarancije() ?? '');
+                        $garTip = old('ugovor.garancija_tip', $ugovor?->aktivnaGarancijaTip() ?? '');
+                        $garProc = old('ugovor.garancija_procenat', $ugovor?->garancijaProcenat() ?: '');
                     @endphp
 
                     <div class="mb-2">
-                        <label class="form-label"><small>Tip garancije / instrumenta</small></label>
+                        <label class="form-label"><small>Instrument garancije</small></label>
                         <div>
                             <div class="form-check form-check-inline">
-                                <input class="form-check-input" type="checkbox" name="ugovor[bankarska_garancija]"
-                                       id="garancija_bank" value="1" {{ $gar_bank_checked ? 'checked' : '' }}>
+                                <input class="form-check-input" type="radio" name="ugovor[garancija_instrument]"
+                                       id="garancija_bank" value="bankarska_garancija" {{ $garInstrument === 'bankarska_garancija' ? 'checked' : '' }}>
                                 <label class="form-check-label" for="garancija_bank">Bankarska garancija</label>
                             </div>
                             <div class="form-check form-check-inline">
-                                <input class="form-check-input" type="checkbox" name="ugovor[menica]"
-                                       id="garancija_menica" value="1" {{ $gar_menica_checked ? 'checked' : '' }}>
+                                <input class="form-check-input" type="radio" name="ugovor[garancija_instrument]"
+                                       id="garancija_menica" value="menica" {{ $garInstrument === 'menica' ? 'checked' : '' }}>
                                 <label class="form-check-label" for="garancija_menica">Menična</label>
                             </div>
                         </div>
                     </div>
 
                     <div class="mb-2">
-                        <label class="form-label"><small>Podpolja garancije / instrumenta</small></label>
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" name="ugovor[garancija_avans]"
-                                   id="gar_avans" value="1" {{ $gar_avans_checked ? 'checked' : '' }}>
-                            <label class="form-check-label" for="gar_avans">Avans</label>
-                        </div>
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" name="ugovor[garancija_dobro_izvrsenje_posla]"
-                                   id="gar_dobro" value="1" {{ $gar_dobro_checked ? 'checked' : '' }}>
-                            <label class="form-check-label" for="gar_dobro">Dobro izvršenje posla</label>
-                        </div>
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" name="ugovor[garancija_garantni_rok]"
-                                   id="gar_garant" value="1" {{ $gar_garant_checked ? 'checked' : '' }}>
-                            <label class="form-check-label" for="gar_garant">Garancija za otklanjanje nedostataka u garantnom roku</label>
-                        </div>
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" name="ugovor[garancija_depozit]"
-                                   id="gar_depozit" value="1" {{ $gar_depozit_checked ? 'checked' : '' }}>
-                            <label class="form-check-label" for="gar_depozit">Depozit</label>
-                        </div>
+                        <label class="form-label"><small>Koja garancija</small></label>
+                        <select name="ugovor[garancija_tip]" id="garancija_tip" class="form-select">
+                            <option value="">— bez garancije —</option>
+                            <option value="garancija_avans" {{ $garTip === 'garancija_avans' ? 'selected' : '' }}>Avans</option>
+                            <option value="garancija_dobro_izvrsenje_posla" {{ $garTip === 'garancija_dobro_izvrsenje_posla' ? 'selected' : '' }}>Dobro izvršenje posla</option>
+                            <option value="garancija_garantni_rok" {{ $garTip === 'garancija_garantni_rok' ? 'selected' : '' }}>Garantni rok</option>
+                            <option value="garancija_depozit" {{ $garTip === 'garancija_depozit' ? 'selected' : '' }}>Depozit</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-2">
+                        <label class="form-label"><small>Procenat garancije</small></label>
+                        <input type="number"
+                               name="ugovor[garancija_procenat]"
+                               id="garancija_procenat"
+                               class="form-control"
+                               min="0"
+                               max="100"
+                               step="0.01"
+                               placeholder="npr. 10"
+                               value="{{ $garProc !== null && $garProc !== '' ? $garProc : '' }}">
+                        <div class="form-text">Unesite procenat za izabranu garanciju.</div>
                     </div>
                 </div>
             </div>

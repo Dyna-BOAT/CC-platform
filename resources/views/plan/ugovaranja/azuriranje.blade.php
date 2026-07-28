@@ -364,27 +364,33 @@
                                 </div>
                             </div>
                             <div class="col-12">
-                                <div class="small text-muted mb-1">Garancije / instrumenti</div>
-                                <div class="d-flex flex-wrap gap-3">
-                                    <div class="form-check m-0">
-                                        <input class="form-check-input" type="checkbox" value="1" id="ugovor_bankarska" name="bankarska_garancija">
-                                        <label class="form-check-label" for="ugovor_bankarska">Bankarska garancija</label>
+                                <div class="small text-muted mb-1">Garancija</div>
+                                <div class="row g-2">
+                                    <div class="col-md-4">
+                                        <label class="form-label small mb-1">Instrument</label>
+                                        <div class="d-flex flex-wrap gap-3">
+                                            <div class="form-check m-0">
+                                                <input class="form-check-input" type="radio" value="bankarska_garancija" id="ugovor_bankarska" name="garancija_instrument">
+                                                <label class="form-check-label" for="ugovor_bankarska">Bankarska garancija</label>
+                                            </div>
+                                            <div class="form-check m-0">
+                                                <input class="form-check-input" type="radio" value="menica" id="ugovor_menica" name="garancija_instrument">
+                                                <label class="form-check-label" for="ugovor_menica">Menica</label>
+                                            </div>
+                                        </div>
                                     </div>
-                                    <div class="form-check m-0">
-                                        <input class="form-check-input" type="checkbox" value="1" id="ugovor_menica" name="menica">
-                                        <label class="form-check-label" for="ugovor_menica">Menica</label>
+                                    <div class="col-md-4">
+                                        <label class="form-label small mb-1" for="ugovor_garancija_tip">Koja garancija</label>
+                                        <select class="form-select" id="ugovor_garancija_tip" name="garancija_tip">
+                                            <option value="">— bez garancije —</option>
+                                            <option value="dobro_izvrsenje_posla">Dobro izvršenje posla</option>
+                                            <option value="garancija_garantni_rok">Garantni rok</option>
+                                            <option value="depozit">Depozit</option>
+                                        </select>
                                     </div>
-                                    <div class="form-check m-0">
-                                        <input class="form-check-input" type="checkbox" value="1" id="ugovor_dobro" name="dobro_izvrsenje_posla">
-                                        <label class="form-check-label" for="ugovor_dobro">Dobro izvršenje posla (zadržava se 10%)</label>
-                                    </div>
-                                    <div class="form-check m-0">
-                                        <input class="form-check-input" type="checkbox" value="1" id="ugovor_garantni" name="garancija_garantni_rok">
-                                        <label class="form-check-label" for="ugovor_garantni">Garancija garantni rok</label>
-                                    </div>
-                                    <div class="form-check m-0">
-                                        <input class="form-check-input" type="checkbox" value="1" id="ugovor_depozit" name="depozit">
-                                        <label class="form-check-label" for="ugovor_depozit">Depozit</label>
+                                    <div class="col-md-4">
+                                        <label class="form-label small mb-1" for="ugovor_garancija_procenat">Procenat garancije</label>
+                                        <input type="number" step="0.01" min="0" max="100" name="garancija_procenat" id="ugovor_garancija_procenat" class="form-control" placeholder="npr. 10">
                                     </div>
                                 </div>
                                 <div id="ugovor_zadrzavanje_preview" class="form-text mt-1"></div>
@@ -455,7 +461,7 @@
                                     return;
                                 }
                                 var fd = new FormData(form);
-                                ['avans','bznr','otpad','bankarska_garancija','menica','dobro_izvrsenje_posla','garancija_garantni_rok','depozit'].forEach(function (n) {
+                                ['avans','bznr','otpad'].forEach(function (n) {
                                     var el = form.querySelector('input[name="' + n + '"]');
                                     fd.set(n, el && el.checked ? '1' : '0');
                                 });
@@ -593,6 +599,7 @@
                                                         data-dobro-izvrsenje-posla="{{ $d->dobro_izvrsenje_posla ? 1 : 0 }}"
                                                         data-garancija-garantni-rok="{{ $d->garancija_garantni_rok ? 1 : 0 }}"
                                                         data-depozit="{{ $d->depozit ? 1 : 0 }}"
+                                                        data-garancija-procenat="{{ $d->garancija_procenat ?? '' }}"
                                                         title="Izmeni podatke ugovora">
                                                     <i class="bi bi-pencil-square"></i> Izmeni ugovor
                                                 </button>
@@ -833,27 +840,33 @@
                                 </div>
                             </div>
                             <div class="col-12">
-                                <div class="small text-muted mb-1">Garancije / instrumenti</div>
-                                <div class="d-flex flex-wrap gap-3">
-                                    <div class="form-check m-0">
-                                        <input class="form-check-input" type="checkbox" value="1" id="edit_bankarska" name="bankarska_garancija">
-                                        <label class="form-check-label" for="edit_bankarska">Bankarska garancija</label>
+                                <div class="small text-muted mb-1">Garancija</div>
+                                <div class="row g-2">
+                                    <div class="col-md-4">
+                                        <label class="form-label small mb-1">Instrument</label>
+                                        <div class="d-flex flex-wrap gap-3">
+                                            <div class="form-check m-0">
+                                                <input class="form-check-input" type="radio" value="bankarska_garancija" id="edit_bankarska" name="garancija_instrument">
+                                                <label class="form-check-label" for="edit_bankarska">Bankarska garancija</label>
+                                            </div>
+                                            <div class="form-check m-0">
+                                                <input class="form-check-input" type="radio" value="menica" id="edit_menica" name="garancija_instrument">
+                                                <label class="form-check-label" for="edit_menica">Menica</label>
+                                            </div>
+                                        </div>
                                     </div>
-                                    <div class="form-check m-0">
-                                        <input class="form-check-input" type="checkbox" value="1" id="edit_menica" name="menica">
-                                        <label class="form-check-label" for="edit_menica">Menica</label>
+                                    <div class="col-md-4">
+                                        <label class="form-label small mb-1" for="edit_garancija_tip">Koja garancija</label>
+                                        <select class="form-select" id="edit_garancija_tip" name="garancija_tip">
+                                            <option value="">— bez garancije —</option>
+                                            <option value="dobro_izvrsenje_posla">Dobro izvršenje posla</option>
+                                            <option value="garancija_garantni_rok">Garantni rok</option>
+                                            <option value="depozit">Depozit</option>
+                                        </select>
                                     </div>
-                                    <div class="form-check m-0">
-                                        <input class="form-check-input" type="checkbox" value="1" id="edit_dobro" name="dobro_izvrsenje_posla">
-                                        <label class="form-check-label" for="edit_dobro">Dobro izvršenje posla (zadržava se 10%)</label>
-                                    </div>
-                                    <div class="form-check m-0">
-                                        <input class="form-check-input" type="checkbox" value="1" id="edit_garantni" name="garancija_garantni_rok">
-                                        <label class="form-check-label" for="edit_garantni">Garancija garantni rok</label>
-                                    </div>
-                                    <div class="form-check m-0">
-                                        <input class="form-check-input" type="checkbox" value="1" id="edit_depozit" name="depozit">
-                                        <label class="form-check-label" for="edit_depozit">Depozit</label>
+                                    <div class="col-md-4">
+                                        <label class="form-label small mb-1" for="edit_garancija_procenat">Procenat garancije</label>
+                                        <input type="number" step="0.01" min="0" max="100" name="garancija_procenat" id="edit_garancija_procenat" class="form-control" placeholder="npr. 10">
                                     </div>
                                 </div>
                                 <div id="edit_zadrzavanje_preview" class="form-text mt-1"></div>
@@ -876,8 +889,6 @@ window.__eligibleOdobrenaByPlan = @json($eligibleOdobrenaIdsByPlan ?? []);
 window.__autoOdobrenaByPlanId = @json($autoOdobrenaByPlanId ?? []);
 
 function initAzuUgovaranjaPage(){
-    const ZADRZAVANJE_PROCENAT = 10;
-
     function formatDerivedAmount(amount, valuta) {
         const n = Number(amount);
         if (!Number.isFinite(n) || n <= 0) return '';
@@ -892,7 +903,8 @@ function initAzuUgovaranjaPage(){
         const avansChk = document.getElementById(cfg.avansChkId);
         const avansPct = document.getElementById(cfg.avansPctId);
         const avansPreview = document.getElementById(cfg.avansPreviewId);
-        const dobroChk = document.getElementById(cfg.dobroChkId);
+        const garancijaTipEl = document.getElementById(cfg.garancijaTipId);
+        const garancijaPctEl = document.getElementById(cfg.garancijaPctId);
         const zadrPreview = document.getElementById(cfg.zadrPreviewId);
         if (!vrednostEl) return;
 
@@ -914,19 +926,22 @@ function initAzuUgovaranjaPage(){
             }
 
             if (zadrPreview) {
-                const dobroChecked = !!(dobroChk && dobroChk.checked);
-                if (dobroChecked && vrednost > 0) {
-                    const iznos = Math.round(vrednost * ZADRZAVANJE_PROCENAT) / 100;
-                    zadrPreview.textContent = 'Zadržavanje: ' + ZADRZAVANJE_PROCENAT + '% = ' + formatDerivedAmount(iznos, valuta);
-                } else if (dobroChecked) {
-                    zadrPreview.textContent = 'Zadržavanje: ' + ZADRZAVANJE_PROCENAT + '% — unesite vrednost ugovora.';
+                const tip = garancijaTipEl ? garancijaTipEl.value : '';
+                const pct = parseFloat(garancijaPctEl?.value || '') || 0;
+                if (tip && pct > 0 && vrednost > 0) {
+                    const iznos = Math.round(vrednost * pct) / 100;
+                    zadrPreview.textContent = 'Garancija: ' + pct + '% = ' + formatDerivedAmount(iznos, valuta);
+                } else if (tip && pct > 0) {
+                    zadrPreview.textContent = 'Garancija: ' + pct + '% — unesite vrednost ugovora.';
+                } else if (tip) {
+                    zadrPreview.textContent = 'Izaberite procenat garancije (0–100).';
                 } else {
                     zadrPreview.textContent = '';
                 }
             }
         }
 
-        [vrednostEl, valutaEl, avansChk, avansPct, dobroChk].forEach(function (el) {
+        [vrednostEl, valutaEl, avansChk, avansPct, garancijaTipEl, garancijaPctEl].forEach(function (el) {
             if (!el) return;
             el.addEventListener('input', sync);
             el.addEventListener('change', sync);
@@ -941,7 +956,8 @@ function initAzuUgovaranjaPage(){
         avansChkId: 'ugovor_avans',
         avansPctId: 'ugovor_avans_iznos',
         avansPreviewId: 'ugovor_avans_preview',
-        dobroChkId: 'ugovor_dobro',
+        garancijaTipId: 'ugovor_garancija_tip',
+        garancijaPctId: 'ugovor_garancija_procenat',
         zadrPreviewId: 'ugovor_zadrzavanje_preview',
     });
     let syncEditDerivedPreview = bindUgovorDerivedPreview({
@@ -950,7 +966,8 @@ function initAzuUgovaranjaPage(){
         avansChkId: 'edit_avans',
         avansPctId: 'edit_avans_iznos',
         avansPreviewId: 'edit_avans_preview',
-        dobroChkId: 'edit_dobro',
+        garancijaTipId: 'edit_garancija_tip',
+        garancijaPctId: 'edit_garancija_procenat',
         zadrPreviewId: 'edit_zadrzavanje_preview',
     });
 
@@ -1413,7 +1430,7 @@ function initAzuUgovaranjaPage(){
     }
 
     function appendUploadCheckboxes(fd) {
-        ['avans','bznr','otpad','bankarska_garancija','menica','dobro_izvrsenje_posla','garancija_garantni_rok','depozit'].forEach(function (name) {
+        ['avans','bznr','otpad'].forEach(function (name) {
             const el = document.querySelector('#uploadForm input[name="' + name + '"]');
             fd.set(name, el && el.checked ? '1' : '0');
         });
@@ -1742,11 +1759,19 @@ function initAzuUgovaranjaPage(){
             setEditField('edit_avans_iznos', btn.getAttribute('data-avans-iznos'));
             setEditField('edit_bznr', btn.getAttribute('data-bznr'));
             setEditField('edit_otpad', btn.getAttribute('data-otpad'));
-            setEditField('edit_bankarska', btn.getAttribute('data-bankarska-garancija'));
-            setEditField('edit_menica', btn.getAttribute('data-menica'));
-            setEditField('edit_dobro', btn.getAttribute('data-dobro-izvrsenje-posla'));
-            setEditField('edit_garantni', btn.getAttribute('data-garancija-garantni-rok'));
-            setEditField('edit_depozit', btn.getAttribute('data-depozit'));
+            const instrument = btn.getAttribute('data-bankarska-garancija') === '1'
+                ? 'bankarska_garancija'
+                : (btn.getAttribute('data-menica') === '1' ? 'menica' : '');
+            document.querySelectorAll('#editUgovorForm input[name="garancija_instrument"]').forEach(function (el) {
+                el.checked = el.value === instrument;
+            });
+            const garTip = btn.getAttribute('data-dobro-izvrsenje-posla') === '1'
+                ? 'dobro_izvrsenje_posla'
+                : (btn.getAttribute('data-garancija-garantni-rok') === '1'
+                    ? 'garancija_garantni_rok'
+                    : (btn.getAttribute('data-depozit') === '1' ? 'depozit' : ''));
+            setEditField('edit_garancija_tip', garTip);
+            setEditField('edit_garancija_procenat', btn.getAttribute('data-garancija-procenat'));
             if (typeof syncEditDerivedPreview === 'function') syncEditDerivedPreview();
         });
 
@@ -1769,7 +1794,7 @@ function initAzuUgovaranjaPage(){
             try {
                 const fd = new FormData(editUgovorForm);
                 // Bootstrap kosi nepokupljene checkbox-ove → forsiraj 0/1
-                ['avans','bznr','otpad','bankarska_garancija','menica','dobro_izvrsenje_posla','garancija_garantni_rok','depozit'].forEach(function(name){
+                ['avans','bznr','otpad'].forEach(function(name){
                     const el = editUgovorForm.querySelector('input[name="' + name + '"]');
                     fd.set(name, el && el.checked ? '1' : '0');
                 });

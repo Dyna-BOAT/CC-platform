@@ -32,6 +32,7 @@ class UgovorPodizvodjac extends Model
         'dobro_izvrsenje_posla',
         'garancija_garantni_rok',
         'depozit',
+        'garancija_procenat',
         'napomene',
 
     ];
@@ -49,6 +50,7 @@ class UgovorPodizvodjac extends Model
         'dobro_izvrsenje_posla' => 'boolean',
         'garancija_garantni_rok' => 'boolean',
         'depozit' => 'boolean',
+        'garancija_procenat' => 'decimal:2',
     ];
 
     public function planUgovaranja()
@@ -120,6 +122,43 @@ class UgovorPodizvodjac extends Model
         return round($vrednost * $procenat / 100, 2);
     }
 
+    public function garancijaProcenat(): float
+    {
+        $p = (float) ($this->garancija_procenat ?? 0);
+        if ($p > 0) {
+            return max(0.0, min(100.0, $p));
+        }
+
+        return (bool) $this->dobro_izvrsenje_posla ? self::ZADRZAVANJE_PROCENAT : 0.0;
+    }
+
+    public function aktivnaGarancijaTip(): ?string
+    {
+        if ((bool) $this->dobro_izvrsenje_posla) {
+            return 'dobro_izvrsenje_posla';
+        }
+        if ((bool) $this->garancija_garantni_rok) {
+            return 'garancija_garantni_rok';
+        }
+        if ((bool) $this->depozit) {
+            return 'depozit';
+        }
+
+        return null;
+    }
+
+    public function aktivniInstrumentGarancije(): ?string
+    {
+        if ((bool) $this->bankarska_garancija) {
+            return 'bankarska_garancija';
+        }
+        if ((bool) $this->menica) {
+            return 'menica';
+        }
+
+        return null;
+    }
+
     public function izracunatiZadrzavanjeIznos(): float
     {
         if (!(bool) $this->dobro_izvrsenje_posla) {
@@ -131,6 +170,6 @@ class UgovorPodizvodjac extends Model
             return 0.0;
         }
 
-        return round($vrednost * self::ZADRZAVANJE_PROCENAT / 100, 2);
+        return round($vrednost * $this->garancijaProcenat() / 100, 2);
     }
 }

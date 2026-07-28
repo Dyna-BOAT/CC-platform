@@ -474,6 +474,11 @@ class ProjectController extends Controller
         if ((bool) $ugovor->depozit) {
             $sredstvaObezbedjenja[] = 'Depozit';
         }
+        $garProc = $ugovor->garancijaProcenat();
+        if ($garProc > 0 && !empty($sredstvaObezbedjenja)) {
+            $last = array_pop($sredstvaObezbedjenja);
+            $sredstvaObezbedjenja[] = $last . ' ' . rtrim(rtrim(number_format($garProc, 2, '.', ''), '0'), '.') . '%';
+        }
 
         $usloviPlacanja = 'Bez avansa';
         if ((bool) $ugovor->avans) {

@@ -49,6 +49,7 @@ class UgovorInvestitor extends Model
         'garancija_garantni_rok',
         'garancija_depozit',
         'retencija_dobro_izvrsenje_procenat',
+        'garancija_procenat',
         'primopredaja_datum',
     ];
     protected $casts = [
@@ -56,6 +57,7 @@ class UgovorInvestitor extends Model
         'kraj' => 'datetime',
         'primopredaja_datum' => 'date',
         'retencija_dobro_izvrsenje_procenat' => 'decimal:2',
+        'garancija_procenat' => 'decimal:2',
         'bznr' => 'boolean',
         'otpad' => 'boolean',
         'bankarska_garancija' => 'boolean',
@@ -187,6 +189,53 @@ class UgovorInvestitor extends Model
         }
 
         return in_array($upper, ['RSD', 'EUR', 'USD'], true) ? $upper : null;
+    }
+
+    public function aktivnaGarancijaTip(): ?string
+    {
+        if ((bool) $this->garancija_avans) {
+            return 'garancija_avans';
+        }
+        if ((bool) $this->garancija_dobro_izvrsenje_posla) {
+            return 'garancija_dobro_izvrsenje_posla';
+        }
+        if ((bool) $this->garancija_garantni_rok) {
+            return 'garancija_garantni_rok';
+        }
+        if ((bool) $this->garancija_depozit) {
+            return 'garancija_depozit';
+        }
+
+        return null;
+    }
+
+    public function aktivniInstrumentGarancije(): ?string
+    {
+        if ((bool) $this->bankarska_garancija) {
+            return 'bankarska_garancija';
+        }
+        if ((bool) $this->menica) {
+            return 'menica';
+        }
+
+        return null;
+    }
+
+    public function garancijaProcenat(): float
+    {
+        $p = (float) ($this->garancija_procenat ?? 0);
+        if ($p > 0) {
+            return max(0.0, min(100.0, $p));
+        }
+
+        if ((bool) $this->garancija_dobro_izvrsenje_posla && $this->retencija_dobro_izvrsenje_procenat !== null) {
+            return max(0.0, min(100.0, (float) $this->retencija_dobro_izvrsenje_procenat));
+        }
+        if ((bool) $this->garancija_depozit && $this->depozit !== null) {
+            return max(0.0, min(100.0, (float) $this->depozit));
+        }
+
+        return 0.0;
     }
 
     /** Podrazumevani datum prometa (obično = datum izdavanja). */

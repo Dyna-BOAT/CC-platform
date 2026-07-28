@@ -26,7 +26,7 @@ class UlaznaSituacijaObracunService
             return 0.0;
         }
 
-        return UgovorPodizvodjac::ZADRZAVANJE_PROCENAT;
+        return max(0.0, min(100.0, $ugovor->garancijaProcenat()));
     }
 
     public function avansProcenat(UgovorPodizvodjac $ugovor): float
