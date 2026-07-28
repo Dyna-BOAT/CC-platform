@@ -151,7 +151,7 @@ class PoslovniPartnerController extends Controller
 
     public function index(Request $request)
     {
-        $query = PoslovniPartner::query()->visibleInLists()->with('updatedBy');
+        $query = PoslovniPartner::query()->with('updatedBy');
 
         // Search by name, PIB or primary activity description
         if ($request->filled('search')) {
