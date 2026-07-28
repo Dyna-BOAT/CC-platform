@@ -1,6 +1,13 @@
 @php
     $formId = $formId ?? null;
     $formIdAttribute = !empty($formId) ? 'id="' . e($formId) . '"' : '';
+    $defaultEmailBody = implode("\n", [
+        'Structura Concept doo',
+        'Južni Bulevar 84/23',
+        '',
+        'PIB: 1099378114',
+        'Matični broj: 21270733',
+    ]);
 @endphp
 
 <form method="POST" action="{{ route('upit.sendMail', $tender) }}" enctype="multipart/form-data" {!! $formIdAttribute !!}>
@@ -32,12 +39,12 @@
         <div class="col-12 mt-4" style="background-color: #f8f9fa; padding: 15px; border-radius: 5px; border: 1px solid #dee2e6;">
             <label for="email_subject" class="form-label fw-bold">Predmet email poruke</label>
             <input type="text" id="email_subject" name="email_subject" class="form-control form-control-lg"
-                   value="{{ old('email_subject', !empty($resendLista) && $resendLista->email_subject ? $resendLista->email_subject : 'Upit za ponudu') }}"
+                   value="{{ old('email_subject', !empty($resendLista) && $resendLista->email_subject ? $resendLista->email_subject : 'Structutra Concept_Upit za ponudu') }}"
                    required style="background-color: white;">
         </div>
         <div class="col-12 mt-3">
             <label for="email_body" class="form-label fw-bold">Tekst email poruke</label>
-            <textarea id="email_body" name="email_body" class="form-control">{{ old('email_body', !empty($resendLista) ? ($resendLista->email_body ?? '') : '') }}</textarea>
+            <textarea id="email_body" name="email_body" class="form-control">{{ old('email_body', !empty($resendLista) ? ($resendLista->email_body ?? '') : $defaultEmailBody) }}</textarea>
             <div class="form-text">
                 Pozdrav i potpis se automatski dodaju iz tvog naloga, a ispod njih ide aktivan kompanijski šablon (logo, mesečni paragraf, donja slika).
             </div>

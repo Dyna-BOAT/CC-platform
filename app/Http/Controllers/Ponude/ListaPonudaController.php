@@ -1384,7 +1384,7 @@ class ListaPonudaController extends Controller
 
         // Email body dolazi kao HTML iz CKEditora (sadrzi <a>, <br>, ...).
         $docs = TenderDocument::whereIn('id', $request->existing_docs ?? [])->get();
-        $emailSubject = (string) $request->input('email_subject', 'Upit za tender ' . ($tender->name ?? $tenderId));
+        $emailSubject = (string) $request->input('email_subject', 'Structutra Concept_Upit za ponudu');
         $emailBodyOriginal = (string) $request->email_body;
         $emailBody = $emailBodyOriginal;
 
