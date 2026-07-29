@@ -31,6 +31,7 @@
         $stavke = $matchedRows;
         $total = count($stavke);
         $byTip = ['rad' => 0, 'materijal' => 0, 'radimaterijal' => 0];
+        $sources = $draft->sources ?? collect();
         $aiStats = $meta['ai_stats'] ?? null;
         $aiEnrichmentStatus = $meta['ai_enrichment_status'] ?? null;
         foreach ($stavke as $r) {
@@ -83,7 +84,7 @@
 
     <div class="alert alert-info py-2 small">
         Stavki za dinamiku: <strong>{{ $total }}</strong>
-        (samo tip <code>stavka</code>). Opis, kategorije (pretraga ili grupa → vrsta → pozicija → podpozicija), JM i količina se prenose u dinamiku.
+        (samo tip <code>stavka</code>). Opis, kategorije (pretraga ili grupa → vrsta → pozicija → podpozicija), JM, količina i cena se čuvaju u draftu i prenose u dinamiku.
         Tipovi: Rad {{ $byTip['rad'] }} · Materijal {{ $byTip['materijal'] }} · RiM {{ $byTip['radimaterijal'] }}.
         @if(!empty($meta['loaded_sheets']))
             <span class="d-block mt-1">Sheet-ovi:
@@ -93,6 +94,23 @@
             </span>
         @endif
     </div>
+
+    @if($sources->count())
+        <div class="card mb-3">
+            <div class="card-body py-2">
+                <div class="small fw-semibold mb-2">Preview po izvorima</div>
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-sm btn-dark js-source-filter" data-source="all">Sve stavke</button>
+                    @foreach($sources as $source)
+                        <button type="button" class="btn btn-sm btn-outline-secondary js-source-filter" data-source="{{ $source->source_key }}">
+                            {{ $source->source_sheet ?: 'Sheet' }}
+                            <span class="text-muted">({{ $source->row_count }})</span>
+                        </button>
+                    @endforeach
+                </div>
+            </div>
+        </div>
+    @endif
 
     <form method="POST" action="{{ route('dinamika.predmer-prepare.propose', [$project, $draft]) }}" id="predmer-propose-form">
         @csrf
@@ -135,6 +153,8 @@
                         <th style="min-width:130px;">Podpozicija</th>
                         <th>JM</th>
                         <th style="min-width:100px;">Količina</th>
+                        <th style="min-width:100px;">Cena</th>
+                        <th style="min-width:110px;">Ukupno</th>
                         <th style="min-width:130px;">Tip (Rad/Mat/RiM)</th>
                         <th style="min-width:120px;">Akcija</th>
                         <th style="min-width:160px;">Napomena (faza, …)</th>
@@ -159,7 +179,7 @@
                         $aiStatus = $row['ai_status'] ?? '';
                         $aiPredlog = $row['ai_predlog_nova_kategorija'] ?? '';
                     @endphp
-                    <tr>
+                    <tr data-source-key="{{ (($row['file_path'] ?? '') && ($row['source_sheet'] ?? '')) ? (($row['file_path'] ?? '').'::'.($row['source_sheet'] ?? '')) : '' }}">
                         <td>
                             <input type="checkbox" class="form-check-input js-row-sel" name="selected[]" value="{{ $idx }}"
                                    data-action="{{ $action }}" checked>
@@ -260,6 +280,32 @@
                                    style="min-width:90px;">
                         </td>
                         <td>
+                            @php
+                                $cenaVal = $row['cena'] ?? '';
+                                if (is_float($cenaVal) || is_int($cenaVal)) {
+                                    $cenaVal = rtrim(rtrim(number_format((float) $cenaVal, 4, ',', ''), '0'), ',');
+                                }
+                            @endphp
+                            <input type="text"
+                                   class="form-control form-control-sm"
+                                   value="{{ $cenaVal }}"
+                                   readonly
+                                   style="min-width:90px;background:#f8f9fa;">
+                        </td>
+                        <td>
+                            @php
+                                $ukVal = $row['vrednost_izlazna_ponuda'] ?? '';
+                                if (is_float($ukVal) || is_int($ukVal)) {
+                                    $ukVal = rtrim(rtrim(number_format((float) $ukVal, 2, ',', ''), '0'), ',');
+                                }
+                            @endphp
+                            <input type="text"
+                                   class="form-control form-control-sm"
+                                   value="{{ $ukVal }}"
+                                   readonly
+                                   style="min-width:100px;background:#f8f9fa;">
+                        </td>
+                        <td>
                             <select name="rows[{{ $idx }}][tip_angazovanja]" class="form-select form-select-sm js-tip">
                                 <option value="rad" @selected($tip === 'rad')>Rad</option>
                                 <option value="materijal" @selected($tip === 'materijal')>Materijal</option>
@@ -311,7 +357,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="17" class="text-muted p-3">Nema stavki tipa „stavka” u draftu.</td></tr>
+                    <tr><td colspan="19" class="text-muted p-3">Nema stavki tipa „stavka” u draftu.</td></tr>
                 @endforelse
                 </tbody>
             </table>
@@ -337,6 +383,23 @@ document.addEventListener('DOMContentLoaded', function () {
                 const row = c.closest('tr');
                 const tipEl = row?.querySelector('.js-tip');
                 if (tipEl) tipEl.value = tip;
+            });
+        });
+    });
+    document.querySelectorAll('.js-source-filter').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const source = btn.dataset.source || 'all';
+            document.querySelectorAll('.js-source-filter').forEach(x => {
+                x.classList.remove('btn-dark', 'text-white');
+                if (!x.classList.contains('btn-outline-secondary')) {
+                    x.classList.add('btn-outline-secondary');
+                }
+            });
+            btn.classList.remove('btn-outline-secondary');
+            btn.classList.add('btn-dark', 'text-white');
+            document.querySelectorAll('#predmer-propose-form tbody tr[data-source-key]').forEach(row => {
+                const rowSource = row.dataset.sourceKey || '';
+                row.style.display = (source === 'all' || rowSource === source) ? '' : 'none';
             });
         });
     });

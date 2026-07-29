@@ -50,6 +50,7 @@ class EnrichPredmerDraftJob implements ShouldQueue
             $draft->payload = $enriched;
             $draft->row_count = count($enriched['rows'] ?? []);
             $draft->save();
+            $draft->syncNormalizedRowsFromPayload();
         } catch (\Throwable $e) {
             Log::error('Predmer draft AI enrichment failed', [
                 'draft_id' => $this->draftId,
@@ -63,6 +64,7 @@ class EnrichPredmerDraftJob implements ShouldQueue
             $payload['meta'] = $meta;
             $draft->payload = $payload;
             $draft->save();
+            $draft->syncNormalizedRowsFromPayload();
         }
     }
 }

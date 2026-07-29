@@ -28,14 +28,16 @@ class PredmerAiPrepareController extends Controller
             ? $service->discoverSheets($project)
             : ['entries' => [], 'grouped_by_sheet' => []];
         $grupeRadova = GrupaRadova::query()->orderBy('sifra')->orderBy('naziv')->get(['id', 'sifra', 'naziv']);
-        $latestDraft = PredmerPrepareDraft::latestSummaryForProject((int) $project->id);
+        $documentType = 'predmer';
+        $latestDraft = PredmerPrepareDraft::latestSummaryForProject((int) $project->id, $documentType);
 
         return view('dinamika.predmer-prepare', compact(
             'project',
             'driveStatus',
             'sheetCatalog',
             'grupeRadova',
-            'latestDraft'
+            'latestDraft',
+            'documentType'
         ));
     }
 
@@ -101,9 +103,13 @@ class PredmerAiPrepareController extends Controller
             'sheets.*' => 'string|max:500',
             'sheet_grupa_b64' => 'nullable|array',
             'sheet_grupa_b64.*' => 'nullable|integer|exists:grupa_radovas,id',
+            'document_type' => 'nullable|in:predmer,predracun',
+            'continue_draft' => 'nullable|boolean',
         ]);
         $selectedSheets = array_values(array_filter($validated['sheets'] ?? []));
         $sheetGrupaMap = $this->decodeSheetGrupaMap($validated['sheet_grupa_b64'] ?? []);
+        $documentType = (string) ($validated['document_type'] ?? 'predmer');
+        $continueDraft = (bool) ($validated['continue_draft'] ?? true);
         $wantsAi = $request->boolean('run_ai', true)
             && config('predmer.ai.enabled', true)
             && config('predmer.ai.agent', 'ollama') !== 'none';
@@ -142,14 +148,14 @@ class PredmerAiPrepareController extends Controller
             $payload['meta']['ai_enrichment_status'] = 'queued';
             $payload['meta']['ai_enrichment_queued_at'] = now()->toIso8601String();
         }
+        $payload['meta']['document_type'] = $documentType;
 
-        $draft = PredmerPrepareDraft::create([
-            'project_id' => $project->id,
-            'user_id' => auth()->id(),
-            'status' => 'draft',
-            'row_count' => count($payload['rows'] ?? []),
-            'payload' => $payload,
-        ]);
+        $draft = $this->storePreparedPayload(
+            $project,
+            $documentType,
+            $payload,
+            $continueDraft
+        );
 
         if ($wantsAi) {
             if ($runAiSync) {
@@ -161,6 +167,7 @@ class PredmerAiPrepareController extends Controller
                     $draft->payload = $enriched;
                     $draft->row_count = count($enriched['rows'] ?? []);
                     $draft->save();
+                    $draft->syncNormalizedRowsFromPayload();
                 } catch (\Throwable $e) {
                     Log::error('Predmer sync AI enrichment failed', [
                         'draft_id' => $draft->id,
@@ -171,6 +178,7 @@ class PredmerAiPrepareController extends Controller
                     $meta['ai_enrichment_error'] = mb_substr($e->getMessage(), 0, 500);
                     $draft->payload = array_merge($draft->payload, ['meta' => $meta]);
                     $draft->save();
+                    $draft->syncNormalizedRowsFromPayload();
                 }
             } else {
                 $dispatch = EnrichPredmerDraftJob::dispatch($draft->id);
@@ -182,7 +190,13 @@ class PredmerAiPrepareController extends Controller
             }
         }
 
-        $successMsg = 'Učitano '.$draft->row_count.' redova.';
+        $successMsg = sprintf(
+            '%s %d redova u %s v%d.',
+            $continueDraft && $draft->wasRecentlyCreated === false ? 'Dopunjeno na' : 'Učitano',
+            $draft->row_count,
+            $documentType === 'predracun' ? 'predračun' : 'predmer',
+            (int) $draft->version_no
+        );
         if ($wantsAi && ! $runAiSync) {
             $successMsg .= ' AI obogaćivanje (Ollama) radi u pozadini — stranica će se osvežiti kad završi.';
         } elseif ($wantsAi && $runAiSync) {
@@ -257,6 +271,7 @@ class PredmerAiPrepareController extends Controller
         abort_unless((int) $draft->project_id === (int) $project->id, 404);
 
         $matchedRows = $proposal->matchedRows($draft);
+        $draft->loadMissing('sources');
         $meta = $draft->payload['meta'] ?? [];
         $grupeRadova = GrupaRadova::query()->orderBy('sifra')->orderBy('naziv')->get(['id', 'sifra', 'naziv']);
         $vrsteRadova = VrstaRadova::query()->orderBy('sifra')->orderBy('naziv')->get(['id', 'grupa_radova_id', 'sifra', 'naziv']);
@@ -343,6 +358,7 @@ class PredmerAiPrepareController extends Controller
         }
         $draft->setRows($allRows);
         $draft->save();
+        $draft->syncNormalizedRowsFromPayload();
 
         try {
             $result = $proposal->propose($draft, $validated['selected'], $overrides);
@@ -390,5 +406,91 @@ class PredmerAiPrepareController extends Controller
         }
 
         return $out;
+    }
+
+    private function storePreparedPayload(Project $project, string $documentType, array $payload, bool $continueDraft): PredmerPrepareDraft
+    {
+        $activeDraft = PredmerPrepareDraft::query()
+            ->where('project_id', $project->id)
+            ->where('document_type', $documentType)
+            ->where('status', 'draft')
+            ->latest('id')
+            ->first();
+
+        if ($continueDraft && $activeDraft) {
+            $merged = $this->mergePreparedPayloads($activeDraft->payload ?? [], $payload);
+            $activeDraft->payload = $merged;
+            $activeDraft->user_id = auth()->id();
+            $activeDraft->row_count = count($merged['rows'] ?? []);
+            $activeDraft->save();
+            $activeDraft->syncNormalizedRowsFromPayload();
+
+            return $activeDraft->fresh();
+        }
+
+        $latestVersion = (int) (PredmerPrepareDraft::query()
+            ->where('project_id', $project->id)
+            ->where('document_type', $documentType)
+            ->max('version_no') ?? 0);
+
+        $draft = PredmerPrepareDraft::create([
+            'project_id' => $project->id,
+            'user_id' => auth()->id(),
+            'document_type' => $documentType,
+            'version_no' => $latestVersion + 1,
+            'status' => 'draft',
+            'row_count' => count($payload['rows'] ?? []),
+            'payload' => $payload,
+        ]);
+        $draft->syncNormalizedRowsFromPayload();
+
+        return $draft;
+    }
+
+    private function mergePreparedPayloads(array $existing, array $incoming): array
+    {
+        $existingRows = array_values($existing['rows'] ?? []);
+        $incomingRows = array_values($incoming['rows'] ?? []);
+        $mergedRows = array_merge($existingRows, $incomingRows);
+        foreach ($mergedRows as $idx => &$row) {
+            $row['_idx'] = $idx;
+            $row['sort_index'] = $idx + 1;
+        }
+        unset($row);
+
+        $existingMeta = (array) ($existing['meta'] ?? []);
+        $incomingMeta = (array) ($incoming['meta'] ?? []);
+        $mergedEntries = [];
+        foreach (array_merge($existingMeta['loaded_sheet_entries'] ?? [], $incomingMeta['loaded_sheet_entries'] ?? []) as $entry) {
+            $entryKey = (string) ($entry['key'] ?? '');
+            if ($entryKey === '' || isset($mergedEntries[$entryKey])) {
+                continue;
+            }
+            $mergedEntries[$entryKey] = $entry;
+        }
+        $loadedSheets = (array) ($existingMeta['loaded_sheets'] ?? []);
+        foreach ((array) ($incomingMeta['loaded_sheets'] ?? []) as $sheet => $count) {
+            $loadedSheets[$sheet] = ($loadedSheets[$sheet] ?? 0) + (int) $count;
+        }
+
+        $meta = array_merge($existingMeta, $incomingMeta, [
+            'loaded_sheets' => $loadedSheets,
+            'loaded_sheet_entries' => array_values($mergedEntries),
+            'selected_sheets' => array_values(array_unique(array_merge(
+                (array) ($existingMeta['selected_sheets'] ?? []),
+                (array) ($incomingMeta['selected_sheets'] ?? [])
+            ))),
+            'row_count_sorted' => count($mergedRows),
+            'updated_at_prepare' => now()->toIso8601String(),
+        ]);
+
+        return [
+            'meta' => $meta,
+            'rows' => $mergedRows,
+            'warnings' => array_values(array_merge(
+                (array) ($existing['warnings'] ?? []),
+                (array) ($incoming['warnings'] ?? [])
+            )),
+        ];
     }
 }

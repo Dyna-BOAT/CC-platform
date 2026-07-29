@@ -107,6 +107,7 @@ class PredmerPrepareForAiService
         $rawRows = [];
         $temps = [];
         $loadedSheets = [];
+        $loadedSheetEntries = [];
         try {
             foreach ($files as $file) {
                 $sheetFilter = $this->sheetFilterForFile($file['path'], $selectedSheetKeys);
@@ -130,6 +131,7 @@ class PredmerPrepareForAiService
                             $rawRows,
                             $sheetFilter,
                             $loadedSheets,
+                            $loadedSheetEntries,
                             $file['path'],
                             $sheetGrupaMap,
                             $grupeById
@@ -145,6 +147,7 @@ class PredmerPrepareForAiService
                     $rawRows,
                     $sheetFilter,
                     $loadedSheets,
+                    $loadedSheetEntries,
                     $file['path'],
                     $sheetGrupaMap,
                     $grupeById
@@ -199,6 +202,7 @@ class PredmerPrepareForAiService
                 'selected_sheets' => $selectedSheetKeys ?? [],
                 'sheet_grupa_map' => $sheetGrupaMap,
                 'loaded_sheets' => $loadedSheets,
+                'loaded_sheet_entries' => array_values($loadedSheetEntries),
                 'row_count_sorted' => count($rows),
                 'kolicina_stats' => $stats,
                 'prepared_at' => now()->toIso8601String(),
@@ -269,6 +273,7 @@ class PredmerPrepareForAiService
     /**
      * @param  list<string>|null  $sheetFilter
      * @param  array<string, int>  $loadedSheets
+     * @param  array<int, array<string, mixed>>  $loadedSheetEntries
      * @param  array<string, int>  $sheetGrupaMap
      * @param  Collection<int|string, GrupaRadova>  $grupeById
      */
@@ -278,6 +283,7 @@ class PredmerPrepareForAiService
         array &$rawRows,
         ?array $sheetFilter,
         array &$loadedSheets,
+        array &$loadedSheetEntries,
         string $filePath,
         array $sheetGrupaMap,
         Collection $grupeById
@@ -292,11 +298,25 @@ class PredmerPrepareForAiService
                 $grupa = $this->matchGrupaRadova($item['sheet'], $grupeById);
             }
 
+            if (! isset($loadedSheetEntries[$sheetKey])) {
+                $loadedSheetEntries[$sheetKey] = [
+                    'key' => $sheetKey,
+                    'file_path' => $filePath,
+                    'file_name' => $label,
+                    'source_label' => null,
+                    'sheet' => $item['sheet'],
+                    'grupa_radova_id' => $grupa?->id,
+                    'grupa_radova_naziv' => $grupa?->naziv,
+                    'grupa_radova_sifra' => $grupa?->sifra,
+                ];
+            }
+
             $rawRows[] = [
                 'source_file' => $label,
                 'sheet' => $item['sheet'],
                 'row_number' => $item['row_number'],
                 'cells' => $item['cells'],
+                'file_path' => $filePath,
                 'grupa_radova_id' => $grupa?->id,
                 'grupa_radova_naziv' => $grupa?->naziv,
                 'grupa_radova_sifra' => $grupa?->sifra,

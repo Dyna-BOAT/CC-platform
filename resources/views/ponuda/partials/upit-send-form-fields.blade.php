@@ -1,13 +1,7 @@
 @php
     $formId = $formId ?? null;
     $formIdAttribute = !empty($formId) ? 'id="' . e($formId) . '"' : '';
-    $defaultEmailBody = implode("\n", [
-        'Structura Concept doo',
-        'Južni Bulevar 84/23',
-        '',
-        'PIB: 1099378114',
-        'Matični broj: 21270733',
-    ]);
+    $defaultEmailBody = '<p>Poštovani,</p><p>Structura Concept doo<br>Južni Bulevar 84/23</p><p>PIB: 1099378114<br>Matični broj: 21270733</p>';
 @endphp
 
 <form method="POST" action="{{ route('upit.sendMail', $tender) }}" enctype="multipart/form-data" {!! $formIdAttribute !!}>

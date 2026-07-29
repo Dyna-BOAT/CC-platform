@@ -17,8 +17,10 @@
     @if(!empty($latestDraft))
         <div class="alert alert-primary d-flex flex-wrap justify-content-between align-items-center gap-2 py-2">
             <div class="small mb-0">
-                Poslednji predmer draft <strong>#{{ $latestDraft->id }}</strong>
-                ({{ $latestDraft->row_count }} redova, {{ $latestDraft->status }})
+                Poslednji {{ ($latestDraft->document_type ?? 'predmer') === 'predracun' ? 'predračun' : 'predmer' }} draft
+                <strong>#{{ $latestDraft->id }}</strong>
+                · v{{ $latestDraft->version_no ?? 1 }}
+                ({{ $latestDraft->row_count }} redova, {{ $latestDraft->source_count ?? 0 }} izvora, {{ $latestDraft->status }})
                 @if($latestDraft->dinamika_verzija_br)
                     → dinamika v{{ $latestDraft->dinamika_verzija_br }}
                 @endif
@@ -196,6 +198,31 @@
 
     <form method="POST" action="{{ route('dinamika.predmer-prepare.run', $project) }}" class="mb-4" id="predmer-run-form">
         @csrf
+        <div class="row g-3 mb-3">
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Tip dokumenta</label>
+                <select name="document_type" class="form-select form-select-sm">
+                    <option value="predmer" @selected(($documentType ?? 'predmer') === 'predmer')>Predmer</option>
+                    <option value="predracun" @selected(($documentType ?? 'predmer') === 'predracun')>Predračun</option>
+                </select>
+            </div>
+            <div class="col-md-5 d-flex align-items-end">
+                <div class="form-check mb-1">
+                    <input type="hidden" name="continue_draft" value="0">
+                    <input class="form-check-input" type="checkbox" name="continue_draft" value="1" id="predmer-continue-draft" checked>
+                    <label class="form-check-label small" for="predmer-continue-draft">
+                        Ako postoji aktivan draft iste vrste, dopuni ga novim Excel-om umesto kreiranja nove verzije
+                    </label>
+                </div>
+            </div>
+            @if(!empty($latestDraft) && $latestDraft->status === 'draft')
+                <div class="col-md-4 d-flex align-items-end">
+                    <div class="small text-muted mb-1">
+                        Aktivni draft za dopunu: <strong>#{{ $latestDraft->id }}</strong> · v{{ $latestDraft->version_no ?? 1 }}
+                    </div>
+                </div>
+            @endif
+        </div>
         <div class="form-check mb-2">
             <input type="hidden" name="run_ai" value="0">
             <input class="form-check-input" type="checkbox" name="run_ai" value="1" id="predmer-run-ai" checked>
