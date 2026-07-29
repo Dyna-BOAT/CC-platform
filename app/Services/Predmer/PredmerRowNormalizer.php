@@ -255,7 +255,9 @@ class PredmerRowNormalizer
             return null;
         }
         if (is_numeric($v)) {
-            return (float) $v;
+            $n = (float) $v;
+
+            return (! is_finite($n) || abs($n) >= 1e14) ? null : $n;
         }
         $s = str_replace([' ', "\xc2\xa0"], '', (string) $v);
         if (str_contains($s, ',') && str_contains($s, '.')) {
@@ -264,8 +266,12 @@ class PredmerRowNormalizer
             $s = str_replace(',', '.', $s);
         }
         $s = preg_replace('/[^0-9.\-]/', '', $s);
+        if ($s === '' || ! is_numeric($s)) {
+            return null;
+        }
+        $n = (float) $s;
 
-        return $s === '' ? null : (float) $s;
+        return (! is_finite($n) || abs($n) >= 1e14) ? null : $n;
     }
 
     private function date(mixed $v): ?string

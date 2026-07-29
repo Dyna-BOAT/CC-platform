@@ -53,9 +53,11 @@ class PredmerQuantityResolver
 
     private function float(mixed $v): ?float
     {
-        if ($v === null || $v === '') {
+        if ($v === null || $v === '' || ! is_numeric($v)) {
             return null;
         }
-        return is_numeric($v) ? (float) $v : null;
+        $n = (float) $v;
+
+        return (! is_finite($n) || abs($n) >= 1e14) ? null : $n;
     }
 }

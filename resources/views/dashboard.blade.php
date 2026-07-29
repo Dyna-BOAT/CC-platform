@@ -30,6 +30,7 @@
         'Menadžer gradilišne dokumentacije','Menadzer gradilisne dokumentacije',
     ];
     $roles_koord = ['Koordinator projekta','Project Manager','PM'];
+    $roles_projektant = ['Projektant','Projektant saradnik'];
     $roles_pa = ['Plan i analiza','Plan i anlaiza'];
     $roles_iir = ['Istraživanje i razvoj','Istrazivanje i razvoj'];
 @endphp
@@ -90,7 +91,7 @@
             @if(Auth::user()->hasAnyRole(array_merge(
                 $roles_admins, $roles_top, $roles_tp, $roles_nabavka,
                 $roles_pravna, $roles_proj_biro, $roles_mep, $roles_koord,
-                $roles_pa, $roles_iir, $roles_gradiliste
+                $roles_projektant, $roles_pa, $roles_iir, $roles_gradiliste
             )))
                 <a href="{{ route('tenders.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     Lista tendera
@@ -101,7 +102,7 @@
             @if(Auth::user()->hasAnyRole(array_merge(
                 $roles_admins, $roles_top, $roles_tp, $roles_nabavka,
                 $roles_pravna, $roles_proj_biro, $roles_mep, $roles_koord,
-                $roles_pa, $roles_iir, $roles_gradiliste
+                $roles_projektant, $roles_pa, $roles_iir, $roles_gradiliste
             )))
                 <a href="{{ route('projects.index') }}" class="btn btn-outline-dark mb-2 col-md-6">
                     Lista projekata

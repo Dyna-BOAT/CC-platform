@@ -14,6 +14,8 @@ class ProjectListAccess
         'Project Manager',
         'PM',
         'Koordinator projekta',
+        'Projektant',
+        'Projektant saradnik',
         'Rukovodilac radova na gradilištu AG',
         'Rukovodilac radova na gradilistu AG',
         'Koordinator radova na gradilištu opremanje',
@@ -92,10 +94,7 @@ class ProjectListAccess
             return true;
         }
 
-        if (self::seesAllProjectsOnList($user)) {
-            return false;
-        }
-
-        return $user->hasAnyRole(self::MATRIX_ONLY_ROLES);
+        // Svi koji ne vide sve projekte vide samo one gde su u matrici komunikacije.
+        return ! self::seesAllProjectsOnList($user);
     }
 }

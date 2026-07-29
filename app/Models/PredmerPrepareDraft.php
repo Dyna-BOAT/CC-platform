@@ -145,10 +145,10 @@ class PredmerPrepareDraft extends Model
                 'sifra' => $row['sifra'] ?? null,
                 'opis_aktivnosti' => $row['opis_aktivnosti'] ?? null,
                 'jedinica_mere' => $row['jedinica_mere'] ?? null,
-                'kolicina' => is_numeric($row['kolicina'] ?? null) ? (float) $row['kolicina'] : null,
-                'kolicina_predmer' => is_numeric($row['kolicina_predmer'] ?? null) ? (float) $row['kolicina_predmer'] : null,
-                'cena' => is_numeric($row['cena'] ?? null) ? (float) $row['cena'] : null,
-                'vrednost_izlazna_ponuda' => is_numeric($row['vrednost_izlazna_ponuda'] ?? null) ? (float) $row['vrednost_izlazna_ponuda'] : null,
+                'kolicina' => $this->safeDecimal($row['kolicina'] ?? null),
+                'kolicina_predmer' => $this->safeDecimal($row['kolicina_predmer'] ?? null),
+                'cena' => $this->safeDecimal($row['cena'] ?? null),
+                'vrednost_izlazna_ponuda' => $this->safeDecimal($row['vrednost_izlazna_ponuda'] ?? null),
                 'tip_angazovanja' => $row['tip_angazovanja'] ?? null,
                 'grupa_radova_id' => $row['grupa_radova_id'] ?? null,
                 'vrsta_radova_id' => $row['vrsta_radova_id'] ?? null,
@@ -239,5 +239,22 @@ class PredmerPrepareDraft extends Model
             'source_file' => $payload['source_file'] ?? $row->source?->source_file,
             'file_path' => $payload['file_path'] ?? $row->source?->file_path,
         ]);
+    }
+
+    /**
+     * DECIMAL(18,4) max abs value ≈ 1e14. Reject garbage from Excel mis-parses.
+     */
+    private function safeDecimal(mixed $value): ?float
+    {
+        if ($value === null || $value === '' || ! is_numeric($value)) {
+            return null;
+        }
+
+        $n = (float) $value;
+        if (! is_finite($n) || abs($n) >= 1e14) {
+            return null;
+        }
+
+        return $n;
     }
 }
