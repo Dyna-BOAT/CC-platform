@@ -321,7 +321,30 @@
                                                     : null;
                                             @endphp
                                             <small style="color: #555;">
-                                                {{ $item->kooperant ?? '-' }}
+                                                @if($canSeeMoney && trim((string) ($item->kooperant ?? '')) !== '')
+                                                    @php
+                                                        $koopPartnerNaziv = trim((string) ($ugovorPodizvodjac?->partner?->naziv ?? ''));
+                                                        $koopAliases = array_values(array_unique(array_filter([
+                                                            trim((string) ($item->kooperant ?? '')),
+                                                            $koopPartnerNaziv,
+                                                        ])));
+                                                    @endphp
+                                                    <button type="button"
+                                                        class="btn btn-link btn-sm p-0 align-baseline text-decoration-underline js-gantt-ugovor-situacije"
+                                                        style="color: #555; font-size: inherit;"
+                                                        title="Plaćene fakture / situacije iz PSIT za ovog kooperanta"
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#ganttUgovorSituacijeModal"
+                                                        data-ugovor-id="{{ $ugovorPodizvodjac->id ?? '' }}"
+                                                        data-plan-id="{{ $item->id }}"
+                                                        data-partner="{{ e(trim((string) ($item->kooperant ?? ''))) }}"
+                                                        data-partner-aliases="{{ e(json_encode($koopAliases, JSON_UNESCAPED_UNICODE)) }}"
+                                                        data-kooperant-id="{{ $ugovorPodizvodjac->poslovni_partner_id ?? '' }}"
+                                                        data-lista-url="{{ ($ugovorPodizvodjac && $ugovorPodizvodjac->poslovni_partner_id) ? route('lista-faktura-ulazna', $project) . '?kooperant_id=' . $ugovorPodizvodjac->poslovni_partner_id . '&ugovor_ref=u:' . $ugovorPodizvodjac->id : route('lista-faktura-ulazna', $project) }}"
+                                                    >{{ $item->kooperant }}</button>
+                                                @else
+                                                    {{ $item->kooperant ?? '-' }}
+                                                @endif
                                                 @if($canEditUgovor && $ugovorPodizvodjac)
                                                     <a
                                                         href="{{ route('plan.podugovaranja.index', $project->id) }}#edit-ugovor-{{ $ugovorPodizvodjac->id }}"
@@ -409,12 +432,42 @@
                                                                 ? $ganttSituacijeByUgovorId[$ugovorPod->id]
                                                                 : null;
                                                             $partnerNazivGantt = trim((string) ($item->kooperant ?? ''));
+                                                            $partnerAliasNaziv = trim((string) ($ugovorPod?->partner?->naziv ?? ''));
+                                                            $partnerAliasesGantt = array_values(array_unique(array_filter([$partnerNazivGantt, $partnerAliasNaziv])));
+                                                            $normPartner = static function (string $s): string {
+                                                                return str_replace('.', '', mb_strtolower(trim($s)));
+                                                            };
+                                                            $aliasNorms = array_map($normPartner, $partnerAliasesGantt);
+                                                            $psitRowsKoop = collect($ganttIsplDetailRows ?? [])->filter(function ($r) use ($aliasNorms, $normPartner) {
+                                                                $p = $normPartner((string) ($r['partner'] ?? ''));
+                                                                if ($p === '' || $aliasNorms === []) {
+                                                                    return false;
+                                                                }
+                                                                foreach ($aliasNorms as $a) {
+                                                                    if ($a === '') {
+                                                                        continue;
+                                                                    }
+                                                                    if ($p === $a || str_contains($p, $a) || str_contains($a, $p)) {
+                                                                        return true;
+                                                                    }
+                                                                }
+                                                                return false;
+                                                            });
+                                                            $psitBroj = $psitRowsKoop->count();
+                                                            $psitSumaRsd = round((float) $psitRowsKoop->sum('iznos_rsd'), 2);
                                                         @endphp
                                                         @if($ugovorPod)
                                                             <br>
+                                                            @if($psitBroj > 0)
+                                                                <span class="text-success">
+                                                                    PSIT isplata: {{ $psitBroj }}
+                                                                    · {{ number_format($psitSumaRsd, 2, ',', '.') }} RSD
+                                                                </span>
+                                                                <br>
+                                                            @endif
                                                             @if($sitGantt && (int) ($sitGantt['broj'] ?? 0) > 0)
                                                                 <span class="text-muted">
-                                                                    Situacije: {{ (int) $sitGantt['broj'] }}
+                                                                    Situacije (portal): {{ (int) $sitGantt['broj'] }}
                                                                     ({{ (int) $sitGantt['broj_placenih'] }} plaćen{{ (int) $sitGantt['broj_placenih'] === 1 ? 'a' : 'e' }})
                                                                     · isplaćeno {{ $sitGantt['suma_placeno_fmt'] }} {{ $sitGantt['valuta'] }}
                                                                 </span>
@@ -427,9 +480,10 @@
                                                                 data-ugovor-id="{{ $ugovorPod->id }}"
                                                                 data-plan-id="{{ $item->id }}"
                                                                 data-partner="{{ e($partnerNazivGantt) }}"
+                                                                data-partner-aliases="{{ e(json_encode($partnerAliasesGantt, JSON_UNESCAPED_UNICODE)) }}"
                                                                 data-kooperant-id="{{ $ugovorPod->poslovni_partner_id ?? '' }}"
                                                                 data-lista-url="{{ $ugovorPod->poslovni_partner_id ? route('lista-faktura-ulazna', $project) . '?kooperant_id=' . $ugovorPod->poslovni_partner_id . '&ugovor_ref=u:' . $ugovorPod->id : route('lista-faktura-ulazna', $project) }}"
-                                                            >Detalj situacije / GK</button>
+                                                            >Detalj PSIT / situacije / GK</button>
                                                         @endif
                                                     </div>
                                                 @elseif($ugovorPod)
@@ -438,11 +492,41 @@
                                                             ? $ganttSituacijeByUgovorId[$ugovorPod->id]
                                                             : null;
                                                         $partnerNazivGantt = trim((string) ($item->kooperant ?? ''));
+                                                        $partnerAliasNaziv = trim((string) ($ugovorPod?->partner?->naziv ?? ''));
+                                                        $partnerAliasesGantt = array_values(array_unique(array_filter([$partnerNazivGantt, $partnerAliasNaziv])));
+                                                        $normPartner = static function (string $s): string {
+                                                            return str_replace('.', '', mb_strtolower(trim($s)));
+                                                        };
+                                                        $aliasNorms = array_map($normPartner, $partnerAliasesGantt);
+                                                        $psitRowsKoop = collect($ganttIsplDetailRows ?? [])->filter(function ($r) use ($aliasNorms, $normPartner) {
+                                                            $p = $normPartner((string) ($r['partner'] ?? ''));
+                                                            if ($p === '' || $aliasNorms === []) {
+                                                                return false;
+                                                            }
+                                                            foreach ($aliasNorms as $a) {
+                                                                if ($a === '') {
+                                                                    continue;
+                                                                }
+                                                                if ($p === $a || str_contains($p, $a) || str_contains($a, $p)) {
+                                                                    return true;
+                                                                }
+                                                            }
+                                                            return false;
+                                                        });
+                                                        $psitBroj = $psitRowsKoop->count();
+                                                        $psitSumaRsd = round((float) $psitRowsKoop->sum('iznos_rsd'), 2);
                                                     @endphp
                                                     <div class="small mt-1">
+                                                        @if($psitBroj > 0)
+                                                            <span class="text-success">
+                                                                PSIT isplata: {{ $psitBroj }}
+                                                                · {{ number_format($psitSumaRsd, 2, ',', '.') }} RSD
+                                                            </span>
+                                                            <br>
+                                                        @endif
                                                         @if($sitGantt && (int) ($sitGantt['broj'] ?? 0) > 0)
                                                             <span class="text-muted">
-                                                                Situacije: {{ (int) $sitGantt['broj'] }}
+                                                                Situacije (portal): {{ (int) $sitGantt['broj'] }}
                                                                 ({{ (int) $sitGantt['broj_placenih'] }} plaćen{{ (int) $sitGantt['broj_placenih'] === 1 ? 'a' : 'e' }})
                                                                 · isplaćeno {{ $sitGantt['suma_placeno_fmt'] }} {{ $sitGantt['valuta'] }}
                                                             </span>
@@ -455,9 +539,10 @@
                                                             data-ugovor-id="{{ $ugovorPod->id }}"
                                                             data-plan-id="{{ $item->id }}"
                                                             data-partner="{{ e($partnerNazivGantt) }}"
+                                                            data-partner-aliases="{{ e(json_encode($partnerAliasesGantt, JSON_UNESCAPED_UNICODE)) }}"
                                                             data-kooperant-id="{{ $ugovorPod->poslovni_partner_id ?? '' }}"
                                                             data-lista-url="{{ $ugovorPod->poslovni_partner_id ? route('lista-faktura-ulazna', $project) . '?kooperant_id=' . $ugovorPod->poslovni_partner_id . '&ugovor_ref=u:' . $ugovorPod->id : route('lista-faktura-ulazna', $project) }}"
-                                                        >Detalj situacije / GK</button>
+                                                        >Detalj PSIT / situacije / GK</button>
                                                     </div>
                                                 @endif
                                             @else
@@ -644,6 +729,34 @@
                                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                                 </div>
                                 <div class="modal-body">
+                                    <h6 class="mb-2">Isplaćeno iz PSIT (ovaj projekat)</h6>
+                                    <p class="small text-muted mb-2" id="ganttPsitEmptyHint">Nema PSIT knjiženja odliva za ovog kooperanta na analitici projekta.</p>
+                                    <div class="table-responsive mb-4">
+                                        <table class="table table-sm table-hover align-middle mb-0">
+                                            <thead class="table-light">
+                                                <tr>
+                                                    <th>Datum</th>
+                                                    <th>Nalog</th>
+                                                    <th>Konto</th>
+                                                    <th>Opis</th>
+                                                    <th class="text-end">Iznos</th>
+                                                    <th class="text-end">RSD</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="ganttPsitModalBody">
+                                                <tr><td colspan="6" class="text-muted">—</td></tr>
+                                            </tbody>
+                                            <tfoot>
+                                                <tr class="fw-semibold">
+                                                    <td colspan="5" class="text-end">Ukupno (RSD)</td>
+                                                    <td class="text-end" id="ganttPsitModalTotal">—</td>
+                                                </tr>
+                                            </tfoot>
+                                        </table>
+                                    </div>
+
+                                    <hr>
+                                    <h6 class="mb-2">Situacije / fakture na portalu</h6>
                                     <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
                                         <div class="btn-group btn-group-sm" role="group" aria-label="Filter situacija">
                                             <button type="button" class="btn btn-outline-secondary active js-gantt-sit-filter" data-filter="all">Sve</button>
@@ -2091,10 +2204,10 @@
             <div class="alert alert-secondary mt-4 mb-2 border">
                 <h6 class="mb-2"><i class="bi bi-shield-lock"></i> <strong>Admin — situacije i građevinska knjiga</strong></h6>
                 <p class="small mb-2 mb-md-3">
-                    Na redu ugovora (Preostalo / Iskorišćeno) prikazuje se sažetak ulaznih situacija za kooperanta
-                    i dugme <em>Detalj situacije / GK</em>. U modalu: lista situacija (plaćeno = popunjen
-                    <code>datum_naplate</code>), filter sve / samo plaćene, link na listu ulaznih, i prostor za
-                    količine iz građevinske knjige (ručni unos u tabelu <code>ugovor_gk_kolicinas</code>).
+                    Klik na <strong>ime kooperanta</strong> ili <em>Detalj PSIT / situacije / GK</em> otvara modal:
+                    (1) <strong>Isplaćeno iz PSIT</strong> — knjiženja odliva (konta 53*/51*) na analitici projekta, filtrirano po nazivu partnera;
+                    (2) situacije sa portala (plaćeno = <code>datum_naplate</code>);
+                    (3) količine građevinske knjige (ručni unos u <code>ugovor_gk_kolicinas</code>).
                     OCR / sken listova još nije uključen.
                 </p>
                 <div class="small mb-1"><strong>Sledeći koraci u planu:</strong></div>
@@ -2147,10 +2260,11 @@
             });
         });
 
-        // Ulazne situacije + GK količine modal
+        // Ulazne situacije + PSIT isplate + GK količine modal
         (function initGanttUgovorSituacijeModal() {
             const sitMap = window.__ganttSituacijeByUgovorId || {};
             const gkMap = window.__ganttGkKolicinaByUgovorId || {};
+            const isplRowsAll = Array.isArray(window.__ganttIsplDetailRows) ? window.__ganttIsplDetailRows : [];
             const destroyBase = String(window.__ganttGkDestroyBase || '').replace(/\/$/, '');
             let currentStavke = [];
             let currentFilter = 'all';
@@ -2166,6 +2280,48 @@
                     .replaceAll('"', '&quot;');
             }
 
+            function normPartner(s) {
+                return String(s || '').toLowerCase().trim().replace(/\./g, '').replace(/\s+/g, ' ');
+            }
+
+            function parseAliases(btn) {
+                let aliases = [];
+                try {
+                    const raw = btn.getAttribute('data-partner-aliases');
+                    if (raw) aliases = JSON.parse(raw);
+                } catch (e) {}
+                const partner = btn.getAttribute('data-partner') || '';
+                if (partner) aliases.push(partner);
+                return Array.from(new Set(aliases.map(function (a) { return String(a || '').trim(); }).filter(Boolean)));
+            }
+
+            function partnerMatches(rowPartner, aliases) {
+                const rp = normPartner(rowPartner);
+                if (!rp) return false;
+                return aliases.some(function (a) {
+                    const na = normPartner(a);
+                    if (!na) return false;
+                    return rp === na || rp.indexOf(na) !== -1 || na.indexOf(rp) !== -1;
+                });
+            }
+
+            function fmtMoney(n) {
+                const val = Number(n);
+                if (Number.isNaN(val)) return '—';
+                try {
+                    return new Intl.NumberFormat('sr-RS', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(val);
+                } catch (e) {
+                    return val.toFixed(2);
+                }
+            }
+
+            function fmtDateIso(iso) {
+                if (!iso) return '—';
+                const parts = String(iso).split('-');
+                if (parts.length !== 3) return esc(iso);
+                return esc(parts[2] + '.' + parts[1] + '.' + parts[0]);
+            }
+
             function renderSituacije() {
                 const tbody = document.getElementById('ganttSitModalBody');
                 if (!tbody) return;
@@ -2173,7 +2329,7 @@
                     ? currentStavke.filter(function (s) { return !!s.placeno; })
                     : currentStavke;
                 if (!rows.length) {
-                    tbody.innerHTML = '<tr><td colspan="6" class="text-muted">Nema situacija za ovaj ugovor.</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="6" class="text-muted">Nema situacija na portalu za ovaj ugovor.</td></tr>';
                     return;
                 }
                 tbody.innerHTML = rows.map(function (s) {
@@ -2195,11 +2351,48 @@
                 }).join('');
             }
 
+            function renderPsit(aliases) {
+                const tbody = document.getElementById('ganttPsitModalBody');
+                const hint = document.getElementById('ganttPsitEmptyHint');
+                const totalEl = document.getElementById('ganttPsitModalTotal');
+                if (!tbody) return;
+                const rows = isplRowsAll.filter(function (r) {
+                    return partnerMatches(r.partner, aliases);
+                }).slice().sort(function (a, b) {
+                    return String(b.datum || '').localeCompare(String(a.datum || ''));
+                });
+                if (hint) hint.style.display = rows.length ? 'none' : '';
+                if (totalEl) {
+                    const sum = rows.reduce(function (acc, r) { return acc + Number(r.iznos_rsd || 0); }, 0);
+                    totalEl.textContent = rows.length ? (fmtMoney(sum) + ' RSD') : '—';
+                }
+                if (!rows.length) {
+                    tbody.innerHTML = '<tr><td colspan="6" class="text-muted">Nema PSIT knjiženja odliva za ovog kooperanta na analitici projekta.</td></tr>';
+                    return;
+                }
+                tbody.innerHTML = rows.map(function (r) {
+                    const konto = esc(r.konto_broj || '—')
+                        + (r.konto_grupa_label ? (' <span class="text-muted small">(' + esc(r.konto_grupa_label) + ')</span>') : '');
+                    return '<tr>'
+                        + '<td>' + fmtDateIso(r.datum) + '</td>'
+                        + '<td>' + esc(r.broj_naloga || '—') + '</td>'
+                        + '<td>' + konto + '</td>'
+                        + '<td>' + esc(r.opis || '—')
+                        + (r.analitika && r.analitika !== '—' ? ('<div class="small text-muted">' + esc(r.analitika) + '</div>') : '')
+                        + '</td>'
+                        + '<td class="text-end">' + fmtMoney(r.iznos) + ' ' + esc(r.valuta || '') + '</td>'
+                        + '<td class="text-end">' + fmtMoney(r.iznos_rsd) + '</td>'
+                        + '</tr>';
+                }).join('');
+            }
+
             function renderGk(ugovorId) {
                 const tbody = document.getElementById('ganttGkModalBody');
                 const hint = document.getElementById('ganttGkEmptyHint');
                 if (!tbody) return;
-                const rows = gkMap[ugovorId] || gkMap[String(ugovorId)] || [];
+                const rows = ugovorId
+                    ? (gkMap[ugovorId] || gkMap[String(ugovorId)] || [])
+                    : [];
                 if (hint) hint.style.display = rows.length ? 'none' : '';
                 if (!rows.length) {
                     tbody.innerHTML = '<tr><td colspan="6" class="text-muted">Još nema učitanih količina — biće iz skeniranih listova GK.</td></tr>';
@@ -2228,14 +2421,15 @@
                     const ugovorId = this.getAttribute('data-ugovor-id');
                     const planId = this.getAttribute('data-plan-id');
                     const partner = this.getAttribute('data-partner') || '';
+                    const aliases = parseAliases(this);
                     const listaUrl = this.getAttribute('data-lista-url') || '#';
-                    const pack = sitMap[ugovorId] || sitMap[String(ugovorId)] || { stavke: [], broj: 0, broj_placenih: 0, valuta: '' };
+                    const pack = (ugovorId && (sitMap[ugovorId] || sitMap[String(ugovorId)])) || { stavke: [], broj: 0, broj_placenih: 0, valuta: '' };
                     currentStavke = Array.isArray(pack.stavke) ? pack.stavke : [];
                     currentFilter = 'all';
 
                     const title = document.getElementById('ganttSitModalTitle');
                     if (title) {
-                        title.textContent = (partner ? (partner + ' — ') : '') + 'Situacije / građevinska knjiga';
+                        title.textContent = (partner ? (partner + ' — ') : '') + 'PSIT isplata / situacije / GK';
                     }
                     const lista = document.getElementById('ganttSitListaLink');
                     if (lista) lista.setAttribute('href', listaUrl);
@@ -2249,6 +2443,7 @@
                     if (ugovorInput) ugovorInput.value = ugovorId || '';
                     if (planInput) planInput.value = planId || '';
 
+                    renderPsit(aliases);
                     renderSituacije();
                     renderGk(ugovorId);
                 });

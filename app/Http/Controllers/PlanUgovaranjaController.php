@@ -2126,7 +2126,15 @@ class PlanUgovaranjaController extends Controller
             $ganttIsplacenoByMonthByGroup = $isplGrouped['by_month_by_group'];
             $ganttIsplacenoTotalsByGroup = $isplGrouped['totals_by_group'];
             $ganttIsplDetailRows = $psitIsplService
-                ->isplDetailRows($project, $ganttCashflowFrom, $ganttCashflowTo);
+                ->isplDetailRows(
+                    $project,
+                    $ganttCashflowFrom
+                        ? Carbon::parse($ganttCashflowFrom)->copy()->startOfYear()->subYears(1)
+                        : now()->copy()->startOfYear()->subYears(2),
+                    $ganttCashflowTo
+                        ? Carbon::parse($ganttCashflowTo)->copy()->endOfYear()->addYear()
+                        : now()->copy()->endOfYear()->addYear()
+                );
         } catch (\Throwable $e) {
             // keep gantt rendering even if FIN query fails
         }
