@@ -90,6 +90,7 @@
                             <th>Količina</th>
                             <th>@if($canSeeMoney) Planirana vrednost @else Vrednost @endif</th>
                             <th>Status aktivnosti</th>
+                            <th>Status ugovaranja</th>
                             <th>U odobrenoj ponudi</th>
                             @if(!empty($canUnlinkDinamika))
                                 <th style="min-width: 7rem;">Akcije</th>
@@ -152,6 +153,26 @@
                                     <span class="badge {{ $badgeClass }}">{{ $label }}</span>
                                 </td>
                                 <td class="small">
+                                    @php
+                                        $hasPlanContract = (bool) ($plan->poslednjiUgovorPodizvodjac
+                                            && (
+                                                !empty($plan->poslednjiUgovorPodizvodjac->google_file_id)
+                                                || (float) ($plan->poslednjiUgovorPodizvodjac->vrednost ?? 0) > 0
+                                            ));
+                                        $planStatusNorm = mb_strtolower(trim((string) ($plan->status ?? '')));
+                                        $ugStatusKey = $hasPlanContract || $planStatusNorm === 'ugovoreno'
+                                            ? 'ugovoreno'
+                                            : ((int) ($din->plan_ugovaranja_id ?? 0) === (int) $plan->id ? 'na_planu' : 'nije');
+                                    @endphp
+                                    @if($ugStatusKey === 'ugovoreno')
+                                        <span class="badge bg-success">Ugovoreno</span>
+                                    @elseif($ugStatusKey === 'na_planu')
+                                        <span class="badge bg-warning text-dark">Na planu</span>
+                                    @else
+                                        <span class="badge bg-secondary">Nije ugovoreno</span>
+                                    @endif
+                                </td>
+                                <td class="small">
                                     @if($plan->odobrena_lista_ponuda_id && (int) $din->odobrena_lista_ponuda_id === (int) $plan->odobrena_lista_ponuda_id)
                                         <span class="badge bg-success">da</span>
                                     @else
@@ -182,7 +203,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="{{ !empty($canUnlinkDinamika) ? 16 : 15 }}" class="text-center text-muted small">
+                                <td colspan="{{ !empty($canUnlinkDinamika) ? 17 : 16 }}" class="text-center text-muted small">
                                     Nema stavki dinamike povezanih sa ovim planom.
                                 </td>
                             </tr>
@@ -201,7 +222,7 @@
                                 <td class="small fw-bold text-nowrap">
                                     {{ number_format($dinamikaZbirUOdnosiUOdobrenojPonudi, 2, ',', '.') }} {{ $val }}
                                 </td>
-                                <td colspan="2" class="small text-muted">—</td>
+                                <td colspan="3" class="small text-muted">—</td>
                                 @if(!empty($canUnlinkDinamika))
                                     <td></td>
                                 @endif
@@ -214,7 +235,7 @@
                                 <td class="small fw-bold text-nowrap">
                                     {{ number_format($dinamikaZbirSaUgovoromPodizvodjaca, 2, ',', '.') }} {{ $val }}
                                 </td>
-                                <td colspan="2" class="small text-muted">—</td>
+                                <td colspan="3" class="small text-muted">—</td>
                                 @if(!empty($canUnlinkDinamika))
                                     <td></td>
                                 @endif
@@ -227,7 +248,7 @@
                                     <td class="small fw-bold text-nowrap">
                                         {{ number_format((float) $ugovorPodizvodjacVrednost, 2, ',', '.') }} {{ $val }}
                                     </td>
-                                    <td colspan="2" class="small text-muted">—</td>
+                                    <td colspan="3" class="small text-muted">—</td>
                                     @if(!empty($canUnlinkDinamika))
                                         <td></td>
                                     @endif

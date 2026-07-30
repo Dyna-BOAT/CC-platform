@@ -2054,6 +2054,33 @@ class PlanUgovaranjaController extends Controller
             }
         }
 
+        $ganttPlanAvansByMonth = [];
+        $ganttPlanAvansDetailsByMonth = [];
+        try {
+            $avansPack = app(GanttPlanAvansService::class)->forProject($project);
+            $ganttPlanAvansByMonth = $avansPack['by_month'] ?? [];
+            $ganttPlanAvansDetailsByMonth = $avansPack['details_by_month'] ?? [];
+
+            foreach ($ganttPlanAvansDetailsByMonth as $monthRows) {
+                foreach ($monthRows as $detailRow) {
+                    if (empty($detailRow['date'])) {
+                        continue;
+                    }
+                    $avansDate = Carbon::parse($detailRow['date'])->startOfDay();
+                    if (!$minDate || $avansDate < $minDate) {
+                        $minDate = $avansDate->copy();
+                    }
+                    if (!$maxDate || $avansDate > $maxDate) {
+                        $maxDate = $avansDate->copy();
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Gantt plan avans nije učitan: '.$e->getMessage());
+            $ganttPlanAvansByMonth = [];
+            $ganttPlanAvansDetailsByMonth = [];
+        }
+
         // Bez kompletnog opsega: dopuni tekućom godinom da mesečni CF / KPI i dalje rade.
         $ganttDateRangeIsFallback = false;
         if (!$minDate) {
@@ -2126,17 +2153,6 @@ class PlanUgovaranjaController extends Controller
         $ganttProjektovanaNaplataByMonth = $this->computeGanttProjektovanaNaplataByMonth($ugovor, $minDate, $maxDate);
         $ganttProjektovanaNaplataTotal = array_sum($ganttProjektovanaNaplataByMonth);
         $ganttProjektovanaNaplataValuta = (string) ($ugovor?->valuta ?? $ganttTimelineValuta ?? 'RSD');
-
-        // Plan avansa po mesecu: iznos ugovora × avans%; mesec = početak radova iz dinamike.
-        $ganttPlanAvansByMonth = [];
-        $ganttPlanAvansDetailsByMonth = [];
-        try {
-            $avansPack = app(GanttPlanAvansService::class)->forProject($project);
-            $ganttPlanAvansByMonth = $avansPack['by_month'] ?? [];
-            $ganttPlanAvansDetailsByMonth = $avansPack['details_by_month'] ?? [];
-        } catch (\Throwable $e) {
-            Log::warning('Gantt plan avans nije učitan: '.$e->getMessage());
-        }
 
         // Zbirno ispred prikaza po mesecima.
         // Ukupno PU = zbir ugovorenih vrednosti sa ugovora podizvođača, razdvojeno po valuti.

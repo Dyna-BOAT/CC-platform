@@ -27,6 +27,31 @@ class PlanPodugovaranjaController extends Controller
 
     private const DRIVE_ANEKSI_PODIZVODJACI = '1.0 Administracija/1.04 Ugovori/Podizvođači/Aneksi';
 
+    private function syncContractStatusesForPlan(int $projectId, int $planId): void
+    {
+        if ($planId <= 0) {
+            return;
+        }
+
+        $plan = PlanUgovaranja::where('project_id', $projectId)->where('id', $planId)->first();
+        if (! $plan) {
+            return;
+        }
+
+        $hasContract = UgovorPodizvodjac::where('plan_ugovaranja_id', $planId)->exists();
+        $currentPlanStatus = mb_strtolower(trim((string) ($plan->status ?? '')));
+        $autoPlanStatuses = ['', 'nije ugovoreno', 'nije_ugovoreno', 'u toku ugovaranja', 'u_postupku', 'na_planu', 'planirano'];
+
+        if ($hasContract && in_array($currentPlanStatus, $autoPlanStatuses, true)) {
+            $plan->status = 'ugovoreno';
+            $plan->save();
+        } elseif (! $hasContract && $currentPlanStatus === 'ugovoreno') {
+            $plan->status = 'u toku ugovaranja';
+            $plan->save();
+        }
+
+    }
+
     /**
      * Stavke plana koje imaju odobrenu ponudu (Drive, lokalni upload ili odobrena_document_id).
      */
