@@ -478,7 +478,7 @@
                                                         @if($ugovorPod)
                                                             <br>
                                                             @if($psitBroj > 0)
-                                                                <span class="text-success">
+                                                                <span class="text-success" title="Detalj: klik na ime kooperanta">
                                                                     PSIT isplata: {{ $psitBroj }}
                                                                     · {{ number_format($psitSumaRsd, 2, ',', '.') }} RSD
                                                                 </span>
@@ -490,19 +490,7 @@
                                                                     ({{ (int) $sitGantt['broj_placenih'] }} plaćen{{ (int) $sitGantt['broj_placenih'] === 1 ? 'a' : 'e' }})
                                                                     · isplaćeno {{ $sitGantt['suma_placeno_fmt'] }} {{ $sitGantt['valuta'] }}
                                                                 </span>
-                                                                <br>
                                                             @endif
-                                                            <button type="button"
-                                                                class="btn btn-link btn-sm p-0 text-decoration-none js-gantt-ugovor-situacije"
-                                                                data-bs-toggle="modal"
-                                                                data-bs-target="#ganttUgovorSituacijeModal"
-                                                                data-ugovor-id="{{ $ugovorPod->id }}"
-                                                                data-plan-id="{{ $item->id }}"
-                                                                data-partner="{{ e($partnerNazivGantt) }}"
-                                                                data-partner-aliases="{{ e(json_encode($partnerAliasesGantt, JSON_UNESCAPED_UNICODE)) }}"
-                                                                data-kooperant-id="{{ $ugovorPod->poslovni_partner_id ?? '' }}"
-                                                                data-lista-url="{{ $ugovorPod->poslovni_partner_id ? route('lista-faktura-ulazna', $project) . '?kooperant_id=' . $ugovorPod->poslovni_partner_id . '&ugovor_ref=u:' . $ugovorPod->id : route('lista-faktura-ulazna', $project) }}"
-                                                            >Detalj PSIT / situacije / GK</button>
                                                         @endif
                                                     </div>
                                                 @elseif($ugovorPod)
@@ -537,7 +525,7 @@
                                                     @endphp
                                                     <div class="small mt-1">
                                                         @if($psitBroj > 0)
-                                                            <span class="text-success">
+                                                            <span class="text-success" title="Detalj: klik na ime kooperanta">
                                                                 PSIT isplata: {{ $psitBroj }}
                                                                 · {{ number_format($psitSumaRsd, 2, ',', '.') }} RSD
                                                             </span>
@@ -549,19 +537,7 @@
                                                                 ({{ (int) $sitGantt['broj_placenih'] }} plaćen{{ (int) $sitGantt['broj_placenih'] === 1 ? 'a' : 'e' }})
                                                                 · isplaćeno {{ $sitGantt['suma_placeno_fmt'] }} {{ $sitGantt['valuta'] }}
                                                             </span>
-                                                            <br>
                                                         @endif
-                                                        <button type="button"
-                                                            class="btn btn-link btn-sm p-0 text-decoration-none js-gantt-ugovor-situacije"
-                                                            data-bs-toggle="modal"
-                                                            data-bs-target="#ganttUgovorSituacijeModal"
-                                                            data-ugovor-id="{{ $ugovorPod->id }}"
-                                                            data-plan-id="{{ $item->id }}"
-                                                            data-partner="{{ e($partnerNazivGantt) }}"
-                                                            data-partner-aliases="{{ e(json_encode($partnerAliasesGantt, JSON_UNESCAPED_UNICODE)) }}"
-                                                            data-kooperant-id="{{ $ugovorPod->poslovni_partner_id ?? '' }}"
-                                                            data-lista-url="{{ $ugovorPod->poslovni_partner_id ? route('lista-faktura-ulazna', $project) . '?kooperant_id=' . $ugovorPod->poslovni_partner_id . '&ugovor_ref=u:' . $ugovorPod->id : route('lista-faktura-ulazna', $project) }}"
-                                                        >Detalj PSIT / situacije / GK</button>
                                                     </div>
                                                 @endif
                                             @else
@@ -2229,7 +2205,7 @@
             <div class="alert alert-secondary mt-4 mb-2 border">
                 <h6 class="mb-2"><i class="bi bi-shield-lock"></i> <strong>Admin — situacije i građevinska knjiga</strong></h6>
                 <p class="small mb-2 mb-md-3">
-                    Klik na <strong>ime kooperanta</strong> ili <em>Detalj PSIT / situacije / GK</em> otvara modal:
+                    Klik na <strong>ime kooperanta</strong> otvara modal:
                     (1) <strong>Isplaćeno iz PSIT</strong> — knjiženja odliva (konta 53*/51*) na analitici projekta, filtrirano po nazivu partnera;
                     (2) situacije sa portala (plaćeno = <code>datum_naplate</code>);
                     (3) količine građevinske knjige (ručni unos u <code>ugovor_gk_kolicinas</code>).
