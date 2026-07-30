@@ -43,7 +43,8 @@ class GanttPlanAvansService
             })
             ->with([
                 'partner:id,naziv,broj_dana_placanja',
-                'planUgovaranja:id,project_id,kooperant,opis,sifra,sifra_ugovaranja,pocetak_ir',
+                'planUgovaranja:id,project_id,kooperant,opis,sifra,sifra_ugovaranja,pocetak_ir,vrednost_radova',
+                'odobrenaPonudaFile:id,value,currency',
             ])
             ->orderBy('id')
             ->get();
@@ -88,7 +89,7 @@ class GanttPlanAvansService
 
             $partnerName = trim((string) ($ugovor->partner?->naziv ?: $plan?->kooperant ?: '—'));
             $partnerKey = mb_strtolower($partnerName);
-            $valuta = strtoupper(trim((string) ($ugovor->valuta ?: 'RSD'))) ?: 'RSD';
+            $valuta = $ugovor->avansValuta();
 
             $row = [
                 'ugovor_id' => (int) $ugovor->id,
@@ -207,12 +208,8 @@ class GanttPlanAvansService
             return null;
         }
 
-        if (preg_match('/(\d{1,3})\s*dana?\b/u', $text, $matches)) {
-            return max(0, (int) $matches[1]);
-        }
-
-        if (preg_match('/\b(\d{1,3})\b/u', $text, $matches)) {
-            return max(0, (int) $matches[1]);
+        if (preg_match_all('/\d{1,3}/u', $text, $matches) && ! empty($matches[0])) {
+            return max(0, array_sum(array_map('intval', $matches[0])));
         }
 
         return null;

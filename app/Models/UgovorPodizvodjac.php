@@ -107,6 +107,36 @@ class UgovorPodizvodjac extends Model
         return (float) ($this->avans_iznos ?? 0);
     }
 
+    public function avansOsnovica(): float
+    {
+        $vrednostUgovora = (float) ($this->vrednost ?? 0);
+        if ($vrednostUgovora > 0) {
+            return $vrednostUgovora;
+        }
+
+        $vrednostOdobrenePonude = (float) ($this->odobrenaPonudaFile?->value ?? 0);
+        if ($vrednostOdobrenePonude > 0) {
+            return $vrednostOdobrenePonude;
+        }
+
+        return 0.0;
+    }
+
+    public function avansValuta(): string
+    {
+        $ugovorValuta = strtoupper(trim((string) ($this->valuta ?? '')));
+        if ($ugovorValuta !== '') {
+            return $ugovorValuta;
+        }
+
+        $odobrenaValuta = strtoupper(trim((string) ($this->odobrenaPonudaFile?->currency ?? '')));
+        if ($odobrenaValuta !== '') {
+            return $odobrenaValuta;
+        }
+
+        return 'RSD';
+    }
+
     public function izracunatiAvansIznos(): float
     {
         if (!(bool) $this->avans) {
@@ -114,7 +144,7 @@ class UgovorPodizvodjac extends Model
         }
 
         $procenat = $this->avansProcenat();
-        $vrednost = (float) ($this->vrednost ?? 0);
+        $vrednost = $this->avansOsnovica();
         if ($procenat <= 0 || $vrednost <= 0) {
             return 0.0;
         }
