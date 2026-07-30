@@ -409,6 +409,10 @@ Route::middleware('auth')->group(function () {
 
     // Plan Ugovaranja Gantt View
     Route::get('/plan-ugovaranja-gantt/{project}', [PlanUgovaranjaController::class, 'ganttView'])->name('plan-ugovaranja.gantt-view');
+    Route::post('/plan-ugovaranja-gantt/{project}/gk-kolicina', [PlanUgovaranjaController::class, 'storeGkKolicina'])
+        ->name('plan-ugovaranja.gantt-gk-kolicina.store');
+    Route::delete('/plan-ugovaranja-gantt/{project}/gk-kolicina/{kolicina}', [PlanUgovaranjaController::class, 'destroyGkKolicina'])
+        ->name('plan-ugovaranja.gantt-gk-kolicina.destroy');
 
     // Plan Ugovaranja Analiza Pokrivanja - samo za određene role
     Route::get('/plan-ugovaranja-analiza/{project}', [PlanUgovaranjaController::class, 'analizaPokrivanja'])

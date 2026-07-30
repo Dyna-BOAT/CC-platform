@@ -32,6 +32,10 @@
             window.__ganttIsplDetailRows = @json($canSeeMoney ? ($ganttIsplDetailRows ?? []) : []);
             window.__ganttIsplKontoGroups = @json($canSeeMoney ? \App\Services\Finance\GanttCashflowPsitService::isplKontoGroupDefinitions() : []);
             window.__ganttFinanceChart = @json($canSeeMoney ? ($ganttFinanceChart ?? []) : []);
+            window.__ganttSituacijeByUgovorId = @json($canSeeMoney ? ($ganttSituacijeByUgovorId ?? []) : []);
+            window.__ganttGkKolicinaByUgovorId = @json($canSeeMoney ? ($ganttGkKolicinaByUgovorId ?? []) : []);
+            window.__ganttGkStoreUrl = @json(route('plan-ugovaranja.gantt-gk-kolicina.store', $project));
+            window.__ganttGkDestroyBase = @json(url('/plan-ugovaranja-gantt/' . $project->id . '/gk-kolicina'));
         </script>
 
         @if(! $hasPlanTimeline)
@@ -400,11 +404,60 @@
                                                             Iskorišćeno {{ number_format((float) ($saldoGantt['iskorisceno_procenat'] ?? 0), 1, ',', '.') }}%
                                                             / max {{ number_format((float) ($saldoGantt['limit_privremene_procenat'] ?? 90), 0, ',', '.') }}%
                                                         </span>
-                                                        @if($ugovorPod->poslovni_partner_id)
+                                                        @php
+                                                            $sitGantt = ($ugovorPod && !empty($ganttSituacijeByUgovorId[$ugovorPod->id]))
+                                                                ? $ganttSituacijeByUgovorId[$ugovorPod->id]
+                                                                : null;
+                                                            $partnerNazivGantt = trim((string) ($item->kooperant ?? ''));
+                                                        @endphp
+                                                        @if($ugovorPod)
                                                             <br>
-                                                            <a href="{{ route('lista-faktura-ulazna', $project) }}?kooperant_id={{ $ugovorPod->poslovni_partner_id }}&ugovor_ref=u:{{ $ugovorPod->id }}"
-                                                               class="text-decoration-none">Ulazne fakture</a>
+                                                            @if($sitGantt && (int) ($sitGantt['broj'] ?? 0) > 0)
+                                                                <span class="text-muted">
+                                                                    Situacije: {{ (int) $sitGantt['broj'] }}
+                                                                    ({{ (int) $sitGantt['broj_placenih'] }} plaćen{{ (int) $sitGantt['broj_placenih'] === 1 ? 'a' : 'e' }})
+                                                                    · isplaćeno {{ $sitGantt['suma_placeno_fmt'] }} {{ $sitGantt['valuta'] }}
+                                                                </span>
+                                                                <br>
+                                                            @endif
+                                                            <button type="button"
+                                                                class="btn btn-link btn-sm p-0 text-decoration-none js-gantt-ugovor-situacije"
+                                                                data-bs-toggle="modal"
+                                                                data-bs-target="#ganttUgovorSituacijeModal"
+                                                                data-ugovor-id="{{ $ugovorPod->id }}"
+                                                                data-plan-id="{{ $item->id }}"
+                                                                data-partner="{{ e($partnerNazivGantt) }}"
+                                                                data-kooperant-id="{{ $ugovorPod->poslovni_partner_id ?? '' }}"
+                                                                data-lista-url="{{ $ugovorPod->poslovni_partner_id ? route('lista-faktura-ulazna', $project) . '?kooperant_id=' . $ugovorPod->poslovni_partner_id . '&ugovor_ref=u:' . $ugovorPod->id : route('lista-faktura-ulazna', $project) }}"
+                                                            >Detalj situacije / GK</button>
                                                         @endif
+                                                    </div>
+                                                @elseif($ugovorPod)
+                                                    @php
+                                                        $sitGantt = !empty($ganttSituacijeByUgovorId[$ugovorPod->id])
+                                                            ? $ganttSituacijeByUgovorId[$ugovorPod->id]
+                                                            : null;
+                                                        $partnerNazivGantt = trim((string) ($item->kooperant ?? ''));
+                                                    @endphp
+                                                    <div class="small mt-1">
+                                                        @if($sitGantt && (int) ($sitGantt['broj'] ?? 0) > 0)
+                                                            <span class="text-muted">
+                                                                Situacije: {{ (int) $sitGantt['broj'] }}
+                                                                ({{ (int) $sitGantt['broj_placenih'] }} plaćen{{ (int) $sitGantt['broj_placenih'] === 1 ? 'a' : 'e' }})
+                                                                · isplaćeno {{ $sitGantt['suma_placeno_fmt'] }} {{ $sitGantt['valuta'] }}
+                                                            </span>
+                                                            <br>
+                                                        @endif
+                                                        <button type="button"
+                                                            class="btn btn-link btn-sm p-0 text-decoration-none js-gantt-ugovor-situacije"
+                                                            data-bs-toggle="modal"
+                                                            data-bs-target="#ganttUgovorSituacijeModal"
+                                                            data-ugovor-id="{{ $ugovorPod->id }}"
+                                                            data-plan-id="{{ $item->id }}"
+                                                            data-partner="{{ e($partnerNazivGantt) }}"
+                                                            data-kooperant-id="{{ $ugovorPod->poslovni_partner_id ?? '' }}"
+                                                            data-lista-url="{{ $ugovorPod->poslovni_partner_id ? route('lista-faktura-ulazna', $project) . '?kooperant_id=' . $ugovorPod->poslovni_partner_id . '&ugovor_ref=u:' . $ugovorPod->id : route('lista-faktura-ulazna', $project) }}"
+                                                        >Detalj situacije / GK</button>
                                                     </div>
                                                 @endif
                                             @else
@@ -574,6 +627,101 @@
                                         <div class="text-muted small">Napomena (iz verzije gde je pomeren datum / STOP)</div>
                                         <div class="border rounded p-2 bg-light" style="white-space: pre-wrap;" id="odst_napomena">—</div>
                                     </div>
+                                </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Ulazne situacije + GK količine za ugovor -->
+                    <div class="modal fade" id="ganttUgovorSituacijeModal" tabindex="-1" aria-hidden="true">
+                        <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+                            <div class="modal-content">
+                                <div class="modal-header">
+                                    <h5 class="modal-title" id="ganttSitModalTitle">Situacije / građevinska knjiga</h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                </div>
+                                <div class="modal-body">
+                                    <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+                                        <div class="btn-group btn-group-sm" role="group" aria-label="Filter situacija">
+                                            <button type="button" class="btn btn-outline-secondary active js-gantt-sit-filter" data-filter="all">Sve</button>
+                                            <button type="button" class="btn btn-outline-secondary js-gantt-sit-filter" data-filter="paid">Samo plaćene</button>
+                                        </div>
+                                        <a href="#" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary" id="ganttSitListaLink">Otvori listu ulaznih</a>
+                                    </div>
+                                    <div class="table-responsive mb-4">
+                                        <table class="table table-sm table-hover align-middle mb-0">
+                                            <thead class="table-light">
+                                                <tr>
+                                                    <th>Tip</th>
+                                                    <th>Naziv</th>
+                                                    <th>Datum</th>
+                                                    <th>Datum plaćanja</th>
+                                                    <th class="text-end">Iznos</th>
+                                                    <th>Status</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="ganttSitModalBody">
+                                                <tr><td colspan="6" class="text-muted">—</td></tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+
+                                    <hr>
+                                    <h6 class="mb-2">Količine iz građevinske knjige</h6>
+                                    <p class="small text-muted mb-2" id="ganttGkEmptyHint">Još nema učitanih količina — biće iz skeniranih listova GK.</p>
+                                    <div class="table-responsive mb-3">
+                                        <table class="table table-sm align-middle mb-0">
+                                            <thead class="table-light">
+                                                <tr>
+                                                    <th>Šifra</th>
+                                                    <th>Opis</th>
+                                                    <th>Jed.</th>
+                                                    <th class="text-end">Količina</th>
+                                                    <th>Izvor</th>
+                                                    <th></th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="ganttGkModalBody">
+                                                <tr><td colspan="6" class="text-muted">—</td></tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+
+                                    @if($canSeeMoney)
+                                    <form method="POST" action="{{ route('plan-ugovaranja.gantt-gk-kolicina.store', $project) }}" class="border rounded p-3 bg-light" id="ganttGkAddForm">
+                                        @csrf
+                                        <input type="hidden" name="ugovor_podizvodjac_id" id="ganttGkUgovorId" value="">
+                                        <input type="hidden" name="plan_ugovaranja_id" id="ganttGkPlanId" value="">
+                                        <div class="row g-2 align-items-end">
+                                            <div class="col-md-2">
+                                                <label class="form-label small mb-0">Šifra</label>
+                                                <input type="text" name="sifra" class="form-control form-control-sm" maxlength="100">
+                                            </div>
+                                            <div class="col-md-3">
+                                                <label class="form-label small mb-0">Opis</label>
+                                                <input type="text" name="opis" class="form-control form-control-sm" maxlength="1000">
+                                            </div>
+                                            <div class="col-md-2">
+                                                <label class="form-label small mb-0">Jedinica</label>
+                                                <input type="text" name="jedinica" class="form-control form-control-sm" maxlength="50" placeholder="m2, m3…">
+                                            </div>
+                                            <div class="col-md-2">
+                                                <label class="form-label small mb-0">Količina</label>
+                                                <input type="number" step="any" name="kolicina" class="form-control form-control-sm" required>
+                                            </div>
+                                            <div class="col-md-3">
+                                                <button type="submit" class="btn btn-sm btn-primary w-100">Dodaj količinu</button>
+                                            </div>
+                                        </div>
+                                        <div class="mt-2">
+                                            <label class="form-label small mb-0">Napomena</label>
+                                            <input type="text" name="napomena" class="form-control form-control-sm" maxlength="2000">
+                                        </div>
+                                    </form>
+                                    @endif
                                 </div>
                                 <div class="modal-footer">
                                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zatvori</button>
@@ -1978,6 +2126,124 @@
                 }
             });
         });
+
+        // Ulazne situacije + GK količine modal
+        (function initGanttUgovorSituacijeModal() {
+            const sitMap = window.__ganttSituacijeByUgovorId || {};
+            const gkMap = window.__ganttGkKolicinaByUgovorId || {};
+            const destroyBase = String(window.__ganttGkDestroyBase || '').replace(/\/$/, '');
+            let currentStavke = [];
+            let currentFilter = 'all';
+            const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
+                || document.querySelector('#ganttGkAddForm input[name="_token"]')?.value
+                || '';
+
+            function esc(s) {
+                return String(s ?? '')
+                    .replaceAll('&', '&amp;')
+                    .replaceAll('<', '&lt;')
+                    .replaceAll('>', '&gt;')
+                    .replaceAll('"', '&quot;');
+            }
+
+            function renderSituacije() {
+                const tbody = document.getElementById('ganttSitModalBody');
+                if (!tbody) return;
+                const rows = currentFilter === 'paid'
+                    ? currentStavke.filter(function (s) { return !!s.placeno; })
+                    : currentStavke;
+                if (!rows.length) {
+                    tbody.innerHTML = '<tr><td colspan="6" class="text-muted">Nema situacija za ovaj ugovor.</td></tr>';
+                    return;
+                }
+                tbody.innerHTML = rows.map(function (s) {
+                    const status = s.placeno
+                        ? '<span class="badge bg-success">Plaćeno</span>'
+                        : '<span class="badge bg-secondary">Nije plaćeno</span>';
+                    const tip = esc(s.tip || '—');
+                    const naziv = s.url
+                        ? ('<a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + esc(s.naziv || ('#' + s.id)) + '</a>')
+                        : esc(s.naziv || ('#' + s.id));
+                    return '<tr>'
+                        + '<td>' + tip + '</td>'
+                        + '<td>' + naziv + '</td>'
+                        + '<td>' + esc(s.datum || '—') + '</td>'
+                        + '<td>' + esc(s.datum_naplate || '—') + '</td>'
+                        + '<td class="text-end">' + esc(s.vrednost_fmt || '—') + ' ' + esc(s.valuta || '') + '</td>'
+                        + '<td>' + status + '</td>'
+                        + '</tr>';
+                }).join('');
+            }
+
+            function renderGk(ugovorId) {
+                const tbody = document.getElementById('ganttGkModalBody');
+                const hint = document.getElementById('ganttGkEmptyHint');
+                if (!tbody) return;
+                const rows = gkMap[ugovorId] || gkMap[String(ugovorId)] || [];
+                if (hint) hint.style.display = rows.length ? 'none' : '';
+                if (!rows.length) {
+                    tbody.innerHTML = '<tr><td colspan="6" class="text-muted">Još nema učitanih količina — biće iz skeniranih listova GK.</td></tr>';
+                    return;
+                }
+                tbody.innerHTML = rows.map(function (r) {
+                    const delForm = destroyBase
+                        ? ('<form method="POST" action="' + esc(destroyBase + '/' + r.id) + '" class="d-inline" onsubmit="return confirm(\'Obrisati količinu?\');">'
+                            + '<input type="hidden" name="_token" value="' + esc(csrf) + '">'
+                            + '<input type="hidden" name="_method" value="DELETE">'
+                            + '<button type="submit" class="btn btn-link btn-sm text-danger p-0">Obriši</button></form>')
+                        : '';
+                    return '<tr>'
+                        + '<td>' + esc(r.sifra || '—') + '</td>'
+                        + '<td>' + esc(r.opis || '—') + (r.napomena ? ('<div class="small text-muted">' + esc(r.napomena) + '</div>') : '') + '</td>'
+                        + '<td>' + esc(r.jedinica || '—') + '</td>'
+                        + '<td class="text-end">' + esc(r.kolicina_fmt != null ? r.kolicina_fmt : r.kolicina) + '</td>'
+                        + '<td><span class="badge bg-light text-dark">' + esc(r.izvor || 'rucno') + '</span></td>'
+                        + '<td class="text-end">' + delForm + '</td>'
+                        + '</tr>';
+                }).join('');
+            }
+
+            document.querySelectorAll('.js-gantt-ugovor-situacije').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    const ugovorId = this.getAttribute('data-ugovor-id');
+                    const planId = this.getAttribute('data-plan-id');
+                    const partner = this.getAttribute('data-partner') || '';
+                    const listaUrl = this.getAttribute('data-lista-url') || '#';
+                    const pack = sitMap[ugovorId] || sitMap[String(ugovorId)] || { stavke: [], broj: 0, broj_placenih: 0, valuta: '' };
+                    currentStavke = Array.isArray(pack.stavke) ? pack.stavke : [];
+                    currentFilter = 'all';
+
+                    const title = document.getElementById('ganttSitModalTitle');
+                    if (title) {
+                        title.textContent = (partner ? (partner + ' — ') : '') + 'Situacije / građevinska knjiga';
+                    }
+                    const lista = document.getElementById('ganttSitListaLink');
+                    if (lista) lista.setAttribute('href', listaUrl);
+
+                    document.querySelectorAll('.js-gantt-sit-filter').forEach(function (b) {
+                        b.classList.toggle('active', b.getAttribute('data-filter') === 'all');
+                    });
+
+                    const ugovorInput = document.getElementById('ganttGkUgovorId');
+                    const planInput = document.getElementById('ganttGkPlanId');
+                    if (ugovorInput) ugovorInput.value = ugovorId || '';
+                    if (planInput) planInput.value = planId || '';
+
+                    renderSituacije();
+                    renderGk(ugovorId);
+                });
+            });
+
+            document.querySelectorAll('.js-gantt-sit-filter').forEach(function (b) {
+                b.addEventListener('click', function () {
+                    currentFilter = this.getAttribute('data-filter') || 'all';
+                    document.querySelectorAll('.js-gantt-sit-filter').forEach(function (x) {
+                        x.classList.toggle('active', x === b);
+                    });
+                    renderSituacije();
+                });
+            });
+        })();
 
         // Grupa stavke modal fill
         function escapeHtml(s) {

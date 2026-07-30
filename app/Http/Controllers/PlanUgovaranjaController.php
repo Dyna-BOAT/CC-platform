@@ -13,11 +13,13 @@ use App\Models\Tender;
 use App\Models\UgovorPodizvodjac;
 use App\Models\SituacijaUlazna;
 use App\Models\SituacijaIzlazna;
+use App\Models\UgovorGkKolicina;
 use App\Services\Finance\GanttCashflowPsitService;
 use App\Services\Finance\GanttPlanAvansService;
 use App\Services\Finance\IzlaznaSituacijaObracunService;
 use App\Models\UgovorInvestitor;
 use App\Services\Finance\UlaznaFakturaUgovorSaldo;
+use App\Support\SrAmountFormat;
 use Illuminate\Support\Facades\Schema;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -1843,7 +1845,7 @@ class PlanUgovaranjaController extends Controller
                 'odobrenaPonuda.ponuda',
                 'odobrenaListaPonuda.poslovniPartner',
                 'dinamike.odobrenaListaPonuda',
-                'poslednjiUgovorPodizvodjac',
+                'poslednjiUgovorPodizvodjac.partner',
                 'files' => function ($q) {
                     $q->where('type', 'ugovor');
                 },
@@ -2229,6 +2231,8 @@ class PlanUgovaranjaController extends Controller
             ?? $ganttTimelineValuta;
 
         $ganttSaldoByUgovorId = $this->buildGanttSaldoByUgovorId($project);
+        $ganttSituacijeByUgovorId = $this->buildGanttSituacijeByUgovorId($project);
+        $ganttGkKolicinaByUgovorId = $this->buildGanttGkKolicinaByUgovorId($project);
 
         $ganttInvestitorNaplata = $this->buildGanttInvestitorNaplataContext(
             $ugovor,
@@ -2291,9 +2295,71 @@ class PlanUgovaranjaController extends Controller
             'ganttDinamikaNeugovoreneStavke',
             'ganttDinamikaNeugovorenePct',
             'ganttSaldoByUgovorId',
+            'ganttSituacijeByUgovorId',
+            'ganttGkKolicinaByUgovorId',
             'ganttFinanceChart',
             'ganttInvestitorNaplata'
         ));
+    }
+
+    /**
+     * Store a manual građevinska knjiga quantity row linked to a subcontractor contract.
+     */
+    public function storeGkKolicina(Request $request, Project $project)
+    {
+        abort_unless(auth()->check() && auth()->user()->canSeeFinanceSensitiveValues(), 403);
+
+        $data = $request->validate([
+            'ugovor_podizvodjac_id' => 'required|integer|exists:ugovor_podizvodjacs,id',
+            'plan_ugovaranja_id' => 'nullable|integer|exists:plan_ugovaranjas,id',
+            'sifra' => 'nullable|string|max:100',
+            'opis' => 'nullable|string|max:1000',
+            'jedinica' => 'nullable|string|max:50',
+            'kolicina' => 'required|numeric',
+            'napomena' => 'nullable|string|max:2000',
+        ]);
+
+        $ugovor = UgovorPodizvodjac::query()
+            ->whereKey((int) $data['ugovor_podizvodjac_id'])
+            ->whereHas('planUgovaranja', fn ($q) => $q->where('project_id', $project->id))
+            ->firstOrFail();
+
+        $planId = $data['plan_ugovaranja_id'] ?? $ugovor->plan_ugovaranja_id;
+        if ($planId) {
+            $planOk = PlanUgovaranja::query()
+                ->whereKey((int) $planId)
+                ->where('project_id', $project->id)
+                ->exists();
+            abort_unless($planOk, 422);
+        }
+
+        UgovorGkKolicina::create([
+            'project_id' => $project->id,
+            'plan_ugovaranja_id' => $planId,
+            'ugovor_podizvodjac_id' => $ugovor->id,
+            'sifra' => $data['sifra'] ?? null,
+            'opis' => $data['opis'] ?? null,
+            'jedinica' => $data['jedinica'] ?? null,
+            'kolicina' => $data['kolicina'],
+            'izvor' => 'rucno',
+            'napomena' => $data['napomena'] ?? null,
+        ]);
+
+        return redirect()
+            ->route('plan-ugovaranja.gantt-view', $project)
+            ->with('success', 'Količina iz građevinske knjige sačuvana.');
+    }
+
+    public function destroyGkKolicina(Project $project, UgovorGkKolicina $kolicina)
+    {
+        abort_unless(auth()->check() && auth()->user()->canSeeFinanceSensitiveValues(), 403);
+        abort_unless((int) $kolicina->project_id === (int) $project->id, 404);
+
+        $kolicina->delete();
+
+        return redirect()
+            ->route('plan-ugovaranja.gantt-view', $project)
+            ->with('success', 'Količina obrisana.');
     }
 
     /**
@@ -2515,6 +2581,111 @@ class PlanUgovaranjaController extends Controller
                 $group = $group->filter(fn (SituacijaUlazna $s) => empty($s->anex_ugovor_podizvodjac_id));
             }
             $map[$ugovor->id] = UlaznaFakturaUgovorSaldo::izracunaj($ugovor, collect($group));
+        }
+
+        return $map;
+    }
+
+    /**
+     * Lista + sažetak ulaznih situacija po ugovoru podizvođača (za Gantt modal).
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function buildGanttSituacijeByUgovorId(Project $project): array
+    {
+        $ugovori = UgovorPodizvodjac::query()
+            ->whereHas('planUgovaranja', fn ($q) => $q->where('project_id', $project->id))
+            ->get()
+            ->keyBy('id');
+
+        if ($ugovori->isEmpty()) {
+            return [];
+        }
+
+        $situacije = SituacijaUlazna::query()
+            ->where('project_id', $project->id)
+            ->whereIn('ugovor_podizvodjac_id', $ugovori->keys()->all())
+            ->orderByDesc('datum_izdavanja')
+            ->orderByDesc('datum')
+            ->orderByDesc('id')
+            ->get();
+
+        $hasAnexCol = Schema::hasColumn('situacija_ulazna', 'anex_ugovor_podizvodjac_id');
+        $grouped = $situacije
+            ->when($hasAnexCol, fn ($c) => $c->filter(fn (SituacijaUlazna $s) => empty($s->anex_ugovor_podizvodjac_id)))
+            ->groupBy('ugovor_podizvodjac_id');
+
+        $map = [];
+        foreach ($ugovori as $ugovorId => $ugovor) {
+            $group = $grouped->get($ugovorId, collect());
+            $valuta = $ugovor->valuta ?: 'RSD';
+            $stavke = $group->map(function (SituacijaUlazna $s) use ($valuta, $project) {
+                $placeno = ! empty($s->datum_naplate);
+                $vrednost = (float) ($s->vrednost ?? 0);
+                $datum = $s->datum_izdavanja ?? $s->datum;
+
+                return [
+                    'id' => $s->id,
+                    'tip' => (string) ($s->tip ?? ''),
+                    'naziv' => (string) ($s->naziv ?? ''),
+                    'datum' => $datum ? $datum->format('d.m.Y') : null,
+                    'datum_naplate' => $s->datum_naplate ? $s->datum_naplate->format('d.m.Y') : null,
+                    'vrednost' => $vrednost,
+                    'vrednost_fmt' => SrAmountFormat::format($vrednost),
+                    'valuta' => $s->valuta ?: $valuta,
+                    'placeno' => $placeno,
+                    'url' => route('lista-faktura-ulazna', $project) . '?situacija_id=' . $s->id,
+                ];
+            })->values()->all();
+
+            $sumaSve = round((float) collect($stavke)->sum('vrednost'), 2);
+            $sumaPlaceno = round((float) collect($stavke)->where('placeno', true)->sum('vrednost'), 2);
+            $brojPlacenih = (int) collect($stavke)->where('placeno', true)->count();
+
+            $map[(int) $ugovorId] = [
+                'ugovor_id' => (int) $ugovorId,
+                'valuta' => $valuta,
+                'broj' => count($stavke),
+                'broj_placenih' => $brojPlacenih,
+                'suma_sve' => $sumaSve,
+                'suma_placeno' => $sumaPlaceno,
+                'suma_sve_fmt' => SrAmountFormat::format($sumaSve),
+                'suma_placeno_fmt' => SrAmountFormat::format($sumaPlaceno),
+                'stavke' => $stavke,
+            ];
+        }
+
+        return $map;
+    }
+
+    /**
+     * @return array<int, list<array<string, mixed>>>
+     */
+    private function buildGanttGkKolicinaByUgovorId(Project $project): array
+    {
+        if (! Schema::hasTable('ugovor_gk_kolicinas')) {
+            return [];
+        }
+
+        $rows = UgovorGkKolicina::query()
+            ->where('project_id', $project->id)
+            ->orderBy('id')
+            ->get();
+
+        $map = [];
+        foreach ($rows as $row) {
+            $uid = (int) $row->ugovor_podizvodjac_id;
+            $map[$uid] ??= [];
+            $map[$uid][] = [
+                'id' => $row->id,
+                'sifra' => $row->sifra,
+                'opis' => $row->opis,
+                'jedinica' => $row->jedinica,
+                'kolicina' => (float) $row->kolicina,
+                'kolicina_fmt' => SrAmountFormat::format((float) $row->kolicina, 3),
+                'izvor' => $row->izvor,
+                'napomena' => $row->napomena,
+            ];
         }
 
         return $map;

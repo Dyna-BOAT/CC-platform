@@ -2,11 +2,13 @@
 
 namespace App\Services\Finance;
 
+use App\Models\DinamikaPlanLink;
 use App\Models\DinamikaIzvodjenja;
 use App\Models\Project;
 use App\Models\UgovorPodizvodjac;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Schema;
 
 class GanttPlanAvansService
 {
@@ -153,14 +155,64 @@ class GanttPlanAvansService
             return [];
         }
 
-        /** @var Collection<int, DinamikaIzvodjenja> $rows */
-        $rows = DinamikaIzvodjenja::query()
+        $groupedRows = [];
+
+        /** @var Collection<int, DinamikaIzvodjenja> $legacyRows */
+        $legacyRows = DinamikaIzvodjenja::query()
             ->whereIn('plan_ugovaranja_id', $planIds)
             ->whereNotNull('pocetak_ir')
             ->get(['plan_ugovaranja_id', 'pocetak_ir', 'verzija_br', 'status_verzije']);
 
+        foreach ($legacyRows as $row) {
+            $planId = (int) ($row->plan_ugovaranja_id ?? 0);
+            if ($planId <= 0) {
+                continue;
+            }
+            $groupedRows[$planId] ??= [];
+            $groupedRows[$planId][] = $row;
+        }
+
+        if (Schema::hasTable('dinamika_plan_links')) {
+            $links = DinamikaPlanLink::query()
+                ->whereIn('plan_id', $planIds)
+                ->get(['plan_id', 'dinamika_id']);
+
+            $linkedDinIds = $links->pluck('dinamika_id')
+                ->filter()
+                ->map(fn ($id) => (int) $id)
+                ->unique()
+                ->values()
+                ->all();
+
+            if ($linkedDinIds !== []) {
+                /** @var Collection<int, DinamikaIzvodjenja> $linkedRows */
+                $linkedRows = DinamikaIzvodjenja::query()
+                    ->whereIn('id', $linkedDinIds)
+                    ->whereNotNull('pocetak_ir')
+                    ->get(['id', 'pocetak_ir', 'verzija_br', 'status_verzije']);
+
+                $linkedById = $linkedRows->keyBy(fn ($row) => (int) $row->id);
+                foreach ($links as $link) {
+                    $planId = (int) ($link->plan_id ?? 0);
+                    $dinamikaId = (int) ($link->dinamika_id ?? 0);
+                    if ($planId <= 0 || $dinamikaId <= 0) {
+                        continue;
+                    }
+
+                    $row = $linkedById->get($dinamikaId);
+                    if (! $row) {
+                        continue;
+                    }
+
+                    $groupedRows[$planId] ??= [];
+                    $groupedRows[$planId][] = $row;
+                }
+            }
+        }
+
         $resolved = [];
-        foreach ($rows->groupBy('plan_ugovaranja_id') as $planId => $planRows) {
+        foreach ($groupedRows as $planId => $rowsForPlan) {
+            $planRows = collect($rowsForPlan);
             $preferred = $planRows->where('status_verzije', 'confirmed');
             if ($preferred->isEmpty()) {
                 $preferred = $planRows;
