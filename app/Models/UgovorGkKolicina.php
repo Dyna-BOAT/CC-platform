@@ -13,6 +13,7 @@ class UgovorGkKolicina extends Model
         'project_id',
         'plan_ugovaranja_id',
         'ugovor_podizvodjac_id',
+        'mesec',
         'sifra',
         'opis',
         'jedinica',

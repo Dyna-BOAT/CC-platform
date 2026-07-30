@@ -2320,6 +2320,7 @@ class PlanUgovaranjaController extends Controller
         $data = $request->validate([
             'ugovor_podizvodjac_id' => 'required|integer|exists:ugovor_podizvodjacs,id',
             'plan_ugovaranja_id' => 'nullable|integer|exists:plan_ugovaranjas,id',
+            'mesec' => ['nullable', 'string', 'regex:/^\d{4}-(0[1-9]|1[0-2])$/'],
             'sifra' => 'nullable|string|max:100',
             'opis' => 'nullable|string|max:1000',
             'jedinica' => 'nullable|string|max:50',
@@ -2341,7 +2342,7 @@ class PlanUgovaranjaController extends Controller
             abort_unless($planOk, 422);
         }
 
-        UgovorGkKolicina::create([
+        $payload = [
             'project_id' => $project->id,
             'plan_ugovaranja_id' => $planId,
             'ugovor_podizvodjac_id' => $ugovor->id,
@@ -2351,7 +2352,12 @@ class PlanUgovaranjaController extends Controller
             'kolicina' => $data['kolicina'],
             'izvor' => 'rucno',
             'napomena' => $data['napomena'] ?? null,
-        ]);
+        ];
+        if (Schema::hasColumn('ugovor_gk_kolicinas', 'mesec')) {
+            $payload['mesec'] = $data['mesec'] ?? null;
+        }
+
+        UgovorGkKolicina::create($payload);
 
         return redirect()
             ->route('plan-ugovaranja.gantt-view', $project)
@@ -2675,17 +2681,27 @@ class PlanUgovaranjaController extends Controller
             return [];
         }
 
-        $rows = UgovorGkKolicina::query()
-            ->where('project_id', $project->id)
-            ->orderBy('id')
-            ->get();
+        $query = UgovorGkKolicina::query()->where('project_id', $project->id);
+        if (Schema::hasColumn('ugovor_gk_kolicinas', 'mesec')) {
+            $query->orderByRaw('mesec is null')->orderByDesc('mesec');
+        }
+        $rows = $query->orderBy('id')->get();
 
         $map = [];
         foreach ($rows as $row) {
             $uid = (int) $row->ugovor_podizvodjac_id;
+            $mesec = Schema::hasColumn('ugovor_gk_kolicinas', 'mesec')
+                ? (string) ($row->mesec ?? '')
+                : '';
+            $mesecFmt = null;
+            if (preg_match('/^(\d{4})-(\d{2})$/', $mesec, $m)) {
+                $mesecFmt = $m[2] . '.' . $m[1] . '.';
+            }
             $map[$uid] ??= [];
             $map[$uid][] = [
                 'id' => $row->id,
+                'mesec' => $mesec !== '' ? $mesec : null,
+                'mesec_fmt' => $mesecFmt,
                 'sifra' => $row->sifra,
                 'opis' => $row->opis,
                 'jedinica' => $row->jedinica,

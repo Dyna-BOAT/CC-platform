@@ -789,6 +789,7 @@
                                         <table class="table table-sm align-middle mb-0">
                                             <thead class="table-light">
                                                 <tr>
+                                                    <th>Mesec</th>
                                                     <th>Šifra</th>
                                                     <th>Opis</th>
                                                     <th>Jed.</th>
@@ -798,7 +799,7 @@
                                                 </tr>
                                             </thead>
                                             <tbody id="ganttGkModalBody">
-                                                <tr><td colspan="6" class="text-muted">—</td></tr>
+                                                <tr><td colspan="7" class="text-muted">—</td></tr>
                                             </tbody>
                                         </table>
                                     </div>
@@ -810,6 +811,10 @@
                                         <input type="hidden" name="plan_ugovaranja_id" id="ganttGkPlanId" value="">
                                         <div class="row g-2 align-items-end">
                                             <div class="col-md-2">
+                                                <label class="form-label small mb-0">Mesec</label>
+                                                <input type="month" name="mesec" class="form-control form-control-sm" value="{{ now()->format('Y-m') }}">
+                                            </div>
+                                            <div class="col-md-2">
                                                 <label class="form-label small mb-0">Šifra</label>
                                                 <input type="text" name="sifra" class="form-control form-control-sm" maxlength="100">
                                             </div>
@@ -817,15 +822,15 @@
                                                 <label class="form-label small mb-0">Opis</label>
                                                 <input type="text" name="opis" class="form-control form-control-sm" maxlength="1000">
                                             </div>
-                                            <div class="col-md-2">
-                                                <label class="form-label small mb-0">Jedinica</label>
-                                                <input type="text" name="jedinica" class="form-control form-control-sm" maxlength="50" placeholder="m2, m3…">
+                                            <div class="col-md-1">
+                                                <label class="form-label small mb-0">Jed.</label>
+                                                <input type="text" name="jedinica" class="form-control form-control-sm" maxlength="50" placeholder="m2">
                                             </div>
                                             <div class="col-md-2">
                                                 <label class="form-label small mb-0">Količina</label>
                                                 <input type="number" step="any" name="kolicina" class="form-control form-control-sm" required>
                                             </div>
-                                            <div class="col-md-3">
+                                            <div class="col-md-2">
                                                 <button type="submit" class="btn btn-sm btn-primary w-100">Dodaj količinu</button>
                                             </div>
                                         </div>
@@ -2395,7 +2400,7 @@
                     : [];
                 if (hint) hint.style.display = rows.length ? 'none' : '';
                 if (!rows.length) {
-                    tbody.innerHTML = '<tr><td colspan="6" class="text-muted">Još nema učitanih količina — biće iz skeniranih listova GK.</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="7" class="text-muted">Još nema učitanih količina — biće iz skeniranih listova GK.</td></tr>';
                     return;
                 }
                 tbody.innerHTML = rows.map(function (r) {
@@ -2406,6 +2411,7 @@
                             + '<button type="submit" class="btn btn-link btn-sm text-danger p-0">Obriši</button></form>')
                         : '';
                     return '<tr>'
+                        + '<td>' + esc(r.mesec_fmt || r.mesec || '—') + '</td>'
                         + '<td>' + esc(r.sifra || '—') + '</td>'
                         + '<td>' + esc(r.opis || '—') + (r.napomena ? ('<div class="small text-muted">' + esc(r.napomena) + '</div>') : '') + '</td>'
                         + '<td>' + esc(r.jedinica || '—') + '</td>'

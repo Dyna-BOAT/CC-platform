@@ -17,6 +17,7 @@ return new class extends Migration
             $table->foreignId('project_id')->constrained('projects')->cascadeOnDelete();
             $table->foreignId('plan_ugovaranja_id')->nullable()->constrained('plan_ugovaranjas')->nullOnDelete();
             $table->foreignId('ugovor_podizvodjac_id')->constrained('ugovor_podizvodjacs')->cascadeOnDelete();
+            $table->string('mesec', 7)->nullable(); // YYYY-MM
             $table->string('sifra', 100)->nullable();
             $table->string('opis', 1000)->nullable();
             $table->string('jedinica', 50)->nullable();
@@ -28,6 +29,7 @@ return new class extends Migration
             $table->index(['ugovor_podizvodjac_id'], 'ugk_ugovor_idx');
             $table->index(['plan_ugovaranja_id'], 'ugk_plan_idx');
             $table->index(['project_id', 'ugovor_podizvodjac_id'], 'ugk_project_ugovor_idx');
+            $table->index(['ugovor_podizvodjac_id', 'mesec'], 'ugk_ugovor_mesec_idx');
         });
     }
 
