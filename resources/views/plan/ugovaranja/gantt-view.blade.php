@@ -2086,6 +2086,26 @@
                 </div>
             </div>
         @endif
+
+        @if(auth()->check() && auth()->user()->hasAnyRole(['admin', 'superadmin']))
+            <div class="alert alert-secondary mt-4 mb-2 border">
+                <h6 class="mb-2"><i class="bi bi-shield-lock"></i> <strong>Admin — situacije i građevinska knjiga</strong></h6>
+                <p class="small mb-2 mb-md-3">
+                    Na redu ugovora (Preostalo / Iskorišćeno) prikazuje se sažetak ulaznih situacija za kooperanta
+                    i dugme <em>Detalj situacije / GK</em>. U modalu: lista situacija (plaćeno = popunjen
+                    <code>datum_naplate</code>), filter sve / samo plaćene, link na listu ulaznih, i prostor za
+                    količine iz građevinske knjige (ručni unos u tabelu <code>ugovor_gk_kolicinas</code>).
+                    OCR / sken listova još nije uključen.
+                </p>
+                <div class="small mb-1"><strong>Sledeći koraci u planu:</strong></div>
+                <ol class="small mb-0 ps-3">
+                    <li>Pokrenuti migraciju tabele <code>ugovor_gk_kolicinas</code> na okruženju gde baza radi.</li>
+                    <li>Povezati skenirane listove građevinske knjige (Drive / dokumentacija 6.03) sa ugovorom / plan stavkom.</li>
+                    <li>OCR / import količina iz listova GK u iste redove (<code>izvor = sken</code>), umesto samo ručnog unosa.</li>
+                    <li>Po potrebi: uskladiti „isplaćeno“ sa PSIT / knjigovodstvom ako <code>datum_naplate</code> nije dovoljan signal.</li>
+                </ol>
+            </div>
+        @endif
     </div>
 </div>
 
