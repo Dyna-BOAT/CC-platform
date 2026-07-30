@@ -216,6 +216,25 @@
                                                 data-grupa-id="{{ $item->grupa_radova_id }}"
                                                 data-grupa-naziv="{{ e($item->grupaRadova->naziv ?? 'N/A') }}"
                                             >{{ $item->grupaRadova->naziv ?? 'N/A' }}</strong>
+                                            @if(!empty($item->gantt_van_dinamike))
+                                                <span class="badge bg-success ms-1" title="Ugovoreno, nije na dinamici izvođenja — datumi: {{ ($item->gantt_date_source ?? '') === 'ugovor' ? 'ugovor podizvođača' : 'raspon projekta' }}">
+                                                    Ugovoreno · van dinamike
+                                                </span>
+                                                <div class="small mt-1" style="color: #555;">
+                                                    @php
+                                                        $katParts = array_filter([
+                                                            $item->vrstaRadova->naziv ?? null,
+                                                            $item->pozicijaRadova->naziv ?? ($item->pozicijaRadova->opis ?? null),
+                                                            $item->opis ?? null,
+                                                        ]);
+                                                    @endphp
+                                                    @if(!empty($katParts))
+                                                        {{ implode(' · ', $katParts) }}
+                                                    @else
+                                                        <span class="text-muted">Kategorije nisu povezane (npr. Ostale usluge)</span>
+                                                    @endif
+                                                </div>
+                                            @endif
                                             @php
                                                 $ls = $item->group_label_source ?? null;
                                                 $lsLabel = is_array($ls) ? ($ls['label'] ?? null) : null;
@@ -257,7 +276,7 @@
                                                     data-src-plan-naziv="{{ e((string)($lsSrcPlanNaziv ?? '')) }}"
                                                 >STOP</span>
                                             @endif
-                                            @php $ganttDopunskeDin = $item->dinamike->filter(fn ($d) => !empty($d->dopunska_ponuda))->values(); @endphp
+                                            @php $ganttDopunskeDin = collect($item->dinamike ?? [])->filter(fn ($d) => !empty($d->dopunska_ponuda))->values(); @endphp
                                             @foreach($ganttDopunskeDin as $dDin)
                                                 <div class="small mt-1 d-flex flex-wrap align-items-center gap-1">
                                                     @include('dinamika.panel.partials.dopunska-ponuda-badge', ['stavka' => $dDin, 'compact' => true])
@@ -280,7 +299,7 @@
                                             <br>
                                             <small style="color: #555;">
                                                 @php
-                                                $dinamikaVrednost = $item->dinamike->sum(function($d){ return $d->planirana_vrednost_radova ?? 0; });
+                                                $dinamikaVrednost = collect($item->dinamike ?? [])->sum(function($d){ return $d->planirana_vrednost_radova ?? 0; });
                                                 $odobrenaVrednost = optional($item->odobrenaPonuda)->vrednost_radova ?? null;
                                                 @endphp
                                                 <small>Vrednost radova iz ponude: 
@@ -2108,6 +2127,7 @@
                     <li><strong>Odstupanje:</strong> Prikazuje se u koloni "Trajanje" i kao crvena linija na gantogramu</li>
                     <li><strong>Napredak (zelena traka / kolona):</strong> procenat po vremenu u odnosu na planirano trajanje stavke i današnji datum; status <strong>Završeno</strong> ⇒ 100%.</li>
                     <li><strong>Ispod meseci:</strong> <strong>plan</strong> = udeo planiranih dana u mesecu; <strong>real</strong> = udeo izvedenog (realni interval / završeno / napredak do danas); <strong>PU</strong> = <strong>vrednost_radova</strong> sa stavki plana raspoređena po mesecu. Iznad meseci: zbir ugovora PU i zbir uračunatog ka investitoru.</li>
+                    <li><strong>Ugovoreno · van dinamike:</strong> stavke sa ugovorom koje nisu na dinamici izvođenja (npr. Ostale usluge). Linija koristi datume sa ugovora podizvođača, a ako fale — raspon projekta. Status je Ugovoreno; kategorije se prikazuju uz naziv grupe.</li>
                 </ul>
             </div>
 

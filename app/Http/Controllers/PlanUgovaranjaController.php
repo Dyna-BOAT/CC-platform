@@ -1837,24 +1837,94 @@ class PlanUgovaranjaController extends Controller
         // Dobavi ugovor investitora za bazne datume (sa aneksima za naplatu)
         $ugovor = $project->ugovorInvestitora()->with('anexi')->first();
 
-        $planItems = PlanUgovaranja::with([
-                'grupaRadova',
-                'vrstaRadova',
-                'pozicijaRadova',
-                'history',
-                'odobrenaPonuda.ponuda',
-                'odobrenaListaPonuda.poslovniPartner',
-                'dinamike.odobrenaListaPonuda',
-                'poslednjiUgovorPodizvodjac.partner',
-                'files' => function ($q) {
-                    $q->where('type', 'ugovor');
-                },
-            ])
+        $ganttRelations = [
+            'grupaRadova',
+            'vrstaRadova',
+            'pozicijaRadova',
+            'history',
+            'odobrenaPonuda.ponuda',
+            'odobrenaListaPonuda.poslovniPartner',
+            'dinamike.odobrenaListaPonuda',
+            'poslednjiUgovorPodizvodjac.partner',
+            'files' => function ($q) {
+                $q->where('type', 'ugovor');
+            },
+        ];
+
+        $planItems = PlanUgovaranja::with($ganttRelations)
             ->where('project_id', $project->id)
             ->whereNotNull('pocetak_ir')
             ->whereNotNull('kraj_ir')
             ->orderBy('pocetak_ir')
             ->get();
+
+        // Ugovorene stavke van dinamike (npr. Ostale usluge) — nemaju pocetak_ir/kraj_ir.
+        $planItemsVanDinamike = PlanUgovaranja::with($ganttRelations)
+            ->where('project_id', $project->id)
+            ->where(function ($q) {
+                $q->whereNull('pocetak_ir')->orWhereNull('kraj_ir');
+            })
+            ->where(function ($q) {
+                $q->where('status', 'ugovoreno')
+                    ->orWhereHas('ugovoriPodizvodjaca')
+                    ->orWhereHas('files', function ($f) {
+                        $f->where('type', 'ugovor');
+                    });
+            })
+            ->orderBy('id')
+            ->get();
+
+        $fallbackStart = ($ugovor && $ugovor->pocetak) ? Carbon::parse($ugovor->pocetak)->startOfDay() : null;
+        $fallbackEnd = ($ugovor && $ugovor->kraj) ? Carbon::parse($ugovor->kraj)->startOfDay() : null;
+        foreach ($planItems as $it) {
+            $p0 = Carbon::parse($it->pocetak_ir)->startOfDay();
+            $p1 = Carbon::parse($it->kraj_ir)->startOfDay();
+            if (! $fallbackStart || $p0->lt($fallbackStart)) {
+                $fallbackStart = $p0->copy();
+            }
+            if (! $fallbackEnd || $p1->gt($fallbackEnd)) {
+                $fallbackEnd = $p1->copy();
+            }
+        }
+        if (! $fallbackStart) {
+            $fallbackStart = Carbon::now()->copy()->startOfYear()->startOfDay();
+        }
+        if (! $fallbackEnd || $fallbackEnd->lte($fallbackStart)) {
+            $fallbackEnd = $fallbackStart->copy()->addMonths(6)->endOfDay();
+        }
+
+        foreach ($planItems as $item) {
+            $item->gantt_van_dinamike = false;
+            $item->gantt_date_source = 'dinamika';
+        }
+
+        foreach ($planItemsVanDinamike as $item) {
+            $ugPod = $item->poslednjiUgovorPodizvodjac;
+            $hasUgovor = (bool) (
+                ($ugPod && (! empty($ugPod->google_file_id) || (float) ($ugPod->vrednost ?? 0) > 0))
+                || ($item->relationLoaded('files') && $item->files->isNotEmpty())
+                || strtolower(trim((string) ($item->status ?? ''))) === 'ugovoreno'
+            );
+            if (! $hasUgovor) {
+                continue;
+            }
+
+            $start = ($ugPod && $ugPod->pocetak) ? Carbon::parse($ugPod->pocetak)->startOfDay() : $fallbackStart->copy();
+            $end = ($ugPod && $ugPod->kraj) ? Carbon::parse($ugPod->kraj)->startOfDay() : $fallbackEnd->copy();
+            if ($end->lt($start)) {
+                $end = $start->copy()->addDay();
+            }
+
+            $dateSource = ($ugPod && ($ugPod->pocetak || $ugPod->kraj)) ? 'ugovor' : 'projekat';
+            // Privremeno za prikaz na Gantt-u (ne upisuje se u bazu).
+            $item->setAttribute('pocetak_ir', $start->toDateString());
+            $item->setAttribute('kraj_ir', $end->toDateString());
+            $item->gantt_van_dinamike = true;
+            $item->gantt_date_source = $dateSource;
+            $item->status = 'ugovoreno';
+
+            $planItems->push($item);
+        }
 
         // Procenat „izvedenosti” po vremenu: proteklo vreme u odnosu na planirano trajanje (pocetak_ir–kraj_ir) do danas.
         // Status završeno na stavci plana => uvek 100% (bez računanja).
