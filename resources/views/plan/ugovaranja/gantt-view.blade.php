@@ -12,7 +12,13 @@
 
         @php
             $canSeeMoney = auth()->check() && auth()->user()->canSeeFinanceSensitiveValues();
-            $canEditUgovor = auth()->check() && auth()->user()->hasAnyRole(['admin', 'superadmin']);
+            $canEditUgovor = auth()->check() && auth()->user()->hasAnyRole([
+                'admin',
+                'superadmin',
+                'Pravnik',
+                'Rukovodilac pravne službe',
+                'Rukovodilac pravne sluzbe',
+            ]);
             $hasPlanTimeline = $planItems->isNotEmpty() && $minDate && $maxDate;
             $hasDateRange = $minDate && $maxDate;
             $totalDays = $hasDateRange ? ($minDate->diffInDays($maxDate) + 1) : 1;
@@ -306,6 +312,9 @@
                                         <td style="position: sticky; left: 250px; background: white; z-index: 4; color: #333;">
                                             @php
                                                 $ugovorPodizvodjac = $item->poslednjiUgovorPodizvodjac ?? null;
+                                                $ugovorViewUrl = !empty($ugovorPodizvodjac?->google_file_id)
+                                                    ? ('https://drive.google.com/file/d/' . $ugovorPodizvodjac->google_file_id . '/view')
+                                                    : null;
                                             @endphp
                                             <small style="color: #555;">
                                                 {{ $item->kooperant ?? '-' }}
@@ -316,6 +325,16 @@
                                                         title="Otvori izmenu ugovora"
                                                     >
                                                         Izmeni ugovor
+                                                    </a>
+                                                @elseif($canSeeMoney && $ugovorViewUrl)
+                                                    <a
+                                                        href="{{ $ugovorViewUrl }}"
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        class="ms-1 text-primary fw-semibold text-decoration-none"
+                                                        title="Otvori ugovor u novom tabu"
+                                                    >
+                                                        Otvori ugovor
                                                     </a>
                                                 @endif
                                             </small>
