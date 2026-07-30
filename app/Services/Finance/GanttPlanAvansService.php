@@ -8,183 +8,211 @@ use App\Models\UgovorPodizvodjac;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
-/**
- * Planirani avans po mesecu za Gantt cash flow.
- *
- * Mesec = mesec početka radova iz dinamike (min pocetak_ir poslednje verzije
- * povezanih stavki), pa fallback plan.pocetak_ir, pa ugovor.pocetak.
- * Iznos = vrednost ugovora × avans (%) / 100.
- */
 class GanttPlanAvansService
 {
     /**
+     * @param  iterable<int>|null  $onlyPlanIds
      * @return array{
      *   by_month: array<string, float>,
-     *   details_by_month: array<string, list<array<string, mixed>>>
+     *   details_by_month: array<string, list<array<string, mixed>>>,
+     *   by_month_by_partner: array<string, array<string, float>>,
+     *   totals_by_partner: array<string, float>
      * }
      */
-    public function forProject(Project $project, ?Collection $planIds = null): array
+    public function forProject(Project $project, iterable $onlyPlanIds = null): array
     {
         $byMonth = [];
         $detailsByMonth = [];
+        $byMonthByPartner = [];
+        $totalsByPartner = [];
 
-        $query = UgovorPodizvodjac::query()
-            ->where('avans', true)
-            ->with([
-                'partner:id,naziv',
-                'planUgovaranja:id,project_id,pocetak_ir,sifra_ugovaranja',
-            ]);
+        /** @var Collection<int, int> $filteredPlanIds */
+        $filteredPlanIds = collect($onlyPlanIds ?? [])
+            ->filter()
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values();
 
-        if ($planIds !== null) {
-            $ids = $planIds->filter()->unique()->values()->all();
-            if ($ids === []) {
-                return ['by_month' => [], 'details_by_month' => []];
-            }
-            $query->whereIn('plan_ugovaranja_id', $ids);
-        } else {
-            $query->whereHas('planUgovaranja', function ($q) use ($project) {
+        /** @var Collection<int, UgovorPodizvodjac> $ugovori */
+        $ugovori = UgovorPodizvodjac::query()
+            ->whereHas('planUgovaranja', function ($q) use ($project, $filteredPlanIds) {
                 $q->where('project_id', $project->id);
+                if ($filteredPlanIds->isNotEmpty()) {
+                    $q->whereIn('id', $filteredPlanIds->all());
+                }
+            })
+            ->with([
+                'partner:id,naziv,broj_dana_placanja',
+                'planUgovaranja:id,project_id,kooperant,opis,sifra,sifra_ugovaranja,pocetak_ir',
+            ])
+            ->orderBy('id')
+            ->get();
+
+        $planIds = $ugovori->pluck('plan_ugovaranja_id')
+            ->filter()
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        $baseDatesByPlanId = $this->resolveBaseDatesByPlanId($planIds);
+
+        foreach ($ugovori as $ugovor) {
+            $amount = round($ugovor->izracunatiAvansIznos(), 2);
+            if (! $ugovor->avans || $amount <= 0) {
+                continue;
+            }
+
+            $plan = $ugovor->planUgovaranja;
+            $planId = (int) ($ugovor->plan_ugovaranja_id ?? 0);
+            $baseInfo = $baseDatesByPlanId[$planId] ?? null;
+
+            $baseDate = $baseInfo['date'] ?? null;
+            $baseSource = $baseInfo['source'] ?? null;
+
+            if (! $baseDate && ! empty($plan?->pocetak_ir)) {
+                $baseDate = Carbon::parse($plan->pocetak_ir)->startOfDay();
+                $baseSource = 'plan';
+            }
+            if (! $baseDate && ! empty($ugovor->pocetak)) {
+                $baseDate = Carbon::parse($ugovor->pocetak)->startOfDay();
+                $baseSource = 'ugovor';
+            }
+            if (! $baseDate) {
+                continue;
+            }
+
+            $paymentDays = $this->resolvePaymentDays($ugovor);
+            $dueDate = $baseDate->copy()->addDays($paymentDays);
+            $monthKey = $dueDate->format('Y-m');
+
+            $partnerName = trim((string) ($ugovor->partner?->naziv ?: $plan?->kooperant ?: '—'));
+            $partnerKey = mb_strtolower($partnerName);
+            $valuta = strtoupper(trim((string) ($ugovor->valuta ?: 'RSD'))) ?: 'RSD';
+
+            $row = [
+                'ugovor_id' => (int) $ugovor->id,
+                'plan_id' => $planId,
+                'partner' => $partnerName !== '' ? $partnerName : '—',
+                'partner_key' => $partnerKey !== '' ? $partnerKey : '—',
+                'opis' => trim((string) ($plan?->opis ?? '')),
+                'sifra' => trim((string) ($plan?->sifra_ugovaranja ?: $plan?->sifra ?: '')),
+                'valuta' => $valuta,
+                'amount' => $amount,
+                'procenat' => round($ugovor->avansProcenat(), 2),
+                'date' => $dueDate->format('Y-m-d'),
+                'month_key' => $monthKey,
+                'base_date' => $baseDate->format('Y-m-d'),
+                'date_source' => $baseSource ?: 'ugovor',
+                'payment_days' => $paymentDays,
+                'uslovi_placanja' => trim((string) ($ugovor->uslovi_placanja ?? '')),
+            ];
+
+            $byMonth[$monthKey] = round(($byMonth[$monthKey] ?? 0) + $amount, 2);
+            $detailsByMonth[$monthKey] ??= [];
+            $detailsByMonth[$monthKey][] = $row;
+
+            $byMonthByPartner[$partnerKey] ??= [];
+            $byMonthByPartner[$partnerKey][$monthKey] = round(($byMonthByPartner[$partnerKey][$monthKey] ?? 0) + $amount, 2);
+            $totalsByPartner[$partnerKey] = round(($totalsByPartner[$partnerKey] ?? 0) + $amount, 2);
+        }
+
+        foreach ($detailsByMonth as &$rows) {
+            usort($rows, function (array $a, array $b): int {
+                $dateCmp = strcmp((string) ($a['date'] ?? ''), (string) ($b['date'] ?? ''));
+                if ($dateCmp !== 0) {
+                    return $dateCmp;
+                }
+
+                return strcmp((string) ($a['partner'] ?? ''), (string) ($b['partner'] ?? ''));
             });
         }
-
-        $ugovori = $query->get([
-            'id',
-            'plan_ugovaranja_id',
-            'poslovni_partner_id',
-            'avans',
-            'avans_iznos',
-            'vrednost',
-            'valuta',
-            'pocetak',
-        ]);
-
-        if ($ugovori->isEmpty()) {
-            return ['by_month' => [], 'details_by_month' => []];
-        }
-
-        $dinamikaStarts = $this->dinamikaStartByPlanIds(
-            $ugovori->pluck('plan_ugovaranja_id')->filter()->unique()->values()->all()
-        );
-
-        foreach ($ugovori as $ug) {
-            $amt = $ug->izracunatiAvansIznos();
-            if ($amt <= 0) {
-                continue;
-            }
-
-            $resolved = $this->resolveAvansDate($ug, $dinamikaStarts);
-            if ($resolved === null) {
-                continue;
-            }
-
-            /** @var Carbon $date */
-            $date = $resolved['date'];
-            $monthKey = $date->format('Y-m');
-            $byMonth[$monthKey] = ($byMonth[$monthKey] ?? 0) + $amt;
-
-            $partnerName = trim((string) ($ug->partner?->naziv ?? ''));
-            if ($partnerName === '') {
-                $partnerName = 'Podizvođač #'.($ug->poslovni_partner_id ?: $ug->id);
-            }
-
-            $detailsByMonth[$monthKey][] = [
-                'ugovor_id' => $ug->id,
-                'partner' => $partnerName,
-                'plan_id' => $ug->plan_ugovaranja_id,
-                'plan_sifra' => $ug->planUgovaranja?->sifra_ugovaranja,
-                'amount' => $amt,
-                'procenat' => $ug->avansProcenat(),
-                'vrednost_ugovora' => (float) ($ug->vrednost ?? 0),
-                'valuta' => (string) ($ug->valuta ?: 'RSD'),
-                'date' => $date->toDateString(),
-                'date_source' => $resolved['source'],
-            ];
-        }
-
-        foreach ($detailsByMonth as $k => $rows) {
-            usort($rows, fn ($a, $b) => ($b['amount'] <=> $a['amount']) ?: strcmp($a['partner'], $b['partner']));
-            $detailsByMonth[$k] = $rows;
-        }
+        unset($rows);
 
         ksort($byMonth);
+        ksort($detailsByMonth);
+        ksort($byMonthByPartner);
+        ksort($totalsByPartner);
 
         return [
             'by_month' => $byMonth,
             'details_by_month' => $detailsByMonth,
+            'by_month_by_partner' => $byMonthByPartner,
+            'totals_by_partner' => $totalsByPartner,
         ];
     }
 
     /**
-     * @param  list<int|string>  $planIds
-     * @return array<int, string> plan_id => Y-m-d
+     * @param  list<int>  $planIds
+     * @return array<int, array{date: Carbon, source: string}>
      */
-    private function dinamikaStartByPlanIds(array $planIds): array
+    private function resolveBaseDatesByPlanId(array $planIds): array
     {
-        $planIds = array_values(array_unique(array_filter(array_map('intval', $planIds))));
         if ($planIds === []) {
             return [];
         }
 
-        // Poslednja verzija dinamike po plan stavci, pa najraniji početak_ir u toj verziji.
-        $maxVerzije = DinamikaIzvodjenja::query()
+        /** @var Collection<int, DinamikaIzvodjenja> $rows */
+        $rows = DinamikaIzvodjenja::query()
             ->whereIn('plan_ugovaranja_id', $planIds)
             ->whereNotNull('pocetak_ir')
-            ->selectRaw('plan_ugovaranja_id, MAX(verzija_br) as max_verzija')
-            ->groupBy('plan_ugovaranja_id')
-            ->pluck('max_verzija', 'plan_ugovaranja_id');
+            ->get(['plan_ugovaranja_id', 'pocetak_ir', 'verzija_br', 'status_verzije']);
 
-        if ($maxVerzije->isEmpty()) {
-            return [];
+        $resolved = [];
+        foreach ($rows->groupBy('plan_ugovaranja_id') as $planId => $planRows) {
+            $preferred = $planRows->where('status_verzije', 'confirmed');
+            if ($preferred->isEmpty()) {
+                $preferred = $planRows;
+            }
+
+            $targetVersion = (int) $preferred->max('verzija_br');
+            $date = $preferred
+                ->where('verzija_br', $targetVersion)
+                ->pluck('pocetak_ir')
+                ->filter()
+                ->map(fn ($v) => Carbon::parse($v)->startOfDay())
+                ->sort()
+                ->first();
+
+            if ($date instanceof Carbon) {
+                $resolved[(int) $planId] = [
+                    'date' => $date,
+                    'source' => 'dinamika',
+                ];
+            }
         }
 
-        $out = [];
-        $rows = DinamikaIzvodjenja::query()
-            ->whereIn('plan_ugovaranja_id', $maxVerzije->keys()->all())
-            ->whereNotNull('pocetak_ir')
-            ->get(['plan_ugovaranja_id', 'verzija_br', 'pocetak_ir']);
-
-        foreach ($rows as $row) {
-            $planId = (int) $row->plan_ugovaranja_id;
-            $maxV = $maxVerzije[$planId] ?? null;
-            if ($maxV === null || (int) $row->verzija_br !== (int) $maxV) {
-                continue;
-            }
-            $d = Carbon::parse($row->pocetak_ir)->toDateString();
-            if (! isset($out[$planId]) || $d < $out[$planId]) {
-                $out[$planId] = $d;
-            }
-        }
-
-        return $out;
+        return $resolved;
     }
 
-    /**
-     * @param  array<int, string>  $dinamikaStarts
-     * @return array{date: Carbon, source: string}|null
-     */
-    private function resolveAvansDate(UgovorPodizvodjac $ug, array $dinamikaStarts): ?array
+    private function resolvePaymentDays(UgovorPodizvodjac $ugovor): int
     {
-        $planId = (int) ($ug->plan_ugovaranja_id ?? 0);
-
-        if ($planId > 0 && ! empty($dinamikaStarts[$planId])) {
-            return [
-                'date' => Carbon::parse($dinamikaStarts[$planId])->startOfDay(),
-                'source' => 'dinamika',
-            ];
+        $fromContract = $this->parsePaymentDays((string) ($ugovor->uslovi_placanja ?? ''));
+        if ($fromContract !== null) {
+            return $fromContract;
         }
 
-        if (! empty($ug->planUgovaranja?->pocetak_ir)) {
-            return [
-                'date' => Carbon::parse($ug->planUgovaranja->pocetak_ir)->startOfDay(),
-                'source' => 'plan',
-            ];
+        $fromPartner = $ugovor->partner?->broj_dana_placanja;
+        if ($fromPartner !== null && is_numeric($fromPartner)) {
+            return max(0, (int) $fromPartner);
         }
 
-        if (! empty($ug->pocetak)) {
-            return [
-                'date' => Carbon::parse($ug->pocetak)->startOfDay(),
-                'source' => 'ugovor',
-            ];
+        return 0;
+    }
+
+    private function parsePaymentDays(string $value): ?int
+    {
+        $text = trim(mb_strtolower($value));
+        if ($text === '') {
+            return null;
+        }
+
+        if (preg_match('/(\d{1,3})\s*dana?\b/u', $text, $matches)) {
+            return max(0, (int) $matches[1]);
+        }
+
+        if (preg_match('/\b(\d{1,3})\b/u', $text, $matches)) {
+            return max(0, (int) $matches[1]);
         }
 
         return null;

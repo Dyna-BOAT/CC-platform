@@ -1372,6 +1372,117 @@
                                             {{ $cfFmtRsd($cfOdlivTotal) }}
                                         </td>
                                     </tr>
+                                    @php
+                                        $ganttPlanAvansPartnerRows = [];
+                                        foreach ($ganttPlanAvansDetailsByMonth as $monthKeyRows => $monthRows) {
+                                            foreach ($monthRows as $detailRow) {
+                                                $partnerKey = (string) ($detailRow['partner_key'] ?? $detailRow['partner'] ?? '—');
+                                                if ($partnerKey === '') {
+                                                    $partnerKey = '—';
+                                                }
+                                                if (!isset($ganttPlanAvansPartnerRows[$partnerKey])) {
+                                                    $ganttPlanAvansPartnerRows[$partnerKey] = [
+                                                        'partner' => (string) ($detailRow['partner'] ?? '—'),
+                                                        'months' => [],
+                                                        'total' => 0.0,
+                                                    ];
+                                                }
+                                                $amt = (float) ($detailRow['amount'] ?? 0);
+                                                $ganttPlanAvansPartnerRows[$partnerKey]['months'][$monthKeyRows] = (float) (($ganttPlanAvansPartnerRows[$partnerKey]['months'][$monthKeyRows] ?? 0) + $amt);
+                                                $ganttPlanAvansPartnerRows[$partnerKey]['total'] += $amt;
+                                            }
+                                        }
+                                        uasort($ganttPlanAvansPartnerRows, function ($a, $b) {
+                                            return strcmp((string) ($a['partner'] ?? ''), (string) ($b['partner'] ?? ''));
+                                        });
+                                        $cfAvansBreakdownBody = static function (?string $monthKey = null) use ($ganttPlanAvansDetailsByMonth, $cfFmtRsd): string {
+                                            $details = $monthKey !== null
+                                                ? ($ganttPlanAvansDetailsByMonth[$monthKey] ?? [])
+                                                : collect($ganttPlanAvansDetailsByMonth)->flatten(1)->all();
+                                            if ($details === []) {
+                                                return "Nema planiranih avansa za izabrani period.";
+                                            }
+
+                                            $lines = [];
+                                            $total = 0.0;
+                                            $groupedByDate = [];
+                                            foreach ($details as $row) {
+                                                $date = (string) ($row['date'] ?? '—');
+                                                $groupedByDate[$date] ??= [];
+                                                $groupedByDate[$date][] = $row;
+                                                $total += (float) ($row['amount'] ?? 0);
+                                            }
+                                            ksort($groupedByDate);
+
+                                            foreach ($groupedByDate as $date => $rowsOnDate) {
+                                                $dateTotal = collect($rowsOnDate)->sum(fn ($row) => (float) ($row['amount'] ?? 0));
+                                                $lines[] = $date . ' — ukupno: ' . $cfFmtRsd((float) $dateTotal) . ' ' . ((string) ($rowsOnDate[0]['valuta'] ?? 'RSD'));
+                                                foreach ($rowsOnDate as $row) {
+                                                    $srcLabel = match ($row['date_source'] ?? '') {
+                                                        'dinamika' => 'dinamika',
+                                                        'plan' => 'plan',
+                                                        'ugovor' => 'ugovor',
+                                                        default => '?',
+                                                    };
+                                                    $lines[] = '  • ' . ((string) ($row['partner'] ?? '—'))
+                                                        . ': ' . $cfFmtRsd((float) ($row['amount'] ?? 0)) . ' ' . ((string) ($row['valuta'] ?? 'RSD'))
+                                                        . ' (' . number_format((float) ($row['procenat'] ?? 0), 0, ',', '.') . '%'
+                                                        . ' · baza ' . ((string) ($row['base_date'] ?? '—'))
+                                                        . ' + ' . (int) ($row['payment_days'] ?? 0) . ' dana'
+                                                        . ' · ' . $srcLabel . ')';
+                                                }
+                                                $lines[] = '';
+                                            }
+
+                                            $lines[] = 'Ukupno plan avansa: ' . $cfFmtRsd((float) $total);
+
+                                            return trim(implode("\n", $lines));
+                                        };
+                                        $cfAvansTotal = 0.0;
+                                    @endphp
+                                    @foreach($ganttPlanAvansPartnerRows as $partnerKey => $partnerRow)
+                                    <tr class="cf-avans-detail-row">
+                                        <td class="text-danger ps-4 small" style="position: sticky; left: 0; background: #fff; z-index: 1;">
+                                            <span class="text-muted">↳</span> {{ $partnerRow['partner'] }}
+                                        </td>
+                                        @foreach($cfMonths as $cfMonth)
+                                            @php
+                                                $cfKey = $cfMonth->format('Y-m');
+                                                $cfPartnerAvans = (float) (($partnerRow['months'][$cfKey] ?? 0) ?: 0);
+                                            @endphp
+                                            <td class="text-end text-danger small">{{ $cfFmtRsd($cfPartnerAvans) }}</td>
+                                        @endforeach
+                                        <td class="text-end fw-semibold text-danger table-secondary small">{{ $cfFmtRsd((float) ($partnerRow['total'] ?? 0)) }}</td>
+                                    </tr>
+                                    @endforeach
+                                    <tr class="table-danger-subtle">
+                                        <td class="fw-bold text-danger" style="position: sticky; left: 0; background: #f8d7da; z-index: 1;">
+                                            Plan avansa
+                                            <button type="button" class="btn btn-link btn-sm p-0 ms-1 align-baseline text-danger js-cf-avans-toggle" aria-expanded="true" title="Prikaži/sakrij po kooperantu">▼</button>
+                                            <i class="bi bi-info-circle text-muted ms-1 js-cf-avans-breakdown" style="cursor:pointer;"
+                                               data-cf-title="Plan avansa — razbijanje po datumu"
+                                               data-cf-body="{{ e($cfAvansBreakdownBody(null)) }}"></i>
+                                        </td>
+                                        @foreach($cfMonths as $cfMonth)
+                                            @php
+                                                $cfKey = $cfMonth->format('Y-m');
+                                                $cfAvansMonth = (float) (($ganttPlanAvansByMonth[$cfKey] ?? 0) ?: 0);
+                                                $cfAvansTotal += $cfAvansMonth;
+                                            @endphp
+                                            <td class="text-end fw-bold text-danger js-cf-avans-breakdown"
+                                                style="cursor: pointer;"
+                                                data-cf-title="Plan avansa — {{ $cfMonth->format('M Y') }}"
+                                                data-cf-body="{{ e($cfAvansBreakdownBody($cfKey)) }}">
+                                                {{ $cfFmtRsd($cfAvansMonth) }}
+                                            </td>
+                                        @endforeach
+                                        <td class="text-end fw-bold text-danger table-secondary js-cf-avans-breakdown"
+                                            style="cursor: pointer;"
+                                            data-cf-title="Plan avansa — ceo period"
+                                            data-cf-body="{{ e($cfAvansBreakdownBody(null)) }}">
+                                            {{ $cfFmtRsd($cfAvansTotal) }}
+                                        </td>
+                                    </tr>
                                     <tr class="table-warning">
                                         <td class="fw-bold" style="position: sticky; left: 0; background: #fff3cd; z-index: 1;">Neto tok
                                             <i class="bi bi-info-circle text-muted ms-1" style="cursor:help;" data-bs-toggle="tooltip"
@@ -1380,11 +1491,13 @@
                                         @foreach($cfMonths as $cfMonth)
                                             @php
                                                 $cfKey = $cfMonth->format('Y-m');
-                                                $cfNeto = (float) ($ganttNaplacenoByMonth[$cfKey] ?? 0) - (float) ($ganttIsplacenoByMonth[$cfKey] ?? 0);
+                                                $cfNeto = (float) ($ganttNaplacenoByMonth[$cfKey] ?? 0)
+                                                    - (float) ($ganttIsplacenoByMonth[$cfKey] ?? 0)
+                                                    - (float) ($ganttPlanAvansByMonth[$cfKey] ?? 0);
                                             @endphp
                                             <td class="text-end fw-semibold {{ $cfNeto < 0 ? 'text-danger' : ($cfNeto > 0 ? 'text-success' : '') }}">{{ $cfNeto != 0.0 ? number_format($cfNeto, 0, ',', '.') : '—' }}</td>
                                         @endforeach
-                                        <td class="text-end fw-bold {{ ($cfPrilivTotal - $cfOdlivTotal) < 0 ? 'text-danger' : 'text-success' }}">{{ number_format($cfPrilivTotal - $cfOdlivTotal, 0, ',', '.') }}</td>
+                                        <td class="text-end fw-bold {{ ($cfPrilivTotal - $cfOdlivTotal - $cfAvansTotal) < 0 ? 'text-danger' : 'text-success' }}">{{ number_format($cfPrilivTotal - $cfOdlivTotal - $cfAvansTotal, 0, ',', '.') }}</td>
                                     </tr>
                                     <tr>
                                         <td class="fw-bold" style="position: sticky; left: 0; background: #fff; z-index: 1;">Kumulativ
@@ -1394,11 +1507,13 @@
                                         @foreach($cfMonths as $cfMonth)
                                             @php
                                                 $cfKey = $cfMonth->format('Y-m');
-                                                $cfKumulativ += (float) ($ganttNaplacenoByMonth[$cfKey] ?? 0) - (float) ($ganttIsplacenoByMonth[$cfKey] ?? 0);
+                                                $cfKumulativ += (float) ($ganttNaplacenoByMonth[$cfKey] ?? 0)
+                                                    - (float) ($ganttIsplacenoByMonth[$cfKey] ?? 0)
+                                                    - (float) ($ganttPlanAvansByMonth[$cfKey] ?? 0);
                                             @endphp
                                             <td class="text-end fw-semibold {{ $cfKumulativ < 0 ? 'text-danger' : ($cfKumulativ > 0 ? 'text-success' : '') }}">{{ number_format($cfKumulativ, 0, ',', '.') }}</td>
                                         @endforeach
-                                        <td class="text-end fw-bold table-secondary {{ ($cfPrilivTotal - $cfOdlivTotal) < 0 ? 'text-danger' : 'text-success' }}">{{ number_format($cfPrilivTotal - $cfOdlivTotal, 0, ',', '.') }}</td>
+                                        <td class="text-end fw-bold table-secondary {{ ($cfPrilivTotal - $cfOdlivTotal - $cfAvansTotal) < 0 ? 'text-danger' : 'text-success' }}">{{ number_format($cfPrilivTotal - $cfOdlivTotal - $cfAvansTotal, 0, ',', '.') }}</td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -1442,10 +1557,11 @@
                                     $planAvansBody = "Avans (plan avansa po podizvođaču)\n\n"
                                         ."Šta znači: koliko para planiramo da isplatimo kao avans kom podizvođaču u ovom mesecu.\n\n"
                                         ."Kako se računa: za ugovore sa avans=true, iznos = vrednost ugovora × avans (%) / 100.\n\n"
-                                        ."Koji datum određuje mesec (prioritet):\n"
+                                        ."Koji datum određuje dospeće avansa (prioritet):\n"
                                         ."1) početak radova iz dinamike (najraniji početak_ir u poslednjoj verziji povezanih stavki),\n"
                                         ."2) početak plana (plan.pocetak_ir),\n"
                                         ."3) početak ugovora (ugovor.pocetak).\n\n"
+                                        ."Na taj datum dodaje se broj dana iz uslova plaćanja sa ugovora.\n\n"
                                         ."Izvor: ugovori podizvođača + dinamika izvođenja.";
                                     if (!empty($planAvansDetails) && $canSeeMoney) {
                                         $planAvansBody .= "\n\nPo podizvođaču u ".$month->format('M Y').":";
@@ -1460,7 +1576,8 @@
                                                 .": ".number_format((float) ($row['amount'] ?? 0), 0, ',', '.')
                                                 ." ".($row['valuta'] ?? $currency)
                                                 ." (".number_format((float) ($row['procenat'] ?? 0), 0)."%"
-                                                ." · ".($row['date'] ?? '—')
+                                                ." · dospeće ".($row['date'] ?? '—')
+                                                ." = ".($row['base_date'] ?? '—')." + ".(int) ($row['payment_days'] ?? 0)." dana"
                                                 ." · ".$srcLabel.")";
                                         }
                                     } elseif (empty($planAvansDetails)) {
@@ -1560,6 +1677,20 @@
                                                 @endif
                                                 {{ $currency }}
                                             </span>
+                                            @if($canSeeMoney && !empty($planAvansDetails))
+                                                @php
+                                                    $planAvansPartnersShort = collect($planAvansDetails)
+                                                        ->pluck('partner')
+                                                        ->filter()
+                                                        ->unique()
+                                                        ->implode(', ');
+                                                @endphp
+                                                <div class="small text-muted text-center"
+                                                     style="max-width: 170px; line-height: 1.15;"
+                                                     title="{{ $planAvansPartnersShort }}">
+                                                    Koop: {{ \Illuminate\Support\Str::limit($planAvansPartnersShort, 48) }}
+                                                </div>
+                                            @endif
                                         </div>
                                     @endif
                                 </div>
@@ -1928,6 +2059,17 @@
             });
         });
 
+        document.querySelectorAll('.js-cf-avans-breakdown').forEach(function (el) {
+            el.addEventListener('click', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                if (!cfModal) return;
+                setText('cf_modal_title', this.getAttribute('data-cf-title') || 'Plan avansa');
+                setText('cf_modal_body', this.getAttribute('data-cf-body') || '—');
+                cfModal.show();
+            });
+        });
+
         const cfOdlivToggle = document.querySelector('.js-cf-odliv-toggle');
         if (cfOdlivToggle) {
             cfOdlivToggle.addEventListener('click', function (e) {
@@ -1938,6 +2080,21 @@
                 this.setAttribute('aria-expanded', next ? 'true' : 'false');
                 this.textContent = next ? '▼' : '▶';
                 document.querySelectorAll('.cf-odliv-detail-row').forEach(function (row) {
+                    row.classList.toggle('d-none', !next);
+                });
+            });
+        }
+
+        const cfAvansToggle = document.querySelector('.js-cf-avans-toggle');
+        if (cfAvansToggle) {
+            cfAvansToggle.addEventListener('click', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                const expanded = this.getAttribute('aria-expanded') !== 'false';
+                const next = !expanded;
+                this.setAttribute('aria-expanded', next ? 'true' : 'false');
+                this.textContent = next ? '▼' : '▶';
+                document.querySelectorAll('.cf-avans-detail-row').forEach(function (row) {
                     row.classList.toggle('d-none', !next);
                 });
             });
