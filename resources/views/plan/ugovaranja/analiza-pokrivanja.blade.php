@@ -120,7 +120,7 @@
                                             <i class="fas fa-folder-open"></i>
                                             {{ $grupaName }}
                                             <small class="ml-2" style="opacity: 0.9;">
-                                                ({{ $items->count() }} stavki@if($canSeeMoney), {{ number_format($groupSum, 2, ',', '.') }} RSD@endif)
+                                                ({{ $items->count() }} stavki{{ $canSeeMoney ? ', ' . number_format($groupSum, 2, ',', '.') . ' RSD' : '' }})
                                             </small>
                                         </td>
                                     </tr>
