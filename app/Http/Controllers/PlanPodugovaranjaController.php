@@ -27,6 +27,47 @@ class PlanPodugovaranjaController extends Controller
 
     private const DRIVE_ANEKSI_PODIZVODJACI = '1.0 Administracija/1.04 Ugovori/Podizvođači/Aneksi';
 
+    /**
+     * "64.344,00" / "64344.00" → float za MySQL decimal.
+     */
+    private static function parseLocalizedDecimal($value): ?float
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+        if (! is_string($value) && is_numeric($value)) {
+            return (float) $value;
+        }
+        $v = trim((string) $value);
+        $v = str_replace(["\xc2\xa0", ' ', '.'], '', $v);
+        $v = str_replace(',', '.', $v);
+        $v = preg_replace('/[^0-9.\-]/', '', $v);
+
+        return $v === '' ? null : (float) $v;
+    }
+
+    /**
+     * @param  list<string>  $keys
+     */
+    private function mergeLocalizedDecimals(Request $request, array $keys): void
+    {
+        $merged = [];
+        foreach ($keys as $key) {
+            if (! $request->exists($key)) {
+                continue;
+            }
+            $raw = $request->input($key);
+            if ($raw === null || $raw === '') {
+                $merged[$key] = null;
+                continue;
+            }
+            $merged[$key] = self::parseLocalizedDecimal($raw);
+        }
+        if ($merged !== []) {
+            $request->merge($merged);
+        }
+    }
+
     private function syncContractStatusesForPlan(int $projectId, int $planId): void
     {
         if ($planId <= 0) {
@@ -1672,6 +1713,7 @@ class PlanPodugovaranjaController extends Controller
             'garancija_procenat' => 'nullable|numeric|min:0|max:100',
         ];
 
+        $this->mergeLocalizedDecimals($request, ['vrednost', 'avans_iznos', 'garancija_procenat']);
         $request->validate($rules);
 
         $file = $request->file('file');
@@ -1839,25 +1881,47 @@ class PlanPodugovaranjaController extends Controller
             return back()->with('error', 'Ugovor nije pronađen za ovaj projekat.');
         }
 
-        $data = $request->validate([
-            'plan_id' => 'required|integer|exists:plan_ugovaranjas,id',
-            'odobrena_ponuda_file_id' => 'required|integer|exists:plan_ugovaranja_files,id',
-            'vrednost' => 'nullable|numeric',
-            'valuta' => 'nullable|string|max:10',
-            'uslovi_placanja' => 'nullable|string|max:5000',
-            'avans' => 'nullable|boolean',
-            'avans_iznos' => 'nullable|numeric|min:0|max:100',
-            'pocetak' => 'nullable|date',
-            'kraj' => 'nullable|date',
-            'napomene' => 'nullable|string|max:5000',
-            'bznr' => 'nullable|boolean',
-            'otpad' => 'nullable|boolean',
-            'garancija_instrument' => 'nullable|in:bankarska_garancija,menica',
-            'garancija_tip' => 'nullable|in:dobro_izvrsenje_posla,garancija_garantni_rok,depozit',
-            'garancija_procenat' => 'nullable|numeric|min:0|max:100',
-            'supplier_id' => 'nullable|integer|exists:poslovni_partners,id',
-            'file' => 'nullable|file|max:512000',
-        ]);
+        $this->mergeLocalizedDecimals($request, ['vrednost', 'avans_iznos', 'garancija_procenat']);
+
+        // Odobrena ponuda: zadrži postojeću ako forma pošalje prazno (stari ugovori / filter).
+        if (! $request->filled('odobrena_ponuda_file_id') && ! empty($ugovor->odobrena_ponuda_file_id)) {
+            $request->merge(['odobrena_ponuda_file_id' => (int) $ugovor->odobrena_ponuda_file_id]);
+        }
+        if (! $request->filled('plan_id') && ! empty($ugovor->plan_ugovaranja_id)) {
+            $request->merge(['plan_id' => (int) $ugovor->plan_ugovaranja_id]);
+        }
+
+        try {
+            $data = $request->validate([
+                'plan_id' => 'required|integer|exists:plan_ugovaranjas,id',
+                'odobrena_ponuda_file_id' => 'nullable|integer|exists:plan_ugovaranja_files,id',
+                'vrednost' => 'nullable|numeric',
+                'valuta' => 'nullable|string|max:10',
+                'uslovi_placanja' => 'nullable|string|max:5000',
+                'avans' => 'nullable|boolean',
+                'avans_iznos' => 'nullable|numeric|min:0|max:100',
+                'pocetak' => 'nullable|date',
+                'kraj' => 'nullable|date',
+                'napomene' => 'nullable|string|max:5000',
+                'bznr' => 'nullable|boolean',
+                'otpad' => 'nullable|boolean',
+                'garancija_instrument' => 'nullable|in:bankarska_garancija,menica',
+                'garancija_tip' => 'nullable|in:dobro_izvrsenje_posla,garancija_garantni_rok,depozit',
+                'garancija_procenat' => 'nullable|numeric|min:0|max:100',
+                'supplier_id' => 'nullable|integer|exists:poslovni_partners,id',
+                'file' => 'nullable|file|max:512000',
+            ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            if ($request->expectsJson() || $request->boolean('_ajax')) {
+                $flat = collect($e->errors())->flatten()->implode(' ');
+                return response()->json([
+                    'success' => false,
+                    'error' => $flat !== '' ? $flat : 'Validacija nije prošla.',
+                    'errors' => $e->errors(),
+                ], 422);
+            }
+            throw $e;
+        }
 
         $plan = PlanUgovaranja::where('project_id', $project->id)
             ->where('id', (int) $data['plan_id'])
@@ -1870,16 +1934,36 @@ class PlanPodugovaranjaController extends Controller
             return back()->with('error', 'Izabrana stavka plana nije pronađena za ovaj projekat.');
         }
 
-        $odobrenaFile = PlanUgovaranjaFile::where('id', (int) $data['odobrena_ponuda_file_id'])
-            ->where('plan_ugovaranja_id', $plan->id)
-            ->where('type', 'odobrena_ponuda')
-            ->first();
-
-        if (!$odobrenaFile) {
-            if ($request->expectsJson() || $request->boolean('_ajax')) {
-                return response()->json(['success' => false, 'error' => 'Odobrena ponuda nije na izabranoj stavci plana.'], 422);
+        $odobrenaFileId = (int) ($data['odobrena_ponuda_file_id'] ?? $ugovor->odobrena_ponuda_file_id ?? 0);
+        $odobrenaFile = null;
+        if ($odobrenaFileId > 0) {
+            $odobrenaFile = PlanUgovaranjaFile::where('id', $odobrenaFileId)
+                ->where('type', 'odobrena_ponuda')
+                ->first();
+            if ($odobrenaFile && (int) $odobrenaFile->plan_ugovaranja_id !== (int) $plan->id) {
+                // Dozvoli ako je ista odobrena premeštanjem plana — inače traži na novom planu.
+                $onPlan = PlanUgovaranjaFile::where('id', $odobrenaFileId)
+                    ->where('plan_ugovaranja_id', $plan->id)
+                    ->where('type', 'odobrena_ponuda')
+                    ->first();
+                if ($onPlan) {
+                    $odobrenaFile = $onPlan;
+                }
             }
-            return back()->with('error', 'Odobrena ponuda nije na izabranoj stavci plana.');
+        }
+
+        if (! $odobrenaFile) {
+            $odobrenaFile = PlanUgovaranjaFile::where('plan_ugovaranja_id', $plan->id)
+                ->where('type', 'odobrena_ponuda')
+                ->orderByDesc('id')
+                ->first();
+        }
+
+        if (! $odobrenaFile) {
+            if ($request->expectsJson() || $request->boolean('_ajax')) {
+                return response()->json(['success' => false, 'error' => 'Nema odobrene ponude za izabranu stavku plana.'], 422);
+            }
+            return back()->with('error', 'Nema odobrene ponude za izabranu stavku plana.');
         }
 
         $odobrenaTaken = UgovorPodizvodjac::where('odobrena_ponuda_file_id', $odobrenaFile->id)
@@ -1899,17 +1983,27 @@ class PlanPodugovaranjaController extends Controller
             ? (float) $data['garancija_procenat']
             : null;
 
+        $vrednost = array_key_exists('vrednost', $data)
+            ? ($data['vrednost'] !== null && $data['vrednost'] !== '' ? (float) $data['vrednost'] : null)
+            : $ugovor->vrednost;
+        // Ako je polje poslato prazno, zadrži staru vrednost (ne briši greškom).
+        if ($request->exists('vrednost') && ($request->input('vrednost') === null || $request->input('vrednost') === '')) {
+            $vrednost = $ugovor->vrednost;
+        }
+
         $update = [
             'plan_ugovaranja_id' => $plan->id,
             'odobrena_ponuda_file_id' => $odobrenaFile->id,
-            'vrednost' => $data['vrednost'] ?? $ugovor->vrednost,
+            'vrednost' => $vrednost,
             'valuta' => $data['valuta'] !== '' ? ($data['valuta'] ?? $ugovor->valuta) : $ugovor->valuta,
             'uslovi_placanja' => $data['uslovi_placanja'] ?? $ugovor->uslovi_placanja,
             'napomene' => $data['napomene'] ?? $ugovor->napomene,
             'pocetak' => $data['pocetak'] ?? $ugovor->pocetak,
             'kraj' => $data['kraj'] ?? $ugovor->kraj,
             'avans' => (bool) $request->boolean('avans', (bool) $ugovor->avans),
-            'avans_iznos' => $data['avans_iznos'] ?? $ugovor->avans_iznos,
+            'avans_iznos' => array_key_exists('avans_iznos', $data) && $data['avans_iznos'] !== null
+                ? (float) $data['avans_iznos']
+                : $ugovor->avans_iznos,
             'bznr' => (bool) $request->boolean('bznr', (bool) $ugovor->bznr),
             'otpad' => (bool) $request->boolean('otpad', (bool) $ugovor->otpad),
             'bankarska_garancija' => $garInstrument === 'bankarska_garancija',

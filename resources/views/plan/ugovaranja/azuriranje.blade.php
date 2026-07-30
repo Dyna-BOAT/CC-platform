@@ -317,8 +317,8 @@
                         <div class="row g-2">
                             <div class="col-md-6">
                                 <label class="form-label">Vrednost radova / ugovora</label>
-                                <input type="number" step="0.01" name="vrednost" id="ugovor_vrednost" class="form-control" placeholder="0.00">
-                                <small class="text-muted">Automatski iz odobrene ponude.</small>
+                                <input type="text" inputmode="decimal" name="vrednost" id="ugovor_vrednost" class="form-control" placeholder="npr. 142.138,02">
+                                <small class="text-muted">Automatski iz odobrene ponude. Format: 1.234.567,89</small>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label">Valuta</label>
@@ -584,14 +584,14 @@
                                                         data-partner-id="{{ $d->poslovni_partner_id ?? '' }}"
                                                         data-partner-name="{{ e(optional($d->partner)->naziv ?? '') }}"
                                                         data-ugovor-url="{{ e($ugovorUrl ?? '') }}"
-                                                        data-vrednost="{{ $d->vrednost ?? '' }}"
+                                                        data-vrednost="{{ $d->vrednost !== null && $d->vrednost !== '' ? number_format((float) $d->vrednost, 2, ',', '.') : '' }}"
                                                         data-valuta="{{ $d->valuta ?? '' }}"
                                                         data-pocetak="{{ optional($d->pocetak)->format('Y-m-d') ?? '' }}"
                                                         data-kraj="{{ optional($d->kraj)->format('Y-m-d') ?? '' }}"
                                                         data-uslovi-placanja="{{ e($d->uslovi_placanja ?? '') }}"
                                                         data-napomene="{{ e($d->napomene ?? '') }}"
                                                         data-avans="{{ $d->avans ? 1 : 0 }}"
-                                                        data-avans-iznos="{{ $d->avans_iznos ?? '' }}"
+                                                        data-avans-iznos="{{ $d->avans_iznos !== null && $d->avans_iznos !== '' ? number_format((float) $d->avans_iznos, 2, ',', '.') : '' }}"
                                                         data-bznr="{{ $d->bznr ? 1 : 0 }}"
                                                         data-otpad="{{ $d->otpad ? 1 : 0 }}"
                                                         data-bankarska-garancija="{{ $d->bankarska_garancija ? 1 : 0 }}"
@@ -599,7 +599,7 @@
                                                         data-dobro-izvrsenje-posla="{{ $d->dobro_izvrsenje_posla ? 1 : 0 }}"
                                                         data-garancija-garantni-rok="{{ $d->garancija_garantni_rok ? 1 : 0 }}"
                                                         data-depozit="{{ $d->depozit ? 1 : 0 }}"
-                                                        data-garancija-procenat="{{ $d->garancija_procenat ?? '' }}"
+                                                        data-garancija-procenat="{{ $d->garancija_procenat !== null && $d->garancija_procenat !== '' ? number_format((float) $d->garancija_procenat, 2, ',', '.') : '' }}"
                                                         title="Izmeni podatke ugovora">
                                                     <i class="bi bi-pencil-square"></i> Izmeni ugovor
                                                 </button>
@@ -794,7 +794,8 @@
                         <div class="row g-2">
                             <div class="col-md-6">
                                 <label class="form-label">Vrednost ugovora</label>
-                                <input type="number" step="0.01" name="vrednost" id="edit_vrednost" class="form-control" placeholder="0.00">
+                                <input type="text" inputmode="decimal" name="vrednost" id="edit_vrednost" class="form-control" placeholder="npr. 142.138,02">
+                                <div class="form-text">Format: 1.234.567,89</div>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label">Valuta</label>
@@ -889,12 +890,33 @@ window.__eligibleOdobrenaByPlan = @json($eligibleOdobrenaIdsByPlan ?? []);
 window.__autoOdobrenaByPlanId = @json($autoOdobrenaByPlanId ?? []);
 
 function initAzuUgovaranjaPage(){
+    function parseSrAmount(value) {
+        if (value === null || value === undefined) return 0;
+        let s = String(value).trim().replace(/\u00a0/g, '').replace(/\s/g, '');
+        if (s === '') return 0;
+        if (s.indexOf(',') >= 0) {
+            s = s.replace(/\./g, '').replace(',', '.');
+        }
+        const n = parseFloat(s);
+        return Number.isFinite(n) ? n : 0;
+    }
+
+    function formatSrAmount(amount) {
+        const n = Number(amount);
+        if (!Number.isFinite(n)) return '';
+        try {
+            return new Intl.NumberFormat('sr-RS', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
+        } catch (e) {
+            const parts = n.toFixed(2).split('.');
+            parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+            return parts.join(',');
+        }
+    }
+
     function formatDerivedAmount(amount, valuta) {
         const n = Number(amount);
         if (!Number.isFinite(n) || n <= 0) return '';
-        const parts = n.toFixed(2).split('.');
-        parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-        return parts.join(',') + ' ' + (valuta || '');
+        return formatSrAmount(n) + ' ' + (valuta || '');
     }
 
     function bindUgovorDerivedPreview(cfg) {
@@ -909,11 +931,11 @@ function initAzuUgovaranjaPage(){
         if (!vrednostEl) return;
 
         function sync() {
-            const vrednost = parseFloat(vrednostEl.value || '') || 0;
+            const vrednost = parseSrAmount(vrednostEl.value || '');
             const valuta = (valutaEl && valutaEl.value) ? valutaEl.value : '';
 
             if (avansPreview) {
-                const pct = parseFloat(avansPct?.value || '') || 0;
+                const pct = parseSrAmount(avansPct?.value || '');
                 const avansChecked = !!(avansChk && avansChk.checked);
                 if (avansChecked && pct > 0 && vrednost > 0) {
                     const iznos = Math.round(vrednost * pct) / 100;
@@ -927,7 +949,7 @@ function initAzuUgovaranjaPage(){
 
             if (zadrPreview) {
                 const tip = garancijaTipEl ? garancijaTipEl.value : '';
-                const pct = parseFloat(garancijaPctEl?.value || '') || 0;
+                const pct = parseSrAmount(garancijaPctEl?.value || '');
                 if (tip && pct > 0 && vrednost > 0) {
                     const iznos = Math.round(vrednost * pct) / 100;
                     zadrPreview.textContent = 'Garancija: ' + pct + '% = ' + formatDerivedAmount(iznos, valuta);
@@ -1026,7 +1048,8 @@ function initAzuUgovaranjaPage(){
 
         // Uvek prepiši partnera i vrednost iz odabrane odobrene ponude
         if (vrednostEl) {
-            vrednostEl.value = vrednost;
+            const n = parseSrAmount(vrednost);
+            vrednostEl.value = n > 0 ? formatSrAmount(n) : (vrednost || '');
             vrednostEl.dataset.autofilled = '1';
             try { vrednostEl.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) {}
         }
@@ -1167,7 +1190,8 @@ function initAzuUgovaranjaPage(){
 
         // On plan pick: prefill from plan only when plan has values (ne briši podatke sa odobrene ponude)
         if (vrednostEl && vrednost !== '') {
-            vrednostEl.value = vrednost;
+            const n = parseSrAmount(vrednost);
+            vrednostEl.value = n > 0 ? formatSrAmount(n) : vrednost;
             vrednostEl.dataset.autofilled = '1';
         }
         if (valutaEl) {
@@ -1749,7 +1773,9 @@ function initAzuUgovaranjaPage(){
             filterEditOdobrenaOptions(odobrenaFileId);
             setEditField('edit_supplier_id', partnerId);
             setEditField('edit_kooperant_search', partnerName);
-            setEditField('edit_vrednost', btn.getAttribute('data-vrednost'));
+            const rawVrednost = btn.getAttribute('data-vrednost') || '';
+            const nVrednost = parseSrAmount(rawVrednost);
+            setEditField('edit_vrednost', nVrednost > 0 ? formatSrAmount(nVrednost) : rawVrednost);
             setEditField('edit_valuta', btn.getAttribute('data-valuta'));
             setEditField('edit_pocetak', btn.getAttribute('data-pocetak'));
             setEditField('edit_kraj', btn.getAttribute('data-kraj'));
@@ -1806,7 +1832,15 @@ function initAzuUgovaranjaPage(){
                 });
                 const j = await res.json().catch(function(){ return null; });
                 if (!res.ok || !(j && j.success)) {
-                    const errMsg = (j && (j.error || j.message)) || ('Greška ' + res.status);
+                    let errMsg = (j && (j.error || j.message)) || ('Greška ' + res.status);
+                    if (j && j.errors && typeof j.errors === 'object') {
+                        const parts = [];
+                        Object.keys(j.errors).forEach(function (k) {
+                            const arr = j.errors[k];
+                            if (Array.isArray(arr)) parts.push(arr.join(' '));
+                        });
+                        if (parts.length) errMsg = parts.join(' ');
+                    }
                     throw new Error(errMsg);
                 }
                 if (editUgovorMsg) editUgovorMsg.textContent = 'Sačuvano. Osvežavanje...';
