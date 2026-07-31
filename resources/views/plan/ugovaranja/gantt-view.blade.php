@@ -1675,50 +1675,96 @@
                                         uasort($ganttPlanAvansPartnerRows, function ($a, $b) {
                                             return strcmp((string) ($a['partner'] ?? ''), (string) ($b['partner'] ?? ''));
                                         });
-                                        $cfAvansBreakdownBody = static function (?string $monthKey = null) use ($ganttPlanAvansDetailsByMonth, $cfFmtRsd): string {
+                                        $cfAvansBreakdownBody = static function (?string $monthKey = null, ?string $partnerKey = null) use ($ganttPlanAvansDetailsByMonth, $cfFmtRsd): string {
                                             $details = $monthKey !== null
                                                 ? ($ganttPlanAvansDetailsByMonth[$monthKey] ?? [])
                                                 : collect($ganttPlanAvansDetailsByMonth)->flatten(1)->all();
+
+                                            if ($partnerKey !== null && $partnerKey !== '') {
+                                                $details = array_values(array_filter($details, static function ($row) use ($partnerKey) {
+                                                    $pk = (string) ($row['partner_key'] ?? $row['partner'] ?? '');
+
+                                                    return $pk === $partnerKey;
+                                                }));
+                                            }
+
                                             if ($details === []) {
                                                 return "Nema planiranih avansa za izabrani period.";
                                             }
 
+                                            $fmtDate = static function (?string $iso): string {
+                                                if (! $iso || ! preg_match('/^\d{4}-\d{2}-\d{2}/', $iso)) {
+                                                    return $iso ?: '—';
+                                                }
+                                                $p = explode('-', substr($iso, 0, 10));
+
+                                                return $p[2].'.'.$p[1].'.'.$p[0].'.';
+                                            };
+
+                                            $srcLabel = static function (string $src, string $osnova): string {
+                                                return match ($src) {
+                                                    'dinamika' => 'uvođenje — dinamika',
+                                                    'plan' => 'uvođenje — plan',
+                                                    'ugovor' => 'uvođenje — početak ugovora',
+                                                    'potpisivanje' => 'datum potpisivanja ugovora',
+                                                    default => ($osnova === 'potpisivanje_ugovora' ? 'potpisivanje' : 'uvođenje'),
+                                                };
+                                            };
+
                                             $lines = [];
                                             $total = 0.0;
+                                            $byValuta = [];
                                             $groupedByDate = [];
                                             foreach ($details as $row) {
                                                 $date = (string) ($row['date'] ?? '—');
                                                 $groupedByDate[$date] ??= [];
                                                 $groupedByDate[$date][] = $row;
-                                                $total += (float) ($row['amount'] ?? 0);
+                                                $amt = (float) ($row['amount'] ?? 0);
+                                                $total += $amt;
+                                                $val = strtoupper(trim((string) ($row['valuta'] ?? 'RSD'))) ?: 'RSD';
+                                                $byValuta[$val] = ($byValuta[$val] ?? 0) + $amt;
                                             }
                                             ksort($groupedByDate);
 
-                                            foreach ($groupedByDate as $date => $rowsOnDate) {
-                                                $dateTotal = collect($rowsOnDate)->sum(fn ($row) => (float) ($row['amount'] ?? 0));
-                                                $lines[] = $date . ' — ukupno: ' . $cfFmtRsd((float) $dateTotal) . ' ' . ((string) ($rowsOnDate[0]['valuta'] ?? 'RSD'));
-                                                foreach ($rowsOnDate as $row) {
-                                                    $srcLabel = match ($row['date_source'] ?? '') {
-                                                        'dinamika' => 'dinamika',
-                                                        'plan' => 'plan',
-                                                        'ugovor' => 'ugovor',
-                                                        'potpisivanje' => 'potpisivanje',
-                                                        default => '?',
-                                                    };
-                                                    $tipLabel = (($row['avans_tip'] ?? 'procenat') === 'iznos')
-                                                        ? 'fiksni iznos'
-                                                        : (number_format((float) ($row['procenat'] ?? 0), 0, ',', '.') . '%');
-                                                    $lines[] = '  • ' . ((string) ($row['partner'] ?? '—'))
-                                                        . ': ' . $cfFmtRsd((float) ($row['amount'] ?? 0)) . ' ' . ((string) ($row['valuta'] ?? 'RSD'))
-                                                        . ' (' . $tipLabel
-                                                        . ' · baza ' . ((string) ($row['base_date'] ?? '—'))
-                                                        . ' + ' . (int) ($row['payment_days'] ?? 0) . ' dana'
-                                                        . ' · ' . $srcLabel . ')';
+                                            if (count($byValuta) > 1) {
+                                                $lines[] = 'Napomena: mešane valute — zbir po valutama:';
+                                                foreach ($byValuta as $val => $sum) {
+                                                    $lines[] = '  · '.$cfFmtRsd((float) $sum).' '.$val;
                                                 }
                                                 $lines[] = '';
                                             }
 
-                                            $lines[] = 'Ukupno plan avansa: ' . $cfFmtRsd((float) $total);
+                                            foreach ($groupedByDate as $date => $rowsOnDate) {
+                                                $dateTotal = collect($rowsOnDate)->sum(fn ($row) => (float) ($row['amount'] ?? 0));
+                                                $valutaSample = strtoupper(trim((string) ($rowsOnDate[0]['valuta'] ?? 'RSD'))) ?: 'RSD';
+                                                $lines[] = 'Dospeće: '.$fmtDate($date)
+                                                    .' — ukupno '.$cfFmtRsd((float) $dateTotal).' '.$valutaSample;
+                                                foreach ($rowsOnDate as $row) {
+                                                    $valuta = strtoupper(trim((string) ($row['valuta'] ?? 'RSD'))) ?: 'RSD';
+                                                    $tip = (($row['avans_tip'] ?? 'procenat') === 'iznos')
+                                                        ? 'fiksni iznos'
+                                                        : (number_format((float) ($row['procenat'] ?? 0), 2, ',', '.').'%');
+                                                    $osnova = (string) ($row['avans_osnova_datuma'] ?? '');
+                                                    $lines[] = '  • '.((string) ($row['partner'] ?? '—'));
+                                                    $lines[] = '      Iznos: '.$cfFmtRsd((float) ($row['amount'] ?? 0)).' '.$valuta
+                                                        .'  |  Tip: '.$tip;
+                                                    $lines[] = '      Bazni datum: '.$fmtDate((string) ($row['base_date'] ?? ''))
+                                                        .' + '.(int) ($row['payment_days'] ?? 0).' dana'
+                                                        .'  →  dospeće '.$fmtDate((string) ($row['date'] ?? ''));
+                                                    $lines[] = '      Osnova: '.$srcLabel((string) ($row['date_source'] ?? ''), $osnova);
+                                                    if (! empty($row['uslovi_placanja'])) {
+                                                        $lines[] = '      Uslovi: '.trim((string) $row['uslovi_placanja']);
+                                                    }
+                                                }
+                                                $lines[] = '';
+                                            }
+
+                                            if (count($byValuta) === 1) {
+                                                $val = array_key_first($byValuta);
+                                                $lines[] = 'Ukupno plan avansa: '.$cfFmtRsd((float) $total).' '.$val;
+                                            } else {
+                                                $lines[] = 'Ukupno (zbir brojeva, valute nisu preračunate): '.$cfFmtRsd((float) $total);
+                                            }
 
                                             return trim(implode("\n", $lines));
                                         };
@@ -1734,9 +1780,23 @@
                                                 $cfKey = $cfMonth->format('Y-m');
                                                 $cfPartnerAvans = (float) (($partnerRow['months'][$cfKey] ?? 0) ?: 0);
                                             @endphp
-                                            <td class="text-end text-danger small">{{ $cfFmtRsd($cfPartnerAvans) }}</td>
+                                            <td class="text-end text-danger small {{ $cfPartnerAvans > 0 ? 'js-cf-avans-breakdown' : '' }}"
+                                                @if($cfPartnerAvans > 0)
+                                                style="cursor: pointer;"
+                                                title="Klik za datum dospeća i valutu"
+                                                data-cf-title="Plan avansa — {{ $partnerRow['partner'] }} — {{ $cfMonth->format('M Y') }}"
+                                                data-cf-body="{{ e($cfAvansBreakdownBody($cfKey, (string) $partnerKey)) }}"
+                                                @endif
+                                            >{{ $cfFmtRsd($cfPartnerAvans) }}</td>
                                         @endforeach
-                                        <td class="text-end fw-semibold text-danger table-secondary small">{{ $cfFmtRsd((float) ($partnerRow['total'] ?? 0)) }}</td>
+                                        <td class="text-end fw-semibold text-danger table-secondary small {{ ((float) ($partnerRow['total'] ?? 0)) > 0 ? 'js-cf-avans-breakdown' : '' }}"
+                                            @if(((float) ($partnerRow['total'] ?? 0)) > 0)
+                                            style="cursor: pointer;"
+                                            title="Klik za datum dospeća i valutu"
+                                            data-cf-title="Plan avansa — {{ $partnerRow['partner'] }} — ceo period"
+                                            data-cf-body="{{ e($cfAvansBreakdownBody(null, (string) $partnerKey)) }}"
+                                            @endif
+                                        >{{ $cfFmtRsd((float) ($partnerRow['total'] ?? 0)) }}</td>
                                     </tr>
                                     @endforeach
                                     <tr class="table-danger-subtle">
@@ -1744,6 +1804,7 @@
                                             Plan avansa
                                             <button type="button" class="btn btn-link btn-sm p-0 ms-1 align-baseline text-danger js-cf-avans-toggle" aria-expanded="true" title="Prikaži/sakrij po kooperantu">▼</button>
                                             <i class="bi bi-info-circle text-muted ms-1 js-cf-avans-breakdown" style="cursor:pointer;"
+                                               title="Klik za datum dospeća i valutu"
                                                data-cf-title="Plan avansa — razbijanje po datumu"
                                                data-cf-body="{{ e($cfAvansBreakdownBody(null)) }}"></i>
                                         </td>
@@ -1753,17 +1814,25 @@
                                                 $cfAvansMonth = (float) (($ganttPlanAvansByMonth[$cfKey] ?? 0) ?: 0);
                                                 $cfAvansTotal += $cfAvansMonth;
                                             @endphp
-                                            <td class="text-end fw-bold text-danger js-cf-avans-breakdown"
+                                            <td class="text-end fw-bold text-danger {{ $cfAvansMonth > 0 ? 'js-cf-avans-breakdown' : '' }}"
+                                                @if($cfAvansMonth > 0)
                                                 style="cursor: pointer;"
+                                                title="Klik za datum dospeća i valutu"
                                                 data-cf-title="Plan avansa — {{ $cfMonth->format('M Y') }}"
-                                                data-cf-body="{{ e($cfAvansBreakdownBody($cfKey)) }}">
+                                                data-cf-body="{{ e($cfAvansBreakdownBody($cfKey)) }}"
+                                                @endif
+                                            >
                                                 {{ $cfFmtRsd($cfAvansMonth) }}
                                             </td>
                                         @endforeach
-                                        <td class="text-end fw-bold text-danger table-secondary js-cf-avans-breakdown"
+                                        <td class="text-end fw-bold text-danger table-secondary {{ $cfAvansTotal > 0 ? 'js-cf-avans-breakdown' : '' }}"
+                                            @if($cfAvansTotal > 0)
                                             style="cursor: pointer;"
+                                            title="Klik za datum dospeća i valutu"
                                             data-cf-title="Plan avansa — ceo period"
-                                            data-cf-body="{{ e($cfAvansBreakdownBody(null)) }}">
+                                            data-cf-body="{{ e($cfAvansBreakdownBody(null)) }}"
+                                            @endif
+                                        >
                                             {{ $cfFmtRsd($cfAvansTotal) }}
                                         </td>
                                     </tr>
@@ -1801,6 +1870,18 @@
                                     </tr>
                                 </tbody>
                             </table>
+                        </div>
+                        <div class="small text-muted mt-2 px-1" style="max-width: 920px; line-height: 1.45;">
+                            <strong class="text-secondary">Plan avansa — kako se računa datum:</strong>
+                            dospeće = <em>bazni datum</em> + broj dana iz uslova plaćanja (npr. 5 dana).
+                            <strong>Klik na cifru</strong> otvara detalj (dospeće, bazni datum, valuta EUR/RSD…).
+                            <br>
+                            <span class="me-1">•</span><strong>Od potpisivanja ugovora:</strong> baza = datum potpisivanja (ako nema → početak ugovora).
+                            <br>
+                            <span class="me-1">•</span><strong>Od uvođenja u posao:</strong> baza = početak iz dinamike → inače plan → inače početak ugovora.
+                            <br>
+                            <span class="me-1">•</span>Avans može biti <strong>%</strong> ili <strong>fiksni iznos</strong>; valuta = valuta ugovora.
+                            Ako nema baznog datuma, avans ne ulazi u plan.
                         </div>
                     </div>
                     @endif
